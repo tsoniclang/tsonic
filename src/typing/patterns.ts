@@ -6,6 +6,7 @@ import type { NodeId } from "../syntax/node.js";
 import { kindAbsence, kindBoolean, kindNever, kindVoid } from "../types/domains.js";
 import { partition, partitionAbsence } from "../types/patterns.js";
 import type { Partition, TypeId } from "../types/type-rows.js";
+import { resolve } from "./static.js";
 import type { TypedRows } from "./body.js";
 import { type Context, unwritten } from "./context.js";
 import { type ExpressionId, Faulty, Tested } from "./expressions.js";
@@ -30,9 +31,10 @@ export class Pattern implements ImplicitlyCopyable {
             return null;
         }
         const annotation = syntax.child(list, 0);
+        if (!resolve(context, annotation, reports)) return null;
         const type = context.headers.typeAt(annotation);
         if (type === null) return unwritten(node);
-        const pattern = syntax.span(annotation);
+        const pattern = context.bindings.syntax().span(annotation);
         if (!context.headers.requirePattern(type, pattern, reports)) return null;
         return new Pattern(callee, annotation, type);
     }

@@ -91,7 +91,7 @@ class Installation {
             }
         }
         const mode = previous === null ? access.content : ownedPassing;
-        const grant = new Grant(mode, target.type, null);
+        const grant = Grant.binding(mode, target.type);
         if (!grant.accepts(this.context, rows, rows.expressions.at(action.value), reports)) {
             this.valid = false;
             this.refused.insert(place, 0, place);

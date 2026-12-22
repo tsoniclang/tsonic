@@ -10,8 +10,8 @@ let client, types, effects;
 before(async () => {
     client = await compileClient("test/verify/client.tsonic.ts");
     types = describeLoans(client);
-    const summaries = client.createSummaries();
-    for (let i = 0; i < 30; i += 1) client.declare(summaries, true);
+    const summaries = client.createSummaries(30);
+    for (let i = 0; i < 40; i += 1) client.declare(summaries, true);
     effects = client.solveAll(summaries);
 });
 
@@ -159,9 +159,13 @@ test("a loan made through a view ends when the view is replaced", () => {
 });
 
 // What a hook or a finish method does with its receiver.
+// A body is a closure if it has a number for that.
 function group(...bodies) {
     const all = client.createGroup(), evidence = client.answersFor(text, types, "");
-    bodies.forEach(({ role = "", ...body }, instance) => client.include(all, build(client, types, body), 20 + instance, effects, client.answersFor(text, types, role)));
+    bodies.forEach(({ role = "", closure, ...body }, instance) => {
+        const id = closure === undefined ? client.instanceAt(20 + instance) : client.closureAt(closure);
+        client.include(all, build(client, types, body), id, effects, client.answersFor(text, types, role));
+    });
     return findings(client.close(all, evidence));
 }
 const helper = operations => ({ slots: [input(plain, "mut"), temporary(plain), loan(plain, "mut")], operations });
@@ -180,6 +184,31 @@ test("a finish method owns its receiver and does not replace it either", () => {
     const body = operations => ({ slots: [input(plain), temporary(plain), loan(plain, "mut")], operations, role: "finish" });
     assert.deepEqual(group(body([lend(2, 0, "mut"), call(21, [2])]), replaces), ["FINISH03 0 f"]);
     assert.deepEqual(group(body([lend(2, [0, 0], "mut"), call(21, [2])]), hands(22)), []);
+});
+
+test("a hook does not replace its receiver through a closure", () => {
+    // @drop end(this) { const k = () => { ... }; k(); }
+    const close = (closure, called) => ({ slots: [input(plain, "mut"), loan(plain, "mut"), temporary(numbers), loan(numbers, "read")],
+        operations: [lend(1, [0, "*"], "mut"), { kind: "close", to: 2, closure, captures: [[1, [0, "*"]]] }, ...called] });
+    const inside = (closure, operations) => ({ closure, slots: [{ kind: "capture", type: plain, content: "mut" }, temporary(plain), loan(plain, "mut")], operations });
+    const stores = inside(0, [call(0, [], 1), write([0, "*"], 1)]), gives = inside(0, [lend(2, [0, "*"], "mut"), call(21, [2])]);
+    const run = [lend(3, 2, "read"), { kind: "value", callee: 3, known: 0, inputs: [] }];
+    assert.deepEqual(group({ ...close(0, run), role: "drop" }, stores), ["DROP03 0 f"]);
+    assert.deepEqual(group(stores, { ...close(0, run), role: "drop" }), ["DROP03 0 f"]);
+    // It is enough that the closure exists.
+    assert.deepEqual(group({ ...close(0, []), role: "drop" }, replaces, gives), ["DROP03 0 f"]);
+    assert.deepEqual(group({ ...close(0, run), role: "drop" }, hands(22), gives), []);
+    assert.deepEqual(group(close(0, run), stores), []);
+});
+
+test("an input of a closure whose body is known is followed too", () => {
+    const passes = known => ({ role: "drop", slots: [input(plain, "mut"), input(numbers, "read"), loan(plain, "mut")],
+        operations: [lend(2, [0, "*"], "mut"), { kind: "value", callee: 1, known, inputs: [2] }] });
+    assert.deepEqual(group(passes(0), { ...replaces, closure: 0 }), ["DROP03 0 f"]);
+    assert.deepEqual(group({ ...replaces, closure: 0 }, passes(0)), ["DROP03 0 f"]);
+    assert.deepEqual(group(passes(0), { ...helper([]), closure: 0 }), []);
+    // Nobody knows what another function does with it.
+    assert.deepEqual(group(passes(undefined)), ["DROP03 0 f"]);
 });
 
 test("work for loans is counted", () => {

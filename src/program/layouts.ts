@@ -9,15 +9,16 @@ import { type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
-import { ClassHeader, FieldHeader, type Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
+import { ClassHeader, FieldHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { implicitCopy, supportsCopy } from "../types/relations.js";
-import { kindFixedArray, kindNominal, kindUnion } from "../types/domains.js";
+import { kindApplication, kindCallable, kindFixedArray, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
 import type { ProgramRows } from "./program.js";
 
-// Both ordinary release and a hook that uses a loan flow up the same containment graph.
+// Release, loan reads and completion follow owned storage in the same containment graph.
 class Reachable {
     private known: PairIndex;
     private pending: IdList<TypeRow>;
@@ -50,6 +51,7 @@ export class Layouts {
     private positions: PairIndex;
     private order: IdList<TypeRow>;
     private parents: List<IdList<TypeRow>>;
+    private finishes: Reachable;
     private releases: Reachable;
     private reads: Reachable;
     private owners: PairIndex;
@@ -59,6 +61,7 @@ export class Layouts {
         this.positions = new PairIndex();
         this.order = new IdList<TypeRow>();
         this.parents = createList<IdList<TypeRow>>();
+        this.finishes = new Reachable();
         this.releases = new Reachable();
         this.reads = new Reachable();
         this.owners = new PairIndex();
@@ -85,9 +88,16 @@ export class Layouts {
         return this.bindings.syntax().span(this.bindings.definition(declaration));
     }
 
-    duty(headers: Headers, type: TypeId): Duty {
+    private needsFinish(headers: Headers, type: TypeId): boolean {
         const types = headers.types();
-        if (types.kind(type).same(kindNominal) && headers.requiresFinish(types.nominalOwner(type))) return dutyFinish;
+        const kind = types.kind(type);
+        if (kind.same(kindVariable) || kind.same(kindApplication)) return true;
+        if (kind.same(kindNominal) && headers.requiresFinish(types.nominalOwner(type))) return true;
+        return this.finishes.has(type);
+    }
+
+    duty(headers: Headers, type: TypeId): Duty {
+        if (this.needsFinish(headers, type)) return dutyFinish;
         if (this.releasesValue(type)) return dutyRelease;
         return this.owners.lookup(type.position, 0) === null ? dutyNothing : dutyPlain;
     }
@@ -117,7 +127,7 @@ export class Layouts {
 
     include(this: mut<Layouts>, headers: Headers, type: TypeId): void {
         const kind = headers.types().kind(type);
-        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindFixedArray)) return;
+        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindFixedArray) && !kind.same(kindCallable)) return;
         const next = this.order.count();
         if (this.positions.insert(type.position, 0, next) !== null) return;
         this.order.append(type);
@@ -126,6 +136,7 @@ export class Layouts {
 
     private contain(this: mut<Layouts>, headers: Headers, type: TypeId, child: TypeId): void {
         this.include(headers, child);
+        if (this.needsFinish(headers, child)) this.finishes.mark(type);
         const position = this.positions.lookup(child.position, 0);
         if (position === null) return;
         editRow(this.parents, position).append(type);
@@ -138,6 +149,11 @@ export class Layouts {
         const kind = types.kind(type);
         if (!supportsCopy(types, type, implicitCopy, reports, site)) this.owners.insert(type.position, 0, 0);
         if (reports.stopped()) return false;
+        if (kind.same(kindCallable)) {
+            // Only the value knows what it owns.
+            this.releases.mark(type);
+            return reports.admitWork(chargePublication, 1, site);
+        }
         if (kind.same(kindUnion)) {
             const count = types.alternativeCount(type);
             if (!reports.admitWork(chargePublication, count, site)) return false;
@@ -165,6 +181,7 @@ export class Layouts {
     }
 
     propagate(this: mut<Layouts>): void {
+        this.finishes.propagate(this.positions, this.parents);
         this.releases.propagate(this.positions, this.parents);
         this.reads.propagate(this.positions, this.parents);
     }
@@ -177,7 +194,7 @@ export class Layouts {
             let parts = new IdList<CleanupPart>();
             if (kind.same(kindFixedArray)) {
                 parts.append(rows.parts.add(new ElementsPart(types.argument(type, 0))));
-            } else {
+            } else if (kind.same(kindUnion)) {
                 for (let i: uint32 = 0; i < types.alternativeCount(type); i += 1) {
                     const arm = types.alternative(type, i);
                     if (this.releasesValue(arm)) parts.append(rows.parts.add(new ArmPart(arm)));

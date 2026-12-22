@@ -4,7 +4,8 @@ import type { ImplicitlyCopyable, mut } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { Environment } from "../types/environments.js";
 import { noArguments, type TypeId, type TypeList, type TypeRange } from "../types/type-rows.js";
-import { CallableHeader, type Headers } from "./publication.js";
+import type { Headers } from "./completed.js";
+import { CallableHeader } from "./publication.js";
 
 // A generic method can mention both its class's parameters and its own.
 // Substitute the owner first. The argument types themselves are already in the caller's scope.

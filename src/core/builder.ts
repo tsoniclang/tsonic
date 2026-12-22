@@ -1,5 +1,5 @@
 import { IdList } from "../base/id-list.js";
-import { type mut, type owned, move } from "../platform/core.js";
+import { type mut, type owned, move, type uint32 } from "../platform/core.js";
 import type { Block } from "./block.js";
 import { Body, BodyRows } from "./body.js";
 import { LoopMark, ScopeMark, type LoopId, type ScopeId } from "./marks.js";
@@ -7,13 +7,14 @@ import { type Operation, type OperationId, OperationRow } from "./operation.js";
 import type { Origin } from "./origin.js";
 import { Place, type PlaceId, type Step } from "./place.js";
 import { Run } from "./run.js";
-import { InputSlot, localSlot, resultSlot, Slot, type SlotId, type SlotName, temporarySlot } from "./slot.js";
+import { CaptureSlot, InputSlot, localSlot, resultSlot, Slot, type SlotId, type SlotName, temporarySlot } from "./slot.js";
 import { ownedPassing, type PassingMode, type TypeId } from "../types/type-rows.js";
 
 // Input order and block order are independent of when lowering needs a new slot.
 export class Builder {
     rows: BodyRows;
     private inputs: IdList<Slot>;
+    private captures: IdList<Slot>;
     readonly root: ScopeId;
 
     constructor() {
@@ -21,6 +22,7 @@ export class Builder {
         this.root = rows.scopes.add(new ScopeMark());
         this.rows = move(rows);
         this.inputs = new IdList<Slot>();
+        this.captures = new IdList<Slot>();
     }
 
     scope(this: mut<Builder>): ScopeId { return this.rows.scopes.add(new ScopeMark()); }
@@ -33,6 +35,15 @@ export class Builder {
         this.inputs.append(id);
         return id;
     }
+
+    capture(this: mut<Builder>, type: TypeId, content: PassingMode, name: SlotName): SlotId {
+        const role = new CaptureSlot(this.captures.count());
+        const id = this.rows.slots.add(new Slot(role, type, content, name, this.root));
+        this.captures.append(id);
+        return id;
+    }
+
+    inputCount(): uint32 { return this.inputs.count(); }
 
     local(this: mut<Builder>, type: TypeId, content: PassingMode, name: SlotName, scope: ScopeId): SlotId {
         return this.rows.slots.add(new Slot(localSlot, type, content, name, scope));
@@ -64,9 +75,10 @@ export class Builder {
 
     finish(this: owned<Builder>, root: Block, result: SlotId | null): Body {
         const inputs = this.rows.pool.run(this.inputs);
+        const captures = this.rows.pool.run(this.captures);
         const empty = new BodyRows();
         const rows = move(this.rows);
         this.rows = move(empty);
-        return new Body(move(rows), inputs, new Run<Slot>(0, 0), result, root);
+        return new Body(move(rows), inputs, captures, result, root);
     }
 }

@@ -5,7 +5,7 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import type { Origin } from "../core/origin.js";
 import { FieldStep, type Place, type PlaceId, type Step } from "../core/place.js";
-import { CaptureSlot, Slot, type SlotId } from "../core/slot.js";
+import { Slot, type SlotId } from "../core/slot.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { ownedPassing, type TypeId } from "../types/type-rows.js";
 import { type Duty, dutyNothing, type Evidence } from "./evidence.js";
@@ -64,10 +64,9 @@ export class Target implements ImplicitlyCopyable {
     }
 }
 
-// What a loan refers to and what a closure owns is not released here.
+// What a loan refers to is not released here. The closure owns its captures. The body releases only what it replaces.
 function slotDuty(slot: Slot, evidence: Evidence): Duty {
-    if (!slot.content.same(ownedPassing) || is<CaptureSlot>(slot.role)) return dutyNothing;
-    return evidence.duty(slot.type);
+    return slot.content.same(ownedPassing) ? evidence.duty(slot.type) : dutyNothing;
 }
 
 export class Subjects {

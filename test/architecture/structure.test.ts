@@ -74,8 +74,8 @@ test("standard spellings and their public domain labels are unique", () => {
 
 test("signature dependencies run from validation through collection to formation", () => {
     for (const [source, dependency] of [
-        ["applications", "contracts"], ["contracts", "annotations"],
-        ["annotations", "named-types"], ["annotations", "requests"],
+        ["applications", "contracts"], ["contracts", "annotations"], ["completed", "annotations"],
+        ["annotations", "ranges"], ["ranges", "named-types"], ["ranges", "requests"],
         ["named-types", "kinds"], ["requests", "publication"],
     ] as const) {
         const file = (name: string) => "signatures/" + name + ".ts";

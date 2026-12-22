@@ -2,24 +2,29 @@ import type { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
-import { builtError, BuiltInTarget, type Target } from "../core/call.js";
-import { type Constant, type ConstantId, ScalarConstant } from "../core/constant.js";
-import type { InstanceId, InstanceKey } from "../core/key.js";
+import { builtError, BuiltInTarget, type Target, ValueTarget } from "../core/call.js";
+import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant } from "../core/constant.js";
+import type { BodyId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
 import { type Origin, roleReceiver, roleTransfer } from "../core/origin.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Locations, type Sites } from "../instances/checks.js";
-import type { Headers } from "../signatures/publication.js";
+import { rowAt, rowCount, type List } from "../platform/list.js";
+import { parameters } from "../names/inputs.js";
+import type { Bindings } from "../names/scopes.js";
+import type { Headers } from "../signatures/completed.js";
+import { ClassHeader } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
-import { Call, Construct, Index, Member } from "../syntax/expression.js";
-import { Assignment, Local, Uninitialized } from "../syntax/statement.js";
+import { Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
+import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statement.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ungroup } from "../typing/calls.js";
-import type { TypeId } from "../types/type-rows.js";
+import { kindNever, kindNominal } from "../types/domains.js";
+import type { Input, TypeId } from "../types/type-rows.js";
 import type { Duty, Evidence, LoanPosition, OriginPromise } from "../verify/evidence.js";
 import type { Demand } from "./demand.js";
 import { Module, Site } from "./boundary.js";
@@ -57,67 +62,96 @@ export class DimensionSites implements Sites {
         return new Locations(this.syntax.span(index), this.syntax.span(base));
     }
 
-    array(origin: Origin): Locations {
+    shift(origin: Origin): Locations {
+        const statement = this.syntax.production(origin.node);
+        const node = is<Evaluation>(statement) ? statement.expression.of(origin.node) : origin.node;
+        const operation = this.syntax.production(node);
+        if (is<Assignment>(operation)) {
+            return new Locations(this.syntax.span(operation.value.of(node)), this.syntax.span(operation.target.of(node)));
+        }
+        if (!is<Binary>(operation)) throw new Error("Expected a shift expression");
+        return new Locations(this.syntax.span(operation.right.of(node)), this.syntax.span(operation.left.of(node)));
+    }
+
+    array(origin: Origin): Span {
         const node = origin.node;
         const data = this.syntax.production(node);
         if (!is<Construct>(data)) throw new Error("Expected an array construction");
-        return new Locations(this.syntax.span(node), this.syntax.span(data.target.of(node)));
+        return this.syntax.span(node);
     }
 }
 
 export class BodyEvidence implements Evidence {
-    private readonly syntax: borrow<Syntax, syntax>;
     private readonly constants: borrow<Arena<Constant>, constants>;
     private readonly headers: borrow<Headers, headers>;
     private readonly demand: borrow<Demand, demand>;
-    private readonly self: InstanceId;
+    private readonly self: BodyId;
     private readonly finishing: boolean;
     private readonly releasing: boolean;
     private readonly definition: Span;
 
-    constructor(syntax: Syntax, constants: Arena<Constant>, demand: Demand, headers: Headers, self: InstanceId) {
-        const declaration = demand.at(self.position);
+    constructor(constants: Arena<Constant>, demand: Demand, headers: Headers, self: BodyId) {
         this.headers = headers;
         this.demand = demand;
         this.self = self;
-        this.finishing = demand.layouts.terminal(declaration);
-        this.releasing = demand.layouts.hooked(declaration);
-        this.definition = demand.layouts.definition(declaration);
-        this.syntax = syntax;
         this.constants = constants;
+        if (is<Id<InstanceKey>>(self)) {
+            const declaration = demand.at(self.position);
+            this.finishing = demand.layouts.terminal(declaration);
+            this.releasing = demand.layouts.hooked(declaration);
+            this.definition = demand.layouts.definition(declaration);
+        } else {
+            this.finishing = false;
+            this.releasing = false;
+            this.definition = demand.span(demand.arrows.node(self));
+        }
     }
 
+    private syntax(): borrow<Syntax, this> { return this.demand.bindings.syntax(); }
+
+    // The operand of an explicit transfer, or the assignment of a statement without the semicolon.
     private operand(origin: Origin): NodeId {
-        if (!origin.role.same(roleTransfer)) return origin.node;
-        const call = this.syntax.production(origin.node);
+        if (!origin.role.same(roleTransfer)) {
+            const statement = this.syntax().production(origin.node);
+            if (!is<Evaluation>(statement)) return origin.node;
+            const written = statement.expression.of(origin.node);
+            return is<Assignment>(this.syntax().production(written)) ? written : origin.node;
+        }
+        const call = this.syntax().production(origin.node);
         if (!is<Call>(call)) throw new Error("Missing explicit transfer");
-        return ungroup(this.syntax, this.syntax.child(origin.node, call.inputs.first));
+        return ungroup(this.syntax(), this.syntax().child(origin.node, call.inputs.first));
     }
 
     span(origin: Origin): Span {
-        const span = this.syntax.span(this.operand(origin));
+        const span = this.syntax().span(this.operand(origin));
         return new Span(span.key(), origin.start(span.start(), span.end()), span.end());
     }
 
     private projection(origin: Origin, depth: uint32 | null): Span {
         let node = this.operand(origin);
-        const written = this.syntax.production(node);
+        const written = this.syntax().production(node);
         if (is<Assignment>(written)) node = written.target.of(node);
         let names = new IdList<Node>();
         while (true) {
-            node = ungroup(this.syntax, node);
-            const part = this.syntax.production(node);
+            node = ungroup(this.syntax(), node);
+            const part = this.syntax().production(node);
             if (!is<Member>(part)) break;
             if (depth !== null) names.append(part.name.of(node));
             node = part.receiver.of(node);
         }
-        if (depth === null) return node.same(origin.node) ? this.span(origin) : this.syntax.span(node);
+        if (depth === null) return node.same(origin.node) ? this.span(origin) : this.syntax().span(node);
         if (depth >= names.count()) return this.span(origin);
-        return this.syntax.span(names.at(names.count() - 1 - depth));
+        return this.syntax().span(names.at(names.count() - 1 - depth));
+    }
+
+    place(origin: Origin): Span {
+        const node = this.operand(origin);
+        const written = this.syntax().production(node);
+        return is<Assignment>(written) ? this.syntax().span(written.target.of(node)) : this.span(origin);
     }
 
     filled(origin: Origin): Span {
-        return origin.role.same(roleTransfer) ? this.syntax.span(origin.node) : this.span(origin);
+        return origin.role.same(roleTransfer) ? this.syntax().span(origin.node) : this.span(origin);
     }
     root(origin: Origin): Span { return this.projection(origin, null); }
     member(origin: Origin, depth: uint32): Span { return this.projection(origin, depth); }
@@ -130,22 +164,24 @@ export class BodyEvidence implements Evidence {
         // Local names are the first child in preorder. Parameter origins already cover the parameter.
         if (name.node.position === 0) return this.span(name);
         const previous = new Id<Node>(name.node.position - 1);
-        const data = this.syntax.production(previous);
-        if (is<Local>(data) && data.name.of(previous).same(name.node)) return this.syntax.span(previous);
-        if (is<Uninitialized>(data) && data.name.of(previous).same(name.node)) return this.syntax.span(previous);
+        const data = this.syntax().production(previous);
+        if (is<Local>(data) && data.name.of(previous).same(name.node)) return this.syntax().span(previous);
+        if (is<Uninitialized>(data) && data.name.of(previous).same(name.node)) return this.syntax().span(previous);
         return this.span(name);
     }
 
-    truth(constant: ConstantId): boolean {
+    truth(constant: ConstantId): boolean | null {
         const row = this.constants.at(constant);
+        if (is<StaticConstant>(row)) return null;
         if (!is<ScalarConstant>(row)) throw new Error("Non-scalar constant test");
         const value = row.value.booleanValue();
         if (value === null) throw new Error("Non-Boolean constant test");
         return value;
     }
 
-    index(constant: ConstantId): uint32 {
+    index(constant: ConstantId): uint32 | null {
         const row = this.constants.at(constant);
+        if (is<StaticConstant>(row)) return null;
         if (!is<ScalarConstant>(row)) throw new Error("Non-scalar index");
         return row.value.bits.low;
     }
@@ -160,19 +196,63 @@ export class BodyEvidence implements Evidence {
         return this.demand.promises.loans.at(type).field(position, depth);
     }
 
-    promiseCount(target: Target, callee: TypeId | null): uint32 {
-        if (is<Id<InstanceKey>>(target)) return this.demand.promises.count(target);
+    reference(type: TypeId): boolean {
+        const types = this.headers.types();
+        if (!types.kind(type).same(kindNominal)) return false;
+        const header = this.headers.at(types.nominalOwner(type));
+        return is<ClassHeader>(header) && header.reference;
+    }
+
+    inputCount(type: TypeId): uint32 { return this.headers.types().parameterCount(type); }
+    input(type: TypeId, position: uint32): Input { return this.headers.types().input(type, position); }
+
+    // A function that is a value has no receiver.
+    parameter(body: BodyId, position: uint32): Span {
+        const bindings: borrow<Bindings> = this.demand.bindings;
+        const node = is<Id<InstanceKey>>(body) ? bindings.definition(this.demand.at(body.position)) : this.demand.arrows.node(body);
+        const list = parameters(bindings.syntax(), node);
+        if (list === null) throw new Error("Missing parameters of a function");
+        return this.demand.span(bindings.syntax().child(node, list.first + position));
+    }
+
+    returns(target: Target, callee: TypeId | null): boolean {
+        if (!is<ValueTarget>(target) || callee === null) return true;
+        const types = this.headers.types();
+        return !types.kind(types.resultType(callee)).same(kindNever);
+    }
+
+    // A constant is a declared function with its type.
+    private calleeType(target: Target | null, callee: TypeId | null): TypeId {
+        if (callee !== null) return callee;
+        const value = is<ValueTarget>(target) ? target.callee : null;
+        const row = is<Id<Constant>>(value) ? this.constants.at(value) : null;
+        if (!is<CallableConstant>(row)) throw new Error("Missing type of a function value");
+        return row.type;
+    }
+
+    private promises(target: Target | null, callee: TypeId | null): borrow<List<OriginPromise>, this> {
+        if (is<Id<InstanceKey>>(target)) return this.demand.promises.of(target);
+        if (target !== null && !is<ValueTarget>(target)) throw new Error("Unresolved call in a direct body");
+        return this.demand.promises.ofType(this.calleeType(target, callee));
+    }
+
+    promiseCount(target: Target | null, callee: TypeId | null): uint32 {
         if (is<BuiltInTarget>(target) && target.operation.same(builtError)) return 0;
-        throw new Error("Unresolved call in a direct body");
+        return rowCount(this.promises(target, callee));
     }
 
-    promise(target: Target, callee: TypeId | null, position: uint32): OriginPromise {
-        if (is<Id<InstanceKey>>(target)) return this.demand.promises.at(target, position);
-        throw new Error("Unresolved call in a direct body");
+    promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
+        return rowAt(this.promises(target, callee), position);
     }
 
-    ownPromiseCount(): uint32 { return this.demand.promises.count(this.self); }
-    ownPromise(position: uint32): OriginPromise { return this.demand.promises.at(this.self, position); }
+    private own(): borrow<List<OriginPromise>, this> {
+        const self = this.self;
+        if (is<Id<InstanceKey>>(self)) return this.demand.promises.of(self);
+        return this.demand.promises.ofType(this.demand.arrows.type(self));
+    }
+
+    ownPromiseCount(): uint32 { return rowCount(this.own()); }
+    ownPromise(position: uint32): OriginPromise { return rowAt(this.own(), position); }
 
     terminal(): boolean { return this.finishing; }
     hook(): boolean { return this.releasing; }

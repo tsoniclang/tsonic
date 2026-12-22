@@ -10,7 +10,7 @@ import { comparison, integerOnly, type NumericOperator, opAdd, opBitAnd, opBitOr
     opDivide, opGreater, opGreaterEqual, opLess, opLessEqual, opMultiply, opNegate, opPositive, opRemainder,
     opShiftLeft, opShiftRight, opSubtract, shift } from "../syntax/operators.js";
 import { floating, Kind, kindNever, kindUInt32, numeric } from "../types/domains.js";
-import { widthOf } from "../types/numbers.js";
+import { shiftWidth } from "../types/faults.js";
 import { NumericOperation, policy, type Relation, relationGreater, relationGreaterEqual, relationLess,
     relationLessEqual } from "../types/operators.js";
 import { typeName } from "../types/type-names.js";
@@ -68,10 +68,10 @@ export class ArithmeticRequest implements ImplicitlyCopyable {
 
 export function shiftInRange(context: Context, operation: NumericOperation, rows: TypedRows, site: NodeId,
     right: ExpressionId): Finding | null {
-    if (!shift(operation.operator)) return null;
+    const width = shiftWidth(operation);
+    if (width === null) return null;
     const count = rows.known.value(rows.expressions, right);
     if (!is<Scalar>(count)) return null;
-    const width = widthOf(operation.domain);
     if (count.bits.low < width) return null;
     const syntax = context.bindings.syntax();
     return Finding.difference(issueNUM04, syntax.span(syntax.child(site, 1)), syntax.span(syntax.child(site, 0)),

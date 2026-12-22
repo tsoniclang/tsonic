@@ -111,8 +111,7 @@
             "    function later():int32 {return 7;}export function main(): void {}"
           ],
           "refused": [
-            { "code": "BODY02", "at": "true", "start": 143, "end": 147, "related": [{ "at": "int32", "start": 111, "end": 116 }] },
-            { "code": "LOCAL01", "at": "task", "start": 210, "end": 214, "related": [{ "at": "task", "start": 103, "end": 107 }] }
+            { "code": "BODY02", "at": "true", "start": 143, "end": 147, "related": [{ "at": "int32", "start": 111, "end": 116 }] }
           ]
         },
         {

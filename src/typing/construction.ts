@@ -4,7 +4,8 @@ import type { Reports } from "../diagnostics/reports.js";
 import { spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
-import { CallableHeader, ClassHeader, type Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
+import { CallableHeader, ClassHeader } from "../signatures/publication.js";
 import { Constructor, Parameter, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
@@ -68,7 +69,8 @@ export function receiver(context: Context, rows: mut<TypedRows>, node: NodeId, r
         return rows.expression(node, type, new Read(local));
     }
     const syntax = context.bindings.syntax();
-    if (is<Constructor>(syntax.production(context.bindings.definition(context.declaration)))) {
+    // An object under construction cannot be captured.
+    if (context.arrow === null && is<Constructor>(syntax.production(context.bindings.definition(context.declaration)))) {
         return rows.expression(node, enclosingType(context), new Building());
     }
     reports.report(Finding.plain(issueFIELD03, syntax.span(node), null));

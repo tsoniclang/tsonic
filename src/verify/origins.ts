@@ -1,8 +1,8 @@
 import { IdList } from "../base/id-list.js";
 import type { SetId } from "../base/id-sets.js";
-import type { Slot, SlotId } from "../core/slot.js";
+import { CaptureSlot, type Slot, type SlotId } from "../core/slot.js";
 import type { Region, RegionId } from "../flow/regions.js";
-import { type ImplicitlyCopyable, move, type mut, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Ledger, Reached } from "./access.js";
 import { Entry, noSupport, type SupportId } from "./supports.js";
@@ -29,6 +29,8 @@ export class Origins {
     refused(this: mut<Origins>, ledger: mut<Ledger>, call: Installation, place: Reached, cell: RegionId): Entry | null {
         for (let position: uint32 = 0; position < ledger.supports.entryCount(call.support); position += 1) {
             const entry = ledger.supports.entryAt(call.support, position);
+            // Nobody outside of this body knows that a release uses the loan.
+            if (entry.cleans && (call.returned || outlives(ledger, cell))) return entry;
             if (call.returned ? !this.promised(ledger, cell, entry) : !fits(ledger, call, place, cell, entry)) return entry;
         }
         return null;
@@ -90,8 +92,13 @@ export class Installation implements ImplicitlyCopyable {
     }
 }
 
+// Whether the place is there after the body: behind a loan, or a capture that the closure owns.
+function outlives(ledger: Ledger, cell: RegionId): boolean {
+    return ledger.storage.behind(cell) || is<CaptureSlot>(ledger.body.rows.slots.at(ledger.rootOf(cell)).role);
+}
+
 function fits(ledger: mut<Ledger>, call: Installation, place: Reached, cell: RegionId, entry: Entry): boolean {
-    if (!ledger.storage.behind(cell)) {
+    if (!outlives(ledger, cell)) {
         if (ledger.storage.regions.overlaps(entry.region, place.region)) return false;
         return !call.direct || !made(ledger, entry.through, place.region);
     }
@@ -127,7 +134,7 @@ export function settled(ledger: mut<Ledger>, support: SupportId, place: Reached)
             if (!gone) cells.append(cell);
         }
         const through = ledger.supports.cells.intern(cells);
-        result = ledger.supports.withEntry(result, new Entry(entry.region, entry.changes, entry.pins, through));
+        result = ledger.supports.withEntry(result, new Entry(entry.region, entry.changes, entry.pins, entry.cleans, through));
     }
     return result;
 }

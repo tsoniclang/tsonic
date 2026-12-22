@@ -2,7 +2,7 @@ import type { TypeRow, TypeId } from "../types/type-rows.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { NodeId } from "../syntax/node.js";
-import type { ExternalId, InstanceId } from "./key.js";
+import type { BodyId, ExternalId, InstanceId } from "./key.js";
 import type { Taken } from "./place.js";
 import type { Run } from "./run.js";
 import type { SlotId } from "./slot.js";
@@ -14,11 +14,15 @@ export class SlotTarget implements ImplicitlyCopyable {
     constructor(position: uint32) { this.position = position; }
 }
 
-// A function value. It was read before the inputs were evaluated.
+// A function value. It was read before the inputs were evaluated. `known` is the body that it is known to run.
 export class ValueTarget implements ImplicitlyCopyable {
     readonly callee: Taken;
+    readonly known: BodyId | null;
 
-    constructor(callee: Taken) { this.callee = callee; }
+    constructor(callee: Taken, known: BodyId | null) {
+        this.callee = callee;
+        this.known = known;
+    }
 }
 
 class BuiltIn implements ImplicitlyCopyable {

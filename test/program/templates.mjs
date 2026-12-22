@@ -96,8 +96,8 @@ export function checkTemplates(client, check, accepted) {
         const rejected = check({ "entry.ts": text });
         const index = text.indexOf("a[0]");
         assert.equal(rejected.program, null);
-        assert.deepEqual(rejected.diagnostics.map(d => [d.code, d.site.start, d.related[0].start, d.expected, d.actual]),
-            [["INDEX01", index + 2, index, 0, 0]]);
+        assert.deepEqual(rejected.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
+            [["INDEX01", index + 2, [index, text.indexOf("first<0>")], 0, 0]]);
         const acceptedOne = accepted(check({ "entry.ts": source(1) }));
         assert.equal(client().instanceCount(acceptedOne), 2);
     });
@@ -117,5 +117,98 @@ export function checkTemplates(client, check, accepted) {
             assert.deepEqual(rejected.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
                 [["KIND03", text.lastIndexOf(argument), text.indexOf("N extends")]]);
         }
+    });
+
+    test("a delayed count error relates the call that fixed the forwarded length", () => {
+        const text = `
+            import { FixedArray } from "tsonic/collections";
+            function build<N extends comptime<uint32>>(): void { new FixedArray<int32, N>(1, 2); }
+            function relay<M extends comptime<uint32>>(): void { build<M>(); }
+            export function run(): void { relay<3>(); relay<3>(); }
+        `;
+        const result = check({ "entry.ts": text });
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start, d.expected, d.actual]),
+            [["CALL02", text.indexOf("new FixedArray"), text.indexOf("relay<3>"), 3, 2]]);
+    });
+
+    test("an owned type parameter may require finish even when it can be copied", () => {
+        const text = "export function discard<T extends ImplicitlyCopyable>(x: owned<T>): void {}";
+        const result = check({ "entry.ts": text });
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+            [["FINISH02", text.indexOf("}"), text.indexOf("x: owned")]]);
+        accepted(check({ "entry.ts": `
+            import { FixedArray } from "tsonic/collections";
+            export function empty<T>(a: owned<FixedArray<T, 0>>): void {}
+            export function pass<T>(value: owned<T>): T { return move(value); }
+        ` }));
+    });
+
+    test("a local dimension has one meaning in annotations, calls, constructors and factories", () => {
+        const files = { "entry.ts": `
+            import { FixedArray, Fin } from "tsonic/collections";
+            class Tag<N extends comptime<uint32>> {}
+            function size<N extends comptime<uint32>>(): uint32 { return N; }
+            export function run(flag: boolean): uint32 {
+                const n: uint32 = 1 + 1;
+                if (flag) { new Tag<n>(); }
+                const a: FixedArray<int32, n> = new FixedArray<int32, n>(1, 2);
+                const b: Fin<n> | null = Fin.from<n>(1);
+                return size<n>();
+            }
+        ` };
+        accepted(check(files));
+    });
+
+    test("static use needs a live constant on every continuing path", () => {
+        const example = (statement) => `
+            function size<N extends comptime<uint32>>(): uint32 { return N; }
+            export function run(flag: boolean): uint32 {
+                const n = uint32(2);
+                ${statement}
+                return size<n>();
+            }
+        `;
+        accepted(check({ "entry.ts": example("if (flag) { move(n); return 0; }") }));
+        for (const statement of ["move(n);", "if (flag) { move(n); }"]) {
+            const text = example(statement);
+            const result = check({ "entry.ts": text });
+            assert.equal(result.program, null);
+            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+                [["LOCAL01", text.indexOf("<n>") + 1, text.indexOf("n = uint32")]]);
+        }
+    });
+
+    test("an applied count is checked through arithmetic and the diagnostic retains both origins", () => {
+        const source = (n, operation) => `
+            function scale<N extends comptime<uint32>>(v: int32): int32 {
+                let x = v;
+                ${operation}
+            }
+            export function run(): int32 { return scale<${n}>(1); }
+        `;
+        for (const operation of ["return x << (N + 1);", "x <<= (N + 1); return x;"]) {
+            accepted(check({ "entry.ts": source(30, operation) }));
+            const text = source(31, operation);
+            const result = check({ "entry.ts": text });
+            assert.equal(result.program, null);
+            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
+                [["NUM04", text.indexOf("(N + 1)"), [text.indexOf("x <<"), text.indexOf("scale<31>")], 31, 32]]);
+        }
+    });
+
+    test("an index computed from a static operand is checked at the original subscript", () => {
+        const source = (n) => `
+            import { FixedArray } from "tsonic/collections";
+            function last<N extends comptime<uint32>>(a: FixedArray<int32, N>): int32 { return a[N - 1]; }
+            export function run(a: FixedArray<int32, ${n}>): int32 { return last<${n}>(a); }
+        `;
+        accepted(check({ "entry.ts": source(1) }));
+        const text = source(0);
+        const result = check({ "entry.ts": text });
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
+            [["INDEX01", text.indexOf("N - 1"), [text.indexOf("a[N"), text.indexOf("last<0>")], 0, 4294967295]]);
     });
 }

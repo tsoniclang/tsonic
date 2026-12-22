@@ -14,7 +14,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ORIGIN02","at":"new V(n)","start":252,"end":260,"related":[{"at":"n","start":258,"end":259}]}
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 252, "end": 260, "related": [{ "at": "n: int32", "start": 226, "end": 234 }] }
           ]
         },
         {
@@ -28,7 +28,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ORIGIN02","at":"new V(n)","start":255,"end":263,"related":[{"at":"n","start":261,"end":262}]}
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 255, "end": 263, "related": [{ "at": "let n = 1;", "start": 236, "end": 246 }] }
           ]
         },
         {
@@ -65,7 +65,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ORIGIN02","at":"() => n","start":186,"end":193,"related":[{"at":"n","start":192,"end":193}]}
+            { "code": "ORIGIN02", "at": "() => n", "start": 186, "end": 193, "related": [{ "at": "let n = 1;", "start": 156, "end": 166 }] }
           ]
         },
         {
@@ -101,7 +101,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ORIGIN02","at":"new V(n)","start":263,"end":271,"related":[{"at":"n","start":269,"end":270}]}
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 263, "end": 271, "related": [{ "at": "n: int32", "start": 239, "end": 247 }] }
           ]
         },
         {
@@ -133,7 +133,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ORIGIN02","at":"new V(n)","start":325,"end":333,"related":[{"at":"n","start":331,"end":332}]}
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 325, "end": 333, "related": [{ "at": "n: int32", "start": 301, "end": 309 }] }
           ]
         },
         {
@@ -149,7 +149,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ORIGIN02","at":"new V(n)","start":375,"end":383,"related":[{"at":"n","start":381,"end":382}]}
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 375, "end": 383, "related": [{ "at": "n: int32", "start": 355, "end": 363 }] }
           ]
         },
         {
@@ -163,7 +163,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ORIGIN02","at":"() => n","start":239,"end":246,"related":[{"at":"n","start":245,"end":246}]}
+            { "code": "ORIGIN02", "at": "() => n", "start": 239, "end": 246, "related": [{ "at": "n: int32", "start": 219, "end": 227 }] }
           ]
         },
         {
@@ -180,7 +180,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ORIGIN02","at":"new V(n)","start":515,"end":523,"related":[{"at":"n","start":521,"end":522}]}
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 515, "end": 523, "related": [{ "at": "n: int32", "start": 495, "end": 503 }] }
           ]
         },
         {
@@ -210,7 +210,9 @@
             "function f(): void { let n = 1; const v = new V(n); s(v); }",
             "export function main(): void {}"
           ],
-          "accepted": true
+          "refused": [
+            { "code": "ORIGIN02", "at": "v", "start": 326, "end": 327, "related": [{ "at": "let n = 1;", "start": 293, "end": 303 }] }
+          ]
         },
         {
           "name": "function-can-keep-view-only-2",
@@ -237,7 +239,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ORIGIN02","at":"new V(n)","start":188,"end":196,"related":[{"at":"n","start":194,"end":195}]}
+            { "code": "ORIGIN02", "at": "new V(n)", "start": 188, "end": 196, "related": [{ "at": "n: int32", "start": 168, "end": 176 }] }
           ]
         },
         {

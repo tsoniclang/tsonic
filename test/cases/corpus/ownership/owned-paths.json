@@ -72,7 +72,7 @@
           "name": "preparing-same-owner-on-both",
           "source": "class Packet{value:int32;constructor(value:int32){this.value=value;}}function accept(value:owned<Packet>):void{}function choose(flag:boolean):void{let packet:Packet=new Packet(1);accept(flag?move(packet):move(packet));const after:Packet=packet;}export function main(): void {}",
           "refused": [
-            { "code": "LOCAL01", "at": "packet", "start": 237, "end": 243, "related": [{ "at": "packet", "start": 151, "end": 157 }] }
+            { "code": "BODY04", "at": "packet", "start": 237, "end": 243, "related": [{ "at": "packet", "start": 151, "end": 157 }] }
           ]
         }
       ]

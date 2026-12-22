@@ -11,7 +11,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "{}", "start": 135, "end": 137, "related": [{ "at": "x: owned<T>", "start": 116, "end": 127 }] }
+            { "code": "FINISH02", "at": "}", "start": 136, "end": 137, "related": [{ "at": "x: owned<T>", "start": 116, "end": 127 }] }
           ]
         },
         {
@@ -22,7 +22,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "{}", "start": 162, "end": 164, "related": [{ "at": "x: owned<T>", "start": 143, "end": 154 }] }
+            { "code": "FINISH02", "at": "}", "start": 163, "end": 164, "related": [{ "at": "x: owned<T>", "start": 143, "end": 154 }] }
           ]
         },
         {
@@ -33,7 +33,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "{}", "start": 186, "end": 188, "related": [{ "at": "x: owned<F<T>>", "start": 164, "end": 178 }] }
+            { "code": "FINISH02", "at": "}", "start": 187, "end": 188, "related": [{ "at": "x: owned<F<T>>", "start": 164, "end": 178 }] }
           ]
         },
         {
@@ -44,7 +44,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "a = b", "start": 168, "end": 173, "related": [{ "at": "a = b;", "start": 168, "end": 174 }] }
+            { "code": "FINISH02", "at": "a = b", "start": 168, "end": 173, "related": [{ "at": "a: mut<T>", "start": 143, "end": 152 }] }
           ]
         },
         {

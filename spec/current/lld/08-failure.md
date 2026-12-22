@@ -188,7 +188,7 @@ The return ends the scopes around it before the finalizer runs. That does not br
 | SYN03 | a `try` has a `catch` or a `finally` | syntax |
 | MOVE02 | an object with a hole at an edge | verify, with the edges of this part |
 | FINISH02 | every path finishes the value: failure, abandoned results, prepared arguments, unfinished construction | verify |
-| FINISH03, DROP03 | the receiver is not replaced | verify/replacement |
+| FINISH03, DROP03 | the receiver is not replaced | verify/handover |
 | DROP03 | a hook lets no error out | program/compile, after `solve` |
 | LOAN02 | a waiting result is still valid at the end | verify/loans |
 

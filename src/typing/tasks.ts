@@ -54,13 +54,27 @@ export class Alternatives implements ImplicitlyCopyable {
     constructor(request: Request) { this.request = request; }
 }
 
+// `callee` is the whole member expression.
 export class Method implements ImplicitlyCopyable {
     readonly invocation: Invocation;
+    readonly callee: NodeId;
     readonly name: NodeId;
 
-    constructor(invocation: Invocation, name: NodeId) {
+    constructor(invocation: Invocation, callee: NodeId, name: NodeId) {
         this.invocation = invocation;
+        this.callee = callee;
         this.name = name;
+    }
+}
+
+// The callee is a value.
+export class Through implements ImplicitlyCopyable {
+    readonly invocation: Invocation;
+    readonly callee: NodeId;
+
+    constructor(invocation: Invocation, callee: NodeId) {
+        this.invocation = invocation;
+        this.callee = callee;
     }
 }
 
@@ -130,4 +144,4 @@ export class Arms {
     }
 }
 
-export type Task = Subscript | Then | Otherwise | Method | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Alternatives | Apply;
+export type Task = Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Alternatives | Apply;

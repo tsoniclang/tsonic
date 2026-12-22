@@ -27,8 +27,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/supply | The loans that a call, an array, a closure or an interface value takes over from its inputs | Accesses |
 | verify/origins | What a written value may depend on: ORIGIN02 | Inference of origins in a signature |
 | verify/loans | The rule: what each operation does to the loans | The state of owners |
-| verify/handover | What one body does to the whole of what a caller has lent: writes, and calls that get it | Calls of calls |
-| verify/replacement | Which functions replace the whole of an input: DROP03 and FINISH03 | Bodies |
+| verify/handover | What one body does to the whole of what a caller has lent: writes, and calls that get it. DROP03 and FINISH03 | Calls of calls, which are in [verify/demands](06-closures.md) |
 | flow/regions | Places as paths from a root, and whether two of them overlap. Also used by `typing/paths` | Types and declarations |
 | flow/seeds | The changes that a visit of a loop leaves for the next one | The walk |
 
@@ -96,6 +95,8 @@ An unfinished object is one owner from the moment the last field is filled, not 
 | `completed`, the normal end of a scope | the closing brace of the block of this `Scope` |
 
 Each edge gives at most one MOVE02: for the first owner in the order of release, with its first hole in order of declaration, from outside to inside. FINISH02 comes once for each owner on each edge. An owner with a hole is reported only for the hole. A temporary has no brace: at a `completed` edge its finding is at the operation that filled it, and at every other edge this operation is the related position.
+
+An assignment has two positions. `Evidence.span` is the whole assignment without the semicolon, for a value that is lost by it (FINISH02). `Evidence.place` is its destination, for everything that is wrong with the way to it (MOVE02, LOAN02, ACCESS03). For any other operation both are the same.
 
 Three differences from 0.2.0 are intended. It puts FINISH02 and FIELD01 at the normal end of a block on the opening brace, and MOVE02 on the closing one. Here all of them are on the closing brace, where the owner is lost. It also does not report a hole on a `failed` edge if the body has another finding. Here both are reported. And if two owners are not finished at one edge, it reports only the first one.
 
@@ -205,7 +206,7 @@ A type has **loan positions**: the borrows in it, each with its path of fields, 
 
 The fact of a cell is a `Support { entries, breaks }`.
 
-- An **entry** is one thing that the loan depends on: a region, whether it is read or changed, and the set of cells through which the loan was made. For a borrow of `x.f` the region is `x.f` and the set is empty. For a borrow of `p.f` through a loan `p`, each entry of `p` gives one entry: its region with the step `f`, and its set with `p`.
+- An **entry** is one thing that the loan depends on: a region, whether it is read or changed, and the set of cells through which the loan was made. For a borrow of `x.f` the region is `x.f` and the set is empty. For a borrow of `p.f` through a loan `p`, each entry of `p` gives one entry: its region with the step `f`, and its set with `p`. It also says whether the release of the closure that holds the loan uses it ([closures](06-closures.md), section 9).
 - `breaks` are the operations that have ended the loan. If there are none, it can be used. A loan that is broken already is not broken again.
 
 Entries, sets and supports are stored once, so a fact is an id. Two paths join by the union of both parts. Entries with the same region and the same access are one entry, whose set is the union of their sets: a broken way breaks the loan, whichever way it is. So a loan that goes through `n` choices of the same variable has one entry and not one for each way.
@@ -255,13 +256,13 @@ If this fails, one loan is the **cause**: the nearest one, from the used loan ou
 | a named slot | LOAN02 with the declaration of this slot. The position is the use. If a temporary is used, it is the operation that filled it. |
 | a temporary | ACCESS03 at each operation that broke it, with the operation that filled the used slot |
 
-A temporary was filled after a use of everything it depends on. So for its use only the breaks between these two operations count. The others have a finding already. After ACCESS03 the breaks are removed, so it comes once. Several uses of a named loan give several findings, as in 0.2.0. A refused operation gives its result no loans, and a refused write leaves its place as it is.
+A temporary was filled after a use of everything it depends on. So for its use only the breaks between these two operations count. The others have a finding already. If the arms of a choice have put different loans into the used slot, the related site is the arm whose loan is broken: `x` for `two(b ? x : y, x)`. An arm that is a choice again passes on the site of its own arm, and `x ?? y` counts as a choice. After ACCESS03 the breaks are removed, so it comes once. Several uses of a named loan give several findings, as in 0.2.0. A refused operation gives its result no loans, and a refused write leaves its place as it is.
 
     two(x, x)                    // ACCESS03: the second x breaks the first loan, and the call uses it
     see(mk(x).v) + x             // allowed: nothing uses the temporary view after `x` is read
     g(q.n, p.n)                  // q is mut<P> = p: LOAN02 at `q.n`, with the declaration of q
 
-**The end of a scope.** Slots end in the order of release: temporaries, then names, the last one first. The hook of an owner is a use after everything before it in this order has ended. So the rule marks for each edge which slots have ended on it already. A cleanup that needs one of them, or a broken loan, is LOAN02 at the edge, or at the closing brace. It comes once for each owner. This finds more than 0.2.0:
+**The end of a scope.** Slots end in the order of release: temporaries, then names, the last one first. The hook of an owner is a use after everything before it in this order has ended. So the rule marks for each edge which slots have ended on it already. A cleanup that needs one of them, or a broken loan, is LOAN02 at the edge, or at the closing brace. A function value or an interface value does not say by its type what its release uses. `ClosureBuild` and `InterfaceBuild` mark the entries of its loans (`cleans`) if a captured or contained value has such a hook, and then the release uses every loan of the value. It comes once for each owner. This finds more than 0.2.0:
 
     let g: H; let r = new R(1); g = new H(r);    // LOAN02: r ends first, and the hook of g reads it
 
@@ -304,7 +305,7 @@ While a body is walked, `verify/handover` records
 - each call that gets a whole share of this body, with the share that it is for the called function, and
 - the same two for the receiver of a hook (what `this` refers to) or of a finish method (the slot of `this`).
 
-A capture of a closure is an input of its body. A function value and an interface method can do everything with what they get. For an external function and an operation of the language `Evidence.replaces(target, input)` says it. `verify/replacement` starts at the shares that are written and goes back over the calls after the last body. If it comes to a receiver, the finding is DROP03 or FINISH03 at the write or at the input of the call, with the declaration of the method.
+A capture of a closure is an input of its body. A function value and an interface method can do everything with what they get. For an external function and an operation of the language `Evidence.replaces(target, input)` says it. `verify/demands` starts at the shares that are written and goes back over the calls after the last body. If it comes to a receiver, the finding is DROP03 or FINISH03 at the write or at the input of the call, with the declaration of the method.
 
     @drop end(this: mut<R>): void { reset(this); }      // DROP03 at `this`
     function reset(r: mut<R>): void { r = new R(); }

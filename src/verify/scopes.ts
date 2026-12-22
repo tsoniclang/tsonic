@@ -8,7 +8,7 @@ import { resultOf } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationRow } from "../core/operation.js";
 import { Origin, roleClosing } from "../core/origin.js";
-import { Slot, type SlotId, temporarySlot, SlotUse } from "../core/slot.js";
+import { CaptureSlot, Slot, type SlotId, temporarySlot, SlotUse } from "../core/slot.js";
 import { Write } from "../core/transfer.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
@@ -80,7 +80,7 @@ export class Scopes {
             const known = body.rows.slots.at(slot);
             if (!isTemporary(known)) continue;
             appendTo(this.slots, known.scope, subjects.slot(slot));
-            this.own(subjects.slot(slot), known.scope, subjects);
+            this.own(body, slot, subjects);
         }
     }
 
@@ -92,12 +92,14 @@ export class Scopes {
             // A temporary that nothing fills holds nothing.
             if (isTemporary(slot) && this.fillers.at(id.position) !== 0) continue;
             appendTo(this.slots, slot.scope, subjects.slot(id));
-            this.own(subjects.slot(id), slot.scope, subjects);
+            this.own(body, id, subjects);
         }
     }
 
-    private own(this: mut<Scopes>, subject: SubjectId, scope: ScopeId, subjects: Subjects): void {
-        if (!subjects.duty(subject).same(dutyNothing)) appendTo(this.owners, scope, subject);
+    private own(this: mut<Scopes>, body: Body, id: SlotId, subjects: Subjects): void {
+        const subject = subjects.slot(id);
+        if (subjects.duty(subject).same(dutyNothing) || is<CaptureSlot>(body.rows.slots.at(id).role)) return;
+        appendTo(this.owners, body.rows.slots.at(id).scope, subject);
     }
 
     all(scope: ScopeId): borrow<IdList<Subject>, this> { return rowAt(this.slots, scope.position); }

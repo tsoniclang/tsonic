@@ -9,9 +9,17 @@ import { Building, Element, Present, Projection, View, type ExpressionId, Read }
 import { building } from "./construction.js";
 import type { Frame } from "./frame.js";
 
-export function rootOf(rows: TypedRows, leaf: ExpressionId): ExpressionId {
+// The slot of the closure that stands for this place. A view is a use of the place below it.
+function captured(frame: Frame, rows: TypedRows, id: ExpressionId): SlotId | null {
+    if (!frame.encloses() || is<View>(rows.expressions.at(id).meaning)) return null;
+    const region = rows.places.at(id);
+    return region === null ? null : frame.captured(region);
+}
+
+export function rootOf(frame: Frame, rows: TypedRows, leaf: ExpressionId): ExpressionId {
     let current = leaf;
     while (true) {
+        if (captured(frame, rows, current) !== null) return current;
         const part = rows.expressions.at(current).meaning;
         if (is<Projection>(part)) current = part.base;
         else if (is<Element>(part)) current = part.base;
@@ -20,9 +28,10 @@ export function rootOf(rows: TypedRows, leaf: ExpressionId): ExpressionId {
     }
 }
 
-export function indexed(rows: TypedRows, leaf: ExpressionId): boolean {
+export function indexed(frame: Frame, rows: TypedRows, leaf: ExpressionId): boolean {
     let current = leaf;
     while (true) {
+        if (captured(frame, rows, current) !== null) return false;
         const part = rows.expressions.at(current).meaning;
         if (is<Projection>(part)) current = part.base;
         else if (is<View>(part)) current = part.base;
@@ -31,6 +40,8 @@ export function indexed(rows: TypedRows, leaf: ExpressionId): boolean {
 }
 
 export function named(frame: Frame, rows: TypedRows, root: ExpressionId): SlotId | null {
+    const own = captured(frame, rows, root);
+    if (own !== null) return own;
     const value = rows.expressions.at(root).meaning;
     if (is<Read>(value)) return frame.slot(value.local);
     return is<Building>(value) ? building(frame) : null;
@@ -48,7 +59,7 @@ export function through(frame: mut<Frame>, slot: SlotId): PlaceId {
 function append(frame: mut<Frame>, rows: TypedRows, path: mut<IdList<Step>>, leaf: ExpressionId, cell: boolean): void {
     const first = path.count();
     let current = leaf;
-    while (true) {
+    while (captured(frame, rows, current) === null) {
         const row = rows.expressions.at(current);
         const part = row.meaning;
         if (is<View>(part)) {
@@ -87,7 +98,7 @@ function start(frame: mut<Frame>, root: SlotId): IdList<Step> {
 export function projected(frame: mut<Frame>, rows: TypedRows, leaf: ExpressionId, root: SlotId, cell: boolean): PlaceId {
     const row = rows.expressions.at(leaf);
     const view = row.meaning;
-    if (!is<Projection | View | Present | Element>(view)) return through(frame, root);
+    if (!is<Projection | View | Present | Element>(view) || captured(frame, rows, leaf) !== null) return through(frame, root);
     let type = row.type;
     if (is<View>(view) && !view.payload) type = rows.expressions.at(view.base).type;
     if (is<Present>(view) && !view.payload) type = rows.expressions.at(view.source).type;

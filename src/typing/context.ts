@@ -2,12 +2,14 @@ import type { DeclarationId } from "../names/declaration.js";
 import { type Region } from "../flow/regions.js";
 import { Routes } from "../flow/routes.js";
 import type { Bindings } from "../names/scopes.js";
-import { type borrow, Error, type mut } from "../platform/core.js";
-import type { Headers } from "../signatures/publication.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { type borrow, Error, type ImplicitlyCopyable, type mut, type owned } from "../platform/core.js";
+import type { Headers } from "../signatures/completed.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindAbsence, kindBoolean, kindFloat32, kindFloat64, kindInt8, kindInt16, kindInt32, kindInt64, kindNever,
     kindString, kindUInt8, kindUInt16, kindUInt32, kindUInt64, kindVoid } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
+import type { BodyResult, TypedBody, TypedRows } from "./body.js";
 import { Narrowing } from "./narrowing.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 
@@ -32,21 +34,43 @@ export function preparePrimitives(types: mut<Types>): void {
 
 export type Expectation = TypeId | null;
 
+// A function, or an arrow inside it. `result` is what a return gives.
+export class Unit implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly arrow: NodeId | null;
+    readonly result: TypeId;
+
+    constructor(declaration: DeclarationId, arrow: NodeId | null, result: TypeId) {
+        this.declaration = declaration;
+        this.arrow = arrow;
+        this.result = result;
+    }
+}
+
+// The expression walk meets arrows. Their bodies contain statements, which are checked above it.
+export interface Bodies {
+    arrow(context: mut<Context>, inputs: owned<TypedRows>, output: BodyResult, reports: mut<Reports>): TypedBody | null;
+}
+
 export class Context {
     readonly bindings: borrow<Bindings, bindings>;
     headers: mut<Headers, headers>;
     flow: Narrowing;
     exits: Routes<Region, TypeRow>;
+    readonly bodies: borrow<Bodies, bodies>;
     readonly declaration: DeclarationId;
+    readonly arrow: NodeId | null;
     readonly result: TypeId;
 
-    constructor(bindings: Bindings, headers: mut<Headers>, declaration: DeclarationId, result: TypeId) {
+    constructor(bindings: Bindings, headers: mut<Headers>, bodies: Bodies, unit: Unit) {
         this.bindings = bindings;
         this.headers = headers;
         this.flow = new Narrowing();
         this.exits = new Routes<Region, TypeRow>();
-        this.declaration = declaration;
-        this.result = result;
+        this.bodies = bodies;
+        this.declaration = unit.declaration;
+        this.arrow = unit.arrow;
+        this.result = unit.result;
     }
 }
 

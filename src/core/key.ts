@@ -51,6 +51,8 @@ export class ModuleConstantKey implements ImplicitlyCopyable {
 
 export type InstanceId = Id<InstanceKey>;
 export type ClosureId = Id<ClosureKey>;
+// Something with a body in this program.
+export type BodyId = InstanceId | ClosureId;
 export type DeliveryId = Id<DeliveryKey>;
 export type ExternalId = Id<ExternalKey>;
 export type ModuleConstantId = Id<ModuleConstantKey>;

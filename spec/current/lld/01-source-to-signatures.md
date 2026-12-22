@@ -218,9 +218,11 @@ For every closed value type that reaches a body or the program boundary, publish
 | --- | --- | --- |
 | signatures/headers | `Headers` construction, declaration order and pass boundaries | checking a function body |
 | signatures/inputs | Typed task identities, states, ordered prerequisites and validated answers | evaluating a constant |
-| signatures/publication | Completed declaration records and the immutable view of the results | queue operations and pending state |
+| signatures/publication | Declaration records and member evidence | queue operations and pending state |
 | signatures/named-types | Constructor arguments, built-in and declared type applications from a resolved head | scheduling annotation ranges |
 | signatures/annotations | Form annotations from resolved sites under an owner, receiver and allowed role | inferring a call |
+| signatures/ranges | Form one prepared annotation in its written context, before publication or on a delayed body request | Resolving the value of a local |
+| signatures/completed | Queries over completed headers, instance formation and completion of prepared body types | Building declaration records |
 | signatures/requests | A written range, its context, its delayed static arguments and their active trial | classifying a named application |
 | signatures/type-syntax | Translate primitive, named, grouped, union and callable syntax | looking up raw names |
 | signatures/kinds | Constructor arity, binder sorts, shape and restrictions | value argument inference |
@@ -241,8 +243,9 @@ For every closed value type that reaches a body or the program boundary, publish
 Within signatures, each arrow points from the importer to its dependency. The structure check enforces this order for type imports as well as runtime imports.
 
 ```text
-applications -> contracts -> annotations -> named-types, requests
+applications -> contracts -> annotations -> ranges -> named-types, requests
 named-types -> kinds, types/substitution
+completed -> annotations, publication
 ```
 
 Publication is below all of these files and imports none of them. Annotations keeps the two passes that prepare written positions and form their types. Named types check binder sorts and value requirements while resolving the application. Applications checks claims after collection. Reversing this order would require the complete set of claims to form the types from which the claims are collected.
@@ -250,6 +253,8 @@ Publication is below all of these files and imports none of them. Annotations ke
 A declaration and a binder domain are different subjects of a header task. A task id indexes a single row. The current state owns the position of the next prerequisite or the terminal answer. Each request identifies the task, the input position, the source site and one prerequisite. An answer to a constant request supplies a static term of the required domain. An answer to a header dependency refers to the completed prerequisite. A failed answer propagates the original cause. The driver retains the active demand stack and gives a cycle its diagnostic. It cannot edit a task row. Completing a task validates the current request first. A stale answer, a mismatched prerequisite or an attempt to publish twice is an internal error.
 
 Header construction owns the type store, open annotation work, declarations and the task queue. The capabilities pass checks the hook against the completed candidate signature before publication. A completed record refers to its declaration and its type facts by identity. A building header cannot be read as a completed record. The same table backs reads during construction and after publication. Closing construction checks that every required task has an answer and every trial has closed. The completed set gives access to the finished records and canonical types. A query never restarts construction.
+
+A published `Headers` borrows the sealed signature data and exposes queries over the annotation table, substitutions and delayed body requests. It exposes no way to start a declaration task. If no body request remains, discard the working tables at publication. Otherwise keep the prepared kinds, scratch list and requests for the body pass. A body supplies an ordered list of terms for a prepared range. Check each term against its static domain before assigning any of them. Resolve the range with the original reader. A retry forgets only the ranges completed since its mark.
 
 An annotation request records a range, the self type in scope, and the use that decides its value restrictions. A delayed request retains the same range and an ordered run of static inputs. Forming a named application has its own owner because the same binder checks apply after a delay. A callable groups its parameter list, receiver and result at the written signature. Origin selection uses that group and one path at a time. Conformance compares a required and supplied member under a particular pair of environments. Application checks consume these facts after collection. Helpers that take bindings obtain syntax from those bindings.
 

@@ -31,7 +31,7 @@
           "name": "nested-field-holes-reject-ancestor-3",
           "source": "class Leaf{value:int32;other:int32;readonly fixed:int32;constructor(value:int32,other:int32,fixed:int32){this.value=value;this.other=other;this.fixed=fixed;}peek():int32{return this.value;}}class Root{left:Leaf;right:Leaf;readonly frozen:Leaf;constructor(){this.left=new Leaf(1,2,3);this.right=new Leaf(4,5,6);this.frozen=new Leaf(7,8,9);}}function readRoot(value:Root):void{}function read(value:Leaf):void{}export function main():void{let value=new Root();move(value.left.value);value.left.peek();value.left.value=4;}",
           "refused": [
-            { "code": "MOVE02", "at": "value.left.peek", "start": 480, "end": 495, "related": [{ "at": "value", "start": 11, "end": 16 }] }
+            { "code": "MOVE02", "at": "value.left", "start": 480, "end": 490, "related": [{ "at": "value", "start": 11, "end": 16 }] }
           ]
         },
         {

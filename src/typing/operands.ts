@@ -2,7 +2,7 @@ import { issueBODY05, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
-import { Absence, BinderValue, LocalValue, ParameterValue } from "../names/symbol.js";
+import { Absence, BinderValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { type Binary, type Unary } from "../syntax/expression.js";
 import { falseLiteral, Literal, literalThis, nullLiteral, trueLiteral } from "../syntax/leaves.js";
@@ -19,10 +19,14 @@ import { receiver } from "./construction.js";
 import { absenceTest } from "./patterns.js";
 import { ChoiceSite, choiceType, condition, equality } from "./conditions.js";
 import { type Context, type Expectation, unwritten } from "./context.js";
-import { Calculation, Choice, Comparison, type ExpressionId, Faulty, Negation, Present, Read, ShortCircuit, StaticRead,
+import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, Negation, Present, Read, ShortCircuit, StaticRead,
     type TypedExpression, UnaryCalculation } from "./expressions.js";
 import { invalidOperand } from "./findings.js";
 import { fitNumber } from "./literals.js";
+import { Selected } from "./targets.js";
+import { noArguments } from "../types/type-rows.js";
+import { CallableHeader } from "../signatures/publication.js";
+import { typeParameterCount } from "../names/inputs.js";
 import { arithmetic, ArithmeticRequest, binaryOperator, orderedRelation, shiftInRange, unaryOperator } from "./operators.js";
 
 export function faulty(context: Context, rows: mut<TypedRows>, node: NodeId): ExpressionId {
@@ -74,6 +78,7 @@ export class Request implements ImplicitlyCopyable {
             reports.report(Finding.expected(issueBODY05, syntax.span(this.node), null, "Callable"));
             return faulty(context, rows, this.node);
         }
+        if (is<Family>(value)) return this.function(context, rows, value, reports);
         if (is<Absence>(value)) return rows.expression(this.node, types.existingPrimitive(kindAbsence), Scalar.absent());
         if (is<BinderValue>(value)) {
             const term = context.headers.typeAt(value.site);
@@ -92,6 +97,20 @@ export class Request implements ImplicitlyCopyable {
         }
         const type = rows.locals.at(local).type;
         return rows.expression(this.node, type, new Read(local));
+    }
+
+    // A declared function as a value.
+    private function(context: Context, rows: mut<TypedRows>, family: Family, reports: mut<Reports>): ExpressionId {
+        const header = context.headers.at(family.first);
+        if (family.count() !== 1 || !is<CallableHeader>(header) || header.external !== null) return unwritten(this.node);
+        const syntax = context.bindings.syntax();
+        if (typeParameterCount(syntax, context.bindings.definition(family.first)) !== 0) {
+            const name = syntax.span(context.bindings.nameNode(family.first));
+            reports.report(Finding.expected(issueBODY05, syntax.span(this.node), name, "Callable"));
+            return faulty(context, rows, this.node);
+        }
+        const target = new Selected(family.first, null, noArguments, header);
+        return rows.expression(this.node, header.signature, new FunctionReference(target));
     }
 
     unary(context: Context, rows: mut<TypedRows>, data: Unary, input: ExpressionId, reports: mut<Reports>): ExpressionId {
@@ -188,6 +207,8 @@ export class Operands implements ImplicitlyCopyable {
         const site = new ChoiceSite(node, request.expected);
         const type = choiceType(context, site, first, second, reports);
         if (!valid || type === null) return faulty(context, rows, node);
-        return rows.expression(node, type, new Choice(test, this.left, this.right));
+        const result = rows.expression(node, type, new Choice(test, this.left, this.right));
+        if (rows.changes(this.left) || rows.changes(this.right)) rows.change(result);
+        return result;
     }
 }

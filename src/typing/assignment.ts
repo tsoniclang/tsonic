@@ -13,8 +13,9 @@ import { kindUInt32, kindVoid } from "../types/domains.js";
 import { arithmeticFails } from "../types/faults.js";
 import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
+import { declareFunction, factAfter, settled, stored } from "./callables.js";
 import { type Context, unwritten } from "./context.js";
-import { Building, DirectCall, Faulty, Projection, View, type TypedExpression } from "./expressions.js";
+import { Building, DirectCall, Faulty, Projection, ValueCall, View, type TypedExpression } from "./expressions.js";
 import { fail } from "./exits.js";
 import { Destination } from "./findings.js";
 import { Local } from "./locals.js";
@@ -22,6 +23,7 @@ import { Request } from "./operands.js";
 import { arithmetic, ArithmeticRequest, shiftInRange } from "./operators.js";
 import { rights, writable } from "./places.js";
 import { Grant, lasting } from "./transfers.js";
+import { remember, resolve } from "./static.js";
 import { checkExpression } from "./spine.js";
 import { Declaration, Store, Update } from "./statements.js";
 
@@ -48,9 +50,10 @@ function declaredType(context: Context, annotation: NodeId): TypeId {
 export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Binding | Uninitialized,
     reports: mut<Reports>): Declaration | null {
     if (!is<Binding>(data)) {
+        const annotation = data.annotation.of(node);
+        if (!resolve(context, annotation, reports)) return null;
         const syntax = context.bindings.syntax();
         const name = data.name.of(node);
-        const annotation = data.annotation.of(node);
         const type = declaredType(context, annotation);
         if (!context.headers.loanAccess(annotation).value()) {
             reports.report(Finding.plain(issueLOAN01, syntax.span(node), null));
@@ -63,6 +66,7 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     const name = data.name.of(node);
     const source = data.value.of(node);
     const annotation = data.annotation === null ? null : data.annotation.of(node);
+    if (annotation !== null && !resolve(context, annotation, reports)) return null;
     const required = annotation === null ? null : declaredType(context, annotation);
     const expression = checkExpression(context, rows, new Request(source, required, false), reports);
     if (expression === null) return null;
@@ -76,16 +80,22 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     }
     if (required !== null && !Destination.value(required, annotation).fits(context, source, value.type, reports)) return null;
     const mode = annotation !== null ? new PassingMode(context.headers.loanAccess(annotation))
-        : is<DirectCall>(value.meaning) ? rights(context, rows, value).content : ownedPassing;
-    const grant = new Grant(mode, type, null);
+        : is<DirectCall | ValueCall>(value.meaning) ? rights(context, rows, value).content : ownedPassing;
+    const grant = Grant.binding(mode, type);
     const input = grant.source(rows, expression);
     if (!grant.accepts(context, rows, rows.expressions.at(input), reports)) return null;
     if (!mode.owned() && !lasting(context, rows, input, reports)) return null;
-    if (mode.mutable()) context.flow.exclusive(rows, input, syntax.span(source), reports);
     const mutable = data.role.same(localLet) && !mode.read();
+    const holds = mutable && mode.owned() && type.same(value.type);
+    if (!holds && !mode.mutable() && !settled(context, rows, input, reports)) return null;
+    if (mode.mutable()) context.flow.exclusive(rows, input, syntax.span(source), reports);
     const local = new Local(name, spelling(syntax, name), type, mode, mutable);
     const id = rows.locals.declare(node, local);
-    if (!mutable) rows.known.bind(id, expression);
+    if (mutable) declareFunction(context, rows, id, expression);
+    else {
+        rows.known.bind(id, expression);
+        if (mode.owned()) remember(context, rows, id, node, expression);
+    }
     return new Declaration(id, input);
 }
 
@@ -110,9 +120,11 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     const value: TypedExpression = rows.expressions.at(expression);
     if (is<Faulty>(value.meaning)) return null;
     if (operator === null) {
-        if (!initial && !new Grant(ownedPassing, left.type, null).accepts(context, rows, value, reports)) return null;
+        if (!initial && !Grant.binding(ownedPassing, left.type).accepts(context, rows, value, reports)) return null;
         if (!Destination.value(left.type, access.site).fits(context, data.value.of(node), value.type, reports)) return null;
-        context.flow.assign(rows, id, value.type, context.bindings.syntax().span(target), reports);
+        if (!stored(context, rows, id, expression, reports)) return null;
+        const fact = factAfter(context, rows, id, expression);
+        context.flow.assign(rows, id, fact, context.bindings.syntax().span(target), reports);
         return new Store(id, expression);
     }
     const selected = arithmetic(context, new ArithmeticRequest(operator, null, false), left, value, reports);
@@ -129,5 +141,6 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
         rows.fail(expression);
         fail(context, site, reports);
     }
+    context.flow.exclusive(rows, id, context.bindings.syntax().span(target), reports);
     return new Update(id, selected, expression, fails);
 }

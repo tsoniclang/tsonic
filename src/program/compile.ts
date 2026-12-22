@@ -1,44 +1,60 @@
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import type { Constant } from "../core/constant.js";
-import type { InstanceId, InstanceKey } from "../core/key.js";
+import { ClosureKey, type InstanceId, InstanceKey } from "../core/key.js";
 import { issueDROP03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
+import type { GroupCode } from "../instances/template.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type HeaderTasks, resolveHeaders } from "../signatures/headers.js";
-import type { Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
 import { Routine } from "../syntax/declaration.js";
 import { checkConstructors } from "../typing/construction.js";
 import { preparePrimitives } from "../typing/context.js";
+import type { Selected } from "../typing/targets.js";
 import type { Effects } from "../verify/effects.js";
-import { Handover } from "../verify/handover.js";
-import { instanceOwner, Replacements } from "../verify/replacement.js";
-import { verify } from "../verify/verify.js";
-import { publish } from "./declarations.js";
+import { Demands } from "../verify/demands.js";
+import { publish, publishClosure } from "./declarations.js";
 import { Demand } from "./demand.js";
 import { application, library, type Roots } from "./entries.js";
+import { Groups } from "./groups.js";
 import { Program, ProgramRows } from "./program.js";
-import { BodyEvidence, sites } from "./sites.js";
-import { Pending } from "./pending.js";
+import { sites } from "./sites.js";
+import { Facts, Pending } from "./pending.js";
 import { Templates } from "./templates.js";
+
+// The function, then its arrows in the order of their numbers.
+function deliver(bindings: Bindings, facts: Facts, target: Selected, code: owned<GroupCode>, rows: mut<ProgramRows>): void {
+    let rest = move(code);
+    publish(bindings, facts.headers, target, rest.take(), rows);
+    while (rest.count() !== 0) {
+        const arrow = new Id<ClosureKey>(rows.closures.count());
+        const type = facts.demand.arrows.type(arrow);
+        publishClosure(facts.headers, facts.demand.arrows.node(arrow), type, rest.take(), rows);
+    }
+}
 
 class Bodies {
     private pending: Pending;
+    // The constants of bodies that are only checked.
+    private hidden: Arena<Constant>;
     private templates: Templates;
 
     constructor() {
         this.pending = new Pending();
+        this.hidden = new Arena<Constant>();
         this.templates = new Templates();
     }
 
     private drain(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, constants: mut<Arena<Constant>>,
         reports: mut<Reports>): boolean {
         while (this.pending.count() < demand.count()) {
-            const body = this.templates.body(headers, demand, this.pending.count(), constants, reports);
+            const first = demand.arrows.count();
+            const bodies = this.templates.body(headers, demand, this.pending.count(), constants, reports);
             if (reports.stopped()) return false;
-            this.pending.add(move(body));
+            this.pending.add(first, move(bodies));
         }
         return true;
     }
@@ -56,29 +72,29 @@ class Bodies {
         }
         let constants = new Arena<Constant>();
         if (!this.drain(headers, demand, constants, reports)) return false;
-        this.pending.privateConstants = move(constants);
+        this.hidden = move(constants);
         return true;
     }
 
     finish(this: owned<Bodies>, bindings: Bindings, headers: Headers, demand: Demand,
         rows: mut<ProgramRows>, reports: mut<Reports>): void {
-        const effects = this.pending.effects(bindings, headers, demand, rows.constants, reports);
+        const facts = new Facts(headers, demand);
+        const effects = this.pending.effects(facts, rows.constants, this.hidden, reports);
         if (effects === null) return;
-        const syntax = bindings.syntax();
-        let replacements = new Replacements();
+        const groups = new Groups(facts, effects);
+        let demands = new Demands();
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
-            const body = this.pending.take(i);
-            if (body === null) continue;
-            const instance = new Id<InstanceKey>(i);
-            const evidence = i < this.pending.published ? new BodyEvidence(syntax, rows.constants, demand, headers, instance)
-                : new BodyEvidence(syntax, this.pending.privateConstants, demand, headers, instance);
-            let handover = new Handover(instanceOwner(instance), replacements);
-            const checked = verify(move(body), effects, evidence, handover, reports);
+            const open = this.pending.take(i);
+            if (open === null) continue;
+            const published = i < this.pending.published;
+            const code = groups.check(move(open), published ? rows.constants : this.hidden, demands, reports);
             if (reports.stopped()) return;
-            if (checked === null || i >= this.pending.published || reports.hasErrors()) continue;
-            publish(bindings, headers, demand.selected(i), move(checked), rows);
+            if (code === null || !published || reports.hasErrors()) continue;
+            const target = demand.selected(i);
+            deliver(bindings, facts, target, move(code), rows);
         }
-        if (this.hooks(bindings, demand, effects, reports)) replacements.solve(reports);
+        groups.convert(rows.constants, demands);
+        if (this.hooks(bindings, demand, effects, reports)) demands.solve(reports);
     }
 
     // A cleanup method lets no error out. Nobody could catch it.

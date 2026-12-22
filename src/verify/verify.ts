@@ -10,9 +10,10 @@ import type { Region } from "../flow/regions.js";
 import { type borrow, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
+import { Course } from "./course.js";
 import type { Effects } from "./effects.js";
 import type { Evidence } from "./evidence.js";
-import { Course, Forward } from "./forward.js";
+import { Forward } from "./forward.js";
 import type { Handover } from "./handover.js";
 import { type Journal, Misuse } from "./journal.js";
 import { lends, Loans } from "./loans.js";
@@ -104,7 +105,7 @@ function addPlaces(body: mut<Body>, places: List<NewPlace>): void {
 }
 
 // Null after a finding or if the work is refused. `reports` has the reason. After the last body the caller has to solve
-// the replacements that the handovers have recorded.
+// the demands that the handovers have recorded.
 export function verify(body: owned<Body>, effects: Effects, evidence: Evidence, handover: mut<Handover>, reports: mut<Reports>): Verified | null {
     let facts = new Facts();
     const places = analyse(new Course(body, effects, evidence), handover, facts, reports);

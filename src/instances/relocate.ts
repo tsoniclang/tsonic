@@ -2,28 +2,36 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { BuiltInTarget, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/call.js";
 import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
-import type { InstanceId, InstanceKey } from "../core/key.js";
+import { type BodyId, type ClosureId, ClosureKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Operand, Taken } from "../core/place.js";
-import type { Run } from "../core/run.js";
-import { Error, is, type uint32 } from "../platform/core.js";
+import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
+import type { Range } from "./template.js";
 
 // A body uses contiguous constants. Only their offset changes. Calls and types may coalesce.
 export class Relocation {
     types: PairIndex;
     targets: PairIndex;
     matches: PairIndex;
-    private readonly source: Run<Constant>;
+    private safe: PairIndex;
+    private readonly source: Range;
     private readonly first: uint32;
+    private readonly closures: uint32;
 
-    constructor(source: Run<Constant>, first: uint32) {
+    // The instance gets constants from `first` and closures from `closures`.
+    constructor(source: Range, first: uint32, closures: uint32) {
         this.source = source;
         this.first = first;
+        this.closures = closures;
         this.types = new PairIndex();
         this.targets = new PairIndex();
         this.matches = new PairIndex();
+        this.safe = new PairIndex();
     }
+
+    prove(this: mut<Relocation>, position: uint32): void { this.safe.insert(position, 0, 0); }
+    fails(position: uint32, possible: boolean): boolean { return possible && this.safe.lookup(position, 0) === null; }
 
     type(id: TypeId): TypeId {
         const result = this.types.lookup(id.position, 0);
@@ -31,18 +39,30 @@ export class Relocation {
         return new Id<TypeRow>(result);
     }
 
-    private instance(id: InstanceId): InstanceId {
+    // Each body numbers its own slots.
+    begin(this: mut<Relocation>): void { this.matches = new PairIndex(); }
+
+    instance(id: InstanceId): InstanceId {
         const result = this.targets.lookup(id.position, 0);
         if (result === null) throw new Error("Missing application projection");
         return new Id<InstanceKey>(result);
     }
 
     private constant(id: ConstantId): ConstantId {
-        if (id.position < this.source.first || id.position - this.source.first >= this.source.count) {
+        const source = this.source.constants;
+        if (id.position < source.first || id.position - source.first >= source.count) {
             throw new Error("Constant outside template");
         }
-        return new Id<Constant>(this.first + (id.position - this.source.first));
+        return new Id<Constant>(this.first + (id.position - source.first));
     }
+
+    private body(id: BodyId): BodyId {
+        if (is<Id<InstanceKey>>(id)) return this.instance(id);
+        return this.closure(id);
+    }
+
+    // The closures of a group stay together.
+    closure(id: ClosureId): ClosureId { return new Id<ClosureKey>(this.closures + (id.position - this.source.closures)); }
 
     taken(value: Taken): Taken { return is<Id<Constant>>(value) ? this.constant(value) : value; }
     operand(value: Operand): Operand { return is<Id<Constant>>(value) ? this.constant(value) : value; }
@@ -50,7 +70,10 @@ export class Relocation {
     target(target: Target): Target {
         if (is<Id<InstanceKey>>(target)) return this.instance(target);
         if (is<BuiltInTarget>(target)) return new BuiltInTarget(target.operation, this.type(target.type));
-        if (is<ValueTarget>(target)) return new ValueTarget(this.taken(target.callee));
+        if (is<ValueTarget>(target)) {
+            const known = target.known;
+            return new ValueTarget(this.taken(target.callee), known === null ? null : this.body(known));
+        }
         if (is<RequirementTarget>(target) || is<EvaluationTarget>(target)) throw new Error("Unresolved open call");
         return target;
     }

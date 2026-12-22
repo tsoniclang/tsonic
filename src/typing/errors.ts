@@ -7,7 +7,7 @@ import { ownedPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Calculation, Conversion, DirectCall, Element, ErrorValue, type ExpressionId, Faulty, type Meaning,
-    UnaryCalculation } from "./expressions.js";
+    UnaryCalculation, ValueCall } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { Grant } from "./transfers.js";
 
@@ -17,7 +17,7 @@ export function errorType(context: mut<Context>): TypeId {
 
 // Each call is taken as one that can fail. Verify knows the bodies and is more exact.
 export function canFail(meaning: Meaning): boolean {
-    if (is<DirectCall>(meaning)) return true;
+    if (is<DirectCall | ValueCall>(meaning)) return true;
     if (is<Element>(meaning)) return meaning.bound !== null;
     if (is<Calculation>(meaning)) return meaning.fails;
     if (is<UnaryCalculation>(meaning)) return meaning.fails;
@@ -43,7 +43,7 @@ export class NewError implements ImplicitlyCopyable {
         const value = rows.expressions.at(id);
         const input = this.input;
         if (is<Faulty>(value.meaning) || !input.fits(context, value.node, value.type, reports)
-            || !new Grant(ownedPassing, input.type, null).accepts(context, rows, value, reports)) return null;
+            || !Grant.binding(ownedPassing, input.type).accepts(context, rows, value, reports)) return null;
         return rows.expression(node, this.type, new ErrorValue(id));
     }
 }

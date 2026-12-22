@@ -1,15 +1,77 @@
-import { issueKIND03 } from "../diagnostics/codes.js";
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { issueKIND03, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import type { mut } from "../platform/core.js";
+import type { Region } from "../flow/regions.js";
+import { ConstantValue, LocalValue } from "../names/symbol.js";
+import { is, type mut, type uint32 } from "../platform/core.js";
 import { isStaticLiteral, staticLiteral } from "../signatures/static.js";
 import type { NodeId } from "../syntax/node.js";
-import type { TypeId } from "../types/type-rows.js";
+import { kindBoolean } from "../types/domains.js";
+import type { TypeId, TypeRow } from "../types/type-rows.js";
+import { Scalar } from "../types/value.js";
+import type { TypedRows } from "./body.js";
+import { type ExpressionId, StaticRead } from "./expressions.js";
+import type { LocalId } from "./locals.js";
 import { type Context, unwritten } from "./context.js";
+
+// Store the term on the ordinary root region. A move or a join can invalidate it.
+export function remember(context: mut<Context>, rows: mut<TypedRows>, local: LocalId, node: NodeId, id: ExpressionId): void {
+    if (!context.bindings.inputLocal(node)) return;
+    const kind = context.headers.types().kind(rows.locals.at(local).type);
+    if (!kind.numeric() && !kind.same(kindBoolean)) return;
+    const known = rows.known.value(rows.expressions, id);
+    const meaning = rows.expressions.at(id).meaning;
+    const term = is<StaticRead>(meaning) ? meaning.term : is<Scalar>(known) ? context.headers.editTypes().constant(known) : null;
+    if (term === null) return;
+    const domain = context.headers.types().staticDomain(term);
+    if (domain === null || !domain.same(rows.locals.at(local).type)) return;
+    const region = rows.places.regions.root(local.position + 1);
+    context.flow.inputs.insert(node.position, 0, region.position);
+    context.flow.facts.set(region, term);
+}
+
+function value(context: Context, site: NodeId, binder: NodeId | null, reports: mut<Reports>): TypeId | null {
+    const syntax = context.bindings.syntax();
+    const source = context.bindings.inputSource(site);
+    if (is<ConstantValue>(source)) return unwritten(site);
+    if (is<LocalValue>(source)) {
+        const position = context.flow.inputs.lookup(source.site.position, 0);
+        if (position !== null) {
+            const term = context.flow.facts.get(new Id<Region>(position));
+            if (term !== null) return term;
+            const name = syntax.child(source.site, 0);
+            reports.report(Finding.plain(issueLOCAL01, syntax.span(site), syntax.span(name)));
+            return null;
+        }
+    }
+    reports.report(Finding.plain(issueKIND03, syntax.span(site), binder === null ? null : syntax.span(binder)));
+    return null;
+}
+
+// Direct arguments, constructor heads, local annotations and patterns all use the same prepared ranges.
+export function resolve(context: mut<Context>, site: NodeId, reports: mut<Reports>): boolean {
+    const count = context.headers.inputs(site);
+    if (count === 0) return true;
+    let terms = new IdList<TypeRow>();
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const input = context.headers.input(site, i);
+        const data = context.bindings.staticInput(input);
+        const term = value(context, input, data === null ? null : data.binder, reports);
+        if (term === null) return false;
+        terms.append(term);
+    }
+    return context.headers.resolve(context.bindings, site, terms, reports);
+}
 
 // The same literal can fit one declaration and be outside the domain of another.
 export function writtenType(context: mut<Context>, site: NodeId, binder: NodeId, domain: TypeId | null,
     reports: mut<Reports>): TypeId | null {
+    if (domain !== null && context.bindings.inputSource(site) !== null && context.bindings.staticInput(site) === null) {
+        return value(context, site, binder, reports);
+    }
+    if (!resolve(context, site, reports)) return null;
     const written = context.headers.typeAt(site);
     if (written !== null) return written;
     const syntax = context.bindings.syntax();

@@ -2,19 +2,23 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeCandidate, chargeExpression } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { ClassValue } from "../names/symbol.js";
+import { ClassValue, LocalValue, ParameterValue } from "../names/symbol.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
-import { Binary, Call, Conditional, Construct, Index, Member, Unary } from "../syntax/expression.js";
+import { Arrow, Binary, Call, Conditional, Construct, Index, Member, Unary } from "../syntax/expression.js";
 import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryLogicalNot } from "../syntax/operation-roles.js";
 import { Identifier } from "../syntax/production.js";
+import { FieldHeader } from "../signatures/publication.js";
 import { comparison, shift } from "../syntax/operators.js";
 import { kindFloat64, kindInt32, kindNever, kindUInt32 } from "../types/domains.js";
 import { modeChecked } from "../types/operators.js";
 import type { TypedRows } from "./body.js";
 import { Collection, Subscript } from "./arrays.js";
+import { FunctionValue, noteFunction } from "./callables.js";
+import { ArrowSite } from "./captures.js";
 import { coalesce } from "./coalesce.js";
 import { CheckedCall, DeclaredCall, Invocation, LiteralInput, Receiver, type Selection, ungroup } from "./calls.js";
+import { PartialCall } from "./callee.js";
 import { type Context, type Expectation } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { canFail, NewError } from "./errors.js";
@@ -22,9 +26,10 @@ import { fail } from "./exits.js";
 import { Calculation, Conversion, DefaultObject, type ExpressionId, Faulty, type TypedExpression,
     UnaryCalculation } from "./expressions.js";
 import { refine } from "./places.js";
+import { Explicit } from "./transfers.js";
 import { Pattern } from "./patterns.js";
 import { Apply } from "./application.js";
-import { Alternatives, Arms, Joined, Method, Otherwise, Pair, Prefix, type Task, Then } from "./tasks.js";
+import { Alternatives, Arms, Joined, Method, Otherwise, Pair, Prefix, type Task, Then, Through } from "./tasks.js";
 import { instanceMember, member, SelectField } from "./members.js";
 import { writtenNumber } from "./literals.js";
 import { faulty, Operands, Request } from "./operands.js";
@@ -126,7 +131,14 @@ class Spine {
         const site = ungroup(syntax, callee);
         const form = syntax.production(site);
         if (!is<Member>(form)) {
-            const selected = invocation.select(context, rows.locals, callee, reports);
+            const name = is<Identifier>(form) ? context.bindings.value(site) : null;
+            if (!is<Identifier>(form) || is<LocalValue | ParameterValue>(name)) {
+                this.push(new Through(invocation, callee));
+                this.push(request.child(callee, null));
+                return;
+            }
+            const selected = invocation.select(context, callee, reports);
+            if (is<Explicit>(selected) && this.taken(context, rows, invocation, selected, reports)) return;
             this.arguments(context, rows, invocation, selected);
             return;
         }
@@ -142,7 +154,7 @@ class Spine {
             const selected = id === null ? null : invocation.declared(context, id, null, null, reports);
             this.arguments(context, rows, invocation, selected);
         } else {
-            this.push(new Method(invocation, name));
+            this.push(new Method(invocation, site, name));
             this.push(request.child(receiver, null));
         }
     }
@@ -152,9 +164,34 @@ class Spine {
         const receiver = this.results.pop();
         const value: TypedExpression = rows.expressions.at(receiver);
         const id = is<Faulty>(value.meaning) ? null : instanceMember(context, value.type, task.name, reports);
+        if (id !== null && is<FieldHeader>(context.headers.at(id))) {
+            const field = new SelectField(task.callee, task.name).select(context, rows, receiver, reports);
+            const place = field === null ? faulty(context, rows, task.callee) : field;
+            const refined = refine(context, rows, place);
+            this.results.append(noteFunction(context, rows, refined));
+            this.through(context, rows, new Through(task.invocation, task.callee), reports);
+            return;
+        }
         const supplied = new Receiver(receiver, value.type);
         const target = id === null ? null : task.invocation.declared(context, id, supplied, null, reports);
         this.arguments(context, rows, task.invocation, target);
+    }
+
+    // Calls the value that has just been evaluated.
+    private through(this: mut<Spine>, context: Context, rows: mut<TypedRows>, task: Through, reports: mut<Reports>): void {
+        const callee = this.results.pop();
+        const target = task.invocation.through(context, rows, task.callee, callee, reports);
+        this.arguments(context, rows, task.invocation, target);
+    }
+
+    // `move(arrow)` is one expression, because the arrow takes its captures.
+    private taken(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, target: Explicit,
+        reports: mut<Reports>): boolean {
+        const arrow = ungroup(context.bindings.syntax(), target.source);
+        if (!target.moving || !is<Arrow>(context.bindings.syntax().production(arrow))) return false;
+        const request = new Request(arrow, invocation.expected, invocation.checked);
+        this.results.append(new ArrowSite(arrow, invocation.node, true).check(context, rows, request, reports));
+        return true;
     }
 
     private arguments(this: mut<Spine>, context: Context, rows: mut<TypedRows>, invocation: Invocation,
@@ -167,9 +204,16 @@ class Spine {
         this.push(new Apply(invocation, target, prior));
         for (let remaining = invocation.count(); remaining > 0; remaining -= 1) {
             const node = invocation.argument(context.bindings.syntax(), remaining - 1);
-            if (is<Collection>(target)) this.push(new Request(node, target.input.type, invocation.checked));
-            else if (is<DeclaredCall | NewError>(target)) {
-                const input = is<NewError>(target) ? target.input : target.input(context, remaining - 1);
+            const position = remaining - 1;
+            if (is<PartialCall>(target)) {
+                if (writtenNumber(context.bindings.syntax(), node) !== null) continue;
+                const pattern = target.input(context, position);
+                const known = context.headers.types().open(pattern) ? null : pattern;
+                this.push(new Request(node, known, invocation.checked));
+            } else if (is<Collection>(target)) this.push(new Request(node, target.input.type, invocation.checked));
+            else if (is<DeclaredCall | FunctionValue | NewError>(target)) {
+                const input = is<NewError>(target) ? target.input
+                    : is<DeclaredCall>(target) ? target.input(context, position) : target.input(context, position);
                 const literal = writtenNumber(context.bindings.syntax(), node);
                 if (literal === null) this.push(new Request(node, input.type, invocation.checked));
                 else this.push(new LiteralInput(node, input, literal));
@@ -208,9 +252,12 @@ class Spine {
             this.push(request.child(data.receiver.of(node), null));
         } else if (is<Call | Construct>(data)) {
             this.call(context, rows, request, data, reports);
+        } else if (is<Arrow>(data)) {
+            this.results.append(new ArrowSite(node, node, false).check(context, rows, request, reports));
         } else {
             const value = request.leaf(context, rows, reports);
-            this.results.append(refine(context, rows, value));
+            const refined = refine(context, rows, value);
+            this.results.append(noteFunction(context, rows, refined));
         }
     }
 
@@ -224,11 +271,15 @@ class Spine {
         const value = this.results.pop();
         if (is<Subscript>(task)) {
             const element = task.select(context, rows, this.results.pop(), value, reports);
-            return element === null ? faulty(context, rows, task.node) : refine(context, rows, element);
+            if (element === null) return faulty(context, rows, task.node);
+            const refined = refine(context, rows, element);
+            return noteFunction(context, rows, refined);
         }
         if (is<SelectField>(task)) {
             const field = task.select(context, rows, value, reports);
-            return field === null ? faulty(context, rows, task.node) : refine(context, rows, field);
+            if (field === null) return faulty(context, rows, task.node);
+            const refined = refine(context, rows, field);
+            return noteFunction(context, rows, refined);
         }
         if (is<Prefix>(task)) return task.request.unary(context, rows, task.unary, value, reports);
         if (is<Joined>(task)) {
@@ -275,6 +326,7 @@ class Spine {
             const task = popRow(this.pending);
             if (is<Request>(task)) this.visit(context, rows, task, reports);
             else if (is<Method>(task)) this.method(context, rows, task, reports);
+            else if (is<Through>(task)) this.through(context, rows, task, reports);
             else if (is<Pair>(task)) this.next(context, rows, task, reports);
             else if (is<Then>(task)) {
                 const test = this.results.at(this.results.count() - 1);

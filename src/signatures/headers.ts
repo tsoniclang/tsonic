@@ -1,6 +1,7 @@
 import { routineRequirement, routineMethod, routineExternalFunction, contractInterface } from "../syntax/declaration-roles.js";
 import { is, move, Error, type origins, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
-import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, Declarations, FieldHeader, Headers,
+import { Headers } from "./completed.js";
+import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, Declarations, FieldHeader,
     InterfaceHeader, type Header } from "./publication.js";
 import { definitionName, type DeclarationList, type DeclarationId } from "../names/declaration.js";
 import { Contract as Aggregate, Constructor, TypeAlias, ModuleConstant, Routine, Field } from "../syntax/declaration.js";
@@ -292,8 +293,7 @@ export class HeaderTasks {
             throw new Error("Cannot publish unfinished headers");
         }
         this.signatures.requireClosed();
-        return new Headers(this.table, this.rows, this.signatures.annotations, this.conformance.finished(),
-            this.signatures.substitutions);
+        return new Headers(this.table, this.rows, this.signatures, this.conformance.finished());
     }
 
     count(): uint32 { return this.rows.count(); }
