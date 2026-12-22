@@ -1,4 +1,5 @@
 import { Arena } from "../base/arena.js";
+import { StaticConstant } from "../core/constant.js";
 import type { Taken } from "../core/place.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
@@ -7,7 +8,7 @@ import { ownedPassing, readPassing, type PassingMode } from "../types/type-rows.
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
 import { ArrayValue, Building, Element, FinFrom, Present, Projection, Tested, View, Transfer, Calculation,
-    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, Negation, Read,
+    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, Negation, Read, StaticRead,
     ShortCircuit, type TypedExpression, UnaryCalculation } from "../typing/expressions.js";
 import { buildArray, finite, Snapshot } from "./arrays.js";
 import { presentArm, retained } from "./coalesce.js";
@@ -44,6 +45,10 @@ class Expressions {
         const op = row.meaning;
         if (is<Scalar>(op) || is<string>(op)) {
             this.put(constant(frame, row.type, op));
+            return;
+        }
+        if (is<StaticRead>(op)) {
+            this.put(frame.constants.add(new StaticConstant(row.type, op.term)));
             return;
         }
         if (is<DefaultObject>(op)) {

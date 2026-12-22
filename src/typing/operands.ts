@@ -2,8 +2,8 @@ import { issueBODY05, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
-import { Absence, LocalValue, ParameterValue } from "../names/symbol.js";
-import { is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { Absence, BinderValue, LocalValue, ParameterValue } from "../names/symbol.js";
+import { Error, is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { type Binary, type Unary } from "../syntax/expression.js";
 import { falseLiteral, Literal, literalThis, nullLiteral, trueLiteral } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
@@ -19,7 +19,7 @@ import { receiver } from "./construction.js";
 import { absenceTest } from "./patterns.js";
 import { ChoiceSite, choiceType, condition, equality } from "./conditions.js";
 import { type Context, type Expectation, unwritten } from "./context.js";
-import { Calculation, Choice, Comparison, type ExpressionId, Faulty, Negation, Present, Read, ShortCircuit,
+import { Calculation, Choice, Comparison, type ExpressionId, Faulty, Negation, Present, Read, ShortCircuit, StaticRead,
     type TypedExpression, UnaryCalculation } from "./expressions.js";
 import { invalidOperand } from "./findings.js";
 import { fitNumber } from "./literals.js";
@@ -75,6 +75,13 @@ export class Request implements ImplicitlyCopyable {
             return faulty(context, rows, this.node);
         }
         if (is<Absence>(value)) return rows.expression(this.node, types.existingPrimitive(kindAbsence), Scalar.absent());
+        if (is<BinderValue>(value)) {
+            const term = context.headers.typeAt(value.site);
+            if (term === null) throw new Error("Missing static binder");
+            const domain = types.staticDomain(term);
+            if (domain === null) throw new Error("Missing static domain");
+            return rows.expression(this.node, domain, new StaticRead(term));
+        }
         if (!is<LocalValue>(value) && !is<ParameterValue>(value)) return unwritten(this.node);
         const local = rows.locals.resolve(value);
         if (local === null) {

@@ -10,6 +10,12 @@ import type { Selected } from "./targets.js";
 
 export type ExpressionId = Id<TypedExpression>;
 
+export class StaticRead implements ImplicitlyCopyable {
+    readonly term: TypeId;
+
+    constructor(term: TypeId) { this.term = term; }
+}
+
 export class Read implements ImplicitlyCopyable {
     readonly local: LocalId;
 
@@ -260,7 +266,7 @@ export class Faulty implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Meaning = Scalar | string | Read | Building | Projection | DefaultObject | Transfer
+export type Meaning = Scalar | string | StaticRead | Read | Building | Projection | DefaultObject | Transfer
     | Element | ArrayValue | FinFrom | DirectCall | Conversion | UnaryCalculation | Calculation
     | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | ErrorValue | Faulty;
 
