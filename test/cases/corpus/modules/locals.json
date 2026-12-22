@@ -223,6 +223,27 @@
           "limited": { "dimension": "depth" }
         }
       ]
+    },
+    {
+      "rule": "a name of an inner block does not meet a name that the outer block declares later",
+      "cases": [
+        {
+          "name": "name-inner-block-outer-later-1",
+          "source": [
+            "function f(b: boolean): int32 { if (b) { const x: int32 = 1; return x; } const x: int32 = 2; return x; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "name-inner-block-outer-later-2",
+          "source": [
+            "function f(): int32 { const k = (x: int32): int32 => x; const x: int32 = k(2); return x; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
     }
   ]
 }
