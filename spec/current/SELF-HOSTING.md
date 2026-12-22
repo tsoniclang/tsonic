@@ -364,7 +364,9 @@ different equations.
 An append or replacement takes one independent owner. On success the
 list retains it. Replacement releases the displaced item. An exchange
 installs the incoming owner and transfers the displaced one to the
-caller. It validates the index and new item before changing storage.
+caller. Its generic result is `origins<Value, rows>`. Only the old row
+can contribute carried dependencies. The index and incoming owner cannot.
+It validates the index and new item before changing storage.
 Swapping two rows checks both indices before exchanging the owners
 under a single exclusive grant. Equal in-range indices leave the row in place. A pop removes
 the last live element and transfers it to the caller. Reject an empty
