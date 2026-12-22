@@ -222,7 +222,11 @@ If the place is certainly one whole slot or field, the new entries replace the o
     { let b = 2; e = new Editor(b); }    // allowed: e is a local, but b ends here and breaks the loan
     e.value = 3;                         // LOAN02
 
-**Calls.** The result of a call that is a loan or contains loans depends on the inputs that the signature names as origins, for each loan position: on the entries of those inputs. An input that is lent for change can get new loans during the call, but only from origins that its own declaration admits. `Effects` therefore also answers `signature(target)`. The body of the called function is never looked at.
+**Calls.** The result of a call that is a loan or contains loans depends on the inputs that the signature names as origins, for each loan position: on the entries of those inputs. An input that is lent for change can get new loans during the call, but only from origins that its own declaration admits. `Evidence` supplies the same numbered promises for a call and for the body that must honor them. The body of the called function is never looked at.
+
+Expand a closed type once with `expandOrigins`. A `LoanPosition` records access, whether cleanup can reach this loan, and the number of fields from the root. Keep field positions for verification and use declaration identities for matching an origin. A hook on a containing owner can use the loan. A hook on a sibling or beyond the borrowed field cannot. An array or union combines the hidden paths at that step.
+
+Project the signature's `ResultBinding` once per instance. Each `OriginPromise` names a result position, input, source position and access. A null result position means the result is itself a loan. A null source means the storage of the input. A carried source contributes its compatible positions according to the suffix selected by `inputDepth`, or all of them if no path was selected. The receiver is input zero for methods. Constructor promises use the field origins already recorded in the signature. Their first explicit parameter is input zero, since the object under construction is the result. Charge the work of expansion and matching at the declaration before verification.
 
 **Inputs.** What a caller provides is a place of its own: "behind input `i`, at position `k`". A local never overlaps with it.
 
@@ -253,6 +257,8 @@ If the place is certainly one whole slot or field, the new entries replace the o
 | lowering/places | One evaluation of a root, field positions and steps through a loan | Access checks |
 | lowering/transfers | Preparation of inputs, loans, moves and copies from the selected use | Selection of a grant |
 | lowering/construction | Start and completion of the result object | Whether completion is legal |
+| program/loans (not written yet) | Numbered loan positions of a closed type, field positions and hooks that can reach a loan | Active loans at a point |
+| program/promises (not written yet) | Signature origins projected to numbered input and result positions for each instance | Body analysis |
 | program/layouts | Reachable layouts, fields, hooks and cleanup parts in the program | Physical representation |
 
 These extend the [scalar stages](02-functions.md). The same body checker, expression stack, lowering frame, demand queue and verifier serve ordinary functions, methods and constructors. A class with no type parameters has one closed type. Part 5 supplies the substitutions for an applied class.
