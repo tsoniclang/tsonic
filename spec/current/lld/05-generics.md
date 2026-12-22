@@ -1,0 +1,93 @@
+# 5. Generics, interfaces, instances, overloads and operators
+
+[Design index](README.md) · [Core and program](00-core-and-program.md) · [Headers](01-source-to-signatures.md) · [Functions](02-functions.md) · [Ownership](03-ownership.md) · [Unions](04-unions.md)
+
+A body chooses each operation once, in the environment of its declaration. For example, if a call on `T` selects `show<T>(x: T)`, an instance with `T = int32` keeps that call even if there is a `show(x: int32)` in the same family. A call through a requirement keeps its slot until the implementation is known.
+
+## 1. Files
+
+Existing files keep the responsibilities in parts 0 to 4. In particular, `types/substitution` is the one operation for substitution, `signatures/interfaces` proves conformance and `program/demand` owns the queue.
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| signatures/specialize (not written yet) | Apply owner and callable arguments to a published header and check its restrictions | Choosing the actuals |
+| typing/targets (not written yet) | Selected declaration, requirement, interface slot or callable value, with its instantiated signature | Instance numbers |
+| typing/candidates (not written yet) | Enumerate a family including the operators of both owners, compare applicable candidates, explain failure | Checking a body |
+| typing/attempt (not written yet) | One trial, its local rows, findings and changes to facts, commit or discard | Ranking |
+| typing/inference (not written yet) | Equations, solutions and pending equations with the source of each | Checking a contextual body |
+| typing/static (not written yet) | Read an ordinary, constructor or static argument in the current context | Evaluating a fragment |
+| typing/dependencies (not written yet) | Provisional facts and their dependencies on selections at a loop header | Joining flow states |
+| typing/interfaces (not written yet) | Select a required member or an interface conversion and its access | Building a delivery table |
+| lowering/interfaces (not written yet) | Install the chosen conversion and receiver in core | Conformance |
+| instances/keys (not written yet) | Intern a declaration, owner and ordered arguments by value | Reachability |
+| instances/template (not written yet) | Verified source body, the meanings of its local target ids and the outstanding checks | Checking syntax |
+| instances/substitute (not written yet) | Substitute a verified body, its places, slots, operations, constants and targets | Choosing calls |
+| instances/normalize (not written yet) | Restore canonical tests, steps and conversions for closed unions | Ownership decisions |
+| instances/checks (not written yet) | Discharge delayed length, index, numeric and construction checks | Running a verifier rule |
+| program/templates (not written yet) | Schedule open bodies and their proofs by declaration, including recursive groups | Forming a substitution |
+| program/deliveries (not written yet) | Concrete and interface pair, ordered witnesses and reachable implementations | Looking up a member by spelling |
+
+## 2. Bindings and identity
+
+* `Arguments` is an ordered run of interned types. A constructor keeps its kind, a static value keeps its exact domain and bits. Equality compares the entries. Two runs at different offsets can be equal.
+* `InstanceKey { declaration, owner, actuals }` uses the applied owning type for a member, constructor or hook, and no owner for a free function. The actuals are those of the callable itself. Thus `Box<int32>.get` differs from `Box<string>.get` even when neither method declares a binder.
+* `specialize(headers, key, site, reports)` gives the signature, receiver mode and body result. Bind the receiver first, then the callable arguments in declaration order. Carry forward the published requirements on value positions, kinds, capabilities, origins and interface claims. Use the header's implementation evidence. Project member types, including fields, in that same environment. Keep a mutable view of the type interner only during formation.
+* A direct target in typing holds this application and its signature. Other targets are a requirement on a type with its actuals, a slot of an interface or a previously evaluated callable. Each has just the data of that case. Bodies refer to these by id. `DirectCall` and a use as a function value share the selected application. The ordered runtime inputs include the receiver first when present.
+
+## 3. Select a call
+
+`select(invocation, family, context, rows, reports)` gives one checked application or a finding. Use the same path for a single declaration, an overload, a constructor and a declared operator. A built-in with its own grammar still uses the same operand checks. The expression spine schedules nested trials.
+
+1. Form the visible family. Look on both owners for a declared binary operator, visiting a shared declaration once. Reject a wrong runtime count first. Match explicit arguments to the binder count and sorts of each remaining candidate. A name can be a type for one candidate and a known value for another.
+2. An `Attempt` reads the caller's rows and facts and owns an overlay of new rows, a substitution, findings and changes to facts. A nested attempt reads its parent's overlay. Its ids follow the visible prefix. Keep deltas using the existing marks for facts, locals and expression rows. An attempt spends work even on failure. A limit stops selection. No speculative instance, evaluation result, layout, capture or loan enters the program.
+3. A solution entry is a type and its evidence site. Bind explicit inputs, then collect equations from typed operands and written components of arrows. Match applications structurally through nested arguments, extents, callable modes and constructor applications. Equal evidence coalesces. A contradiction points to both inputs. For an open union wait until exactly one compatible callable arm can supply an equation. Retry waiting equations when a slot is filled.
+4. Supply literal defaults after the typed evidence, retry pending equations and check contextual arrows whose inputs are known. A written return annotation is evidence. A desired outer result or a guess about the body of the arrow cannot solve a missing input. A failing arrow body can remove an otherwise compatible candidate. Part 6 owns the body and captures.
+5. Reject outstanding holes and recheck static domains and all restrictions on the complete vector. Check arguments in source order with their instantiated expectations. Preserve exclusive effects inside the trial for later arguments. Grade each argument as exact or inclusion. A deferred choice that succeeds counts as inclusion. One candidate wins if it is no worse everywhere and better somewhere than every other candidate. Equal or incomparable best candidates are ambiguous. Ownership cannot break a tie.
+6. Append the winner's rows once and commit its facts and grants. Discard the other overlays. On failure keep the applicable reason and related declaration or parameter sites in source order. For a compound operator take the original place and indices once, check the chosen result against the destination and write it back.
+
+An immutable scalar initializer supplies its known value on paths where the local is live. Its value ends at a move. Join by agreement on every incoming path. A moved static argument rules out that interpretation alone. Body annotations, constructor heads and patterns consult the same environment. A module constant or an open evaluation request uses the contract of [part 7](07-evaluation.md).
+
+## 4. Loops
+
+Give each provisional header fact a source place. Record a dependence from a selection to each provisional fact it used. Record the reverse dependence when a selection determines a write, exclusive use or whether a back edge exists. A write common to every viable choice weakens the fact independently. A test inside the loop can establish a fresh fact. Only paths that could reach the header contribute, including a path cut off by the selected nonreturning overload itself.
+
+At the back edge use strongly connected components. Report each cyclic selection with the intervening choice and original fact sites in source order. Outside cycles, replay with the weaker facts using the existing loop rounds. Discard provisional diagnostics and rows, keeping the work charge. Declaration order cannot decide the result.
+
+## 5. From a template to an instance
+
+`program/templates` checks every source definition once, including unused templates. Check and lower against symbolic inputs. A template has its own table of selected keys, constants and deliveries. An `InstanceId` inside it indexes that table. For example, a recursive call can name the key of `f<T>` without demanding a second body. The table records exactly one application per distinct symbolic key. An unresolved requirement uses `RequirementTarget`. An open fragment uses `EvaluationTarget`.
+
+A definition without binders of its own or of its owner is already closed. Verify it once. For an open definition use the same effect scan and solver over declarations, with recursive groups together. The template evidence makes only claims that hold independently of the instance.
+
+- An open binder owes no cleanup and adds no hook or hidden loan to the open proof. Its bounds determine copy and transfer permission. Explicit loans and declared origins still apply.
+- A requirement or evaluation target introduces no failure edge during the open proof. It can complete subject to its declared result. Closed targets supply their actual effects.
+- A check that depends on a missing value keeps the operation and its origin. When the information is absent from core, the template keeps the delayed check with its type, inputs and site.
+
+Only a verified body can supply an instance. Use the body and discard the open proof's decisions about flags, releases and continuations.
+
+1. `reserve(key, site, reports)` interns a **closed** key, charges a new key once and puts it on the demand queue before any descendant. Repeated requests, including recursion, see the same id. A growing family of distinct applications consumes the instance budget with the request trail. Open definitions consume no runtime entry.
+2. `substitute(template, environment, requests, reports)` produces a core body and the keys it needs. Traverse the flat tables and regions with explicit work lists. Project all types including nested callable signatures, capture types, implicit receivers, fields, built-ins, static values and callable constants. Translate ids of targets and constants into the new environment. Request a concrete implementation for a requirement and an answer for an evaluation site. A closed body cannot keep an open target. No syntax or selection is needed here.
+3. Normalize unions with the type interner. Compare projected arms before removing duplicates, including when an argument itself becomes a union. Repartition tests and presence, remove redundant arm steps and identity conversions, and keep the original order, storage access and origins. For `T | U` with both arguments `A`, a test for `T` succeeds for the whole value. A test that becomes constant still evaluates the operand.
+4. Revisit extents including zero, construction, fixed indices and shift counts using actual static inputs. Project storage, layouts, loan positions, declared origins, replacement contracts, hooks and child duties on the actual owner. Feed closed targets to the existing effect solver. When a previously unknown operand becomes constant, recompute a possible numeric fault with `types/faults`. An operation already proved safe stays safe. Verify the normalized body in full even when all union arms stay distinct. Report a finding with the same code, primary site and related sites once across instances of a declaration. A template error prevents instantiation.
+5. Drain requests in stable source and input order. Only executable roots and their dependencies reach the program. Publish each verified closed body with its signature, origins and effects. A library export of an open definition alone produces no executable specialization. Keep private checks and their constants separate.
+
+## 6. Interface calls
+
+An implementation is the one proved for a particular claim and requirement by part 1. Bind the owner and actuals before projecting the implementation signature. A forwarded bound must entail the requested bound. There is no search for another member of the same name.
+
+For conversion to an interface, record the concrete type, applied interface and chosen access. A `DeliveryKey` is the pair of types. Its delivery contains implementations in interface slot order. Reserve each implementation with the concrete receiver. Lower to `InterfaceBuild` with the granted value or loan. A call through the interface has a `SlotTarget` and the interface value at input zero. A call on a constrained binder retains the requirement and its arguments until substitution supplies the witness. An owned receiver consumes the object. A read or mutable receiver keeps the same backing and restrictions through the conversion.
+
+## 7. Checks
+
+| Rules | Proof |
+| --- | --- |
+| R159–168, R215–219, R233–244 | Wrong kind, shape, count, visibility, constructor and bound. Check KIND02–03, SIG03, BOUND01, FIELD02, BODY05 and CALL01–05 with primary and related sites. |
+| R245–258, R278–285 | Exact, inclusion, tie, tradeoff, mixed kinds, static domain, moved constant, nested trials and delayed callable equations. Reverse declarations. Check CALL03, CALL04, CALL06, LOCAL01 and ARROW01. |
+| R206–208 | Independent writes, refreshed facts, exiting paths, two dependent calls and a nonreturning choice. Assert all LOOP02 sites in order. |
+| R233–234, R281–282, R294 | Operator on either side, repeated dimensions, a shared candidate and a compound place evaluated once. Check BODY02 on the result. |
+| R388–403 | Repeated and recursive instances, distinct owners, an unused invalid template, an expanding family at the limit, collapsed arms, newly known INDEX01 and NUM04, CALL02 for a wrong length, ORIGIN02 and FINISH02. |
+| Executable proof | Inspect closed program rows. Run emitted JavaScript for distinct specializations, a constrained call, an interface loan and an owned receiver. Compare results, effects, hooks and order. |
+
+## 8. Review points
+
+The first implementation covers application identity, explicit arguments and template substitution. The second adds inference, overloads and loop dependencies. The third closes interface deliveries and declared operators. Contextual bodies and capture storage use part 6. Evaluation requests use part 7. Identity, remapping and full closed verification are agreed. Selection, loop dependencies and delivery await the next review.

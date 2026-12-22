@@ -160,11 +160,9 @@ The low-level design of each part assigns the codes. Facts that need called func
 
 **Closures.** For every closure the verified body states, for each captured place, whether it is read, written or owned, and whether the environment can outlive the frame that made it.
 
-**Generics.** A template is verified once with symbolic types. `instances` substitutes types and targets in the verified core body. What happens next depends on the unions in the body:
-- If the arms of every union stay distinct, the checks that depend on closed types run on the instance: storage and layout, completion and release, copy and transfer, escape and origin projection, delivery, bounds, evaluation requests, and effects whose targets became concrete.
-- If arms become equal, the body is normalized again and every rule runs on the instance. There is no list of affected rules.
+**Generics.** A template is verified once with symbolic types. `instances` substitutes types and selected targets in the verified core body and normalizes it, including unions whose arms become equal. Every closed instance runs all the verifier rules with its own storage, hooks, origins, effects and release duties. This keeps one verification path even when the arms stay distinct. A definition without binders is already closed and is verified once.
 
-In both cases calls are not selected again, and an instance never excuses an error of the template.
+Calls are never selected again. An instance cannot excuse an error of its template.
 
 ## 7. Evaluation
 
@@ -230,6 +228,8 @@ Example of the intended style (lowering/coalesce.ts):
 - A hole on a failure edge still gives MOVE02 if the body has another ownership finding. If several owners need finishing on the same edge, each gives FINISH02. [Ownership and exits](lld/03-ownership.md) defines the order.
 - Cleanup is a use of each loan its hook can reach. If `g` is declared before `r`, then `g = new H(r)` can leave the hook of `g` reading the released `r`. That use gives LOAN02. The previous compiler accepted it.
 - A temporary whose hook can read a loan holds that loan until cleanup. For example, if `gg(x)` holds a mutable loan of `x` and has such a hook, `see(gg(x).v) + x` gives ACCESS03 at the last `x`.
+- An owner declared in the header of a `for` ends once, after the loop. A hole in it is reported there, and not also at a `break` before it.
+- If the value of an assignment moves the owner of its destination, as in `s.n = take(move(s))`, there is a MOVE02 at the destination in addition to the ACCESS03.
 - If one call has two independent access conflicts, each gets its own finding. The previous compiler stopped at the first.
 - When a loan escapes through a store, ORIGIN02 relates the rejected value to its backing declaration. The same backing can be borrowed on either arm of a conditional. Choosing one borrow site would hide the other path.
 - Source nesting is at most 128 levels, also if the project allows more. A deeper program ends with the limit `depth`. The previous compiler used the stack of the host and accepted deeper programs. ([Source to signatures](lld/01-source-to-signatures.md))

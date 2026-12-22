@@ -1,6 +1,7 @@
-import { issueLOCAL01 } from "../diagnostics/codes.js";
+import { issueBODY05, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { CoreDeclaration } from "../names/core.js";
 import { Absence, LocalValue, ParameterValue } from "../names/symbol.js";
 import { is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { type Binary, type Unary } from "../syntax/expression.js";
@@ -10,6 +11,7 @@ import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEq
     unaryLogicalNot } from "../syntax/operation-roles.js";
 import { Identifier, TextLiteral } from "../syntax/production.js";
 import { Kind, kindAbsence, kindBoolean, kindNever, kindString, kindUnion, kindVoid } from "../types/domains.js";
+import { arithmeticFails, unaryFails } from "../types/faults.js";
 import { relationEqual, relationNotEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "./body.js";
@@ -68,6 +70,10 @@ export class Request implements ImplicitlyCopyable {
         if (!is<Identifier>(data)) return unwritten(this.node);
         const value = context.bindings.requireValue(this.node, reports);
         if (value === null) return faulty(context, rows, this.node);
+        if (is<CoreDeclaration>(value) && value.isCollection()) {
+            reports.report(Finding.expected(issueBODY05, syntax.span(this.node), null, "Callable"));
+            return faulty(context, rows, this.node);
+        }
         if (is<Absence>(value)) return rows.expression(this.node, types.existingPrimitive(kindAbsence), Scalar.absent());
         if (!is<LocalValue>(value) && !is<ParameterValue>(value)) return unwritten(this.node);
         const local = rows.locals.resolve(value);
@@ -96,7 +102,8 @@ export class Request implements ImplicitlyCopyable {
         const operation = arithmetic(context, request, operand, null, reports);
         if (operation === null) return faulty(context, rows, this.node);
         const result = types.existingPrimitive(new Kind(operation.domain));
-        return rows.expression(this.node, result, new UnaryCalculation(operation, input));
+        const fails = unaryFails(operation, rows.known.bits(rows.expressions, input));
+        return rows.expression(this.node, result, new UnaryCalculation(operation, input, fails));
     }
 }
 
@@ -156,7 +163,10 @@ export class Operands implements ImplicitlyCopyable {
             return rows.expression(node, logical, new Comparison(relation, operation.domain, this.left, this.right));
         }
         const result = types.existingPrimitive(new Kind(operation.domain));
-        return rows.expression(node, result, new Calculation(operation, this.left, this.right));
+        const left = rows.known.bits(rows.expressions, this.left);
+        const right = rows.known.bits(rows.expressions, this.right);
+        const fails = arithmeticFails(operation, left, right);
+        return rows.expression(node, result, new Calculation(operation, this.left, this.right, fails));
     }
 
     choice(context: mut<Context>, rows: mut<TypedRows>, request: Request, test: ExpressionId, reports: mut<Reports>): ExpressionId {

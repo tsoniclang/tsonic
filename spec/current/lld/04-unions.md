@@ -18,6 +18,7 @@ The same storage can be seen as a union or as the arm that a test established. A
 | lowering/tasks | Pending evaluations, projections, branch destinations and incoming values | Choosing which expression to evaluate next |
 | lowering/unions | Test, payload step and widening | Selection of a source arm |
 | lowering/coalesce | Single evaluation and conditional result of coalescing | Type inference |
+| lowering/pins (not written yet) | Hold the parent of a computed destination or an array during evaluation of an operand | Deciding whether an access conflicts |
 | lowering/arrays | Creation, index snapshot, bound and element step | Proof of bounds |
 | program/targets | Read-only target queries during lowering for a reserved instance | Discovery of new instances |
 
@@ -52,7 +53,7 @@ Use `Facts` and `Paths` with stable paths as keys. Absence of a fact gives the d
 
 For `Test`, prepare a place once, including any computed root. Read the tag without copying the payload. A known test still evaluates its source. Use [`Widen`](00-core-and-program.md) at a union destination when the storage types differ and every possible arm fits, including after a test has excluded some arms of the source. This works for owned inputs and read loans. Narrowed reads and transfers use the typed path. Moving the active arm removes the owner of the entire union. Keep the payload alive for the destination. The emptied wrapper owes no release.
 
-For `left ?? right`, evaluate the left once, test for presence and select the present value or evaluate the right. The right runs only on absence. Install each result with its selected grant and any widening before leaving the arm. A fault or a return follows the existing edge rules. The same mechanism serves named places and computed values.
+For `left ?? right`, evaluate the left once, test for presence and select the present value or evaluate the right. The right runs only on absence. Install each result with its selected grant and any widening before leaving the arm. If the test already holds a read loan of exactly the result type, the present arm can pass that loan directly. For example, `x ?? y` on two optional integers can keep the read loan of the whole optional integer. This avoids a chain of loans of payloads wrapped back into the same union. A fault or a return follows the existing edge rules. The same mechanism serves named places and computed values.
 
 A layout follows every alternative and every element type. A releasable union has one `ArmPart` for each relevant alternative. Only the active one is released. A nonempty array of releasable elements has one `ElementsPart` and releases in reverse index order. The verifier and program use the same answers for the whole value and its parts.
 
@@ -62,7 +63,15 @@ Recognize the resolved collection declaration. A closed `FixedArray<T, N>` has a
 
 A subscript has an array, index, element type and a proof or a required check. A known unsigned index outside the extent gives INDEX01 at the index with the array as related position. An invalid subject or index type gives INDEX02. A literal still goes through the unsigned numeric checks. A `Fin<N>` proves the bound for its extent. `Fin.from<N>` returns the checked value or absence. A dynamic unsigned index without proof needs a `Bound` before the element is used.
 
-Prepare the receiver and index once, in order. A nonconstant index is a snapshot in a slot. Use that slot in the check and in every `ElementStep` for this use. A simple assignment prepares the address before its value. A compound assignment holds the same exclusive loan throughout. Reading or lending an element respects the receiver's access. Moving an element out is MOVE01. An unwritable destination gives FIELD06.
+Prepare the receiver and index once, in order. The array is [pinned](00-core-and-program.md) while the index is evaluated, so the index cannot change it or make a narrowed one absent. A nonconstant index is a snapshot in a slot. Use that slot in the check and in every `ElementStep` for this use. A simple assignment prepares the address before its value. A compound assignment holds the same exclusive loan throughout. Reading or lending an element respects the receiver's access. Moving an element out is MOVE01. An unwritable destination gives FIELD06.
+
+### Keeping a destination valid
+
+Hold a place while evaluating an expression that might invalidate it. A literal, a name and field reads from a name need no hold. A `Pin` has a read slot and no runtime action. It keeps the place and its enclosing storage valid while allowing writes strictly inside the place. The origin is the entire destination or subscript.
+
+- In `a[g(a)]`, pin the actual array before evaluating the index. End the pin with `Unpin` before checking the bound. For nested elements use the already evaluated indices and the chosen branch of the receiver.
+- For `s.p.n = f(s.p.m)`, prepare the destination, pin `s.p`, evaluate the right side and end the pin immediately before installation. A write to `s.p.m` is allowed. Replacing `s.p` or `s` is a conflict. A simple local assignment has no enclosing place.
+- A compound assignment already holds its exclusive loan through the write. An index on the way to that loan still needs its own pin.
 
 ## 7. Checks
 

@@ -5,6 +5,8 @@ const escapes = "0.2.0 accepts an unknown escape in a text. The language refuses
 const brace = "0.2.0 reports FIELD01 and FINISH02 for the whole block. The place is the closing brace (high-level design, section 11).";
 const types = "0.2.0 also reports ownership in a function with a type error (high-level design, section 11).";
 const depth = "0.2.0 has no ceiling for written nesting. The ceiling is 128 (high-level design, section 11).";
+const header = "0.2.0 also reports the hole at the break. The owner ends once, after the loop (high-level design, section 11).";
+const second = "0.2.0 reports the first conflict of a call only. The index is not known, so the second loan is in conflict too (high-level design, section 11).";
 const fields = "classes/fields:constructor-completion-read-authority-visibility-";
 const branches = "functions/branches:constructor-field-order-read-permission-";
 const terminal = "ownership/terminal-ownership:";
@@ -26,4 +28,6 @@ export const intended = new Map([
         "modules/locals:deep-block-checking-uses-bounded-1", "numbers/arithmetic:all-count-work-cuts-stop-2",
         "syntax/groups:large-type-nesting-does-not", "limits/budgets:parentheses-of-a-type-129", "limits/budgets:blocks-129",
         "limits/budgets:parentheses-of-a-value-129"].map(name => [name, depth]),
+    ["ownership/field-loops:outer-for-initializer-field-owners-5", header],
+    ["arrays/build:choice-indexing-protects-possible-bases-4", second],
 ]);

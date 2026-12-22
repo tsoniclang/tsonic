@@ -10,6 +10,7 @@ import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opDivide, opM
     opShiftLeft, opShiftRight, opSubtract, shift } from "../syntax/operators.js";
 import { type Assignment, Local as Binding, type Uninitialized } from "../syntax/statement.js";
 import { kindUInt32, kindVoid } from "../types/domains.js";
+import { arithmeticFails } from "../types/faults.js";
 import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { type Context, unwritten } from "./context.js";
@@ -120,5 +121,6 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
         reports.report(move(outOfRange));
         return null;
     }
-    return new Update(id, selected, expression);
+    const right = rows.known.bits(rows.expressions, expression);
+    return new Update(id, selected, expression, arithmeticFails(selected, null, right));
 }

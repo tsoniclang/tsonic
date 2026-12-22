@@ -41,11 +41,13 @@ export class Update implements ImplicitlyCopyable {
     readonly target: ExpressionId;
     readonly operation: NumericOperation;
     readonly value: ExpressionId;
+    readonly fails: boolean;
 
-    constructor(target: ExpressionId, operation: NumericOperation, value: ExpressionId) {
+    constructor(target: ExpressionId, operation: NumericOperation, value: ExpressionId, fails: boolean) {
         this.target = target;
         this.operation = operation;
         this.value = value;
+        this.fails = fails;
     }
 }
 

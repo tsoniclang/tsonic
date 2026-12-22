@@ -13,6 +13,26 @@ export function checkCollections(check, accepted) {
     const codes = text => diagnostics(text).map(([code]) => code);
     const inArray = body => collections + pair + "export function f(i:uint32):void{" + body + "}";
 
+    test("collection constructors and factories use their own literal domains and reject bare heads", () => {
+        const use = expression => collections + "export function f():void{" + expression + ";}";
+        for (const expression of ["new FixedArray<uint32,1>(-1)", "Fin.from<2>(-1)"]) {
+            assert.deepEqual(diagnostics(use(expression)), [["NUM01", "-1"]]);
+        }
+        assert.deepEqual(diagnostics(use("new Fin<4>(2)")), [["CALL05", "Fin"]]);
+        assert.deepEqual(diagnostics(use("Fin<4>(2)")), [["BODY05", "Fin"], ["SIG03", "<4>"]]);
+        assert.deepEqual(diagnostics(use("FixedArray<uint32,1>(1)")), [["BODY05", "FixedArray"], ["SIG03", "<uint32,1>"]]);
+        assert.deepEqual(diagnostics(use("const name=Fin")), [["BODY05", "Fin"]]);
+    });
+
+    test("a choice diagnostic keeps the grouping on each original operand", () => {
+        for (const value of ["(x??y)??(true)", "true?(x??y):(true)"]) {
+            const text = maybe + "return " + value + ";}";
+            const span = site => text.slice(site.start, site.end);
+            assert.deepEqual(run(text).diagnostics.map(d => [d.code, span(d.site), d.related.map(span)]),
+                [["BODY03", "(true)", ["(x??y)"]]]);
+        }
+    });
+
     test("null and undefined tests narrow either way, across short circuits and continuing paths", () => {
         for (const body of [
             "if(x===null)return 0;return x;",
@@ -84,6 +104,15 @@ export function checkCollections(check, accepted) {
         ok(prefix + "take((x??y).a,y.b);}");
     });
 
+    test("a read loan of the original union can come from either arm", () => {
+        const prefix = "function use(a:int32|null,b:mut<int32|null>):void{}" +
+            "export function f():void{let x:int32|null=1;let y:int32|null=2;let z:int32|null=3;";
+        for (const place of ["x", "y"]) {
+            assert.deepEqual(codes(prefix + "use(x??y," + place + ");}"), ["ACCESS03"]);
+        }
+        ok(prefix + "use(x??y,z);}");
+    });
+
     test("a member needs one possible receiver and a test refines only stable storage", () => {
         const prefix = "class A{n:int32;constructor(){this.n=1;}}class B{n:int32;constructor(){this.n=2;}}" +
             "export function f(x:A|B|null):int32{";
@@ -97,6 +126,7 @@ export function checkCollections(check, accepted) {
 
     test("coalescing a long chain is iterative and void cannot be tested for absence", () => {
         ok(maybe + "return " + "x??".repeat(1200) + "0;}");
+        ok("function use(i:int32):void{}" + maybe + "use(" + "x??".repeat(1200) + "0);return 1;}");
         for (const source of ["g()??1", "null??g()", "g()===null"]) {
             assert.deepEqual(codes("function g():void{}export function f():void{" + source + ";}"), ["BODY03"]);
         }

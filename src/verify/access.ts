@@ -98,7 +98,7 @@ export class Ledger {
         if (!this.storage.given(this.storage.regions.at(cell).root)) return noSupport();
         const changes = this.storage.lends(cell);
         const target = this.storage.target(cell);
-        return this.supports.withEntry(noSupport(), new Entry(target, changes, noMembers<Region>()));
+        return this.supports.withEntry(noSupport(), new Entry(target, changes, false, noMembers<Region>()));
     }
 
     supportOf(this: mut<Ledger>, held: Lending, cell: RegionId): SupportId {
@@ -239,7 +239,9 @@ export class Ledger {
         this.work += count;
         for (let position: uint32 = 0; position < count; position += 1) {
             const entry = this.supports.entryAt(support, position);
-            if (!changes && !entry.changes) continue;
+            if (entry.pins ? !changes || !whole : !changes && !entry.changes) continue;
+            // A change inside of a held place does not touch it.
+            if (entry.pins && this.storage.regions.at(at.region).depth > this.storage.regions.at(entry.region).depth) continue;
             if (!this.storage.regions.overlaps(entry.region, at.region) && !(whole && this.passes(entry, at.region))) continue;
             held.set(cell, this.supports.brokenBy(support, new Id<OperationRow>(this.now)));
             this.list(cell);

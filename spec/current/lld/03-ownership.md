@@ -70,10 +70,10 @@ A slot, and each field of an object that is taken apart, has a state. It says wh
 - A read, move or borrow of a place needs the slot, every field on the way, the place itself, and everything inside it. If the slot is missing, it is LOCAL01 at the root name of the place. If a part is missing, it is MOVE02 with the declaration of the field. Siblings of a hole can be used.
 - A write to a field needs the slot and every field on the way, but not the field itself. It fills the hole. A write of the whole object needs that the old one has no hole, because the old one is released: `x = new Box(2)` after `move(x.value)` is MOVE02. The hole stays after this finding, so the end of the scope reports it as well.
 - An edge that releases an object with a hole is MOVE02. This includes the `failed` edges: a hole has to be filled before something can fail.
-- An operation is **refused** if it misses an input or a part. Then each place that it would fill or empty gets the join of what it would get and what it had, and its parts stay as they are. A result is `Maybe`. So a name that was never set is reported at each read, an owner is still lost at the end after a refused move, and a slot without a name is refused without another finding. A transfer with this rule stays monotone.
+- An operation is **refused** if it misses an input or a part. Then each place that it would fill gets the join of what it would get and what it had, and its parts stay as they are. A result is `Maybe`. So a name that was never set is reported at each read, and a slot without a name is refused without another finding. A refused move takes nothing: after `move(pair)` with a hole in `pair` the hole can still be filled, without another finding. A move with this rule is not monotone where it is refused. That can only change what else is reported in a body that is refused already.
 - A value of an implicitly copyable type can be moved as well. It becomes `Empty` like any other, and it has no release.
 
-**Construction.** `Begin` starts an unfinished object: its slot is `Full` and has the mark `unfinished`, and each field has the row `Empty`. A write to a field that can be empty is a first store on the paths where it is. A constructor cannot move a field out of its object (MOVE01), so fields only arrive. `Complete` removes the mark. It needs all fields `Full`: otherwise FIELD01 for each missing field, with its declaration. A read of a field that is not `Full` is FIELD05 at the name of the field. A use of the whole object before `Complete` is FIELD03, without a related position. Lowering never joins a path on which the object is unfinished with one on which it is complete.
+**Construction.** An unfinished object cannot be used as a whole (FIELD03). One use is allowed: after the last field was written on every path, a method that only reads its receiver can be called, `this.data = 2; this.read();`. The operation is a `Borrow` for reading with the role of a receiver. The related site of a refused receiver is the name of the method. `Begin` starts an unfinished object: its slot is `Full` and has the mark `unfinished`, and each field has the row `Empty`. A write to a field that can be empty is a first store on the paths where it is. A constructor cannot move a field out of its object (MOVE01), so fields only arrive. `Complete` removes the mark. It needs all fields `Full`: otherwise FIELD01 for each missing field, with its declaration. A read of a field that is not `Full` is FIELD05 at the name of the field. A use of the whole object before `Complete` is FIELD03, without a related position. Lowering never joins a path on which the object is unfinished with one on which it is complete.
 
 An unfinished object is one owner from the moment the last field is filled, not from `Complete` on. If a check after that fails, the hook of the class runs. So its release depends on what is there:
 
@@ -180,7 +180,7 @@ A key without a row in the entry has the value that section 2 gives for a missin
 
 Let `F` be the effect of one round on the facts at the start of the body, `L(E)` the least `S` with `S = join(E, F(S))`, and `E1`, `E2` the entries of two visits at the same position, one after the other.
 
-1. `F` is monotone. This holds for each transfer and join. For an inner loop it holds by induction over the depth: its result is `L` of its entry, and `L` is monotone.
+1. `F` is monotone. This holds for each join and for each transfer that is not refused. A body with a refused transfer has a finding, and only the choice of its further findings depends on the order. For an inner loop it holds by induction over the depth: its result is `L` of its entry, and `L` is monotone.
 2. `E1 ≤ E2`, by induction over the rounds of the enclosing loop. The start of its first round is below the start of its second one, because a round starts with a join of the start before. If the start of a round is below that of the next, so are all points inside, because the transfers are monotone and the successors are fixed. An unreachable entry is below every other. If the enclosing loop itself is visited again, its new start is above the last one by the same claim one level further out. The outermost loop has one visit.
 3. `L(E1) ≤ L(E2)`, because `L` is monotone.
 4. `start ≤ L(E2)`: for a key in the changes both parts are below it, by 3 and because `E2 ≤ L(E2)`. For another key `start = entry`.
@@ -217,6 +217,12 @@ A cell behind an input that nothing has written holds what the caller put there:
 ### Accesses
 
 An operation reads or changes the place that it names. To **reach** a place is to follow its steps. At a `TargetStep` the walk continues at each entry of the cell. The result is a list of regions, each with the cells that were **used** on the way: these cells and the sets of their entries. Every cell on the way is accessed as well, in the same way as the place: `d.b = 5` through a loan in `d.b` is not possible while somebody reads `d`.
+
+A `Pin` makes an entry that is neither read nor changed but **held**. Its region is the place, its set is as for a borrow, and it uses no loan on the way. Only a change of a region that is the place or contains it breaks it, or a change of a loan on the way. The `Unpin` reports each operation that has broken the pin itself, with the operation that made the pin as the related site: ACCESS03 at `s` for `s.red = reset(s)`. If the same operation has broken a loan on the way, the access of the place reports that one. Ownership ignores both operations.
+
+    s.p.n = f(s.p.m);    // accepted, the change is inside
+    s.p = f(s.p);        // accepted, `s` is held
+    s.p = f(s);          // ACCESS03 at the last `s`
 
 An access of a region breaks a loan if one of its entries `e` fits and the loan is not one of those that were used on the way:
 
@@ -361,7 +367,7 @@ The value of an arithmetic operand is captured before later operands run. In `x 
 
 A prepared place has a root and a run of steps in the body pool. Evaluate a computed root once. Map fields to `FieldStep(position, type)`. Follow a stored loan with a `TargetStep(type)` exactly when the source use goes through it. A read or transfer uses the origin of that use. A `Borrow` into a named loan uses the declaration as the related site for later diagnostics.
 
-- A simple assignment prepares its destination, evaluates the value, then writes it. It does not lend the whole destination for the duration of the value.
+- A simple assignment prepares its destination, evaluates the value, then writes it. It does not lend the destination for the duration of the value. It [pins](00-core-and-program.md) what is around the last field or element.
 - A compound assignment borrows the destination for change in the scope of the full expression. Copy the old value through that temporary, evaluate the right side, compute and write through the same temporary. Only paths through the temporary use the loan. No operation takes it. The loan ends on leaving the scope. `x += x` conflicts. `x = update(x)` does not.
 - For a method, evaluate the receiver before the written arguments. It is input zero of the core signature, slots and call. A static method has no receiver. Named inputs belong to the root scope in signature order. A terminal receiver is owned.
 - A full expression with temporary owners or temporary loans has a scope. Install the result in its destination before leaving. For a return, write the result then leave through the return edge. The scope and the root use that same edge.

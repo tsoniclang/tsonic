@@ -81,6 +81,12 @@ export class Search {
         return true;
     }
 
+    // Whether something has broken this loan and none of those through which it was made.
+    alone(this: mut<Search>, ledger: mut<Ledger>, held: Lending, endings: Endings, cell: RegionId, window: Window): boolean {
+        const support = ledger.supportOf(held, cell);
+        return broken(ledger, support, window) && !explained(ledger, held, endings, support);
+    }
+
     // Whether a loan that this one needs is broken, in any order. Most uses end here.
     private fails(this: mut<Search>, ledger: mut<Ledger>, held: Lending, endings: Endings, cell: RegionId, window: Window): boolean {
         if (!endings.active && !ledger.damaged(held)) return false;

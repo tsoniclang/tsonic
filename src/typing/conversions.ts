@@ -5,13 +5,19 @@ import { domainFloat64, type NumericDomain } from "../names/standard.js";
 import type { ImplicitlyCopyable, mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { conversionRule, convertIntegerModulo, convertPreserve, floating, Kind, numeric } from "../types/domains.js";
-import { modeChecked, modeExact, modeIEEE, modeWrapping } from "../types/operators.js";
+import { conversionFails } from "../types/faults.js";
+import { modeChecked, modeExact, modeIEEE, modeWrapping, NumericConversion } from "../types/operators.js";
 import { typeName } from "../types/type-names.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Conversion, type ExpressionId } from "./expressions.js";
 import { writtenNumber } from "./literals.js";
+
+export function conversion(rows: TypedRows, operation: NumericConversion, operand: ExpressionId): Conversion {
+    const known = rows.known.bits(rows.expressions, operand);
+    return new Conversion(operation, operand, conversionFails(operation, known));
+}
 
 export class ScalarCall implements ImplicitlyCopyable {
     readonly site: NodeId;
@@ -49,6 +55,8 @@ export class ScalarCall implements ImplicitlyCopyable {
         const policy = rule.same(convertIntegerModulo) ? (this.checked ? modeChecked : modeWrapping)
             : rule.same(convertPreserve) ? modeExact : modeIEEE;
         const result = types.existingPrimitive(new Kind(this.target));
-        return rows.expression(this.site, result, new Conversion(from, this.target, policy, operand));
+        const operation = new NumericConversion(from, this.target, policy);
+        const selected = conversion(rows, operation, operand);
+        return rows.expression(this.site, result, selected);
     }
 }
