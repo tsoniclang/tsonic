@@ -17,6 +17,7 @@ export const roleTemporary = new OriginRole("temporary");
 export const roleArgument = new OriginRole("argument");
 export const roleReceiver = new OriginRole("receiver");
 export const roleResult = new OriginRole("result");
+export const roleClosing = new OriginRole("closing brace");
 export const roleCondition = new OriginRole("condition");
 export const roleCleanup = new OriginRole("cleanup");
 

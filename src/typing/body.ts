@@ -60,10 +60,12 @@ export class TypedBody {
     readonly rows: TypedRows;
     readonly root: StatementId;
     readonly result: TypeId;
+    readonly fallsThrough: boolean;
 
-    constructor(rows: owned<TypedRows>, root: StatementId, result: TypeId) {
+    constructor(rows: owned<TypedRows>, root: StatementId, result: TypeId, fallsThrough: boolean) {
         this.rows = move(rows);
         this.root = root;
         this.result = result;
+        this.fallsThrough = fallsThrough;
     }
 }

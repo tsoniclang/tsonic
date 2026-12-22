@@ -1,0 +1,110 @@
+import type { Arena } from "../base/arena.js";
+import type { Body } from "../core/body.js";
+import type { Constant } from "../core/constant.js";
+import { Choose, Leave, Loop as Repeat, returnExit, Scope } from "../core/control.js";
+import { Origin, roleClosing, roleCondition, roleResult, roleWritten } from "../core/origin.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
+import type { NodeId } from "../syntax/node.js";
+import type { TypedBody, TypedRows } from "../typing/body.js";
+import { Branch, Break, Continue, Declaration, Evaluation, Loop, Return, Sequence, type StatementId,
+    Store, Update } from "../typing/statements.js";
+import { assign } from "./assignment.js";
+import { predicate } from "./conditions.js";
+import { expression } from "./expressions.js";
+import { Frame, type Targets } from "./frame.js";
+import { guard, jump } from "./loops.js";
+import { install } from "./values.js";
+
+function sequence(frame: mut<Frame>, rows: TypedRows, group: Sequence): void {
+    for (let i: uint32 = 0; i < group.count; i += 1) {
+        statement(frame, rows, rows.child(group, i));
+        if (frame.stopped()) return;
+    }
+}
+
+function branch(frame: mut<Frame>, rows: TypedRows, action: Branch): void {
+    const value = expression(frame, rows, action.test);
+    if (frame.stopped()) return;
+    const test = predicate(frame, rows, action.test, value);
+    frame.arm();
+    statement(frame, rows, action.yes);
+    if (frame.stopped()) return;
+    const yes = frame.end();
+    frame.arm();
+    if (action.no !== null) statement(frame, rows, action.no);
+    if (frame.stopped()) return;
+    const no = frame.end();
+    if (test === null) return;
+    const origin = new Origin(rows.expressions.at(action.test).node, roleCondition);
+    frame.emit(origin, new Choose(test, yes, no));
+}
+
+function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loop): void {
+    const origin = new Origin(node, roleWritten);
+    const outer = frame.loop();
+    const scope = frame.builder.scope();
+    frame.begin(scope, outer);
+    if (action.initializer !== null) statement(frame, rows, action.initializer);
+    if (frame.stopped()) return;
+    const loop = frame.builder.loop();
+    frame.begin(scope, loop);
+    if (action.test !== null) guard(frame, rows, action.test, loop);
+    if (frame.stopped()) return;
+    statement(frame, rows, action.body);
+    if (frame.stopped()) return;
+    const body = frame.end();
+    frame.begin(scope, loop);
+    if (action.step !== null) statement(frame, rows, action.step);
+    if (frame.stopped()) return;
+    const step = frame.end();
+    frame.emit(origin, new Repeat(loop, body, step));
+    const block = frame.end();
+    frame.emit(origin, new Scope(scope, block));
+}
+
+function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Return): void {
+    const origin = new Origin(node, roleResult);
+    if (action.value !== null) {
+        const value = expression(frame, rows, action.value);
+        if (frame.stopped()) return;
+        const result = frame.result;
+        install(frame, origin, result, value);
+    }
+    frame.emit(origin, new Leave(returnExit));
+}
+
+function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
+    const row = rows.statements.at(id);
+    if (!frame.admit(row.node)) return;
+    const action = row.action;
+    if (is<Sequence>(action)) {
+        const scope = frame.builder.scope();
+        const loop = frame.loop();
+        frame.begin(scope, loop);
+        sequence(frame, rows, action);
+        if (frame.stopped()) return;
+        const block = frame.end();
+        frame.emit(new Origin(row.node, roleWritten), new Scope(scope, block));
+    } else if (is<Declaration | Store | Update>(action)) assign(frame, rows, row.node, action);
+    else if (is<Evaluation>(action)) expression(frame, rows, action.expression);
+    else if (is<Return>(action)) returned(frame, rows, row.node, action);
+    else if (is<Branch>(action)) branch(frame, rows, action);
+    else if (is<Loop>(action)) iteration(frame, rows, row.node, action);
+    else if (is<Break>(action)) jump(frame, row.node, true);
+    else if (is<Continue>(action)) jump(frame, row.node, false);
+    else throw new Error("Unknown typed statement");
+}
+
+export function lower(body: TypedBody, targets: Targets, constants: mut<Arena<Constant>>,
+    reports: mut<Reports>): Body | null {
+    const root = body.rows.statements.at(body.root);
+    const group = root.action;
+    if (!is<Sequence>(group)) throw new Error("Missing function block");
+    let frame = new Frame(body, targets, constants, reports);
+    if (!frame.admit(root.node)) return null;
+    sequence(frame, body.rows, group);
+    if (frame.stopped()) return null;
+    if (body.fallsThrough) frame.emit(new Origin(root.node, roleClosing), new Leave(returnExit));
+    return move(frame).finish();
+}

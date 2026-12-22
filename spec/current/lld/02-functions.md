@@ -30,15 +30,15 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | typing/operands | Complete a typed expression from its checked children | Traversal of syntax |
 | typing/spine | Iterative descent and return along expression chains | A second type decision |
 | typing/check | Traversal of a single callable in context | Lowering |
-| lowering/frame (not written yet) | Local slots, current scopes and target loop identities | Source lookup |
-| lowering/values (not written yet) | Scalar constants, reads, taken inputs and results | Type inference |
-| lowering/operators (not written yet) | Selected computation to core | Choosing a domain |
-| lowering/calls (not written yet) | Ordered preparation and handoff to the selected instance | Name lookup |
-| lowering/conditions (not written yet) | Tests, conditional results and short circuit blocks | Choosing a type |
-| lowering/expressions (not written yet) | Explicit expression stack, ordered inputs and suspended arms | Statement nesting |
-| lowering/assignment (not written yet) | First store and compound read, compute and write | Deciding releases |
-| lowering/loops (not written yet) | Initializer, guarded body, step and targeted exits | Loop analysis |
-| lowering/lower (not written yet) | Typed body traversal, scopes, returns and body construction | Syntax |
+| lowering/frame | Local slots, current scopes and target loop identities | Source lookup |
+| lowering/values | Scalar constants, reads, taken inputs and results | Type inference |
+| lowering/operators | Selected computation to core | Choosing a domain |
+| lowering/calls | Ordered preparation and handoff to the selected instance | Name lookup |
+| lowering/conditions | Tests, conditional results and short circuit blocks | Choosing a type |
+| lowering/expressions | Explicit expression stack, ordered inputs and suspended arms | Statement nesting |
+| lowering/assignment | First store and compound read, compute and write | Deciding releases |
+| lowering/loops | Initializer, guarded body, step and targeted exits | Loop analysis |
+| lowering/lower | Typed body traversal, scopes, returns and body construction | Syntax |
 | verify/evidence | `Evidence`: what verify asks about the source and about constants | Reports |
 | verify/effects | The summary for each instance, and how a failure gets from callee to caller | Target code |
 | verify/outcome | Whether one operation can fail and whether it can complete, given the effects | Reachability |

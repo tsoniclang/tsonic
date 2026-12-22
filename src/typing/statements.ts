@@ -38,11 +38,13 @@ export class Store implements ImplicitlyCopyable {
 }
 
 export class Update implements ImplicitlyCopyable {
+    readonly target: NodeId;
     readonly local: LocalId;
     readonly operation: NumericOperation;
     readonly value: ExpressionId;
 
-    constructor(local: LocalId, operation: NumericOperation, value: ExpressionId) {
+    constructor(target: NodeId, local: LocalId, operation: NumericOperation, value: ExpressionId) {
+        this.target = target;
         this.local = local;
         this.operation = operation;
         this.value = value;

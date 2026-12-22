@@ -11,12 +11,12 @@ import type { ClassLayout, Cleanup, CleanupPart, Field } from "../core/layout.js
 import type { Input } from "../core/signature.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "../core/key.js";
 import { Pool } from "../core/pool.js";
-import type { Origin } from "../core/origin.js";
+import { type Origin, roleClosing } from "../core/origin.js";
 import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { ModuleKey } from "../source/project.js";
 import type { Node } from "../syntax/node.js";
 import type { Types } from "../types/formation.js";
-import type { Entry, External, Module, ModuleConstant, Site } from "./boundary.js";
+import { type Entry, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 class MethodEffects implements ImplicitlyCopyable {
     readonly type: TypeId;
@@ -130,5 +130,9 @@ export class Program {
         this.main = main;
     }
 
-    site(origin: Origin): Site { return this.sites.at(origin.node); }
+    site(origin: Origin): Site {
+        const site = this.sites.at(origin.node);
+        if (origin.role.same(roleClosing)) return new Site(site.module, site.end - 1, site.end);
+        return site;
+    }
 }

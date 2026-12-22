@@ -124,5 +124,5 @@ export function assign(context: Context, rows: mut<TypedRows>, node: NodeId, dat
         reports.report(move(outOfRange));
         return null;
     }
-    return new Update(id, selected, expression);
+    return new Update(target, id, selected, expression);
 }
