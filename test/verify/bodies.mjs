@@ -1,7 +1,7 @@
 // The types of all test bodies. A type is what its owner has to do, and the types of its fields.
 export const types = [
     ["nothing"], ["release"], ["plain", 0], ["release", 1, 0], ["release", 1, 1, 1], ["release", 1], ["release", 5, 1],
-    ["finish"], ["finish", 7, 1], ["plain", 2, 2],
+    ["finish"], ["finish", 7, 1], ["plain", 2, 2], ["release", 1, 1, 1, 1],
 ].map(([duty, ...fields]) => ({ duty, fields }));
 
 export function describe(client) {
@@ -91,7 +91,7 @@ export function generate(seed, simple = false) {
     const next = random(seed), below = count => next() % count, chance = percent => below(100) < percent;
     const pick = items => items[below(items.length)];
     const building = chance(45), terminal = !simple && !building && chance(15), most = simple ? 7 : types.length;
-    const first = building ? pick(simple ? [3, 4, 4, 4, 5, 6] : [2, 3, 4, 4, 5, 6, 8]) : terminal ? 8 : below(most);
+    const first = building ? pick(simple ? [3, 4, 4, 5, 6, 10, 10] : [2, 3, 4, 5, 6, 8, 10]) : terminal ? 8 : below(most);
     const slots = [{ kind: building ? "result" : "input", type: first }, { kind: "input", type: below(most) }, { kind: "input", type: 0 }];
     const body = { slots, scopes: 1, loops: 0, operations: [], building, terminal };
     const add = (kind, type, scope) => slots.push({ kind, type, scope }) - 1;

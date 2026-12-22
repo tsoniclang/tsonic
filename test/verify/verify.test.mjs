@@ -219,7 +219,7 @@ function writer(first, kind = "input") {
 
 // What the last operation releases if it fails: the names of the fields for each path, in this order.
 function orders(make) {
-    const { slots, store, when, fail } = writer(4, "result"), [a, b, c] = [0, 1, 2].map(field => () => store([0, field], 1));
+    const { slots, store, when, fail } = writer(10, "result"), [a, b, c] = [0, 1, 2].map(field => () => store([0, field], 1));
     const body = { slots, building: true, operations: [{ kind: "begin", to: 0 }, ...make({ a, b, c, when }), fail] }, seen = {};
     compare(body, seen, "the case");
     assert.equal(seen.accepted, 1);
@@ -247,6 +247,15 @@ test("a class with one field is not the same as its field", () => {
     assert.deepEqual(run([...drop([0, 0], 1), ...store([0], 5)]), ["MOVE02 3 t5.0", "MOVE02 4 t5.0"]);
     assert.deepEqual(run([...drop([0], 5), ...store([0], 5)]), []);
     assert.deepEqual(run([...drop([0], 5), ...store([0, 0], 1)]), ["LOCAL01 3 s0"]);
+});
+
+test("the flag of a field is set when the whole object is filled", () => {
+    const { slots, store, drop, when } = writer(5), body = operations => ({ slots: [...slots], operations }), seen = {};
+    slots.push({ kind: "local", type: 5 });
+    const local = slots.length - 1;
+    compare(body([...store([local], 5), when(drop([local, 0], 1)), ...store([local, 0], 1)]), seen, "a local");
+    compare(body([when(drop([0, 0], 1)), ...store([0, 0], 1), ...drop([0], 5), ...store([0], 5), when(drop([0, 0], 1)), ...store([0, 0], 1)]), seen, "an input");
+    assert.deepEqual(seen, { accepted: 2, flags: 2, conditions: 0 });
 });
 
 test("a hole has to be filled before something can fail", () => {
@@ -281,21 +290,22 @@ test("an owned input starts with its flag set", () => {
 });
 
 test("nested loops start with what the last visit has learned", () => {
-    // Every loop moves an owner that is declared outside of it, on one path, and fills it again at its end.
+    // Each round has a new owner. The loop inside moves it on one path, so it needs a second round in every visit.
     const nest = depth => {
         const slots = [{ kind: "input", type: 0 }];
         const inside = level => {
             if (level === depth) return [];
-            const owner = slots.push({ kind: "input", type: 1 }) - 1, value = slots.push({ kind: "temporary", type: 1 }) - 1, filled = slots.push({ kind: "temporary", type: 1 }) - 1;
-            const move = [{ kind: "move", to: value, from: owner }, { kind: "call", instance: 0, inputs: [value] }];
-            return [{ kind: "loop", mark: level, step: [], body: [
+            const mark = level + 1, add = kind => slots.push({ kind, type: 1, scope: mark }) - 1;
+            const owner = add("local"), first = add("temporary"), next = add("temporary"), taken = add("temporary");
+            const fill = value => [{ kind: "call", to: value, instance: 0, inputs: [] }, { kind: "write", to: owner, value }];
+            const move = [{ kind: "move", to: taken, from: owner }, { kind: "call", instance: 0, inputs: [taken] }];
+            const body = [
                 { kind: "choose", test: 0, yes: [{ kind: "break", mark: level }], no: [] },
-                { kind: "call", to: filled, instance: 0, inputs: [] }, { kind: "write", to: owner, value: filled },
-                ...inside(level + 1),
-                { kind: "choose", test: 0, yes: move, no: [] },
-            ] }];
+                ...fill(next), ...inside(level + 1), { kind: "choose", test: 0, yes: move, no: [] },
+            ];
+            return [{ kind: "scope", mark, body: [...fill(first), { kind: "loop", mark: level, step: [], body }] }];
         };
-        return { slots, loops: depth, operations: inside(0) };
+        return { slots, loops: depth, scopes: depth + 1, operations: inside(0) };
     };
     const enough = (depth, work) => !check(nest(depth), instances, work).stopped;
     assert.deepEqual(check(nest(20), instances).finds, []);
