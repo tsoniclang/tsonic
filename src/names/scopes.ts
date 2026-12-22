@@ -14,7 +14,7 @@ import { nameId, type DeclarationId, type ScopeId, type Declaration, type Scope 
 import { Links } from "./links.js";
 import { bodyOf } from "./locals.js";
 import { Declarations, type OperatorGroup } from "./members.js";
-import { Resolution, Resolver } from "./resolve-names.js";
+import { missingValue, Resolution, Resolver } from "./resolve-names.js";
 import { Family, type InputSource, type NamedLink, type StaticInput, type TypeBinding, type TypeTarget,
     type ValueBinding } from "./symbol.js";
 
@@ -166,6 +166,12 @@ export class Bindings {
             throw new Error("Expected value name");
         }
         return this.rows.values.at(node);
+    }
+
+    requireValue(node: NodeId, reports: mut<Reports>): ValueBinding | null {
+        const value = this.value(node);
+        if (value === null) return missingValue(this.tree, this.symbols, node, reports);
+        return value;
     }
 
     expressionValue(owner: DeclarationId, node: NodeId): ValueBinding | null {

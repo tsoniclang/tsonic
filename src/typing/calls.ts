@@ -104,7 +104,8 @@ export class Invocation implements ImplicitlyCopyable {
         const callee = this.call.callee.of(this.node);
         const name = ungroup(syntax, callee);
         if (!is<Identifier>(syntax.production(name))) return unwritten(name);
-        const value = context.bindings.value(name);
+        const value = context.bindings.requireValue(name, reports);
+        if (value === null) return null;
         if (is<Family>(value)) return this.declared(context, value, reports);
         if (is<CoreDeclaration>(value)) {
             if (!value.isScalar() && !value.isOverflowScope()) return unwritten(name);

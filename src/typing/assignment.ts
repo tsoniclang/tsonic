@@ -81,7 +81,8 @@ function writable(context: Context, rows: TypedRows, node: NodeId, reports: mut<
     const syntax = context.bindings.syntax();
     const name = ungroup(syntax, node);
     if (!is<Identifier>(syntax.production(name))) return unwritten(name);
-    const value = context.bindings.value(name);
+    const value = context.bindings.requireValue(name, reports);
+    if (value === null) return null;
     if (!is<LocalValue>(value) && !is<ParameterValue>(value)) {
         reports.report(Finding.plain(issueFIELD06, syntax.span(name), null));
         return null;

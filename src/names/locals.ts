@@ -7,7 +7,7 @@ import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../pl
 import { Constructor, Parameter, Routine } from "../syntax/declaration.js";
 import { arrowParameterRole, catchParameterRole } from "../syntax/declaration-roles.js";
 import type { NameId, NodeId } from "../syntax/node.js";
-import { Local } from "../syntax/statement.js";
+import { Local, Uninitialized } from "../syntax/statement.js";
 import type { Syntax } from "../syntax/tree.js";
 import { nameId, type DeclarationId } from "./declaration.js";
 import type { Inputs } from "./inputs.js";
@@ -34,6 +34,7 @@ export function bodyOf(syntax: Syntax, definition: NodeId): NodeId | null {
 function localName(syntax: Syntax, item: NodeId): NodeId | null {
     const data = syntax.production(item);
     if (is<Local>(data)) return data.name.of(item);
+    if (is<Uninitialized>(data)) return data.name.of(item);
     if (is<Parameter>(data) && (data.role.same(arrowParameterRole) || data.role.same(catchParameterRole))) {
         return data.name.of(item);
     }

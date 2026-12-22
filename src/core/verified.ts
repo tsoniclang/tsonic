@@ -3,11 +3,10 @@ import { Table } from "../base/table.js";
 import { type ImplicitlyCopyable, move, type owned } from "../platform/core.js";
 import type { Body } from "./body.js";
 import type { Capture } from "./build.js";
-import type { Edge } from "./edge.js";
 import type { ScopeMark } from "./marks.js";
 import type { OperationRow } from "./operation.js";
 import { Pool } from "./pool.js";
-import type { Continuation, Flag, LivePlace, ReleaseStep, ScopeExit } from "./release.js";
+import type { Continuation, Flag, FlagChange, LivePlace, ReleaseStep, ScopeExit } from "./release.js";
 import type { Run } from "./run.js";
 
 export class OperationFacts implements ImplicitlyCopyable {
@@ -51,7 +50,7 @@ export class Facts {
     exits: Arena<ScopeExit>;
     releases: Arena<ReleaseStep>;
     flags: Arena<Flag>;
-    edges: Arena<Edge>;
+    changes: Arena<FlagChange>;
     continuations: Arena<Continuation>;
     live: Arena<LivePlace>;
     pool: Pool;
@@ -63,7 +62,7 @@ export class Facts {
         this.exits = new Arena<ScopeExit>();
         this.releases = new Arena<ReleaseStep>();
         this.flags = new Arena<Flag>();
-        this.edges = new Arena<Edge>();
+        this.changes = new Arena<FlagChange>();
         this.continuations = new Arena<Continuation>();
         this.live = new Arena<LivePlace>();
         this.pool = new Pool();

@@ -24,12 +24,12 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | typing/calls | Selection of a declared function and input expectations | Runtime dispatch |
 | typing/conditions | Boolean contexts, conditional arms and short circuit facts | Ownership validity |
 | typing/assignment | Destination, compound operation and result check | Write order |
-| typing/loops (not written yet) | Loop context and the written phases | Back edge of a core loop |
+| typing/loops | Loop context and the written phases | Back edge of a core loop |
 | typing/findings | Body diagnostic details and related sites | Sorting |
 | typing/known | Closed scalar facts for tests, shifts and immutable locals | Executing a user function |
 | typing/operands | Complete a typed expression from its checked children | Traversal of syntax |
 | typing/spine | Iterative descent and return along expression chains | A second type decision |
-| typing/check (not written yet) | Traversal of a single callable in context | Lowering |
+| typing/check | Traversal of a single callable in context | Lowering |
 | lowering/frame (not written yet) | Local slots, current scopes and target loop identities | Source lookup |
 | lowering/values (not written yet) | Scalar constants, reads, taken inputs and results | Type inference |
 | lowering/operators (not written yet) | Selected computation to core | Choosing a domain |
@@ -101,16 +101,16 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 2. When every body exists: `scan(summaries, instance, body, evidence, reports): boolean` for each. It keeps the own failures and the calls of the body, not the body. Then `solve(summaries): Effects`, which takes the summaries over. Only failure is propagated. A body whose calls never return because they are recursive still completes: only a declaration says that a function does not.
 3. `verify(body, effects, evidence, reports): Verified | null`, which takes the body over. Null after a finding or a refused charge.
 
-`Effects` answers `fails(instance)` and `completes(instance)`. `Evidence` is an interface with two queries: `span(origin): Span`, and `truth(constant): boolean` for a test that is a constant. The same object serves both calls.
+`Effects` answers `fails(instance)` and `completes(instance)`. `Evidence` is an interface with two queries: `span(origin): Span`, and `truth(constant): boolean` for a test that is a constant. [03](03-ownership.md#2-what-a-place-holds) adds `end(origin)`. The same object serves both calls.
 
 **What lowering promises.** Verify relies on these and does not test them again. A broken promise is a fault of the compiler, not a finding.
 
 - `Builder.root` is the scope of the root block. No `Scope` operation has this mark. It owns the inputs and the result slot. Locals and temporaries can be in it as well.
-- A `Leave` with `ReturnExit` follows the write of the result slot, if there is one. A body with a result does not reach the end of its root block. Typing has reported BODY01 for a source that does, together with the other errors of that body: it follows reachability for narrowing already.
+- Control leaves the root block only through a `Leave`. With a result, `Leave(ReturnExit)` follows the write of the result slot. Without a result, a body whose end can be reached has a `Leave(ReturnExit)` as its last operation, with the closing brace as origin. So each way out of the root scope is an edge of an operation, also in `function eat(r: owned<R>): void {}`, which has to release `r`. A body with a result does not reach its end: typing has reported BODY01 for a source that does, together with the other errors of that body, because it follows reachability for narrowing already.
 - If typing knows the value of a test, the test is a constant operand. What the test reads or does otherwise runs once before the `Choose`. For verify, only one arm of such a `Choose` is reachable. Typing and verify therefore agree on what can be reached: `if (true) return 1;` returns on every path.
 - Each read of a named place in the source is an operation with the origin of that read: a `Copy`, `Move` or `Borrow` into a temporary, or a `Test`. The operands of computations are temporaries and constants. `y + y` contains two reads with two positions.
 - A scope is entered again only through a loop. The state at the start of a loop is joined with the entry, where the slots of the scopes inside hold nothing. So a scope starts empty each time, and nothing has to clear its slots.
-- The end of a loop's body and step, of an arm and of a scope is the end of a block. No `Leave` stands for it.
+- The end of a loop's body and step, of an arm and of a `Scope` is the end of a block. No `Leave` stands for it.
 
 **The walk.** `Forward` goes along control once, with one frame for each open operation that has blocks, so the depth of the source does not use the stack of the host. It asks `outcome` whether an operation fails and completes. For each operation that is reached it calls the rule:
 

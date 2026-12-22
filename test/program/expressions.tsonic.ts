@@ -6,19 +6,17 @@ import { Closure } from "../../src/names/closure.js";
 import { selectRoots } from "../../src/names/modules.js";
 import { ModulePaths } from "../../src/names/paths.js";
 import { type Bindings, bindProject } from "../../src/names/scopes.js";
-import { Error, is, move, type mut, type owned } from "../../src/platform/core.js";
+import { Error, is, move, type borrow, type mut, type owned } from "../../src/platform/core.js";
 import type { InputBytes } from "../../src/platform/input.js";
 import { admit } from "../../src/project/input.js";
 import { resolveHeaders } from "../../src/signatures/headers.js";
-import { Routine } from "../../src/syntax/declaration.js";
-import { Return } from "../../src/syntax/statement.js";
 import { typeName } from "../../src/types/type-names.js";
-import { TypedRows } from "../../src/typing/body.js";
+import type { TypedRows } from "../../src/typing/body.js";
+import { checkBody } from "../../src/typing/check.js";
 import { Context, preparePrimitives } from "../../src/typing/context.js";
-import { Request } from "../../src/typing/operands.js";
-import { checkExpression } from "../../src/typing/spine.js";
+import { Return, Sequence } from "../../src/typing/statements.js";
 
-// Check the first return of the last routine so the preceding declarations are available to calls.
+// Inspect the last routine so preceding declarations are available to calls.
 function check(bindings: Bindings, reports: mut<Reports>): string {
     const syntax = bindings.syntax();
     let tasks = resolveHeaders(bindings, reports);
@@ -30,19 +28,19 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
     }
     const headers = tasks.publish(reports);
     const declaration = bindings.declarationAt(bindings.count() - 1);
-    const node = bindings.definition(declaration);
-    const data = syntax.production(node);
-    if (!is<Routine>(data) || data.body === null) throw new Error("Missing function");
-    const statement = syntax.child(data.body.of(node), 0);
-    const returned = syntax.production(statement);
-    if (!is<Return>(returned) || returned.value === null) throw new Error("Missing return value");
     const result = headers.bodyResult(declaration);
     if (result === null) throw new Error("No result");
     const context = new Context(bindings, headers, declaration, result);
-    let rows = new TypedRows();
-    const id = checkExpression(context, rows, new Request(returned.value.of(statement), result, false), reports);
-    if (id === null) throw new Error("Stopped during typing");
+    const body = checkBody(context, reports);
     if (reports.hasErrors()) return reports.latestCode().name;
+    if (body === null) throw new Error("Stopped during typing");
+    const rows: borrow<TypedRows> = body.rows;
+    const block = rows.statements.at(body.root).action;
+    if (!is<Sequence>(block)) throw new Error("Expected a function block");
+    if (block.count === 0) return "ok";
+    const last = rows.statements.at(rows.child(block, block.count - 1)).action;
+    if (!is<Return>(last) || last.value === null) return "ok";
+    const id = last.value;
     const value = rows.known.test(rows.expressions, id);
     if (value !== null) return value ? "true" : "false";
     return typeName(headers.types().kind(rows.expressions.at(id).type));

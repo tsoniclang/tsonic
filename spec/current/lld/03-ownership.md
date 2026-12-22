@@ -9,8 +9,8 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | File | Owns | Excludes |
 | --- | --- | --- |
 | verify/paths (not written yet) | The places of a body as a tree: slot, field, element, referent. Whether two of them overlap | State |
-| verify/ownership (not written yet) | What each slot and field holds, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05. Replaces `verify/initialization` | Loans |
-| verify/arrival (not written yet) | The order in which the fields of an unfinished object were filled | Named owners |
+| verify/ownership (not written yet) | What each slot and field holds, and whether an object is unfinished, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05. Replaces `verify/initialization` | Loans |
+| verify/arrival (not written yet) | Which field of an unfinished object can have arrived before which, and the release order that follows | Named owners |
 | verify/release (not written yet) | The release steps of one edge, and FINISH02 | When an edge exists |
 | verify/flags (not written yet) | The edges that set and clear a flag | Who needs a flag |
 | verify/access (not written yet) | Which places an operation reads, changes, lends or takes | Conflicts |
@@ -23,33 +23,57 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 
 ## 2. What a place holds
 
-The state of a slot or a field is one of three values. A missing fact is `Empty`.
+A slot, and each field of an object that is taken apart, has a state. It says which cases are possible on the paths that reach this point.
 
-| State | Meaning | Read, move, borrow |
+| State | Possible | Read, move, borrow |
 | --- | --- | --- |
-| `Empty` | no value on any path | finding |
-| `Full` | a value on every path | allowed |
-| `Maybe` | a value on some paths | finding |
+| `Empty` | there is no value | finding |
+| `Full` | there is a value | allowed |
+| `Maybe` | both | finding |
 
-Where paths meet, equal states stay and different ones become `Maybe`. This replaces the state `Ready` of part 2: a slot was ready if it is `Full`.
+`Empty` and `Full` do not compare; both are below `Maybe`. A join is the union of the possible cases. This replaces the state `Ready` of part 2: a slot was ready if it is `Full`.
+
+**An object and its fields are independent.** The state of a slot says whether the object is there. The state of a field says whether this part is there, *if* the object is there. So these two are different, also for a class with one field:
+
+    move(x);          // x is Empty. Nothing is owed at the end.
+    move(x.value);    // x is Full, x.value is Empty. The object is there and has a hole: MOVE02 at the end.
+
+- A slot without a row is `Empty`. A field without a row is `Full`. A row with this default is removed, so equal states have equal rows, and the walk compares nothing else. A join works key by key.
+- When a slot or a field becomes `Empty` or gets a new value as a whole, the rows below it are removed.
+- An object has a **hole** if a field at any depth can be `Empty`. If one path moves the whole object and another one moves a field, the object is `Maybe` and the field can be `Empty`. So the hole is still seen at the end, and it is MOVE02 because of the second path.
+
+**Rules for places**
 
 - `Move` of a slot makes it `Empty`. A later read is LOCAL01 at the read, with the declaration of the slot.
-- `Move` of a field makes a hole. The fields of a complete object have no facts. The first hole in an object opens it: from there its fields have facts, `Full` except for the hole. When all are `Full` again it is closed and the facts are gone.
-- A read, move or borrow of a place needs the place itself, everything it is inside of, and everything inside it. A missing part is MOVE02 with the declaration of the field. Siblings of a hole can be used.
-- An edge that releases an object with a hole is MOVE02 at the operation of the edge. This includes the `failed` edges: a hole has to be filled before something can fail.
+- `Move` of a field makes a hole.
+- A read, move or borrow of a place needs the slot, every field on the way, the place itself, and everything inside it. If the slot is missing, it is LOCAL01. If a part is missing, it is MOVE02 with the declaration of the field. Siblings of a hole can be used.
+- A write to a field needs the slot and every field on the way, but not the field itself. It fills the hole. A write of the whole object needs that the old one has no hole, because the old one is released: `x = new Box(2)` after `move(x.value)` is MOVE02. The hole stays after this finding, so the end of the scope reports it as well.
+- An edge that releases an object with a hole is MOVE02. This includes the `failed` edges: a hole has to be filled before something can fail.
 - A value of an implicitly copyable type can be moved as well. It becomes `Empty` like any other, and it has no release.
 
-**Construction.** `Begin` opens an object whose fields are all `Empty`. A write to an empty field is a first store. `Complete` needs all fields `Full`: otherwise FIELD01 at the operation, for each field, with its declaration. A read of a field that is not `Full` is FIELD05. A use of the whole object before `Complete` is FIELD03.
+**Construction.** `Begin` starts an unfinished object: its slot is `Full` and has the mark `unfinished`, and each field has the row `Empty`. A write to a field that can be empty is a first store on the paths where it is. A constructor cannot move a field out of its object (MOVE01), so fields only arrive. `Complete` removes the mark. It needs all fields `Full`: otherwise FIELD01 for each missing field, with its declaration. A read of a field that is not `Full` is FIELD05. A use of the whole object before `Complete` is FIELD03. Lowering never joins a path on which the object is unfinished with one on which it is complete.
 
-The object is one owner from the moment the last field is filled, not from `Complete` on. If a check after that fails, the hook of the class runs. So the release of an open object depends on what is `Full`:
+An unfinished object is one owner from the moment the last field is filled, not from `Complete` on. If a check after that fails, the hook of the class runs. So its release depends on what is there:
 
 | Fields | Release |
 | --- | --- |
-| all `Full` | the object: hook, then fields in reverse order of declaration |
-| some `Empty` | the full fields in reverse order of arrival. No hook. |
-| some `Maybe`, and all could be there | `Either` with the flag of one of these fields; each side is decided again |
+| all `Full`, or no fields at all | the object: hook, then fields in reverse order of declaration |
+| one is `Empty` | the fields that can be there, in reverse order of arrival. No hook. |
+| all can be there, some are `Maybe` | `Either` with the flag of the first such field in order of declaration; each side is decided again with this field `Full` or `Empty` |
 
-**Terminal methods.** The body of a `@finish` method opens its receiver at the start with all fields `Full`. Its fields are released one by one, the hook never runs, and an empty field at the end is not a hole.
+**Terminal methods.** The body of a `@finish` method has its receiver as an unfinished object with all fields `Full` from the start, and never completes it. Its fields are released one by one, the hook never runs, and an empty field at the end is not a hole.
+
+**Where a finding is.**
+
+| Edge | Position |
+| --- | --- |
+| `left` | the operation that leaves. For the `Leave` at the end of a function without a result this is the closing brace. |
+| `failed` | the operation that can fail |
+| `completed`, the normal end of a scope | the closing brace of the block. `Evidence` answers `end(origin)` for the origin of the `Scope`. |
+
+Each edge gives at most one MOVE02: for the first owner in the order of release, with its first hole in order of declaration, from outside to inside. FINISH02 comes once for each owner. If the owner is a temporary, it is at the operation that filled it.
+
+Two differences from 0.2.0 are intended. It puts FINISH02 and FIELD01 at the normal end of a block on the opening brace, and MOVE02 on the closing one. Here all of them are on the closing brace, where the owner is lost. It also does not report a hole on a `failed` edge if the body has another finding. Here both are reported.
 
 ## 3. Releases
 
@@ -75,7 +99,20 @@ A type that must be finished has no release. If such a slot is `Full` or `Maybe`
 
     while (more()) { let r: R; if (test()) r = new R(); }
 
-**Order of arrival.** For an open object the fact is a row `Arrival { fields, conflicts }`: the fields that have arrived on some path, in an order that fits all paths, and the pairs for which two paths disagree. A join merges the orders and collects new pairs. Fields and pairs are only added, so a loop comes to an end. A pair has a flag: set by the operations that fill the second field, cleared by those that fill the first. A write of a field that is already there is no arrival; the field keeps its place in the order, as in 0.2.0. If the field is there on some paths only, the change of the flag of the pair depends on the flag of the field: `unless`. Fields without a conflict are released in order; a pair with one becomes `Either(flag, …)`. More than two fields in conflict give nested ones. Each step that is made charges a unit of work.
+**Order of arrival.** For an unfinished object the fact is a set of pairs `before(x, y)`: on some path `x` and `y` are there and `x` arrived first. A write that fills `y` adds `before(x, y)` for each `x` that can be there, if `y` can be empty. A write to a field that is certainly there adds nothing: the field keeps its place, as in 0.2.0. A join is the union. The release order comes from the pairs when an edge needs it.
+
+`order(fields, pairs)` gives a list for the fields that can be there:
+
+1. If a field `x` is not before any other field of the rest, it is released next: always if it is `Full`, by its flag if it is `Maybe`. Of several such fields the last one in order of declaration is taken; two such fields are never there together. Continue with the rest.
+2. Otherwise, if both `before(x, y)` and `before(y, x)` are in the rest: `Either` with the flag of this pair. Each side continues without the pair that is excluded there. If one of the two is not there, both sides are right.
+3. Otherwise the pairs form a cycle in which each pair has one direction. On a real path the fields that are there have an order, so not all fields of the cycle are there. `Either` with the flag of the first `Maybe` field of the cycle: one side continues with this field `Full`, the other one without it.
+4. A cycle of fields that are all `Full` cannot happen on a real path. It only appears on a side of step 3. The rest is released in reverse order of declaration, so that the list stays complete.
+
+Each step removes a pair, a field or a `Maybe`, so this ends. Each step that is made charges a unit of work, because many conflicts give a large tree.
+
+The flag of a pair says that `y` came after `x`. The operations that fill `y` set it, those that fill `x` clear it. If the field can be there already, the change has `unless` with the flag of the field. A flag exists only if a list asks for it.
+
+In these examples `d` is still missing at the check, so the hook does not run:
 
     if (test) { this.a = first(); this.b = second(); }
     else      { this.b = second(); this.a = first(); }
@@ -86,50 +123,100 @@ A type that must be finished has no release. If such a slot is `Full` or `Maybe`
     this.a = third();   // an arrival only if test was false
     check();            // fails: b then a if test was true, else a then b
 
+    if (k == 0)      { this.a = first();  this.b = second(); }
+    else if (k == 1) { this.b = second(); this.c = third(); }
+    else             { this.c = third();  this.a = first(); }
+    check();            // no pair has two directions, and there is no common order
+
+In the third one the pairs are `a, b`, `b, c` and `c, a`, and all fields are `Maybe`. Step 3 asks for `a`:
+
+    a there      b there      c there: cannot happen, the list is c, b, a
+                              c not there: b, a
+                 b not there: a, then c by its flag
+    a not there  c by its flag, then b by its flag
+
 ## 4. Loops
 
-The state can now get worse in a loop: a move in the body makes a slot `Maybe` at its start. The walk repeats the body until a round changes nothing. Every state has a finite number of steps that it can take, in one direction, so this ends.
+The state can now get worse in a loop: a move in the body makes a slot `Maybe` at its start. The walk repeats the body until a round changes nothing.
 
-- A finding of an early round is also one of the last round. It is reported once for each operation and code.
-- Lists of releases, flags and arrivals are recorded in each round again, and the last round decides.
+**The order of the states.** All facts are sets of possible cases, compared by inclusion: the states of section 2, the pairs of section 3, the support and `broken` of section 5. A point that no path reaches has no facts at all and is below everything. Every transfer is monotone, and each fact can grow only a finite number of times. The successors of an operation do not depend on the facts. So the rounds end, and the result does not depend on the order of the rounds.
+
+**Results of a round.** Findings, lists of releases, exits and flags are recorded in a list. Each round of a loop first cuts the list back to its length at the start of the loop, so only the last round of each visit remains. After the walk the list is published. Nothing is filtered by operation or code: two missing fields at one `Complete` are two findings.
+
 - On the way out of a scope its slots become `Empty` again. In part 2 this was not necessary, because an empty slot joined with a full one was not ready in any case. Here it would give `Maybe` and a flag that nothing needs. `Rule` gets `forget(facts, scope)`, called where control goes on outside the scope.
 
-**Loops in loops.** Each round of an outer loop walks the inner loop again. If the inner loop began from its entry each time, `n` loops that each need two rounds would take `2^n` walks. It begins instead from `start = join(entry, last)`, where `last` is the state at the start of its body after its previous visit.
+**Loops in loops.** Each round of an outer loop walks the inner loop again. If the inner loop began from its entry each time, `n` loops that each need two rounds would take `2^n` walks. It begins instead with what the previous visit has learned.
 
-This gives the same result. Let `F` be the effect of the body on the state at its start, and `E1`, `E2` the entries of two visits. The walk computes `lfp(E) = ` the least state `S` with `S = join(E, F(S))`.
+A **visit** is one walk of a loop at one static position, including the continuation if it is inside a finalizer. Only visits with the same position share a seed. For each position the walk keeps the **changes**: the rows whose value at the start of the body, after the last round, was different from the entry of that visit, with that last value. The next visit starts with
 
-1. `F` is monotone: every transfer and every join is.
-2. `E1 ≤ E2`: the second visit comes from a later round of the outer loop, whose state only got worse. No finalizer lies between, because a finalizer is walked for each continuation by itself and then has no previous visit.
-3. So `last = lfp(E1) ≤ lfp(E2)`, and `E2 ≤ start ≤ lfp(E2)`.
-4. Repeating `join(start, F(...))` from a state between `E2` and `lfp(E2)` ends in `lfp(E2)`.
+    start(key) = join(entry(key), changes(key))    if the key is in the changes
+    start(key) = entry(key)                        otherwise
 
-A key that only one of `E2` and `last` has is joined with `Empty` for the other, as at any join. Keys of slots inside the loop are `Empty` in both. A loop that is not a round of an enclosing one starts without `last`.
+A key without a row in the entry has the value that section 2 gives for a missing row: `Empty` for a slot, `Full` for a field. If the entry of a visit is not reachable, the loop is not walked and the changes stay as they are. This is not the same as an entry with no rows, which is reachable and has only empty slots.
 
-`Paths` in `flow` gets `seed(facts, previous, rule)`, which joins the keys of `previous` with the current facts. Narrowing in typing does not use it, because a selection there can change with the state.
+*Claim.* The rounds end with the same facts as from `entry` alone.
+
+Let `F` be the effect of one round on the facts at the start of the body, `L(E)` the least `S` with `S = join(E, F(S))`, and `E1`, `E2` the entries of two visits at the same position, one after the other.
+
+1. `F` is monotone. This holds for each transfer and join. For an inner loop it holds by induction over the depth: its result is `L` of its entry, and `L` is monotone.
+2. `E1 ≤ E2`, by induction over the rounds of the enclosing loop. The start of its first round is below the start of its second one, because a round starts with a join of the start before. If the start of a round is below that of the next, so are all points inside, because the transfers are monotone and the successors are fixed. An unreachable entry is below every other. If the enclosing loop itself is visited again, its new start is above the last one by the same claim one level further out. The outermost loop has one visit.
+3. `L(E1) ≤ L(E2)`, because `L` is monotone.
+4. `start ≤ L(E2)`: for a key in the changes both parts are below it, by 3 and because `E2 ≤ L(E2)`. For another key `start = entry`.
+5. `start ≥ L(E1)`: a key that is not in the changes has `L(E1)(key) = E1(key) ≤ E2(key)`. So nothing that was learned is lost.
+6. Rounds that begin between `E2` and `L(E2)` stay below `L(E2)` and end in a `S` with `S = join(start, F(S)) ≥ join(E2, F(S))`. `L(E2)` is the least such state, so `S = L(E2)`.
+
+Findings and lists come from the last round, and this round has the same facts at every point. So they are the same as well, with their order.
+
+The changes belong to `Paths` in `flow`: `seed(changes, entry, rule)` and `changes(entry, start)`. Narrowing in typing does not use them, because a selection there can change with the state, and then `F` is not monotone.
 
 ## 5. Loans
 
-A **loan** is a slot that holds a borrow, or a value with borrows inside. Its fact is a row `Support { places, broken }`.
+A type has **loan positions**: the borrows in it, each with its path of fields, as `signatures/origin-paths` lists them for signatures. All elements of an array share a position. Verify gets the list from `Evidence`. A **loan** is a loan position of a slot, or of a place behind an input. Its fact is a row `Support { entries, broken }`.
 
-- `places` are what the loan depends on, each with the way it is used: read or changed. For a borrow of `x.f` this is `x.f`. For a borrow through another loan `p` it is the place behind `p`, and everything that `p` depends on, narrowed to the same part.
-- `broken` is the first operation that conflicts with it, or null.
+- `entries` are what the loan depends on. An entry has a place, the way it is used (read or changed), and the loans it was made through. For a borrow of `x.f` this is `x.f`. For a borrow through a loan `p`, each entry of `p` gives one entry, narrowed to the same part, with `p` added to the loans it was made through.
+- `broken` says that on some path a conflict happened. No operation is stored with it: a join would have to choose one, and no message needs it.
 
-Each operation has a list of accesses: a place and one of `read`, `change`, `lend for reading`, `lend for change`, `take`. A `Move`, a release and the end of a slot's scope take. An access conflicts with a loan if the places overlap, one of the two is more than reading, and the access does not go through the loan itself or one of its children.
+Two loans in one object are independent: after `const v = new V(x, y)` a write to `x` breaks only the loan in `v.a`, and `v.b` can still be used.
+
+Each operation has a list of accesses: a place and one of `read`, `change`, `lend for reading`, `lend for change`, `take`. A `Move`, a release, a write over an owner and the end of a slot's scope take. An access through a loan is one access for each entry, together with the loans of this entry. It conflicts with another loan if
+
+- the places overlap,
+- one of the two is more than reading, and
+- the other loan is not the one that is used and not among the loans of this entry.
+
+The last condition is checked for each entry by itself. If a view comes from `p` on one path and from `q` on another, its use through `p` can still break `q`. This also keeps the rule monotone.
 
 | The loan is in | On a conflict |
 | --- | --- |
 | a temporary that has not been taken | ACCESS03 at the access, with the place where the loan was made. The call that takes the temporary always uses it. |
-| a named slot | the loan becomes broken. The next use is LOAN02 at the use, with the declaration of the slot. Without a next use there is no finding. |
+| a named slot | the loan is broken. The next use is LOAN02 at the use, with the declaration of the slot. Without a next use there is no finding. |
 
-So no analysis of later uses is necessary. A use of a loan is a read, a write or a borrow through it, a move or copy of a value that contains it, and a release whose cleanup can reach the borrow. Several uses give several findings, as in 0.2.0.
+So no analysis of later uses is necessary. A use of a loan is a read, a write or a borrow through it, a move or copy of a value that contains it, and a release whose cleanup can reach the borrow. A use of a value uses all its loan positions. Several uses give several findings, as in 0.2.0.
 
-Where paths meet, the places of both are joined, and a loan is broken if it is on one path. The set of places of a body is finite, so this ends as well.
+**The places are finite.** A path in an entry ends where a class occurs in it for the second time. The entry then stands for everything below this point. Otherwise a loop that goes from a node to the next one would make a longer path in each round.
 
-**Overlap.** Two places overlap if one is a prefix of the other. Different fields of one object do not. Elements of a fixed array do not if both indices are constants and different; an index in a slot can be any element. A place behind a loan overlaps with the places the loan depends on.
+**Overlap.** Two places overlap if one is a prefix of the other. Different fields of one object do not. Elements of a fixed array do not if both indices are constants and different; an index in a slot can be any element.
 
-**Calls.** The result of a call that is a loan or contains loans depends on the inputs that the signature names as origins: on everything those inputs depend on. `Effects` therefore also answers `signature(target)`. The body of the called function is never looked at.
+**Writes.** A write to a loan field writes through the loan, as in 0.2.0: it does not change what the loan depends on. A write of a value that contains loans installs them. Two things are checked, each by itself:
 
-**Results.** Before a `ReturnExit`, each place in the support of the result slot must be behind an input that the declared origin names. Anything else is ORIGIN02 at the operation that wrote the result: a local, a temporary, an owned input, or an input that is not named.
+| | Rule | Finding |
+| --- | --- | --- |
+| The provider is replaced | The write takes the old value. Loans that depend on it are broken, whatever is stored. | LOAN02 at their next use |
+| A loan is installed | Each entry of the new value must live as long as the place that receives it, or be admitted there by the declared origin. | ORIGIN02 at the value, with the place where the loan was made |
+
+If the place is certainly one whole slot or field, the new entries replace the old ones and `broken` becomes false. If the write goes through a view that can stand for several places, or to an element, the new entries are added to each of them and `broken` stays. The second case gives more than the first, so a view with more entries never gives less.
+
+    function put(e: mut<Editor>): void { let b = 2; e = new Editor(b); }    // ORIGIN02: b ends before e
+
+    let e = new Editor(a);
+    { let b = 2; e = new Editor(b); }    // allowed: e is a local, but b ends here and breaks the loan
+    e.value = 3;                         // LOAN02
+
+**Calls.** The result of a call that is a loan or contains loans depends on the inputs that the signature names as origins, for each loan position: on the entries of those inputs. An input that is lent for change can get new loans during the call, but only from origins that its own declaration admits. `Effects` therefore also answers `signature(target)`. The body of the called function is never looked at.
+
+**Inputs.** What a caller provides is a place of its own: "behind input `i`, at position `k`". A local never overlaps with it.
+
+**Results.** Before a `ReturnExit`, each entry of the result slot must be behind an input that the declared origin of this position names. Anything else is ORIGIN02 at the operation that wrote the result: a local, a temporary, an owned input, or an input that is not named.
 
 **Suspension** needs to know which places live across it. This is the first question about later uses, so `verify/backward` and `verify/liveness` come with part 9.
 
@@ -137,7 +224,11 @@ Where paths meet, the places of both are joined, and a loan is broken if it is o
 
 - Each row of the tables above, and each code with its position and related position from 0.2.0.
 - Random bodies against a second implementation that follows every path: it executes the body with all choices up to a bound, with real owners and real loans. Every owner is released exactly once on each path, in the order that the text of the language gives. A finding exists exactly if some path reads an empty place, leaves a hole or uses a broken loan.
-- Nested loops with and without `seed` give the same facts; a changed entry with a key that the previous visit did not have; the number of walks for 20 nested loops.
+- The release order against the same reference with up to four fields and all orders of arrival, including the cycle of section 3 and a field that is written again.
+- Nested loops with and without the changes of the previous visit give the same facts, findings and lists: a changed entry with a key that the previous visit did not have, an object with a hole on one path only, an inner loop that is not reached in one round, a loop in a finalizer (part 8). The number of walks for 20 nested loops.
+- A view that comes from two loans on two paths, a provider that is replaced while its view is used later, a loan installed through a view, and two loans in one object.
+- Two missing fields at one `Complete` give two findings, also after a loop.
+- Classes with one field in all of these: moved as a whole and by its field, on one path or on both, refilled, and written as a whole over a hole.
 - Deliberate breaks of the join, the order, the flags, the overlap and the proof of section 4.
 
 ## 7. Open questions
