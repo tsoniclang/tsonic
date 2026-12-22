@@ -52,7 +52,8 @@ export function declareLocal(syntax: Syntax, bindings: Bindings, headers: mut<He
         reports.report(Finding.access(issueLOAN01, syntax.span(node), null));
         return null;
     }
-    builder.decide(name, builder.ops.addLocalAction(actLocalName, type, node, type, access));
+    const localName = builder.ops.addLocalAction(actLocalName, type, node, type, access);
+    builder.decide(name, localName);
     return builder.ops.addLocalAction(empty ? actDeclareLocal : actBindLocal, type, node, type, access);
 }
 

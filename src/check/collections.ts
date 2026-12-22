@@ -56,8 +56,10 @@ export function arrayTarget(syntax: Syntax, headers: mut<Headers>, builder: mut<
     inputs.append(element);
     inputs.append(extent);
     const type = headers.editTypes().library(kindFixedArray, inputs);
-    builder.decide(name, builder.ops.addCollectionHead(new CollectionHead(actArrayName, type, collection)));
-    builder.decide(target, builder.ops.addCollectionHead(new CollectionHead(actArrayTarget, type, collection)));
+    const arrayName = builder.ops.addCollectionHead(new CollectionHead(actArrayName, type, collection));
+    builder.decide(name, arrayName);
+    const arrayTarget = builder.ops.addCollectionHead(new CollectionHead(actArrayTarget, type, collection));
+    builder.decide(target, arrayTarget);
     return builder.ops.addArrayBuild(type, collection, required);
 }
 

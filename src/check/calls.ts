@@ -26,7 +26,7 @@ import { type Alternatives, argumentType, argumentsReady, type Candidates, commi
 import type { Candidate } from "./inference.js";
 import type { PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
-import { type Action, CollectionHead, ComptimeTarget, CopyTarget, MoveTarget, ConversionTarget, evaluation, Initializer, MethodSelection, NamedFunction, PatternTarget, ValueCall } from "./operations.js";
+import { type Action, CollectionHead, ComptimeTarget, CopyTarget, MoveTarget, ConversionTarget, evaluation, Initializer, MethodSelection, NamedFunction, PatternTarget, type ResourceTarget, ValueCall } from "./operations.js";
 
 export type Intrinsic = CoreDeclaration;
 
@@ -108,13 +108,14 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: m
     target: Action | null, literals: PendingOperands | null, reports: mut<Reports>): Action | null {
     if (target !== null && target.kind.same(actResourceBuild)) {
         if (!argumentsReady(syntax, node, builder, literals)) return null;
-        const wrong = mismatch(syntax, node, builder, headers, builder.ops.resource.get(target).signature, null, literals, reports, null);
+        const signature = builder.ops.resource.get(target).signature;
+        const wrong = mismatch(syntax, node, builder, headers, signature, null, literals, reports, null);
         if (reports.stopped() || builder.preparation.pending()) return null;
         if (wrong !== null) {
             reports.report(wrong.finding(syntax));
             return null;
         }
-        return commitArguments(syntax, node, builder, headers, builder.ops.resource.get(target).signature, literals, reports) ? target : null;
+        return commitArguments(syntax, node, builder, headers, signature, literals, reports) ? target : null;
     }
     if (target !== null && !target.kind.same(actConstruct)) return checkArray(syntax, headers, builder, node, target, literals, reports);
     if (target === null) return null;
@@ -266,7 +267,8 @@ function typeTest(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
     if (cases === null) return null;
     const binding = headers.types().ownedBinding();
     const target = new PatternTarget(headers.editTypes().callable(parameters, result, binding), operation, pattern);
-    commitCallee(syntax, call, builder, builder.ops.addPatternTarget(target));
+    const patternTarget = builder.ops.addPatternTarget(target);
+    commitCallee(syntax, call, builder, patternTarget);
     return builder.ops.addTypeTest(result, target, cases);
 }
 
@@ -309,7 +311,8 @@ function commitOverload(syntax: Syntax, bindings: Bindings, headers: mut<Headers
             return null;
         }
         const target = new NamedFunction(actExternalTarget, signature, declaration, winner.position, winner.actuals);
-        commitCallee(syntax, call, builder, builder.ops.addNamedFunction(target));
+        const externalTarget = builder.ops.addNamedFunction(target);
+        commitCallee(syntax, call, builder, externalTarget);
         return builder.ops.addExternalCall(headers.types().resultType(signature), target, acknowledgement);
     }
     if (syntax.isTemplate(declaration.index())) builder.demand(syntax, call);
@@ -318,12 +321,15 @@ function commitOverload(syntax: Syntax, bindings: Bindings, headers: mut<Headers
         const target = winner.actuals === null ? method : new MethodSelection(actMethodTarget, signature, declaration,
             method.base, method.access, method.bound, winner.actuals);
         const name = syntax.child(syntax.ungroup(syntax.child(call, 0)), 1);
-        builder.decide(name, builder.ops.addMethodSelection(new MethodSelection(actMethodName, signature, declaration, target.base, target.access, target.bound, winner.actuals)));
-        commitCallee(syntax, call, builder, builder.ops.addMethodSelection(target));
+        const methodName = builder.ops.addMethodSelection(new MethodSelection(actMethodName, signature, declaration, target.base, target.access, target.bound, winner.actuals));
+        builder.decide(name, methodName);
+        const methodTarget = builder.ops.addMethodSelection(target);
+        commitCallee(syntax, call, builder, methodTarget);
         return builder.ops.addMethodCall(headers.types().resultType(signature), target);
     }
     const target = new NamedFunction(actFunctionTarget, signature, declaration, winner.position, winner.actuals);
-    commitCallee(syntax, call, builder, builder.ops.addNamedFunction(target));
+    const functionTarget = builder.ops.addNamedFunction(target);
+    commitCallee(syntax, call, builder, functionTarget);
     return builder.ops.addSourceCall(headers.types().resultType(signature), target);
 }
 
@@ -348,7 +354,8 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
             input = syntax.child(input, 0);
         }
         builder.decide(arrow, evaluation(actAcknowledgement, result));
-        commitCallee(syntax, call, builder, builder.ops.addUnsafeAction(actUnsafeTarget, result, named));
+        const unsafeTarget = builder.ops.addUnsafeAction(actUnsafeTarget, result, named);
+        commitCallee(syntax, call, builder, unsafeTarget);
         return builder.ops.addUnsafeAction(actUnsafe, result, named);
     }
     if (!argumentsReady(syntax, call, builder, literals)) return null;
@@ -356,9 +363,12 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         const factory = checkFactory(syntax, headers, builder, call, named, literals, reports);
         if (factory === null) return null;
         const member = syntax.ungroup(syntax.child(call, 0));
-        commitCallee(syntax, member, builder, builder.ops.addCollectionHead(new CollectionHead(actFinQualifier, headers.editTypes().primitive(kindVoid), named)));
-        builder.decide(syntax.child(member, 1), builder.ops.addCollectionHead(new CollectionHead(actFinFactoryName, factory.target.type, named)));
-        commitCallee(syntax, call, builder, builder.ops.addCollectionHead(factory.target));
+        const qualifier = builder.ops.addCollectionHead(new CollectionHead(actFinQualifier, headers.editTypes().primitive(kindVoid), named));
+        commitCallee(syntax, member, builder, qualifier);
+        const factoryName = builder.ops.addCollectionHead(new CollectionHead(actFinFactoryName, factory.target.type, named));
+        builder.decide(syntax.child(member, 1), factoryName);
+        const factoryTarget = builder.ops.addCollectionHead(factory.target);
+        commitCallee(syntax, call, builder, factoryTarget);
         return builder.ops.addFinFrom(move(factory));
     }
     if (named !== null && named.isPatternOperation()) return typeTest(syntax, headers, builder, call, named, literals, reports);
@@ -375,7 +385,9 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         const value = checkValue(syntax, call, builder, headers, literals, reports);
         if (value === null || !commitArguments(syntax, call, builder, headers, value.signature, literals, reports)) return null;
         const target = builder.action(syntax.ungroup(syntax.child(call, 0)));
-        return target !== null && target.kind.same(actResourceTarget) ? builder.ops.addResourceCall(value.type, builder.ops.resourceTarget.get(target)) : builder.ops.addValueCall(value);
+        if (target === null || !target.kind.same(actResourceTarget)) return builder.ops.addValueCall(move(value));
+        const resource: ResourceTarget = builder.ops.resourceTarget.get(target);
+        return builder.ops.addResourceCall(value.type, resource);
     }
     if (named.isOverflowScope() || named.isComptimeOperation() || named.isMoveOperation()) {
         const count = syntax.argumentCount(call);
@@ -393,7 +405,8 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
             const operand = builder.action(syntax.ungroup(input));
             if (operand !== null && operand.kind.same(actClosure)) {
                 const target = new MoveTarget(operand.type, named);
-                commitCallee(syntax, call, builder, builder.ops.addMoveTarget(target));
+                const closureTarget = builder.ops.addMoveTarget(target);
+                commitCallee(syntax, call, builder, closureTarget);
                 return builder.ops.addMoveClosure(target);
             }
             if (!trial) {
@@ -417,7 +430,8 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
             }
             if (operand === null) return null;
             const target = new MoveTarget(operand.type, named);
-            commitCallee(syntax, call, builder, builder.ops.addMoveTarget(target));
+            const moveTarget = builder.ops.addMoveTarget(target);
+            commitCallee(syntax, call, builder, moveTarget);
             return builder.ops.addExplicitMove(target, locals.writes.live());
         }
         if (named.isComptimeOperation()) {
@@ -425,7 +439,8 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
             if (literals !== null && literals.hasLiteral(slot)
                 && !literals.literal(slot).commit(syntax, builder, headers.editTypes(), input, expected, reports)) return null;
             const target = new ComptimeTarget(named, argumentType(builder, input));
-            commitCallee(syntax, call, builder, builder.ops.addComptimeTarget(target));
+            const comptimeTarget = builder.ops.addComptimeTarget(target);
+            commitCallee(syntax, call, builder, comptimeTarget);
             return builder.ops.addComptime(target);
         }
         if (!protectedOperation) {
@@ -433,15 +448,20 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
             return null;
         }
         const type = argumentType(builder, input);
-        commitCallee(syntax, call, builder, builder.ops.addOverflowAction(actOverflowTarget, named, type));
+        const overflowTarget = builder.ops.addOverflowAction(actOverflowTarget, named, type);
+        commitCallee(syntax, call, builder, overflowTarget);
         return builder.ops.addOverflowAction(actCheckOverflow, named, type);
     }
     const target = scalarOrCopy(syntax, call, builder, headers.editTypes(), named, literals, reports);
     if (target === null) return null;
     commitCallee(syntax, call, builder, target);
     const result = headers.types().resultType(target.type);
-    if (target.kind.same(actCopyTarget)) return builder.ops.addExplicitCopy(result, builder.ops.copyTarget.get(target));
-    return builder.ops.addConversion(result, builder.ops.conversionTarget.get(target), checked);
+    if (target.kind.same(actCopyTarget)) {
+        const copy: CopyTarget = builder.ops.copyTarget.get(target);
+        return builder.ops.addExplicitCopy(result, copy);
+    }
+    const conversion: ConversionTarget = builder.ops.conversionTarget.get(target);
+    return builder.ops.addConversion(result, conversion, checked);
 }
 
 function commitCallee(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>,

@@ -110,7 +110,8 @@ export class PendingLiteral {
             builder.decide(cursor, evaluation(action, type));
             cursor = syntax.child(cursor, 0);
         }
-        builder.decide(cursor, builder.ops.addNumericAction(type, selected.bits));
+        const literalAction = builder.ops.addNumericAction(type, selected.bits);
+        builder.decide(cursor, literalAction);
         return true;
     }
 }

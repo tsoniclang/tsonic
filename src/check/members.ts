@@ -124,11 +124,13 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     const name = syntax.child(node, 1);
     const kind = headers.types().kind(base.type);
     if (kind.same(kindShared) || kind.same(kindWeak) || kind.same(kindMutex) || kind.same(kindAtomic) || kind.same(kindGuard)) {
+        const trial = builder.preparation.trial();
         const selected = resourceMember(builder, syntax, headers.editTypes(), bindings.definition(caller), node, base, subject,
-            builder.preparation.trial(), writes, position, owned, reports);
+            trial, writes, position, owned, reports);
         if (selected === null) return null;
-        builder.decide(name, selected.kind.same(actResourceTarget) ? evaluation(actOperationName, selected.type)
-            : evaluation(actPayloadName, builder.ops.payload.get(selected).storage));
+        const memberName = selected.kind.same(actResourceTarget) ? evaluation(actOperationName, selected.type)
+            : evaluation(actPayloadName, builder.ops.payload.get(selected).storage);
+        builder.decide(name, memberName);
         return selected;
     }
     if (kind.same(kindVariable)) {
@@ -217,7 +219,8 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         }
         return null;
     }
-    builder.decide(name, builder.ops.addFieldAction(actFieldName, type, member));
+    const fieldName = builder.ops.addFieldAction(actFieldName, type, member);
+    builder.decide(name, fieldName);
     return builder.ops.addFieldSelection(position.destination() ? actFieldPlace : owned ? actFieldCopy : actFieldRead, view, member, type, place, installation);
 }
 

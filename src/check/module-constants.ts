@@ -85,7 +85,10 @@ export class ModuleValues {
         owner: DeclarationId, reports: mut<Reports>): void {
         const definition = bindings.definition(owner);
         const value = this.facts.require(syntax, builder, headers, definition, reports);
-        if (value !== null) builder.decide(definition, builder.ops.addModuleConstant(headers.declaredType(syntax, owner), value));
+        if (value !== null) {
+            const action = builder.ops.addModuleConstant(headers.declaredType(syntax, owner), value);
+            builder.decide(definition, action);
+        }
     }
 
     request(this: mut<ModuleValues>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, site: NodeId,

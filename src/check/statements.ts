@@ -402,10 +402,16 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (!checkAccess(syntax, bindings, headers, owner, builder, locals.writes, locals.handlers,
                 syntax.argument(node, 0), cursor.inactive, reports, exits)) fresh = null;
         }
-        if (!trial && !initializer && fresh !== null && fresh.kind.same(actExternalCall)
-            && !checkConditions(syntax, builder, headers, locals.constants(), node, builder.ops.externalCall.get(fresh).target, reports)) fresh = null;
-        if (!initializer && (fresh !== null && (fresh.kind.same(actArithmetic) || fresh.kind.same(actCompound))) && shift(builder.ops.arithmetic.get(fresh).operator)) {
-            if (!checkCount(syntax, builder, headers, locals.constants(), node, builder.ops.arithmetic.get(fresh).domain, reports)) fresh = null;
+        if (!trial && !initializer && fresh !== null && fresh.kind.same(actExternalCall)) {
+            const target = builder.ops.externalCall.get(fresh).target;
+            if (!checkConditions(syntax, builder, headers, locals.constants(), node, target, reports)) fresh = null;
+        }
+        if (!initializer && fresh !== null && (fresh.kind.same(actArithmetic) || fresh.kind.same(actCompound))) {
+            const operation = builder.ops.arithmetic.get(fresh);
+            if (shift(operation.operator)) {
+                const domain = operation.domain;
+                if (!checkCount(syntax, builder, headers, locals.constants(), node, domain, reports)) fresh = null;
+            }
         }
         if (reports.stopped() || builder.preparation.pending()) return null;
         const installed = resumed || fresh !== null;

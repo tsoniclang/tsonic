@@ -286,7 +286,8 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
                 scan.reject();
             } else {
                 const current = rowAt(scan.loops, depth - 1);
-                builder.decide(statement, builder.ops.addJump(edge, headers.editTypes().primitive(kindVoid), current.node));
+                const jumpAction = builder.ops.addJump(edge, headers.editTypes().primitive(kindVoid), current.node);
+                builder.decide(statement, jumpAction);
                 if (scan.control.live()) {
                     const jump = new Completion(edge, statement, null);
                     builder.editScopes().record(scan.exits, jump);
