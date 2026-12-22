@@ -1,0 +1,15 @@
+{
+  "rules": [
+    {
+      "rule": "the same admission covers the closure and checked body, without a named entry",
+      "cases": [
+        {
+          "name": "same-admission-covers-closure-checked",
+          "source": "export function main():void {const invoke:()=>int32=()=>1; invoke();}",
+          "cuts": ["work", "nodes", "depth"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

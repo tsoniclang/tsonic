@@ -1,0 +1,81 @@
+{
+  "rules": [
+    {
+      "rule": "copyable conditional leaves passed to an owned formal copy while the test reads",
+      "cases": [
+        {
+          "name": "copyable-conditional-leaves-passed-owned",
+          "source": "function choose(flag:boolean,left:int32,right:int32):void{accept(flag?left:right);}function accept(value:owned<int32>):void{}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "chosen-operand",
+          "source": [
+            "function accept(value:owned<int32>):int32{return value;}",
+            "export function choose(flag:boolean,left:int32,right:int32):int32{return accept(flag?left:right);}",
+            "export function fallback(input:int32|null,other:int32):int32{return accept(input??other);}"
+          ],
+          "library": true,
+          "accepted": ["choose", "fallback"],
+          "calls": [
+            { "call": "choose", "with": [true, 1, 2], "gives": 1 },
+            { "call": "choose", "with": [false, 1, 2], "gives": 2 },
+            { "call": "fallback", "with": [null, 5], "gives": 5 },
+            { "call": "fallback", "with": [0, 5], "gives": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "copyable coalesce leaves passed to an owned formal copy both result sources",
+      "cases": [
+        {
+          "name": "copyable-coalesce-leaves-passed-owned",
+          "source": "function choose(input:int32|null,fallback:int32):void{accept(input??fallback);}function accept(value:owned<int32>):void{}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a noncopyable conditional is accepted when both named arms explicitly move",
+      "cases": [
+        {
+          "name": "noncopyable-conditional-accepted-when-both",
+          "source": "class Packet{value:int32;constructor(value:int32){this.value=value;}}function accept(value:owned<Packet>):void{}function choose(flag:boolean):void{let left:Packet=new Packet(1);let right:Packet=new Packet(2);accept(flag?move(left):move(right));}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a bare noncopyable named leaf is rejected with BODY04 for conditional and coalesce",
+      "cases": [
+        {
+          "name": "bare-noncopyable-named-leaf-rejected-1",
+          "source": "class Packet{value:int32;constructor(value:int32){this.value=value;}}function accept(value:owned<Packet>):void{}function choose(flag:boolean):void{let left:Packet=new Packet(1);let right:Packet=new Packet(2);accept(flag?move(left):right);}export function main(): void {}",
+          "refused": [
+            { "code": "BODY04", "at": "right", "start": 231, "end": 236, "related": [{ "at": "right", "start": 181, "end": 186 }] }
+          ]
+        },
+        {
+          "name": "bare-noncopyable-named-leaf-rejected-2",
+          "source": "class Packet{value:int32;constructor(value:int32){this.value=value;}}function accept(value:owned<Packet>):void{}function choose(input:Packet|null):void{let fallback:Packet=new Packet(3);accept(input??fallback);}export function main(): void {}",
+          "refused": [
+            { "code": "BODY04", "at": "input", "start": 193, "end": 198, "related": [{ "at": "input:Packet|null", "start": 128, "end": 145 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "preparing the same owner on both conditional arms leaves it unavailable afterward",
+      "cases": [
+        {
+          "name": "preparing-same-owner-on-both",
+          "source": "class Packet{value:int32;constructor(value:int32){this.value=value;}}function accept(value:owned<Packet>):void{}function choose(flag:boolean):void{let packet:Packet=new Packet(1);accept(flag?move(packet):move(packet));const after:Packet=packet;}export function main(): void {}",
+          "refused": [
+            { "code": "LOCAL01", "at": "packet", "start": 237, "end": 243, "related": [{ "at": "packet", "start": 151, "end": 157 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

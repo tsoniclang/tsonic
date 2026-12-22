@@ -1,0 +1,33 @@
+{
+  "rules": [
+    {
+      "rule": "formatted operator key keeps exact span, children and declaration",
+      "cases": [
+        {
+          "name": "formatted-operator-key-keeps-exact",
+          "source": [
+            "class Cell { static [",
+            "    /* before */ operators /* gap */",
+            "    . /* dot */",
+            "    add](left:Cell,right:uint8):Cell{return new Cell();} }",
+            "export function main():void{new Cell()+0;}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "malformed operator key reports the unexpected token and publishes nothing",
+      "cases": [
+        {
+          "name": "malformed-operator-key-reports-unexpected",
+          "source": [
+            "class Cell { static [operators.add(1)](left:Cell,right:uint8):Cell{return new Cell();} }",
+            "export function main():void{}"
+          ],
+          "refused": [{ "code": "SYN03", "at": "(", "start": 34, "end": 35, "expected": "RBracket", "actual": "LParen" }]
+        }
+      ]
+    }
+  ]
+}

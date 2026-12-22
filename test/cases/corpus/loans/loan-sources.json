@@ -1,0 +1,163 @@
+{
+  "rules": [
+    {
+      "rule": "a borrowed local needs an initializer",
+      "cases": [
+        {
+          "name": "borrowed-local-needs-initializer-1",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
+            "function f(): void { let a: mut<int32>; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOAN01", "at": "let a: mut<int32>;", "start": 104, "end": 122 }]
+        },
+        {
+          "name": "borrowed-local-needs-initializer-2",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
+            "function f(): void { let a: borrow<int32>; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOAN01", "at": "let a: borrow<int32>;", "start": 104, "end": 125 }]
+        }
+      ]
+    },
+    {
+      "rule": "a mutable borrow needs a place that can be changed",
+      "cases": [
+        {
+          "name": "mutable-borrow-needs-place-that-1",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "function f(p: mut<P>): void { let a: mut<int32> = p.v; a = 3; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "mutable-borrow-needs-place-that-2",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
+            "function f(): void { let a: mut<int32> = 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOAN01", "at": "1", "start": 124, "end": 125 }]
+        },
+        {
+          "name": "mutable-borrow-needs-place-that-3",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "function f(): void { let a: mut<P> = new P(1); }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOAN01", "at": "new P(1)", "start": 180, "end": 188 }]
+        },
+        {
+          "name": "mutable-borrow-needs-place-that-4",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "function f(): void { const p = new P(1); let a: mut<int32> = p.v; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOAN01", "at": "p.v", "start": 204, "end": 207 }]
+        },
+        {
+          "name": "mutable-borrow-needs-place-that-5",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "function f(p: P): void { let a: mut<int32> = p.v; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOAN01", "at": "p.v", "start": 188, "end": 191 }]
+        },
+        {
+          "name": "mutable-borrow-needs-place-that-6",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "function f(p: P): void { let a: mut<int32> = ((p.v)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOAN01", "at": "p.v", "start": 190, "end": 193 }]
+        },
+        {
+          "name": "mutable-borrow-needs-place-that-7",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "function f(p: mut<P>): void { const r: borrow<P> = p; let a: mut<int32> = r.v; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOAN01", "at": "r.v", "start": 217, "end": 220 }]
+        },
+        {
+          "name": "mutable-borrow-needs-place-that-8",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "class H { p: P; constructor(p: owned<P>) { this.p = move(p); } }",
+            "function f(h: H): void { let a: mut<int32> = h.p.v; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOAN01", "at": "h.p.v", "start": 253, "end": 258 }]
+        }
+      ]
+    },
+    {
+      "rule": "a borrowed result becomes a value only if its type is copied implicitly",
+      "cases": [
+        {
+          "name": "borrowed-result-becomes-value-only-1",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "function n(p: P): borrow<int32> { return p.v; }",
+            "function take(n: owned<int32>): void {}",
+            "function f(p: P): void { const a: int32 = n(p); take(n(p)); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "borrowed-result-becomes-value-only-2",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "function at(p: P): borrow<P> { return p; }",
+            "function f(p: P): P { return at(p); }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOAN01", "at": "at(p)", "start": 215, "end": 220 }]
+        },
+        {
+          "name": "borrowed-result-becomes-value-only-3",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "function at(p: P): borrow<P> { return p; }",
+            "function take(p: owned<P>): void {}",
+            "function f(p: P): void { take(at(p)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOAN01", "at": "at(p)", "start": 252, "end": 257 }]
+        },
+        {
+          "name": "borrowed-result-becomes-value-only-4",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
+            "class P { v: int32; constructor(v: int32) { this.v = v; } }",
+            "function n(p: mut<P>): mut<int32> { return p.v; }",
+            "function f(p: mut<P>): void { const a: int32 = n(p); }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "LOAN01", "at": "n(p)", "start": 240, "end": 244 }]
+        }
+      ]
+    }
+  ]
+}

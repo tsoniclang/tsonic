@@ -1,0 +1,52 @@
+{
+  "rules": [
+    {
+      "rule": "nested applications infer the element and a single extent shared with Fin",
+      "cases": [
+        {
+          "name": "nested-applications-infer-element-single",
+          "source": [
+            "import {FixedArray,Fin} from \"tsonic/collections\";",
+            "type Pair<T>=FixedArray<T,2>;",
+            "type Rows<T,N extends comptime<uint32>>=FixedArray<Pair<T>,N>;",
+            "function observeRow<T,N extends comptime<uint32>>(rows:Rows<T,N>,position:Fin<N>):void{}",
+            "function run(rows:FixedArray<FixedArray<boolean,2>,3>,position:Fin<3>):void{",
+            "    observeRow(rows,position);",
+            "    observeRow<boolean,3>(rows,position);",
+            "}export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a repeated extent must agree even in an unused generic definition",
+      "cases": [
+        {
+          "name": "repeated-extent-must-agree-even-1",
+          "source": [
+            "import {FixedArray,Fin} from \"tsonic/collections\";",
+            "type Pair<T>=FixedArray<T,2>;",
+            "type Rows<T,N extends comptime<uint32>>=FixedArray<Pair<T>,N>;",
+            "function observeRow<T,N extends comptime<uint32>>(rows:Rows<T,N>,position:Fin<N>):void{}function run(rows:Rows<boolean,3>,position:Fin<2>):void{observeRow(rows,position);}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL06", "at": "position", "start": 304, "end": 312, "related": [{ "at": "position:Fin<N>", "start": 209, "end": 224 }] }
+          ]
+        },
+        {
+          "name": "repeated-extent-must-agree-even-2",
+          "source": [
+            "import {FixedArray,Fin} from \"tsonic/collections\";",
+            "type Pair<T>=FixedArray<T,2>;",
+            "type Rows<T,N extends comptime<uint32>>=FixedArray<Pair<T>,N>;",
+            "function observeRow<T,N extends comptime<uint32>>(rows:Rows<T,N>,position:Fin<N>):void{}function run<N extends comptime<uint32>,M extends comptime<uint32>>(rows:Rows<boolean,N>,position:Fin<M>):void{observeRow(rows,position);}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL06", "at": "position", "start": 359, "end": 367, "related": [{ "at": "position:Fin<N>", "start": 209, "end": 224 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "rules": [
+    {
+      "rule": "written and contextual arrow inputs retain distinct slots, lexical binding and grants",
+      "cases": [
+        {
+          "name": "written-contextual-arrow-inputs-retain",
+          "source": [
+            "export function main():void {",
+            "        const first = (left:int32, right:mut<int32>):int32 => right;",
+            "        const second: (left:int32, right:mut<int32>) => int32 = (left,right) => right;",
+            "        const nested: (same:int32) => int32 = same => {",
+            "            const inner: (same:int32) => int32 = same => same;",
+            "            return same;",
+            "        };",
+            "    }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "same-names-in-nested-arrows",
+          "source": "export function run(a:int32,b:int32):int32{const first=(left:int32,right:int32):int32=>right;const nested:(same:int32)=>int32=same=>{const inner:(same:int32)=>int32=same=>same*2;return inner(same)+same;};return first(a,b)*100+nested(a);}",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [2, 3], "gives": 306 }]
+        }
+      ]
+    },
+    {
+      "rule": "an initialized parameter, local and enclosing arrow input retain their actual lexical roots",
+      "cases": [
+        {
+          "name": "initialized-parameter-local-enclosing-arrow-1",
+          "source": "function mark(outer:int32):void{const inner=():int32=>outer;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "initialized-parameter-local-enclosing-arrow-2",
+          "source": "function mark():void{const outer=1; const inner=():int32=>outer;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "initialized-parameter-local-enclosing-arrow-3",
+          "source": "function mark():void{const inner:(slot:int32)=>()=>int32=outer=>()=>outer;}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "later locals still shadow earlier names and cannot be captured before initialization",
+      "cases": [
+        {
+          "name": "later-locals-still-shadow-earlier-1",
+          "source": "function mark():void{const inner=():int32=>outer; const outer=1;}export function main(): void {}",
+          "refused": [{ "code": "LOCAL01", "at": "outer", "start": 43, "end": 48, "related": [{ "at": "outer", "start": 56, "end": 61 }] }]
+        },
+        {
+          "name": "later-locals-still-shadow-earlier-2",
+          "source": "function mark(outer:int32):void{{const inner=():int32=>outer; const outer=1;}}export function main(): void {}",
+          "refused": [{ "code": "LOCAL01", "at": "outer", "start": 55, "end": 60, "related": [{ "at": "outer", "start": 68, "end": 73 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a receiver field captures the actual method root and projected site, not a fictitious parameter",
+      "cases": [
+        {
+          "name": "receiver-field-captures-actual-method-1",
+          "source": "class Box{value:int32;constructor(){this.value=1;}read(this:Box):void{const get=():int32=>this.value;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "receiver-field-captures-actual-method-2",
+          "source": "function outside():void {const task=():void=>{this;};}export function main(): void {}",
+          "refused": [{ "code": "FIELD03", "at": "this", "start": 46, "end": 50 }]
+        },
+        {
+          "name": "captured-field",
+          "source": [
+            "class Box{value:int32;constructor(){this.value=1;}read(this:Box):int32{const get=():int32=>this.value;return get();}}",
+            "export function run():int32{const box=new Box();return box.read();}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1 }]
+        }
+      ]
+    }
+  ]
+}

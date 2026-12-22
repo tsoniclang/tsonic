@@ -1,0 +1,68 @@
+{
+  "rules": [
+    {
+      "rule": "owned callee transfers expose checked parameter operations and exact slots",
+      "cases": [
+        {
+          "name": "owned-callee-transfers-expose-checked",
+          "source": "class Token{}function transfer(item:owned<Token>):Token{const first=move(item);item=move(first);return move(item);}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "owned scalar formal reinstallation follows RHS, branch and loop flow",
+      "cases": [
+        {
+          "name": "owned-scalar-formal-reinstallation-follows",
+          "source": "export function refresh(item:owned<int32>):int32{item=move(item);return move(item);}export function choose(flag:boolean,item:owned<int32>):int32{if(flag)move(item);item=3;return move(item);}export function repeat(count:int32,item:owned<int32>):int32{let index:int32=0;while(index<count){move(item);item=1;index+=1;}return move(item);}export function main(): void {}",
+          "library": true,
+          "accepted": ["refresh", "choose", "repeat", "main"],
+          "calls": [
+            { "call": "refresh", "with": [9], "gives": 9 },
+            { "call": "choose", "with": [true, 8], "gives": 3 },
+            { "call": "choose", "with": [false, 8], "gives": 3 },
+            { "call": "repeat", "with": [0, 8], "gives": 8 },
+            { "call": "repeat", "with": [2, 8], "gives": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "owned transfers reject absent readiness and loan operands",
+      "cases": [
+        {
+          "name": "owned-transfers-reject-absent-readiness-1",
+          "source": "function read(value:int32):int32{return move(value);}export function main(): void {}",
+          "refused": [{ "code": "MOVE01", "at": "value", "start": 45, "end": 50, "related": [{ "at": "move", "start": 40, "end": 44 }] }]
+        },
+        {
+          "name": "owned-transfers-reject-absent-readiness-2",
+          "source": "function loan(value:mut<int32>):int32{return move(value);}export function main(): void {}",
+          "refused": [{ "code": "MOVE01", "at": "value", "start": 50, "end": 55, "related": [{ "at": "move", "start": 45, "end": 49 }] }]
+        },
+        {
+          "name": "owned-transfers-reject-absent-readiness-3",
+          "source": "function twice(item:owned<int32>):int32{const first=move(item);return move(item);}export function main(): void {}",
+          "refused": [
+            { "code": "LOCAL01", "at": "item", "start": 75, "end": 79, "related": [{ "at": "item:owned<int32>", "start": 15, "end": 32 }] }
+          ]
+        },
+        {
+          "name": "owned-transfers-reject-absent-readiness-4",
+          "source": "function partial(flag:boolean,item:owned<int32>):int32{if(flag)move(item);return move(item);}export function main(): void {}",
+          "refused": [
+            { "code": "LOCAL01", "at": "item", "start": 86, "end": 90, "related": [{ "at": "item:owned<int32>", "start": 30, "end": 47 }] }
+          ]
+        },
+        {
+          "name": "owned-transfers-reject-absent-readiness-5",
+          "source": "function drain(count:int32,item:owned<int32>):int32{let index:int32=0;while(index<count){move(item);index+=1;}return 1;}export function main(): void {}",
+          "refused": [
+            { "code": "LOCAL01", "at": "item", "start": 94, "end": 98, "related": [{ "at": "item:owned<int32>", "start": 27, "end": 44 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

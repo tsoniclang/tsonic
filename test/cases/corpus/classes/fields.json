@@ -1,0 +1,294 @@
+{
+  "rules": [
+    {
+      "rule": "constructor body, declaration and selected initializer agree on the actual field path and parameter",
+      "cases": [
+        {
+          "name": "constructor-body-declaration-selected-initializer",
+          "source": "class Pixel { red: int32; constructor(red: int32) { this.red = red; } }function channel(p:Pixel):int32 { return p.red; }export function main():void {channel(new Pixel(32));}",
+          "accepted": true
+        },
+        {
+          "name": "field-of-the-argument",
+          "source": [
+            "class Pixel{red:int32;constructor(red:int32){this.red=red;}}",
+            "function channel(p:Pixel):int32{return p.red;}",
+            "export function run(red:int32):int32{return channel(new Pixel(red));}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [32], "gives": 32 }]
+        }
+      ]
+    },
+    {
+      "rule": "constructor can precede storage, and initialized fields may supply reads for later writes",
+      "cases": [
+        {
+          "name": "constructor-can-precede-storage-initialized",
+          "source": "class State { public constructor(x:uint8){this.first=x;this.second=this.first;this.first=1;}public first:uint8; private readonly second:uint8; } export function main():void {new State(255);}",
+          "accepted": true
+        },
+        {
+          "name": "writes-in-a-constructor-run-in-order",
+          "source": [
+            "class State{constructor(x:uint8){this.first=x;this.second=this.first;this.first=1;}first:uint8;readonly second:uint8;}",
+            "export function run():uint32{const s=new State(255);return uint32(s.first)*1000+uint32(s.second);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 1255 }]
+        }
+      ]
+    },
+    {
+      "rule": "constructor and field namespace is not a module; accesses follow exact declaration across modules",
+      "cases": [
+        {
+          "name": "constructor-field-namespace-not-module",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import {A as Label} from \"./types.js\"; function name(a:Label):string {return a.name;}export function main():void { name(new Label(\"a\")); }"
+            },
+            {
+              "instance": "app",
+              "module": "types",
+              "logical": "types.ts",
+              "text": "export class A {name:string; constructor(n:string){this.name=n;}}"
+            }
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "constructor completion, read authority, visibility and value requirements are independent checks",
+      "cases": [
+        {
+          "name": "constructor-completion-read-authority-visibility-1",
+          "source": "class A {x:boolean;}export function main(): void {}",
+          "refused": [{ "code": "FIELD01", "at": "A", "start": 6, "end": 7, "related": [{ "at": "x", "start": 9, "end": 10 }] }]
+        },
+        {
+          "name": "constructor-completion-read-authority-visibility-2",
+          "source": "class A {x:boolean; constructor(){} }export function main(): void {}",
+          "refused": [{ "code": "FIELD01", "at": "{}", "start": 33, "end": 35, "related": [{ "at": "x", "start": 9, "end": 10 }] }]
+        },
+        {
+          "name": "constructor-completion-read-authority-visibility-3",
+          "source": "class A {x:boolean; constructor(){return; this.x=true;} }export function main(): void {}",
+          "refused": [{ "code": "FIELD01", "at": "return;", "start": 34, "end": 41, "related": [{ "at": "x", "start": 9, "end": 10 }] }]
+        },
+        {
+          "name": "constructor-completion-read-authority-visibility-4",
+          "source": "class A {x:boolean; constructor(){this.x=this.x;} }export function main(): void {}",
+          "refused": [
+            { "code": "FIELD01", "at": "{this.x=this.x;}", "start": 33, "end": 49, "related": [{ "at": "x", "start": 9, "end": 10 }] },
+            { "code": "FIELD05", "at": "x", "start": 46, "end": 47, "related": [{ "at": "x", "start": 9, "end": 10 }] }
+          ]
+        },
+        {
+          "name": "constructor-completion-read-authority-visibility-5",
+          "source": "class A {x:boolean; constructor(){this.y=true;} }export function main(): void {}",
+          "refused": [
+            { "code": "FIELD01", "at": "{this.y=true;}", "start": 33, "end": 47, "related": [{ "at": "x", "start": 9, "end": 10 }] },
+            { "code": "FIELD04", "at": "y", "start": 39, "end": 40, "related": [{ "at": "A", "start": 6, "end": 7 }] }
+          ]
+        },
+        {
+          "name": "constructor-completion-read-authority-visibility-6",
+          "source": "class A {readonly x:boolean; constructor(){this.x=true;this.x=false;} }export function main(): void {}",
+          "refused": [{ "code": "FIELD06", "at": "this.x", "start": 55, "end": 61, "related": [{ "at": "x", "start": 18, "end": 19 }] }]
+        },
+        {
+          "name": "constructor-completion-read-authority-visibility-7",
+          "source": "class A {x:boolean; constructor(){this.x='a';} }export function main(): void {}",
+          "refused": [
+            { "code": "FIELD01", "at": "{this.x='a';}", "start": 33, "end": 46, "related": [{ "at": "x", "start": 9, "end": 10 }] },
+            { "code": "BODY02", "at": "'a'", "start": 41, "end": 44, "related": [{ "at": "x", "start": 9, "end": 10 }] }
+          ]
+        },
+        {
+          "name": "constructor-completion-read-authority-visibility-8",
+          "source": "class A {private constructor(){}} function f():void {new A();}export function main(): void {}",
+          "refused": [
+            { "code": "FIELD02", "at": "A", "start": 57, "end": 58, "related": [{ "at": "constructor", "start": 17, "end": 28 }] }
+          ]
+        },
+        {
+          "name": "constructor-completion-read-authority-visibility-9",
+          "source": "class A {private x:boolean; constructor(){this.x=true;}} function f(a:A):boolean{return a.x;}export function main(): void {}",
+          "refused": [{ "code": "FIELD02", "at": "x", "start": 90, "end": 91, "related": [{ "at": "x", "start": 17, "end": 18 }] }]
+        },
+        {
+          "name": "constructor-completion-read-authority-visibility-10",
+          "source": "class A {constructor(){this;}}export function main(): void {}",
+          "refused": [{ "code": "FIELD03", "at": "this", "start": 23, "end": 27 }]
+        },
+        {
+          "name": "constructor-completion-read-authority-visibility-11",
+          "source": "class A {constructor(){} constructor(){} }export function main(): void {}",
+          "refused": [
+            { "code": "BIND01", "at": "constructor", "start": 25, "end": 36, "related": [{ "at": "constructor", "start": 9, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "constructor-completion-read-authority-visibility-12",
+          "source": "class A {x:string;x:string; constructor(){this.x='a';}}export function main(): void {}",
+          "refused": [
+            { "code": "BIND01", "at": "x", "start": 18, "end": 19, "related": [{ "at": "x", "start": 9, "end": 10 }] },
+            { "code": "FIELD01", "at": "{this.x='a';}", "start": 41, "end": 54, "related": [{ "at": "x", "start": 18, "end": 19 }] }
+          ]
+        },
+        {
+          "name": "constructor-completion-read-authority-visibility-13",
+          "source": "class Pixel { red: int32; constructor(red: int32) { this.red = red; } }function f(p:Pixel):void {p.red=2;}export function main(): void {}",
+          "refused": [{ "code": "FIELD06", "at": "p.red", "start": 97, "end": 102, "related": [{ "at": "red", "start": 14, "end": 17 }] }]
+        },
+        {
+          "name": "constructor-completion-read-authority-visibility-14",
+          "source": "class Pixel { red: int32; constructor(red: int32) { this.red = red; } }function f():void {new Pixel();}export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "new Pixel()", "start": 90, "end": 101, "related": [{ "at": "constructor", "start": 26, "end": 37 }] }
+          ]
+        },
+        {
+          "name": "constructor-completion-read-authority-visibility-15",
+          "source": "class Pixel { red: int32; constructor(red: int32) { this.red = red; } }function f():void {new Pixel(false);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL03", "at": "false", "start": 100, "end": 105, "related": [{ "at": "red: int32", "start": 38, "end": 48 }] }
+          ]
+        },
+        {
+          "name": "constructor-completion-read-authority-visibility-16",
+          "source": "class Pixel { red: int32; constructor(red: int32) { this.red = red; } }function f(p:Pixel):int32 {return p.green;}export function main(): void {}",
+          "refused": [{ "code": "FIELD04", "at": "green", "start": 107, "end": 112, "related": [{ "at": "Pixel", "start": 6, "end": 11 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "an explicitly instantiated generic initializer supplies a real entry with the selected signature",
+      "cases": [
+        {
+          "name": "explicitly-instantiated-generic-initializer-supplies-1",
+          "source": "class Label<T>{value:int32; constructor(value:int32, tag:T){this.value=value;}}function f(x:Label<string>):int32{return x.value;}export function main():void{f(new Label<string>(7,'x'));}",
+          "accepted": true
+        },
+        {
+          "name": "explicitly-instantiated-generic-initializer-supplies-2",
+          "source": "class Label<T>{value:int32; constructor(value:int32, tag:T){this.value=value;}}function f(x:Label<string>):int32{return x.value;}export function main():void{f(new Label<string>(7,true));}",
+          "refused": [{ "code": "CALL03", "at": "true", "start": 179, "end": 183, "related": [{ "at": "tag:T", "start": 53, "end": 58 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "schema recursion is distinct from deep finite decomposition and identity edges",
+      "cases": [
+        {
+          "name": "schema-recursion-distinct-from-deep-1",
+          "source": "function fail():never {return fail();}class Box<T>{item:T; constructor(){this.item=fail();}}class Bad{item:Bad; constructor(){this.item=fail();}}export function main(): void {}",
+          "refused": [{ "code": "SIG06", "at": "Bad", "start": 107, "end": 110, "related": [{ "at": "Bad", "start": 98, "end": 101 }] }]
+        },
+        {
+          "name": "schema-recursion-distinct-from-deep-2",
+          "source": "function fail():never {return fail();}class Box<T>{item:T; constructor(){this.item=fail();}}class Bad{item:Bad | null; constructor(){this.item=fail();}}export function main(): void {}",
+          "refused": [
+            { "code": "SIG06", "at": "Bad | null", "start": 107, "end": 117, "related": [{ "at": "Bad", "start": 98, "end": 101 }] }
+          ]
+        },
+        {
+          "name": "schema-recursion-distinct-from-deep-3",
+          "source": "function fail():never {return fail();}class Box<T>{item:T; constructor(){this.item=fail();}}class Bad<T>{item:Bad<Box<T>>; constructor(){this.item=fail();}}export function main(): void {}",
+          "refused": [
+            { "code": "SIG06", "at": "Bad<Box<T>>", "start": 110, "end": 121, "related": [{ "at": "Bad", "start": 98, "end": 101 }] }
+          ]
+        },
+        {
+          "name": "schema-recursion-distinct-from-deep-4",
+          "source": "function fail():never {return fail();}class Box<T>{item:T; constructor(){this.item=fail();}}class Bad{item:Box<Bad>; constructor(){this.item=fail();}}export function main(): void {}",
+          "refused": [
+            { "code": "SIG06", "at": "Box<Bad>", "start": 107, "end": 115, "related": [{ "at": "Bad", "start": 98, "end": 101 }] }
+          ]
+        },
+        {
+          "name": "schema-recursion-distinct-from-deep-5",
+          "source": "function fail():never {return fail();}class Box<T>{item:T; constructor(){this.item=fail();}}class Bad{item:Other; constructor(){this.item=fail();}}class Other{item:Bad; constructor(){this.item=fail();}}export function main(): void {}",
+          "refused": [{ "code": "SIG06", "at": "Bad", "start": 164, "end": 167, "related": [{ "at": "Bad", "start": 98, "end": 101 }] }]
+        },
+        {
+          "name": "schema-recursion-distinct-from-deep-6",
+          "source": "function fail():never {return fail();}class Box<T>{item:T; constructor(){this.item=fail();}}type X = Bad;class Bad{item:X; constructor(){this.item=fail();}}export function main(): void {}",
+          "refused": [{ "code": "SIG06", "at": "X", "start": 120, "end": 121, "related": [{ "at": "Bad", "start": 111, "end": 114 }] }]
+        },
+        {
+          "name": "schema-recursion-distinct-from-deep-7",
+          "source": "function fail():never {return fail();}class Box<T>{item:T; constructor(){this.item=fail();}}class Point {}class Finite{item:Box<Box<Point>>; constructor(){this.item=fail();}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "schema-recursion-distinct-from-deep-8",
+          "source": "function fail():never {return fail();}class Box<T>{item:T; constructor(){this.item=fail();}}class Point {}class Deferred{item:()=>Deferred; constructor(){this.item=fail();}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "schema-recursion-distinct-from-deep-9",
+          "source": "function fail():never {return fail();}class Box<T>{item:T; constructor(){this.item=fail();}}class Point {}class Ignore<T>{}class Phantom{item:Ignore<Phantom>; constructor(){this.item=fail();}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "schema-recursion-distinct-from-deep-10",
+          "source": "function fail():never {return fail();}class Box<T>{item:T; constructor(){this.item=fail();}}class Point {}@reference class Link{item:Link | null; constructor(){this.item=fail();}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "schema-recursion-distinct-from-deep-11",
+          "source": "function fail():never {return fail();}class Box<T>{item:T; constructor(){this.item=fail();}}class Point {}class First{item:Link; constructor(){this.item=fail();}}@reference class Link{item:First; constructor(){this.item=fail();}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "schema-recursion-distinct-from-deep-12",
+          "source": {
+            "parts": [
+              "function fail():never {return fail();}class Box<T>{item:T; constructor(){this.item=fail();}}class Point {}class Deep{item:",
+              { "repeat": "Box<", "times": 512 },
+              "Point",
+              { "repeat": ">", "times": 512 },
+              "; constructor(){this.item=fail();}}export function main(): void {}"
+            ]
+          },
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "void cannot reach a field through forward or erased aliases",
+      "cases": [
+        {
+          "name": "void-cannot-reach-field-through-1",
+          "source": "type Fail = Box<void>;class Box<T>{value:T;constructor(){this.value=fail();}}function fail():never{return fail();}export function main(): void {}",
+          "refused": [{ "code": "SIG05", "at": "Box<void>", "start": 12, "end": 21 }]
+        },
+        {
+          "name": "void-cannot-reach-field-through-2",
+          "source": "type A<T> = Box<T>; type Fail = A<void>;class Box<T>{value:T;constructor(){this.value=fail();}}function fail():never{return fail();}export function main(): void {}",
+          "refused": [{ "code": "SIG05", "at": "A<void>", "start": 32, "end": 39 }]
+        },
+        {
+          "name": "void-cannot-reach-field-through-3",
+          "source": "type Erase<T> = boolean; type Fail = Erase<Box<void>>;class Box<T>{value:T;constructor(){this.value=fail();}}function fail():never{return fail();}export function main(): void {}",
+          "refused": [{ "code": "SIG05", "at": "Box<void>", "start": 43, "end": 52 }]
+        },
+        {
+          "name": "void-cannot-reach-field-through-4",
+          "source": "function make():void{new Box<void>();}class Box<T>{value:T;constructor(){this.value=fail();}}function fail():never{return fail();}export function main(): void {}",
+          "refused": [{ "code": "SIG05", "at": "void", "start": 29, "end": 33 }]
+        }
+      ]
+    }
+  ]
+}

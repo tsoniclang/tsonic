@@ -1,0 +1,52 @@
+{
+  "rules": [
+    {
+      "rule": "an owned formal permits partial field extraction, sibling use and whole transfer after restoration",
+      "cases": [
+        {
+          "name": "owned-formal-permits-partial-field-1",
+          "source": "class Packet { value:int32; sibling:int32; constructor(value:int32){this.value=value;this.sibling=0;} }function drain(packet: owned<Packet>):Packet {const taken=move(packet.value);const sibling=packet.sibling;packet.value=taken;return move(packet);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "owned-formal-permits-partial-field-2",
+          "source": "class Packet { value:int32; sibling:int32; constructor(value:int32){this.value=value;this.sibling=0;} take(this: owned<Packet>):Packet {const taken=move(this.value);const sibling=this.sibling;this.value=taken;return move(this);} }function relay(packet: owned<Packet>):Packet {return move(packet).take();}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "an open owned field rejects exits and faults with MOVE02 while borrowed formals reject extraction with MOVE01",
+      "cases": [
+        {
+          "name": "open-owned-field-rejects-exits-1",
+          "source": "class Packet { value:int32; sibling:int32; constructor(value:int32){this.value=value;this.sibling=0;} }function early(packet: owned<Packet>, flag:boolean):int32 {const taken=move(packet.value);if(flag){return 0;}packet.value=taken;return packet.sibling;}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "return 0;", "start": 202, "end": 211, "related": [{ "at": "value", "start": 15, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "open-owned-field-rejects-exits-2",
+          "source": "class Packet { value:int32; sibling:int32; constructor(value:int32){this.value=value;this.sibling=0;} }function risky(packet: owned<Packet>, divisor:int32):int32 {const taken=move(packet.value);const result=packet.sibling/divisor;packet.value=taken;return result+packet.value;}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE02", "at": "packet.sibling/divisor", "start": 207, "end": 229, "related": [{ "at": "value", "start": 15, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "open-owned-field-rejects-exits-3",
+          "source": "class Packet { value:int32; sibling:int32; constructor(value:int32){this.value=value;this.sibling=0;} }function plain(packet: Packet):int32 {return move(packet.value);}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE01", "at": "packet.value", "start": 153, "end": 165, "related": [{ "at": "move", "start": 148, "end": 152 }] }
+          ]
+        },
+        {
+          "name": "open-owned-field-rejects-exits-4",
+          "source": "class Packet { value:int32; sibling:int32; constructor(value:int32){this.value=value;this.sibling=0;} }function borrowed(packet: mut<Packet>):int32 {return move(packet.value);}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE01", "at": "packet.value", "start": 161, "end": 173, "related": [{ "at": "move", "start": 156, "end": 160 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

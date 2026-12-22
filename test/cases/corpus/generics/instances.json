@@ -1,0 +1,124 @@
+{
+  "rules": [
+    {
+      "rule": "a single template yields distinct, closed uses for different containing types",
+      "cases": [
+        {
+          "name": "single-template-yields-distinct-closed",
+          "source": [
+            "class Example<T>{",
+            "    matches(value:T):boolean{return is<string>(value);}",
+            "    unused():void{}",
+            "}",
+            "function invoke(a:Example<string>, b:Example<int32>):void{",
+            "    a.matches(\"first\");b.matches(42);a.matches(\"last\");",
+            "}",
+            "type Domain=Example<int32>|Example<string>;export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "answers-of-two-instances",
+          "source": [
+            "class Example<T>{matches(value:T):boolean{return is<string>(value);}}",
+            "export function run():int32{const a=new Example<string>();const b=new Example<int32>();return (a.matches(\"first\")?1:0)*10+(b.matches(42)?1:0);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 10 }]
+        }
+      ]
+    },
+    {
+      "rule": "resolve a bound to its declared implementation in the exact enclosing context",
+      "cases": [
+        {
+          "name": "resolve-bound-declared-implementation-exact",
+          "source": [
+            "interface Show<U>{show(input:U):int32;}",
+            "class Row<U> implements Show<U>{show(value:U):int32{return 1;}}",
+            "class Other implements Show<boolean>{show(value:boolean):int32{return 2;}}",
+            "class View<T extends Show<U>,U>{render(item:T,argument:U):int32{return item.show(argument);}}",
+            "function start(v:View<Row<string>,string>,w:View<Other,boolean>,x:Row<string>,y:Other):void{",
+            "    v.render(x,\"input\");w.render(y,true);",
+            "}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "implementation-of-each-argument",
+          "source": [
+            "interface Show<U>{show(input:U):int32;}",
+            "class Row<U>implements Show<U>{show(value:U):int32{return 1;}}",
+            "class Other implements Show<boolean>{show(value:boolean):int32{return 2;}}",
+            "class View<T extends Show<U>,U>{render(item:T,argument:U):int32{return item.show(argument);}}",
+            "export function run():int32{return new View<Row<string>,string>().render(new Row<string>(),\"input\")*10+new View<Other,boolean>().render(new Other(),true);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        }
+      ]
+    },
+    {
+      "rule": "equal callable signatures do not collapse distinct keys, but recursion revisits its own key",
+      "cases": [
+        {
+          "name": "equal-callable-signatures-do-not",
+          "source": "class R<T>{first():void{this.second();}second():void{this.first();}}function start(a:R<boolean>,b:R<int32>):void{b.first();a.first();b.first();}type Domain=R<int32>|R<boolean>;export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a static call is not a demand on a generic class receiver",
+      "cases": [
+        {
+          "name": "static-call-not-demand-on",
+          "source": "class Q<T>{static show():int32{return 1;}}class V<U>{f(x:U):int32{return (Q).show();}}function run(v:V<boolean>):void{v.f(true);}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "instance and work ceilings deny the first unpaid concrete request, never an existing recursive reference",
+      "cases": [
+        {
+          "name": "instance-work-ceilings-deny-first-1",
+          "source": [
+            "class Example<T>{",
+            "    matches(value:T):boolean{return is<string>(value);}",
+            "    unused():void{}",
+            "}",
+            "function invoke(a:Example<string>, b:Example<int32>):void{",
+            "    a.matches(\"first\");b.matches(42);a.matches(\"last\");",
+            "}",
+            "type Domain=Example<int32>|Example<string>;export function main(): void {}"
+          ],
+          "cuts": ["instances"],
+          "accepted": true
+        },
+        {
+          "name": "instance-work-ceilings-deny-first-2",
+          "source": "class R<T>{grow():void{new R<R<T>>().grow();}}function start(a:R<int32>):void{a.grow();}export function main(): void {}",
+          "limits": { "instances": 80 },
+          "limited": { "dimension": "instances" }
+        },
+        {
+          "name": "instance-work-ceilings-deny-first-3",
+          "source": [
+            "interface Show<U>{show(input:U):int32;}",
+            "class Row<U> implements Show<U>{show(value:U):int32{return 1;}}",
+            "class Other implements Show<boolean>{show(value:boolean):int32{return 2;}}",
+            "class View<T extends Show<U>,U>{render(item:T,argument:U):int32{return item.show(argument);}}",
+            "function start(v:View<Row<string>,string>,w:View<Other,boolean>,x:Row<string>,y:Other):void{",
+            "    v.render(x,\"input\");w.render(y,true);",
+            "}export function main(): void {}"
+          ],
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

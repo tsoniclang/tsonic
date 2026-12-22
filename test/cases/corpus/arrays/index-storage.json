@@ -1,0 +1,127 @@
+{
+  "rules": [
+    {
+      "rule": "a narrowed constant element copies its present value while retaining union storage",
+      "cases": [
+        {
+          "name": "narrowed-constant-element-copies-present",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function read(values:FixedArray<int32|null,2>):int32{if(values[0]===null)return 0;return values[0];}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "present-value-of-an-element",
+          "source": [
+            "import{FixedArray}from \"tsonic/collections\";",
+            "function read(values:FixedArray<int32|null,2>):int32{if(values[0]===null)return 0;return values[0];}",
+            "export function run(first:int32|null):int32{const values=new FixedArray<int32|null,2>(first,7);return read(values);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [null], "gives": 0 },
+            { "call": "run", "with": [5], "gives": 5 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "assignments and compounds publish index places with constant, dynamic and bounded modes",
+      "cases": [
+        {
+          "name": "assignments-compounds-publish-index-places",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function write(values:mut<FixedArray<int32,4>>,index:uint32,slot:Fin<4>):void{values[1]=2;values[index]+=1;values[slot]+=1;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "stored-elements",
+          "source": [
+            "import{FixedArray,Fin}from \"tsonic/collections\";",
+            "function write(values:mut<FixedArray<int32,4>>,index:uint32,slot:Fin<4>):void{values[1]=2;values[index]+=1;values[slot]+=1;}",
+            "export function run(index:uint32,bounded:uint32,read:uint32):int32{const slot=Fin.from<4>(bounded);if(slot===null)return -1;let a=new FixedArray<int32,4>(10,20,30,40);write(a,index,slot);return a[read];}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [1, 1, 1], "gives": 4 },
+            { "call": "run", "with": [0, 3, 0], "gives": 11 },
+            { "call": "run", "with": [0, 3, 3], "gives": 41 },
+            { "call": "run", "with": [4, 0, 0], "throws": "Bounds" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a narrowed nullable constant cell survives writes to a disjoint constant cell",
+      "cases": [
+        {
+          "name": "narrowed-nullable-constant-cell-survives",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function preserve(values:mut<FixedArray<int32|null,2>>,flag:boolean):int32{if(values[0]===null)return 0;values[1]=3;if(flag)values[1]=4;return values[0];}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "disjoint-cells",
+          "source": [
+            "import{FixedArray}from \"tsonic/collections\";",
+            "function preserve(values:mut<FixedArray<int32|null,2>>,flag:boolean):int32{if(values[0]===null)return 0;values[1]=3;if(flag)values[1]=4;return values[0];}",
+            "export function run(first:int32|null,flag:boolean):int32{let a=new FixedArray<int32|null,2>(first,null);const kept=preserve(a,flag);return kept*10+(a[1]??0);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [5, true], "gives": 54 },
+            { "call": "run", "with": [5, false], "gives": 53 },
+            { "call": "run", "with": [null, true], "gives": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "writing through a read-only array parameter is refused",
+      "cases": [
+        {
+          "name": "writing-through-read-only-array",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function overwrite(values:FixedArray<int32,4>):void{values[1]=2;}export function main(): void {}",
+          "refused": [
+            { "code": "FIELD06", "at": "values[1]", "start": 102, "end": 111, "related": [{ "at": "values", "start": 102, "end": 108 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an incompatible element value is refused on assignment",
+      "cases": [
+        {
+          "name": "incompatible-element-value-refused-on",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function overwrite(values:mut<FixedArray<int32,4>>):void{values[1]=true;}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "true", "start": 117, "end": 121, "related": [{ "at": "values", "start": 107, "end": 113 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a dynamic write invalidates a constant cell proof before a strict return",
+      "cases": [
+        {
+          "name": "dynamic-write-invalidates-constant-cell",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function invalidate(values:mut<FixedArray<int32|null,2>>,index:uint32):int32{if(values[0]===null)return 0;values[index]=null;return values[0];}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "values[0]", "start": 182, "end": 191, "related": [{ "at": "int32", "start": 121, "end": 126 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "reassigning the same constant cell invalidates its proof before a strict return",
+      "cases": [
+        {
+          "name": "reassigning-same-constant-cell-invalidates",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function replace(values:mut<FixedArray<int32|null,2>>):int32{if(values[0]===null)return 0;values[0]=null;return values[0];}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "values[0]", "start": 162, "end": 171, "related": [{ "at": "int32", "start": 105, "end": 110 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

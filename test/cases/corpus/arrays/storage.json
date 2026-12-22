@@ -1,0 +1,100 @@
+{
+  "rules": [
+    {
+      "rule": "zero-length array storage cuts a recursive path; every positive extent retains it",
+      "cases": [
+        {
+          "name": "zero-length-array-storage-cuts-1",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Node{field:FixedArray<Node,0>|null;constructor(){this.field=null;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "zero-length-array-storage-cuts-2",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Node{field:FixedArray<Node,1>|null;constructor(){this.field=null;}}export function main(): void {}",
+          "refused": [
+            { "code": "SIG06", "at": "FixedArray<Node,1>|null", "start": 67, "end": 90, "related": [{ "at": "Node", "start": 56, "end": 60 }] }
+          ]
+        },
+        {
+          "name": "zero-length-array-storage-cuts-3",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Node{field:FixedArray<Node,65536>|null;constructor(){this.field=null;}}export function main(): void {}",
+          "refused": [
+            { "code": "SIG06", "at": "FixedArray<Node,65536>|null", "start": 67, "end": 94, "related": [{ "at": "Node", "start": 56, "end": 60 }] }
+          ]
+        },
+        {
+          "name": "zero-length-array-storage-cuts-4",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Box<T,N extends comptime<uint32>>{items:FixedArray<T,N>|null;constructor(){this.items=null;}}class Node{field:Box<Node,0>|null;constructor(){this.field=null;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "zero-length-array-storage-cuts-5",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Box<T,N extends comptime<uint32>>{items:FixedArray<T,N>|null;constructor(){this.items=null;}}class Node{field:Box<Node,1>|null;constructor(){this.field=null;}}export function main(): void {}",
+          "refused": [
+            { "code": "SIG06", "at": "Box<Node,1>|null", "start": 166, "end": 182, "related": [{ "at": "Node", "start": 155, "end": 159 }] }
+          ]
+        },
+        {
+          "name": "zero-length-array-storage-cuts-6",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Box<T,N extends comptime<uint32>>{items:FixedArray<T,N>|null;constructor(){this.items=null;}}class Node{field:Box<Node,65536>|null;constructor(){this.field=null;}}export function main(): void {}",
+          "refused": [
+            { "code": "SIG06", "at": "Box<Node,65536>|null", "start": 166, "end": 186, "related": [{ "at": "Node", "start": 155, "end": 159 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a generic storage decision cannot be reused at another extent in either discovery order",
+      "cases": [
+        {
+          "name": "generic-storage-decision-cannot-be-1",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Box<T,N extends comptime<uint32>>{items:FixedArray<T,N>|null;constructor(){this.items=null;}}class Empty{field:Box<Empty,0>|null;constructor(){this.field=null;}}class Finite{field:Box<Fin<4>,1>|null;constructor(){this.field=null;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "generic-storage-decision-cannot-be-2",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Box<T,N extends comptime<uint32>>{items:FixedArray<T,N>|null;constructor(){this.items=null;}}class Empty{field:Box<Empty,0>|null;constructor(){this.field=null;}}class Cycle{field:Box<Cycle,1>|null;constructor(){this.field=null;}}export function main(): void {}",
+          "refused": [
+            { "code": "SIG06", "at": "Box<Cycle,1>|null", "start": 235, "end": 252, "related": [{ "at": "Cycle", "start": 223, "end": 228 }] }
+          ]
+        },
+        {
+          "name": "generic-storage-decision-cannot-be-3",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Box<T,N extends comptime<uint32>>{items:FixedArray<T,N>|null;constructor(){this.items=null;}}class Finite{field:Box<Fin<4>,1>|null;constructor(){this.field=null;}}class Empty{field:Box<Empty,0>|null;constructor(){this.field=null;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "generic-storage-decision-cannot-be-4",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Box<T,N extends comptime<uint32>>{items:FixedArray<T,N>|null;constructor(){this.items=null;}}class Cycle{field:Box<Cycle,1>|null;constructor(){this.field=null;}}class Empty{field:Box<Empty,0>|null;constructor(){this.field=null;}}export function main(): void {}",
+          "refused": [
+            { "code": "SIG06", "at": "Box<Cycle,1>|null", "start": 167, "end": 184, "related": [{ "at": "Cycle", "start": 155, "end": 160 }] }
+          ]
+        },
+        {
+          "name": "generic-storage-decision-cannot-be-5",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Box<T,N extends comptime<uint32>>{items:FixedArray<T,N>|null;constructor(){this.items=null;}}class Empty{field:Box<Empty,0>|null;constructor(){this.field=null;}}class Finite{field:Box<Fin<4>,65536>|null;constructor(){this.field=null;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "generic-storage-decision-cannot-be-6",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Box<T,N extends comptime<uint32>>{items:FixedArray<T,N>|null;constructor(){this.items=null;}}class Empty{field:Box<Empty,0>|null;constructor(){this.field=null;}}class Cycle{field:Box<Cycle,65536>|null;constructor(){this.field=null;}}export function main(): void {}",
+          "refused": [
+            { "code": "SIG06", "at": "Box<Cycle,65536>|null", "start": 235, "end": 256, "related": [{ "at": "Cycle", "start": 223, "end": 228 }] }
+          ]
+        },
+        {
+          "name": "generic-storage-decision-cannot-be-7",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Box<T,N extends comptime<uint32>>{items:FixedArray<T,N>|null;constructor(){this.items=null;}}class Finite{field:Box<Fin<4>,65536>|null;constructor(){this.field=null;}}class Empty{field:Box<Empty,0>|null;constructor(){this.field=null;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "generic-storage-decision-cannot-be-8",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";class Box<T,N extends comptime<uint32>>{items:FixedArray<T,N>|null;constructor(){this.items=null;}}class Cycle{field:Box<Cycle,65536>|null;constructor(){this.field=null;}}class Empty{field:Box<Empty,0>|null;constructor(){this.field=null;}}export function main(): void {}",
+          "refused": [
+            { "code": "SIG06", "at": "Box<Cycle,65536>|null", "start": 167, "end": 188, "related": [{ "at": "Cycle", "start": 155, "end": 160 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

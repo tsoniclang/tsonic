@@ -1,0 +1,287 @@
+{
+  "rules": [
+    {
+      "rule": "nested closing brackets, shifts and names that are keywords elsewhere are read by their place",
+      "cases": [
+        {
+          "name": "reader-preserves-exact-utf-16",
+          "source": [
+            "// 🌕\r",
+            "import { Mutex } from \"tsonic/resources\";",
+            "@reference class Camera {}",
+            "class Box<T> {}",
+            "class Counter {",
+            "    n: int32;",
+            "    constructor() { this.n = -2_147_483_648; }",
+            "    inc(this: mut<Counter>): void { this.n += 1; }",
+            "}",
+            "function usingLock(box: Mutex<int32>, nested: Box<Box<Camera>>): boolean {",
+            "    using guard = box.lock();",
+            "    const v\\u0061lue = guard.value >> 1;",
+            "    return value < 10;",
+            "}",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "malformed tokens keep the original UTF-16 column after a CRLF and an astral character",
+      "cases": [
+        {
+          "name": "malformed-tokens-keep-original-utf-1",
+          "source": [
+            "// line one\r",
+            "/* 🚀 */ const input = 1__2"
+          ],
+          "refused": [{ "code": "SYN08", "at": "1__2", "start": 36, "end": 40 }]
+        },
+        {
+          "name": "malformed-tokens-keep-original-utf-2",
+          "source": [
+            "// line one\r",
+            "/* 🚀 */ const input = 'open"
+          ],
+          "refused": [{ "code": "SYN09", "at": "'open", "start": 36, "end": 41 }]
+        },
+        {
+          "name": "malformed-tokens-keep-original-utf-3",
+          "source": [
+            "// line one\r",
+            "/* 🚀 */ const input = '\\u12'"
+          ],
+          "refused": [{ "code": "SYN10", "at": "'\\u12'", "start": 36, "end": 42 }]
+        }
+      ]
+    },
+    {
+      "rule": "unknown escapes have exact source ranges in values and module specifiers",
+      "cases": [
+        {
+          "name": "unknown-escapes-have-exact-source-1",
+          "source": [
+            "const s = \"first\\\r",
+            "🚀\\ztail\";export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN11", "at": "\\z", "start": 21, "end": 23 }]
+        },
+        {
+          "name": "unknown-escapes-have-exact-source-2",
+          "source": "import { tick } from \".\\/tail\";export function main(): void {}",
+          "refused": [{ "code": "SYN11", "at": "\\/", "start": 23, "end": 25 }]
+        },
+        {
+          "name": "unknown-escapes-have-exact-source-3",
+          "source": "function label(): string { return \"prefix\\qtail\";}export function main(): void {}",
+          "refused": [{ "code": "SYN11", "at": "\\q", "start": 41, "end": 43 }]
+        }
+      ]
+    },
+    {
+      "rule": "decorator identity and legal sites exclude runtime, repeated and legacy syntax",
+      "cases": [
+        {
+          "name": "decorator-identity-legal-sites-exclude-1",
+          "source": "function runtime(): void {} @runtime class A {}export function main(): void {}",
+          "refused": [
+            { "code": "BIND05", "at": "runtime", "start": 29, "end": 36, "related": [{ "at": "runtime", "start": 9, "end": 16 }] }
+          ]
+        },
+        {
+          "name": "decorator-identity-legal-sites-exclude-2",
+          "source": "@reference @reference class A {}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "@", "start": 11, "end": 12, "related": [{ "at": "reference", "start": 1, "end": 10 }] }]
+        },
+        {
+          "name": "decorator-identity-legal-sites-exclude-3",
+          "source": "class A { @drop @drop close(this: mut<A>): void {} }export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "@", "start": 16, "end": 17, "related": [{ "at": "drop", "start": 11, "end": 15 }] }]
+        },
+        {
+          "name": "decorator-identity-legal-sites-exclude-4",
+          "source": "function f(@reference x: int32): void {}export function main(): void {}",
+          "refused": [
+            { "code": "SYN03", "at": "@", "start": 11, "end": 12 },
+            { "code": "SYN06", "at": "x", "start": 22, "end": 23 }
+          ]
+        },
+        {
+          "name": "decorator-identity-legal-sites-exclude-5",
+          "source": "class Child extends Parent {}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "extends", "start": 12, "end": 19 }]
+        },
+        {
+          "name": "decorator-identity-legal-sites-exclude-6",
+          "source": "function f(): void { var name = 0; }export function main(): void {}",
+          "refused": [{ "code": "SYN06", "at": "var", "start": 21, "end": 24 }]
+        },
+        {
+          "name": "decorator-identity-legal-sites-exclude-7",
+          "source": "function f(): void { 1 as int32; }export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "as", "start": 23, "end": 25 }]
+        },
+        {
+          "name": "decorator-identity-legal-sites-exclude-8",
+          "source": "namespace N {}export function main(): void {}",
+          "refused": [{ "code": "SYN06", "at": "namespace", "start": 0, "end": 9 }]
+        }
+      ]
+    },
+    {
+      "rule": "explicit evaluation and immutable chains establish the same forbidden index and shift counts",
+      "cases": [
+        {
+          "name": "explicit-evaluation-immutable-chains-establish-1",
+          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 4; function number(): uint32 { return 4; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = 4; const count = first; return data[count]; }export function main(): void {}",
+          "refused": [
+            { "code": "INDEX01", "at": "count", "start": 227, "end": 232, "related": [{ "at": "data", "start": 222, "end": 226 }] }
+          ]
+        },
+        {
+          "name": "explicit-evaluation-immutable-chains-establish-2",
+          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 4; function number(): uint32 { return 4; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = limit; const count = first; return data[count]; }export function main(): void {}",
+          "refused": [
+            { "code": "INDEX01", "at": "count", "start": 231, "end": 236, "related": [{ "at": "data", "start": 226, "end": 230 }] }
+          ]
+        },
+        {
+          "name": "explicit-evaluation-immutable-chains-establish-3",
+          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 4; function number(): uint32 { return 4; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = limit - 1 + 1; const count = first; return data[count]; }export function main(): void {}",
+          "refused": [
+            { "code": "INDEX01", "at": "count", "start": 239, "end": 244, "related": [{ "at": "data", "start": 234, "end": 238 }] }
+          ]
+        },
+        {
+          "name": "explicit-evaluation-immutable-chains-establish-4",
+          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 4; function number(): uint32 { return 4; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = comptime(number()); const count = first; return data[count]; }export function main(): void {}",
+          "refused": [
+            { "code": "INDEX01", "at": "count", "start": 244, "end": 249, "related": [{ "at": "data", "start": 239, "end": 243 }] }
+          ]
+        },
+        {
+          "name": "explicit-evaluation-immutable-chains-establish-5",
+          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 32; function number(): uint32 { return 32; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = 32; const count = first; return n << count; }export function main(): void {}",
+          "refused": [{ "code": "NUM04", "at": "count", "start": 230, "end": 235, "related": [{ "at": "n", "start": 225, "end": 226 }] }]
+        },
+        {
+          "name": "explicit-evaluation-immutable-chains-establish-6",
+          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 32; function number(): uint32 { return 32; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = limit; const count = first; return n << count; }export function main(): void {}",
+          "refused": [{ "code": "NUM04", "at": "count", "start": 233, "end": 238, "related": [{ "at": "n", "start": 228, "end": 229 }] }]
+        },
+        {
+          "name": "explicit-evaluation-immutable-chains-establish-7",
+          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 32; function number(): uint32 { return 32; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = limit - 1 + 1; const count = first; return n << count; }export function main(): void {}",
+          "refused": [{ "code": "NUM04", "at": "count", "start": 241, "end": 246, "related": [{ "at": "n", "start": 236, "end": 237 }] }]
+        },
+        {
+          "name": "explicit-evaluation-immutable-chains-establish-8",
+          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 32; function number(): uint32 { return 32; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = comptime(number()); const count = first; return n << count; }export function main(): void {}",
+          "refused": [{ "code": "NUM04", "at": "count", "start": 246, "end": 251, "related": [{ "at": "n", "start": 241, "end": 242 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "the source boundary rejects side-effect import",
+      "cases": [
+        {
+          "name": "source-boundary-rejects-side-effect",
+          "source": "import \"./other.js\";export function main(): void {}",
+          "refused": [{ "code": "SYN06", "at": "\"./other.js\"", "start": 7, "end": 19 }]
+        }
+      ]
+    },
+    {
+      "rule": "the source boundary rejects top-level execution",
+      "cases": [
+        {
+          "name": "source-boundary-rejects-top-level",
+          "source": "main();export function main(): void {}",
+          "refused": [{ "code": "SYN06", "at": "main", "start": 0, "end": 4 }]
+        }
+      ]
+    },
+    {
+      "rule": "the source boundary rejects mutable module cell",
+      "cases": [
+        {
+          "name": "source-boundary-rejects-mutable-module",
+          "source": "let global = 1;export function main(): void {}",
+          "refused": [{ "code": "SYN06", "at": "let", "start": 0, "end": 3 }]
+        }
+      ]
+    },
+    {
+      "rule": "the source boundary rejects runtime initialization",
+      "cases": [
+        {
+          "name": "source-boundary-rejects-runtime-initialization",
+          "source": "function spin(): int32 { return 1 / 0; } const global = spin();export function main(): void {}",
+          "refused": [
+            { "code": "CONST04", "at": "global", "start": 47, "end": 53, "related": [{ "at": "spin()", "start": 56, "end": 62 }, { "at": "1 / 0", "start": 32, "end": 37 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the source boundary rejects ambient access",
+      "cases": [
+        {
+          "name": "source-boundary-rejects-ambient-access",
+          "source": "function read(): void { console.log(1); }export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "console", "start": 24, "end": 31 }]
+        }
+      ]
+    },
+    {
+      "rule": "the source boundary rejects decorator builder",
+      "cases": [
+        {
+          "name": "source-boundary-rejects-decorator-builder",
+          "source": "@reference() class A {}export function main(): void {}",
+          "refused": [{ "code": "SYN06", "at": "(", "start": 10, "end": 11 }]
+        }
+      ]
+    },
+    {
+      "rule": "the source boundary rejects marker",
+      "cases": [
+        {
+          "name": "source-boundary-rejects-marker",
+          "source": "@Reference class A {}export function main(): void {}",
+          "refused": [{ "code": "BIND05", "at": "Reference", "start": 1, "end": 10 }]
+        }
+      ]
+    },
+    {
+      "rule": "the source boundary rejects unchecked member",
+      "cases": [
+        {
+          "name": "source-boundary-rejects-unchecked-member",
+          "source": "class A {} function f(x: A): int32 { return x.value; }export function main(): void {}",
+          "refused": [{ "code": "FIELD04", "at": "value", "start": 46, "end": 51, "related": [{ "at": "A", "start": 6, "end": 7 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "ordinary uppercase and lowercase names retain separate type and value identities",
+      "cases": [
+        {
+          "name": "ordinary-uppercase-lowercase-names-retain",
+          "source": [
+            "",
+            "        class Camera {}",
+            "        class camera {}",
+            "        function Name(x: Camera): int32 { return 1; }",
+            "        function name(x: camera): int32 { return 2; }",
+            "        export function run(): int32 { return Name(new Camera()) + name(new camera()); }",
+            "    export function main(): void {}"
+          ],
+          "library": true,
+          "accepted": ["run", "main"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        }
+      ]
+    }
+  ]
+}

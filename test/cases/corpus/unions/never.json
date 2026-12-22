@@ -1,0 +1,54 @@
+{
+  "rules": [
+    {
+      "rule": "a value containing never supplies an exact equation, unlike an abrupt operand",
+      "cases": [
+        {
+          "name": "value-containing-never-supplies-exact-1",
+          "source": "class Box<T>{}function fail():never{while(true){}}function accept<T>(item:Box<T>):void{}function receive<T>(item:()=>T):void{}function apply<F extends typefn<1>,T>(item:F<T>):void{}function run():void{const item=new Box<never>();accept(item);accept<never>(item);receive(fail);receive<never>(fail);apply<Box>(item);apply<Box,never>(item);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "value-containing-never-supplies-exact-2",
+          "source": "function fail():never{while(true){}}function accept<T>(item:T):void{}function run():void{accept(fail());}export function main(): void {}",
+          "refused": [
+            { "code": "CALL06", "at": "accept(fail())", "start": 89, "end": 103, "related": [{ "at": "T", "start": 52, "end": 53 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "nested never neither yields to another equation nor eliminates a tied generic",
+      "cases": [
+        {
+          "name": "nested-never-neither-yields-another-1",
+          "source": "class Box<T>{}function same<T>(first:Box<T>,second:Box<T>):void{}function run(left:Box<never>,right:Box<boolean>):void{same(left,right);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL06", "at": "right", "start": 129, "end": 134, "related": [{ "at": "second:Box<T>", "start": 44, "end": 57 }] }
+          ]
+        },
+        {
+          "name": "nested-never-neither-yields-another-2",
+          "source": "class Box<T>{}function same<T>(first:Box<T>,second:Box<T>):void{}function run(left:Box<never>,right:Box<boolean>):void{same(right,left);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL06", "at": "left", "start": 130, "end": 134, "related": [{ "at": "second:Box<T>", "start": 44, "end": 57 }] }
+          ]
+        },
+        {
+          "name": "nested-never-neither-yields-another-3",
+          "source": "class Box<T>{}function choose<T>(value:Box<T>):void{}function choose(value:Box<never>):void{}function run():void{choose(new Box<never>());}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "choose(new Box<never>())", "start": 113, "end": 137, "related": [{ "at": "choose", "start": 62, "end": 68 }] }
+          ]
+        },
+        {
+          "name": "nested-never-neither-yields-another-4",
+          "source": "class Box<T>{}function choose(value:Box<never>):void{}function choose<T>(value:Box<T>):void{}function run():void{choose(new Box<never>());}export function main(): void {}",
+          "refused": [
+            { "code": "CALL04", "at": "choose(new Box<never>())", "start": 113, "end": 137, "related": [{ "at": "choose", "start": 63, "end": 69 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

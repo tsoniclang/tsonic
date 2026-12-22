@@ -1,0 +1,247 @@
+{
+  "rules": [
+    {
+      "rule": "coalescing removes one absence case without converting the operand or widening the fallback",
+      "cases": [
+        {
+          "name": "coalescing-removes-one-absence-case-1",
+          "source": "export function count(value:uint32 | null):uint32{return value ?? 4;}export function main(): void {}",
+          "library": true,
+          "accepted": ["count", "main"],
+          "calls": [
+            { "call": "count", "with": [null], "gives": 4 },
+            { "call": "count", "with": [0], "gives": 0 }
+          ]
+        },
+        {
+          "name": "coalescing-removes-one-absence-case-2",
+          "source": "function count(value:uint32 | undefined):uint32{return value ?? 4;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "coalescing-removes-one-absence-case-3",
+          "source": "export function count(value:uint32 | null|undefined):uint32{return value ?? 4;}export function main(): void {}",
+          "library": true,
+          "accepted": ["count", "main"],
+          "calls": [
+            { "call": "count", "with": [null], "gives": 4 },
+            { "call": "count", "with": [9], "gives": 9 }
+          ]
+        },
+        {
+          "name": "coalescing-removes-one-absence-case-4",
+          "source": "export function read(item: int32|string|null):string|int32|boolean{return item ?? false;}export function main(): void {}",
+          "library": true,
+          "accepted": ["read", "main"],
+          "calls": [
+            { "call": "read", "with": [null], "gives": false },
+            { "call": "read", "with": [""], "gives": "" },
+            { "call": "read", "with": [0], "gives": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a known numeric arm gives context to pending fallback arithmetic but never converts an established value",
+      "cases": [
+        {
+          "name": "known-numeric-arm-gives-context-1",
+          "source": "function f(item:uint64|null):void{item ?? (9007199254740993 + 1);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "known-numeric-arm-gives-context-2",
+          "source": "function f(item:uint64|null):void{item ?? int32(1);}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "int32(1)", "start": 42, "end": 50, "related": [{ "at": "item", "start": 34, "end": 38 }] }]
+        },
+        {
+          "name": "known-numeric-arm-gives-context-3",
+          "source": "function f(item:uint64|null):void{item ?? true;}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "true", "start": 42, "end": 46, "related": [{ "at": "item", "start": 34, "end": 38 }] }]
+        },
+        {
+          "name": "known-numeric-arm-gives-context-4",
+          "source": "function f(item:uint64|null):void{item ?? main();}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "main()", "start": 42, "end": 48 }]
+        },
+        {
+          "name": "known-numeric-arm-gives-context-5",
+          "source": "function f(item:uint64|null):void{main() ?? item;}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "main()", "start": 34, "end": 40 }]
+        }
+      ]
+    },
+    {
+      "rule": "coalescing binds before the conditional, groups explicitly with logical operators, and associates left",
+      "cases": [
+        {
+          "name": "coalescing-binds-before-conditional-groups-1",
+          "source": "export function f(input:boolean|null):boolean{return input ?? input ?? false ? true : false;}export function main(): void {}",
+          "library": true,
+          "accepted": ["f", "main"],
+          "calls": [
+            { "call": "f", "with": [null], "gives": false },
+            { "call": "f", "with": [true], "gives": true }
+          ]
+        },
+        {
+          "name": "coalescing-binds-before-conditional-groups-2",
+          "source": "export function f(input:boolean|null):boolean{return (input ?? true) || false;}export function main(): void {}",
+          "library": true,
+          "accepted": ["f", "main"],
+          "calls": [
+            { "call": "f", "with": [null], "gives": true },
+            { "call": "f", "with": [false], "gives": false }
+          ]
+        },
+        {
+          "name": "coalescing-binds-before-conditional-groups-3",
+          "source": "export function f(input:boolean|null):boolean{return input ?? (true || false);}export function main(): void {}",
+          "library": true,
+          "accepted": ["f", "main"],
+          "calls": [
+            { "call": "f", "with": [null], "gives": true },
+            { "call": "f", "with": [false], "gives": false }
+          ]
+        },
+        {
+          "name": "coalescing-binds-before-conditional-groups-4",
+          "source": "function f(input:boolean|null):boolean{return input ?? true || false;}export function main(): void {}",
+          "refused": [{ "code": "SYN06", "at": "||", "start": 60, "end": 62 }]
+        },
+        {
+          "name": "coalescing-binds-before-conditional-groups-5",
+          "source": "function f(input:boolean|null):boolean{return true || false ?? input;}export function main(): void {}",
+          "refused": [{ "code": "SYN06", "at": "??", "start": 60, "end": 62 }]
+        },
+        {
+          "name": "coalescing-binds-before-conditional-groups-6",
+          "source": "export function f(input:boolean|null):boolean{return (input ?? true) && false;}export function main(): void {}",
+          "library": true,
+          "accepted": ["f", "main"],
+          "calls": [{ "call": "f", "with": [true], "gives": false }]
+        },
+        {
+          "name": "coalescing-binds-before-conditional-groups-7",
+          "source": "function f(input:boolean|null):boolean{return input ?? (true && false);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "coalescing-binds-before-conditional-groups-8",
+          "source": "function f(input:boolean|null):boolean{return input ?? true && false;}export function main(): void {}",
+          "refused": [{ "code": "SYN06", "at": "&&", "start": 60, "end": 62 }]
+        },
+        {
+          "name": "coalescing-binds-before-conditional-groups-9",
+          "source": "function f(input:boolean|null):boolean{return true && false ?? input;}export function main(): void {}",
+          "refused": [{ "code": "SYN06", "at": "??", "start": 60, "end": 62 }]
+        }
+      ]
+    },
+    {
+      "rule": "constant uses distinguish absence from zero, false and empty text and take only one arm",
+      "cases": [
+        {
+          "name": "constant-uses-distinguish-absence-from-1",
+          "source": "function f():void{if(false ?? true)return;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "constant-uses-distinguish-absence-from-2",
+          "source": "function f():void{if((0 ?? 1) !== 0)return;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "constant-uses-distinguish-absence-from-3",
+          "source": "function f():void{if((-0.0 ?? 1.0) !== 0.0)return;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "constant-uses-distinguish-absence-from-4",
+          "source": "function f():void{if(('' ?? 'x') !== '')return;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "constant-uses-distinguish-absence-from-5",
+          "source": "function f():void{if(false ?? (1 / 0 === 0))return;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "constant-uses-distinguish-absence-from-6",
+          "source": "function f():void{if(true ?? false)return;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "constant-uses-distinguish-absence-from-7",
+          "source": "function f():void{if(null ?? true)return;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "constant-uses-distinguish-absence-from-8",
+          "source": "function f():void{if(undefined ?? true)return;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "constant-uses-distinguish-absence-from-9",
+          "source": "function f():void{if((null ?? 2) === 2)return;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "constant-uses-distinguish-absence-from-10",
+          "source": "export function main():void{let item:uint8=1;item <<= (null ?? 8);}",
+          "refused": [
+            { "code": "NUM04", "at": "(null ?? 8)", "start": 54, "end": 65, "related": [{ "at": "item", "start": 45, "end": 49 }] }
+          ]
+        },
+        {
+          "name": "constant-uses-distinguish-absence-from-11",
+          "source": "export function main():void{let item:uint8=1;item <<= (8 ?? (1 / 0));}",
+          "refused": [
+            { "code": "NUM04", "at": "(8 ?? (1 / 0))", "start": 54, "end": 68, "related": [{ "at": "item", "start": 45, "end": 49 }] }
+          ]
+        },
+        {
+          "name": "constant-uses-distinguish-absence-from-12",
+          "source": "function f():boolean{return true ?? missing;}export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "missing", "start": 36, "end": 43 }]
+        }
+      ]
+    },
+    {
+      "rule": "a mandatory absent fallback can terminate; the possible fallback cannot excuse a missing return",
+      "cases": [
+        {
+          "name": "mandatory-absent-fallback-can-terminate-1",
+          "source": "function stop():never{return stop();}function next(input:boolean):boolean{return input;}function f():boolean{null ?? stop();}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "mandatory-absent-fallback-can-terminate-2",
+          "source": "function stop():never{return stop();}function next(input:boolean):boolean{return input;}function f():boolean{stop() ?? true;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "mandatory-absent-fallback-can-terminate-3",
+          "source": "function stop():never{return stop();}function next(input:boolean):boolean{return input;}function f():boolean{undefined ?? next(stop());}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "mandatory-absent-fallback-can-terminate-4",
+          "source": "function stop():never{return stop();}function next(input:boolean):boolean{return input;}function f(input:boolean|null):boolean{input ?? stop();}export function main(): void {}",
+          "refused": [{ "code": "BODY01", "at": "}", "start": 143, "end": 144, "related": [{ "at": "boolean", "start": 119, "end": 126 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a multi-arm subtraction has an exact work frontier and cannot return a partial program",
+      "cases": [
+        {
+          "name": "multi-arm-subtraction-has-exact",
+          "source": "function read(input:boolean|null|string|int32):boolean|string|int32{return input??false;}export function main(): void {}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

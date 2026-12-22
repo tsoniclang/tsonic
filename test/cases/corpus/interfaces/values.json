@@ -1,0 +1,224 @@
+{
+  "rules": [
+    {
+      "rule": "two direct implementations, a symbolic requirement and a forwarded interface stay separate",
+      "cases": [
+        {
+          "name": "two-direct-implementations-symbolic-requirement",
+          "source": [
+            "",
+            "interface Shape { area(): int32; }",
+            "class UnitSquare implements Shape { area(): int32 { return 1; } }",
+            "class Tile implements Shape { area(): int32 { return 4; } }",
+            "function measure<T extends Shape>(s: T): int32 { return s.area(); }",
+            "function read(s: Shape): int32 { return s.area(); }",
+            "function pick(large: boolean): Shape {",
+            "    if (large) return new Tile();",
+            "    return new UnitSquare();",
+            "}",
+            "const large = comptime(read(pick(true)));",
+            "const small = comptime(read(pick(false)));",
+            "export function main(): void {",
+            "    measure(new Tile());",
+            "    measure(new UnitSquare());",
+            "    measure<Shape>(pick(true));",
+            "    read(pick(false));",
+            "}",
+            ""
+          ],
+          "accepted": true
+        },
+        {
+          "name": "area-through-each-path",
+          "source": [
+            "interface Shape{area():int32;}",
+            "class UnitSquare implements Shape{area():int32{return 1;}}",
+            "class Tile implements Shape{area():int32{return 4;}}",
+            "function measure<T extends Shape>(s:T):int32{return s.area();}",
+            "function read(s:Shape):int32{return s.area();}",
+            "function pick(large:boolean):Shape{if(large)return new Tile();return new UnitSquare();}",
+            "const large=comptime(read(pick(true)));",
+            "export function direct():int32{return measure(new Tile())*10+measure(new UnitSquare());}",
+            "export function value(wide:boolean):int32{return measure<Shape>(pick(wide))*10+read(pick(wide));}",
+            "export function constant():int32{return large;}"
+          ],
+          "library": true,
+          "accepted": ["direct", "value", "constant"],
+          "calls": [
+            { "call": "direct", "gives": 41 },
+            { "call": "value", "with": [true], "gives": 44 },
+            { "call": "value", "with": [false], "gives": 11 },
+            { "call": "constant", "gives": 4 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "interface admission needs an explicit matching claim and exact mutable storage",
+      "cases": [
+        {
+          "name": "interface-admission-needs-explicit-matching-1",
+          "source": [
+            "",
+            "interface Shape { area(): int32; }",
+            "class UnitSquare implements Shape { area(): int32 { return 1; } }",
+            "class Tile implements Shape { area(): int32 { return 4; } }",
+            "class Other { area(): int32 { return 1; } } function take(s: Shape): void {}function run(): void {take(new Other());}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "new Other()", "start": 265, "end": 276, "related": [{ "at": "s: Shape", "start": 220, "end": 228 }] }
+          ]
+        },
+        {
+          "name": "interface-admission-needs-explicit-matching-2",
+          "source": [
+            "",
+            "interface Shape { area(): int32; }",
+            "class UnitSquare implements Shape { area(): int32 { return 1; } }",
+            "class Tile implements Shape { area(): int32 { return 4; } }",
+            "interface Tag<T> {} class Mark implements Tag<string> {} function take(s: Tag<int32>): void {}function run(): void {take(new Mark());}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "new Mark()", "start": 283, "end": 293, "related": [{ "at": "s: Tag<int32>", "start": 233, "end": 246 }] }
+          ]
+        },
+        {
+          "name": "interface-admission-needs-explicit-matching-3",
+          "source": [
+            "",
+            "interface Shape { area(): int32; }",
+            "class UnitSquare implements Shape { area(): int32 { return 1; } }",
+            "class Tile implements Shape { area(): int32 { return 4; } }",
+            "function take(s: mut<Shape>): void {}function run(): void {let t = new Tile(); take(t);}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ACCESS02", "at": "t", "start": 246, "end": 247, "related": [{ "at": "take(t)", "start": 241, "end": 248 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an exact implementation outranks both claims and two equal interface destinations tie",
+      "cases": [
+        {
+          "name": "exact-implementation-outranks-both-claims-1",
+          "source": [
+            "",
+            "interface Value { read(): int32; }",
+            "interface Other { read(): int32; }",
+            "class Both implements Value, Other { read(): int32 { return 1; } }",
+            "",
+            "        function pick(n: Value): int32 { return 2; }",
+            "        function pick(n: Other): int32 { return 3; }",
+            "    const result = pick(new Both());export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL04", "at": "pick(new Both())", "start": 264, "end": 280, "related": [{ "at": "pick", "start": 209, "end": 213 }] }
+          ]
+        },
+        {
+          "name": "exact-implementation-outranks-both-claims-2",
+          "source": [
+            "",
+            "interface Value { read(): int32; }",
+            "interface Other { read(): int32; }",
+            "class Both implements Value, Other { read(): int32 { return 1; } }",
+            "",
+            "        function pick(n: Value): int32 { return 2; }",
+            "        function pick(n: Other): int32 { return 3; }",
+            "    function pick(n: Both): int32 { return 1; }const result = pick(new Both());export function main(): void {}",
+            "export function readResult():int32{return result;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readResult"],
+          "calls": [{ "call": "readResult", "gives": 1 }]
+        }
+      ]
+    },
+    {
+      "rule": "an interface value cannot hide concrete self",
+      "cases": [
+        {
+          "name": "interface-value-cannot-hide-concrete",
+          "source": [
+            "",
+            "interface Value { read(): int32; }",
+            "interface Other { read(): int32; }",
+            "class Both implements Value, Other { read(): int32 { return 1; } }",
+            "interface Bound { same(other: this): boolean; } function f(x: Bound): void {}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CAP01", "at": "Bound", "start": 200, "end": 205, "related": [{ "at": "Bound", "start": 148, "end": 153 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an interface value cannot hide generic method",
+      "cases": [
+        {
+          "name": "interface-value-cannot-hide-generic",
+          "source": [
+            "",
+            "interface Value { read(): int32; }",
+            "interface Other { read(): int32; }",
+            "class Both implements Value, Other { read(): int32 { return 1; } }",
+            "interface Bound { read<T>(n: T): void; } function f(x: Bound): void {}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CAP01", "at": "Bound", "start": 193, "end": 198, "related": [{ "at": "Bound", "start": 148, "end": 153 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an interface value cannot hide mandatory cleanup",
+      "cases": [
+        {
+          "name": "interface-value-cannot-hide-mandatory",
+          "source": [
+            "",
+            "interface Value { read(): int32; }",
+            "interface Other { read(): int32; }",
+            "class Both implements Value, Other { read(): int32 { return 1; } }",
+            "",
+            "        class Ticket implements Value {",
+            "            read(): int32 { return 1; }",
+            "            @finish done(this: owned<Ticket>): void {}",
+            "        }",
+            "        function hide(): Value { return new Ticket(); }",
+            "    export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "new Ticket()", "start": 324, "end": 336, "related": [{ "at": "Value", "start": 171, "end": 176 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an interface value cannot hide borrowed temporary",
+      "cases": [
+        {
+          "name": "interface-value-cannot-hide-borrowed",
+          "source": [
+            "",
+            "interface Value { read(): int32; }",
+            "interface Other { read(): int32; }",
+            "class Both implements Value, Other { read(): int32 { return 1; } }",
+            "",
+            "        class View implements Value {",
+            "            n: borrow<int32, input>;",
+            "            constructor(input: int32) { this.n = input; }",
+            "            read(): int32 { return this.n; }",
+            "        }",
+            "        function hide(input: int32): Value { let local = 2; return new View(local); }",
+            "    export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new View(local)", "start": 394, "end": 409, "related": [{ "at": "let local = 2;", "start": 372, "end": 386 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

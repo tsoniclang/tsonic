@@ -1,0 +1,75 @@
+{
+  "rules": [
+    {
+      "rule": "read grants reject a moved owner but admit a copied temporary",
+      "cases": [
+        {
+          "name": "read-grants-reject-moved-owner-1",
+          "source": "function pair(left:int32,right:int32):void{}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "read-grants-reject-moved-owner-2",
+          "source": "function pair(left:int32,right:int32):void{}export function main():void{let value:int32=1;pair(value,move(value));}",
+          "refused": [
+            { "code": "ACCESS03", "at": "value", "start": 106, "end": 111, "related": [{ "at": "value", "start": 95, "end": 100 }] }
+          ]
+        },
+        {
+          "name": "read-grants-reject-moved-owner-3",
+          "source": "function pair(left:int32,right:int32):void{}export function main():void{let value:int32=1;pair(copy(value),move(value));}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "skipped transfers never acquire a grant, and a stopped call reads no later operand",
+      "cases": [
+        {
+          "name": "skipped-transfers-never-acquire-grant-1",
+          "source": "function write(left:mut<int32>,right:int32):void{}function read():void{let value=1;write(value,false?move(value):0);value+=1;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "skipped-transfers-never-acquire-grant-2",
+          "source": "function write(left:mut<int32>,right:int32):void{}function read():void{let value=1;write(value,true?move(value):0);value+=1;}export function main(): void {}",
+          "refused": [
+            { "code": "ACCESS03", "at": "value", "start": 105, "end": 110, "related": [{ "at": "value", "start": 89, "end": 94 }] },
+            { "code": "LOCAL01", "at": "value", "start": 115, "end": 120, "related": [{ "at": "value", "start": 75, "end": 80 }] }
+          ]
+        },
+        {
+          "name": "skipped-transfers-never-acquire-grant-3",
+          "source": "function pair(left:int32,right:int32):void{}function spin():never{return spin();}function run():void{const value=1;move(value);pair(spin(),value);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "skipped-transfers-never-acquire-grant-4",
+          "source": "function pair(left:int32,right:int32):void{}function spin():never{return spin();}function run():void{const value=1;move(value);pair(1,value);}export function main(): void {}",
+          "refused": [
+            { "code": "LOCAL01", "at": "value", "start": 134, "end": 139, "related": [{ "at": "value", "start": 107, "end": 112 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a field loan overlaps moving its whole noncopyable owner",
+      "cases": [
+        {
+          "name": "field-loan-overlaps-moving-whole-1",
+          "source": "class Owner{value:int32;constructor(value:int32){this.value=value;}}function pair(value:mut<int32>,owner:Owner):void{}export function main():void{let owner=new Owner(1);pair(owner.value,owner);}",
+          "refused": [
+            { "code": "ACCESS03", "at": "owner", "start": 186, "end": 191, "related": [{ "at": "owner.value", "start": 174, "end": 185 }] }
+          ]
+        },
+        {
+          "name": "field-loan-overlaps-moving-whole-2",
+          "source": "class Owner{value:int32;constructor(value:int32){this.value=value;}}function pair(value:mut<int32>,owner:Owner):void{}export function main():void{let owner=new Owner(1);pair(owner.value,move(owner));}",
+          "refused": [
+            { "code": "ACCESS03", "at": "owner", "start": 191, "end": 196, "related": [{ "at": "owner.value", "start": 174, "end": 185 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "rules": [
+    {
+      "rule": "explicit move retains its core operation, owner read and exact nominal result",
+      "cases": [
+        {
+          "name": "explicit-move-retains-core-operation",
+          "source": "import { move as take } from \"tsonic/core\";@reference class File{}function consume():File{const owner=new File();return (take)(owner);}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "move is intrinsic only for owned places, not a user spelling or temporary",
+      "cases": [
+        {
+          "name": "move-intrinsic-only-for-owned-1",
+          "source": "function move(value:int32):int32{return value;}export function use(value:int32):int32{return move(value);}export function main(): void {}",
+          "library": true,
+          "accepted": ["use", "main"],
+          "calls": [{ "call": "use", "with": [6], "gives": 6 }]
+        },
+        {
+          "name": "move-intrinsic-only-for-owned-2",
+          "source": "import { move as take } from \"tsonic/core\";@reference class File{}function bad():File{return (take)(new File());}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE01", "at": "new File()", "start": 100, "end": 110, "related": [{ "at": "(take)", "start": 93, "end": 99 }] }
+          ]
+        },
+        {
+          "name": "move-intrinsic-only-for-owned-3",
+          "source": "import { move as take } from \"tsonic/core\";@reference class File{}function bad(owner:File):File{return (take)(owner);}export function main(): void {}",
+          "refused": [
+            { "code": "MOVE01", "at": "owner", "start": 110, "end": 115, "related": [{ "at": "(take)", "start": 103, "end": 109 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

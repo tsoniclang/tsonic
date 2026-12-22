@@ -1,0 +1,334 @@
+{
+  "rules": [
+    {
+      "rule": "classes are nominal declarations; normalized arguments retain their order across transparent aliases",
+      "cases": [
+        {
+          "name": "classes-nominal-declarations-normalized-arguments",
+          "source": "type Flip<L,R> = Pair<R,L>; type First = Flip<Pair<string,boolean>,string>;class Pair<A,B> {} class Other<A,B> {} type Second = Pair<string,Pair<string,boolean>>;type Third = Other<string,Pair<string,boolean>>; type Fourth = Pair<Pair<string,boolean>,string>;export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a renamed core decorator and a class both survive remote links, including a separate type-only edge",
+      "cases": [
+        {
+          "name": "renamed-core-decorator-class-both",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { identity as ref, Peer } from \"./classes.js\"; import type { Peer as P } from \"./classes.js\";@ref export class Box<T> {} export @r\\u0065f class Other {} type A = Box<P>; type B = Box<Peer>;function same(left:A,right:B):boolean { return left === right; }export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "classes",
+              "logical": "classes.ts",
+              "text": "export { reference as identity } from \"tsonic/core\"; export class Peer {}"
+            }
+          ],
+          "prelude": false,
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "decorator authority comes only from the actual value binding, never a name or a call",
+      "cases": [
+        {
+          "name": "decorator-authority-comes-only-from-1",
+          "source": "@reference class Link {}export function main(): void {}",
+          "prelude": false,
+          "refused": [{ "code": "BIND05", "at": "reference", "start": 1, "end": 10 }]
+        },
+        {
+          "name": "decorator-authority-comes-only-from-2",
+          "source": "type reference = boolean;@reference class Link {}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "decorator-authority-comes-only-from-3",
+          "source": "@reference class Link {}function reference():void {}export function main(): void {}",
+          "refused": [
+            { "code": "BIND05", "at": "reference", "start": 1, "end": 10, "related": [{ "at": "reference", "start": 33, "end": 42 }] }
+          ]
+        },
+        {
+          "name": "decorator-authority-comes-only-from-4",
+          "source": "@checked class Box {}export function main(): void {}",
+          "refused": [{ "code": "BIND05", "at": "checked", "start": 1, "end": 8 }]
+        },
+        {
+          "name": "decorator-authority-comes-only-from-5",
+          "source": "@int32 class Box {}export function main(): void {}",
+          "refused": [{ "code": "BIND05", "at": "int32", "start": 1, "end": 6 }]
+        },
+        {
+          "name": "decorator-authority-comes-only-from-6",
+          "source": "@missing class Box {}export function main(): void {}",
+          "refused": [{ "code": "BIND05", "at": "missing", "start": 1, "end": 8 }]
+        },
+        {
+          "name": "decorator-authority-comes-only-from-7",
+          "source": "@reference() class Box {}export function main(): void {}",
+          "refused": [{ "code": "SYN06", "at": "(", "start": 10, "end": 11 }]
+        },
+        {
+          "name": "decorator-authority-comes-only-from-8",
+          "source": "@reference @reference class Box {}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "@", "start": 11, "end": 12, "related": [{ "at": "reference", "start": 1, "end": 10 }] }]
+        },
+        {
+          "name": "decorator-authority-comes-only-from-9",
+          "source": "@reference function f():void {}export function main(): void {}",
+          "refused": [{ "code": "SYN06", "at": "function", "start": 11, "end": 19 }]
+        },
+        {
+          "name": "decorator-authority-comes-only-from-10",
+          "source": "import type {reference} from 'tsonic/core';@reference class Link {}export function main(): void {}",
+          "refused": [{ "code": "LINK05", "at": "reference", "start": 13, "end": 22 }]
+        },
+        {
+          "name": "decorator-authority-comes-only-from-11",
+          "source": "function f():void { reference(); }export function main(): void {}",
+          "refused": [{ "code": "BODY05", "at": "reference", "start": 20, "end": 29 }]
+        }
+      ]
+    },
+    {
+      "rule": "class and type namespaces, strict identity and argument arity are checked, not inferred from structure",
+      "cases": [
+        {
+          "name": "class-type-namespaces-strict-identity-1",
+          "source": "class Box {} class Box {}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "Box", "start": 19, "end": 22, "related": [{ "at": "Box", "start": 6, "end": 9 }] }]
+        },
+        {
+          "name": "class-type-namespaces-strict-identity-2",
+          "source": "type Box = boolean; class Box {}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "Box", "start": 26, "end": 29, "related": [{ "at": "Box", "start": 5, "end": 8 }] }]
+        },
+        {
+          "name": "class-type-namespaces-strict-identity-3",
+          "source": "class Box {} function Box():void {}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "Box", "start": 22, "end": 25, "related": [{ "at": "Box", "start": 6, "end": 9 }] }]
+        },
+        {
+          "name": "class-type-namespaces-strict-identity-4",
+          "source": "function Box():void {} class Box {}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "Box", "start": 29, "end": 32, "related": [{ "at": "Box", "start": 9, "end": 12 }] }]
+        },
+        {
+          "name": "class-type-namespaces-strict-identity-5",
+          "source": "class Box<T,T> {}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "T", "start": 12, "end": 13, "related": [{ "at": "T", "start": 10, "end": 11 }] }]
+        },
+        {
+          "name": "class-type-namespaces-strict-identity-6",
+          "source": "class Box<T> {} type T = Box;export function main(): void {}",
+          "refused": [{ "code": "SIG03", "at": "Box", "start": 25, "end": 28, "related": [{ "at": "Box", "start": 6, "end": 9 }] }]
+        },
+        {
+          "name": "class-type-namespaces-strict-identity-7",
+          "source": "class Box {} type T = Box<boolean>;export function main(): void {}",
+          "refused": [{ "code": "SIG04", "at": "Box", "start": 22, "end": 25, "related": [{ "at": "Box", "start": 6, "end": 9 }] }]
+        },
+        {
+          "name": "class-type-namespaces-strict-identity-8",
+          "source": "class Box {} function test():void {Box();}export function main(): void {}",
+          "refused": [{ "code": "BODY05", "at": "Box", "start": 35, "end": 38, "related": [{ "at": "Box", "start": 6, "end": 9 }] }]
+        },
+        {
+          "name": "class-type-namespaces-strict-identity-9",
+          "source": "class A {} function test(x:A):boolean {return x === x;}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "x", "start": 46, "end": 47 }]
+        },
+        {
+          "name": "class-type-namespaces-strict-identity-10",
+          "source": "@reference class A {} @reference class B {} function test(x:A,y:B):boolean {return x !== y;}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "y", "start": 89, "end": 90, "related": [{ "at": "x", "start": 83, "end": 84 }] }]
+        },
+        {
+          "name": "class-type-namespaces-strict-identity-11",
+          "source": "@reference class A {} function test(x:A):A {return x;}export function main(): void {}",
+          "refused": [{ "code": "BODY04", "at": "x", "start": 51, "end": 52, "related": [{ "at": "x:A", "start": 36, "end": 39 }] }]
+        },
+        {
+          "name": "class-type-namespaces-strict-identity-12",
+          "source": "class A {} type B = A; function f(x:A):void {} function f(y:B):void {}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "f", "start": 56, "end": 57, "related": [{ "at": "f", "start": 32, "end": 33 }] }]
+        },
+        {
+          "name": "class-type-namespaces-strict-identity-13",
+          "source": "class A {} class B {} function f(x:A):void {} function f(y:B):void {}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a class and its decorator have no partial publication at any syntax cut",
+      "cases": [
+        {
+          "name": "class-decorator-have-no-partial",
+          "source": "@reference class Node {}export function main(): void {}",
+          "cuts": ["nodes"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "new consumes a class value, not a type alias or an implicit function call",
+      "cases": [
+        {
+          "name": "new-consumes-class-value-not",
+          "source": "class Point {} @reference class Link<T> {} function point():Point {return new Point();}function link<T>():Link<T> {return new Link<T>();}export function match():boolean {return new Link<Point>() !== new Link<Point>();}export function main(): void {}",
+          "library": true,
+          "accepted": ["match", "main"],
+          "calls": [{ "call": "match", "gives": true }]
+        }
+      ]
+    },
+    {
+      "rule": "renaming preserves the original constructor; an erased link or local shadow cannot authorize new",
+      "cases": [
+        {
+          "name": "renaming-preserves-original-constructor-erased-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "module",
+              "logical": "module.ts",
+              "text": "export class Pair<T,U> {}"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { Pair as P } from \"./module.js\";function create(): P<boolean,string> {return new P<boolean,string>();}export function main(): void {}"
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "renaming-preserves-original-constructor-erased-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "module",
+              "logical": "module.ts",
+              "text": "export class Pair<T,U> {}"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import type { Pair as P } from \"./module.js\";function create(): P<boolean,string> {return new P<boolean,string>();}export function main(): void {}"
+            }
+          ],
+          "refused": [{ "code": "LINK06", "at": "P", "start": 94, "end": 95, "related": [{ "at": "P", "start": 22, "end": 23 }] }]
+        },
+        {
+          "name": "renaming-preserves-original-constructor-erased-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "module",
+              "logical": "module.ts",
+              "text": "export class Pair<T,U> {}"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import { Pair as P } from \"./module.js\";function create(P:boolean): P<boolean,string> {return new P<boolean,string>();}export function main(): void {}"
+            }
+          ],
+          "refused": [{ "code": "CALL05", "at": "P", "start": 98, "end": 99, "related": [{ "at": "P", "start": 56, "end": 57 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "construction rejects missing identities, crossed types, malformed targets and wrong arities",
+      "cases": [
+        {
+          "name": "construction-rejects-missing-identities-crossed-1",
+          "source": "class Point {} class Pair<T,U> {} function f():void { new Unknown(); }export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "Unknown", "start": 58, "end": 65 }]
+        },
+        {
+          "name": "construction-rejects-missing-identities-crossed-2",
+          "source": "class Point {} class Pair<T,U> {} function f():void {new f();}export function main(): void {}",
+          "refused": [{ "code": "CALL05", "at": "f", "start": 57, "end": 58, "related": [{ "at": "f", "start": 43, "end": 44 }] }]
+        },
+        {
+          "name": "construction-rejects-missing-identities-crossed-3",
+          "source": "class Point {} class Pair<T,U> {} type Alias = Point; function f():void {new Alias();}export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "Alias", "start": 77, "end": 82 }]
+        },
+        {
+          "name": "construction-rejects-missing-identities-crossed-4",
+          "source": "class Point {} class Pair<T,U> {} function f():void { new int32(); }export function main(): void {}",
+          "refused": [{ "code": "CALL05", "at": "int32", "start": 58, "end": 63 }]
+        },
+        {
+          "name": "construction-rejects-missing-identities-crossed-5",
+          "source": "class Point {} class Pair<T,U> {} function f():void {new Pair<string,Missing>();}export function main(): void {}",
+          "refused": [{ "code": "BIND02", "at": "Missing", "start": 69, "end": 76 }]
+        },
+        {
+          "name": "construction-rejects-missing-identities-crossed-6",
+          "source": "class Point {} class Pair<T,U> {} function f():void {new Pair<string>();}export function main(): void {}",
+          "refused": [
+            { "code": "SIG03", "at": "Pair<string>", "start": 57, "end": 69, "related": [{ "at": "Pair", "start": 21, "end": 25 }] }
+          ]
+        },
+        {
+          "name": "construction-rejects-missing-identities-crossed-7",
+          "source": "class Point {} class Pair<T,U> {} function f():void {new Point(42);}export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "new Point(42)", "start": 53, "end": 66, "related": [{ "at": "Point", "start": 6, "end": 11 }] }
+          ]
+        },
+        {
+          "name": "construction-rejects-missing-identities-crossed-8",
+          "source": "class Point {} class Pair<T,U> {} function f():Pair<string,boolean> {return new Pair<boolean,string>();}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "new Pair<boolean,string>()", "start": 76, "end": 102, "related": [{ "at": "Pair<string,boolean>", "start": 47, "end": 67 }] }
+          ]
+        },
+        {
+          "name": "construction-rejects-missing-identities-crossed-9",
+          "source": "class Point {} class Pair<T,U> {} function f():void {new Point;}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": ";", "start": 62, "end": 63 }]
+        },
+        {
+          "name": "construction-rejects-missing-identities-crossed-10",
+          "source": "class Point {} class Pair<T,U> {} function f():void {new Point<>();}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": ">", "start": 63, "end": 64 }]
+        },
+        {
+          "name": "construction-rejects-missing-identities-crossed-11",
+          "source": "class Point {} class Pair<T,U> {} function f():void {new Pair<string,boolean();}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "(", "start": 76, "end": 77 }]
+        }
+      ]
+    },
+    {
+      "rule": "constructor syntax, annotation and runtime operands have separate budget fronts",
+      "cases": [
+        {
+          "name": "constructor-syntax-annotation-runtime-operands",
+          "source": "class Box<T> {} export function main():void {new Box<(value:boolean)=>string>();}",
+          "cuts": ["nodes", "depth", "work"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

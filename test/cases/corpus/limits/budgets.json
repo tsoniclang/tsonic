@@ -1,0 +1,204 @@
+{
+  "rules": [
+    {
+      "rule": "exact module, source and node requirements; function storage is indivisible",
+      "cases": [
+        {
+          "name": "exact-module-source-node-requirements-1",
+          "source": "export function main(): void {}",
+          "cuts": ["bytes", "nodes"],
+          "accepted": true
+        },
+        {
+          "name": "exact-module-source-node-requirements-2",
+          "source": "export function main(): void {}",
+          "limits": { "modules": 0 },
+          "limited": { "dimension": "modules", "used": 0, "requested": 1 }
+        },
+        {
+          "name": "exact-module-source-node-requirements-3",
+          "source": [
+            "function helper(): void {}",
+            "export function main(): void {}"
+          ],
+          "cuts": ["nodes"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "the first unpaid operation wins, before scanning trailing input or sorting diagnostics",
+      "cases": [
+        {
+          "name": "first-unpaid-operation-wins-before-1",
+          "source": "export function main(): void {} /*",
+          "cuts": ["nodes"],
+          "refused": [{ "code": "SYN01", "at": "/*", "start": 32, "end": 34 }]
+        },
+        {
+          "name": "first-unpaid-operation-wins-before-2",
+          "source": "export function main(): boolean {}",
+          "refused": [
+            { "code": "ENTRY02", "at": "boolean", "start": 24, "end": 31 },
+            { "code": "BODY01", "at": "}", "start": 33, "end": 34, "related": [{ "at": "boolean", "start": 24, "end": 31 }] }
+          ]
+        },
+        {
+          "name": "first-unpaid-operation-wins-before-3",
+          "source": "export function main(): boolean {}",
+          "limits": { "diagnostics": 0 },
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": 1 }
+        },
+        {
+          "name": "first-unpaid-operation-wins-before-4",
+          "source": "export function main(): boolean {}",
+          "limits": { "diagnostics": 1 },
+          "limited": { "dimension": "diagnostics", "used": 1, "requested": 1 }
+        }
+      ]
+    },
+    {
+      "rule": "the bytes of a module are counted as a whole, in the order of the keys, before its text is read",
+      "cases": [
+        {
+          "name": "decode-charge-for-entire-view-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "bytes": "7aCA"
+            }
+          ],
+          "invalid": { "code": "IN05", "field": "utf8", "instance": "app", "module": "entry", "path": "src/entry.ts" }
+        },
+        {
+          "name": "decode-charge-for-entire-view-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "bytes": "7aCA"
+            }
+          ],
+          "limits": { "bytes": 0 },
+          "limited": { "dimension": "bytes", "used": 0, "requested": 3 }
+        },
+        {
+          "name": "decode-charge-for-entire-view-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "bytes": "7aCA"
+            }
+          ],
+          "limits": { "bytes": 1 },
+          "limited": { "dimension": "bytes", "used": 0, "requested": 3 }
+        },
+        {
+          "name": "decode-charge-for-entire-view-4",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "bytes": "7aCA"
+            }
+          ],
+          "limits": { "bytes": 2 },
+          "limited": { "dimension": "bytes", "used": 0, "requested": 3 }
+        },
+        {
+          "name": "decode-charge-for-entire-view-5",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "function helper(): void {}",
+                "export function main(): void {}"
+              ]
+            },
+            {
+              "instance": "a",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "bad!"
+            }
+          ],
+          "cuts": ["bytes"],
+          "accepted": true
+        },
+        {
+          "name": "decode-charge-for-entire-view-6",
+          "modules": [
+            {
+              "instance": "a",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "bad!"
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "function helper(): void {}",
+                "export function main(): void {}"
+              ]
+            }
+          ],
+          "cuts": ["bytes"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "the executable instance ceiling counts definitions, not uses or generic templates",
+      "cases": [
+        {
+          "name": "executable-instance-ceiling-counts-definitions",
+          "source": "function unused<T>():void{}function act():void{act();}export function main():void{act();act();}",
+          "cuts": ["instances"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "every limit stops the check until it is large enough",
+      "cases": [
+        {
+          "name": "accepted-program",
+          "source": [
+            "const result=sum(4);",
+            "function sum(n:int32):int32{if(n===0)return 0;return checked(n+sum(n-1));}",
+            "export function main():void{}"
+          ],
+          "cuts": ["modules", "bytes", "nodes", "depth", "work", "instances", "evaluationSteps", "evaluationFrames", "evaluationBytes"],
+          "accepted": true
+        },
+        {
+          "name": "refused-program",
+          "source": "function bad():int32{return false;}function wrong():boolean{return 1;}export function main():void{}",
+          "cuts": ["diagnostics"],
+          "refused": [
+            { "code": "BODY02", "at": "false", "start": 28, "end": 33, "related": [{ "at": "int32", "start": 15, "end": 20 }] },
+            { "code": "BODY02", "at": "1", "start": 67, "end": 68, "related": [{ "at": "boolean", "start": 52, "end": 59 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

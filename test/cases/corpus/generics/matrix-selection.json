@@ -1,0 +1,86 @@
+{
+  "rules": [
+    {
+      "rule": "generic matrix multiplication yields the 2 by 4 result and ordered slots",
+      "cases": [
+        {
+          "name": "generic-matrix-multiplication-yields-2",
+          "source": [
+            "class Matrix<RowExtent extends comptime<uint32>, ColumnExtent extends comptime<uint32>> {",
+            "    static [operators.multiply]<LeftRows extends comptime<uint32>, SharedColumns extends comptime<uint32>, RightColumns extends comptime<uint32>>(",
+            "        left: Matrix<LeftRows, SharedColumns>,",
+            "        right: Matrix<SharedColumns, RightColumns>",
+            "    ): Matrix<LeftRows, RightColumns> {",
+            "        return new Matrix<LeftRows, RightColumns>();",
+            "    }",
+            "}function multiplyMatched<Rows extends comptime<uint32>, Shared extends comptime<uint32>, Columns extends comptime<uint32>>(",
+            "    left: Matrix<Rows, Shared>,",
+            "    right: Matrix<Shared, Columns>",
+            "): Matrix<Rows, Columns> {",
+            "    return left * right;",
+            "}export function main(): void {",
+            "    new Matrix<2, 3>() * new Matrix<3, 4>();",
+            "    multiplyMatched(new Matrix<5, 6>(), new Matrix<6, 7>());",
+            "    multiplyMatched(new Matrix<8, 9>(), new Matrix<9, 10>());",
+            "}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "extents-of-the-product",
+          "source": [
+            "class Matrix<R extends comptime<uint32>,C extends comptime<uint32>>{size():uint32{return R*10+C;}static [operators.multiply]<L extends comptime<uint32>,S extends comptime<uint32>,N extends comptime<uint32>>(left:Matrix<L,S>,right:Matrix<S,N>):Matrix<L,N>{return new Matrix<L,N>();}}",
+            "export function run():uint32{const product=new Matrix<2,3>()*new Matrix<3,4>();return product.size();}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 24 }]
+        }
+      ]
+    },
+    {
+      "rule": "mismatched extents and distinct open dimensions are rejected",
+      "cases": [
+        {
+          "name": "mismatched-extents-distinct-open-dimensions-1",
+          "source": [
+            "class Matrix<RowExtent extends comptime<uint32>, ColumnExtent extends comptime<uint32>> {",
+            "    static [operators.multiply]<LeftRows extends comptime<uint32>, SharedColumns extends comptime<uint32>, RightColumns extends comptime<uint32>>(",
+            "        left: Matrix<LeftRows, SharedColumns>,",
+            "        right: Matrix<SharedColumns, RightColumns>",
+            "    ): Matrix<LeftRows, RightColumns> {",
+            "        return new Matrix<LeftRows, RightColumns>();",
+            "    }",
+            "}export function main(): void {",
+            "        new Matrix<2, 3>() * new Matrix<2, 4>();",
+            "    }"
+          ],
+          "refused": [
+            { "code": "CALL06", "at": "new Matrix<2, 4>()", "start": 495, "end": 513, "related": [{ "at": "right: Matrix<SharedColumns, RightColumn…", "start": 292, "end": 334 }] }
+          ]
+        },
+        {
+          "name": "mismatched-extents-distinct-open-dimensions-2",
+          "source": [
+            "class Matrix<RowExtent extends comptime<uint32>, ColumnExtent extends comptime<uint32>> {",
+            "    static [operators.multiply]<LeftRows extends comptime<uint32>, SharedColumns extends comptime<uint32>, RightColumns extends comptime<uint32>>(",
+            "        left: Matrix<LeftRows, SharedColumns>,",
+            "        right: Matrix<SharedColumns, RightColumns>",
+            "    ): Matrix<LeftRows, RightColumns> {",
+            "        return new Matrix<LeftRows, RightColumns>();",
+            "    }",
+            "}function combineSame<FirstExtent extends comptime<uint32>, SecondExtent extends comptime<uint32>>(",
+            "        left: Matrix<FirstExtent, SecondExtent>,",
+            "        right: Matrix<FirstExtent, SecondExtent>",
+            "    ): Matrix<FirstExtent, SecondExtent> {",
+            "        return left * right;",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL06", "at": "right", "start": 697, "end": 702, "related": [{ "at": "right: Matrix<SharedColumns, RightColumn…", "start": 292, "end": 334 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}
