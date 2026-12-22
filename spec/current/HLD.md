@@ -142,7 +142,7 @@ Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, `using`, con
 
 The state is `Facts<K, V>` of `flow`: values by key with an undo log. A fork is a mark in the log, a join is a `Paths`. So the state of a long body is not copied at a branch, and typing and verify join in the same way. `V` is an id of a row that the rule owns.
 
-One driver, `Forward`, runs a rule over regions, loops to a fixed point, error edges and pending exits through finalizers. One `Backward` driver gives liveness. The drivers know control; the rules do not.
+One driver, `Forward`, runs a rule over regions, loops to a fixed point, error edges and pending exits through finalizers. What lives across a suspension is found at its use, so no walk goes against control. The drivers know control; the rules do not.
 
 | Rule file | Decides | Codes |
 | --- | --- | --- |
@@ -239,6 +239,9 @@ Example of the intended style (lowering/coalesce.ts):
 - What a finalizer changes holds after the `try`, also if the place then has its declared type or the change is in a `try` inside the finalizer. After `v = 3; try { note(); } finally { v = read(); }` the place `v` can be null if `read` can return null. The previous compiler kept the fact from before the finalizer. If only one path of the finalizer changes the place, it has afterwards what it can have in the finalizer, also after a `try` that ended normally.
 - `return` with its value on the next line (SYN12) and an unknown escape in a text (SYN11) are refused. That was decided after 0.2.0.
 - A function that stores a view in a `@reference` object keeps the input it came from, also if it gets the input by read. If the argument depends on a local, that is ORIGIN02. The previous compiler looked only at owned inputs. ([Closures](lld/06-closures.md))
+- While a sequence or a task is being closed, no further `yield` or `await` may be reached, also after a `break` that leaves the finalizer (CLOSE01). The previous compiler accepted that.
+- A value that a generator yields must not depend on the generator's own storage (ORIGIN02). The previous compiler accepted it, although the value can outlive the sequence.
+- Closing a task or a sequence can fail. A value that has to be finished must not be lost then either (FINISH02). The previous compiler did not follow this path.
 - A function cannot return a closure whose release uses a loan of an input, because the caller cannot see this use (ORIGIN02). The previous compiler accepted it, and the hook could read a value that was gone.
 - A captured value that is missing at the end of an arrow is ARROW02 at the closing brace, not at the whole body. A moving arrow inside an arrow that does not move is ARROW02 at the captured value, because the outer arrow cannot give it. The previous compiler reported the hole at the end of the outer arrow.
 - If an arrow has a finding, the name that it would have been stored in gives no LOCAL01.

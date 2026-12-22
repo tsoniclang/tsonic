@@ -13,7 +13,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 6 | closures, retention | [06-closures.md](06-closures.md) | agreed |
 | 7 | constants and compile-time evaluation | [07-evaluation.md](07-evaluation.md) | interpreter agreed, driver not written yet |
 | 8 | failure, protected regions, finish | [08-failure.md](08-failure.md) | in review |
-| 9 | tasks, sequences, locks, `using`, thread transfer, external modules | 09-concurrency.md | |
+| 9 | tasks, sequences, locks, `using`, thread transfer, external modules | [09-concurrency.md](09-concurrency.md) | in review |
 | 10 | the compiler compiles itself | 10-self-build.md | |
 | 2 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) | in review |
 | | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) | in review |
