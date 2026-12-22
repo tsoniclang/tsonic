@@ -3,7 +3,7 @@ import { BreakExit, Choose, ContinueExit, Leave, Loop, type Protect, ReturnExit,
     ThrowExit } from "../core/control.js";
 import { Edge, wayFailed, wayLeft, wayNo, wayReleased, wayCompleted, wayYes } from "../core/edge.js";
 import type { OperationId } from "../core/operation.js";
-import type { ScopeId } from "../core/marks.js";
+import { rootScope, type ScopeId } from "../core/marks.js";
 import type { Verified } from "../core/verified.js";
 import { after, afterLoop, afterRelease, Cursor, enterBody, exitOf, last, loopBody, loopStep, type LoopNext,
     propagate } from "../core/walk.js";
@@ -62,10 +62,8 @@ function leave(machine: mut<Machine>, source: Source, account: mut<Account>, ope
 // Begins an operation that contains blocks, or leaves.
 export function control(machine: mut<Machine>, source: Source, account: mut<Account>, id: OperationId,
     operation: Scope | Choose | Loop | Protect | Leave): void {
-    if (is<Scope>(operation)) {
-        machine.push(new InScope(operation.mark, operation.body));
-        run(machine, operation.body);
-    } else if (is<Choose>(operation)) {
+    if (is<Scope>(operation)) machine.open(operation.mark, operation.body);
+    else if (is<Choose>(operation)) {
         const test = booleanAt(machine, source, codeOf(source, machine.frame().code), operation.test);
         machine.pass(id, test ? wayYes : wayNo);
         machine.push(new InChoice());
@@ -92,6 +90,7 @@ function release(machine: mut<Machine>, code: Verified, mark: ScopeId, departure
 }
 
 function endScope(machine: mut<Machine>, source: Source, scope: InScope): void {
+    if (scope.mark.same(rootScope())) throw new Error("Control passes the end of the root block");
     machine.pop();
     const code = codeOf(source, machine.frame().code);
     const operation = last(code.body, scope.body);
@@ -99,12 +98,7 @@ function endScope(machine: mut<Machine>, source: Source, scope: InScope): void {
         const departure = new Departure(new Edge(operation, wayCompleted), scopeEnd);
         if (release(machine, code, scope.mark, departure)) return;
     }
-    resume(machine, source);
-}
-
-// The operation around a block is complete, unless the body itself has ended.
-function resume(machine: mut<Machine>, source: Source): void {
-    if (is<Steps>(machine.top())) machine.advance(source);
+    machine.advance(source);
 }
 
 function next(machine: mut<Machine>, source: Source, account: mut<Account>, loop: Loop, where: LoopNext): void {
@@ -166,7 +160,7 @@ function drained(machine: mut<Machine>, source: Source, account: mut<Account>, d
             machine.departure = new Departure(then.edge, new Breaking(error));
             return;
         }
-        if (is<ScopeEnd>(then.goal)) resume(machine, source);
+        if (is<ScopeEnd>(then.goal)) machine.advance(source);
         else machine.departure = then;
     } else if (is<Replacing>(then)) {
         const code = codeOf(source, machine.frame().code);
@@ -197,7 +191,7 @@ function returned(machine: mut<Machine>, source: Source, account: mut<Account>, 
 }
 
 // What was above the last activity has ended normally.
-export function ended(machine: mut<Machine>, source: Source, account: mut<Account>): Outcome | null {
+export function ended(machine: mut<Machine>, source: Source, account: mut<Account>): void {
     const activity = machine.top();
     if (is<InScope>(activity)) endScope(machine, source, activity);
     else if (is<InChoice>(activity)) {
@@ -210,13 +204,7 @@ export function ended(machine: mut<Machine>, source: Source, account: mut<Accoun
     else if (is<InHandler>(activity)) protectedEnd(machine, source, activity.protect);
     else if (is<InFinalizer>(activity)) finalized(machine, source, activity);
     else if (is<Draining>(activity)) drained(machine, source, account, activity);
-    else if (is<Calling>(activity)) returned(machine, source, account, activity);
-    else if (is<Hooked>(activity)) {
-        machine.pop();
-        close(machine, account);
-    } else if (is<Requested>(activity)) return produced(machine, source);
     else throw new Error("The activity does not end here");
-    return null;
 }
 
 function error(departure: Departure): ErrorValue | null {
@@ -256,7 +244,13 @@ function outOfBody(machine: mut<Machine>, source: Source, account: mut<Account>,
     if (failure === null) {
         if (!is<ReturnExit>(departure.goal)) throw new Error("The loop is outside of the body");
         machine.departure = null;
-        return ended(machine, source, account);
+        if (is<Requested>(activity)) return produced(machine, source);
+        if (is<Calling>(activity)) returned(machine, source, account, activity);
+        else {
+            machine.pop();
+            close(machine, account);
+        }
+        return null;
     }
     if (is<Requested>(activity)) {
         const trail = failure.trail;

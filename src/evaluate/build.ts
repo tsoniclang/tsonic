@@ -4,7 +4,7 @@ import type { Verified } from "../core/verified.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { Account } from "./account.js";
 import { isUnion, zeroOf } from "./constants.js";
-import { give, put, take } from "./location.js";
+import { give, lentConstant, put, take } from "./location.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
 import { Cell, CellPlace, ConstantPlace, FunctionValue, plainCell, ShownValue, ZeroPlace } from "./value.js";
@@ -64,7 +64,8 @@ function show(machine: mut<Machine>, source: Source, account: mut<Account>, code
     operation: InterfaceBuild): void {
     const owner = operation.access.owned();
     if (owner && !account.takeObject(1)) return;
-    const cell = take(machine, source, account, code, operation.value);
+    const cell = lentConstant(operation.value, operation.access)
+        ?? take(machine, source, account, code, operation.value);
     if (cell === null) return;
     if (owner) {
         const place = new CellPlace(machine.memory.make(1), 0);
@@ -78,7 +79,8 @@ function show(machine: mut<Machine>, source: Source, account: mut<Account>, code
 }
 
 function widen(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Widen): void {
-    const cell = take(machine, source, account, code, operation.value);
+    const content = code.body.rows.slots.at(operation.result).content;
+    const cell = lentConstant(operation.value, content) ?? take(machine, source, account, code, operation.value);
     if (cell === null) return;
     const wider = isUnion(source.types(), operation.from) ? cell.arm : operation.from;
     give(machine, operation.result, new Cell(cell.value, wider));

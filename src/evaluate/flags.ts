@@ -2,10 +2,11 @@ import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import type { Edge, EdgeWay } from "../core/edge.js";
+import type { EdgeWay } from "../core/edge.js";
 import type { InstanceKey } from "../core/key.js";
+import type { ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
-import type { Flag, FlagId } from "../core/release.js";
+import type { Flag, FlagChange, FlagId } from "../core/release.js";
 import type { Run } from "../core/run.js";
 import type { Facts } from "../core/verified.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -16,40 +17,78 @@ class Change implements ImplicitlyCopyable {
     readonly flag: FlagId;
     readonly way: EdgeWay;
     readonly value: uint32;
+    // The flag that prevents the change if it was set before the operation.
+    readonly unless: FlagId | null;
     // One more than the next change of the same operation, or zero.
     readonly next: uint32;
 
-    constructor(flag: FlagId, way: EdgeWay, value: uint32, next: uint32) {
+    constructor(flag: FlagId, change: FlagChange, value: uint32, next: uint32) {
         this.flag = flag;
-        this.way = way;
+        this.way = change.edge.way;
         this.value = value;
+        this.unless = change.unless;
         this.next = next;
     }
 }
 
-// What the edges of one body change, by operation.
+// The changes of a flag that are added together.
+class Group implements ImplicitlyCopyable {
+    readonly value: uint32;
+    readonly conditional: boolean;
+
+    constructor(value: uint32, conditional: boolean) {
+        this.value = value;
+        this.conditional = conditional;
+    }
+}
+
+// What the edges of one body change, by operation, and the flags of each scope.
 class Changes {
     private rows: List<Change>;
     private first: Uint32Vector;
+    // One more than the first flag of a scope, and than the next flag of the same scope. Zero if there is none.
+    private scopes: Uint32Vector;
+    private others: Uint32Vector;
 
     constructor(facts: Facts) {
         this.rows = createList<Change>();
-        this.first = new Uint32Vector(0xffff_ffff);
-        for (let position: uint32 = 0; position < facts.operations.count(); position += 1) this.first.append(0);
+        this.first = zeros(facts.operations.count());
+        this.scopes = zeros(facts.scopes.count());
+        this.others = new Uint32Vector(0xffff_ffff);
+        for (let position: uint32 = 0; position < facts.flags.count(); position += 1) {
+            const scope = facts.flags.at(new Id<Flag>(position)).scope.position;
+            this.others.append(this.scopes.at(scope));
+            this.scopes.replace(scope, position + 1);
+        }
+        // The change that is added last comes first. Those with a condition need the old state of the other flag.
+        this.add(facts, false);
+        this.add(facts, true);
+    }
+
+    private add(this: mut<Changes>, facts: Facts, conditional: boolean): void {
         for (let position: uint32 = 0; position < facts.flags.count(); position += 1) {
             const id = new Id<Flag>(position);
             const flag = facts.flags.at(id);
-            this.list(facts, id, flag.set, 1);
-            this.list(facts, id, flag.clear, 0);
+            this.list(facts, id, flag.set, new Group(1, conditional));
+            this.list(facts, id, flag.clear, new Group(0, conditional));
         }
     }
 
-    private list(this: mut<Changes>, facts: Facts, flag: FlagId, edges: Run<Edge>, value: uint32): void {
-        for (let position: uint32 = 0; position < edges.count; position += 1) {
-            const edge = facts.edges.at(facts.pool.at(edges, position));
-            const operation = edge.operation.position;
-            appendRow(this.rows, new Change(flag, edge.way, value, this.first.at(operation)));
+    private list(this: mut<Changes>, facts: Facts, flag: FlagId, changes: Run<FlagChange>, group: Group): void {
+        for (let position: uint32 = 0; position < changes.count; position += 1) {
+            const change = facts.changes.at(facts.pool.at(changes, position));
+            if ((change.unless !== null) !== group.conditional) continue;
+            const operation = change.edge.operation.position;
+            appendRow(this.rows, new Change(flag, change, group.value, this.first.at(operation)));
             this.first.replace(operation, rowCount(this.rows));
+        }
+    }
+
+    clear(states: mut<Uint32Vector>, base: uint32, scope: ScopeId): void {
+        let next = this.scopes.at(scope.position);
+        while (next !== 0) {
+            states.replace(base + next - 1, 0);
+            next = this.others.at(next - 1);
         }
     }
 
@@ -57,10 +96,19 @@ class Changes {
         let next = this.first.at(operation.position);
         while (next !== 0) {
             const change = rowAt(this.rows, next - 1);
-            if (change.way.same(way)) states.replace(base + change.flag.position, change.value);
             next = change.next;
+            if (!change.way.same(way)) continue;
+            const unless = change.unless;
+            if (unless !== null && states.at(base + unless.position) !== 0) continue;
+            states.replace(base + change.flag.position, change.value);
         }
     }
+}
+
+function zeros(count: uint32): Uint32Vector {
+    let vector = new Uint32Vector(0xffff_ffff);
+    for (let position: uint32 = 0; position < count; position += 1) vector.append(0);
+    return move(vector);
 }
 
 function family(code: CodeId): uint32 {
@@ -85,7 +133,7 @@ export class Flags {
         this.known = new PairIndex();
     }
 
-    // Where the flags of the new body begin. All of them are cleared.
+    // Where the flags of the new body begin.
     enter(this: mut<Flags>, code: CodeId, facts: Facts): uint32 {
         const base = this.states.count();
         const count = facts.flags.count();
@@ -102,11 +150,21 @@ export class Flags {
 
     isSet(frame: Frame, flag: FlagId): boolean { return this.states.at(frame.flags + flag.position) !== 0; }
 
+    private table(frame: Frame): Id<Changes> {
+        const table = this.known.lookup(family(frame.code), position(frame.code));
+        if (table === null) throw new Error("Flags without a table");
+        return new Id<Changes>(table);
+    }
+
+    // Control of the last body enters a scope.
+    open(this: mut<Flags>, frame: Frame, scope: ScopeId): void {
+        if (this.states.count() === frame.flags) return;
+        this.tables.at(this.table(frame)).clear(this.states, frame.flags, scope);
+    }
+
     // Control of the last body goes over an edge.
     pass(this: mut<Flags>, frame: Frame, operation: OperationId, way: EdgeWay): void {
         if (this.states.count() === frame.flags) return;
-        const table = this.known.lookup(family(frame.code), position(frame.code));
-        if (table === null) throw new Error("Flags without a table");
-        this.tables.at(new Id<Changes>(table)).apply(this.states, frame.flags, operation, way);
+        this.tables.at(this.table(frame)).apply(this.states, frame.flags, operation, way);
     }
 }

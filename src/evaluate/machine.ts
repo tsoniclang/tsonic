@@ -1,12 +1,15 @@
 import { Table } from "../base/table.js";
 import { Id } from "../base/id.js";
+import type { Block } from "../core/block.js";
 import { type EdgeWay, wayCompleted } from "../core/edge.js";
+import type { ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
 import type { FlagId } from "../core/release.js";
+import { Cursor } from "../core/walk.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, replaceRow, rowAt, rowCount } from "../platform/list.js";
 import { Calculation } from "../types/arithmetic.js";
-import { type Activity, type Departure, Draining, Steps } from "./activity.js";
+import { type Activity, type Departure, Draining, InScope, Steps } from "./activity.js";
 import { Flags } from "./flags.js";
 import { type CodeId, codeOf, Frame } from "./frame.js";
 import { Memory } from "./memory.js";
@@ -64,6 +67,14 @@ export class Machine {
     }
 
     isSet(flag: FlagId): boolean { return this.flags.isSet(this.frame(), flag); }
+
+    // Control enters a scope of the running body.
+    open(this: mut<Machine>, scope: ScopeId, body: Block): void {
+        const frame = this.frame();
+        this.flags.open(frame, scope);
+        this.push(new InScope(scope, body));
+        this.push(new Steps(new Cursor(body, 0)));
+    }
 
     // Control goes over an edge of the running body.
     pass(this: mut<Machine>, operation: OperationId, way: EdgeWay): void {

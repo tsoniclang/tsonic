@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { field, load, Program, target } from "./build.mjs";
+import { arm, field, load, Program, target } from "./build.mjs";
 import { Log } from "./log.mjs";
 
 before(load);
@@ -199,4 +199,36 @@ test("a constant names the arm of a union, and a deep value needs no stack of th
     assert.equal(evaluation.run(), "produced");
     assert.equal(evaluation.store(), "stored");
     assert.equal(evaluation.depth(), 30_000);
+});
+
+test("a constant is lent where a loan for reading is expected", () => {
+    const program = new Program(), { int32, truth, absence } = program, point = program.record("Point", { x: int32, y: int32 });
+    const constant = { constant: program.aggregate(point, [3, 4].map(value => program.number(value))) }, y = field(1, int32);
+    const maybe = program.union(point, absence), holder = program.record("Holder", { number: int32, seen: [point, "read"] }), outer = program.record("Outer", { holder });
+    const view = program.view(), member = program.code(), self = member.input(point, "read"), got = member.output(int32);
+    member.leave(got, member.copy(member.temporary(int32), [self, target(point), y]));
+    const delivery = program.delivery(point, view, [member.done("y", got)]);
+    const callee = program.code(), number = callee.input(int32, "read"), whole = callee.input(point, "read"), own = callee.input(point), out = callee.output(int32);
+    callee.leave(out, callee.compute(callee.temporary(int32), "Add", [number, target(int32)],
+        [callee.compute(callee.temporary(int32), "Add", [whole, target(point), y], [own, y])]));
+    const sum = callee.done("sum", out), five = program.array(int32, 5), code = program.code(), result = code.output(five);
+    const slot = code.local(point, "read"), wide = code.local(maybe, "read"), made = code.local(outer);
+    code.writeConstant([slot], constant.constant);
+    code.write([wide], code.widen(code.temporary(maybe, "read"), point, constant));
+    const inner = code.begin(code.temporary(holder)), around = code.begin(code.temporary(outer));
+    code.writeConstant([inner, field(0, int32)], program.number(6));
+    code.writeConstant([inner, field(1, point)], constant.constant);
+    code.complete(inner);
+    code.write([around, field(0, holder)], inner);
+    code.complete(around);
+    code.write([made], around);
+    const read = place => code.copy(code.temporary(int32), place), seen = code.show(code.temporary(view, "read"), delivery, constant, "read");
+    code.choose([code.testArm(code.temporary(truth), [wide, target(maybe)], absence)], () => code.compute(code.temporary(int32), "Divide", 1, 0));
+    // The field gets a new loan in an object that is a part of another one.
+    code.writeConstant([made, field(0, holder), field(1, point)], program.aggregate(point, [7, 8].map(value => program.number(value))));
+    code.leave(result, code.items(code.temporary(five), [
+        code.call(sum, [{ constant: program.number(10) }, constant, constant], code.temporary(int32)), read([slot, target(point), y]),
+        read([wide, target(maybe), arm(point), y]), read([made, field(0, holder), field(1, point), target(point), y]), code.callMember(0, [seen], code.temporary(int32)),
+    ]));
+    assert.deepEqual(program.value(code.done("start", result)), [18, 4, 4, 8, 4]);
 });

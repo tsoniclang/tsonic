@@ -5,15 +5,13 @@ import { Log } from "./log.mjs";
 
 before(load);
 
-// The cost of a body, without the operation that is always there and the frame.
+// The cost of a body, without its `Leave` and its frame.
 function cost(write) {
     const program = new Program(), code = program.code();
-    code.writeConstant([code.local(program.int32)], program.number(0));
     const setup = write(code, program), evaluation = program.evaluate(code.done("start"));
-    evaluation.run();
-    const [steps, frames, bytes] = evaluation.used();
+    const outcome = evaluation.run(), [steps, frames, bytes] = evaluation.used();
     assert.equal(frames, 0);
-    return [steps - 1, bytes - 64 - 16 * code.types.length, evaluation.outcome, setup];
+    return [outcome === "produced" ? steps - 1 : steps, bytes - 64 - 16 * code.types.length, outcome, setup];
 }
 const point = program => program.record("Point", { x: program.int32, y: program.int32 });
 const made = (code, type) => {
@@ -42,6 +40,11 @@ test("each action has its cost", () => {
             const type = point(program);
             code.writeConstant([code.local(type)], program.aggregate(type, [1, 2].map(value => program.number(value))));
         }, 1 + 2, 64],
+        "a constant that is lent": [(code, program) => {
+            const type = point(program), callee = program.code();
+            callee.input(type, "read");
+            code.call(callee.done("callee"), [{ constant: program.aggregate(type, [1, 2].map(value => program.number(value))) }]);
+        }, 2, 64 + 16],
         "a round": [(code, program) => {
             const { int32, truth } = program, rounds = code.local(int32);
             code.writeConstant([rounds], program.number(0));

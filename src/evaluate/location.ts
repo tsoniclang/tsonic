@@ -6,7 +6,7 @@ import { ArmStep, ElementStep, FieldStep, type Operand, type Place, type PlaceId
 import { CaptureSlot, type Slot, type SlotId } from "../core/slot.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation.js";
-import type { TypeId } from "../types/type-rows.js";
+import type { PassingMode, TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { Account } from "./account.js";
 import { armOf, flat, isUnion, valueOf, zeroOf } from "./constants.js";
@@ -211,6 +211,12 @@ export function valueAt(machine: Machine, source: Source, code: Verified, operan
 
 export function scalarAt(machine: Machine, source: Source, code: Verified, operand: Operand): Scalar {
     return scalar(valueAt(machine, source, code, operand));
+}
+
+// A constant where a loan for reading is expected. Null for any other input.
+export function lentConstant(taken: Taken, content: PassingMode): Cell | null {
+    if (is<Id<Slot>>(taken) || !content.read()) return null;
+    return plainCell(new ConstantPlace(taken));
 }
 
 // Takes an input. A slot is empty afterwards. Null if the account does not have enough.

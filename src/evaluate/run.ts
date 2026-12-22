@@ -120,7 +120,7 @@ function step(machine: mut<Machine>, source: Source, account: mut<Account>): Out
     if (is<Discarding>(activity)) return discard(machine, source, account, activity);
     if (is<Elements>(activity)) element(machine, account, activity);
     else if (is<Captures>(activity)) capture(machine, source, account, activity);
-    else return ended(machine, source, account);
+    else ended(machine, source, account);
     return null;
 }
 

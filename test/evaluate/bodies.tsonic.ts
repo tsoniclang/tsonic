@@ -17,7 +17,7 @@ import { Origin, roleWritten } from "../../src/core/origin.js";
 import { ArmStep, ElementStep, FieldStep, type Operand, Place, type Step, type Taken, TargetStep } from "../../src/core/place.js";
 import { CaptureSlot, InputSlot, localSlot, resultSlot, Slot, type SlotRole, SlotUse, temporarySlot } from "../../src/core/slot.js";
 import { Borrow, Copy, Move, Write } from "../../src/core/transfer.js";
-import { always, ByArm, ByFlag, type Continuation, Either, Flag, type LivePlace, Release, type ReleaseStep, ScopeExit } from "../../src/core/release.js";
+import { always, ByArm, ByFlag, type Continuation, Either, Flag, FlagChange, type LivePlace, Release, type ReleaseStep, ScopeExit } from "../../src/core/release.js";
 import type { Run } from "../../src/core/run.js";
 import { Facts, OperationFacts, Verified } from "../../src/core/verified.js";
 import type { Declaration } from "../../src/names/declaration.js";
@@ -246,8 +246,8 @@ export class Draft {
     released: IdList<ReleaseStep>;
     runs: List<Run<ReleaseStep>>;
     exits: IdList<ScopeExit>;
-    edges: IdList<Edge>;
-    set: Run<Edge> | null;
+    changes: IdList<FlagChange>;
+    set: Run<FlagChange> | null;
     // For each operation one more than the run of its previous value, and whether it completes.
     previous: Uint32Vector;
     completes: Uint32Vector;
@@ -259,7 +259,7 @@ export class Draft {
         this.released = new IdList<ReleaseStep>();
         this.runs = createList<Run<ReleaseStep>>();
         this.exits = new IdList<ScopeExit>();
-        this.edges = new IdList<Edge>();
+        this.changes = new IdList<FlagChange>();
         this.set = null;
         this.previous = new Uint32Vector(0xffff_ffff);
         this.completes = new Uint32Vector(0xffff_ffff);
@@ -513,8 +513,10 @@ export function closes(draft: mut<Draft>, result: uint32, body: uint32): void {
     add(draft, new ClosureBuild(slotAt(result), new Id<ClosureKey>(body), captures));
 }
 
-export function shows(draft: mut<Draft>, result: uint32, delivery: uint32, value: uint32, mode: uint32): void {
-    add(draft, new InterfaceBuild(slotAt(result), new Id<DeliveryKey>(delivery), slotAt(value), passing(mode)));
+export function shows(draft: mut<Draft>, result: uint32, delivery: uint32, mode: uint32): void {
+    const last = draft.taken.pop();
+    const value: Taken = draft.code.taken.at(last);
+    add(draft, new InterfaceBuild(slotAt(result), new Id<DeliveryKey>(delivery), value, passing(mode)));
 }
 
 // Scopes, and what they release.
@@ -582,19 +584,21 @@ export function exits(draft: mut<Draft>): void {
     draft.exits.clear();
     draft.facts.scopes.append(run);
 }
-export function edge(draft: mut<Draft>, operation: uint32, name: string): void {
-    draft.edges.append(draft.facts.edges.add(new Edge(new Id<OperationRow>(operation), way(name))));
+// `unless` is one more than the number of a flag, or zero.
+export function change(draft: mut<Draft>, operation: uint32, name: string, unless: uint32): void {
+    const edge = new Edge(new Id<OperationRow>(operation), way(name));
+    draft.changes.append(draft.facts.changes.add(new FlagChange(edge, unless === 0 ? null : new Id<Flag>(unless - 1))));
 }
 export function flagSet(draft: mut<Draft>): void {
-    draft.set = draft.facts.pool.run(draft.edges);
-    draft.edges.clear();
+    draft.set = draft.facts.pool.run(draft.changes);
+    draft.changes.clear();
 }
-export function flagClear(draft: mut<Draft>): void {
-    const clear = draft.facts.pool.run(draft.edges);
-    draft.edges.clear();
+export function flagClear(draft: mut<Draft>, scope: uint32): void {
+    const clear = draft.facts.pool.run(draft.changes);
+    draft.changes.clear();
     const set = draft.set;
     if (set === null) return;
-    draft.facts.flags.add(new Flag(set, clear));
+    draft.facts.flags.add(new Flag(new Id<ScopeMark>(scope), set, clear));
 }
 export function operationFacts(draft: mut<Draft>, previous: uint32, completes: boolean): void {
     draft.byHand = true;

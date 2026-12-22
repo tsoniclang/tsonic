@@ -6,13 +6,12 @@ import type { ClosureId, ClosureKey, ExternalId, ExternalKey, InstanceId, Instan
 import { rootScope } from "../core/marks.js";
 import type { Slot } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
-import { Cursor } from "../core/walk.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { faultThrow } from "../types/operators.js";
 import type { Account } from "./account.js";
-import { Calling, Hooked, InScope, Requested, Steps } from "./activity.js";
+import { Calling, Hooked, Requested } from "./activity.js";
 import { type CodeId, codeOf, requestCode } from "./frame.js";
-import { give, owned, slotCell, Spot, take } from "./location.js";
+import { give, lentConstant, owned, slotCell, Spot, take } from "./location.js";
 import type { Machine } from "./machine.js";
 import { NeededInstance, Prohibited } from "./outcome.js";
 import type { Source } from "./source.js";
@@ -80,8 +79,7 @@ function open(machine: mut<Machine>, source: Source, account: mut<Account>, id: 
 function begin(machine: mut<Machine>, source: Source, id: CodeId, slots: ObjectId, environment: ObjectId | null): void {
     machine.enter(source, id, slots, environment);
     const root = codeOf(source, id).body.root;
-    machine.push(new InScope(rootScope(), root));
-    machine.push(new Steps(new Cursor(root, 0)));
+    machine.open(rootScope(), root);
 }
 
 export function request(machine: mut<Machine>, source: Source, account: mut<Account>): void {
@@ -123,12 +121,12 @@ function enter(machine: mut<Machine>, source: Source, account: mut<Account>, cal
     for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
         const taken = from.body.rows.taken.at(from.body.rows.pool.at(call.inputs, position));
         const into = codeOf(source, id).body.rows.pool.at(codeOf(source, id).body.inputs, position);
-        const cell = take(machine, source, account, from, taken);
+        const content = codeOf(source, id).body.rows.slots.at(into).content;
+        const cell = lentConstant(taken, content) ?? take(machine, source, account, from, taken);
         if (cell === null) return;
         if (seen === null || position !== 0) machine.memory.write(slots, into.position, cell);
         else {
-            const takes = codeOf(source, id).body.rows.slots.at(into).content.owned();
-            const first = receiver(machine, seen, takes);
+            const first = receiver(machine, seen, content.owned());
             machine.memory.write(slots, into.position, first);
         }
     }

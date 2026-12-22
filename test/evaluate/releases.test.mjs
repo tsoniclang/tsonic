@@ -174,6 +174,76 @@ test("each edge changes its flags before its releases, and an error in a release
     }
 });
 
+test("the flags of a scope are clear whenever control enters it, and only those", () => {
+    const program = new Program(), log = new Log(program), { int32, truth } = program;
+    assert.deepEqual(log.events((code, place) => {
+        const round = code.local(int32), outside = code.local(log.owner), exits = [[]], flags = [];
+        code.writeConstant([round], program.number(0));
+        const around = code.scope(() => {
+            const loop = code.loop(mark => {
+                code.choose([code.compare(code.temporary(truth), "equal", [round], 3)], () => code.break(mark));
+                let it, choose;
+                const inside = code.scope(() => {
+                    it = code.local(log.owner);
+                    code.choose([code.compare(code.temporary(truth), "equal", [round], 1)], () => {
+                        code.write([it], log.make(code, place, 5));
+                        code.write([outside], log.make(code, place, 6));
+                    });
+                    choose = code.last();
+                    log.note(code, place, [round]);
+                });
+                exits[inside] = [[code.last() - 1, "completed", [{ place: [it], type: log.owner, flag: 0 }]]];
+                flags.push({ scope: inside, set: [[choose, "yes"]], clear: [] }, { scope: 1, set: [[choose, "yes"]], clear: [] });
+                code.write([round], code.compute(code.temporary(int32), "Add", [round], 1));
+            });
+            log.note(code, place, 9);
+        });
+        assert.equal(around, 1);
+        exits[around] = [[code.last() - 1, "completed", [{ place: [outside], type: log.owner, flag: 1 }]]];
+        code.facts({ exits, flags });
+    }), [0, 1, 5, 2, 9, 6]);
+});
+
+test("the flags of a body are clear each time it is called", () => {
+    const program = new Program(), log = new Log(program), { int32, truth } = program;
+    const callee = program.code(), list = callee.input(log.type, "change"), which = callee.input(int32), place = [list, target(log.type)], it = callee.local(log.owner);
+    callee.choose([callee.compare(callee.temporary(truth), "equal", [which], 1)], () => callee.write([it], log.make(callee, place, 5)));
+    const choose = callee.last(), end = (log.note(callee, place, [which]), callee.end());
+    callee.facts({ exits: [[[end, "left", [{ place: [it], type: log.owner, flag: 0 }]]]], flags: [{ set: [[choose, "yes"]], clear: [] }] });
+    const body = callee.done("body");
+    assert.deepEqual(log.events((code, at) => {
+        for (const value of [0, 1, 2]) code.call(body, [code.loan(at, log.type), { constant: program.number(value) }]);
+    }), [0, 1, 5, 2]);
+});
+
+test("a change with `unless` sees the other flag as it was before the operation", () => {
+    for (const before of [true, false]) for (const first of [true, false]) for (const change of ["set", "clear"]) for (const goal of ["set", "clear"]) {
+        const program = new Program(), log = new Log(program), named = first ? 0 : 1, other = 1 - named, flags = [];
+        const events = log.events((code, place) => {
+            const owners = [];
+            released(code, () => {
+                for (const number of [1, 2]) owners.push(log.own(code, place, number));
+                code.choose({ constant: program.truthValue(true) }, () => {});
+                const start = code.last();
+                log.note(code, place, 7);
+                const edge = [code.last(), "completed"];
+                flags[named] = { set: before ? [[start, "yes"]] : [], clear: [], [change]: [...before && change === "set" ? [[start, "yes"]] : [], edge] };
+                flags[other] = { set: goal === "clear" ? [[start, "yes"]] : [], clear: [], [goal]: [[...edge, named]] };
+                log.note(code, place, 8);
+            }, () => [0, 1].map(at => ({ place: [owners[at]], type: log.owner, flag: at })), () => ({ flags }));
+        });
+        const state = { [named]: change === "set", [other]: before ? goal === "clear" : goal === "set" };
+        assert.deepEqual(events, [7, 8, ...[0, 1].filter(at => state[at]).map(at => at + 1)], [before, first, change, goal].join(" "));
+    }
+});
+
+test("the end of the root block is a fault of the compiler", () => {
+    const program = new Program(), code = program.code(), out = code.output(program.int32);
+    code.writeConstant([out], program.number(1));
+    code.facts({});
+    assert.throws(() => program.value(code.done("start", out)), /end of the root block/);
+});
+
 test("an error in a hook does not stop the parts, and the last error leaves", () => {
     const program = new Program(), log = new Log(program), { int32 } = program;
     const broken = program.record("Broken", { number: int32, log: [log.type, "change"] });
