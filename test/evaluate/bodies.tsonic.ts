@@ -552,11 +552,11 @@ export function operationCount(draft: Draft): uint32 { return draft.code.operati
 export function lastOperation(draft: Draft): uint32 { return draft.code.operations.count() - 1; }
 
 // `flag` is one more than a flag, or zero. An arm is one more than a type, and `union` the place that has it.
-export function release(draft: mut<Draft>, source: uint32, type: uint32, flag: uint32, arm: uint32, union: uint32): uint32 {
-    if (arm !== 0) {
-        let arms = new IdList<TypeRow>();
-        arms.append(typeAt(arm - 1));
-        const run = draft.facts.pool.run(arms);
+// The arms were given to `testedArm`. Without them `union` is not used.
+export function release(draft: mut<Draft>, source: uint32, type: uint32, flag: uint32, union: uint32): uint32 {
+    if (draft.arms.count() !== 0) {
+        const run = draft.facts.pool.run(draft.arms);
+        draft.arms.clear();
         return draft.facts.releases.add(new Release(placeAt(source), typeAt(type), new ByArm(placeAt(union), run), false)).position;
     }
     if (flag !== 0) return draft.facts.releases.add(new Release(placeAt(source), typeAt(type), new ByFlag(new Id<Flag>(flag - 1)), false)).position;

@@ -106,6 +106,12 @@ test("each action has its cost", () => {
             program.cleanup(pair, [["elements", type]]);
             code.items(code.temporary(pair), [1, 2].map(() => closed(code, type)));
         }, 7 + 2 + 2 * 3, 64 + 2 * (48 + 80)],
+        "releases of elements that were never written": [(code, program) => {
+            const owner = closing(program), type = program.union(owner, program.absence), many = program.array(type, 9);
+            program.cleanup(type, [["arm", owner]]);
+            program.cleanup(many, [["elements", type]]);
+            code.fill(code.temporary(many));
+        }, 1 + 2 + 9, 48],
         "a release of a capture": [(code, program) => {
             const type = closing(program), call = program.callable([]), body = program.code(), own = code.local(type);
             program.cleanup(call);

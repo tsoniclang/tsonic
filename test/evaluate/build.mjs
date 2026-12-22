@@ -119,13 +119,15 @@ class Code {
     yield(value) { client.yields(this.draft, value); return this.last(); }
     raise(error) { client.raises(this.draft, error); return this.last(); }
 
-    // What verify finds out. A release is { place, type, flag, arm: [place of the union, type] } or { flag, first, second }; an edge is [operation, way].
+    // What verify finds out. A release is { place, type, flag, arm: [place of the union, ...types] } or { flag, first, second }; an edge is [operation, way].
     // Equal releases and equal lists have the same number.
     release(step) {
-        const list = step.first ? [step.first, step.second].map(steps => this.list(steps)) : [this.places(step.place), step.type, (step.flag ?? -1) + 1, (step.arm?.[1] ?? -1) + 1, step.arm ? this.places(step.arm[0]) : 0];
+        const list = step.first ? [step.first, step.second].map(steps => this.list(steps)) : [this.places(step.place), step.type, (step.flag ?? -1) + 1, step.arm ? this.places(step.arm[0]) : 0];
         if (step.plain) return client.plainRelease(this.draft, this.places(step.place), step.type);
-        const key = (step.first ? "either " + step.flag + " " : "") + list;
-        if (!this.steps.has(key)) this.steps.set(key, step.first ? client.either(this.draft, step.flag, ...list) : client.release(this.draft, ...list));
+        const key = (step.first ? "either " + step.flag + " " : "") + list + (step.arm?.slice(1) ?? "");
+        if (this.steps.has(key)) return this.steps.get(key);
+        for (const type of step.arm?.slice(1) ?? []) client.testedArm(this.draft, type);
+        this.steps.set(key, step.first ? client.either(this.draft, step.flag, ...list) : client.release(this.draft, ...list));
         return this.steps.get(key);
     }
     places(place) {
@@ -328,6 +330,10 @@ export class Evaluation {
         if (form === "text") return client.textOf(session, id);
         if (form === "absent") return null;
         if (form === "aggregate") return parts();
+        if (form === "filled") {
+            const places = parts().map((_, at) => client.changeAt(session, id, at));
+            if (places.some((place, at) => at !== 0 && place <= places[at - 1])) throw new Error("The positions do not rise");
+        }
         if (form === "filled") return { filled: Object.fromEntries(parts().map((value, at) => [client.changeAt(session, id, at), value])) };
         if (type === this.truth) return client.low(session, id) === 1;
         const name = this.names.get(type);

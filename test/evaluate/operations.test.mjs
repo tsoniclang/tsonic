@@ -321,14 +321,21 @@ test("every element of a filled constant is found", () => {
 });
 
 test("a constant has the lists of its inner arrays, dense or filled", () => {
-    const program = new Program(), { int32 } = program, inner = program.array(int32, 9), outer = program.array(inner, 9), at = position => fixed(program.number(position, "uint32"), inner);
+    const program = new Program(), { int32, absence } = program, inner = program.array(int32, 9), maybe = program.union(inner, absence), outer = program.array(maybe, 19), at = position => fixed(program.number(position, "uint32"), maybe);
     const list = values => program.filled(inner, Object.fromEntries(Object.entries(values).map(([position, value]) => [position, program.number(value)])));
+    // The positions are written in another order than the one of the constant.
+    const values = { 7: { filled: { 1: 7, 6: 67 } }, 2: [1, 2, 3, 4, 5, 6, 7, 8, 9], 13: { filled: {} }, 4: { filled: { 0: 4, 3: 34, 6: 64 } }, 11: [9, 8, 7, 6, 5, 4, 3, 2, 1] };
     assert.deepEqual(result(program, outer, code => {
-        const it = code.local(outer), dense = Array.from({ length: 9 }, (_, position) => ({ constant: program.number(position + 1) }));
-        code.write([it], code.items(code.temporary(outer), Array.from({ length: 9 }, (_, position) => position === 2 ? code.items(code.temporary(inner), dense)
-            : position === 4 || position === 7 ? { constant: list({ 1: position, 6: 60 + position }) } : code.fill(code.temporary(inner)))));
+        const it = code.local(outer);
+        code.write([it], code.fill(code.temporary(outer)));
+        for (const position of [7, 2, 13, 4, 11]) {
+            const value = values[position], made = code.temporary(inner);
+            if (Array.isArray(value)) code.items(made, value.map(number => ({ constant: program.number(number) })));
+            else code.copy(made, code.constantPlace(program.constant("list" + position, inner, list(value.filled)), inner));
+            code.write([it, at(position)], code.widen(code.temporary(maybe), inner, made));
+        }
         return [it];
-    }), Array.from({ length: 9 }, (_, position) => position === 2 ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : { filled: position === 4 || position === 7 ? { 1: position, 6: 60 + position } : {} }));
+    }), { filled: Object.fromEntries(Object.entries(values).map(([position, value]) => [position, [value]])) });
 });
 
 test("a zero, a constant and an object are lent as the arm of a union, and copied from there", () => {
@@ -351,18 +358,42 @@ test("a zero, a constant and an object are lent as the arm of a union, and copie
     }
 });
 
+test("a loan of a union can be copied, and the zero of a constant has an arm and a payload", () => {
+    const program = new Program(), { int32, absence, truth } = program, maybe = program.union(int32, absence), row = program.array(maybe, 9), numbers = program.array(int32, 9);
+    const list = program.constant("list", row, program.filled(row, { 1: program.aggregate(maybe, [program.number(5)]) })), known = program.constant("numbers", numbers, program.filled(numbers, { 1: program.number(6) }));
+    const all = program.record("All", { number: int32, absence: truth, value: truth, zero: int32, arm: truth });
+    assert.deepEqual(result(program, all, code => {
+        const own = code.local(maybe), other = code.local(maybe), at = position => fixed(program.number(position, "uint32"), maybe);
+        code.write([own], code.copy(code.temporary(maybe), code.constantPlace(list, row, at(1))));
+        const loan = code.lend(code.temporary(maybe, "read"), [own], "read"), again = code.copy(code.temporary(maybe, "read"), [loan]);
+        const zero = code.lend(code.temporary(int32, "read"), code.constantPlace(known, numbers, fixed(program.number(3, "uint32"), int32)), "read"), wide = code.widen(code.temporary(maybe, "read"), int32, zero);
+        const fields = [code.copy(code.temporary(int32), [again, target(maybe), arm(int32)]), code.testArm(code.temporary(truth), code.constantPlace(list, row, at(3)), absence),
+            code.testArm(code.temporary(truth), code.constantPlace(list, row, at(3)), int32), code.copy(code.temporary(int32), [wide, target(maybe), arm(int32)]), code.testArm(code.temporary(truth), [wide, target(maybe)], int32)];
+        const constantLoan = code.copy(code.temporary(maybe, "read"), [code.lend(code.temporary(maybe, "read"), code.constantPlace(list, row, at(1)), "read")]);
+        const zeroLoan = code.copy(code.temporary(maybe, "read"), [code.lend(code.temporary(maybe, "read"), code.constantPlace(list, row, at(3)), "read")]);
+        code.write([other], code.copy(code.temporary(maybe), [constantLoan, target(maybe)]));
+        code.write([other], code.copy(code.temporary(maybe), [zeroLoan, target(maybe)]));
+        const made = code.begin(code.temporary(all));
+        fields.forEach((from, index) => code.write([made, field(index, [int32, truth, truth, int32, truth][index])], from));
+        code.complete(made);
+        return made;
+    }), [5, true, false, 0, true]);
+});
+
 test("only the arm that is active can be used, also as a smaller union", () => {
-    for (const used of ["number", "text", "absence", "small", "other"]) for (const held of ["memory", "constant"]) {
+    for (const used of ["number", "text", "absence", "small", "other", "none"]) for (const held of ["memory", "constant"]) {
         const program = new Program(), { int32, text, absence } = program, small = program.union(int32, absence), other = program.union(text, absence), large = program.union(int32, text, absence);
-        const type = { number: int32, text, absence, small, other }[used], it = program.constant("known", large, program.aggregate(large, [program.number(4)]));
+        const type = { number: int32, text, absence, small, other, none: small }[used], it = program.constant("known", large, program.aggregate(large, [used === "none" ? program.absent() : program.number(4)]));
+        // `none` is an absence that is reached through the smaller union.
+        const last = used === "none" ? absence : int32;
         const run = () => result(program, int32, code => {
             const own = code.local(large);
             code.write([own], code.copy(code.temporary(large), code.constantPlace(it, large)));
-            const root = held === "memory" ? [own] : code.constantPlace(it, large), steps = type === small ? [arm(small), arm(int32)] : [arm(type)];
-            code.copy(code.temporary(type === small ? int32 : type), [...root, ...steps]);
+            const root = held === "memory" ? [own] : code.constantPlace(it, large), steps = type === small ? [arm(small), arm(last)] : [arm(type)];
+            code.copy(code.temporary(type === small ? last : type), [...root, ...steps]);
             return slot(code, int32, 1);
         });
-        if (used === "number" || used === "small") assert.equal(run(), 1);
+        if (["number", "small", "none"].includes(used)) assert.equal(run(), 1);
         else assert.throws(run, /arm is not active/, used);
     }
 });

@@ -94,6 +94,37 @@ test("the last element of an array is released first, and an element that was ne
     }), [19, 18, 17, 3, 2, 1]);
 });
 
+test("a release by arm names one arm or several", () => {
+    for (const [index, held] of ["owner", "other", "absence"].entries()) for (const named of [["owner"], ["other"], ["owner", "other"], ["other", "owner"], ["absence"]]) {
+        const program = new Program(), log = new Log(program), other = program.record("Second", { number: program.int32, log: [log.type, "change"] });
+        program.cleanup(other, [], log.closes(other));
+        const arms = { owner: log.owner, other, absence: program.absence }, maybe = program.union(...Object.values(arms));
+        program.cleanup(maybe, [["arm", log.owner], ["arm", other]]);
+        const events = log.events((code, place) => {
+            const it = code.local(maybe), value = held === "absence" ? { constant: program.absent() } : null;
+            released(code, () => {
+                code.write([it], code.widen(code.temporary(maybe), arms[held], value ?? log.make(code, place, index + 1, arms[held])));
+                log.note(code, place, 9);
+            }, () => [{ place: [it], type: maybe, arm: [[it], ...named.map(name => arms[name])] }]);
+        });
+        assert.deepEqual(events, held !== "absence" && named.includes(held) ? [9, index + 1] : [9], held + " " + named);
+    }
+});
+
+test("an object without a hook inside an interface value is gone after the release", () => {
+    const program = new Program(), log = new Log(program), seen = program.view(), plain = program.record("Plain", { x: program.int32 }), delivery = program.delivery(plain, seen, []);
+    assert.deepEqual(log.events((code, place) => {
+        const it = code.local(seen), last = log.own(code, place, 2);
+        released(code, () => {
+            const made = code.begin(code.temporary(plain));
+            code.writeConstant([made, field(0, program.int32)], program.number(1));
+            code.complete(made);
+            code.write([it], code.show(code.temporary(seen), delivery, made, "value"));
+            log.note(code, place, 1);
+        }, () => [{ place: [it], type: seen }, { place: [last], type: log.owner }]);
+    }), [1, 2]);
+});
+
 test("a function value releases what it owns, the last capture first, and an interface value its object", () => {
     const program = new Program(), log = new Log(program), call = program.callable([]), seen = program.view(), delivery = program.delivery(log.owner, seen, []);
     const body = program.code();
@@ -254,7 +285,7 @@ test("the flags of a body are clear each time it is called", () => {
 });
 
 test("the first function, the first closure, the request and another function have their own flags", () => {
-    const program = new Program(), { truth, int32 } = program, kinds = { first: [0, 1], closure: [2, 0], start: [1, 2] };
+    const program = new Program(), { truth, int32 } = program, kinds = { first: [0, 2], closure: [1, 2], start: [0, 1] };
     // Three owners and three flags. The function sets two of them.
     const write = (log, code, place, kind) => {
         const owners = [0, 1, 2].map(at => log.own(code, place, at + 1));
@@ -283,7 +314,7 @@ test("the first function, the first closure, the request and another function ha
         owners.forEach((it, index) => code.choose([code.compare(code.temporary(truth), "equal", [number], index + 4)],
             () => code.scope(() => code.move(code.temporary(log.owner), [it]))));
         code.call(body, [code.loan(at, log.type)]);
-    })), [5, 1, 2, 8, 1, 3, 9, 2, 3, 4]);
+    })), [5, 1, 3, 8, 2, 3, 9, 1, 2, 4]);
 });
 
 test("a change with `unless` sees the other flag as it was before the operation", () => {

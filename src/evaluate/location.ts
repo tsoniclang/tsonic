@@ -107,8 +107,7 @@ function payload(machine: Machine, source: Source, spot: Spot, step: ArmStep): S
     if (!includes(source.types(), step.type, armAt(machine, source, spot))) throw new Error("The arm is not active");
     if (isUnion(source.types(), step.type)) return spot;
     const location = spot.location;
-    if (is<ZeroPlace>(location)) return new Spot(new ZeroPlace(step.type), null);
-    // A value that is seen as an arm is not in a union itself.
+    // A value that is seen as an arm is not in a union itself. The zero of a union is that of its absence.
     if (!is<ConstantPlace>(location) || spot.arm !== null) return new Spot(location, null);
     return new Spot(new ConstantPlace(component(source, source.value(location.constant), 0)), null);
 }
