@@ -197,5 +197,5 @@ export function checkBody(context: Context, reports: mut<Reports>): TypedBody | 
     const empty = new TypedRows();
     const rows = move(checker.rows);
     checker.rows = move(empty);
-    return new TypedBody(move(rows), root, context.result);
+    return new TypedBody(move(rows), root, context.result, path.active);
 }

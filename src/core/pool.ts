@@ -10,6 +10,12 @@ export class Pool {
 
     constructor() { this.positions = new Uint32Vector(0xffff_ffff); }
 
+    single<Row>(this: mut<Pool>, id: Id<Row>): Run<Row> {
+        const first = this.positions.count();
+        this.positions.append(id.position);
+        return new Run<Row>(first, 1);
+    }
+
     run<Row>(this: mut<Pool>, ids: IdList<Row>): Run<Row> {
         const first = this.positions.count();
         const count = ids.count();
