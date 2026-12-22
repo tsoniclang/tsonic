@@ -1,3 +1,5 @@
+import { kindAbsence, kindBoolean, kindInterface, kindNever, kindNominal, kindSequence, kindString, kindTask,
+    kindUInt32, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
 import { formArrow, formArrowParameter, formBindingName, formBooleanType, formCall, formConst, formConstructor,
     formConstructorTarget, formExternalFunction, formField, formFunctionType, formGroupedType, formInterface,
     formLet, formMagnitude, formMethod, formModuleConstant, formNeverType, formNullType, formParameter,
@@ -16,7 +18,7 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../platform/l
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { mutablePassing, ownedPassing, readPassing, type PassingMode, atomicDomain, numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
+import { mutablePassing, ownedPassing, readPassing, type PassingMode, atomicDomain, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { Kinds } from "./kinds.js";
 import { armPosition, inputPosition, storagePosition, Substitutions, ValueRequirements } from "../types/substitution.js";
 
@@ -55,11 +57,11 @@ export class Annotations {
     }
 
     inputDomain(types: mut<Types>, input: StaticInput): TypeId | null {
-        return input.binder === null ? types.primitive("UInt32") : this.binderDomain(types, input.binder);
+        return input.binder === null ? types.primitive(kindUInt32) : this.binderDomain(types, input.binder);
     }
 
     matchesInputDomain(types: Types, input: StaticInput, domain: TypeId): boolean {
-        return input.binder === null ? types.kind(domain) === "UInt32" : sameTypeId(this.binderDomain(types, input.binder), domain);
+        return input.binder === null ? types.kind(domain).same(kindUInt32) : sameTypeId(this.binderDomain(types, input.binder), domain);
     }
 
     forget(this: mut<Annotations>, start: uint32, end: uint32): void {
@@ -110,7 +112,7 @@ function inputRoot(syntax: Syntax, parameter: NodeId): NodeId {
 
 function callable(syntax: Syntax, bindings: Bindings, node: NodeId, types: mut<Types>, annotations: Annotations,
     reports: mut<Reports>, owner: DeclarationId | null): TypeId | null {
-    const result = syntax.kind(node).same(formConstructor) ? types.primitive("Void") : annotations.get(syntax.result(node));
+    const result = syntax.kind(node).same(formConstructor) ? types.primitive(kindVoid) : annotations.get(syntax.result(node));
     if (result === null) return null;
     let items = new ParameterList();
     for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
@@ -125,8 +127,8 @@ function callable(syntax: Syntax, bindings: Bindings, node: NodeId, types: mut<T
     if (binding === null) return null;
     const modifier = syntax.functionModifier(node);
     if (modifier !== null) {
-        const expected = !modifier.generator ? "Task" : "Sequence";
-        if (types.kind(result) !== expected || binding.index() !== types.ownedBinding().index()) {
+        const expected = !modifier.generator ? kindTask : kindSequence;
+        if (!types.kind(result).same(expected) || binding.index() !== types.ownedBinding().index()) {
             reports.report(Finding.suspension("SUSPEND01", syntax.span(syntax.result(node)), modifier.span));
             return null;
         }
@@ -160,11 +162,11 @@ function union(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: Ann
 function resolve(syntax: Syntax, bindings: Bindings, node: NodeId, types: mut<Types>, annotations: mut<Annotations>,
     items: mut<TypeList>, requirements: mut<ValueRequirements>, reports: mut<Reports>): TypeId | null {
     const kind = syntax.kind(node);
-    if (kind.same(formVoidType)) return types.primitive("Void");
-    if (kind.same(formBooleanType)) return types.primitive("Boolean");
-    if (kind.same(formStringType)) return types.primitive("String");
-    if (kind.same(formNeverType)) return types.primitive("Never");
-    if (kind.same(formNullType) || kind.same(formUndefinedType)) return types.primitive("Absence");
+    if (kind.same(formVoidType)) return types.primitive(kindVoid);
+    if (kind.same(formBooleanType)) return types.primitive(kindBoolean);
+    if (kind.same(formStringType)) return types.primitive(kindString);
+    if (kind.same(formNeverType)) return types.primitive(kindNever);
+    if (kind.same(formNullType) || kind.same(formUndefinedType)) return types.primitive(kindAbsence);
     if (kind.same(formGroupedType)) return annotations.get(syntax.child(node, 0));
     if (kind.same(formReceiverParameter) || kind.same(formArrowParameter) || kind.same(formParameter) || kind.same(formSignatureInput)) {
         const annotation = syntax.child(node, 1);
@@ -320,7 +322,7 @@ export class SignatureFormation {
                 const domain = this.annotations.get(argument);
                 if (domain !== null) {
                     const kind = types.kind(domain);
-                    if (kind === "Boolean" || (numeric(kind) !== null && kind !== "Float32" && kind !== "Float64")) {
+                    if (atomicDomain(kind)) {
                         types.declareStatic(id, slot, domain);
                         continue;
                     }
@@ -354,7 +356,7 @@ export class SignatureFormation {
         this.pending.items.clear();
         const arity = syntax.typeParameterCount(definition);
         for (let slot: uint32 = 0; slot < arity; slot += 1) this.pending.items.append(types.parameter(id, slot));
-        const template = types.nominal(id, this.pending.items, contract ? "Interface" : "Nominal");
+        const template = types.nominal(id, this.pending.items, contract ? kindInterface : kindNominal);
         if (contract) this.annotations.declareInterface(id, template);
         else this.annotations.assign(definition, template);
         return true;
@@ -375,7 +377,7 @@ export class SignatureFormation {
                 arity = types.constructorArity(template);
                 if (arity === expected) return template;
             } else if (!syntax.kind(target.site).same(formInterface) && this.pending.kinds.unrestricted(target.owner)
-                && types.kind(template) !== "Void") {
+                && !types.kind(template).same(kindVoid)) {
                 arity = syntax.typeParameterCount(target.site);
                 if (arity === expected) return types.constructorType(target.owner, arity, template);
             }
@@ -405,7 +407,7 @@ export class SignatureFormation {
             return this.annotations.get(syntax.child(node, 1));
         }
         if (target.isScalar()) {
-            if (!application) return types.primitive(target.domain());
+            if (!application) return types.primitive(target.domain().kind);
             reports.report(Finding.notConstructor(syntax.span(head), null));
             return null;
         }
@@ -420,7 +422,7 @@ export class SignatureFormation {
                 const argument = syntax.child(node, index);
                 const actual = this.annotations.get(argument);
                 if (actual === null) return null;
-                if (target.name === "Atomic" && types.kind(actual) !== "Wildcard" && !atomicDomain(types.kind(actual))) {
+                if (target.name === "Atomic" && !types.kind(actual).same(kindWildcard) && !atomicDomain(types.kind(actual))) {
                     reports.report(Finding.resource("RESOURCE01", syntax.span(argument), syntax.span(head)));
                     return null;
                 }
@@ -471,7 +473,7 @@ export class SignatureFormation {
             const template = this.annotations.get(target.site);
             if (template === null) return null;
             if (target.position !== null) return template;
-            if (this.pending.kinds.unrestricted(target.owner) && types.kind(template) !== "Void") {
+            if (this.pending.kinds.unrestricted(target.owner) && !types.kind(template).same(kindVoid)) {
                 return types.constructorType(target.owner, required, template);
             }
             if (!hasValue) reports.report(Finding.kindArgument(syntax.span(node), declared, required, 0));
@@ -582,7 +584,7 @@ export class SignatureFormation {
         if (role !== null && (role.local() || role.pattern())) {
             const site = new NodeId(start);
             const type = this.annotations.get(site);
-            if (type !== null && (role.local() || types.kind(type) === "Variable")) {
+            if (type !== null && (role.local() || types.kind(type).same(kindVariable))) {
                 this.pending.substitutions.requirements().value(types, type, role.local() ? storagePosition : inputPosition, reports, syntax.span(site));
                 if (reports.stopped()) return false;
             }

@@ -1,4 +1,5 @@
-import { floating, type NumericKind } from "./core.js";
+import { type NumericDomain } from "./type-kinds.js";
+import { floating } from "./core.js";
 import { Error, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 
 export type NumericFault = "Overflow" | "ZeroDivisor" | "ShiftRange" | "ConversionRange";
@@ -98,7 +99,7 @@ export function integerOnly(operator: NumericOperator): boolean {
     return shift(operator) || operator.same(opComplement) || operator.same(opBitAnd) || operator.same(opBitOr) || operator.same(opBitXor);
 }
 
-export function policy(operator: NumericOperator, domain: NumericKind, checked: boolean): ArithmeticPolicy {
+export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy {
     if (floating(domain)) return modeIEEE;
     if (operator.same(opNegate) || operator.same(opAdd) || operator.same(opSubtract) || operator.same(opMultiply)
         || operator.same(opDivide) || operator.same(opRemainder) || operator.same(opShiftLeft)) {

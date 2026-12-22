@@ -1,4 +1,4 @@
-import type { NumericKind } from "../model/core.js";
+import { type NumericDomain } from "../model/type-kinds.js";
 import type { CaptureId, DeclarationId, InstanceId, NodeId, TypeId, WitnessId } from "../model/ids.js";
 import type { EvaluationFault } from "../model/issues.js";
 import type { Span } from "../model/span.js";
@@ -19,10 +19,10 @@ export class ConstantText implements ImplicitlyCopyable {
 
 export class ConstantNumber implements ImplicitlyCopyable {
     readonly kind: "Number";
-    readonly domain: NumericKind;
+    readonly domain: NumericDomain;
     readonly bits: NumericBits;
 
-    constructor(domain: NumericKind, bits: NumericBits) {
+    constructor(domain: NumericDomain, bits: NumericBits) {
         this.kind = "Number";
         this.domain = domain;
         this.bits = bits;
@@ -61,7 +61,7 @@ export class DefaultValue implements ImplicitlyCopyable {
     private readonly number: ConstantNumber | null;
     private readonly logical: boolean;
 
-    constructor(domain: NumericKind | null, logical: boolean) {
+    constructor(domain: NumericDomain | null, logical: boolean) {
         if (domain !== null && logical) throw new Error("Conflicting array defaults");
         this.number = domain === null ? null : new ConstantNumber(domain, zeroBits);
         this.logical = logical;

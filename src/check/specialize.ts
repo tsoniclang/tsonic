@@ -1,3 +1,4 @@
+import { kindInterface, kindNominal, kindVariable } from "../model/type-kinds.js";
 import { actArithmetic, actCoalesce, actCompound, actComptime, actConstruct, actExternalCall, actFieldCopy,
     actFieldPlace, actFieldRead, actFixedArrayElements, actFixedArrayZero, actIndexCopy, actIndexPlace, actIndexRead,
     actLocalCopy, actLocalPlace, actLocalRead, actMethodCall, actOperatorCall, actOperatorUpdate, actParameterCopy,
@@ -87,7 +88,7 @@ function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, 
         && !builder.instances.edit(specialization).prepare(headers.editTypes(), builder.substitutions, template, reports, site)) return false;
     const receiver = specialization === null || template === null ? template
         : builder.instances.request(specialization).type(headers.types(), template);
-    if (receiver !== null && headers.types().kind(receiver) === "Interface") {
+    if (receiver !== null && headers.types().kind(receiver).same(kindInterface)) {
         if (!method || !syntax.belongsTo(selected.index(), headers.types().nominalOwner(receiver).index())) {
             throw new Error("Crossed interface requirement");
         }
@@ -169,12 +170,12 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
     const source = caller === null ? supply.source : caller.type(headers.types(), supply.source);
     const destination = caller === null ? supply.destination : caller.type(headers.types(), supply.destination);
     if (source.index() === destination.index()) return true;
-    if (headers.types().kind(source) !== "Nominal" || headers.types().open(source) || headers.types().open(destination)) throw new Error("Invalid interface source");
+    if (!headers.types().kind(source).same(kindNominal) || headers.types().open(source) || headers.types().open(destination)) throw new Error("Invalid interface source");
     const owner = headers.types().nominalOwner(destination);
     const concrete = headers.types().nominalOwner(source);
     if (!builder.preparation.requireHeader(syntax, headers.inputs, concrete, node, reports)) return false;
     let head: NodeId | null = supply.head;
-    if (caller !== null && headers.types().kind(supply.source) === "Variable") {
+    if (caller !== null && headers.types().kind(supply.source).same(kindVariable)) {
         const template = headers.declaredType(syntax, concrete);
         const required = headers.contracts.atHead(supply.head);
         head = headers.resolveClaim(builder.substitutions, template, source, required, caller.enclosing, caller.environment, reports, site);

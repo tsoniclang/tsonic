@@ -1,3 +1,4 @@
+import { type Kind, type NumericDomain } from "../model/type-kinds.js";
 import { actArithmetic, actArrayName, actArrayTarget, actArrowParameter, actArrowParameterName, actAwait, actBranch,
     actBreak, actCatchParameter, actCheckOverflow, actClassQualifier, actClosure, actCoalesce, actCompound,
     actComptime, actComptimeTarget, actConditional, actConditionalFieldWrite, actConstantRead, actConstruct,
@@ -20,8 +21,7 @@ import { type ConstantValue, publishedConstant } from "../types/value.js";
 import type { Span } from "../model/span.js";
 import type { Place } from "./places.js";
 import type { PassingMode, Partition, Environment } from "../types/formation.js";
-import { convertIntegerModulo, convertPreserve, type CoreDeclaration, type CoreId, type ConversionRule,
-    type NumericKind, type ResourceKind } from "../model/core.js";
+import { convertIntegerModulo, convertPreserve, type CoreDeclaration, type CoreId, type ConversionRule } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy, modeExact, modeWrapping,
     modeChecked, modeIEEE } from "../model/operators.js";
@@ -352,7 +352,7 @@ export class Initializer implements ImplicitlyCopyable {
 
 export class ResourceBuild implements ImplicitlyCopyable {
     readonly resource: CoreId;
-    readonly resourceKind: ResourceKind;
+    readonly resourceKind: Kind;
     readonly signature: TypeId;
 
     constructor(resource: CoreDeclaration, signature: TypeId) {
@@ -472,10 +472,10 @@ export class SlotCall {
 
 export class Arithmetic {
     readonly operator: NumericOperator;
-    readonly domain: NumericKind;
+    readonly domain: NumericDomain;
     readonly policy: ArithmeticPolicy;
 
-    constructor(operator: NumericOperator, domain: NumericKind, checked: boolean) {
+    constructor(operator: NumericOperator, domain: NumericDomain, checked: boolean) {
         this.operator = operator;
         this.domain = domain;
         this.policy = policy(operator, domain, checked);
@@ -612,7 +612,7 @@ export class ExplicitCopy {
 export class ConversionTarget implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly scalar: CoreId;
-    readonly domain: NumericKind;
+    readonly domain: NumericDomain;
     readonly rule: ConversionRule;
 
     constructor(signature: TypeId, scalar: CoreDeclaration, rule: ConversionRule) {
@@ -1056,7 +1056,7 @@ export class Actions {
         return this.field.add(this.history, kind, type, new FieldSelection(field, storage, place, installation));
     }
 
-    addArithmetic(this: mut<Actions>, kind: ActionKind, operator: NumericOperator, domain: NumericKind, type: TypeId, checked: boolean): Action {
+    addArithmetic(this: mut<Actions>, kind: ActionKind, operator: NumericOperator, domain: NumericDomain, type: TypeId, checked: boolean): Action {
         return this.arithmetic.add(this.history, kind, type, new Arithmetic(operator, domain, checked));
     }
 

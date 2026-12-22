@@ -1,20 +1,21 @@
+import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32,
+    domainUInt64, domainUInt8, type NumericDomain } from "../model/type-kinds.js";
 import { NumericBits } from "../platform/bits.js";
-import { unreachable, type NumericKind } from "../model/core.js";
-import type { uint32 } from "../platform/core.js";
+import { Error, type uint32 } from "../platform/core.js";
 import { addWide, compareWide, lowWord, quotientWide, remainderWide, shiftLeftWide, subtractWide,
     type Wide, wideBits, wideLength, wideWord } from "../platform/wide.js";
 import type { Literal } from "./literals.js";
 
-export function widthOf(domain: NumericKind): uint32 {
-    if (domain === "Int8" || domain === "UInt8") return 8;
-    if (domain === "Int16" || domain === "UInt16") return 16;
-    if (domain === "Int32" || domain === "UInt32" || domain === "Float32") return 32;
-    if (domain === "Int64" || domain === "UInt64" || domain === "Float64") return 64;
-    return unreachable(domain);
+export function widthOf(domain: NumericDomain): uint32 {
+    if (domain.same(domainInt8) || domain.same(domainUInt8)) return 8;
+    if (domain.same(domainInt16) || domain.same(domainUInt16)) return 16;
+    if (domain.same(domainInt32) || domain.same(domainUInt32) || domain.same(domainFloat32)) return 32;
+    if (domain.same(domainInt64) || domain.same(domainUInt64) || domain.same(domainFloat64)) return 64;
+    throw new Error("Missing numeric width");
 }
 
-export function signedInteger(domain: NumericKind): boolean {
-    return domain === "Int8" || domain === "Int16" || domain === "Int32" || domain === "Int64";
+export function signedInteger(domain: NumericDomain): boolean {
+    return domain.same(domainInt8) || domain.same(domainInt16) || domain.same(domainInt32) || domain.same(domainInt64);
 }
 
 function biasedExponent(numerator: Wide, denominator: Wide, numeratorBits: uint32, bias: uint32): uint32 {
@@ -53,9 +54,9 @@ export function floatBits(numerator: Wide, denominator: Wide, sticky: boolean, n
     return wideBits(addWide(sign, bits));
 }
 
-export function encodeLiteral(value: Literal, negative: boolean, domain: NumericKind): NumericBits | null {
+export function encodeLiteral(value: Literal, negative: boolean, domain: NumericDomain): NumericBits | null {
     const width = widthOf(domain);
-    if (domain === "Float32" || domain === "Float64") {
+    if (domain.same(domainFloat32) || domain.same(domainFloat64)) {
         return floatBits(value.numerator, value.denominator, value.sticky, negative, width);
     }
     if (value.floating) return null;

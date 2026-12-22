@@ -1,3 +1,4 @@
+import { kindVoid } from "../model/type-kinds.js";
 import { actBranch, actClosure } from "./action-kinds.js";
 import { formBlock, formConstructor, formIf, formModuleConstant, formReturn } from "../syntax/forms.js";
 import { disposalRisk, dropRisk } from "./failures.js";
@@ -282,7 +283,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
                 if (!reports.report(Finding.simple("LOOP01", syntax.span(statement)))) return false;
                 scan.reject();
             } else {
-                builder.decide(statement, builder.ops.addJump(edge, headers.editTypes().primitive("Void"), current.node));
+                builder.decide(statement, builder.ops.addJump(edge, headers.editTypes().primitive(kindVoid), current.node));
                 if (scan.control.live()) {
                     const jump = new Completion(edge, statement, null);
                     builder.editScopes().record(scan.exits, jump);
@@ -317,7 +318,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (!locals.writes.complete(syntax, bindings, block, reports)) scan.reject();
         if (reports.stopped()) return false;
     }
-    if (scan.control.provesFallthrough() && resultKind !== "Void") {
+    if (scan.control.provesFallthrough() && !resultKind.same(kindVoid)) {
         const annotation = locals.arrow !== null ? syntax.arrowResult(locals.arrow.site) ?? locals.arrow.site
             : syntax.kind(definition).same(formConstructor) ? definition : headers.annotation(syntax, id);
         const bodySpan = syntax.span(block);

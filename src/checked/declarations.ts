@@ -1,3 +1,4 @@
+import { kindStaticValue, kindWildcard } from "../model/type-kinds.js";
 import { actStaticArgument, actTypeName, actTypeTest } from "../check/action-kinds.js";
 import { formInterface, formMethod } from "../syntax/forms.js";
 import { headerAnnotation, headerConstraintApplication, headerImplements, headerMagnitude, headerOriginTerm,
@@ -38,7 +39,7 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
             if (term === null || !sameSlot(bodies.parameterAt(site), slot)) throw new Error("Missing static term");
             const source = bindings.inputSource(site);
             if (source === null) {
-                if (headers.types().kind(term) !== "StaticValue") throw new Error("Missing literal term");
+                if (!headers.types().kind(term).same(kindStaticValue)) throw new Error("Missing literal term");
             } else {
                 const origin = source.constant === null ? source.local : bindings.definition(source.constant);
                 const domain = headers.types().staticDomain(term);
@@ -51,7 +52,7 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
         }
         if (role.same(headerMagnitude)) {
             const parent = headers.typeAt(new NodeId(position - 1));
-            if (parent === null || headers.types().kind(parent) !== "StaticValue") throw new Error("Unbound literal magnitude");
+            if (parent === null || !headers.types().kind(parent).same(kindStaticValue)) throw new Error("Unbound literal magnitude");
             continue;
         }
         if (role.same(headerTypeHead) || role.same(headerTypeName)) {
@@ -60,7 +61,7 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
                 const test = bodies.actionIn(owner, context);
                 const term = headers.typeAt(site);
                 if (!role.same(headerTypeName) || slot !== null || bodies.parameterAt(site) !== null
-                    || term === null || headers.types().kind(term) !== "Wildcard"
+                    || term === null || !headers.types().kind(term).same(kindWildcard)
                     || test === null || !test.kind.same(actTypeTest) || bindings.hasType(site)) {
                     throw new Error("Crossed wildcard");
                 }

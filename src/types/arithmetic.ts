@@ -1,4 +1,5 @@
-import { floating, type NumericKind } from "../model/core.js";
+import { domainFloat32, type NumericDomain } from "../model/type-kinds.js";
+import { floating } from "../model/core.js";
 import { type ArithmeticPolicy, type NumericFault, type NumericOperator, opAdd, opSubtract, opMultiply, opDivide,
     opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual, opGreater,
     opGreaterEqual, opPositive, opNegate, opComplement, modeChecked } from "../model/operators.js";
@@ -10,11 +11,11 @@ import { addWide, andWide, compareWide, invertWide, multiplyWide, negateWide, or
     type Wide, wideBits, wideInteger, wideWord, xorWide } from "../platform/wide.js";
 import { floatBits, signedInteger, widthOf } from "./numbers.js";
 
-function integer(bits: NumericBits, domain: NumericKind): Wide {
+function integer(bits: NumericBits, domain: NumericDomain): Wide {
     return signedInteger(domain) ? signedWide(wideInteger(bits), widthOf(domain)) : wideInteger(bits);
 }
 
-function store(value: Wide, domain: NumericKind, checked: boolean): NumericBits | null {
+function store(value: Wide, domain: NumericDomain, checked: boolean): NumericBits | null {
     const width = widthOf(domain);
     const raw = unsignedWide(value, width);
     if (checked) {
@@ -24,12 +25,12 @@ function store(value: Wide, domain: NumericKind, checked: boolean): NumericBits 
     return wideBits(raw);
 }
 
-export function convert(bits: NumericBits, source: NumericKind, destination: NumericKind,
+export function convert(bits: NumericBits, source: NumericDomain, destination: NumericDomain,
     mode: ArithmeticPolicy, codec: mut<FloatCodec>): NumericBits | NumericFault {
-    if (source === destination) return bits;
+    if (source.same(destination)) return bits;
     if (floating(source)) {
-        const value = unpackFloat(codec, bits, source === "Float32");
-        if (floating(destination)) return packFloat(codec, value, destination === "Float32");
+        const value = unpackFloat(codec, bits, source.same(domainFloat32));
+        if (floating(destination)) return packFloat(codec, value, destination.same(domainFloat32));
         const truncated = truncateWide(value);
         if (truncated === null) return "ConversionRange";
         return store(truncated, destination, true) ?? "ConversionRange";
@@ -43,9 +44,9 @@ export function convert(bits: NumericBits, source: NumericKind, destination: Num
     return result;
 }
 
-export function equalNumbers(left: NumericBits, right: NumericBits, domain: NumericKind, codec: mut<FloatCodec>): boolean {
+export function equalNumbers(left: NumericBits, right: NumericBits, domain: NumericDomain, codec: mut<FloatCodec>): boolean {
     if (!floating(domain)) return left.high === right.high && left.low === right.low;
-    const single = domain === "Float32";
+    const single = domain.same(domainFloat32);
     return unpackFloat(codec, left, single) === unpackFloat(codec, right, single);
 }
 
@@ -64,7 +65,7 @@ function floatOperation(operator: NumericOperator, left: float64, right: float64
     throw new Error("Non-floating operation");
 }
 
-function integerOperation(operator: NumericOperator, domain: NumericKind, first: NumericBits, second: NumericBits | null):
+function integerOperation(operator: NumericOperator, domain: NumericDomain, first: NumericBits, second: NumericBits | null):
     Wide | boolean | NumericFault {
     if (operator.same(opPositive)) return integer(first, domain);
     const left = integer(first, domain);
@@ -91,10 +92,10 @@ function integerOperation(operator: NumericOperator, domain: NumericKind, first:
     throw new Error("Expected integer operation");
 }
 
-export function calculate(operator: NumericOperator, domain: NumericKind, mode: ArithmeticPolicy, first: NumericBits,
+export function calculate(operator: NumericOperator, domain: NumericDomain, mode: ArithmeticPolicy, first: NumericBits,
     second: NumericBits | null, codec: mut<FloatCodec>): NumericBits | boolean | NumericFault {
     if (floating(domain)) {
-        const single = domain === "Float32";
+        const single = domain.same(domainFloat32);
         const left = unpackFloat(codec, first, single);
         const right: float64 = second === null ? 0 : unpackFloat(codec, second, single);
         const result = floatOperation(operator, left, right);

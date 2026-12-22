@@ -1,3 +1,5 @@
+import { kindInterface } from "../model/type-kinds.js";
+import { numericName, type NumericKind } from "../model/type-names.js";
 import { actAbsence, actAcknowledgement, actAndThen, actArithmetic, actArrayName, actArrayTarget, actArrowParameter,
     actArrowParameterName, actAwait, actBindLocal, actBranch, actBreak, actCatch, actCatchParameter, actCheckOverflow,
     actClassQualifier, actClosure, actCoalesce, actCompound, actComptime, actComptimeTarget, actConditional,
@@ -36,7 +38,7 @@ import type { Capture, CapturePlan } from "../check/environment.js";
 import type { ReleaseSlot } from "../check/release.js";
 import { type ReleaseKind, releaseName } from "./exits.js";
 import { type Closure, type MethodSelection, type Suspension, type Protection, type IndexSelection, resourceWeaken, resourceUpgrade, resourceLock, resourceLoad, resourceStore, selectedSignature, selectedTypeArguments, sourceDeclaration, type ValueCall } from "../check/operations.js";
-import { convertPreserve, convertIntegerModulo, convertRoundInteger, convertTruncateOrFault, convertRoundFloat, type NumericKind } from "../model/core.js";
+import { convertPreserve, convertIntegerModulo, convertRoundInteger, convertTruncateOrFault, convertRoundFloat } from "../model/core.js";
 import type { ContextId, DeclarationId, NodeId, TypeId, WitnessId } from "../model/ids.js";
 import { type ArithmeticPolicy as ArithmeticPolicyKey, type NumericOperator as NumericOperatorKey, opAdd, opSubtract,
     opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual,
@@ -429,7 +431,7 @@ function interfaceReceiver(data: ProgramData, owner: CheckedContext, base: NodeI
     const types = data.headers.types();
     const key = owner.specialization;
     const type = data.bodies.projectType(types, key, receiver.type);
-    return types.kind(type) === "Interface" ? type : null;
+    return types.kind(type).same(kindInterface) ? type : null;
 }
 
 type ReleaseRole = "Binding" | "Temporary" | "Installation" | "Overwrite";
@@ -543,7 +545,7 @@ export class CheckedUse {
     operandDomain(): NumericKind {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || (!action.kind.same(actArithmetic) && !action.kind.same(actCompound))) throw new Error("Not arithmetic");
-        return this.#data.bodies.ops.arithmetic.get(action).domain;
+        return numericName(this.#data.bodies.ops.arithmetic.get(action).domain);
     }
 
     arithmeticPolicy(): ArithmeticPolicy {

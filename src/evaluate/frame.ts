@@ -1,3 +1,4 @@
+import { kindAbsence, kindBoolean, kindError, kindString, kindUnion, numeric } from "../model/type-kinds.js";
 import { actAbsence, actAndThen, actArithmetic, actBindLocal, actCheckOverflow, actClosure, actCoalesce, actCompound,
     actComptime, actConditional, actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite,
     actConstantRead, actConstruct, actConvert, actDeclareLocal, actDiscard, actEqual, actExplicitCopy,
@@ -25,7 +26,7 @@ import { editRow, rowCount, type List } from "../platform/list.js";
 import type { FloatCodec } from "../platform/ieee.js";
 import type { Syntax } from "../syntax/tree.js";
 import { calculate, convert, equalNumbers } from "../types/arithmetic.js";
-import { numeric, type Types } from "../types/formation.js";
+import { type Types } from "../types/formation.js";
 import type { NumericBits } from "../platform/bits.js";
 import { aggregate, type Aggregate, type Callable, type CallId, ConstantNumber, ConstantText, LanguageError, Location, type RuntimeValue, thrownError } from "../types/value.js";
 
@@ -84,7 +85,7 @@ function equal(calls: Calls, types: Types, first: Action, left: RuntimeValue, ri
 
 function matches(types: Types, matched: TypeId, value: RuntimeValue, site: EvaluationSite, reports: mut<Reports>): boolean | null {
     const actual = types.valueType(value);
-    if (types.kind(matched) !== "Union") return matched.index() === actual.index();
+    if (!types.kind(matched).same(kindUnion)) return matched.index() === actual.index();
     for (let index: uint32 = 0; index < types.alternativeCount(matched); index += 1) {
         if (!reports.admitOperation(site)) return null;
         if (types.alternative(matched, index).index() === actual.index()) return true;
@@ -598,11 +599,11 @@ export class Frame {
 export function scalarOwner(syntax: Syntax, types: Types, action: LocalAction, instances: Instances, instance: InstanceId | null): boolean {
     if (!syntax.kind(action.local).same(formConst) || !action.access.value()) return false;
     const kind = types.kind(instance === null ? action.storage : instances.request(instance).type(types, action.storage));
-    return numeric(kind) !== null || kind === "String" || kind === "Boolean" || kind === "Absence";
+    return kind.numeric() || kind.same(kindString) || kind.same(kindBoolean) || kind.same(kindAbsence);
 }
 
 export function eligible(ops: Actions, syntax: Syntax, types: Types, action: Action, required: boolean, executing: boolean, instances: Instances, instance: InstanceId | null): boolean {
-    if (action.kind.same(actResourceBuild)) return required && ops.resource.get(action).resourceKind === "Error";
+    if (action.kind.same(actResourceBuild)) return required && ops.resource.get(action).resourceKind.same(kindError);
     if (action.kind.same(actFixedArrayElements) || action.kind.same(actFixedArrayZero) || action.kind.same(actFinFrom)) return required;
     if (action.kind.same(actTypeTest)) {
         return instance !== null || (!types.open(ops.test.get(action).target.pattern) && !types.open(ops.test.get(action).partition.matched));

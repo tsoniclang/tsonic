@@ -1,3 +1,5 @@
+import { kindAbsence, kindApplication, kindCallable, kindNever, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
+import { typeName } from "../model/type-names.js";
 import { implicitCopy } from "../model/core.js";
 import { actAndThen, actArithmetic, actAwait, actBindLocal, actBranch, actCheckOverflow, actClosure, actCoalesce,
     actCompound, actComptime, actConditional, actConditionalFieldWrite, actConditionalLocalWrite,
@@ -363,7 +365,7 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: mut<Hea
 export function needsAccessCheck(ops: Actions, headers: Headers, action: Action): boolean {
     if (action.kind.same(actAwait) || action.kind.same(actYield) || action.kind.same(actValueCall)) return true;
     if (action.kind.same(actExplicitMove)) return ops.explicitMove.get(action).live;
-    if (action.kind.same(actParameterRead) || action.kind.same(actLocalRead)) return headers.types().kind(action.type) === "Callable";
+    if (action.kind.same(actParameterRead) || action.kind.same(actLocalRead)) return headers.types().kind(action.type).same(kindCallable);
     if (action.kind.same(actOperatorUpdate) || action.kind.same(actCompound)
         || (action.kind.same(actMethodCall) && (ops.methodCall.get(action).target.mutatesReceiver() || ops.methodCall.get(action).target.takesReceiver()))) return true;
     const signature = selectedSignature(ops, action);
@@ -472,7 +474,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         const supplied = builder.delivered(syntax, task.site);
         const original = builder.action(supplied);
         if (original === null) return false;
-        if (task.presentOnly && headers.types().kind(original.type) === "Absence") {
+        if (task.presentOnly && headers.types().kind(original.type).same(kindAbsence)) {
             task = Operand.direct(task.site, evaluateAccess);
         }
         const movedLiteral = original.kind.same(actMoveClosure);
@@ -482,7 +484,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         const literal = selected.kind.same(actClosure);
         if ((task.access.same(invokeAccess) && !selected.kind.same(actConditional) && !selected.kind.same(actCoalesce))
             || ((task.access.same(readAccess) || task.access.same(ownedAccess))
-            && headers.types().kind(selected.type) === "Callable")) {
+            && headers.types().kind(selected.type).same(kindCallable))) {
             const moved = selected.kind.same(actExplicitMove) ? syntax.argument(node, 0) : null;
             const input: Action | null = moved === null ? selected : builder.action(builder.delivered(syntax, moved));
             if (input === null) throw new Error("Missing moved callable");
@@ -526,7 +528,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                         : operand.kind.same(actIndexRead) || operand.kind.same(actPayloadRead) ? syntax.child(node, 0)
                         : syntax.receiver(definition) ?? definition;
                     reports.report(Finding.mismatch("BODY04", site, syntax.span(source), "ImplicitlyCopyable",
-                        headers.types().kind(type)));
+                        typeName(headers.types().kind(type))));
                     return false;
                 }
                 builder.copyInput(node);
@@ -550,8 +552,8 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const required = task.required ?? type;
             if (required.index() !== (place === null ? type : place.storage).index()) {
                 const kind = headers.types().kind(type);
-                if (required.index() !== type.index() || kind === "Absence" || kind === "Union"
-                    || kind === "Variable" || kind === "Application" || kind === "Never") {
+                if (required.index() !== type.index() || kind.same(kindAbsence) || kind.same(kindUnion)
+                    || kind.same(kindVariable) || kind.same(kindApplication) || kind.same(kindNever)) {
                     reports.report(Finding.access("ACCESS02", site, related));
                     return false;
                 }
@@ -642,7 +644,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const invocation = access.same(invokeAccess) ? task.origin : null;
             // Owners can carry grants from either arm. Publish the alternatives together.
             if (delivery === null) {
-                let required = headers.types().kind(action.type) === "Callable";
+                let required = headers.types().kind(action.type).same(kindCallable);
                 if (!required && access.same(ownedAccess)) {
                     const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, action.type, node, reports);
                     if (profile === null) return false;
@@ -670,7 +672,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const left = builder.action(first);
             const right = builder.action(second);
             if (left === null || right === null) throw new Error("Missing binary operand");
-            const identity = !action.kind.same(actArithmetic) && headers.types().kind(left.type) === "Nominal"
+            const identity = !action.kind.same(actArithmetic) && headers.types().kind(left.type).same(kindNominal)
                 && left.type.index() === right.type.index();
             if (suspension || identity) pending.release(held.untilReturn());
             pending.operand(Operand.direct(second, evaluateAccess));

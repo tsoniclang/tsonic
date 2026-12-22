@@ -1,3 +1,5 @@
+import { kindBoolean, kindCallable, kindNominal, kindUInt32, kindVoid, numeric } from "../model/type-kinds.js";
+import { typeName } from "../model/type-names.js";
 import { actAcknowledgement, actCheckOverflow, actClosure, actConstruct, actConstructorName, actConstructorTarget,
     actCopyTarget, actExternalCall, actExternalTarget, actFieldRead, actFinFactoryName, actFinQualifier,
     actFunctionTarget, actGroup, actLocalRead, actMethodName, actMethodTarget, actOverflowTarget, actParameterRead,
@@ -15,7 +17,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { readPassing, numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
+import { readPassing, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import { type Alternatives, argumentType, argumentsReady, type Candidates, commitArguments, commitSelection, mismatch, rankCandidates } from "./selection.js";
 import type { Candidate } from "./inference.js";
@@ -80,14 +82,14 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
             if (argument === null) return null;
             if (headers.types().constructorArity(argument) !== headers.types().binderArity(classOwner, index)) return null;
             const reason = headers.requirement(classOwner, index);
-            if (reason !== null && headers.types().kind(argument) === "Void") {
+            if (reason !== null && headers.types().kind(argument).same(kindVoid)) {
                 reports.report(reason.missing(syntax.span(syntax.child(target, index + 1))));
                 return null;
             }
             headers.forwardRequirement(classOwner, index, argument, syntax.span(syntax.child(target, index + 1)));
             argumentsList.append(argument);
         }
-        type = headers.editTypes().nominal(classOwner, argumentsList, "Nominal");
+        type = headers.editTypes().nominal(classOwner, argumentsList, kindNominal);
     }
     builder.decide(name, evaluation(actConstructorName, type));
     builder.decide(target, evaluation(actConstructorTarget, type));
@@ -143,10 +145,10 @@ export function fixedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<B
     candidates: Candidates | null, child: uint32, reports: mut<Reports>): TypeId | null {
     if (child === 0) return null;
     let signature: TypeId;
-    if (callee !== null) return callee.isCollection() ? headers.editTypes().primitive("UInt32") : null;
+    if (callee !== null) return callee.isCollection() ? headers.editTypes().primitive(kindUInt32) : null;
     if (candidates === null) {
         const value = builder.action(syntax.child(call, 0));
-        if (value === null || headers.types().kind(value.type) !== "Callable") return null;
+        if (value === null || !headers.types().kind(value.type).same(kindCallable)) return null;
         signature = value.type;
     } else {
         if (candidates.count() !== 1) return null;
@@ -166,8 +168,8 @@ function checkValue(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, hea
     const signature = builder.actionType(callee);
     if (signature === null) return null;
     const kind = headers.types().kind(signature);
-    if (kind !== "Callable") {
-        reports.report(Finding.mismatch("CALL01", syntax.span(callee), null, "Callable", kind));
+    if (!kind.same(kindCallable)) {
+        reports.report(Finding.mismatch("CALL01", syntax.span(callee), null, "Callable", typeName(kind)));
         return null;
     }
     const count = headers.types().parameterCount(signature);
@@ -197,7 +199,7 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
     const node = syntax.child(call, 1);
     if (literals !== null && literals.hasLiteral(1)) {
         const literal = literals.literal(1);
-        const input = operation.isScalar() ? types.primitive(literal.conversionInput(operation.domain())) : null;
+        const input = operation.isScalar() ? types.primitive(literal.conversionInput(operation.domain()).kind) : null;
         if (!literal.commit(syntax, builder, types, node, input, reports)) return null;
     }
     const argument = argumentType(builder, node);
@@ -214,10 +216,10 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
     const kind = types.kind(argument);
     const source = numeric(kind);
     if (source === null) {
-        reports.report(Finding.mismatch("CALL03", syntax.span(node), syntax.span(syntax.child(call, 0)), "Numeric", kind));
+        reports.report(Finding.mismatch("CALL03", syntax.span(node), syntax.span(syntax.child(call, 0)), "Numeric", typeName(kind)));
         return null;
     }
-    const target = types.primitive(operation.domain());
+    const target = types.primitive(operation.domain().kind);
     const binding = types.ownedBinding();
     const signature = types.callable(parameters, target, binding);
     return builder.ops.addConversionTarget(new ConversionTarget(signature, operation, conversionRule(source, operation.domain())));
@@ -241,7 +243,7 @@ function typeTest(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
     const annotation = syntax.child(list, 0);
     const pattern = headers.typeAt(annotation);
     if (pattern === null) return null;
-    if (headers.types().kind(pattern) === "Void") {
+    if (headers.types().kind(pattern).same(kindVoid)) {
         reports.report(Finding.simple("SIG01", syntax.span(annotation)));
         return null;
     }
@@ -250,13 +252,13 @@ function typeTest(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
     if (literals !== null && literals.hasLiteral(slot)
         && !literals.literal(slot).commit(syntax, builder, headers.editTypes(), node, null, reports)) return null;
     const subject = argumentType(builder, node);
-    if (headers.types().kind(subject) === "Void") {
+    if (headers.types().kind(subject).same(kindVoid)) {
         reports.report(Finding.mismatch("CALL03", syntax.span(node), callee, "Value", "Void"));
         return null;
     }
     let parameters = new ParameterList();
     parameters.append(subject, readPassing);
-    const result = headers.editTypes().primitive("Boolean");
+    const result = headers.editTypes().primitive(kindBoolean);
     const cases = partition(headers.editTypes(), subject, pattern, reports, syntax.span(annotation));
     if (cases === null) return null;
     const binding = headers.types().ownedBinding();
@@ -351,7 +353,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         const factory = checkFactory(syntax, headers, builder, call, named, literals, reports);
         if (factory === null) return null;
         const member = syntax.ungroup(syntax.child(call, 0));
-        commitCallee(syntax, member, builder, builder.ops.addCollectionHead(new CollectionHead(actFinQualifier, headers.editTypes().primitive("Void"), named)));
+        commitCallee(syntax, member, builder, builder.ops.addCollectionHead(new CollectionHead(actFinQualifier, headers.editTypes().primitive(kindVoid), named)));
         builder.decide(syntax.child(member, 1), builder.ops.addCollectionHead(new CollectionHead(actFinFactoryName, factory.target.type, named)));
         commitCallee(syntax, call, builder, builder.ops.addCollectionHead(factory.target));
         return builder.ops.addFinFrom(factory);

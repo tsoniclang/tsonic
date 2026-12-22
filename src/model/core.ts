@@ -1,3 +1,7 @@
+import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32,
+    domainUInt64, domainUInt8, kindAtomic, kindError, kindFin, kindFixedArray, kindGuard, kindMutex, kindSequence,
+    kindShared, kindTask, kindWeak, type Kind, type NumericDomain } from "./type-kinds.js";
+import { typeName } from "./type-names.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
@@ -29,17 +33,10 @@ export function standardModule(specifier: string): StandardModule | null {
     return null;
 }
 
-export type CollectionKind = "FixedArray" | "Fin";
-
-export type ResourceKind = "Shared" | "Weak" | "Atomic" | "Mutex" | "Error" | "Task" | "Sequence";
-export type LibraryKind = CollectionKind | ResourceKind | "Guard";
-
-export function libraryArity(kind: LibraryKind): uint32 {
-    return kind === "FixedArray" ? 2 : kind === "Error" ? 0 : 1;
+export function libraryArity(kind: Kind): uint32 {
+    if (!kind.library()) throw new Error("Expected library type");
+    return kind.same(kindFixedArray) ? 2 : kind.same(kindError) ? 0 : 1;
 }
-
-export type DefaultNumericKind = "Int32" | "Float64";
-export type NumericKind = DefaultNumericKind | "Int8" | "Int16" | "Int64" | "UInt8" | "UInt16" | "UInt32" | "UInt64" | "Float32";
 
 export class ConversionRule implements ImplicitlyCopyable {
     private readonly code: uint32;
@@ -58,16 +55,12 @@ export const convertRoundInteger = new ConversionRule(2);
 export const convertTruncateOrFault = new ConversionRule(3);
 export const convertRoundFloat = new ConversionRule(4);
 
-export type AtomKind = NumericKind | "Boolean" | "String" | "Never" | "Absence";
-export type NonVoidKind = AtomKind | LibraryKind | "Callable" | "Union" | "Variable" | "Nominal" | "Interface"
-    | "StaticValue" | "Self" | "TypeConstructor" | "Application" | "Wildcard";
-
-export function floating(kind: NumericKind): boolean {
-    return kind === "Float32" || kind === "Float64";
+export function floating(kind: NumericDomain): boolean {
+    return kind.same(domainFloat32) || kind.same(domainFloat64);
 }
 
-export function conversionRule(source: NumericKind, destination: NumericKind): ConversionRule {
-    if (source === destination) return convertPreserve;
+export function conversionRule(source: NumericDomain, destination: NumericDomain): ConversionRule {
+    if (source.same(destination)) return convertPreserve;
     if (floating(source)) return floating(destination) ? convertRoundFloat : convertTruncateOrFault;
     return floating(destination) ? convertRoundInteger : convertIntegerModulo;
 }
@@ -125,12 +118,12 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     readonly id: CoreId;
     readonly name: string;
     private readonly role: uint32;
-    private readonly numeric: NumericKind | null;
-    private readonly storage: ResourceKind | CollectionKind | null;
+    private readonly numeric: NumericDomain | null;
+    private readonly storage: Kind | null;
     private readonly bound: TransferCapability | null;
 
-    private constructor(position: uint32, name: string, role: uint32, numeric: NumericKind | null,
-        storage: ResourceKind | CollectionKind | null, bound: TransferCapability | null) {
+    private constructor(position: uint32, name: string, role: uint32, numeric: NumericDomain | null,
+        storage: Kind | null, bound: TransferCapability | null) {
         this.id = new CoreId(position);
         this.name = name;
         this.role = role;
@@ -139,16 +132,18 @@ export class CoreDeclaration implements ImplicitlyCopyable {
         this.bound = bound;
     }
 
-    static scalar(position: uint32, name: string, domain: NumericKind): CoreDeclaration {
+    static scalar(position: uint32, name: string, domain: NumericDomain): CoreDeclaration {
         return new CoreDeclaration(position, name, 0, domain, null, null);
     }
 
-    static collection(position: uint32, name: CollectionKind): CoreDeclaration {
-        return new CoreDeclaration(position, name, 1, null, name, null);
+    static collection(position: uint32, kind: Kind): CoreDeclaration {
+        if (!kind.collection()) throw new Error("Expected collection");
+        return new CoreDeclaration(position, typeName(kind), 1, null, kind, null);
     }
 
-    static resource(position: uint32, name: ResourceKind): CoreDeclaration {
-        return new CoreDeclaration(position, name, 2, null, name, null);
+    static resource(position: uint32, kind: Kind): CoreDeclaration {
+        if (!kind.library() || kind.collection() || kind.same(kindGuard)) throw new Error("Expected resource");
+        return new CoreDeclaration(position, typeName(kind), 2, null, kind, null);
     }
 
     static transfer(position: uint32, capability: TransferCapability): CoreDeclaration {
@@ -165,20 +160,19 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isResource(): boolean { return this.role === 2; }
     isCapability(): boolean { return this.bound !== null || this.threadRequirement() !== null; }
 
-    domain(): NumericKind {
+    domain(): NumericDomain {
         if (this.numeric === null) throw new Error("Not a scalar");
         return this.numeric;
     }
 
-    library(): ResourceKind | CollectionKind {
+    library(): Kind {
         if (this.storage === null) throw new Error("Not a library type");
         return this.storage;
     }
 
-    resourceKind(): ResourceKind {
-        const kind = this.library();
-        if (kind === "Fin" || kind === "FixedArray") throw new Error("Not a resource");
-        return kind;
+    resourceKind(): Kind {
+        if (!this.isResource()) throw new Error("Not a resource");
+        return this.library();
     }
 
     arity(): uint32 { return libraryArity(this.library()); }
@@ -295,16 +289,16 @@ export class CoreCatalog {
         this.declarations = createList<CoreDeclaration>();
         this.prelude = prelude;
         let next: uint32 = 0;
-        next = this.declare(CoreDeclaration.scalar(next, "int8", "Int8"));
-        next = this.declare(CoreDeclaration.scalar(next, "int16", "Int16"));
-        next = this.declare(CoreDeclaration.scalar(next, "int32", "Int32"));
-        next = this.declare(CoreDeclaration.scalar(next, "int64", "Int64"));
-        next = this.declare(CoreDeclaration.scalar(next, "uint8", "UInt8"));
-        next = this.declare(CoreDeclaration.scalar(next, "uint16", "UInt16"));
-        next = this.declare(CoreDeclaration.scalar(next, "uint32", "UInt32"));
-        next = this.declare(CoreDeclaration.scalar(next, "uint64", "UInt64"));
-        next = this.declare(CoreDeclaration.scalar(next, "float32", "Float32"));
-        next = this.declare(CoreDeclaration.scalar(next, "float64", "Float64"));
+        next = this.declare(CoreDeclaration.scalar(next, "int8", domainInt8));
+        next = this.declare(CoreDeclaration.scalar(next, "int16", domainInt16));
+        next = this.declare(CoreDeclaration.scalar(next, "int32", domainInt32));
+        next = this.declare(CoreDeclaration.scalar(next, "int64", domainInt64));
+        next = this.declare(CoreDeclaration.scalar(next, "uint8", domainUInt8));
+        next = this.declare(CoreDeclaration.scalar(next, "uint16", domainUInt16));
+        next = this.declare(CoreDeclaration.scalar(next, "uint32", domainUInt32));
+        next = this.declare(CoreDeclaration.scalar(next, "uint64", domainUInt64));
+        next = this.declare(CoreDeclaration.scalar(next, "float32", domainFloat32));
+        next = this.declare(CoreDeclaration.scalar(next, "float64", domainFloat64));
         next = this.declare(CoreDeclaration.overflowScope(next));
         next = this.declare(CoreDeclaration.referenceDecorator(next));
         next = this.declare(CoreDeclaration.dropDecorator(next));
@@ -319,19 +313,19 @@ export class CoreCatalog {
         next = this.declare(CoreDeclaration.operatorTable(next));
         next = this.declare(CoreDeclaration.comptimeOperation(next));
         next = this.declare(CoreDeclaration.moveOperation(next));
-        next = this.declare(CoreDeclaration.collection(next, "FixedArray"));
-        next = this.declare(CoreDeclaration.collection(next, "Fin"));
+        next = this.declare(CoreDeclaration.collection(next, kindFixedArray));
+        next = this.declare(CoreDeclaration.collection(next, kindFin));
         next = this.declare(CoreDeclaration.ownedAccess(next));
         next = this.declare(CoreDeclaration.borrowAccess(next));
         next = this.declare(CoreDeclaration.originContract(next));
         next = this.declare(CoreDeclaration.unsafeOperation(next));
-        next = this.declare(CoreDeclaration.resource(next, "Shared"));
-        next = this.declare(CoreDeclaration.resource(next, "Weak"));
-        next = this.declare(CoreDeclaration.resource(next, "Mutex"));
-        next = this.declare(CoreDeclaration.resource(next, "Atomic"));
-        next = this.declare(CoreDeclaration.resource(next, "Task"));
-        next = this.declare(CoreDeclaration.resource(next, "Sequence"));
-        next = this.declare(CoreDeclaration.resource(next, "Error"));
+        next = this.declare(CoreDeclaration.resource(next, kindShared));
+        next = this.declare(CoreDeclaration.resource(next, kindWeak));
+        next = this.declare(CoreDeclaration.resource(next, kindMutex));
+        next = this.declare(CoreDeclaration.resource(next, kindAtomic));
+        next = this.declare(CoreDeclaration.resource(next, kindTask));
+        next = this.declare(CoreDeclaration.resource(next, kindSequence));
+        next = this.declare(CoreDeclaration.resource(next, kindError));
         next = this.declare(CoreDeclaration.thread(next, sendable));
         this.declare(CoreDeclaration.thread(next, shareable));
     }

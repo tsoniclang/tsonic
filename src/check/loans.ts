@@ -1,3 +1,4 @@
+import { kindAbsence, kindApplication, kindCallable, kindInterface, kindNever, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { implicitCopy } from "../model/core.js";
 import { actBindLocal, actClosure, actCoalesce, actConditional, actConstantRead, actConstruct, actExplicitCopy,
     actExplicitMove, actExternalValue, actFieldCopy, actFieldRead, actFixedArrayElements, actFixedArrayZero,
@@ -699,7 +700,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
     const definition = bindings.definition(owner);
     const replacement = pending.replacement;
     let sources = createList<Support>();
-    const common = pending.environment && (headers.types().kind(type) === "Union" || headers.types().kind(type) === "Interface");
+    const common = pending.environment && (headers.types().kind(type).same(kindUnion) || headers.types().kind(type).same(kindInterface));
     const initial = common ? pending.group(null) : null;
     const exclusive = pending.exclusive;
     pending.add(new Requirement(source, exclusive, type, initial));
@@ -712,7 +713,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
         const action = builder.action(node);
         if (action === null) return null;
         const delivered = action.kind.same(actOperatorUpdate) ? headers.types().resultType(builder.ops.slot.get(action).signature) : action.type;
-        if (headers.types().kind(delivered) === "Never") continue;
+        if (headers.types().kind(delivered).same(kindNever)) continue;
         if (action.kind.same(actConditional) || action.kind.same(actCoalesce)) {
             const count = syntax.childCount(node);
             if (builder.ops.outcomeOf(action).second) {
@@ -759,7 +760,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             }
         }
         let place = writes.locate(builder.ops, syntax, definition, action);
-        if (!carrying && !demand.exclusive && headers.types().kind(action.type) === "Callable") {
+        if (!carrying && !demand.exclusive && headers.types().kind(action.type).same(kindCallable)) {
             const exclusiveCall = exclusiveInvocation(builder.ops, syntax, bindings, headers, writes, definition, action, site, reports);
             if (reports.stopped()) return null;
             if (exclusiveCall) {
@@ -771,8 +772,8 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             if (!writable(syntax, bindings, headers, owner, builder, node)) return refuse(syntax, node, reports);
             if (demand.required !== null && demand.required.index() !== (place === null ? action.type : place.storage).index()) {
                 const kind = headers.types().kind(action.type);
-                if (place === null || action.type.index() !== demand.required.index() || kind === "Absence" || kind === "Union"
-                    || kind === "Variable" || kind === "Application") return refuse(syntax, node, reports);
+                if (place === null || action.type.index() !== demand.required.index() || kind.same(kindAbsence) || kind.same(kindUnion)
+                    || kind.same(kindVariable) || kind.same(kindApplication)) return refuse(syntax, node, reports);
                 builder.takePayload(demand.node);
             }
         }
@@ -899,7 +900,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
             sources, syntax.span(operand), reports, result)) return false;
         protection = move(result).takeProtection();
     }
-    const mutableCallback = local && syntax.kind(node).same(formLet) && headers.types().kind(storage) === "Callable";
+    const mutableCallback = local && syntax.kind(node).same(formLet) && headers.types().kind(storage).same(kindCallable);
     if (environment && !mutableCallback && !readCallable(syntax, sources, syntax.span(operand), reports)) return false;
     if (!writes.live()) return true;
     if (!Loans.acquire(syntax, writes, sources, syntax.span(operand), reports, null)) return false;

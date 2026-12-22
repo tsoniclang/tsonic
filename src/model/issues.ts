@@ -1,5 +1,7 @@
+import { type Kind } from "./type-kinds.js";
 import type { NumericFault } from "./operators.js";
-import { unreachable, type NonVoidKind } from "./core.js";
+import { unreachable } from "./core.js";
+import { typeName, type TypeKind } from "./type-names.js";
 import { Error, invalidRange, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Charge, Counter, type EvaluationSite, EvaluationTrail, type LexicalCode, LimitIssue, type LinkCode,
@@ -14,8 +16,8 @@ import type { Expectation, Production, TokenKind } from "./token.js";
 
 export type OperationFault = NumericFault | "Bounds";
 export type EvaluationFault = OperationFault | "Throw";
-export type Actual = EvaluationFault | TokenKind | NonVoidKind | "Fallthrough" | "Type" | uint32;
-export type Expected = Expectation | "Value" | NonVoidKind | "Constructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
+export type Actual = EvaluationFault | TokenKind | TypeKind | "Fallthrough" | "Type" | uint32;
+export type Expected = Expectation | "Value" | TypeKind | "Constructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
 
 export class Finding {
     readonly code: SourceCode;
@@ -141,8 +143,8 @@ export class Finding {
         return new Finding("ENTRY04", span, first, null, null, null, null, null);
     }
 
-    static entryResult(span: Span, actual: NonVoidKind): Finding {
-        return new Finding("ENTRY02", span, null, "Void", actual, null, null, null);
+    static entryResult(span: Span, actual: Kind): Finding {
+        return new Finding("ENTRY02", span, null, "Void", typeName(actual), null, null, null);
     }
 
     static unselected(span: Span, declaration: Span | null): Finding {
@@ -196,8 +198,8 @@ export class Finding {
         return new Finding(code, span, origin, expected, actual, null, null, null);
     }
 
-    static fallthrough(span: Span, result: Span, expected: NonVoidKind): Finding {
-        return new Finding("BODY01", span, result, expected, "Fallthrough", null, null, null);
+    static fallthrough(span: Span, result: Span, expected: Kind): Finding {
+        return new Finding("BODY01", span, result, typeName(expected), "Fallthrough", null, null, null);
     }
 }
 

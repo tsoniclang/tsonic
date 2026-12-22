@@ -1,3 +1,5 @@
+import { kindAbsence, kindBoolean, kindFin, kindFixedArray, kindUInt32 } from "../model/type-kinds.js";
+import { typeName } from "../model/type-names.js";
 import { actArrayName, actArrayTarget, actFinFactory, actStaticArgument } from "./action-kinds.js";
 import { valueMode } from "../types/origins.js";
 import type { CoreDeclaration } from "../model/core.js";
@@ -7,7 +9,7 @@ import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { readPassing, numeric, ParameterList, TypeList, type Types } from "../types/formation.js";
+import { readPassing, ParameterList, TypeList, type Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
@@ -40,9 +42,9 @@ export function arrayTarget(syntax: Syntax, headers: mut<Headers>, builder: mut<
     const kind = headers.types().kind(element);
     let implicit = false;
     if (count === 0 && headers.types().size(extent) !== 0) {
-        if (numeric(kind) !== null || kind === "Boolean") implicit = true;
+        if (kind.numeric() || kind.same(kindBoolean)) implicit = true;
         else {
-            const absence = headers.editTypes().primitive("Absence");
+            const absence = headers.editTypes().primitive(kindAbsence);
             implicit = accepts(headers.types(), element, absence, reports, syntax.span(node));
         }
     }
@@ -51,7 +53,7 @@ export function arrayTarget(syntax: Syntax, headers: mut<Headers>, builder: mut<
     let inputs = new TypeList();
     inputs.append(element);
     inputs.append(extent);
-    const type = headers.editTypes().library("FixedArray", inputs);
+    const type = headers.editTypes().library(kindFixedArray, inputs);
     builder.decide(name, builder.ops.addCollectionHead(new CollectionHead(actArrayName, type, collection)));
     builder.decide(target, builder.ops.addCollectionHead(new CollectionHead(actArrayTarget, type, collection)));
     return builder.ops.addArrayBuild(type, collection, required);
@@ -72,7 +74,7 @@ function checkOperands(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyB
         if (actual === null) return false;
         if (!builder.fit(syntax, headers, operand, required, actual, valueMode, reports)) {
             if (!reports.stopped()) reports.report(Finding.mismatch("CALL03", syntax.span(operand),
-                syntax.span(syntax.child(node, 0)), headers.types().kind(required), headers.types().kind(actual)));
+                syntax.span(syntax.child(node, 0)), typeName(headers.types().kind(required)), typeName(headers.types().kind(actual))));
             return false;
         }
     }
@@ -101,13 +103,13 @@ export function checkFactory(syntax: Syntax, headers: mut<Headers>, builder: mut
     const term = syntax.child(list, 0);
     const extent = headers.typeAt(term);
     if (extent === null) return null;
-    const input = headers.editTypes().primitive("UInt32");
+    const input = headers.editTypes().primitive(kindUInt32);
     if (!checkOperands(syntax, headers, builder, call, input, literals, reports)) return null;
     let args = new TypeList();
     args.append(extent);
     let cases = new TypeList();
-    cases.append(headers.editTypes().library("Fin", args));
-    cases.append(headers.editTypes().primitive("Absence"));
+    cases.append(headers.editTypes().library(kindFin, args));
+    cases.append(headers.editTypes().primitive(kindAbsence));
     const result = headers.editTypes().union(cases, reports, syntax.span(call));
     if (result === null) return null;
     let parameters = new ParameterList();

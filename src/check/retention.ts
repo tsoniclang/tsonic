@@ -1,3 +1,4 @@
+import { kindCallable, kindMutex, kindShared } from "../model/type-kinds.js";
 import { actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite, actFieldPlace,
     actFieldRead, actIndexPlace, actIndexRead, actInitializeField, actInitializeLocal, actInitializeParameter,
     actLocalPlace, actLocalRead, actMethodCall, actOperatorUpdate, actParameterPlace, actParameterRead,
@@ -95,7 +96,7 @@ export class Retention {
 
 function destination(syntax: Syntax, builder: BodyBuilder, node: NodeId, action: Action,
     reports: mut<Reports>): InvocationTarget | null {
-    if (action.kind.same(actResourceBuild)) return builder.ops.resource.get(action).resourceKind === "Shared" || builder.ops.resource.get(action).resourceKind === "Mutex" ? opaqueTarget : null;
+    if (action.kind.same(actResourceBuild)) return builder.ops.resource.get(action).resourceKind.same(kindShared) || builder.ops.resource.get(action).resourceKind.same(kindMutex) ? opaqueTarget : null;
     return invokedDefinition(syntax, builder, node, action, reports);
 }
 
@@ -271,7 +272,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         }
         const kind = syntax.kind(place.root);
         const mutableCallback = place.depth === 0 && (kind.same(formLet) || kind.same(formUninitializedLet))
-            && headers.types().kind(storage) === "Callable";
+            && headers.types().kind(storage).same(kindCallable);
         if (!mutableCallback && !readCallable(syntax, incoming, syntax.span(value), reports)) return false;
         return Loans.acquire(syntax, writes, incoming, syntax.span(value), reports, place.root)
             && Loans.install(writes, place, incoming, syntax.span(node), reports);

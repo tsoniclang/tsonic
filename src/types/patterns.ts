@@ -1,22 +1,23 @@
+import { kindAbsence, kindApplication, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindWildcard } from "../model/type-kinds.js";
 import type { TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { libraryKind, Partition, TypeList, type Types } from "./formation.js";
+import { Partition, TypeList, type Types } from "./formation.js";
 
 function arm(types: Types, root: TypeId, index: uint32): TypeId {
-    return types.kind(root) === "Union" ? types.alternative(root, index) : root;
+    return types.kind(root).same(kindUnion) ? types.alternative(root, index) : root;
 }
 
 function width(types: Types, root: TypeId): uint32 {
-    return types.kind(root) === "Union" ? types.alternativeCount(root) : 1;
+    return types.kind(root).same(kindUnion) ? types.alternativeCount(root) : 1;
 }
 
 function concreteHead(types: Types, type: TypeId): boolean {
     const kind = types.kind(type);
-    return kind === "Nominal" || kind === "Interface" || libraryKind(kind) !== null;
+    return kind.same(kindNominal) || kind.same(kindInterface) || kind.library();
 }
 
 function validate(types: Types, partials: TypeList, reports: mut<Reports>, site: Span): boolean {
@@ -34,7 +35,7 @@ function validate(types: Types, partials: TypeList, reports: mut<Reports>, site:
         if (!reports.admitWork("relation", count, site)) return false;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const input = types.argument(pattern, slot);
-            if (types.patterned(input) && types.kind(input) !== "Wildcard") stack.append(input);
+            if (types.patterned(input) && !types.kind(input).same(kindWildcard)) stack.append(input);
         }
     }
     return true;
@@ -75,7 +76,7 @@ export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, rep
         const pair = popRow(stack);
         const source = pair.subject;
         const target = pair.pattern;
-        if (source.index() === target.index() || types.kind(target) === "Wildcard" || types.kind(source) === "Wildcard") continue;
+        if (source.index() === target.index() || types.kind(target).same(kindWildcard) || types.kind(source).same(kindWildcard)) continue;
         if (!types.patterned(target) && !types.patterned(source)) {
             if (!types.open(source) && !types.open(target)) return differs;
             result = unresolved;
@@ -89,8 +90,8 @@ export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, rep
             result = unresolved;
             continue;
         }
-        if (types.kind(source) !== types.kind(target)) return differs;
-        if ((types.kind(source) === "Nominal" || types.kind(source) === "Interface") && types.nominalOwner(source).index() !== types.nominalOwner(target).index()) return differs;
+        if (!types.kind(source).same(types.kind(target))) return differs;
+        if ((types.kind(source).same(kindNominal) || types.kind(source).same(kindInterface)) && types.nominalOwner(source).index() !== types.nominalOwner(target).index()) return differs;
         if (seen.insert(source.index(), target.index(), 0) !== null) continue;
         const count = types.argumentCount(target);
         if (!reports.admitWork("relation", count, site)) return null;
@@ -109,23 +110,23 @@ function absence(types: mut<Types>, source: TypeId, empty: TypeId, reports: mut<
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const type = arm(types, source, slot);
         const kind = types.kind(type);
-        if (kind === "Absence" || kind === "Variable" || kind === "Application") possible = true;
-        if (kind !== "Absence") kept.append(type);
+        if (kind.same(kindAbsence) || kind.same(kindVariable) || kind.same(kindApplication)) possible = true;
+        if (!kind.same(kindAbsence)) kept.append(type);
     }
-    return new Partition(possible ? types.primitive("Absence") : empty, kept.count() === count ? source : types.sortedUnion(kept));
+    return new Partition(possible ? types.primitive(kindAbsence) : empty, kept.count() === count ? source : types.sortedUnion(kept));
 }
 
 export function partitionAbsence(types: mut<Types>, source: TypeId, reports: mut<Reports>, site: Span): Partition | null {
-    const absence = types.primitive("Absence");
+    const absence = types.primitive(kindAbsence);
     return partition(types, source, absence, reports, site);
 }
 
 export function partition(types: mut<Types>, source: TypeId, pattern: TypeId, reports: mut<Reports>, site: Span): Partition | null {
-    const empty = types.primitive("Never");
+    const empty = types.primitive(kindNever);
     if (types.patterned(source)) throw new Error("A pattern cannot be a value");
     if (source.index() === pattern.index()) return new Partition(source, empty);
-    if (types.kind(pattern) === "Never") return new Partition(empty, source);
-    if (types.kind(pattern) === "Absence") return absence(types, source, empty, reports, site);
+    if (types.kind(pattern).same(kindNever)) return new Partition(empty, source);
+    if (types.kind(pattern).same(kindAbsence)) return absence(types, source, empty, reports, site);
     const inputs = width(types, source);
     const count = width(types, pattern);
     if (!reports.admitWork("relation", inputs, site) || !reports.admitWork("relation", count, site)) return null;
@@ -140,7 +141,7 @@ export function partition(types: mut<Types>, source: TypeId, pattern: TypeId, re
         }
         if (!validate(types, partials, reports, site)) return null;
     }
-    if (types.kind(source) === "Never") return new Partition(empty, source);
+    if (types.kind(source).same(kindNever)) return new Partition(empty, source);
     let matched = new TypeList();
     let remaining = new TypeList();
     let next: uint32 = 0;

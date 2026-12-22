@@ -1,3 +1,4 @@
+import { kindCallable, kindInt16, kindInt32, kindInt64, kindInt8 } from "../model/type-kinds.js";
 import { type ExternalRules, ExternalSlot } from "../model/external.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -69,10 +70,10 @@ export function checkExternal(syntax: Syntax, node: NodeId, types: Types, signat
         if ((writes && !access.mutable())
             || (contract.failure() === "Never" && parameter.failureWrite() !== "None")
             || (parameter.retained() && !access.owned())
-            || (parameter.callback() !== "Never" && kind !== "Callable")
+            || (parameter.callback() !== "Never" && !kind.same(kindCallable))
             || (parameter.callback() === "Retained" && !parameter.retained())
-            || (parameter.condition() === "ExcludeSignedMinimum" && kind !== "Int8" && kind !== "Int16"
-                && kind !== "Int32" && kind !== "Int64")) {
+            || (parameter.condition() === "ExcludeSignedMinimum" && !kind.same(kindInt8) && !kind.same(kindInt16)
+                && !kind.same(kindInt32) && !kind.same(kindInt64))) {
             if (!reports.report(Finding.external("EXTERNAL02", syntax.span(syntax.parameter(node, slot)), site))) return false;
         }
     }

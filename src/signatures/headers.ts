@@ -1,3 +1,4 @@
+import { kindNominal, kindVoid } from "../model/type-kinds.js";
 import { formClass, formConstructor, formExternalFunction, formField, formFunction, formInterface, formMethod,
     formModuleConstant, formStaticMethod, formTypeAlias } from "../syntax/forms.js";
 import type { ThreadCapability } from "../model/core.js";
@@ -76,7 +77,7 @@ export class Headers {
         const conflict = existing ?? (drop ? duplicate : null);
         if (conflict !== null || bindings.decorator(parent) !== null
             || syntax.typeParameterCount(definition) !== 0 || syntax.parameterCount(definition) !== 0
-            || !this.receiverAccess(syntax, method).same(drop ? mutablePassing : ownedPassing) || this.table.kind(this.resultType(syntax, method)) !== "Void") {
+            || !this.receiverAccess(syntax, method).same(drop ? mutablePassing : ownedPassing) || !this.table.kind(this.resultType(syntax, method)).same(kindVoid)) {
             const related = conflict === null ? bindings.nameNode(parent) : syntax.definition(conflict);
             return reports.report(Finding.release(drop ? "DROP01" : "FINISH01", syntax.span(decorator), syntax.span(related)));
         }
@@ -112,7 +113,7 @@ export class Headers {
 
     checkWitness(this: mut<Headers>, bindings: Bindings, claim: Contract, member: DeclarationId, reports: mut<Reports>): boolean {
         return checkMember(bindings.syntax(), bindings, this.table, this.signatures, this.contracts, claim, member, this.conformance, reports)
-            && this.conformance.answered(claim.head, member, this.table.kind(claim.receiver) === "Nominal");
+            && this.conformance.answered(claim.head, member, this.table.kind(claim.receiver).same(kindNominal));
     }
 
     resolveClaim(this: mut<Headers>, substitutions: mut<Substitutions>, receiver: TypeId, actual: TypeId, required: Contract,
@@ -317,12 +318,12 @@ export class Headers {
     }
 
     bodyResult(this: mut<Headers>, syntax: Syntax, id: DeclarationId, signature: TypeId): TypeId {
-        return this.signatureResult(syntax, id, signature) ?? this.table.primitive("Void");
+        return this.signatureResult(syntax, id, signature) ?? this.table.primitive(kindVoid);
     }
 
     matchesBodyResult(syntax: Syntax, id: DeclarationId, signature: TypeId, actual: TypeId): boolean {
         const result = this.signatureResult(syntax, id, signature);
-        return result === null ? this.table.kind(actual) === "Void" : result.index() === actual.index();
+        return result === null ? this.table.kind(actual).same(kindVoid) : result.index() === actual.index();
     }
 
     annotation(syntax: Syntax, id: DeclarationId): NodeId { return syntax.result(syntax.definition(id.index())); }
@@ -364,7 +365,7 @@ function validSlot(syntax: Syntax, bindings: Bindings, types: Types, method: Dec
     }
     for (let slot: uint32 = 0; slot < 2; slot += 1) {
         const type = types.parameterType(signature, slot);
-        if (types.kind(type) === "Nominal" && types.nominalOwner(type).index() === owner.index()) return true;
+        if (types.kind(type).same(kindNominal) && types.nominalOwner(type).index() === owner.index()) return true;
     }
     return reports.report(Finding.operator("OP03", name, containing));
 }

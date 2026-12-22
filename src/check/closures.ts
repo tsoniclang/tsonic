@@ -1,3 +1,4 @@
+import { kindCallable, kindUnion } from "../model/type-kinds.js";
 import { actArrowParameter, actArrowParameterName } from "./action-kinds.js";
 import { formArrow, formCall } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -13,7 +14,7 @@ import { type Action, MoveTarget } from "./operations.js";
 
 export function formClosure(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     site: NodeId, expected: TypeId | null, moving: boolean, reports: mut<Reports>): Action | null {
-    const union = expected !== null && headers.types().kind(expected) === "Union" && needsContext(syntax, site);
+    const union = expected !== null && headers.types().kind(expected).same(kindUnion) && needsContext(syntax, site);
     const signature = union ? selectContext(syntax, bindings, headers, site, expected, reports)
         : arrowSignature(syntax, bindings, headers, site, expected, reports);
     if (union && signature === null && !reports.stopped()) reports.report(Finding.simple("ARROW01", syntax.span(site)));
@@ -40,7 +41,7 @@ function trialSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers
 function selectContext(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, site: NodeId, expected: TypeId,
     reports: mut<Reports>): TypeId | null {
     const types = headers.types();
-    const union = types.kind(expected) === "Union";
+    const union = types.kind(expected).same(kindUnion);
     const count = union ? types.alternativeCount(expected) : 1;
     const parameters = syntax.parameterCount(site);
     const span = syntax.span(site);
@@ -48,7 +49,7 @@ function selectContext(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     let context: TypeId | null = null;
     for (let index: uint32 = 0; index < count; index += 1) {
         const arm = union ? types.alternative(expected, index) : expected;
-        if (types.kind(arm) !== "Callable" || types.parameterCount(arm) !== parameters) continue;
+        if (!types.kind(arm).same(kindCallable) || types.parameterCount(arm) !== parameters) continue;
         const formed = trialSignature(syntax, bindings, headers, site, arm, reports);
         if (reports.stopped()) return null;
         if ((formed === null || formed.index() !== arm.index())) continue;
@@ -61,7 +62,7 @@ function selectContext(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
 function arrowSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, site: NodeId, expected: TypeId | null,
     reports: mut<Reports>): TypeId | null {
     const count = syntax.parameterCount(site);
-    const context = expected !== null && headers.types().kind(expected) === "Callable"
+    const context = expected !== null && headers.types().kind(expected).same(kindCallable)
         && headers.types().parameterCount(expected) === count ? expected : null;
     let inputs = new ParameterList();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
@@ -119,7 +120,7 @@ export class PendingArrow implements ImplicitlyCopyable {
     }
 
     selected(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, formal: TypeId, reports: mut<Reports>): TypeId | null {
-        return headers.types().kind(formal) === "Callable" ? formal : this.context(syntax, bindings, headers, formal, reports);
+        return headers.types().kind(formal).same(kindCallable) ? formal : this.context(syntax, bindings, headers, formal, reports);
     }
 
     commit(syntax: Syntax, builder: mut<BodyBuilder>, types: Types, node: NodeId, type: TypeId): void {

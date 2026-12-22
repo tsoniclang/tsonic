@@ -1,3 +1,5 @@
+import { kindCallable, type Kind } from "../model/type-kinds.js";
+import { typeName } from "../model/type-names.js";
 import { isLeft, takeLeft, takeRight } from "../platform/choice.js";
 import type { LocalFlow } from "./locals.js";
 import { Candidate, infer } from "./inference.js";
@@ -12,8 +14,7 @@ import { Finding, type Reports } from "../model/issues.js";
 import { Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { NumericToken } from "../model/token.js";
-import { TypeList, type TypeKind, type Types } from "../types/formation.js";
+import { TypeList, type Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import { ChoiceArms, type PendingOperands } from "./literals.js";
 
@@ -127,19 +128,22 @@ function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: mut<H
 class ArgumentMismatch implements ImplicitlyCopyable {
     private readonly site: NodeId;
     private readonly parameter: NodeId | null;
-    private readonly expected: TypeKind;
-    private readonly actual: TypeKind | NumericToken;
+    private readonly expected: Kind;
+    private readonly actual: Kind | null;
+    private readonly floatingLiteral: boolean;
 
-    constructor(site: NodeId, parameter: NodeId | null, expected: TypeKind, actual: TypeKind | NumericToken) {
+    constructor(site: NodeId, parameter: NodeId | null, expected: Kind, actual: Kind | null, floatingLiteral: boolean) {
         this.site = site;
         this.parameter = parameter;
         this.expected = expected;
         this.actual = actual;
+        this.floatingLiteral = floatingLiteral;
     }
 
     finding(syntax: Syntax): Finding {
         const related = this.parameter === null ? null : syntax.span(this.parameter);
-        return Finding.mismatch("CALL03", syntax.span(this.site), related, this.expected, this.actual);
+        return Finding.mismatch("CALL03", syntax.span(this.site), related, typeName(this.expected),
+            this.actual === null ? this.floatingLiteral ? "Float" : "Integer" : typeName(this.actual));
     }
 }
 
@@ -166,7 +170,7 @@ export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>
             if (failed === null) continue;
             if (prior !== null) return prior;
             const parameter = definition === null ? null : syntax.parameter(definition, slot);
-            return new ArgumentMismatch(failed.site, parameter, headers.types().kind(formal), headers.types().kind(failed.type()));
+            return new ArgumentMismatch(failed.site, parameter, headers.types().kind(formal), headers.types().kind(failed.type()), false);
         }
         if (rank(syntax, call, builder, headers, literals, signature, slot, reports) === null) {
             if (reports.stopped() || builder.preparation.pending()) return null;
@@ -182,10 +186,11 @@ function wrongArgument(syntax: Syntax, call: NodeId, builder: BodyBuilder, types
     const parameter = definition === null ? null : syntax.parameter(definition, slot);
     const position = syntax.firstArgument(call) + slot;
     const expected = types.kind(types.parameterType(signature, slot));
-    if (literals !== null && literals.arrow(position) !== null) return new ArgumentMismatch(node, parameter, expected, "Callable");
-    const actual = literals !== null && literals.hasLiteral(position)
-        ? literals.literal(position).form() : types.kind(argumentType(builder, node));
-    return new ArgumentMismatch(node, parameter, expected, actual);
+    if (literals !== null && literals.arrow(position) !== null) return new ArgumentMismatch(node, parameter, expected, kindCallable, false);
+    if (literals !== null && literals.hasLiteral(position)) {
+        return new ArgumentMismatch(node, parameter, expected, null, literals.literal(position).floating());
+    }
+    return new ArgumentMismatch(node, parameter, expected, types.kind(argumentType(builder, node)), false);
 }
 
 function dominates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, left: TypeId, right: TypeId,
@@ -388,7 +393,7 @@ export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyB
             access.local(), reports)) {
             if (!reports.stopped() && !builder.preparation.pending()) {
                 reports.report(access.mutable() ? Finding.access("ACCESS02", syntax.span(argument), syntax.span(call))
-                    : Finding.mismatch("CALL03", syntax.span(argument), null, headers.types().kind(destination), headers.types().kind(actual)));
+                    : Finding.mismatch("CALL03", syntax.span(argument), null, typeName(headers.types().kind(destination)), typeName(headers.types().kind(actual))));
             }
             return false;
         }

@@ -1,3 +1,4 @@
+import { kindNever } from "../model/type-kinds.js";
 import { actArithmetic, actAwait, actBindLocal, actClosure, actCompound, actComptime, actConvert, actDiscard,
     actExternalCall, actFieldPlace, actFixedArrayElements, actIndexPlace, actLocalPlace, actOperatorUpdate,
     actParameterPlace, actResourceCall, actThrow, actYield } from "./action-kinds.js";
@@ -518,7 +519,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 && !assignedCase(syntax, builder, definition, headers.types(), node, locals.writes, reports)) return null;
         }
         const produces = !visit.position.write() && !kind.same(formUninitializedLet);
-        const blocked = visit.blocked || (!visit.conditionalExit && produces && producedType !== null && headers.types().kind(producedType) === "Never");
+        const blocked = visit.blocked || (!visit.conditionalExit && produces && producedType !== null && headers.types().kind(producedType).same(kindNever));
         if (!trial && !blocked && visit.inactiveRoot === null && locals.writes.live() && locals.resources !== null) {
             const obligation = producesObligation(builder.activeScopes(), node) ? node : visit.obligation;
             if (obligation !== null && kind.same(formMember) && visit.candidates === null) {

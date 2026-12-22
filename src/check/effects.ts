@@ -1,3 +1,4 @@
+import { kindNever } from "../model/type-kinds.js";
 import { actExternalCall, actMethodCall, actOperatorUpdate } from "./action-kinds.js";
 import type { ExternalWrite } from "../model/external.js";
 import type { Headers } from "../signatures/headers.js";
@@ -119,7 +120,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
     let stops = false;
     let continues = false;
     for (let index: uint32 = 0; index < candidates.count(); index += 1) {
-        if (types.kind(types.resultType(candidates.signature(index))) === "Never") stops = true;
+        if (types.kind(types.resultType(candidates.signature(index))).same(kindNever)) stops = true;
         else continues = true;
     }
     if (!continues) return knownEffects;
@@ -130,7 +131,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
             let effect = new Effects(receiver.id);
             if (!reports.admitWork("flow", candidates.count(), site)) return null;
             for (let index: uint32 = 0; index < candidates.count(); index += 1) {
-                if (types.kind(types.resultType(candidates.signature(index))) === "Never") continue;
+                if (types.kind(types.resultType(candidates.signature(index))).same(kindNever)) continue;
                 const method = family.method(candidates.position(index));
                 effect.include(method.mutatesReceiver() ? payload : read);
             }
@@ -150,7 +151,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
             const signature = candidates.signature(index);
             const formal = types.parameterType(signature, slot);
             if (domain.index() !== formal.index()) distinct = true;
-            if (types.kind(types.resultType(signature)) === "Never") continue;
+            if (types.kind(types.resultType(signature)).same(kindNever)) continue;
             if (!types.parameterAccess(signature, slot).mutable()) {
                 effect.include(read);
                 continue;

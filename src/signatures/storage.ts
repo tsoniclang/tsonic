@@ -1,3 +1,4 @@
+import { kindFixedArray, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { formClass, formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, TypeId } from "../model/ids.js";
@@ -105,7 +106,7 @@ export class Storage {
                 const argument = types.argument(type, index);
                 argumentsList.append(types.projectsStorage(argument) ? argument : types.argument(template, index));
             }
-            instance = types.nominal(owner, argumentsList, "Nominal");
+            instance = types.nominal(owner, argumentsList, kindNominal);
         }
         const next = rowCount(this.schemas);
         const prior = this.known.insert(owner.index(), instance.index(), next);
@@ -141,19 +142,19 @@ export class Storage {
         let seen = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) {
             const type = new TypeId(index);
-            if (types.kind(type) === "Nominal" && types.argumentCount(type) !== 0 && !types.open(type)) pending.append(type);
+            if (types.kind(type).same(kindNominal) && types.argumentCount(type) !== 0 && !types.open(type)) pending.append(type);
         }
         while (pending.count() !== 0) {
             const type = pending.pop();
             if (seen.insert(type.index(), 0, 0) !== null) continue;
             const kind = types.kind(type);
-            if (kind === "FixedArray") {
+            if (kind.same(kindFixedArray)) {
                 if (types.size(types.extent(type)) !== 0) pending.append(types.argument(type, 0));
-            } else if (kind === "Union") {
+            } else if (kind.same(kindUnion)) {
                 const width = types.alternativeCount(type);
                 if (!reports.admitWork("publication", width, origin)) return false;
                 for (let slot: uint32 = 0; slot < width; slot += 1) pending.append(types.alternative(type, slot));
-            } else if (kind === "Nominal" && types.argumentCount(type) !== 0) {
+            } else if (kind.same(kindNominal) && types.argumentCount(type) !== 0) {
                 const owner = types.nominalOwner(type);
                 const width = bindings.fieldCount(owner);
                 if (!reports.admitWork("publication", width, syntax.span(bindings.definition(owner)))) return false;
@@ -170,7 +171,7 @@ export class Storage {
                     }
                     output.insert(type.index(), field.index(), actual.index());
                     if (!annotations.loans.access(syntax, bindings, syntax.fieldType(node)).value()) continue;
-                    if (types.kind(actual) === "Nominal" && bindings.hasReferenceDecorator(types.nominalOwner(actual))) continue;
+                    if (types.kind(actual).same(kindNominal) && bindings.hasReferenceDecorator(types.nominalOwner(actual))) continue;
                     if (actual.index() >= count) pending.append(actual);
                 }
             }
@@ -221,7 +222,7 @@ export class Storage {
                 type = projected;
             }
             const kind = types.kind(type);
-            if (kind === "Nominal") {
+            if (kind.same(kindNominal)) {
                 const next = types.nominalOwner(type);
                 if (bindings.hasReferenceDecorator(next)) continue;
                 const id = this.project(syntax, bindings, types, annotations, type, reports);
@@ -243,17 +244,17 @@ export class Storage {
                 for (let end = count; end > 0; end -= 1) {
                     appendRow(frame.pending, new Projection(item.field, types.argument(type, target.stored.at(end - 1)), false));
                 }
-            } else if (kind === "FixedArray") {
+            } else if (kind.same(kindFixedArray)) {
                 if (types.size(types.extent(type)) === 0 || this.visited.insert(current.index(), type.index(), 0) !== null) continue;
                 appendRow(frame.pending, new Projection(item.field, types.argument(type, 0), false));
-            } else if (kind === "Union") {
+            } else if (kind.same(kindUnion)) {
                 if (this.visited.insert(current.index(), type.index(), 0) !== null) continue;
                 const count = types.alternativeCount(type);
                 if (!reports.admitWork("storage", count, origin)) return false;
                 for (let end = count; end > 0; end -= 1) {
                     appendRow(frame.pending, new Projection(item.field, types.alternative(type, end - 1), false));
                 }
-            } else if (kind === "Variable") {
+            } else if (kind.same(kindVariable)) {
                 const variable = types.variable(type);
                 if (variable.declaration.index() !== schema.owner.index()) throw new Error("Foreign field variable");
                 if (this.visited.insert(current.index(), type.index(), 0) === null) {

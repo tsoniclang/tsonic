@@ -1,3 +1,4 @@
+import { kindNominal } from "../model/type-kinds.js";
 import { formMethod } from "../syntax/forms.js";
 import { grantsTransfer, sendable, shareable } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -115,7 +116,7 @@ export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types
     contracts: Contracts, contract: Contract, required: DeclarationId, results: mut<Conformance>, reports: mut<Reports>): boolean {
     const site = syntax.span(contract.site);
     const head = contract.head;
-    const owner = types.kind(contract.receiver) === "Nominal" ? types.nominalOwner(contract.receiver) : null;
+    const owner = types.kind(contract.receiver).same(kindNominal) ? types.nominalOwner(contract.receiver) : null;
     if (results.answered(head, required, owner !== null)) return true;
     if (!reports.admitWork("conformance", 1, site)) return false;
     const name = bindings.nameNode(required);

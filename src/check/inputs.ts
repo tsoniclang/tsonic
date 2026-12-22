@@ -1,3 +1,4 @@
+import { kindNominal } from "../model/type-kinds.js";
 import { formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { NodeId, TypeId } from "../model/ids.js";
@@ -28,7 +29,7 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         if (!reports.admitWork("access", 1, site)) return false;
         const field = place.field;
         const loan = field !== null && !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))).value();
-        if (loan || headers.types().kind(place.storage) !== "Nominal") {
+        if (loan || !headers.types().kind(place.storage).same(kindNominal)) {
             if (!reports.admitWork("access", place.depth, site)) return false;
             appendRow(origins, new Support(place, source, true, false, incomingPath(places, place), false));
             continue;

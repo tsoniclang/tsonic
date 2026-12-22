@@ -1,3 +1,4 @@
+import { numeric } from "../model/type-kinds.js";
 import { convertTruncateOrFault } from "../model/core.js";
 import { actArithmetic, actAwait, actClosure, actCompound, actConstruct, actConvert, actExplicitCopy, actExplicitMove,
     actExternalCall, actExternalValue, actFunctionValue, actIndexCopy, actIndexPlace, actIndexRead, actLocalCopy,
@@ -17,7 +18,6 @@ import { Uint32Vector } from "../platform/uint32-vector.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import { compareWide, negateWide, signedWide, wideInteger, wideWord } from "../platform/wide.js";
-import { numeric } from "../types/formation.js";
 import { signedInteger, widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
 import { resourceLock, type Action, type Actions } from "./operations.js";

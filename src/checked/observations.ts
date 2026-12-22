@@ -1,3 +1,4 @@
+import { numericName, type NumericKind, type TypeKind, typeName } from "../model/type-names.js";
 import { formField, formStaticMethod } from "../syntax/forms.js";
 import { issueCredential } from "../platform/identity.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
@@ -9,10 +10,10 @@ import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedBody } from "../check/contexts.js";
 import type { Headers } from "../signatures/headers.js";
 import { collectionsModule, coreModule, definingModule, resourcesModule, sendable, shareable, type CoreDeclaration,
-    type NumericKind, type StandardModule as Library, type TransferCapability as Transfer } from "../model/core.js";
+    type StandardModule as Library, type TransferCapability as Transfer } from "../model/core.js";
 import type { DeclarationId, EntryId, TypeId } from "../model/ids.js";
 import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
-import type { PassingMode, TypeKind, Types } from "../types/formation.js";
+import type { PassingMode, Types } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
 
@@ -107,7 +108,7 @@ export class CheckedCore {
         if (this.#definition.isFinishDecorator()) return "FinishDecorator";
         throw new Error("Unknown core role");
     }
-    domain(): NumericKind { return this.#definition.domain(); }
+    domain(): NumericKind { return numericName(this.#definition.domain()); }
 }
 
 export class CheckedLink {
@@ -242,7 +243,7 @@ export class CheckedType {
         this.#id = id;
     }
 
-    kind(): TypeKind { return this.#data.headers.types().kind(this.#id); }
+    kind(): TypeKind { return typeName(this.#data.headers.types().kind(this.#id)); }
 
     fieldCount(): uint32 {
         return this.#data.bindings.fieldCount(this.#data.headers.types().nominalOwner(this.#id));

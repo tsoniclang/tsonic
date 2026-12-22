@@ -1,3 +1,4 @@
+import { kindNever } from "../model/type-kinds.js";
 import { actBindLocal, actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead,
     actLocalCopy, actLocalPlace, actLocalRead, actParameterCopy, actParameterPlace, actParameterRead, actPayloadCopy,
     actPayloadPlace, actPayloadRead, actReceiver, actReceiverCopy } from "./action-kinds.js";
@@ -659,7 +660,7 @@ export class Initialization {
     // joins separately and can remain Partial after every duty is gone.
     trackCases(this: mut<Initialization>, place: Place, types: mut<Types>, actual: TypeId): void {
         if (this.occupied === null) this.occupied = new PairIndex();
-        if (this.vacant === null) this.vacant = types.primitive("Never");
+        if (this.vacant === null) this.vacant = types.primitive(kindNever);
         const next = rowCount(this.cells);
         if (this.occupied.insert(place.id.index(), 0, next) === null) {
             let cell = Cell.storage(place.root.index(), Fact.refined(place.storage, null, null));

@@ -1,3 +1,4 @@
+import { kindCallable, kindInterface, kindVoid } from "../model/type-kinds.js";
 import { sendable } from "../model/core.js";
 import { actAwait, actBindLocal, actClosure, actConditionalLocalWrite, actConditionalParameterWrite, actConstruct,
     actDeclareLocal, actInitializeLocal, actInitializeParameter, actLocalCopy, actLocalPlace, actLocalRead,
@@ -61,7 +62,7 @@ function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: Body
             const projected = builder.action(entry.site);
             if (!builder.ops.closure.get(action).moving || projected === null) return false;
             const storage = captureStorage(builder.ops, projected);
-            if (headers.types().kind(storage) === "Callable") pending.append(captureSource(entry));
+            if (headers.types().kind(storage).same(kindCallable)) pending.append(captureSource(entry));
             else if (!headers.permitsThread(syntax, storage, sendable, reports, site)) return false;
         }
     }
@@ -92,7 +93,7 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: mut<H
         reports.report(Finding.suspension("SUSPEND03", at, origin));
         return false;
     }
-    if (headers.types().kind(storage) === "Callable" ? independentClosure(syntax, headers, builder, source, reports)
+    if (headers.types().kind(storage).same(kindCallable) ? independentClosure(syntax, headers, builder, source, reports)
         : headers.permitsThread(syntax, storage, sendable, reports, at)) return true;
     if (!reports.stopped()) reports.report(Finding.suspension("SEND01", at, origin));
     return false;
@@ -102,7 +103,7 @@ export function retainPrepared(syntax: Syntax, bindings: Bindings, headers: mut<
     owner: DeclarationId, writes: Initialization, cut: NodeId, source: NodeId, reports: mut<Reports>): boolean {
     const actual = builder.action(builder.delivered(syntax, source));
     if (actual === null) throw new Error("Missing prepared operand");
-    if (headers.types().kind(actual.type) === "Void") return true;
+    if (headers.types().kind(actual.type).same(kindVoid)) return true;
     if (!checkTransfer(syntax, bindings, headers, builder, owner, writes, cut, source, actual.type, reports)) return false;
     builder.continuations.retainPrepared(cut, source);
     return true;
@@ -256,7 +257,7 @@ class Affinity {
 
     private storage(this: mut<Affinity>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         source: NodeId, storage: TypeId, instance: InstanceId | null, reports: mut<Reports>): boolean {
-        if (headers.types().kind(storage) === "Callable") {
+        if (headers.types().kind(storage).same(kindCallable)) {
             const selected = provider(syntax, builder, source, reports);
             if (selected === null) return false;
             const target = selected.definition;
@@ -278,7 +279,7 @@ class Affinity {
             return true;
         }
         let actual = storage;
-        if (syntax.kind(source).same(formConst) && headers.types().kind(storage) === "Interface") {
+        if (syntax.kind(source).same(formConst) && headers.types().kind(storage).same(kindInterface)) {
             const value = syntax.child(source, syntax.childCount(source) - 1);
             const witness = builder.instances.interfaces.witness(instance, value);
             if (witness !== null) actual = builder.instances.interfaces.table(witness).source;

@@ -1,10 +1,13 @@
+import { kindApplication, kindAtomic, kindCallable, kindError, kindFin, kindFixedArray, kindGuard, kindInterface,
+    kindMutex, kindNominal, kindSelf, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindVoid, kindWeak,
+    kindWildcard } from "../model/type-kinds.js";
 import { type DeclarationId, sameTypeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { libraryKind, ParameterList, TypeList, type Environment, type Types } from "./formation.js";
+import { ParameterList, TypeList, type Environment, type Types } from "./formation.js";
 
 class ValuePosition implements ImplicitlyCopyable {
     private readonly role: uint32;
@@ -72,11 +75,11 @@ export class ValueRequirements {
     value(this: mut<ValueRequirements>, types: Types, type: TypeId, reason: ValuePosition,
         reports: mut<Reports>, site: Span): boolean {
         const kind = types.kind(type);
-        if (kind === "Void") {
+        if (kind.same(kindVoid)) {
             reports.report(reason.missing(site));
             return false;
         }
-        if (kind === "Variable") {
+        if (kind.same(kindVariable)) {
             const variable = types.variable(type);
             if (this.require(variable.declaration, variable.position, reason)
                 && this.dependencies.lookup(variable.declaration.index(), variable.position) !== null) this.ready.append(type);
@@ -86,7 +89,7 @@ export class ValueRequirements {
 
     forward(this: mut<ValueRequirements>, types: Types, owner: DeclarationId, slot: uint32, actual: TypeId, site: Span): void {
         const kind = types.kind(actual);
-        if (kind !== "Variable" && kind !== "Void") return;
+        if (!kind.same(kindVariable) && !kind.same(kindVoid)) return;
         appendRow(this.pending, new Forward(owner, slot, actual, site));
     }
 
@@ -189,11 +192,11 @@ function mapped(cache: PairIndex, scope: uint32, type: TypeId): TypeId {
 
 function children(types: Types, type: TypeId): uint32 {
     const kind = types.kind(type);
-    if (kind === "Callable") return types.parameterCount(type);
-    if (kind === "Union") return types.alternativeCount(type);
-    if (kind === "Application" || kind === "FixedArray" || kind === "Fin" || kind === "Shared" || kind === "Weak"
-        || kind === "Atomic" || kind === "Mutex" || kind === "Guard" || kind === "Task" || kind === "Sequence"
-        || kind === "Error" || kind === "Interface" || kind === "Nominal") {
+    if (kind.same(kindCallable)) return types.parameterCount(type);
+    if (kind.same(kindUnion)) return types.alternativeCount(type);
+    if (kind.same(kindApplication) || kind.same(kindFixedArray) || kind.same(kindFin) || kind.same(kindShared) || kind.same(kindWeak)
+        || kind.same(kindAtomic) || kind.same(kindMutex) || kind.same(kindGuard) || kind.same(kindTask) || kind.same(kindSequence)
+        || kind.same(kindError) || kind.same(kindInterface) || kind.same(kindNominal)) {
         return types.argumentCount(type);
     }
     throw new Error("Expected composite type");
@@ -201,11 +204,11 @@ function children(types: Types, type: TypeId): uint32 {
 
 function childAt(types: Types, type: TypeId, slot: uint32): TypeId {
     const kind = types.kind(type);
-    if (kind === "Callable") return types.parameterType(type, slot);
-    if (kind === "Union") return types.alternative(type, slot);
-    if (kind === "Application" || kind === "FixedArray" || kind === "Fin" || kind === "Shared" || kind === "Weak"
-        || kind === "Atomic" || kind === "Mutex" || kind === "Guard" || kind === "Task" || kind === "Sequence"
-        || kind === "Error" || kind === "Interface" || kind === "Nominal") {
+    if (kind.same(kindCallable)) return types.parameterType(type, slot);
+    if (kind.same(kindUnion)) return types.alternative(type, slot);
+    if (kind.same(kindApplication) || kind.same(kindFixedArray) || kind.same(kindFin) || kind.same(kindShared) || kind.same(kindWeak)
+        || kind.same(kindAtomic) || kind.same(kindMutex) || kind.same(kindGuard) || kind.same(kindTask) || kind.same(kindSequence)
+        || kind.same(kindError) || kind.same(kindInterface) || kind.same(kindNominal)) {
         return types.argument(type, slot);
     }
     throw new Error("Expected composite type");
@@ -215,7 +218,7 @@ function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairInde
     reports: mut<Reports>, site: Span): TypeId | null {
     items.clear();
     const width = children(types, type);
-    if (types.kind(type) === "Callable") {
+    if (types.kind(type).same(kindCallable)) {
         let parameters = new ParameterList();
         for (let slot: uint32 = 0; slot < width; slot += 1) {
             const original = types.parameterType(type, slot);
@@ -230,9 +233,8 @@ function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairInde
         items.append(mapped(cache, scope, child));
     }
     const kind = types.kind(type);
-    const standard = libraryKind(kind);
-    if (standard !== null) return types.library(standard, items);
-    if (kind === "Nominal" || kind === "Interface") {
+    if (kind.library()) return types.library(kind, items);
+    if (kind.same(kindNominal) || kind.same(kindInterface)) {
         const owner = types.nominalOwner(type);
         return types.nominal(owner, items, kind);
     }
@@ -306,7 +308,7 @@ export class Substitutions {
 
     private accepts(this: mut<Substitutions>, types: Types, owner: DeclarationId, slot: uint32, actual: TypeId,
         reports: mut<Reports>, site: Span): boolean {
-        if (types.kind(actual) === "Wildcard") return true;
+        if (types.kind(actual).same(kindWildcard)) return true;
         if (types.constructorArity(actual) !== types.binderArity(owner, slot)
             || !sameTypeId(types.staticDomain(actual), types.binderDomain(owner, slot))) return false;
         if (this.obligations === null) return true;
@@ -360,12 +362,12 @@ export class Substitutions {
         for (let index: uint32 = 0; index < types.argumentCount(type); index += 1) {
             argumentsList.append(mapped(this.cache, context.scope, types.argument(type, index)));
         }
-        if (types.kind(head) === "Variable") {
+        if (types.kind(head).same(kindVariable)) {
             const application = types.application(head, argumentsList);
             this.cache.insert(context.scope, type.index(), application.index());
             return true;
         }
-        if (types.kind(head) === "Wildcard") {
+        if (types.kind(head).same(kindWildcard)) {
             reports.report(Finding.simple("SIG10", site));
             return false;
         }
@@ -405,29 +407,29 @@ export class Substitutions {
             }
             const kind = types.kind(type);
             if (step.build) {
-                if (kind === "Application") {
+                if (kind.same(kindApplication)) {
                     if (!this.expand(types, context, type, pending, reports, site)) return null;
                     continue;
                 }
                 const result = rebuild(types, type, step.sourceScope, this.cache, this.items, reports, site);
                 if (result === null) return null;
                 this.cache.insert(scope, type.index(), result.index());
-            } else if (kind === "Callable" || kind === "Union" || kind === "Nominal" || kind === "Interface" || kind === "Application" || libraryKind(kind) !== null) {
+            } else if (kind.same(kindCallable) || kind.same(kindUnion) || kind.same(kindNominal) || kind.same(kindInterface) || kind.same(kindApplication) || kind.library()) {
                 const width = children(types, type);
                 if (!reports.admitWork("substitution", width, site)) return null;
                 appendRow(pending, Step.rebuild(context, type));
-                if (kind === "Callable" || kind === "Application") {
+                if (kind.same(kindCallable) || kind.same(kindApplication)) {
                     if (!reports.admitWork("substitution", 1, site)) return null;
-                    const extra = kind === "Callable" ? types.resultType(type) : types.applicationHead(type);
+                    const extra = kind.same(kindCallable) ? types.resultType(type) : types.applicationHead(type);
                     appendRow(pending, Step.visit(context, extra));
                 }
                 for (let end = width; end > 0; end -= 1) {
                     const child = childAt(types, type, end - 1);
                     appendRow(pending, Step.visit(context, child));
                 }
-            } else if (kind === "Self" && context.self !== null && types.selfOwner(type).index() === context.owner.index()) {
+            } else if (kind.same(kindSelf) && context.self !== null && types.selfOwner(type).index() === context.owner.index()) {
                 this.cache.insert(scope, type.index(), context.self.index());
-            } else if (kind === "Variable") {
+            } else if (kind.same(kindVariable)) {
                 const variable = types.variable(type);
                 const image = variable.declaration.index() === context.owner.index() ? types.substitutionArgument(context, variable.position) : type;
                 this.cache.insert(scope, type.index(), image.index());

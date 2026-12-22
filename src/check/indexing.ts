@@ -1,3 +1,5 @@
+import { domainUInt32, kindFin, kindFixedArray, kindNever, kindUInt32 } from "../model/type-kinds.js";
+import { typeName } from "../model/type-names.js";
 import { implicitCopy } from "../model/core.js";
 import { actIndexCopy, actIndexPlace, actIndexRead } from "./action-kinds.js";
 import type { ExpressionPosition } from "./position.js";
@@ -18,7 +20,7 @@ import { type Action } from "./operations.js";
 
 function ordinal(fact: ConstantNumber | null): uint32 | null {
     if (fact === null) return null;
-    if (fact.domain !== "UInt32") {
+    if (!fact.domain.same(domainUInt32)) {
         throw new Error("Expected a uint32 index");
     }
     return fact.bits.low;
@@ -64,21 +66,21 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
     const input = builder.actionType(subscript);
     if (storage === null || input === null) return null;
     const kind = headers.types().kind(storage);
-    if (kind !== "FixedArray") {
-        reports.report(Finding.mismatch("INDEX02", syntax.span(base), null, "FixedArray", kind));
+    if (!kind.same(kindFixedArray)) {
+        reports.report(Finding.mismatch("INDEX02", syntax.span(base), null, "FixedArray", typeName(kind)));
         return null;
     }
     const extent = headers.types().extent(storage);
     const domain = headers.types().kind(input);
-    const bounded = domain === "Fin" && headers.types().extent(input).index() === extent.index();
+    const bounded = domain.same(kindFin) && headers.types().extent(input).index() === extent.index();
     let index: uint32 | null = null;
-    if (domain === "UInt32" || domain === "Never") {
+    if (domain.same(kindUInt32) || domain.same(kindNever)) {
         const fact = locals.constants().operand(syntax, builder, headers, subscript, reports);
         if (fact === null) return null;
         index = ordinal(fact.number());
         if (index !== null && !within(syntax, headers.types(), node, extent, index, reports)) return null;
     } else if (!bounded) {
-        reports.report(Finding.mismatch("INDEX02", syntax.span(subscript), syntax.span(base), "UInt32", domain));
+        reports.report(Finding.mismatch("INDEX02", syntax.span(subscript), syntax.span(base), "UInt32", typeName(domain)));
         return null;
     }
     const array = builder.action(receiver);
@@ -95,7 +97,7 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
         }
     } else if (owned && !supportsCopy(headers.types(), view, implicitCopy, reports, syntax.span(node))) {
         if (!reports.stopped()) {
-            reports.report(Finding.mismatch("BODY04", syntax.span(node), syntax.span(base), "ImplicitlyCopyable", headers.types().kind(view)));
+            reports.report(Finding.mismatch("BODY04", syntax.span(node), syntax.span(base), "ImplicitlyCopyable", typeName(headers.types().kind(view))));
         }
         return null;
     }

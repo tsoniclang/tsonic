@@ -1,3 +1,5 @@
+import { kindVoid } from "../model/type-kinds.js";
+import { typeName } from "../model/type-names.js";
 import { actArithmetic, actIndexCopy, actIndexRead } from "./action-kinds.js";
 import { formArrow, formBlock, formIndex, formShiftLeft, formShiftRight, formValueName } from "../syntax/forms.js";
 import { valueMode } from "../types/origins.js";
@@ -23,7 +25,7 @@ export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: m
     const source = builder.actionType(root);
     if (source === null) throw new Error("Missing constant initializer");
     if (annotation === null) {
-        if (headers.types().kind(source) === "Void") {
+        if (headers.types().kind(source).same(kindVoid)) {
             reports.report(Finding.local("LOCAL03", syntax.span(root), syntax.span(bindings.nameNode(owner))));
             return false;
         }
@@ -33,7 +35,7 @@ export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: m
     const destination = headers.declaredType(syntax, owner);
     if (builder.fit(syntax, headers, root, destination, source, valueMode, reports)) return true;
     if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(root),
-        syntax.span(annotation), headers.types().kind(destination), headers.types().kind(source)));
+        syntax.span(annotation), typeName(headers.types().kind(destination)), typeName(headers.types().kind(source))));
     return false;
 }
 

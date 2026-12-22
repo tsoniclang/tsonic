@@ -1,3 +1,5 @@
+import { kindVoid } from "../model/type-kinds.js";
+import { typeName } from "../model/type-names.js";
 import { implicitCopy } from "../model/core.js";
 import { actArrowParameter, actBindLocal, actCatchParameter, actConditionalLocalWrite, actDeclareLocal,
     actInitializeLocal, actLocalCopy, actLocalName, actLocalPlace, actLocalRead, actReplaceLocal } from "./action-kinds.js";
@@ -32,14 +34,14 @@ export function declareLocal(syntax: Syntax, bindings: Bindings, headers: mut<He
     if (source !== null && value === null) return null;
     const type = declared ?? value;
     if (type === null) throw new Error("Missing local type");
-    if (headers.types().kind(type) === "Void") {
+    if (headers.types().kind(type).same(kindVoid)) {
         if (source !== null && annotation === null) reports.report(Finding.local("LOCAL03", syntax.span(source), syntax.span(name)));
         return null;
     }
     const annotated = annotation === null ? null : headers.loanAccess(bindings, annotation);
     if (value !== null && source !== null && !builder.fit(syntax, headers, source, type, value, annotated ?? valueMode, reports)) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(source),
-            syntax.span(annotation ?? name), headers.types().kind(type), headers.types().kind(value)));
+            syntax.span(annotation ?? name), typeName(headers.types().kind(type)), typeName(headers.types().kind(value))));
         return null;
     }
     const base = source === null ? null : builder.action(builder.delivered(syntax, source));
@@ -127,7 +129,7 @@ export class LocalFlow {
         const type = position.write() ? binding.type : this.writes.rootView(local, binding.type);
         if (!trial && owned && !supportsCopy(types, type, implicitCopy, reports, syntax.span(node))) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
-                syntax.span(origin), "ImplicitlyCopyable", types.kind(type)));
+                syntax.span(origin), "ImplicitlyCopyable", typeName(types.kind(type))));
             return null;
         }
         return builder.ops.addLocalAction(position.destination() ? actLocalPlace : owned ? actLocalCopy : actLocalRead, type, local, binding.type, access);
@@ -146,7 +148,7 @@ export class LocalFlow {
         const local = builder.ops.local.get(place).local;
         if (!builder.fit(syntax, headers, right, type, value, valueMode, reports)) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(right),
-                syntax.span(syntax.child(local, 0)), headers.types().kind(type), headers.types().kind(value)));
+                syntax.span(syntax.child(local, 0)), typeName(headers.types().kind(type)), typeName(headers.types().kind(value))));
             return null;
         }
         if (!this.writes.availableRoot(local, storage, syntax.span(node), reports)) return null;
@@ -156,6 +158,6 @@ export class LocalFlow {
         const state = this.writes.installLocal(local, initialized);
         const action = state.empty() ? actInitializeLocal : state.partial() ? actConditionalLocalWrite : actReplaceLocal;
         if (!this.writes.invalidateBinding(local, storage, syntax.span(node), reports)) return null;
-        return builder.ops.addLocalAction(action, headers.editTypes().primitive("Void"), local, storage, access);
+        return builder.ops.addLocalAction(action, headers.editTypes().primitive(kindVoid), local, storage, access);
     }
 }

@@ -1,3 +1,5 @@
+import { kindAtomic, kindGuard, kindInterface, kindMutex, kindNominal, kindShared, kindVariable, kindVoid, kindWeak } from "../model/type-kinds.js";
+import { typeName } from "../model/type-names.js";
 import { implicitCopy } from "../model/core.js";
 import { actArrowParameter, actClassQualifier, actConditionalFieldWrite, actFieldCopy, actFieldName, actFieldPlace,
     actFieldRead, actIndexPlace, actIndexRead, actInitializeField, actLocalPlace, actLocalRead, actMethodTarget,
@@ -40,7 +42,7 @@ export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     }
     if (!trial && owned && !supportsCopy(headers.types(), type, implicitCopy, reports, syntax.span(node))) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
-            syntax.span(bindings.nameNode(parent)), "ImplicitlyCopyable", headers.types().kind(type)));
+            syntax.span(bindings.nameNode(parent)), "ImplicitlyCopyable", typeName(headers.types().kind(type))));
         return null;
     }
     return evaluation(owned ? actReceiverCopy : actReceiver, type);
@@ -118,7 +120,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     if (base === null) return null;
     const name = syntax.child(node, 1);
     const kind = headers.types().kind(base.type);
-    if (kind === "Shared" || kind === "Weak" || kind === "Mutex" || kind === "Atomic" || kind === "Guard") {
+    if (kind.same(kindShared) || kind.same(kindWeak) || kind.same(kindMutex) || kind.same(kindAtomic) || kind.same(kindGuard)) {
         const selected = resourceMember(builder, syntax, headers.editTypes(), bindings.definition(caller), node, base, subject,
             builder.preparation.trial(), writes, position, owned, reports);
         if (selected === null) return null;
@@ -126,7 +128,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
             : evaluation(actPayloadName, builder.ops.payload.get(selected).storage));
         return selected;
     }
-    if (kind === "Variable") {
+    if (kind.same(kindVariable)) {
         if (position.callee() && writes.live() && writes.holes().first() !== null) {
             const receiver = writes.locate(builder.ops, syntax, bindings.definition(caller), base);
             if (receiver !== null && !writes.available(receiver, false, syntax.span(node), reports)) return null;
@@ -140,7 +142,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         return null;
     }
     const shared = base.kind.same(actClassQualifier);
-    const owner = shared ? builder.ops.qualifier.get(base).declaration : kind === "Nominal" || kind === "Interface" ? headers.types().nominalOwner(base.type) : null;
+    const owner = shared ? builder.ops.qualifier.get(base).declaration : kind.same(kindNominal) || kind.same(kindInterface) ? headers.types().nominalOwner(base.type) : null;
     const member = owner === null ? null : shared ? bindings.staticMember(owner, name) : bindings.instanceMember(owner, name);
     if (owner === null || member === null) {
         reports.report(Finding.member("FIELD04", syntax.span(name), owner === null ? null : syntax.span(bindings.nameNode(owner))));
@@ -208,7 +210,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
         return null;
     } else if (!builder.preparation.trial() && owned && !supportsCopy(headers.types(), view, implicitCopy, reports, syntax.span(node))) {
         if (!reports.stopped()) {
-            reports.report(Finding.mismatch("BODY04", syntax.span(node), related, "ImplicitlyCopyable", headers.types().kind(view)));
+            reports.report(Finding.mismatch("BODY04", syntax.span(node), related, "ImplicitlyCopyable", typeName(headers.types().kind(view))));
         }
         return null;
     }
@@ -238,17 +240,17 @@ export function assignProjection(syntax: Syntax, bindings: Bindings, headers: mu
     const payload = place.kind.same(actPayloadPlace);
     if (!builder.fit(syntax, headers, right, destination, value, access, reports)) {
         if (!reports.stopped()) {
-            reports.report(Finding.mismatch("BODY02", syntax.span(right), related, headers.types().kind(destination), headers.types().kind(value)));
+            reports.report(Finding.mismatch("BODY02", syntax.span(right), related, typeName(headers.types().kind(destination)), typeName(headers.types().kind(value))));
         }
         return null;
     }
     if (!writes.invalidateAssignment(location, syntax.span(node), reports)) return null;
-    if (payload) return evaluation(actReplacePayload, headers.editTypes().primitive("Void"));
-    if (field === null) return evaluation(actReplaceIndex, headers.editTypes().primitive("Void"));
+    if (payload) return evaluation(actReplacePayload, headers.editTypes().primitive(kindVoid));
+    if (field === null) return evaluation(actReplaceIndex, headers.editTypes().primitive(kindVoid));
     const receiver = writes.owner === null ? null : builder.action(base);
     const state = receiver !== null && receiver.kind.same(actReceiver) ? writes.installField(field)
         : writes.refill(location, syntax.span(left), reports);
     if (state === null) return null;
     const action = state.empty() ? actInitializeField : state.partial() ? actConditionalFieldWrite : actReplaceField;
-    return builder.ops.addFieldAction(action, headers.editTypes().primitive("Void"), field);
+    return builder.ops.addFieldAction(action, headers.editTypes().primitive(kindVoid), field);
 }

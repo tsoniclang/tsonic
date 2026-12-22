@@ -1,3 +1,4 @@
+import { kindApplication, kindCallable, kindFixedArray, kindInterface, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { formArrow, formConstructor, formField, formGroupedType, formOriginMap, formSelfType, formTypeApplication,
     formTypeName, formUnionType } from "../syntax/forms.js";
 import { NodeList } from "../model/id-lists.js";
@@ -110,8 +111,8 @@ class OriginMaps {
 function possible(syntax: Syntax, bindings: Bindings, types: Types, input: TypeId, site: NodeId,
     reports: mut<Reports>): boolean {
     const kind = types.kind(input);
-    if (kind === "Callable" || kind === "Interface" || kind === "Application" || kind === "Variable") return true;
-    if (kind !== "Nominal" && kind !== "FixedArray" && kind !== "Union") return false;
+    if (kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindApplication) || kind.same(kindVariable)) return true;
+    if (!kind.same(kindNominal) && !kind.same(kindFixedArray) && !kind.same(kindUnion)) return false;
     const annotation = syntax.childCount(site) < 2 ? null : syntax.child(site, 1);
     if (annotation === null) return true;
     const leaves = loanPaths(syntax, bindings, annotation, null, reports);
@@ -129,8 +130,8 @@ function inputDepth(bindings: Bindings, types: Types, receiver: DeclarationId | 
     let owner = receiver;
     if (input !== null) {
         const kind = types.kind(input);
-        if (kind !== "Nominal") {
-            return path.shape.subtree() && (kind === "Variable" || kind === "Application") ? 0 : null;
+        if (!kind.same(kindNominal)) {
+            return path.shape.subtree() && (kind.same(kindVariable) || kind.same(kindApplication)) ? 0 : null;
         }
         owner = types.nominalOwner(input);
     }
@@ -202,8 +203,8 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
     const access = constructing ? valueMode : positions.access(syntax, bindings, annotation);
     const term = constructing ? null : written(syntax, positions, annotation);
     const form = types.kind(result);
-    if (access.value() && !constructing && form !== "Callable" && form !== "Union" && form !== "Variable"
-        && form !== "Application" && form !== "Interface" && form !== "Nominal" && form !== "FixedArray") {
+    if (access.value() && !constructing && !form.same(kindCallable) && !form.same(kindUnion) && !form.same(kindVariable)
+        && !form.same(kindApplication) && !form.same(kindInterface) && !form.same(kindNominal) && !form.same(kindFixedArray)) {
         return term === null ? types.ownedBinding() : invalid(syntax, annotation, reports);
     }
     const paths = loanPaths(syntax, bindings, annotation, constructing ? owner : null, reports);

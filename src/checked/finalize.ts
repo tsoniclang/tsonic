@@ -1,3 +1,4 @@
+import { kindInterface, kindNominal, kindVoid } from "../model/type-kinds.js";
 import { actModuleConstant } from "../check/action-kinds.js";
 import { formClass, formConstructor, formExternalFunction, formField, formInterface, formLink, formMethod,
     formModuleConstant, formRequirement, formStaticMethod, formTypeAlias, formTypeLink } from "../syntax/forms.js";
@@ -42,7 +43,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         const owner = witness.owner.index();
         const claim = headers.contracts.atHead(witness.head);
         const receiver = types.nominalOwner(witness.source);
-        if (!witness.ready || types.kind(witness.source) !== "Nominal" || types.kind(witness.destination) !== "Interface"
+        if (!witness.ready || !types.kind(witness.source).same(kindNominal) || !types.kind(witness.destination).same(kindInterface)
             || types.open(witness.source) || types.open(witness.destination) || types.nominalOwner(witness.destination).index() !== owner
             || claim.environment.owner.index() !== owner || types.nominalOwner(claim.receiver).index() !== receiver.index()) {
             throw new Error("Invalid closed interface witness");
@@ -220,7 +221,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         }
         const constructor = syntax.kind(definition).same(formConstructor);
         if (constructor && (parent === null || !sameDeclarationId(bindings.initializer(parent), declaration)
-            || headers.types().kind(headers.resultType(syntax, declaration)) !== "Void")) throw new Error("Invalid constructor");
+            || !headers.types().kind(headers.resultType(syntax, declaration)).same(kindVoid))) throw new Error("Invalid constructor");
         const form = syntax.kind(definition);
         const key = syntax.operatorKey(definition);
         if (key !== null) {

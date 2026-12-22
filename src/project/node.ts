@@ -357,6 +357,7 @@ const frontendSources: readonly string[] = [
     "model/admission.ts", "model/core.ts", "model/digits.ts", "model/external.ts", "model/id-lists.ts",
     "model/ids.ts", "model/issues.ts", "model/limits.ts", "model/operators.ts", "model/order.ts",
     "model/project.ts", "model/range.ts", "model/source.ts", "model/span.ts", "model/token.ts",
+    "model/type-kinds.ts", "model/type-names.ts",
     "platform/bits.ts", "platform/pair-index.ts", "platform/stack.ts", "platform/text-index.ts",
     "platform/text.ts", "platform/uint32-vector.ts",
     "project/contracts.ts", "project/input-data.ts", "project/input.ts",

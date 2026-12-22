@@ -1,3 +1,4 @@
+import { kindVoid } from "../model/type-kinds.js";
 import { formExternalFunction } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId } from "../model/ids.js";
@@ -54,7 +55,7 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
         return null;
     }
     const kind = headers.types().kind(headers.resultType(syntax, id));
-    if (kind !== "Void") {
+    if (!kind.same(kindVoid)) {
         reports.report(Finding.entryResult(syntax.span(headers.annotation(syntax, id)), kind));
         return null;
     }

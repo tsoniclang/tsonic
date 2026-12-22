@@ -1,3 +1,5 @@
+import { domainUInt32, kindBoolean, kindNever, kindNominal, kindUInt32, kindVoid, numeric, type NumericDomain } from "../model/type-kinds.js";
+import { typeName } from "../model/type-names.js";
 import { actArithmetic, actCompound, actFieldPlace, actIndexPlace, actLocalPlace, actOperatorCall, actOperatorUpdate,
     actParameterPlace, actPayloadPlace } from "./action-kinds.js";
 import { type SyntaxForm, formAmpAssign, formMinusAssign, formPercentAssign, formPipeAssign, formPlusAssign,
@@ -10,7 +12,7 @@ import { type PendingOperands, resolveOperands } from "./literals.js";
 import type { LocalFlow } from "./locals.js";
 import { type Alternatives, argumentsReady, Candidates, commitSelection, rankCandidates } from "./selection.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
-import { floating, type NumericKind } from "../model/core.js";
+import { floating } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { comparison, integerOnly, type NumericOperator, operatorSlot, shift, type SlotOperator, opAdd, opSubtract,
@@ -18,7 +20,7 @@ import { comparison, integerOnly, type NumericOperator, operatorSlot, shift, typ
     "../model/operators.js";
 import { Error, type mut } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
-import { numeric, type Types } from "../types/formation.js";
+import { type Types } from "../types/formation.js";
 import { widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
 import { type Action } from "./operations.js";
@@ -39,7 +41,7 @@ export function updateOperator(kind: SyntaxForm): NumericOperator | null {
 
 function slotFamily(bindings: Bindings, types: Types, builder: BodyBuilder, node: NodeId, operator: SlotOperator): Family | null {
     const operand = builder.action(node);
-    if (operand === null || types.kind(operand.type) !== "Nominal") return null;
+    if (operand === null || !types.kind(operand.type).same(kindNominal)) return null;
     return bindings.operatorFamily(types.nominalOwner(operand.type), operator);
 }
 
@@ -72,10 +74,10 @@ function callSlot(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
     if (destination === null) throw new Error("Missing update destination");
     if (!builder.fit(syntax, headers, node, destination, result, valueMode, reports)) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY02", syntax.span(node), syntax.span(first),
-            headers.types().kind(destination), headers.types().kind(result)));
+            typeName(headers.types().kind(destination)), typeName(headers.types().kind(result))));
         return null;
     }
-    return builder.ops.addSlotCall(actOperatorUpdate, headers.editTypes().primitive("Void"), operator, declaration, signature, winner.actuals);
+    return builder.ops.addSlotCall(actOperatorUpdate, headers.editTypes().primitive(kindVoid), operator, declaration, signature, winner.actuals);
 }
 
 export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>,
@@ -109,31 +111,31 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: m
     const firstKind = headers.types().kind(left.type);
     const secondKind = right === null ? null : headers.types().kind(right.type);
     let domain = numeric(firstKind);
-    if (firstKind === "Never") {
+    if (firstKind.same(kindNever)) {
         if (secondKind !== null && !shift(operator)) domain = numeric(secondKind);
         if (domain === null && expected !== null && !comparison(operator)) domain = numeric(headers.types().kind(expected));
     }
     if (domain === null || (integerOnly(operator) && floating(domain))) {
-        reports.report(Finding.mismatch("BODY03", syntax.span(first), null, integerOnly(operator) ? "Integer" : "Numeric", firstKind));
+        reports.report(Finding.mismatch("BODY03", syntax.span(first), null, integerOnly(operator) ? "Integer" : "Numeric", typeName(firstKind)));
         return null;
     }
-    const required = shift(operator) ? "UInt32" : domain;
-    if (second !== null && secondKind !== null && secondKind !== "Never" && secondKind !== required) {
-        reports.report(Finding.mismatch("BODY03", syntax.span(second), syntax.span(first), required, secondKind));
+    const required = shift(operator) ? kindUInt32 : domain.kind;
+    if (second !== null && secondKind !== null && !secondKind.same(kindNever) && !secondKind.same(required)) {
+        reports.report(Finding.mismatch("BODY03", syntax.span(second), syntax.span(first), typeName(required), typeName(secondKind)));
         return null;
     }
-    const result = update ? "Void" : comparison(operator) ? "Boolean" : domain;
+    const result = update ? kindVoid : comparison(operator) ? kindBoolean : domain.kind;
     return builder.ops.addArithmetic(update ? actCompound : actArithmetic, operator, domain, headers.editTypes().primitive(result), checked);
 }
 
 export function checkCount(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, facts: mut<ScalarFacts>, site: NodeId,
-    domain: NumericKind, reports: mut<Reports>): boolean {
+    domain: NumericDomain, reports: mut<Reports>): boolean {
     const count = syntax.child(site, 1);
     const fact = facts.operand(syntax, builder, headers, count, reports);
     if (fact === null) return false;
     const value = fact.number();
     if (value === null) return true;
-    if (value.domain !== "UInt32") throw new Error("Expected a uint32 count");
+    if (!value.domain.same(domainUInt32)) throw new Error("Expected a uint32 count");
     const width = widthOf(domain);
     if (value.bits.low < width) return true;
     reports.report(Finding.bound("NUM04", syntax.span(count), syntax.span(syntax.child(site, 0)), width - 1, value.bits.low));

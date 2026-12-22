@@ -1,8 +1,9 @@
+import { kindBoolean, kindFin, numeric } from "../model/type-kinds.js";
 import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
-import { numeric, type Types } from "../types/formation.js";
+import { type Types } from "../types/formation.js";
 import { Aggregate, ConstantFin, DefaultValue, type FinResult } from "../types/value.js";
 
 const falseFill = new DefaultValue(null, true);
@@ -18,7 +19,7 @@ export function createArray(types: Types, type: TypeId, implicit: boolean, site:
         if (!reports.admitEvaluationBytes(site, 16)) return null;
         const kind = types.kind(types.argument(type, 0));
         const domain = numeric(kind);
-        fill = domain !== null ? new DefaultValue(domain, false) : kind === "Boolean" ? falseFill : absentFill;
+        fill = domain !== null ? new DefaultValue(domain, false) : kind.same(kindBoolean) ? falseFill : absentFill;
     }
     return new Aggregate(type, count, fill, null, null);
 }
@@ -26,7 +27,7 @@ export function createArray(types: Types, type: TypeId, implicit: boolean, site:
 export function fromIndex(types: Types, result: TypeId, index: uint32, site: EvaluationSite,
     reports: mut<Reports>): FinResult | null {
     const first = types.alternative(result, 0);
-    const bounded = types.kind(first) === "Fin" ? first : types.alternative(result, 1);
+    const bounded = types.kind(first).same(kindFin) ? first : types.alternative(result, 1);
     const count = types.size(types.extent(bounded));
     if (count === null) throw new Error("Open bound at execution");
     if (index >= count) return "Absence";

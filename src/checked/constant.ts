@@ -1,5 +1,5 @@
 import { issueCredential } from "../platform/identity.js";
-import type { NumericKind } from "../model/core.js";
+import { numericName, type NumericKind } from "../model/type-names.js";
 import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
 import type { Aggregate, ConstantValue } from "../types/value.js";
@@ -32,7 +32,7 @@ export class CheckedConstant {
         if (value === "Absence") return value;
         if (value === true || value === false) return "Boolean";
         if (value.kind === "Text") return "String";
-        return value.kind === "Number" ? value.domain : value.kind;
+        return value.kind === "Number" ? numericName(value.domain) : value.kind;
     }
 
     type(): TypeRef {

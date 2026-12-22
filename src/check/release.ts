@@ -1,3 +1,5 @@
+import { kindApplication, kindCallable, kindError, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNever,
+    kindNominal, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../model/type-kinds.js";
 import { actAwait, actBindLocal, actClosure, actConditionalFieldWrite, actConditionalLocalWrite,
     actConditionalParameterWrite, actConstruct, actDeclareLocal, actExplicitCopy, actExplicitMove, actExternalCall,
     actFieldPlace, actFixedArrayElements, actFixedArrayZero, actInitializeField, actInitializeLocal,
@@ -215,7 +217,7 @@ export class Releases {
             const type = detached ? work.persistent.pop() : work.inline.pop();
             if (seen.insert(type.index(), contingent ? 1 : 0, 0) !== null) continue;
             const kind = headers.types().kind(type);
-            if (kind === "FixedArray") {
+            if (kind.same(kindFixedArray)) {
                 const extent = headers.types().size(headers.types().extent(type));
                 if (extent === 0) continue;
                 const element = headers.types().argument(type, 0);
@@ -225,11 +227,11 @@ export class Releases {
                     if (conditional === null) conditional = new StorageWork();
                     conditional.append(element, detached);
                 } else work.append(element, detached);
-            } else if (kind === "Union") {
+            } else if (kind.same(kindUnion)) {
                 const width = headers.types().alternativeCount(type);
                 if (!reports.admitWork("storage", width, site)) return null;
                 for (let index: uint32 = 0; index < width; index += 1) work.append(headers.types().alternative(type, index), detached);
-            } else if (kind === "Nominal") {
+            } else if (kind.same(kindNominal)) {
                 const owner = headers.types().nominalOwner(type);
                 const hook = headers.dropHook(owner);
                 const reference = bindings.hasReferenceDecorator(owner);
@@ -260,24 +262,24 @@ export class Releases {
                     if (actual === null) return null;
                     work.append(actual, reference || detached);
                 }
-            } else if (kind === "Variable" || kind === "Application") {
+            } else if (kind.same(kindVariable) || kind.same(kindApplication)) {
                 if (!detached) {
                     duty = requiredCompletion;
                     possible = true;
                 }
-            } else if (kind === "Guard") {
+            } else if (kind.same(kindGuard)) {
                 if (!detached) {
                     if (contingent) possible = true;
                     else borrows = true;
                 }
-            } else if (kind === "Shared" || kind === "Weak" || kind === "Mutex" || kind === "Task"
-                || kind === "Sequence" || kind === "Interface" || kind === "Callable" || kind === "Error") {
-                if (!detached && (kind === "Callable" || kind === "Interface")) possible = true;
-                if (!detached && kind === "Interface") usesLoans = true;
+            } else if (kind.same(kindShared) || kind.same(kindWeak) || kind.same(kindMutex) || kind.same(kindTask)
+                || kind.same(kindSequence) || kind.same(kindInterface) || kind.same(kindCallable) || kind.same(kindError)) {
+                if (!detached && (kind.same(kindCallable) || kind.same(kindInterface))) possible = true;
+                if (!detached && kind.same(kindInterface)) usesLoans = true;
                 if (duty === null) duty = automaticRelease;
                 if (discover) {
-                    if (kind === "Interface" || kind === "Callable") this.hookTable().opaquePayload = true;
-                    if (kind === "Shared" || kind === "Mutex") work.persistent.append(headers.types().argument(type, 0));
+                    if (kind.same(kindInterface) || kind.same(kindCallable)) this.hookTable().opaquePayload = true;
+                    if (kind.same(kindShared) || kind.same(kindMutex)) work.persistent.append(headers.types().argument(type, 0));
                 }
             }
         }
@@ -322,9 +324,9 @@ export class Releases {
     profile(this: mut<Releases>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, substitutions: mut<Substitutions>,
         storage: TypeId, site: NodeId, reports: mut<Reports>): StorageProfile | null {
         const kind = headers.types().kind(storage);
-        if (kind !== "Nominal" && kind !== "Union" && kind !== "FixedArray" && kind !== "Variable"
-            && kind !== "Application" && kind !== "Interface" && kind !== "Callable" && kind !== "Shared" && kind !== "Weak"
-            && kind !== "Mutex" && kind !== "Task" && kind !== "Sequence" && kind !== "Error" && kind !== "Guard") return this.scalar;
+        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindFixedArray) && !kind.same(kindVariable)
+            && !kind.same(kindApplication) && !kind.same(kindInterface) && !kind.same(kindCallable) && !kind.same(kindShared) && !kind.same(kindWeak)
+            && !kind.same(kindMutex) && !kind.same(kindTask) && !kind.same(kindSequence) && !kind.same(kindError) && !kind.same(kindGuard)) return this.scalar;
         const prior = this.positions.lookup(storage.index(), 0);
         if (prior !== null) return rowAt(this.profiles, prior);
         const profile = this.classify(syntax, bindings, headers, substitutions, storage, site, false, reports);
@@ -391,13 +393,13 @@ export class PreparedInputs {
 export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     storage: TypeId, site: NodeId, reports: mut<Reports>): boolean {
     const kind = headers.types().kind(storage);
-    const retained = kind === "Shared" || kind === "Mutex";
+    const retained = kind.same(kindShared) || kind.same(kindMutex);
     const checked = retained ? headers.types().argument(storage, 0) : storage;
     const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, checked, site, reports);
     if (profile === null) return false;
     if (!profile.mandatory && (headers.types().open(checked) || !profile.needsFinish())) return true;
-    if (!retained && kind === "Nominal" && headers.requiresFinish(headers.types().nominalOwner(storage))) return true;
-    const origin = headers.types().kind(checked) === "Nominal" ? bindings.nameNode(headers.types().nominalOwner(checked)) : site;
+    if (!retained && kind.same(kindNominal) && headers.requiresFinish(headers.types().nominalOwner(storage))) return true;
+    const origin = headers.types().kind(checked).same(kindNominal) ? bindings.nameNode(headers.types().nominalOwner(checked)) : site;
     return abandon(syntax.span(site), syntax.span(origin), reports);
 }
 
@@ -437,7 +439,7 @@ export class Resources {
     private track(this: mut<Resources>, syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, writes: mut<Initialization>,
         place: Place, actual: TypeId, reports: mut<Reports>): boolean {
         const storage = place.storage;
-        if (headers.types().kind(storage) !== "Union") return true;
+        if (!headers.types().kind(storage).same(kindUnion)) return true;
         if (this.cases === null) this.cases = new PairIndex();
         if (this.cases.insert(storage.index(), 0, 0) === null) {
             const count = headers.types().alternativeCount(storage);
@@ -455,8 +457,8 @@ export class Resources {
 
     private owes(types: Types, storage: TypeId, actual: TypeId, site: Span, reports: mut<Reports>): boolean {
         if (storage.index() === actual.index() || this.cases === null) return true;
-        if (types.kind(actual) === "Never") return false;
-        if (types.kind(actual) !== "Union") return this.cases.lookup(actual.index(), 1) !== 0;
+        if (types.kind(actual).same(kindNever)) return false;
+        if (!types.kind(actual).same(kindUnion)) return this.cases.lookup(actual.index(), 1) !== 0;
         const count = types.alternativeCount(actual);
         if (!reports.admitWork("flow", count, site)) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
@@ -537,7 +539,7 @@ export class Resources {
             const storage = headers.types().parameterType(signature, slot);
             if (!bindInput(syntax, bindings, headers, builder, writes, source, storage, reports)
                 || !this.register(syntax, bindings, headers, builder, source, storage, bindingRelease, scope, reports)) return false;
-            if (headers.types().kind(storage) === "Union" && mustFinish(builder.activeScopes(), source)) {
+            if (headers.types().kind(storage).same(kindUnion) && mustFinish(builder.activeScopes(), source)) {
                 const place = writes.places().root(source, storage);
                 if (!this.track(syntax, headers, builder, writes, place, storage, reports)) return false;
             }
@@ -555,8 +557,8 @@ export class Resources {
             const storage = builder.ops.local.get(action).storage;
             const uninitialized = action.kind.same(actDeclareLocal);
             if (!this.register(syntax, bindings, headers, builder, node, storage, bindingRelease, region, reports)) return false;
-            if (headers.types().kind(storage) !== "Union" || !mustFinish(builder.activeScopes(), node)) return true;
-            const actual = uninitialized ? headers.editTypes().primitive("Never") : installedType(syntax, builder, node);
+            if (!headers.types().kind(storage).same(kindUnion) || !mustFinish(builder.activeScopes(), node)) return true;
+            const actual = uninitialized ? headers.editTypes().primitive(kindNever) : installedType(syntax, builder, node);
             const place = writes.places().root(node, storage);
             return this.track(syntax, headers, builder, writes, place, actual, reports);
         }
@@ -565,7 +567,7 @@ export class Resources {
             || action.kind.same(actInitializeParameter)) {
             const target = builder.action(syntax.ungroup(syntax.child(node, 0)));
             if (target === null) return false;
-            const place = this.cases === null || headers.types().kind(target.type) !== "Union"
+            const place = this.cases === null || !headers.types().kind(target.type).same(kindUnion)
                 ? null : writes.locate(builder.ops, syntax, definition, target);
             const previous = place === null ? target.type : writes.installedCases(place);
             if (!action.kind.same(actInitializeLocal) && !action.kind.same(actInitializeParameter)
@@ -587,7 +589,7 @@ export class Resources {
                 && location !== null && location.root.index() === this.root.index() && location.depth === 1 ? location : null;
             if (installation === null && action.kind.same(actInitializeField)) return true;
             const field = left.kind.same(actFieldPlace) && !action.kind.same(actOperatorUpdate)
-                && this.cases !== null && headers.types().kind(type) === "Union" ? location : null;
+                && this.cases !== null && headers.types().kind(type).same(kindUnion) ? location : null;
             const previous = field === null ? type : writes.installedCases(field);
             if (!this.register(syntax, bindings, headers, builder, node, installation === null ? previous : type,
                 installation === null ? overwriteRelease : installationRelease, region, reports)) return false;

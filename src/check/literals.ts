@@ -1,8 +1,10 @@
+import { domainFloat64, domainInt32, kindFloat64, kindInt32, kindUInt32, kindUnion, numeric, type NumericDomain } from "../model/type-kinds.js";
+import { typeName } from "../model/type-names.js";
 import { actCoalesce, actConditional, actGroup, actLiteralSign } from "./action-kinds.js";
 import { formAssign, formCoalesce, formConditional, formConst, formGroupedExpression, formIndex, formLet,
     formReturn, formStrictEqual, formStrictNotEqual, formUnaryMinus, formUnaryPlus } from "../syntax/forms.js";
 import type { Headers } from "../signatures/headers.js";
-import { floating, type DefaultNumericKind, type NumericKind } from "../model/core.js";
+import { floating } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { comparison, type NumericOperator, shift } from "../model/operators.js";
@@ -11,7 +13,7 @@ import type { Span } from "../model/span.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
-import { numeric, type Types } from "../types/formation.js";
+import { type Types } from "../types/formation.js";
 import { Literal, readLiteral } from "../types/literals.js";
 import type { NumericBits } from "../platform/bits.js";
 import { encodeLiteral } from "../types/numbers.js";
@@ -20,10 +22,10 @@ import type { BodyBuilder } from "./contexts.js";
 import { evaluation } from "./operations.js";
 
 class Fit implements ImplicitlyCopyable {
-    readonly domain: NumericKind;
+    readonly domain: NumericDomain;
     readonly bits: NumericBits;
 
-    constructor(domain: NumericKind, bits: NumericBits) {
+    constructor(domain: NumericDomain, bits: NumericBits) {
         this.domain = domain;
         this.bits = bits;
     }
@@ -45,20 +47,21 @@ export class PendingLiteral {
         return false;
     }
 
-    defaultDomain(): DefaultNumericKind { return this.value.floating ? "Float64" : "Int32"; }
-    form(): NumericToken { return this.value.floating ? "Float" : "Integer"; }
+    defaultDomain(): NumericDomain { return this.value.floating ? domainFloat64 : domainInt32; }
+    floating(): boolean { return this.value.floating; }
+    private form(): NumericToken { return this.value.floating ? "Float" : "Integer"; }
 
-    private fit(domain: NumericKind): Fit | null {
+    private fit(domain: NumericDomain): Fit | null {
         const bits = encodeLiteral(this.value, this.negative, domain);
         return bits === null ? null : new Fit(domain, bits);
     }
 
     private choose(types: Types, destination: TypeId | null, reports: mut<Reports>, site: Span, diagnose: boolean): Fit | null {
         const preferred = this.defaultDomain();
-        const kind = destination === null ? preferred : types.kind(destination);
+        const kind = destination === null ? preferred.kind : types.kind(destination);
         let selected: Fit | null = null;
         let ambiguous = false;
-        if (destination !== null && kind === "Union") {
+        if (destination !== null && kind.same(kindUnion)) {
             const count = types.alternativeCount(destination);
             if (!reports.admitWork("alternatives", count, site)) return null;
             for (let index: uint32 = 0; index < count; index += 1) {
@@ -66,7 +69,7 @@ export class PendingLiteral {
                 if (domain === null) continue;
                 const result = this.fit(domain);
                 if (result === null) continue;
-                if (domain === preferred) return result;
+                if (domain.same(preferred)) return result;
                 if (selected === null) selected = result;
                 else ambiguous = true;
             }
@@ -76,7 +79,7 @@ export class PendingLiteral {
         }
         if (!ambiguous && selected !== null) return selected;
         if (diagnose && !reports.stopped()) {
-            reports.report(Finding.mismatch(ambiguous ? "NUM02" : "NUM01", site, null, kind, this.form()));
+            reports.report(Finding.mismatch(ambiguous ? "NUM02" : "NUM01", site, null, typeName(kind), this.form()));
         }
         return null;
     }
@@ -84,12 +87,12 @@ export class PendingLiteral {
     rank(types: Types, destination: TypeId, reports: mut<Reports>, site: Span): uint32 | null {
         const selected = this.choose(types, destination, reports, site, false);
         if (selected === null) return null;
-        const inclusion = types.kind(destination) === "Union" ? 1 : 0;
-        return selected.domain === this.defaultDomain() ? inclusion : 2 + inclusion;
+        const inclusion = types.kind(destination).same(kindUnion) ? 1 : 0;
+        return selected.domain.same(this.defaultDomain()) ? inclusion : 2 + inclusion;
     }
 
-    conversionInput(domain: NumericKind): NumericKind {
-        return this.value.floating && !floating(domain) ? "Float64" : domain;
+    conversionInput(domain: NumericDomain): NumericDomain {
+        return this.value.floating && !floating(domain) ? domainFloat64 : domain;
     }
 
     commit(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, node: NodeId, expected: TypeId | null,
@@ -97,7 +100,7 @@ export class PendingLiteral {
         const site = syntax.span(node);
         const selected = this.choose(types, expected, reports, site, true);
         if (selected === null || reports.stopped()) return false;
-        const type = types.primitive(selected.domain);
+        const type = types.primitive(selected.domain.kind);
         let cursor = node;
         while (syntax.kind(cursor).same(formGroupedExpression) || syntax.kind(cursor).same(formUnaryMinus)
             || syntax.kind(cursor).same(formUnaryPlus)) {
@@ -167,7 +170,7 @@ export class ChoiceArms implements ImplicitlyCopyable {
 
     static joined(syntax: Syntax, builder: BodyBuilder, types: Types, site: NodeId, actual: TypeId,
         formal: TypeId): ChoiceArms | null {
-        if (!builder.preparation.inspectingArguments() || types.kind(actual) !== "Union" || types.kind(formal) !== "Union") return null;
+        if (!builder.preparation.inspectingArguments() || !types.kind(actual).same(kindUnion) || !types.kind(formal).same(kindUnion)) return null;
         const node = syntax.ungroup(site);
         const action = builder.action(node);
         if ((action === null || (!action.kind.same(actConditional) && !action.kind.same(actCoalesce))) || action.type.index() !== actual.index()) return null;
@@ -321,22 +324,22 @@ export function resolveOperands(syntax: Syntax, builder: mut<BodyBuilder>, types
     const equality = kind.same(formStrictEqual) || kind.same(formStrictNotEqual);
     let context = kind.same(formLet) || kind.same(formConst) || kind.same(formAssign) || kind.same(formReturn)
         || kind.same(formConditional) || kind.same(formCoalesce) || operator !== null ? expected : null;
-    if (context !== null && types.kind(context) !== "Union" && numeric(types.kind(context)) === null) context = null;
+    if (context !== null && !types.kind(context).same(kindUnion) && !types.kind(context).numeric()) context = null;
     const shifted = operator !== null && shift(operator);
-    if (operator !== null && context !== null && (comparison(operator) || numeric(types.kind(context)) === null)) context = null;
+    if (operator !== null && context !== null && (comparison(operator) || !types.kind(context).numeric())) context = null;
     if (equality || (kind.same(formCoalesce) && context === null) || (operator !== null && !shifted && count === 2)) {
         const left = pending.hasLiteral(0);
         if (left && pending.hasLiteral(1)) {
-            if (context === null) context = types.primitive(pending.literal(0).form() === "Float" || pending.literal(1).form() === "Float" ? "Float64" : "Int32");
+            if (context === null) context = types.primitive(pending.literal(0).floating() || pending.literal(1).floating() ? kindFloat64 : kindInt32);
         } else {
             const other = builder.action(syntax.child(site, left ? 1 : 0));
-            context = other !== null && numeric(types.kind(other.type)) !== null ? other.type : null;
+            context = other !== null && types.kind(other.type).numeric() ? other.type : null;
         }
     }
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         if (!pending.hasLiteral(slot)) continue;
         const value = pending.literal(slot);
-        const target = (shifted || kind.same(formIndex)) && slot === 1 ? types.primitive("UInt32")
+        const target = (shifted || kind.same(formIndex)) && slot === 1 ? types.primitive(kindUInt32)
             : kind.same(formConditional) && slot === 0 ? null : context;
         value.commit(syntax, builder, types, syntax.child(site, slot), target, reports);
         if (reports.stopped()) return;

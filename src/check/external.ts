@@ -1,3 +1,4 @@
+import { numeric } from "../model/type-kinds.js";
 import { formArrow, formCall } from "../syntax/forms.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import type { NodeId } from "../model/ids.js";
@@ -6,7 +7,6 @@ import { Error, type mut, type uint32 } from "../platform/core.js";
 import { compareWide, negateWide, shiftLeftWide, signedWide, wideInteger, wideWord } from "../platform/wide.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Headers } from "../signatures/headers.js";
-import { numeric } from "../types/formation.js";
 import { widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { NamedFunction } from "./operations.js";

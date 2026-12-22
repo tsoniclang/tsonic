@@ -1,3 +1,4 @@
+import { kindBoolean, kindNever, kindUnion } from "../model/type-kinds.js";
 import { actAbsence, actEqual, actFalse, actFieldPlace, actNotEqual, actPayloadPlace, actTrue, actTypeTest } from "./action-kinds.js";
 import { type BranchOutcome, thenOnly, elseOnly, eitherArm, branchOutcome } from "./control.js";
 import { type SyntaxForm, formCoalesce, formConditional, formLogicalAnd, formLogicalNot, formLogicalOr } from "../syntax/forms.js";
@@ -27,10 +28,10 @@ export function installedType(syntax: Syntax, builder: BodyBuilder, assignment: 
 export function assignedCase(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types, assignment: NodeId,
     writes: mut<Initialization>, reports: mut<Reports>): boolean {
     const target = builder.decision(syntax.ungroup(syntax.child(assignment, 0)));
-    if (types.kind(target.type) !== "Union") return true;
+    if (!types.kind(target.type).same(kindUnion)) return true;
     if (target.kind.same(actPayloadPlace) || (target.kind.same(actFieldPlace) && !builder.ops.field.get(target).installation.value())) return true;
     const actual = installedType(syntax, builder, assignment);
-    if (actual.index() === target.type.index() || types.kind(actual) === "Never") return true;
+    if (actual.index() === target.type.index() || types.kind(actual).same(kindNever)) return true;
     const place = writes.locate(builder.ops, syntax, owner, target);
     if (place === null || place.uncertain !== null || place.storage.index() !== target.type.index()) return true;
     const site = syntax.span(assignment);
@@ -53,7 +54,7 @@ function edges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types
     subject: NodeId, partition: Partition, positive: boolean, writes: mut<Initialization>): Edges {
     const whenTrue = positive ? partition.matched : partition.remaining;
     const whenFalse = positive ? partition.remaining : partition.matched;
-    const outcome = types.kind(whenTrue) === "Never" ? elseOnly : types.kind(whenFalse) === "Never" ? thenOnly : eitherArm;
+    const outcome = types.kind(whenTrue).same(kindNever) ? elseOnly : types.kind(whenFalse).same(kindNever) ? thenOnly : eitherArm;
     const place = writes.locate(builder.ops, syntax, owner, builder.action(syntax.ungroup(subject)));
     if (place === null || place.uncertain !== null) return new Edges(outcome, null);
     const proof = syntax.span(subject);
@@ -106,7 +107,7 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
 export function testEdges(syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>, test: NodeId,
     composed: owned<Edges | null>, locals: mut<LocalFlow>, reports: mut<Reports>): Edges | null {
     const action = builder.action(test);
-    if (action === null || headers.types().kind(action.type) !== "Boolean") return null;
+    if (action === null || !headers.types().kind(action.type).same(kindBoolean)) return null;
     const result = partitionEdges(syntax, builder, owner, headers.editTypes(), test, composed, locals.writes, reports);
     if (result !== null || reports.stopped() || !locals.writes.live()) return result;
     const truth = locals.constants().truth(syntax, builder, headers, test, reports);
@@ -120,7 +121,7 @@ export function applyEdge(writes: mut<Initialization>, types: Types, refinement:
         const fact = refinement.at(i);
         if (!reports.admitWork("flow", 1, site)) return false;
         const type = first ? fact.whenTrue : fact.whenFalse;
-        if (types.kind(type) !== "Never") writes.refine(fact.place, type, first ? fact.trueProof : fact.falseProof, site);
+        if (!types.kind(type).same(kindNever)) writes.refine(fact.place, type, first ? fact.trueProof : fact.falseProof, site);
     }
     return true;
 }
@@ -193,8 +194,8 @@ function logicalResult(types: mut<Types>, writes: Initialization, and: boolean, 
             const other = skips && indirect ? types.joinCases(fact.place.storage, negative, skipped, reports, site)
                 : indirect ? negative : skipped;
             if (other === null) return null;
-            const yes = direct ? conditional : types.primitive("Never");
-            const no = skips || indirect ? other : types.primitive("Never");
+            const yes = direct ? conditional : types.primitive(kindNever);
+            const no = skips || indirect ? other : types.primitive(kindNever);
             const joined = new Refinement(fact.place, and ? yes : no, and ? no : yes,
                 and ? fact.trueProof : null, and ? null : fact.falseProof);
             if (combined === null) combined = new Refinements(joined);

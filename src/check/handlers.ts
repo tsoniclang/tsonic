@@ -1,3 +1,4 @@
+import { kindVoid } from "../model/type-kinds.js";
 import { actCatch, actCatchParameter, actFinally, actLocalName } from "./action-kinds.js";
 import { valueMode } from "../types/origins.js";
 import type { NodeId } from "../model/ids.js";
@@ -135,7 +136,7 @@ class Handler {
             this.rewind(kept);
             this.catches = failures.paths !== 0;
             if (!writes.resume(failures, headers.editTypes(), span, reports)) return null;
-            builder.decide(clause, evaluation(actCatch, headers.editTypes().primitive("Void")));
+            builder.decide(clause, evaluation(actCatch, headers.editTypes().primitive(kindVoid)));
             const parameter = syntax.catchParameter(this.site);
             if (parameter !== null) {
                 const error = headers.editTypes().errorType();
@@ -159,7 +160,7 @@ class Handler {
         this.finalizes = this.combined.paths !== 0;
         if (!writes.resume(this.combined, headers.editTypes(), span, reports)) return null;
         this.finalMark = writes.mark();
-        builder.decide(syntax.child(this.site, syntax.childCount(this.site) - 1), evaluation(actFinally, headers.editTypes().primitive("Void")));
+        builder.decide(syntax.child(this.site, syntax.childCount(this.site) - 1), evaluation(actFinally, headers.editTypes().primitive(kindVoid)));
         control.section(syntax, finalizer, this.finalizes);
         return true;
     }
@@ -178,7 +179,7 @@ class Handler {
         if (!writes.rewind(this.split.mark, syntax.span(this.site), reports)) return false;
         writes.restoreBoundary(this.split);
         if (live && !this.resume(syntax, headers, writes, this.normal, reports)) return false;
-        builder.decide(this.site, builder.ops.addProtection(headers.editTypes().primitive("Void"), this.catches, this.finalizes, this.resumes(), live));
+        builder.decide(this.site, builder.ops.addProtection(headers.editTypes().primitive(kindVoid), this.catches, this.finalizes, this.resumes(), live));
         control.section(syntax, null, live);
         return true;
     }

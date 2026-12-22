@@ -1,3 +1,4 @@
+import { kindInterface, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { actArrowParameter, actArrowParameterName, actAwait, actClosure, actCoalesce, actComptime, actConditional,
     actConditionalParameterWrite, actConstantRead, actExternalCall, actFieldCopy, actFieldRead, actGroup,
     actIndexCopy, actIndexRead, actInitializeParameter, actLocalCopy, actLocalRead, actMethodCall, actParameterCopy,
@@ -892,7 +893,7 @@ export class BodyBuilder {
         if (!this.fitSource(syntax, headers, node, destination, source, access, reports)) return false;
         if (access === null || this.preparation.trial()) return true;
         const kind = headers.types().kind(source);
-        if (kind !== "Interface" && kind !== "Union") return true;
+        if (!kind.same(kindInterface) && !kind.same(kindUnion)) return true;
         const root = this.delivered(syntax, node);
         const form = syntax.kind(root);
         if (!form.same(formConditional) && !form.same(formCoalesce)) return true;
@@ -925,10 +926,10 @@ export class BodyBuilder {
         const site = syntax.span(node);
         if (accepts(headers.types(), destination, source, reports, site)) return true;
         const kind = headers.types().kind(source);
-        if (reports.stopped() || (access !== null && access.mutable()) || (kind !== "Nominal" && kind !== "Variable")) return false;
-        const union = headers.types().kind(destination) === "Union";
-        if (!union && headers.types().kind(destination) !== "Interface") return false;
-        const owner = kind === "Nominal" ? headers.types().nominalOwner(source) : null;
+        if (reports.stopped() || (access !== null && access.mutable()) || (!kind.same(kindNominal) && !kind.same(kindVariable))) return false;
+        const union = headers.types().kind(destination).same(kindUnion);
+        if (!union && !headers.types().kind(destination).same(kindInterface)) return false;
+        const owner = kind.same(kindNominal) ? headers.types().nominalOwner(source) : null;
         if (owner !== null && !this.preparation.requireHeader(syntax, headers.inputs, owner, node, reports)) return false;
         const receiver = owner === null ? source : headers.declaredType(syntax, owner);
         const count = union ? headers.types().alternativeCount(destination) : 1;
@@ -937,7 +938,7 @@ export class BodyBuilder {
         let selected: TypeId | null = null;
         for (let index: uint32 = 0; index < count; index += 1) {
             const arm = union ? headers.types().alternative(destination, index) : destination;
-            if (headers.types().kind(arm) !== "Interface") continue;
+            if (!headers.types().kind(arm).same(kindInterface)) continue;
             const width = headers.types().argumentCount(arm);
             if (!reports.admitWork("conformance", width, site)) return false;
             let argumentsList = new TypeList();

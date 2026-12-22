@@ -1,3 +1,4 @@
+import { kindNominal } from "../model/type-kinds.js";
 import { actArithmetic, actCompound, actExternalCall } from "./action-kinds.js";
 import { formClass, formConstructor, formConstructorName, formExternalFunction, formField, formInterface,
     formMember, formModuleConstant, formRequirement, formSelfType, formThis, formTypeAlias, formTypeArguments,
@@ -195,7 +196,7 @@ function prepareWitness(syntax: Syntax, bindings: Bindings, headers: mut<Headers
     const claim = headers.contracts.atHead(request.head);
     const member = request.required;
     const types = headers.types();
-    const nominal = types.kind(claim.receiver) === "Nominal";
+    const nominal = types.kind(claim.receiver).same(kindNominal);
     if (!builder.preparation.requireHeader(syntax, headers.inputs, member, source, reports)) return false;
     if (nominal) {
         const owner = types.nominalOwner(claim.receiver);

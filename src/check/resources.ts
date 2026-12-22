@@ -1,3 +1,5 @@
+import { kindAbsence, kindAtomic, kindGuard, kindMutex, kindShared, kindString, kindVoid, kindWeak } from "../model/type-kinds.js";
+import { typeName } from "../model/type-names.js";
 import { actLocalRead, actPayloadCopy, actPayloadPlace, actPayloadRead, actResourceConstructor, actResourceName } from "./action-kinds.js";
 import type { ExpressionPosition } from "./position.js";
 import { implicitCopy, type CoreDeclaration } from "../model/core.js";
@@ -28,7 +30,7 @@ export function constructResource(syntax: Syntax, headers: mut<Headers>, builder
     let inputs = new TypeList();
     let parameters = new ParameterList();
     if (resource.name === "Error") {
-        parameters.append(headers.editTypes().primitive("String"), ownedPassing);
+        parameters.append(headers.editTypes().primitive(kindString), ownedPassing);
     } else {
         const argument = syntax.child(target, 1);
         const payload = headers.typeAt(argument);
@@ -49,7 +51,7 @@ export function constructResource(syntax: Syntax, headers: mut<Headers>, builder
 
 function payloadValue(builder: mut<BodyBuilder>, syntax: Syntax, types: Types, owner: NodeId, node: NodeId, base: Action, subject: NodeId, trial: boolean,
     writes: mut<Initialization>, position: ExpressionPosition, owned: boolean, reports: mut<Reports>): Action | null {
-    const guarded = types.kind(base.type) === "Guard";
+    const guarded = types.kind(base.type).same(kindGuard);
     const name = syntax.child(node, 1);
     const guard = guarded && base.kind.same(actLocalRead) ? builder.ops.local.get(base).local : null;
     const root = writes.projectionBase(builder.ops, syntax, owner, types, subject, base);
@@ -66,7 +68,7 @@ function payloadValue(builder: mut<BodyBuilder>, syntax: Syntax, types: Types, o
     const type = place === null || position.write() ? storage : writes.view(place);
     if (!trial && owned && !supportsCopy(types, type, implicitCopy, reports, syntax.span(node))) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node), syntax.span(name),
-            "ImplicitlyCopyable", types.kind(type)));
+            "ImplicitlyCopyable", typeName(types.kind(type))));
         return null;
     }
     return builder.ops.addPayloadSelection(position.destination() ? actPayloadPlace : owned ? actPayloadCopy : actPayloadRead, type, storage, place, guard);
@@ -78,15 +80,15 @@ export function resourceMember(builder: mut<BodyBuilder>, syntax: Syntax, types:
     const name = syntax.child(node, 1);
     const key = syntax.spelling(name);
     const family = types.kind(base.type);
-    if (key === "value" && (family === "Guard" || family === "Shared")) {
+    if (key === "value" && (family.same(kindGuard) || family.same(kindShared))) {
         return payloadValue(builder, syntax, types, owner, node, base, subject, trial, writes, position, owned, reports);
     }
     const receiver = syntax.child(node, 0);
-    const operation: ResourceOperation | null = family === "Shared" && key === "weak" ? resourceWeaken
-        : family === "Weak" && key === "upgrade" ? resourceUpgrade
-        : family === "Mutex" && key === "lock" ? resourceLock
-        : family === "Atomic" && key === "load" ? resourceLoad
-        : family === "Atomic" && key === "store" ? resourceStore : null;
+    const operation: ResourceOperation | null = family.same(kindShared) && key === "weak" ? resourceWeaken
+        : family.same(kindWeak) && key === "upgrade" ? resourceUpgrade
+        : family.same(kindMutex) && key === "lock" ? resourceLock
+        : family.same(kindAtomic) && key === "load" ? resourceLoad
+        : family.same(kindAtomic) && key === "store" ? resourceStore : null;
     if (operation === null || !position.callee()) {
         reports.report(operation === null ? Finding.member("FIELD04", syntax.span(name), null) : Finding.unselected(syntax.span(name), null));
         return null;
@@ -97,15 +99,15 @@ export function resourceMember(builder: mut<BodyBuilder>, syntax: Syntax, types:
     if (operation.same(resourceLoad)) result = input;
     else if (operation.same(resourceStore)) {
         parameters.append(input, readPassing);
-        result = types.primitive("Void");
+        result = types.primitive(kindVoid);
     } else {
         let inputs = new TypeList();
         inputs.append(input);
-        result = types.library(operation.same(resourceWeaken) ? "Weak" : operation.same(resourceLock) ? "Guard" : "Shared", inputs);
+        result = types.library(operation.same(resourceWeaken) ? kindWeak : operation.same(resourceLock) ? kindGuard : kindShared, inputs);
         if (operation.same(resourceUpgrade)) {
             inputs.clear();
             inputs.append(result);
-            inputs.append(types.primitive("Absence"));
+            inputs.append(types.primitive(kindAbsence));
             const optional = types.union(inputs, reports, syntax.span(node));
             if (optional === null) return null;
             result = optional;

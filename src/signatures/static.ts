@@ -1,9 +1,10 @@
+import { domainFloat32, domainFloat64, kindBoolean, numeric } from "../model/type-kinds.js";
 import { formFalseArgument, formNegativeArgument, formTrueArgument } from "../syntax/forms.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { mut } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
-import { numeric, type Types } from "../types/formation.js";
+import { type Types } from "../types/formation.js";
 import { Literal, readLiteral } from "../types/literals.js";
 import { encodeLiteral } from "../types/numbers.js";
 import { ConstantNumber } from "../types/value.js";
@@ -12,10 +13,10 @@ export function staticLiteral(syntax: Syntax, types: mut<Types>, node: NodeId, d
     reports: mut<Reports>): TypeId | null {
     const form = syntax.kind(node);
     if (form.same(formTrueArgument) || form.same(formFalseArgument)) {
-        return types.kind(domain) === "Boolean" ? types.constant(form.same(formTrueArgument)) : null;
+        return types.kind(domain).same(kindBoolean) ? types.constant(form.same(formTrueArgument)) : null;
     }
     const kind = numeric(types.kind(domain));
-    if (kind === null || kind === "Float32" || kind === "Float64") return null;
+    if (kind === null || kind.same(domainFloat32) || kind.same(domainFloat64)) return null;
     const negative = form.same(formNegativeArgument);
     const text = negative ? syntax.child(node, 0) : node;
     const span = syntax.span(text);

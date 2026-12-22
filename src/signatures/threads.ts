@@ -1,3 +1,6 @@
+import { kindApplication, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf,
+    kindSequence, kindShared, kindStaticValue, kindTask, kindTypeConstructor, kindUnion, kindVariable, kindVoid,
+    kindWeak, kindWildcard } from "../model/type-kinds.js";
 import { formField, formMethod } from "../syntax/forms.js";
 import { sendable, shareable, type ThreadCapability } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
@@ -153,28 +156,28 @@ class Derivation {
             const receiver = demand.receiver;
             const capability = demand.capability;
             const kind = types.kind(type);
-            if (kind === "Nominal") {
+            if (kind.same(kindNominal)) {
                 if (!this.project(syntax, types, annotations, demand, uses, reports, site)) return false;
-            } else if (kind === "Variable") {
+            } else if (kind.same(kindVariable)) {
                 if (!this.need(types, demand, reports, site)) return false;
-            } else if (kind === "Union") {
+            } else if (kind.same(kindUnion)) {
                 const count = types.alternativeCount(type);
                 if (!reports.admitWork("relation", count, site)) return false;
                 for (let index: uint32 = 0; index < count; index += 1) {
                     this.demand(receiver, types.alternative(type, index), capability);
                 }
-            } else if (kind === "FixedArray") {
+            } else if (kind.same(kindFixedArray)) {
                 if (types.size(types.extent(type)) !== 0) this.demand(receiver, types.argument(type, 0), capability);
-            } else if (kind === "Shared" || kind === "Weak") {
+            } else if (kind.same(kindShared) || kind.same(kindWeak)) {
                 this.demand(receiver, types.argument(type, 0), sendable);
                 this.demand(receiver, types.argument(type, 0), shareable);
-            } else if (kind === "Mutex") {
+            } else if (kind.same(kindMutex)) {
                 this.demand(receiver, types.argument(type, 0), sendable);
-            } else if (kind === "Sequence" || kind === "Task") {
+            } else if (kind.same(kindSequence) || kind.same(kindTask)) {
                 if (!capability.send) return false;
-                if (types.kind(types.argument(type, 0)) !== "Void") this.demand(receiver, types.argument(type, 0), capability);
-            } else if (kind === "Guard" || kind === "Callable" || kind === "Interface" || kind === "Self" || kind === "Wildcard"
-                || kind === "StaticValue" || kind === "TypeConstructor" || kind === "Application" || kind === "Void") {
+                if (!types.kind(types.argument(type, 0)).same(kindVoid)) this.demand(receiver, types.argument(type, 0), capability);
+            } else if (kind.same(kindGuard) || kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindSelf) || kind.same(kindWildcard)
+                || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)) {
                 return false;
             }
         }

@@ -1,3 +1,4 @@
+import { kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
 import { formInterface, formStaticMethod, formTypeApplication } from "../syntax/forms.js";
 import { explicitCopy, implicitCopy, sendable, shareable, type TransferCapability } from "../model/core.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
@@ -95,7 +96,7 @@ export class Contracts {
         const count = syntax.kind(claim).same(formTypeApplication) ? syntax.childCount(claim) - 1 : 0;
         if (count !== 0 && arity === 0) return reports.report(Finding.notConstructor(syntax.span(head), declared));
         if (count !== arity) return reports.report(Finding.arity(site, declared, arity, count));
-        const variable = types.kind(receiver) === "Variable" ? types.variable(receiver) : null;
+        const variable = types.kind(receiver).same(kindVariable) ? types.variable(receiver) : null;
         const parent = variable === null ? null : bindings.parent(variable.declaration);
         const self = parent !== null && variable !== null && !syntax.kind(bindings.definition(variable.declaration)).same(formStaticMethod)
             ? formation.annotations.get(bindings.definition(parent)) : null;
@@ -156,7 +157,7 @@ export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, 
         if (argument === null) return null;
         wanted.append(argument);
     }
-    if (types.kind(actual) === "Interface") {
+    if (types.kind(actual).same(kindInterface)) {
         if (types.nominalOwner(actual).index() !== expected.owner.index()) return null;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             if (types.argument(actual, slot).index() !== wanted.at(slot).index()) return null;
@@ -168,7 +169,7 @@ export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, 
 
 export function matchingClaim(types: mut<Types>, substitutions: mut<Substitutions>, claims: Contracts, receiver: TypeId,
     actual: TypeId, owner: DeclarationId, argumentsList: TypeList, patterns: boolean, reports: mut<Reports>, site: Span): NodeId | null {
-    const nominal = types.kind(actual) === "Nominal";
+    const nominal = types.kind(actual).same(kindNominal);
     const group = claims.groupIndex(receiver);
     if (group === null) return null;
     const offered = claims.group(group);
@@ -209,7 +210,7 @@ export function permitsThread(syntax: Syntax, types: Types, annotations: Annotat
 export function permitsTransfer(types: Types, transfer: TransferCapability | null, actual: TypeId,
     reports: mut<Reports>, site: Span): boolean {
     if (transfer === null) return true;
-    if (types.kind(actual) === "Void") return false;
+    if (types.kind(actual).same(kindVoid)) return false;
     return transfer.moveOnly() || supportsCopy(types, actual, transfer.implicit() ? implicitCopy : explicitCopy, reports, site);
 }
 
@@ -239,9 +240,9 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
             const binder = syntax.child(parameters, slot);
             const site = syntax.span(syntax.child(target, slot + 1));
             const actual = actuals.at(slot);
-            if (types.kind(actual) === "Wildcard") continue;
-            if (types.kind(actual) === "Variable") formation.editWork().substitutions.requirements().value(types, actual, inputPosition, reports, site);
-            if (types.kind(actual) === "Void"
+            if (types.kind(actual).same(kindWildcard)) continue;
+            if (types.kind(actual).same(kindVariable)) formation.editWork().substitutions.requirements().value(types, actual, inputPosition, reports, site);
+            if (types.kind(actual).same(kindVoid)
                 || !permitsThread(syntax, types, formation.annotations, owner, slot, actual, uses, reports, site)
                 || !permitsTransfer(types, transfer, actual, reports, site)) {
                 if (reports.stopped() || !reports.report(Finding.member("BOUND01", site, syntax.span(binder)))) return false;
@@ -254,7 +255,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
                 if (reports.stopped()) return false;
                 if (context === null) break;
             }
-            const receiver = types.kind(actual) === "Nominal"
+            const receiver = types.kind(actual).same(kindNominal)
                 ? formation.annotations.get(syntax.definition(types.nominalOwner(actual).index())) : actual;
             if (receiver === null) throw new Error("Missing receiver declaration");
             for (let position: uint32 = 0; position < required.count(); position += 1) {
