@@ -9,6 +9,7 @@ export function digit(scalar: uint32 | null): uint32 | null {
 }
 
 export function base(prefix: uint32 | null): uint32 {
+    if (prefix === null) return 10;
     if (prefix === 0x78 || prefix === 0x58) return 16;
     if (prefix === 0x6f || prefix === 0x4f) return 8;
     if (prefix === 0x62 || prefix === 0x42) return 2;

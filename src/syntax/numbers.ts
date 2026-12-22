@@ -11,7 +11,7 @@ function digits(source: SourceText, cursor: mut<SourceCursor>, radix: uint32, in
         const scalar = source.scalarAt(cursor.position());
         const value = digit(scalar);
         if (value !== null && value < radix) previous = true;
-        else if (scalar === 0x5f) {
+        else if (scalar !== null && scalar === 0x5f) {
             if (!previous) valid = false;
             previous = false;
         } else return previous && valid;
@@ -28,21 +28,21 @@ export function floatingToken(source: SourceText, cursor: mut<SourceCursor>, fir
         cursor.read();
         valid = digits(source, cursor, radix, false);
     } else {
-        if (first === 0x30 && (decimal(next) || next === 0x5f)) valid = false;
+        if (first === 0x30 && next !== null && (decimal(next) || next === 0x5f)) valid = false;
         if (!digits(source, cursor, 10, !floating)) valid = false;
         next = source.scalarAt(cursor.position());
-        if (!floating && next === 0x2e) {
+        if (!floating && next !== null && next === 0x2e) {
             floating = true;
             cursor.read();
             next = source.scalarAt(cursor.position());
-            if ((decimal(next) || next === 0x5f) && !digits(source, cursor, 10, false)) valid = false;
+            if (next !== null && (decimal(next) || next === 0x5f) && !digits(source, cursor, 10, false)) valid = false;
             next = source.scalarAt(cursor.position());
         }
-        if (next === 0x65 || next === 0x45) {
+        if (next !== null && (next === 0x65 || next === 0x45)) {
             floating = true;
             cursor.read();
             next = source.scalarAt(cursor.position());
-            if (next === 0x2b || next === 0x2d) cursor.read();
+            if (next !== null && (next === 0x2b || next === 0x2d)) cursor.read();
             if (!digits(source, cursor, 10, false)) valid = false;
         }
     }
@@ -52,6 +52,6 @@ export function floatingToken(source: SourceText, cursor: mut<SourceCursor>, fir
         cursor.read();
         next = source.scalarAt(cursor.position());
     }
-    if (!valid || next === 0x5c) return null;
+    if (!valid || (next !== null && next === 0x5c)) return null;
     return floating;
 }

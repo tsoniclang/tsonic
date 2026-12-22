@@ -87,7 +87,7 @@ export class SourceCursor {
         this.offset += units;
         this.bytes += byteWidth(scalar);
         if (scalar === 10 || scalar === 0x2028 || scalar === 0x2029
-            || (scalar === 13 && this.source.scalarAt(this.offset) !== 10)) {
+            || (scalar === 13 && !this.source.hasScalar(this.offset, 10))) {
             this.starts.append(this.offset);
         }
         return scalar;

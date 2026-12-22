@@ -290,7 +290,7 @@ export class Scanner {
                 continue;
             } else if (scalar === 0x2f) {
                 const next = this.peek();
-                if (next === 0x2f) {
+                if (next !== null && next === 0x2f) {
                     this.cursor.read();
                     let following = this.peek();
                     while (following !== null && !this.isLineBreak(following)) {
@@ -299,7 +299,7 @@ export class Scanner {
                     }
                     continue;
                 }
-                if (next === 0x2a) {
+                if (next !== null && next === 0x2a) {
                     this.cursor.read();
                     if (this.blockComment()) continue;
                     return "SYN01";
@@ -324,7 +324,7 @@ export class Scanner {
                         this.cursor.read();
                         following = this.peek();
                     }
-                    if (following !== 0x5c) {
+                    if (following === null || following !== 0x5c) {
                         this.current = this.word();
                         return null;
                     }
@@ -348,7 +348,7 @@ export class Scanner {
         while (true) {
             const scalar = this.cursor.read();
             if (scalar === null) return false;
-            if (scalar === 0x2a && this.peek() === 0x2f) {
+            if (scalar === 0x2a && this.source.hasScalar(this.cursor.position(), 0x2f)) {
                 this.cursor.read();
                 return true;
             }

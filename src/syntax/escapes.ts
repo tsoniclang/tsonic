@@ -17,12 +17,13 @@ function fixedHex(source: SourceText, cursor: mut<SourceCursor>, count: uint32):
 }
 
 function unicode(source: SourceText, cursor: mut<SourceCursor>): uint32 | null {
-    if (source.scalarAt(cursor.position()) !== 0x7b) return fixedHex(source, cursor, 4);
+    if (!source.hasScalar(cursor.position(), 0x7b)) return fixedHex(source, cursor, 4);
     cursor.read();
     const start = cursor.position();
     let value: uint32 = 0;
     while (true) {
         const scalar = source.scalarAt(cursor.position());
+        if (scalar === null) return null;
         if (scalar === 0x7d) {
             if (cursor.position() === start) return null;
             cursor.read();
@@ -47,7 +48,7 @@ export function escapedName(source: SourceText, cursor: mut<SourceCursor>, start
     appendText(output, range(source, start, slash));
     let initial = start === slash;
     while (true) {
-        if (source.scalarAt(cursor.position()) !== 0x75) return null;
+        if (!source.hasScalar(cursor.position(), 0x75)) return null;
         cursor.read();
         const scalar = unicode(source, cursor);
         if (scalar === null || !(initial ? identifierStart(scalar) : identifierPart(scalar))) return null;
@@ -60,7 +61,7 @@ export function escapedName(source: SourceText, cursor: mut<SourceCursor>, start
             next = source.scalarAt(cursor.position());
         }
         appendText(output, range(source, begin, cursor.position()));
-        if (next !== 0x5c) return finishText(output);
+        if (next === null || next !== 0x5c) return finishText(output);
         cursor.read();
     }
 }
@@ -109,7 +110,7 @@ export function quotedText(source: SourceText, cursor: mut<SourceCursor>, quote:
         const escape = cursor.read();
         if (escape === null) return null;
         if (escape === 10 || escape === 13 || escape === 0x2028 || escape === 0x2029) {
-            if (escape === 13 && source.scalarAt(cursor.position()) === 10) cursor.read();
+            if (escape === 13 && source.hasScalar(cursor.position(), 10)) cursor.read();
         } else if (!malformed) {
             const scalar = stringEscape(source, cursor, escape);
             if (scalar === null) malformed = true;

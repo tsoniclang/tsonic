@@ -4,7 +4,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 
 function take(source: SourceText, cursor: mut<SourceCursor>, scalar: uint32): boolean {
-    if (source.scalarAt(cursor.position()) !== scalar) return false;
+    if (!source.hasScalar(cursor.position(), scalar)) return false;
     cursor.read();
     return true;
 }

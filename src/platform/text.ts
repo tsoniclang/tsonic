@@ -18,6 +18,11 @@ export class SourceText implements ImplicitlyCopyable {
         return scalarAt(this.text, offset);
     }
 
+    hasScalar(offset: uint32, expected: uint32): boolean {
+        const value = scalarAt(this.text, offset);
+        return value !== null && value === expected;
+    }
+
     slice(start: uint32, end: uint32): string | null {
         return sliceUnits(this.text, start, end);
     }
