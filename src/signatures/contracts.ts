@@ -1,8 +1,11 @@
+import { is, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { TypeApplication } from "../syntax/type-syntax.js";
+import { routineStaticMethod, contractInterface } from "../syntax/declaration-roles.js";
+import { Contract as Aggregate, Routine } from "../syntax/declaration.js";
+import { typeParameters, typeParameterCount, headOf } from "../names/inputs.js";
 import { type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
 import { typeSource } from "../names/symbol.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
-import { legacyConstraintHead, legacyImplementations, legacyKind, legacyTypeParameterCount,
-    legacyTypeParameters, formInterface, formStaticMethod, formTypeApplication } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeConformance } from "../diagnostics/dimensions.js";
@@ -17,7 +20,6 @@ import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
-import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -25,7 +27,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { type Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import { inputPosition } from "../types/requirements.js";
-import { type Substitutions } from "../types/substitution.js";
+import { Implementation, type Substitutions } from "../types/substitution.js";
 import type { Annotations } from "./type-syntax.js";
 import type { SignatureFormation } from "./annotations.js";
 
@@ -99,25 +101,29 @@ export class Contracts {
 
     private record(this: mut<Contracts>, syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
         receiver: TypeId, claim: NodeId, reports: mut<Reports>): boolean {
-        const head = legacyConstraintHead(syntax, claim);
+        const head = headOf(syntax, claim);
         const role = bindings.sourceType(head);
-        if (role === null || !legacyKind(syntax, typeSource(role).site).same(formInterface)) return true;
+        if (role === null) return true;
+        const declaration = syntax.production(typeSource(role).site);
+        if (!is<Aggregate>(declaration) || !declaration.role.same(contractInterface)) return true;
         const declared = syntax.span(bindings.nameNode(typeSource(role).owner));
         const site = syntax.span(claim);
-        const arity = legacyTypeParameterCount(syntax, typeSource(role).site);
-        const count: uint32 = legacyKind(syntax, claim).same(formTypeApplication) ? syntax.childCount(claim) - 1 : 0;
+        const arity = typeParameterCount(syntax, typeSource(role).site);
+        const count: uint32 = is<TypeApplication>(syntax.production(claim)) ? syntax.childCount(claim) - 1 : 0;
         if (count !== 0 && arity === 0) return reports.report(Finding.difference(issueSIG04, syntax.span(head),
             declared, "TypeConstructor", "Type"));
         if (count !== arity) return reports.report(Finding.difference(issueSIG03, site, declared, arity, count));
         const variable = types.kind(receiver).same(kindVariable) ? types.variable(receiver) : null;
         const parent = variable === null ? null : bindings.parent(variable.declaration);
-        const self = parent !== null && variable !== null && !legacyKind(syntax, bindings.definition(variable.declaration)).same(formStaticMethod)
+        const declaring = variable === null ? null : syntax.production(bindings.definition(variable.declaration));
+        const self = parent !== null && !(is<Routine>(declaring) && declaring.modifiers.role.same(routineStaticMethod))
             ? formation.annotations.get(bindings.definition(parent)) : null;
         const argumentsList = formation.constraintArguments(syntax, bindings, types, claim, self, reports);
         if (argumentsList === null) return !reports.stopped();
         const contract = formation.annotations.get(typeSource(role).site);
         if (contract === null) throw new Error("Missing interface header");
-        const environment = formation.editWork().substitutions.implementation(types, contract, receiver, argumentsList, reports, site);
+        const match = new Implementation(contract, receiver);
+        const environment = formation.editWork().substitutions.implementation(types, match, argumentsList, reports, site);
         if (environment === null) return !reports.stopped();
         const duplicate = this.instances.insert(receiver.position, environment.scope, claim.position);
         if (duplicate !== null) return reports.report(Finding.plain(issueBIND01,
@@ -135,7 +141,7 @@ export class Contracts {
     collect(this: mut<Contracts>, syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
         index: uint32, reports: mut<Reports>): boolean {
         const definition = syntax.definition(index);
-        const parameters = legacyTypeParameters(syntax, definition);
+        const parameters = typeParameters(syntax, definition);
         if (parameters !== null) {
             for (let position: uint32 = 0; position < syntax.childCount(parameters); position += 1) {
                 const binder = syntax.child(parameters, position);
@@ -146,8 +152,9 @@ export class Contracts {
                 }
             }
         }
-        const list = legacyImplementations(syntax, definition);
-        if (list === null) return true;
+        const declaration = syntax.production(definition);
+        if (!is<Aggregate>(declaration) || declaration.header.implementations === null) return true;
+        const list = declaration.header.implementations.of(definition);
         const receiver = formation.annotations.get(definition);
         if (receiver === null) throw new Error("Missing class header");
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
@@ -235,7 +242,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
         const application = rowAt(formation.work().kinds.applications, index);
         const target = application.target;
         const owner = application.owner;
-        const parameters = legacyTypeParameters(syntax, syntax.definition(owner.position));
+        const parameters = typeParameters(syntax, syntax.definition(owner.position));
         if (parameters === null) throw new Error("Missing constrained binder");
         const count = syntax.childCount(parameters);
         if (!reports.admitWork(chargeConformance, count, syntax.span(target))) return false;

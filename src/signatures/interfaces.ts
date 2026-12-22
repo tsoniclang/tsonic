@@ -1,4 +1,8 @@
-import { legacyDefinitionName, legacyKind, legacyRestricted, legacyTypeParameterCount, formMethod } from "../syntax/legacy.js";
+import { definitionName, type DeclarationId, type Declaration } from "../names/declaration.js";
+import { is, type mut, type uint32 } from "../platform/core.js";
+import { routineMethod } from "../syntax/declaration-roles.js";
+import { Routine } from "../syntax/declaration.js";
+import { typeParameterCount } from "../names/inputs.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeConformance } from "../diagnostics/dimensions.js";
@@ -7,12 +11,10 @@ import { kindNominal } from "../types/domains.js";
 import { grantsTransfer } from "../types/relations.js";
 import { sendable, shareable } from "../names/standard.js";
 import type { Bindings } from "../names/scopes.js";
-import { type DeclarationId, type Declaration } from "../names/declaration.js";
 import { type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import type { mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { ValueRequirements } from "../types/requirements.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -72,14 +74,14 @@ export class Conformance {
         for (let index: uint32 = 0; index < rowCount(this.pending); index += 1) {
             const pair = rowAt(this.pending, index);
             const definition = syntax.definition(pair.required.position);
-            const count = legacyTypeParameterCount(syntax, definition);
-            const site = syntax.span(legacyDefinitionName(syntax, syntax.definition(pair.candidate.position)));
+            const count = typeParameterCount(syntax, definition);
+            const site = syntax.span(definitionName(syntax, syntax.definition(pair.candidate.position)));
             if (!reports.admitWork(chargeConformance, count, site)) return false;
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 if (values.get(pair.candidate, slot) === null || values.get(pair.required, slot) !== null
                     || types.bounds.transferBound(pair.required, slot) !== null || types.bounds.threadConstrained(pair.required, slot)
                     || contracts.groupIndex(types.parameter(pair.required, slot)) !== null) continue;
-                if (!reports.report(Finding.plain(issueIMPL02, site, syntax.span(legacyDefinitionName(syntax, definition))))) return false;
+                if (!reports.report(Finding.plain(issueIMPL02, site, syntax.span(definitionName(syntax, definition))))) return false;
                 break;
             }
         }
@@ -91,15 +93,16 @@ export class Conformance {
 function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureFormation>, required: DeclarationId,
     signature: TypeId, candidate: DeclarationId, claims: Contracts, parent: Contract, reports: mut<Reports>): boolean {
     const method = syntax.definition(candidate.position);
-    if (!legacyKind(syntax, method).same(formMethod) || legacyRestricted(syntax, method)) return false;
+    const routine = syntax.production(method);
+    if (!is<Routine>(routine) || !routine.modifiers.role.same(routineMethod) || routine.modifiers.restricted) return false;
     const requirement = syntax.definition(required.position);
-    const arity = legacyTypeParameterCount(syntax, requirement);
+    const arity = typeParameterCount(syntax, requirement);
     if (formation.work().kinds.shape(required) !== formation.work().kinds.shape(candidate)) return false;
     if (!formation.annotations.receiverAccess(syntax, method).same(formation.annotations.receiverAccess(syntax, requirement))) return false;
     const actual = formation.annotations.get(method);
     if (actual === null) return false;
     if (arity === 0) return signature.position === actual.position;
-    const site = syntax.span(legacyDefinitionName(syntax, method));
+    const site = syntax.span(definitionName(syntax, method));
     if (!reports.admitWork(chargeConformance, arity, site)) return false;
     let argumentsList = new IdList<TypeRow>();
     for (let slot: uint32 = 0; slot < arity; slot += 1) {
@@ -140,13 +143,14 @@ export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types
     const candidate = bindings.instanceMember(owner, name);
     if (candidate === null) return reports.report(Finding.plain(issueIMPL01, site, syntax.span(name)));
     const member = bindings.definition(candidate);
-    if (legacyKind(syntax, member).same(formMethod) && formation.annotations.get(member) === null) return true;
+    const data = syntax.production(member);
+    if (is<Routine>(data) && data.modifiers.role.same(routineMethod) && formation.annotations.get(member) === null) return true;
     if (bindings.hasDropDecorator(candidate)
         || !matches(syntax, types, formation, required, signature, candidate, contracts, contract, reports)) {
         return !reports.stopped() && reports.report(Finding.plain(issueIMPL02,
             syntax.span(bindings.nameNode(candidate)), syntax.span(name)));
     }
-    results.implement(head, required, candidate, legacyTypeParameterCount(syntax, member) !== 0);
+    results.implement(head, required, candidate, typeParameterCount(syntax, member) !== 0);
     return true;
 }
 

@@ -75,6 +75,7 @@ const choices = new Map([
     ["ConversionRule", "types/domains.ts"],
     ["ArithmeticPolicy", "types/operators.ts"],
     ["Fault", "types/operators.ts"],
+    ["AnnotationRole", "signatures/annotations.ts"],
     ["OriginExtent", "types/origins.ts"],
     ["ResultMode", "types/origins.ts"],
     ["BuiltIn", "core/call.ts"],

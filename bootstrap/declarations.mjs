@@ -93,6 +93,7 @@ function vocabularyBinding() {
         + 'export type HandlerClause = string; export type IndexMode = string;\n'
         + 'export type InputCode = string; export type InvalidField = string;\n'
         + 'export type InvocationEndpoint = string; export type LiveRole = string;\n'
+        + 'export type AnnotationUse = string;\n'
         + 'export type NodeKind = string; export type NumericKind = string;\n'
         + 'export type NumericOperator = string; export type NumericToken = string;\n'
         + 'export type Operation = string; export type OriginShape = string;\n'
