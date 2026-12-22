@@ -29,12 +29,22 @@ export class Locals {
     private declarations: PairIndex;
     private rows: Arena<Local>;
     private inputs: uint32;
+    private receivers: uint32;
 
     constructor() {
         this.declarations = new PairIndex();
         this.rows = new Arena<Local>();
         this.inputs = 0;
+        this.receivers = 0;
     }
+
+    receiver(this: mut<Locals>, local: Local): void {
+        if (this.inputs !== 0) throw new Error("Receiver must precede written parameters");
+        this.input(local);
+        this.receivers = 1;
+    }
+
+    self(): LocalId | null { return this.receivers === 0 ? null : new Id<Local>(0); }
 
     input(this: mut<Locals>, local: Local): LocalId {
         if (this.rows.count() !== this.inputs) throw new Error("Parameter after a local");
@@ -55,7 +65,8 @@ export class Locals {
             const position = this.declarations.lookup(value.site.position, 0);
             return position === null ? null : new Id<Local>(position);
         }
-        return value.slot < this.inputs ? new Id<Local>(value.slot) : null;
+        const index = value.slot + this.receivers;
+        return index < this.inputs ? new Id<Local>(index) : null;
     }
 
     parameterCount(): uint32 { return this.inputs; }

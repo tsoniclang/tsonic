@@ -1,0 +1,41 @@
+import { Id } from "../base/id.js";
+import { Origin, roleArgument, roleImplicitCopy, roleWritten } from "../core/origin.js";
+import type { PlaceId, Taken } from "../core/place.js";
+import { Slot, type SlotId } from "../core/slot.js";
+import { Borrow, Copy, Move } from "../core/transfer.js";
+import { is, type mut } from "../platform/core.js";
+import type { NodeId } from "../syntax/node.js";
+import type { PassingMode, TypeId } from "../types/type-rows.js";
+import type { Frame } from "./frame.js";
+import { through } from "./places.js";
+
+export function read(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: PassingMode): SlotId {
+    const type: TypeId = frame.builder.rows.places.at(place).type;
+    if (!mode.owned()) {
+        const scope = frame.scope();
+        const result = frame.builder.loan(type, mode, scope);
+        frame.emit(new Origin(node, roleArgument), new Borrow(result, place, mode));
+        return result;
+    }
+    const result = frame.temporary(type);
+    frame.emit(new Origin(node, roleImplicitCopy), new Copy(result, place, false));
+    return result;
+}
+
+export function explicit(frame: mut<Frame>, node: NodeId, place: PlaceId, moving: boolean): SlotId {
+    const type: TypeId = frame.builder.rows.places.at(place).type;
+    const result = frame.temporary(type);
+    const origin = new Origin(node, roleWritten);
+    if (moving) frame.emit(origin, new Move(result, place));
+    else frame.emit(origin, new Copy(result, place, true));
+    return result;
+}
+
+// A null mode requests the original temporary, for a later place projection.
+export function deliver(frame: mut<Frame>, node: NodeId, value: Taken | null, mode: PassingMode | null): Taken | null {
+    if (mode === null || !is<Id<Slot>>(value)) return value;
+    const content: PassingMode = frame.builder.rows.slots.at(value).content;
+    if (content.same(mode)) return value;
+    const place = through(frame, value);
+    return read(frame, node, place, mode);
+}

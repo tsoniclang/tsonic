@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { compileClient } from "./build.mjs";
 
-let check, routine;
+let check, routine, constructorBody;
 before(async () => {
     const client = await compileClient("test/program/expressions.tsonic.ts");
+    constructorBody = (field, body) => client.expression(Buffer.from(
+        "class Box { " + field + " constructor(i: mut<int32>, flag:boolean) { " + body + " } }"));
     routine = (body, result = "int32", parameters = "") => client.expression(Buffer.from(
         "export function run(" + parameters + "): " + result + " {" + body + "}"));
     check = (result, value, declarations = "") => client.expression(Buffer.from(
@@ -79,4 +81,62 @@ test("only a reachable break of this loop can end an unconditional loop", () => 
     assert.equal(routine("for (;;) { if (true) break; }"), "BODY01");
     assert.equal(routine("for (let i = 0; i < 3; i += 1) { continue; } return 1;"), "Int32");
     assert.equal(routine("let i = 0; for (i = 1; true; i += 1) { continue; }"), "ok");
+});
+
+test("verification sees exact reads and the continuing edges of lowered source", () => {
+    assert.equal(routine("let y: int32; return y;"), "LOCAL01");
+    assert.equal(routine("let y: int32; return y + y;"), "two findings");
+    assert.equal(routine("let y: int32; y += 1; return 0;"), "LOCAL01");
+    assert.equal(routine("let y: int32; if (flag) y = 1; return y;", "int32", "flag:boolean"), "LOCAL01");
+    assert.equal(routine("let y: int32; if (flag) y = 1; else return 2; return y;", "int32", "flag:boolean"), "Int32");
+    assert.equal(routine("let y: int32; for (;;) { y = 1; break; } return y;"), "Int32");
+    assert.equal(routine("let y: int32; for (;; y += 1) { break; } return 0;"), "Int32");
+    assert.equal(routine("let y: int32; for (;; y += 1) { continue; }"), "LOCAL01");
+    assert.equal(routine("let y: boolean; return false && y;", "boolean"), "false");
+    assert.equal(routine("let y: int32; return true ? 1 : y;"), "Int32");
+});
+
+test("direct calls accept a literal, a named place or a computed input", () => {
+    const widen = "function widen(x: int8): int16 { return int16(x); }\n";
+    assert.equal(check("int16", "widen(1)", widen), "Int16");
+    assert.equal(check("int16", "widen(int8(1) + 2)", widen), "Int16");
+    assert.equal(routine("if (flag) return x + y; return y + x;", "int32", "x:int32, y:int32, flag:boolean"), "Int32");
+    assert.equal(routine("return run(x);", "int32", "x: int32"), "Int32");
+    assert.equal(routine("let y: int32; return run(y);", "int32", "x: int32"), "LOCAL01");
+});
+
+test("method receivers and constructor parameters have distinct input positions", () => {
+    const box = "class Box { n:int32; constructor(i:int32){this.n=i;} " +
+        "get():int32{return this.n;} add(this:mut<Box>, x:int32):void{this.n+=x;} " +
+        "static zero():int32{return 0;} } ";
+    assert.equal(check("int32", "new Box(3).n", box), "Int32");
+    assert.equal(check("int32", "new Box(3).get()", box), "Int32");
+    assert.equal(check("int32", "Box.zero()", box), "Int32");
+    assert.equal(check("int32", "new Box().get()", box), "CALL02");
+    assert.equal(check("int32", "new Box(true).n", box), "CALL03");
+    assert.equal(check("int32", "new Box(1).missing", box), "FIELD04");
+    assert.equal(check("int32", "new Box(1).get", box), "BODY05");
+    assert.equal(check("void", "new Box(1).add(3)", box), "ACCESS01");
+});
+
+test("moving a whole const, a field, and a loan require different grants", () => {
+    const box = "class Box { n:int32; constructor(){this.n=1;} } ";
+    const run = (body, type) => check(type, body, box);
+    assert.equal(run("move(new Box())", "Box"), "MOVE01");
+    assert.equal(run("copy(new Box())", "Box"), "CAP04");
+    assert.equal(routine("const x=1; return move(x);"), "Int32");
+    assert.equal(routine("return move(x);", "int32", "x:int32"), "MOVE01");
+    assert.equal(routine("return copy(x);", "int32", "x:int32"), "Int32");
+    assert.equal(routine("return move(x);", "int32", "x:owned<int32>"), "Int32");
+});
+
+test("a direct field installation follows only paths that reach the store", () => {
+    for (const [field, code] of [["readonly a:int32;", "FIELD06"], ["a:mut<int32>;", "LOAN01"]]) {
+        assert.equal(constructorBody(field, "if(flag) this.a=i; this.a=i;"), code);
+        assert.equal(constructorBody(field, "while(flag) { this.a=i; continue; } this.a=i;"), code);
+        assert.equal(constructorBody(field, "while(flag) { this.a=i; } this.a=i;"), code);
+        assert.equal(constructorBody(field, "if(flag) this.a=i; else this.a=i;"), "ok");
+        assert.equal(constructorBody(field, "if(flag) { this.a=i; return; } this.a=i;"), "ok");
+        assert.equal(constructorBody(field, "while(true) { this.a=i; break; }"), "ok");
+    }
 });

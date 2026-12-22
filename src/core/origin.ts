@@ -1,4 +1,4 @@
-import type { ImplicitlyCopyable } from "../platform/core.js";
+import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 
 // What the operation does for the syntax it comes from.
@@ -17,6 +17,7 @@ export const roleTemporary = new OriginRole("temporary");
 export const roleArgument = new OriginRole("argument");
 export const roleReceiver = new OriginRole("receiver");
 export const roleResult = new OriginRole("result");
+export const roleClosing = new OriginRole("closing brace");
 export const roleCondition = new OriginRole("condition");
 export const roleCleanup = new OriginRole("cleanup");
 
@@ -27,5 +28,9 @@ export class Origin implements ImplicitlyCopyable {
     constructor(node: NodeId, role: OriginRole) {
         this.node = node;
         this.role = role;
+    }
+
+    start(first: uint32, end: uint32): uint32 {
+        return this.role.same(roleClosing) ? end - 1 : first;
     }
 }

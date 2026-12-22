@@ -16,7 +16,7 @@ import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from
 import type { ModuleKey } from "../source/project.js";
 import type { Node } from "../syntax/node.js";
 import type { Types } from "../types/formation.js";
-import type { Entry, External, Module, ModuleConstant, Site } from "./boundary.js";
+import { type Entry, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 class MethodEffects implements ImplicitlyCopyable {
     readonly type: TypeId;
@@ -130,5 +130,8 @@ export class Program {
         this.main = main;
     }
 
-    site(origin: Origin): Site { return this.sites.at(origin.node); }
+    site(origin: Origin): Site {
+        const site = this.sites.at(origin.node);
+        return new Site(site.module, origin.start(site.start, site.end), site.end);
+    }
 }

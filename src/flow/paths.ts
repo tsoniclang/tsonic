@@ -25,6 +25,14 @@ export class Paths<K, V> {
 
     reachable(): boolean { return this.reached; }
 
+    // The keys that some path has changed, and their joined values.
+    count(): uint32 { return this.keys.count(); }
+    key(position: uint32): Id<K> { return new Id<K>(this.keys.leftAt(position)); }
+    value(position: uint32): Id<V> | null { return rowAt(this.values, position); }
+
+    // The work of one more path.
+    cost(facts: Facts<K, V>): uint32 { return this.keys.count() + (facts.mark() - this.mark); }
+
     // Collect only continuing predecessors. For a loop header, a changed answer requests another round.
     collect<R extends Merge<K, V>>(this: mut<Paths<K, V>>, facts: Facts<K, V>, rule: mut<R>): boolean {
         const end = facts.mark();

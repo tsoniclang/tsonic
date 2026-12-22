@@ -91,7 +91,7 @@ A temporary is written once on every path and taken once at most.
 | `Bound` | index, length | continues only if the index is below the length | yes |
 | `Test` | result, place, arms | is one of the arms active | |
 | `Begin` | result: Slot, type | an object under construction. The first write of a field is a place with the result as root and one field step. A longer place is part of an object that is already complete. | |
-| `Complete` | slot | all fields are written: from here it is one object | |
+| `Complete` | slot | all fields must be written before the whole object can be used | |
 | `ArrayBuild` | result, type, elements | | |
 | `ArrayFill` | result, type | every element has the zero value of its type | |
 | `ClosureBuild` | result, body, captures | `Capture { value: Taken, source: Place }`: the value came from the source by `Move`, `Copy` or `Borrow` | |
@@ -106,6 +106,10 @@ A temporary is written once on every path and taken once at most.
 | `Loop` | body, step | repeats until a `Leave` | |
 | `Protect` | body, handler or null, finalizer or null, pending | the handler has an `ErrorSlot`. With a finalizer, `pending` is a slot of the scope outside: it owns an error while the finalizer runs. A pending return value is in the result slot, which is outside as well. | |
 | `Leave` | exit | `ReturnExit`, `BreakExit(loop)`, `ContinueExit(loop)`, `ThrowExit(value)`. A return value was written to the result slot before. | throw |
+
+A compound assignment uses a `Borrow` for change. Evaluate each index into a slot once before borrowing. Only places with a `TargetStep` name this loan temporary. No operation takes it. While the loan lives, no other access can change the place or the path to it. A target needs no storage for this loan. It reads and writes the original place directly.
+
+`Complete` permits use of the whole object. Release of the whole object, including its hook, is already due on failure after the last field was installed.
 
 Not in core: a load of a constant, because a constant is an operand; `while`, `for`, `??`, `&&`, `||`, compound assignment, `using`, field initialization and default constructors, because lowering finishes them.
 
@@ -156,7 +160,7 @@ A full expression that owns temporaries has a `Scope` of its own.
 
 `plain` is true if the release does nothing except to give the storage back. A target with a garbage collector skips it. A value of an implicitly copyable type has no release at all: it owns nothing, and its storage is that of the slot.
 
-`Flag { scope, set, clear }` remembers how control got here. It is clear when control enters the scope, also in a later round of a loop. `set` and `clear` are lists of `FlagChange { edge, unless }`. If `unless` names another flag, the change happens only if that flag was not set before the operation of the edge.
+`Flag { scope, start, set, clear }` remembers how control got here. It has the value `start` when control enters the scope, also in a later round of a loop. `start` is true only for an owner that is there from the beginning: an owned input. `set` and `clear` are lists of `FlagChange { edge, unless }`. If `unless` names another flag, the change happens only if that flag was not set before the operation of the edge.
 
 `ReleaseStep` is a `Release`, or `Either(flag, first, second)` if two paths acquired owners in a different order. The edges of the flag tell the two apart.
 

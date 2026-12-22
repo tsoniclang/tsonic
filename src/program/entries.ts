@@ -1,0 +1,111 @@
+import { Id } from "../base/id.js";
+import type { Uint32Vector } from "../base/uint32-vector.js";
+import { issueENTRY01, issueENTRY02, issueENTRY03, issueENTRY04, issueENTRY05 } from "../diagnostics/codes.js";
+import { chargeSelection } from "../diagnostics/dimensions.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { DeclarationId } from "../names/declaration.js";
+import type { Bindings } from "../names/scopes.js";
+import { Family } from "../names/symbol.js";
+import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { CallableHeader, type Headers } from "../signatures/publication.js";
+import type { ModuleKey } from "../source/project.js";
+import { Span } from "../source/span.js";
+import { Routine } from "../syntax/declaration.js";
+import { routineExternalFunction } from "../syntax/declaration-roles.js";
+import type { SyntaxFile } from "../syntax/file.js";
+import { kindVoid } from "../types/domains.js";
+import { typeName } from "../types/type-names.js";
+import { Entry } from "./boundary.js";
+import type { Demand } from "./demand.js";
+import type { ProgramRows } from "./program.js";
+
+export class Roots {
+    readonly application: boolean;
+    readonly positions: borrow<Uint32Vector, positions>;
+
+    constructor(application: boolean, positions: Uint32Vector) {
+        this.application = application;
+        this.positions = positions;
+    }
+}
+
+function signature(bindings: Bindings, headers: Headers, id: DeclarationId, reports: mut<Reports>): DeclarationId | null {
+    const syntax = bindings.syntax();
+    const node = bindings.definition(id);
+    const data = syntax.production(node);
+    const header = headers.at(id);
+    if (!is<Routine>(data) || !is<CallableHeader>(header)) throw new Error("Missing main signature");
+    if (data.modifiers.role.same(routineExternalFunction)) {
+        reports.report(Finding.plain(issueENTRY01, syntax.span(bindings.nameNode(id)), null));
+        return null;
+    }
+    const list = data.parameters.typeParameters;
+    if (list !== null) {
+        reports.report(Finding.plain(issueENTRY05, syntax.span(list.of(node)), null));
+        return null;
+    }
+    const inputs = data.parameters.inputs;
+    if (inputs.count !== 0) {
+        reports.report(Finding.plain(issueENTRY03, syntax.span(syntax.child(node, inputs.first)), null));
+        return null;
+    }
+    const kind = headers.types().kind(headers.types().resultType(header.signature));
+    if (!kind.same(kindVoid)) {
+        const span = syntax.span(data.result.of(node));
+        reports.report(Finding.difference(issueENTRY02, span, null, "Void", typeName(kind)));
+        return null;
+    }
+    return id;
+}
+
+export function application(bindings: Bindings, headers: Headers, file: SyntaxFile, reports: mut<Reports>): DeclarationId | null {
+    const syntax = bindings.syntax();
+    if (!reports.admitWork(chargeSelection, 1, syntax.span(file.root()))) return null;
+    const name = file.findName("main");
+    const visible = name === null ? null : bindings.exportedValue(name);
+    const local = name === null ? null : bindings.family(name);
+    const exported = is<Family>(visible) ? visible : null;
+    const group = local ?? exported;
+    if (group !== null) {
+        const first = group.first;
+        const other = group.count() > 1 ? bindings.overload(group, 1)
+            : exported !== null && !first.same(exported.first) ? exported.first : null;
+        if (other !== null) {
+            reports.report(Finding.plain(issueENTRY04, syntax.span(bindings.nameNode(other)),
+                syntax.span(bindings.nameNode(first))));
+            return null;
+        }
+    }
+    if (exported === null) {
+        const unit = file.parsed.unit();
+        const end = unit.text().length;
+        const site = local === null ? new Span(unit.key(), end, end) : syntax.span(bindings.nameNode(local.first));
+        reports.report(Finding.plain(issueENTRY01, site, null));
+        return null;
+    }
+    return signature(bindings, headers, exported.first, reports);
+}
+
+// The symbol table already accounts for re-exports and aliases. Consider each spelling once per root.
+export function library(bindings: Bindings, roots: Roots, demand: mut<Demand>, rows: mut<ProgramRows>,
+    reports: mut<Reports>): boolean {
+    const syntax = bindings.syntax();
+    for (let i: uint32 = 0; i < roots.positions.count(); i += 1) {
+        const file = syntax.file(roots.positions.at(i));
+        const root = new Id<ModuleKey>(file.position);
+        const count = file.parsed.rows.words.count();
+        if (!reports.admitWork(chargeSelection, count, syntax.span(file.root()))) return false;
+        for (let j: uint32 = 0; j < count; j += 1) {
+            const value = bindings.exportedValue(new Id<string>(file.nameBase + j));
+            if (!is<Family>(value)) continue;
+            for (let k: uint32 = 0; k < value.count(); k += 1) {
+                const declaration = bindings.overload(value, k);
+                const instance = demand.reserve(declaration, reports);
+                if (instance === null) return false;
+                rows.entries.add(new Entry(root, file.parsed.rows.words.key(j), instance));
+            }
+        }
+    }
+    return true;
+}

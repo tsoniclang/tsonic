@@ -1,0 +1,147 @@
+import { Arena } from "../base/arena.js";
+import { Id } from "../base/id.js";
+import type { Body } from "../core/body.js";
+import type { Constant } from "../core/constant.js";
+import type { InstanceId, InstanceKey } from "../core/key.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { lower } from "../lowering/lower.js";
+import type { Bindings } from "../names/scopes.js";
+import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
+import { resolveHeaders } from "../signatures/headers.js";
+import type { Headers } from "../signatures/publication.js";
+import { Routine } from "../syntax/declaration.js";
+import { routineFunction } from "../syntax/declaration-roles.js";
+import { kindNever } from "../types/domains.js";
+import { checkConstructors } from "../typing/construction.js";
+import { checkBody } from "../typing/check.js";
+import { Context, preparePrimitives, unwritten } from "../typing/context.js";
+import { type Effects, solve, Summaries } from "../verify/effects.js";
+import { scan } from "../verify/scan.js";
+import { verify } from "../verify/verify.js";
+import { publish } from "./declarations.js";
+import { Demand } from "./demand.js";
+import { application, library, type Roots } from "./entries.js";
+import { Program, ProgramRows } from "./program.js";
+import { BodyEvidence, sites } from "./sites.js";
+
+function translate(context: Context, demand: mut<Demand>, constants: mut<Arena<Constant>>, reports: mut<Reports>): Body | null {
+    const node = context.bindings.definition(context.declaration);
+    const data = context.bindings.syntax().production(node);
+    if (!is<Routine>(data) || !data.modifiers.role.same(routineFunction) || data.modifiers.suspension !== null
+        || data.parameters.typeParameters !== null) return unwritten(node);
+    const typed = checkBody(context, reports);
+    if (typed === null || !demand.calls(typed.rows, reports)) return null;
+    return lower(typed, demand, constants, reports);
+}
+
+class Bodies {
+    private pending: List<Body | null>;
+    private privateConstants: Arena<Constant>;
+    private published: uint32;
+
+    constructor() {
+        this.pending = createList<Body | null>();
+        this.privateConstants = new Arena<Constant>();
+        this.published = 0;
+    }
+
+    private drain(this: mut<Bodies>, bindings: Bindings, headers: Headers, demand: mut<Demand>,
+        constants: mut<Arena<Constant>>, reports: mut<Reports>): boolean {
+        while (rowCount(this.pending) < demand.count()) {
+            const id = demand.at(rowCount(this.pending));
+            const result = headers.bodyResult(id);
+            if (result === null) return unwritten(bindings.definition(id));
+            const context = new Context(bindings, headers, id, result);
+            const body = translate(context, demand, constants, reports);
+            if (reports.stopped()) return false;
+            appendRow(this.pending, move(body));
+        }
+        return true;
+    }
+
+    collect(this: mut<Bodies>, bindings: Bindings, headers: Headers, demand: mut<Demand>,
+        rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
+        if (!this.drain(bindings, headers, demand, rows.constants, reports)) return false;
+        this.published = demand.close();
+        for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+            const id = bindings.declarationAt(i);
+            if (headers.bodyResult(id) !== null && demand.reserve(id, reports) === null) return false;
+        }
+        let constants = new Arena<Constant>();
+        if (!this.drain(bindings, headers, demand, constants, reports)) return false;
+        this.privateConstants = move(constants);
+        return true;
+    }
+
+    effects(bindings: Bindings, headers: Headers, demand: Demand, rows: ProgramRows, reports: mut<Reports>): Effects | null {
+        let summaries = new Summaries();
+        for (let i: uint32 = 0; i < demand.count(); i += 1) {
+            const type = headers.bodyResult(demand.at(i));
+            if (type === null) throw new Error("Missing result for body");
+            summaries.declare(!demand.kind(type).same(kindNever));
+        }
+        const syntax = bindings.syntax();
+        for (let i: uint32 = 0; i < demand.count(); i += 1) {
+            const body = rowAt(this.pending, i);
+            if (body === null) continue;
+            const instance = new Id<InstanceKey>(i);
+            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants)
+                : new BodyEvidence(syntax, this.privateConstants);
+            if (!scan(summaries, instance, body, evidence, reports)) return null;
+        }
+        return solve(move(summaries));
+    }
+
+    finish(this: owned<Bodies>, bindings: Bindings, headers: Headers, demand: Demand,
+        rows: mut<ProgramRows>, reports: mut<Reports>): void {
+        const effects = this.effects(bindings, headers, demand, rows, reports);
+        if (effects === null) return;
+        const syntax = bindings.syntax();
+        for (let i: uint32 = 0; i < demand.count(); i += 1) {
+            const body = exchangeRow<Body | null>(this.pending, i, null);
+            if (body === null) continue;
+            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants)
+                : new BodyEvidence(syntax, this.privateConstants);
+            const checked = verify(move(body), effects, evidence, reports);
+            if (reports.stopped()) return;
+            if (checked === null || i >= this.published || reports.hasErrors()) continue;
+            publish(bindings, headers, demand.at(i), move(checked), rows);
+        }
+    }
+}
+
+function assemble(bindings: Bindings, headers: Headers, roots: Roots, rows: mut<ProgramRows>,
+    reports: mut<Reports>): InstanceId | null {
+    let demand = new Demand(bindings, headers);
+    let main: InstanceId | null = null;
+    if (roots.application) {
+        const file = bindings.syntax().file(roots.positions.at(0));
+        const entry = application(bindings, headers, file, reports);
+        if (entry === null) return null;
+        main = demand.reserve(entry, reports);
+    } else if (!library(bindings, roots, demand, rows, reports)) return null;
+    if (reports.stopped()) return null;
+    let bodies = new Bodies();
+    if (!bodies.collect(bindings, headers, demand, rows, reports)) return null;
+    move(bodies).finish(bindings, headers, demand, rows, reports);
+    return main;
+}
+
+export function compile(bindings: Bindings, roots: Roots, reports: mut<Reports>): Program | null {
+    const syntax = bindings.syntax();
+    let tasks = resolveHeaders(bindings, reports);
+    if (tasks === null || reports.hasErrors() || reports.stopped()) return null;
+    preparePrimitives(tasks.editTypes());
+    if (!tasks.finishDomains(syntax, reports) || !tasks.finishStorage(bindings, reports)) return null;
+    if (reports.hasErrors() || reports.stopped()) return null;
+    let rows = new ProgramRows();
+    const headers = tasks.publish(reports);
+    if (!checkConstructors(bindings, headers, reports)) return null;
+    const main = assemble(bindings, headers, roots, rows, reports);
+    if (reports.hasErrors() || reports.stopped()) return null;
+    const locations = sites(syntax, rows.modules, reports);
+    if (locations === null) return null;
+    const types = move(tasks).intoTypes();
+    return new Program(move(types), move(rows), move(locations), main);
+}

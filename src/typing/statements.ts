@@ -28,22 +28,22 @@ export class Declaration implements ImplicitlyCopyable {
 }
 
 export class Store implements ImplicitlyCopyable {
-    readonly local: LocalId;
+    readonly target: ExpressionId;
     readonly value: ExpressionId;
 
-    constructor(local: LocalId, value: ExpressionId) {
-        this.local = local;
+    constructor(target: ExpressionId, value: ExpressionId) {
+        this.target = target;
         this.value = value;
     }
 }
 
 export class Update implements ImplicitlyCopyable {
-    readonly local: LocalId;
+    readonly target: ExpressionId;
     readonly operation: NumericOperation;
     readonly value: ExpressionId;
 
-    constructor(local: LocalId, operation: NumericOperation, value: ExpressionId) {
-        this.local = local;
+    constructor(target: ExpressionId, operation: NumericOperation, value: ExpressionId) {
+        this.target = target;
         this.operation = operation;
         this.value = value;
     }

@@ -4,7 +4,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { LocalValue, ParameterValue } from "../names/symbol.js";
 import { is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { type Binary, type Unary } from "../syntax/expression.js";
-import { falseLiteral, Literal, trueLiteral } from "../syntax/leaves.js";
+import { falseLiteral, Literal, literalThis, trueLiteral } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
 import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEqual, unaryGroupedExpression,
     unaryLogicalNot } from "../syntax/operation-roles.js";
@@ -13,6 +13,7 @@ import { Kind, kindBoolean, kindNever, kindString, kindUnion } from "../types/do
 import { relationEqual, relationNotEqual } from "../types/operators.js";
 import { truth } from "../types/value.js";
 import type { TypedRows } from "./body.js";
+import { receiver } from "./construction.js";
 import { choiceType, condition, equality } from "./conditions.js";
 import { type Context, type Expectation, unwritten } from "./context.js";
 import { Calculation, Choice, Comparison, type ExpressionId, Faulty, Negation, Read, ShortCircuit,
@@ -54,6 +55,10 @@ export class Request implements ImplicitlyCopyable {
         if (is<TextLiteral>(data)) return rows.expression(this.node, types.existingPrimitive(kindString), data.text);
         if (is<Literal>(data) && (data.same(trueLiteral) || data.same(falseLiteral))) {
             return rows.expression(this.node, types.existingPrimitive(kindBoolean), truth(data.same(trueLiteral)));
+        }
+        if (is<Literal>(data) && data.same(literalThis)) {
+            const self = receiver(context, rows, this.node, reports);
+            return self === null ? faulty(context, rows, this.node) : self;
         }
         if (!is<Identifier>(data)) return unwritten(this.node);
         const value = context.bindings.requireValue(this.node, reports);

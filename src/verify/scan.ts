@@ -30,15 +30,24 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
         this.callees = new IdList<InstanceKey>();
     }
 
-    take(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, operation: OperationId): void {
+    take(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, operation: OperationId, reports: mut<Reports>): boolean {
         const row = this.body.rows.operations.at(operation).operation;
-        if (!is<Call>(row)) return;
+        if (!is<Call>(row)) return true;
         const target = row.target;
         if (is<Id<InstanceKey>>(target)) this.callees.append(target);
+        return true;
     }
 
-    give(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, operation: OperationId): void {}
-    leave(this: mut<Calls>, facts: Facts<Slot, NoFact>, scope: ScopeId, edge: Edge): void {}
+    give(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, operation: OperationId, reports: mut<Reports>): boolean { return true; }
+    leave(this: mut<Calls>, facts: Facts<Slot, NoFact>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean { return true; }
+
+    forget(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean {
+        return true;
+    }
+
+    mark(): uint32 { return this.callees.count(); }
+    rewind(this: mut<Calls>, mark: uint32): void { this.callees.truncate(mark); }
+
     merge(this: mut<Calls>, key: SlotId, left: Id<NoFact> | null, right: Id<NoFact> | null): Id<NoFact> | null {
         return null;
     }

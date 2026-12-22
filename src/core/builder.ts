@@ -47,6 +47,10 @@ export class Builder {
         return this.rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
     }
 
+    loan(this: mut<Builder>, type: TypeId, access: PassingMode, scope: ScopeId): SlotId {
+        return this.rows.slots.add(new Slot(temporarySlot, type, access, null, scope));
+    }
+
     place(this: mut<Builder>, slot: SlotId): PlaceId {
         const type: TypeId = this.rows.slots.at(slot).type;
         return this.rows.places.add(new Place(slot, new Run<Step>(0, 0), type));
