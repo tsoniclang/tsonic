@@ -8,22 +8,26 @@ This file describes the interpreter: it runs one closed, verified body and gives
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| evaluate/source (not written yet) | the interface `Source`: what the interpreter reads about the program | making an instance |
 | evaluate/account (not written yet) | `Account`: steps, frames and bytes, used and allowed | diagnostics |
-| evaluate/value (not written yet) | the union `Value`, `Cell` | storage |
-| evaluate/location (not written yet) | `Location`, and the step from a place to it | reading what is there |
+| evaluate/value (not written yet) | the unions `Value` and `Location`, `Cell` | storage |
+| evaluate/source (not written yet) | the interface `Source`: what the interpreter reads about the program. The interface `ConstantRows`: where constants go. | making an instance |
 | evaluate/memory (not written yet) | objects, their cells, filled arrays | meaning of a type |
-| evaluate/constants (not written yet) | constant to value, value to constant, copy of a value | |
-| evaluate/frame (not written yet) | `Frame`: one running body with its slots and flags | control |
-| evaluate/flags (not written yet) | for each body, which flags an edge sets and clears | |
-| evaluate/activity (not written yet) | the union `Activity`: what waits on the stack | |
+| evaluate/constants (not written yet) | constant to value, value to constant, copy of a value, zero value of a type | |
+| evaluate/frame (not written yet) | `Frame`: one running body with its slots | control |
+| evaluate/flags (not written yet) | for each body, which flags an edge sets and clears. The flags of the running bodies. | |
+| evaluate/activity (not written yet) | the unions `Activity` and `Goal`, `Departure` | |
+| evaluate/outcome (not written yet) | the union `Outcome`, `Trail` | |
+| evaluate/machine (not written yet) | `Machine`: what an evaluation keeps while it waits | running it |
+| evaluate/location (not written yet) | the step from a place to its location, and reading and writing there | |
 | evaluate/transfer (not written yet) | `Move`, `Copy`, `Borrow`, `Write` | releases |
 | evaluate/compute (not written yet) | `Arithmetic` to `Test` | arithmetic itself, which is in `types` |
 | evaluate/build (not written yet) | `Begin` to `Widen` | |
 | evaluate/call (not written yet) | targets, entering and leaving a frame | |
 | evaluate/release (not written yet) | release steps, hooks and parts | deciding what is released |
 | evaluate/control (not written yet) | blocks, scopes, loops, protected regions, and a departure on its way | |
-| evaluate/machine (not written yet) | the loop, the result | |
+| evaluate/run (not written yet) | the loop, what an operation needs, the result | |
+
+A file imports only files above it.
 
 ## 2. Position in the compiler
 
@@ -51,7 +55,7 @@ The interpreter reads `core`, `types` and `Source`. It knows no syntax, no spans
 
 | Outcome | Meaning | The driver |
 | --- | --- | --- |
-| `Produced(value: Cell)` | the body returned | makes a constant, section 6 |
+| `Produced(value: Cell, type)` | the body returned | makes a constant, section 6 |
 | `NeededInstance(id)`, `NeededConstant(id)` | a call or a read has reached something that is not ready. The machine stays as it is before this operation, and nothing is charged for it. | provides it and calls `run` again, or reports CONST02 if it waits for this request |
 | `Prohibited(trail)` | an operation that may not run in the compiler | CONST03 |
 | `Escaped(fault, trail)` | an error left the body. `fault` is one of the faults of `types/operators`, or `faultThrow`. | CONST04 |
@@ -59,7 +63,7 @@ The interpreter reads `core`, `types` and `Source`. It knows no syntax, no spans
 
 So the interpreter calls nobody. A request inside a request is a second machine, and the driver has the list of machines that wait. No recursion of the host is involved, and no loan into the program is kept while the program grows.
 
-A `trail` is a list of origins: the operation, then the calls that led to it, from the inside out. The driver finds the spans.
+A `trail` is a list of origins: the operation, then the calls that led to it, from the inside out. The driver finds the spans. A hook is called by the operation whose edge releases the value.
 
 ## 3. Values and storage
 
@@ -72,14 +76,21 @@ A `trail` is a list of origins: the operation, then the calls that led to it, fr
 | `Scalar` | number, truth value, index, absence |
 | `TextValue` | the text |
 | `ObjectId` | an object of a class, an array |
-| `FunctionValue` | instance or closure, and the environment object or null |
+| `FunctionValue` | instance, closure or external function, and the environment object or null |
 | `ShownValue` | an interface value: delivery, the location of the object, and whether it owns the object |
-| `ErrorValue` | the fault and the first trail |
+| `ErrorValue` | the fault, and the trail of the first time it was thrown, or null before that |
 | `Location` | a loan |
 
 A **cell** holds a value or is empty. If its type is a union, `arm` names the active arm. The value itself has no wrapper, so a loan of the payload is a loan of the same cell, and narrowing costs nothing. `Widen` sets the arm.
 
-**Everything that can be lent is a cell of an object.** An object is a list of cells: the fields of a class, the elements of an array, the slots of a frame, the captures of a closure, or one cell for the object that an interface value owns. A `Location` is an object and a position. A module constant is not copied to be read: `Location` is a union of `CellPlace(object, position)` and `ConstantPlace(constant)`.
+**Everything that can be lent is a cell of an object.** An object is a list of cells: the fields of a class, the elements of an array, the slots of a frame, the captures of a closure, or one cell for the object that an interface value owns. A `Location` is an object and a position. A module constant is not copied to be read. So `Location` is the union of
+- `CellPlace(object, position)`,
+- `ConstantPlace(constant)`, a part of a module constant,
+- `ZeroPlace(type)`, an element of a module constant that is not listed because it is zero.
+
+`Widen` can work on a loan: a `Circle` that was lent is passed as `Circle | null`. Then the cell that holds the loan has the arm, and whoever follows the loan sees the referent with this arm. A cell that holds a location has no other use for its arm.
+
+An interface value that does not own its object is a loan already. `TargetStep` on it stays where it is, and a `Borrow` through it gives the same interface value again.
 
 A place is resolved step by step:
 
@@ -89,10 +100,10 @@ A place is resolved step by step:
 | root module constant | its constant |
 | `FieldStep`, `ElementStep` | the cell holds an object: its cell at this position |
 | `ArmStep` | the same cell. The arm must be the one named. |
-| `TargetStep` | the cell holds a location: that location |
+| `TargetStep` | the cell holds a location: that location. An interface value: the same cell. |
 | `PayloadStep` | cannot occur: `Shared` and guards cannot be built here |
 
-**Filled arrays.** `ArrayFill` makes an object with a length, one zero value and no cells. A cell is made when an element is written or lent for the first time. Reading an element without a cell gives the zero value. So an array of a million zeros costs as much as an empty one.
+**Filled arrays.** `ArrayFill` makes an object with a length, one zero value and no cells. A cell is made when an element is written for the first time. Reading an element without a cell gives the zero value, also through a loan, because a location names the element and not its cell. The zero value is 0, `false`, or absence for a type that includes it. No other type has one. So an array of a million zeros costs as much as an empty one.
 
 **Memory** is given back at once at the end of the evaluation. The number of bytes counts everything that was allocated, not what is in use, so a loop that allocates forever ends.
 
@@ -105,13 +116,19 @@ The machine has one list of activities. The last one is running.
 | `Activity` | Waits for |
 | --- | --- |
 | `Steps(cursor)` | the next operation of a block. `Cursor` and what an operation contains come from `core/walk`. |
-| `InScope(operation)` | the end of a scope |
-| `InChoice(operation)` | the end of the selected block |
-| `InLoop(operation, stage)` | the end of body or step |
-| `InProtect(operation, stage, waiting)` | the end of body, handler or finalizer. `waiting` is the departure that continues after the finalizer. |
-| `Draining(list, position, then)` | release steps |
+| `InScope(mark, body)` | the end of a scope. The root scope of a body is one too. |
+| `InChoice` | the end of the selected block |
+| `InLoop(loop, part)` | the end of body or step |
+| `InBody(protect)`, `InHandler(protect)` | the end of the body or the handler of a protected region |
+| `InFinalizer(protect, waiting)` | the end of the finalizer. `waiting` is the departure that continues after it, or null. |
+| `Draining(list, position, then, error)` | release steps. `then` is a departure, the `Write` that stores next, or the list around an `Either`. |
 | `Discarding(location, type, position)` | the hook, then the parts of one value |
-| `Calling(frame)` | the end of a body |
+| `Elements(object, type, left)`, `Captures(environment, closure, left)` | the elements of an array, or what a closure owns, the last one first |
+| `Calling(result)` | the end of a called body |
+| `Hooked` | the end of a hook |
+| `Requested` | the end of the body that is evaluated |
+
+An activity that is the last one, and is not `Steps` or a list, sees that what was above it has ended normally. An operation with blocks is completed at that point, and the cursor below goes on.
 
 **A departure** is control on its way out: `Departure { edge, goal }`. The goal is the end of a scope, `ReturnExit`, `BreakExit`, `ContinueExit`, or an error. While there is a departure, the machine takes the last activity from the list and asks what it means for it:
 
@@ -119,16 +136,18 @@ The machine has one list of activities. The last one is running.
 | --- | --- |
 | `InScope` | finds the exit of the scope for this edge and runs its releases. Then the departure goes on. |
 | `InLoop` | ends here if the goal is this loop |
-| `InProtect`, in the body | an error goes to the handler, if there is one. Otherwise see the finalizer. |
-| `InProtect`, in body or handler, with a finalizer | an error is put into the `pending` slot, the departure waits, and the finalizer runs. If it ends normally, the departure goes on. If it leaves by itself, the exits of its `Leave` release what waited. |
-| `Draining`, `Discarding` | section 5 |
+| `InBody` | an error goes to the handler, if there is one. Otherwise see the finalizer. |
+| `InBody`, `InHandler`, with a finalizer | an error is put into the `pending` slot, the departure waits, and the finalizer runs. If it ends normally, the departure goes on. If it leaves by itself, the exits of its `Leave` release what waited. |
+| `InFinalizer` | ends here. What waited is dropped. |
+| `Hooked` | section 5 |
 | `Calling` | a return puts the result into the slot of the call. An error leaves the call by its `failed` edge. |
+| `Requested` | the outcome `Produced` or `Escaped` |
 
 The machine never works out what to release. It looks for the row `(scope, edge)`, and a missing row means an empty list. After an error in a release the row for the way `released` is used where the first edge has none, as described in section 5 of [Core and Program](00-core-and-program.md).
 
-**Flags.** Before a body with flags runs for the first time, `flags` turns its lists of edges into a table by operation. Each frame has the state of its flags. An edge changes them when control goes over it.
+**Flags.** Before a body with flags runs for the first time, `flags` turns its lists of edges into a table by operation. Each frame has the state of its flags. An edge changes them when control goes over it: before the releases on this edge, and for `released` when the error takes over.
 
-**Order.** An operation reads its operands when it runs. Inputs of a call are taken from left to right.
+**Order.** An operation reads its operands when it runs. Inputs of a call are taken from left to right. The callee of a `ValueTarget` is read and not taken: a function value can be called again.
 
 ## 5. Releases
 
@@ -142,8 +161,12 @@ An error in a release does not end the list. The rest runs, and then the departu
 
 `constants` changes a cell into a `Constant` and back.
 
+    constantOf(machine: mut<Machine>, source: Source, account: mut<Account>, rows: mut<ConstantRows>, result: Produced): ConstantId | Prohibited | Refused
+
+`ConstantRows` adds a constant, a changed element and the runs of both to the rows of the program. The trail of these outcomes is empty, because no operation is running. The host stack is not used, however deep the value is.
+
 - **To a constant.** Scalars, texts, absence, arrays and objects of value classes. A union is an aggregate with the active payload. Anything else gives `Prohibited`: a function value, an interface value, a loan, an error, an object of a `@reference` class, an object with a hook.
-- A filled array becomes a `FilledConstant` with its changed elements, or an aggregate if at most half its elements are zero ([Core and Program](00-core-and-program.md), section 7).
+- An array becomes a `FilledConstant` with the elements that are not zero, or an aggregate if at most half its elements are zero ([Core and Program](00-core-and-program.md), section 7). How the array was made does not matter.
 - **From a constant.** An operand that is a constant and is taken becomes a value. An aggregate gets new objects.
 - **Copy** makes new objects for everything inside. Texts, functions without an owned capture and loans are the same value again.
 
@@ -156,15 +179,16 @@ An error in a release does not end the list. The rest runs, and then the departu
 | Action | Steps | Bytes | Frames |
 | --- | ---: | ---: | ---: |
 | start an operation | 1 | | |
-| start a release step, a hook, or a part | 1 | | |
+| start a release step, a hook, a part, an element, or a capture that is owned | 1 | | |
+| start a further round of a loop | 1 | | |
 | enter a body | | 64 + 16 for each slot | 1 |
 | make an object, an environment | | 32 + 16 for each cell | |
 | make a filled array | | 48 | |
 | give an element of it a cell | | 32 | |
-| copy a value, or make a constant of it | 1 for each cell | 32 + 16 for each cell of a new object | |
-| keep a trail | | 32 + 8 for each origin | |
+| copy a value, make it from a constant, or make a constant of it | 1 for each cell of its objects | as for making these objects | |
+| keep the trail of an error | | 32 + 8 for each origin | |
 
-The amount is taken before the action. A frame is given back when its body ends, steps and bytes are not. All requests of a project share one account, and the frames of machines that wait count.
+The amount is taken before the action. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A frame is given back when its body ends, steps and bytes are not. All requests of a project share one account, and the frames of machines that wait count.
 
 These numbers differ from version 0.2.0, which charged for syntax nodes. Tests that pin a number are changed; the limits, their names and the trail stay.
 
