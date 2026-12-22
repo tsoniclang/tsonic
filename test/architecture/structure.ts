@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { posix } from "node:path";
+import ts from "typescript";
+
+const stages = ["base", "source", "diagnostics", "syntax", "names", "types", "signatures"];
+
+// The external declarations are supplied by the reviewed bootstrap package.
+function stage(path: string): number {
+    return stages.indexOf(path.slice(0, path.indexOf("/")));
+}
+
+function edge(source: string, path: string): string {
+    const target = posix.normalize(posix.join(posix.dirname(source), path)).replace(/\.js$/, ".ts");
+    if (!target.startsWith("platform/")) {
+        assert.ok(stage(target) >= 0 && stage(target) <= stage(source), source + " imports " + target);
+    }
+    return target;
+}
+
+function checkFunction(tree: ts.SourceFile, node: ts.SignatureDeclaration): void {
+    const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line;
+    const last = tree.getLineAndCharacterOfPosition(node.getEnd()).line;
+    const where = tree.fileName + ":" + (line + 1);
+    const inputs = node.parameters.filter(p => p.name.getText(tree) !== "this");
+    assert.ok(inputs.length <= 5, where + " has " + inputs.length + " inputs");
+    assert.ok(last - line < 60, where + " spans " + (last - line + 1) + " lines");
+}
+
+function discriminant(name: string): boolean {
+    return /^(kind|tag|opcode|discriminant)$|(?:Kind|Tag|Opcode)$/.test(name);
+}
+
+function checkKind(tree: ts.SourceFile, node: ts.Node): void {
+    const where = tree.fileName + ":" + (tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1);
+    assert.ok(!ts.isEnumDeclaration(node), where + " declares an enum");
+    if (ts.isClassDeclaration(node) && node.name && discriminant(node.name.text)) {
+        for (const member of node.members) {
+            if (!ts.isPropertyDeclaration(member) || !member.type) continue;
+            assert.doesNotMatch(member.type.getText(tree), /^(?:string|number|u?int\d+)$/, where);
+        }
+    }
+    if (ts.isPropertyDeclaration(node) || ts.isParameter(node) || ts.isVariableDeclaration(node)) {
+        if (!ts.isIdentifier(node.name) || !discriminant(node.name.text)) return;
+        if (node.type) assert.doesNotMatch(node.type.getText(tree), /^(?:string|number|u?int\d+)$/, where);
+        if (node.initializer) assert.ok(!ts.isLiteralExpression(node.initializer), where + " literal kind");
+    }
+    if (ts.isTypeAliasDeclaration(node) && ts.isUnionTypeNode(node.type)) {
+        for (const arm of node.type.types) {
+            if (ts.isLiteralTypeNode(arm)) assert.ok(arm.literal.kind === ts.SyntaxKind.NullKeyword, where);
+        }
+    }
+    if (!ts.isBinaryExpression(node)) return;
+    for (const [value, other] of [[node.left, node.right], [node.right, node.left]] as const) {
+        if (!ts.isLiteralExpression(other)) continue;
+        const expression = ts.isCallExpression(value) ? value.expression : value;
+        const name = ts.isPropertyAccessExpression(expression) ? expression.name : expression;
+        if (ts.isIdentifier(name)) assert.ok(!discriminant(name.text), where + " switches on a literal kind");
+    }
+}
+
+export function inspect(file: string, source: string): string[] {
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+    const dependencies: string[] = [];
+    function visit(node: ts.Node): void {
+        if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+            if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+                dependencies.push(edge(file, node.moduleSpecifier.text));
+            }
+        }
+        if (ts.isFunctionLike(node)) checkFunction(tree, node);
+        checkKind(tree, node);
+        ts.forEachChild(node, visit);
+    }
+    visit(tree);
+    return dependencies;
+}
+
+export function checkStructure(files: Map<string, string>): void {
+    const active = new Set<string>();
+    const complete = new Set<string>();
+    function follow(file: string): void {
+        if (complete.has(file) || file.startsWith("platform/")) return;
+        assert.ok(!active.has(file), "Import cycle " + [...active, file].join(" -> "));
+        active.add(file);
+        const source = files.get(file);
+        assert.ok(source !== undefined, "Missing " + file);
+        for (const dependency of inspect(file, source)) follow(dependency);
+        active.delete(file);
+        complete.add(file);
+    }
+    for (const file of files.keys()) if (stage(file) >= 0) follow(file);
+}

@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { portable } from "./inventory.ts";
+import { checkStructure, inspect } from "./structure.ts";
+
+test("front end layers own their data and depend only on earlier stages", () => {
+    const files = new Map<string, string>();
+    for (const path of portable) files.set(path, readFileSync("src/" + path, "utf8"));
+    checkStructure(files);
+});
+
+test("the structure check includes type-only dependencies and re-exports", () => {
+    assert.throws(() => inspect("syntax/a.ts", 'import type { T } from "../types/b.js";'), /imports/);
+    assert.throws(() => checkStructure(new Map([
+        ["base/a.ts", 'export { b } from "./b.js";'],
+        ["base/b.ts", 'import type { a } from "./a.js";'],
+    ])), /Import cycle/);
+});
+
+test("the limits count explicit inputs and the complete function", () => {
+    inspect("base/a.ts", "class A { f(this:mut<A>,a,b,c,d,e){} }");
+    assert.throws(() => inspect("base/a.ts", "function f(a,b,c,d,e,f){}"), /6 inputs/);
+    assert.throws(() => inspect("base/a.ts", "function f() {" + "\n".repeat(60) + "}"), /61 lines/);
+});
+
+test("reject raw discriminants while allowing a typed payload", () => {
+    for (const source of [
+        'type Operation = "Call" | "Read";',
+        'class TokenKind { private code: uint32; }',
+        'function read(kind:string) {}',
+        'if (use.kind() === "Move") {}',
+        'if (2 === input.tag) {}',
+        'enum Action { Call }',
+    ]) assert.throws(() => inspect("base/a.ts", source));
+    inspect("base/a.ts", "type Term = Literal | Call; class Literal { value:uint32; }");
+});
