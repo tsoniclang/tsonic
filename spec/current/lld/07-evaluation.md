@@ -154,7 +154,7 @@ The machine never works out what to release. It looks for the row `(scope, edge)
 
 `Draining` runs a list of `ReleaseStep` in order. `Either` selects a list. A `Release` that is `plain` or whose condition is false does nothing. Otherwise its place is resolved and `Discarding` begins.
 
-`Discarding` follows the `Cleanup` of the type: the hook gets a loan of the whole value, then the parts in their order. A part that is an arm counts only if it is active. A function value releases the captures it owns, the last one first. An interface value releases the object it owns, by its own class. The cell is empty afterwards.
+`Discarding` follows the `Cleanup` of the type: the hook gets a loan of the whole value, then the parts in their order. A part that is an arm counts only if it is active. A function value releases the captures it owns, the last one first. An interface value releases the object it owns, by its own class. The cell is empty afterwards. It keeps its arm, also after a `Move`: a payload that is replaced leaves the union with its arm, and the place of the new payload is found by it.
 
 An error in a release does not end the list. The rest runs, and then the departure goes on with the new error in place of its goal. The previous value of a `Write` is released before the new one is stored; if that fails, the new value is stored nevertheless.
 
@@ -189,7 +189,7 @@ An error in a release does not end the list. The rest runs, and then the departu
 | copy a value, make it from a constant, or make a constant of it | 1 for each cell of its objects | as for making these objects | |
 | keep the trail of an error | | 32 + 8 for each origin | |
 
-The amount is taken before the action. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A frame is given back when its body ends, steps and bytes are not. All requests of a project share one account, and the frames of machines that wait count.
+The amount is taken before the action. Copying a number, a text or a loan costs nothing beyond the operation. A round is counted because a loop without operations would never end otherwise. The trail of an outcome is free: the evaluation is over. A frame is given back when its body ends, and all frames of a machine when it has an outcome that is not `NeededInstance` or `NeededConstant`. Steps and bytes are not given back. A machine with such an outcome does not run again. All requests of a project share one account, and the frames of machines that wait count.
 
 These numbers differ from version 0.2.0, which charged for syntax nodes. Tests that pin a number are changed; the limits, their names and the trail stay.
 
