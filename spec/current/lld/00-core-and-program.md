@@ -1,0 +1,226 @@
+# 0. Core and Program
+
+[Design index](README.md) · [Compiler stages](../HLD.md)
+
+`core` describes one checked body as operations on places. `program` is everything a backend reads. Lowering writes core, verify adds facts to it, evaluation runs it and backends translate it. All of them use the types below, so the types are fixed before the first of these stages is written.
+
+Row types are implicitly copyable, are stored in arenas and refer to each other by `Id`. `Run<Row>` is a stored list of identities.
+
+## 1. Files
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| core/run | `Run<Row>` and the pool behind it | meaning of a row |
+| core/origin | `Origin { node, role }`: the syntax an operation comes from | positions in text |
+| core/slot | `Slot`, `Content` | releases |
+| core/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
+| core/transfer | `Move`, `Copy`, `Borrow`, `Write` | |
+| core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test` | arithmetic itself, which is in `types` |
+| core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen` | layout of a target |
+| core/call | `Call`, the union `Target`, `BuiltIn` | choosing a target |
+| core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Await`, `Yield` | |
+| core/operation | the union `Operation`, and which operation can fail by itself | |
+| core/body | `Body`: slots, places, operations, blocks | facts found by verify |
+| core/builder | the only way to write a `Body` | |
+| core/walk | execution order | |
+| core/release | `Release`, `ReleaseStep`, `ScopeExit`, `Flag` | computing them |
+| core/verified | `Verified`: a body with the facts of section 6 | computing them |
+| program/instance | `Instance`, `Signature`, `Input` | templates |
+| program/layout | `ClassLayout`, `Cleanup` | sizes and representation |
+| program/delivery | `Delivery` of a class as an interface | |
+| program/external | `External` | loading an implementation |
+| program/nesting | which temporaries can be written at their use | |
+| program/program | `Program` and its queries | |
+
+## 2. Slots and places
+
+A **slot** is storage of one body.
+
+| `Slot` field | Meaning |
+| --- | --- |
+| role | `InputSlot(position)`, `LocalSlot`, `TemporarySlot`, `CaptureSlot(position)`, `ResultSlot` or `ErrorSlot` of a handler |
+| type | type of the value, or of the referent if the slot holds a loan |
+| content | `ownedContent`, `readLoan` or `mutLoan` |
+| name | written name, or null |
+| scope | the scope that owns it |
+
+A receiver is input 0. There is no other special case for it.
+
+A **place** is a root and steps: `Place { root, steps, type }`. The root is a slot or a module constant. Each step carries the type that results from it.
+
+| `Step` | From | To |
+| --- | --- | --- |
+| `FieldStep(declaration)` | object | field |
+| `ElementStep(index)` | fixed array | element. The index is a constant or a slot, and was checked before. |
+| `ArmStep(arm)` | union whose active arm is known | its payload |
+| `TargetStep` | slot or field that holds a loan | the referent |
+| `PayloadStep` | `Shared` or guard | the value inside |
+
+`x: mut<int32>` is a slot with content `mutLoan` and type `int32`. `x += 1` reads and writes the place `x` followed by `TargetStep`.
+
+There are two kinds of input to an operation:
+
+- `Operand`: a place or a constant. The operation reads it.
+- `Taken`: a temporary or a constant. The operation takes it: an owner in it now belongs to the operation, a loan in it is used. A named place is never taken directly; a `Move`, `Copy` or `Borrow` into a temporary comes first.
+
+A temporary is written once on every path and taken once at most.
+
+## 3. Operations
+
+`Operation` is a union. Every operation has an `Origin`. "May fail" means that the operation itself can leave through the error edge.
+
+| Operation | Fields | Effect | May fail |
+| --- | --- | --- | --- |
+| `Move` | result, place | takes the value; the place is empty afterwards | |
+| `Copy` | result, place | an independent value, or one more owner of a `Shared` | |
+| `Borrow` | result, place, access | a loan of the place | |
+| `Write` | place, value: Taken | stores; verify says what happens to a previous value | |
+| `Arithmetic` | result, operator, domain, policy, left, right | two operands of one domain. The right operand of a shift has its own domain. | checked policy, division, shift |
+| `Unary` | result, operator, domain, policy, operand | | checked policy |
+| `Compare` | result, operator, subject, left, right | subject: a numeric domain, boolean, text or identity | |
+| `Not` | result, operand | | |
+| `Convert` | result, from, to, rule, policy, operand | | by rule |
+| `Bound` | index, length | continues only if the index is below the length | yes |
+| `Test` | result, place, arms | is one of the arms active | |
+| `Begin` | result: Slot, type | an object under construction. Its fields are written as places. | |
+| `Complete` | slot | all fields are written: from here it is one object | |
+| `ArrayBuild` | result, type, elements | | |
+| `ArrayFill` | result, type | every element has the zero value of its type | |
+| `ClosureBuild` | result, body, captures | each `Capture` is a place with `read`, `mut` or `owned` | |
+| `InterfaceBuild` | result, delivery, value, access | the value itself or a loan of it, seen through the interface | |
+| `Widen` | result, from, to, value | puts a value or a smaller union into a union | |
+| `Call` | result or null, target, inputs: Run of Taken | the receiver is the first input | by target |
+| `Await` | result or null, task: Taken | | yes |
+| `Yield` | value: Taken | | |
+| `Scope` | body: Block | owns the slots that name it. Every way out releases what is still owned. | |
+| `Choose` | test: Operand, yes, no | both write the result slot, if there is one | |
+| `Loop` | body, step | repeats until a `Leave` | |
+| `Protect` | body, handler or null, finalizer or null | the handler has an `ErrorSlot` | |
+| `Leave` | exit | `ReturnExit`, `BreakExit(loop)`, `ContinueExit(loop)`, `ThrowExit(value)`. A return value was written to the result slot before. | throw |
+
+Not in core: a load of a constant, because a constant is an operand; `while`, `for`, `??`, `&&`, `||`, compound assignment, `using`, field initialization and default constructors, because lowering finishes them.
+
+**Targets of a call**
+
+| `Target` | Data |
+| --- | --- |
+| `InstanceTarget` | a closed function, method, constructor or operator |
+| `SlotTarget` | position in the interface of the first input |
+| `ValueTarget` | the place of a function value |
+| `ExternalTarget` | the external operation |
+| `BuiltInTarget` | one of the constants below, with the type it works on |
+| `OpenTarget` | a requirement or an evaluation that depends on open types. Only in templates; `instances` replaces it. |
+
+Built in: create `Shared`, `Atomic`, `Mutex` and `Error`; `weaken`, `upgrade`, `load`, `store`, `lock`. Releasing a guard or an owner is not a call but part of a release.
+
+`OpenTarget` is the only thing in core that a closed body cannot contain.
+
+**Example.** `combine(first, await second())` with `first` read and the second input owned:
+
+    t0 = Borrow first read
+    t1 = Call second()
+    t2 = Await t1
+    r  = Call combine(t0, t2)
+
+## 4. Order
+
+A `Block` is a run of operations. They run in that order. `core/walk` defines what follows an operation: the next one, the first of a contained block, the error edge, or the destination of a `Leave`. Nothing else in the compiler knows it.
+
+Lowering keeps the written order. An operand that is read later than it was written in the source is copied to a temporary at the place where the source reads it.
+
+A full expression that owns temporaries has a `Scope` of its own.
+
+## 5. Releases
+
+`Release { place, type, when, plain }`
+
+| `when` | Meaning |
+| --- | --- |
+| `always` | the owner is there on every path to this point |
+| `ByArm(place)` | the active arm of a union decides |
+| `ByFlag(flag)` | a `Flag` decides. The flag lists the operations that set and clear it. |
+
+`plain` is true if the release does nothing except to give the storage back. A target with a garbage collector skips it.
+
+`ReleaseStep` is a `Release`, or `Either(flag, first, second)` if two paths acquired owners in a different order.
+
+`ScopeExit { scope, way, releases }`. The ways are the end of the scope, a failure, a close while suspended, and each `Leave` that leaves the scope. A leave through several scopes has one `ScopeExit` for each, inside out. A finalizer between two of them runs between their releases. So a target with `finally` and a target with jumps read the same table.
+
+A target can use an unusual value of the place itself as the flag, if it has one. The set and clear operations are exactly the writes and moves of the place.
+
+## 6. Verified bodies
+
+`Verified` owns a `Body` and adds facts. Only verify creates one. Evaluation, instances and `Program` accept nothing else.
+
+| Query | Answer |
+| --- | --- |
+| `exits(scope)` | its `ScopeExit` rows |
+| `replaced(write)` | first store, or the release steps for the previous value |
+| `flags()` | all flags with the operations that set and clear them |
+| `fails(operation)` | can this operation leave through the error edge, with the effects of the called function included |
+| `finishes(block)` | can the end of the block be reached |
+| `suspension(operation)` | places that live across it, and whether each is an owner |
+| `capture(closure, position)` | is it read, written or owned |
+| `escapes(closure)` | can the environment outlive the frame that made it |
+
+## 7. Program
+
+Read only. All lists have a stable order that depends only on the sources.
+
+| Query | Answer |
+| --- | --- |
+| `modules()` | key, path for display |
+| `types()` | the store of part 1. Types of closed bodies contain no variables. |
+| `class(type)` | `ClassLayout { fields, reference, name }`; a field has name, type and content |
+| `cleanup(type)` | `Cleanup { hook or null, parts }` in release order, or null if a release is plain. A part is a step and its type; an array has one part for all elements, last first. |
+| `constants()`, `constant(id)` | module, name, type and value of a module constant |
+| `value(id)` | scalar with domain and bits, text, absence, or aggregate with components |
+| `instances()`, `instance(id)` | `Instance { module, name, form, signature, body }`. The form is ordinary, task or sequence. |
+| `closure(id)` | signature, form and body of an arrow |
+| `delivery(id)` | class type, interface type, and one instance for each slot of the interface |
+| `externals()`, `external(id)` | module, name, revision, signature, and the effects of the contract |
+| `entries()` | exported name, module and instance, for each root |
+| `main()` | instance of the program, or null for a library |
+| `site(origin)` | module and interval in the source |
+| `nested(body, temporary)` | see below |
+
+`Signature { inputs, result, resultContent }`, and `Input { type, content }` with the same `Content` as a slot.
+
+A closed instance appears once for each distinct declaration, owner type and arguments. Only what a root can reach is in the program.
+
+**Nesting.** A temporary can be written at its use, if
+1. it is written by one operation and taken or read once, in the same block;
+2. every operation between the two is itself nested in the operation that uses it, in the order of its inputs;
+3. no operation between the two can change a place that the first one reads.
+
+The third rule makes the answer correct for a target that reads its operands late. A backend can still give a nested temporary a name.
+
+## 8. What each stage uses
+
+| Stage | Writes | Reads |
+| --- | --- | --- |
+| lowering | `Body` through the builder | typed bodies |
+| verify | `Verified` | `Body`, `core/walk`, signatures |
+| instances | a new `Body` with closed types | `Verified` of a template |
+| evaluate | values | `Verified`, `core/walk` |
+| program | `Program` | all of the above |
+| backend | its own tree | `Program` only |
+
+## 9. Tests
+
+1. A test client writes bodies by hand through the builder. Lowering is not needed for it. Verify is tested with the smallest body for each rule, and a backend with the smallest body for each operation.
+2. A check that runs only in tests compares every `Body` with the statements of sections 2 to 5: temporaries written once, taken inputs are temporaries, slots used inside their scope, types of steps, one `ScopeExit` for each way out.
+3. The same bodies run in the evaluator and as emitted JavaScript, and the results are compared.
+
+## 10. Differences from sections 5 and 8 of the high-level design
+
+- No operation for constants. A constant is an operand.
+- `Test`, `Bound` and `Compute` are separate classes in one file, because their data differs.
+- `Verified` is a class that owns a `Body`, not a body with a type argument that marks its phase.
+- The receiver is input 0.
+- `cleanup(type)` is part of `Program`, because every backend needs the order of parts.
+
+## 11. Open
+
+1. Are `Copy` of a value and `Copy` of a `Shared` different enough for two operations? Proposal: no, the type decides.
+2. Does verify need `Choose` with more than two blocks for unions with many arms? Proposal: no, a chain is enough, and a backend can find a switch.
