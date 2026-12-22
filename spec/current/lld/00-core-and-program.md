@@ -21,7 +21,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test` | arithmetic itself, which is in `types` |
 | core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen` | layout of a target |
 | core/call | `Call`, the union `Target`, `BuiltIn` | choosing a target |
-| core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Await`, `Yield` | |
+| core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield` | |
 | core/operation | the union `Operation`, and which operation can fail by itself | |
 | core/block | `Block`: operations in order | |
 | core/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
@@ -96,6 +96,7 @@ A temporary is written once on every path and taken once at most.
 | `InterfaceBuild` | result, delivery, value, access | the value itself or a loan of it, seen through the interface | |
 | `Widen` | result, from, to, value | puts a value or a smaller union into a union | |
 | `Call` | result or null, target, inputs: Run of Taken | the receiver is the first input. The target is evaluated before the inputs. | by target |
+| `Start` | | only in a body of the form sequence, after the inputs are owned and before the first statement. Waits for the first request. If the sequence is closed before that, the `closed` edge releases the inputs. | |
 | `Await` | result or null, task: Taken | | yes |
 | `Yield` | value: Taken | | |
 | `Scope` | body: Block | owns the slots that name it. Every way out releases what is still owned. | |
@@ -157,7 +158,9 @@ A full expression that owns temporaries has a `Scope` of its own.
 
 `ScopeExit { scope, edge, releases }`. There is one for each scope and each edge that goes out of it. An operation that can fail before `tx` is acquired and one that can fail after it have different exits. Equal lists of releases are stored once, so a target can compare them by identity and print one cleanup for many edges.
 
-An edge that goes out of several scopes has one exit for each, inside out. A finalizer between two of them runs between their releases. `closed` does not enter a handler. So a target with `finally` and a target with jumps read the same table.
+An edge that goes out of several scopes has one exit for each, inside out. A finalizer between two of them runs between their releases. `closed` does not enter a handler. So the `failed` and the `closed` edge of the same operation can have different lists, and a target compares them for each scope. A target with `finally` and a target with jumps read the same table.
+
+The implicit cleanup of the language does not fail, so a release has no edge of its own. Closing a task or a sequence can still end with an error, from a written finalizer or from a task that the platform supplies. Then a target runs the remaining releases before it passes the error on.
 
 **Finalizers.** `continuations(protect)` lists the edges that wait while the finalizer runs, each with the slot that holds its value, and where each goes afterwards. If the finalizer leaves by itself, the exits of that `Leave` contain the release of the waiting value.
 
