@@ -10,7 +10,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| signatures/specialize (not written yet) | Apply owner and callable arguments to a published header and check its restrictions | Choosing the actuals |
+| signatures/specialize | Apply owner and callable arguments to a published header and check its restrictions | Choosing the actuals |
 | typing/targets | Selected declaration, requirement, interface slot or callable value, with its instantiated signature | Instance numbers |
 | typing/candidates (not written yet) | Enumerate a family including the operators of both owners, compare applicable candidates, explain failure | Checking a body |
 | typing/attempt (not written yet) | One trial, its local rows, findings and changes to facts, commit or discard | Ranking |

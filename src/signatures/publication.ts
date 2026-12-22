@@ -1,13 +1,17 @@
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
+import type { Reports } from "../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import { Error, is, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
+import type { Span } from "../source/span.js";
 import type { ExternalSlot } from "../syntax/external-slot.js";
 import type { NodeId } from "../syntax/node.js";
+import type { Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import type { ResultMode } from "../types/origins.js";
-import { ClassType, type PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
+import type { Substitutions } from "../types/substitution.js";
+import { ClassType, type PassingMode, type TypeId, type TypeList, type TypeRow } from "../types/type-rows.js";
 import type { Annotations } from "./type-syntax.js";
 
 export class CallableHeader implements ImplicitlyCopyable {
@@ -132,15 +136,31 @@ export class MemberEvidence {
 
 export class Headers {
     private table: mut<Types, types>;
+    private substitutions: mut<Substitutions, substitutions>;
     private readonly declarations: borrow<Declarations, rows>;
     private readonly annotations: borrow<Annotations, annotations>;
     private readonly evidence: borrow<MemberEvidence, evidence>;
 
-    constructor(types: mut<Types>, rows: Declarations, annotations: Annotations, evidence: MemberEvidence) {
+    constructor(types: mut<Types>, rows: Declarations, annotations: Annotations, evidence: MemberEvidence,
+        substitutions: mut<Substitutions>) {
+        this.substitutions = substitutions;
         this.table = types;
         this.declarations = rows;
         this.annotations = annotations;
         this.evidence = evidence;
+    }
+
+    bind(this: mut<Headers>, declaration: DeclarationId, argumentsList: TypeList, reports: mut<Reports>,
+        site: Span): Environment | null {
+        return this.substitutions.bind(this.table, declaration, argumentsList, reports, site);
+    }
+
+    receiver(this: mut<Headers>, type: TypeId, reports: mut<Reports>, site: Span): Environment | null {
+        return this.substitutions.receiver(this.table, type, reports, site);
+    }
+
+    project(this: mut<Headers>, environment: Environment, type: TypeId, reports: mut<Reports>, site: Span): TypeId | null {
+        return this.substitutions.project(this.table, environment, type, reports, site);
     }
 
     types(): borrow<Types> { return this.table; }

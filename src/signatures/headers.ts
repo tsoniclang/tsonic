@@ -40,7 +40,7 @@ export class HeaderMark implements ImplicitlyCopyable {
 
     constructor(formation: mut<SignatureFormation>, uses: uint32) {
         this.threadUses = uses;
-        this.obligations = formation.editWork().substitutions.mark();
+        this.obligations = formation.substitutions.mark();
         this.annotations = formation.mark();
     }
 }
@@ -87,7 +87,7 @@ export class HeaderTasks {
     rewind(this: mut<HeaderTasks>, mark: HeaderMark): void {
         while (rowCount(this.threadUses) > mark.threadUses) popRow(this.threadUses);
         let formation = this.editFormation();
-        formation.editWork().substitutions.rewind(mark.obligations);
+        formation.substitutions.rewind(mark.obligations);
         formation.rewind(mark.annotations);
     }
 
@@ -260,7 +260,7 @@ export class HeaderTasks {
             && witnesses.check(this.table, this.signatures, reports)
             && this.pendingStorage.declare(syntax, bindings, this.table, this.signatures.annotations, reports)
             && checkCapabilities(bindings, this.table, this.signatures.annotations, this.claims, reports)
-            && this.signatures.editWork().substitutions.requirements().finishRequirements(this.table, reports);
+            && this.signatures.substitutions.requirements().finishRequirements(this.table, reports);
         this.claims = null;
         return valid;
     }
@@ -270,7 +270,7 @@ export class HeaderTasks {
         if (this.claims !== null) throw new Error("Unchecked header set");
         let applications = new Applications(syntax, this.contracts, this.threadUses);
         if (!applications.check(this.table, this.signatures, reports)) return false;
-        let values = this.signatures.editWork().substitutions.requirements();
+        let values = this.signatures.substitutions.requirements();
         if (!values.finishRequirements(this.table, reports)
             || !this.conformance.checkDomains(syntax, this.table, values, this.contracts, reports)) return false;
         this.signatures.close();
@@ -291,7 +291,9 @@ export class HeaderTasks {
         if (this.claims !== null || this.pendingStorage !== null || reports.hasErrors() || reports.stopped()) {
             throw new Error("Cannot publish unfinished headers");
         }
-        return new Headers(this.table, this.rows, this.signatures.finished(), this.conformance.finished());
+        this.signatures.requireClosed();
+        return new Headers(this.table, this.rows, this.signatures.annotations, this.conformance.finished(),
+            this.signatures.substitutions);
     }
 
     count(): uint32 { return this.rows.count(); }

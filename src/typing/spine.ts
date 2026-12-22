@@ -14,7 +14,7 @@ import { modeChecked } from "../types/operators.js";
 import type { TypedRows } from "./body.js";
 import { Collection, Subscript } from "./arrays.js";
 import { coalesce } from "./coalesce.js";
-import { CheckedCall, DeclaredCall, Invocation, LiteralInput, type Selection, ungroup } from "./calls.js";
+import { CheckedCall, DeclaredCall, Invocation, LiteralInput, Receiver, type Selection, ungroup } from "./calls.js";
 import { type Context, type Expectation } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { Calculation, Conversion, DefaultObject, type ExpressionId, Faulty, type TypedExpression,
@@ -145,12 +145,13 @@ class Spine {
         }
     }
 
-    private method(this: mut<Spine>, context: Context, rows: mut<TypedRows>, task: Method,
+    private method(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Method,
         reports: mut<Reports>): void {
         const receiver = this.results.pop();
         const value: TypedExpression = rows.expressions.at(receiver);
         const id = is<Faulty>(value.meaning) ? null : instanceMember(context, value.type, task.name, reports);
-        const target = id === null ? null : task.invocation.declared(context, id, receiver, null, reports);
+        const supplied = new Receiver(receiver, value.type);
+        const target = id === null ? null : task.invocation.declared(context, id, supplied, null, reports);
         this.arguments(context, rows, task.invocation, target);
     }
 

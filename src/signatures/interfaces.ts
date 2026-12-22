@@ -128,14 +128,14 @@ export class Witnesses {
             if (types.bounds.threadBound(candidate, slot, shareable) && !types.bounds.threadBound(required, slot, shareable)) return false;
             argumentsList.append(types.parameter(candidate, slot));
         }
-        const rename = formation.editWork().substitutions.bind(types, required, argumentsList, reports, site);
+        const rename = formation.substitutions.bind(types, required, argumentsList, reports, site);
         if (rename === null) return false;
         for (let slot: uint32 = 0; slot < arity; slot += 1) {
             const parameter = types.parameter(required, slot);
-            let search = new ClaimSearch(types, formation.editWork().substitutions, this.contracts, reports, site);
+            let search = new ClaimSearch(types, formation.substitutions, this.contracts, reports, site);
             if (!search.acceptsRestrictions(parameter, argumentsList.at(slot), parent.environment, rename)) return false;
         }
-        const renamed = formation.editWork().substitutions.project(types, rename, signature, reports, site);
+        const renamed = formation.substitutions.project(types, rename, signature, reports, site);
         return renamed !== null && renamed.position === actual.position;
     }
 
@@ -151,7 +151,7 @@ export class Witnesses {
         const name = bindings.nameNode(required);
         const expected = formation.annotations.get(bindings.definition(required));
         if (expected === null) return true;
-        const signature = formation.editWork().substitutions.project(types, contract.environment, expected, reports, site);
+        const signature = formation.substitutions.project(types, contract.environment, expected, reports, site);
         if (signature === null) return !reports.stopped();
         if (owner === null) {
             this.results.evidence.recordRequirement(head, required, signature);
