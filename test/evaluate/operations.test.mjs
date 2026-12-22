@@ -1,0 +1,232 @@
+import assert from "node:assert/strict";
+import { before, test } from "node:test";
+import { arm, element, field, fixed, load, Program, target } from "./build.mjs";
+
+before(load);
+
+// Evaluates a function whose result has the type. `write` gives the place or the slot with the result.
+function result(program, type, write, limits) {
+    const code = program.code(), out = code.output(type), from = write(code);
+    code.leave(out, Array.isArray(from) ? code.copy(code.temporary(type), from) : from);
+    return program.value(code.done("result", out), limits);
+}
+const constant = (program, type, value) => ({ constant: program.number(value, type) });
+
+const widths = { int8: 8n, int16: 16n, int32: 32n, int64: 64n, uint8: 8n, uint16: 16n, uint32: 32n, uint64: 64n };
+const wrap = (type, value) => type.startsWith("u") ? BigInt.asUintN(Number(widths[type]), value) : BigInt.asIntN(Number(widths[type]), value);
+const samples = type => {
+    const width = widths[type], least = type.startsWith("u") ? 0n : -(1n << width - 1n), most = wrap(type, -1n) === -1n ? (1n << width - 1n) - 1n : (1n << width) - 1n;
+    return [least, least + 1n, most - 1n, most, 0n, 1n, 2n, 7n, wrap(type, -1n), wrap(type, -7n)];
+};
+const operators = {
+    Add: (a, b) => a + b, Subtract: (a, b) => a - b, Multiply: (a, b) => a * b, Divide: (a, b) => b === 0n ? "ZeroDivisor" : a / b,
+    Remainder: (a, b) => b === 0n ? "ZeroDivisor" : a % b, BitAnd: (a, b) => a & b, BitOr: (a, b) => a | b, BitXor: (a, b) => a ^ b,
+};
+
+test("integers of every width follow the policy and name the fault", () => {
+    for (const type of Object.keys(widths)) {
+        for (const [name, apply] of Object.entries(operators)) {
+            for (const checked of [true, false]) {
+                const values = samples(type), at = Object.keys(operators).indexOf(name);
+                for (const [position, left] of values.entries()) {
+                    const right = values[(position * 3 + at) % values.length], exact = apply(left, right);
+                    const program = new Program();
+                    const actual = result(program, program[type], code => code.compute(code.temporary(program[type]), name,
+                        constant(program, type, left), constant(program, type, right), type, checked));
+                    const bitwise = name.startsWith("Bit");
+                    const expected = typeof exact === "string" ? "escaped: " + exact
+                        : checked && !bitwise && wrap(type, exact) !== exact ? "escaped: Overflow" : wrap(type, exact);
+                    assert.equal(typeof actual === "number" ? BigInt(actual) : actual, expected, [type, name, left, right, checked].join(" "));
+                }
+            }
+        }
+    }
+});
+
+test("a shift has a uint32 count below the width", () => {
+    for (const [type, value, count, name, expected] of [["int8", -128, 7, "ShiftRight", -1], ["uint8", 128, 7, "ShiftRight", 1], ["uint8", 1, 8, "ShiftRight", "escaped: ShiftRange"],
+        ["int32", 1, 31, "ShiftLeft", "escaped: Overflow"], ["uint32", 1, 31, "ShiftLeft", 2147483648], ["int64", 1, 62, "ShiftLeft", 1n << 62n], ["int64", 1, 64, "ShiftLeft", "escaped: ShiftRange"]]) {
+        const program = new Program();
+        assert.equal(result(program, program[type], code => code.compute(code.temporary(program[type]), name, constant(program, type, value), constant(program, "uint32", count), type)), expected);
+    }
+});
+
+test("one operand", () => {
+    for (const [type, name, value, expected] of [["int32", "Negate", 5, -5], ["int32", "Negate", -2147483648, "escaped: Overflow"], ["uint8", "Complement", 1, 254],
+        ["int8", "Complement", 1, -2], ["float64", "Negate", 0, -0], ["int16", "Positive", -3, -3], ["uint32", "Negate", 1, "escaped: Overflow"]]) {
+        const program = new Program();
+        assert.equal(result(program, program[type], code => code.computeOne(code.temporary(program[type]), name, constant(program, type, value), type)), expected);
+    }
+});
+
+test("floating numbers never fail", () => {
+    for (const [type, name, left, right, expected] of [["float64", "Divide", 1, 0, Infinity], ["float64", "Remainder", 5.5, 2, 1.5], ["float64", "Add", 0.1, 0.2, 0.1 + 0.2],
+        ["float32", "Add", 0.1, 0.2, Math.fround(Math.fround(0.1) + Math.fround(0.2))], ["float32", "Multiply", 3e38, 10, Infinity], ["float64", "Subtract", Infinity, Infinity, NaN]]) {
+        const program = new Program();
+        assert.equal(result(program, program[type], code => code.compute(code.temporary(program[type]), name, constant(program, type, left), constant(program, type, right), type)), expected);
+    }
+});
+
+test("conversions", () => {
+    for (const [from, to, value, checked, expected] of [["int32", "uint8", 300, false, 44], ["int32", "uint8", 300, true, "escaped: Overflow"], ["int32", "int64", -1, false, -1n],
+        ["float64", "int32", -2.9, false, -2], ["float64", "int32", 1e10, false, "escaped: ConversionRange"], ["float64", "int32", NaN, false, "escaped: ConversionRange"],
+        ["uint64", "float64", (1n << 64n) - 1n, false, 2 ** 64], ["int32", "float32", 16777217, false, 16777216], ["float64", "float32", 0.1, false, Math.fround(0.1)]]) {
+        const program = new Program();
+        assert.equal(result(program, program[to], code => code.convert(code.temporary(program[to]), from, to, constant(program, from, value), checked)), expected, [from, to, value].join(" "));
+    }
+});
+
+test("comparisons of numbers", () => {
+    const relations = { equal: (a, b) => a === b, "not equal": (a, b) => a !== b, less: (a, b) => a < b, "less or equal": (a, b) => a <= b, greater: (a, b) => a > b, "greater or equal": (a, b) => a >= b };
+    for (const [type, values] of [["int32", [-2, 0, 3]], ["uint64", [0n, 1n, (1n << 64n) - 1n]], ["int64", [-1n, 0n, 1n << 40n]], ["float64", [NaN, -0, 0, 1.5, Infinity]]]) {
+        for (const [name, apply] of Object.entries(relations)) for (const left of values) for (const right of values) {
+            const program = new Program();
+            assert.equal(result(program, program.truth, code => code.compare(code.temporary(program.truth), name, constant(program, type, left), constant(program, type, right), type)),
+                apply(left, right), [type, name, left, right].join(" "));
+        }
+    }
+});
+
+test("comparisons of texts, truth values and indexes, and not", () => {
+    for (const [left, right] of [["a", "a"], ["a", "b"], ["", "\u{1f600}"]]) for (const name of ["equal", "not equal"]) {
+        const program = new Program();
+        assert.equal(result(program, program.truth, code => code.compare(code.temporary(program.truth), name, { constant: program.textValue(left) }, { constant: program.textValue(right) }, "text")),
+            (left === right) === (name === "equal"));
+    }
+    for (const left of [true, false]) for (const right of [true, false]) {
+        const program = new Program();
+        assert.equal(result(program, program.truth, code => code.compare(code.temporary(program.truth), "equal", { constant: program.truthValue(left) }, { constant: program.truthValue(right) }, "truth")), left === right);
+        const other = new Program();
+        assert.equal(result(other, other.truth, code => code.negate(code.temporary(other.truth), { constant: other.truthValue(left) })), !left);
+    }
+    const program = new Program();
+    assert.equal(result(program, program.truth, code => code.compare(code.temporary(program.truth), "equal", constant(program, "uint32", 4), constant(program, "uint32", 4), "index")), true);
+});
+
+test("a bound lets only an index below the length through", () => {
+    for (const [index, expected] of [[0, 1], [2, 1], [3, "escaped: Bounds"], [4294967295, "escaped: Bounds"]]) {
+        const program = new Program();
+        assert.equal(result(program, program.int32, code => { code.bound(constant(program, "uint32", index), constant(program, "uint32", 3)); return [slot(code, program.int32, 1)]; }), expected);
+    }
+});
+
+// A local variable with an int32.
+function slot(code, type, value) {
+    const it = code.local(type);
+    code.writeConstant([it], typeof value === "number" ? code.program.number(value) : value.constant);
+    return it;
+}
+// An object with these int32 fields in a temporary.
+function record(code, type, ...values) {
+    const it = code.begin(code.temporary(type));
+    values.forEach((value, at) => code.writeConstant([it, field(at, code.program.int32)], code.program.number(value)));
+    code.complete(it);
+    return it;
+}
+
+test("an object is copied with everything inside, and a loan reaches the original", () => {
+    const program = new Program(), { int32 } = program, point = program.record("Point", { x: int32, y: int32 }), line = program.record("Line", { from: point, to: point });
+    assert.deepEqual(result(program, line, code => {
+        const it = code.local(line), made = code.begin(code.temporary(line));
+        code.write([made, field(0, point)], record(code, point, 1, 2));
+        code.write([made, field(1, point)], record(code, point, 3, 4));
+        code.complete(made);
+        code.write([it], made);
+        const other = code.local(line);
+        code.write([other], code.copy(code.temporary(line), [it]));
+        code.writeConstant([it, field(0, point), field(1, int32)], program.number(20));
+        const loan = code.lend(code.temporary(point, "change"), [other, field(1, point)]);
+        code.writeConstant([loan, target(point), field(0, int32)], program.number(30));
+        code.write([it, field(1, point)], code.move(code.temporary(point), [other, field(1, point)]));
+        code.write([other, field(1, point)], code.copy(code.temporary(point), [it, field(0, point)]));
+        code.writeConstant([other, field(1, point), field(1, int32)], program.number(9));
+        return [it];
+    }), [[1, 20], [30, 4]]);
+});
+
+test("arrays: elements by slot and by constant, and filled ones", () => {
+    const program = new Program(), { int32, uint32 } = program, five = program.array(int32, 5);
+    assert.deepEqual(result(program, five, code => {
+        const it = code.local(five), at = slot(code, uint32, constant(program, "uint32", 3));
+        code.write([it], code.items(code.temporary(five), [1, 2, 3, 4, 5].map(value => ({ constant: program.number(value) }))));
+        code.write([it, element(at, int32)], code.compute(code.temporary(int32), "Add", [it, element(at, int32)], [it, fixed(program.number(4, "uint32"), int32)]));
+        return [it];
+    }), [1, 2, 3, 9, 5]);
+    const other = new Program(), many = other.array(other.int32, 1_000_000);
+    assert.deepEqual(result(other, many, code => {
+        const it = code.local(many), at = slot(code, other.uint32, constant(other, "uint32", 700_000)), copy = code.local(many);
+        code.write([it], code.fill(code.temporary(many)));
+        const loan = code.lend(code.temporary(other.int32, "change"), [it, element(at, other.int32)]);
+        const read = code.compute(code.temporary(other.int32), "Add", [loan, target(other.int32)], 5);
+        code.write([loan, target(other.int32)], read);
+        code.writeConstant([it, fixed(other.number(3, "uint32"), other.int32)], other.number(8));
+        code.write([copy], code.copy(code.temporary(many), [it]));
+        code.writeConstant([it, fixed(other.number(4, "uint32"), other.int32)], other.number(1));
+        code.writeConstant([copy, fixed(other.number(3, "uint32"), other.int32)], other.number(0));
+        return [copy];
+    }), { filled: { 700000: 5 } });
+});
+
+test("unions: widening, tests, payloads and narrower unions", () => {
+    const make = () => {
+        const program = new Program(), { int32, text, absence } = program;
+        return { program, int32, text, absence, small: program.union(int32, absence), large: program.union(int32, text, absence) };
+    };
+    for (const [value, expected] of [["number", [true, false]], ["absence", [false, true]]]) {
+        const { program, int32, text, absence, small, large } = make(), pair = program.array(program.truth, 2);
+        assert.deepEqual(result(program, pair, code => {
+            const it = code.local(small), wide = code.local(large);
+            const from = value === "number" ? [int32, { constant: program.number(4) }] : [absence, { constant: program.absent() }];
+            code.write([it], code.widen(code.temporary(small), ...from));
+            code.write([wide], code.widen(code.temporary(large), small, code.copy(code.temporary(small), [it])));
+            return code.items(code.temporary(pair), [int32, absence].map(type => code.testArm(code.temporary(program.truth), [wide], type)));
+        }), expected);
+    }
+    const { program, int32, text, large } = make();
+    assert.equal(result(program, large, code => {
+        const it = code.local(large), loan = code.temporary(int32, "change");
+        code.write([it], code.widen(code.temporary(large), int32, { constant: program.number(4) }));
+        code.lend(loan, [it, arm(int32)]);
+        code.write([loan, target(int32)], code.compute(code.temporary(int32), "Add", [it, arm(int32)], 6));
+        return [it];
+    })[0], 10);
+    const last = make();
+    assert.deepEqual(result(last.program, last.large, code => code.widen(code.temporary(last.large), last.text, { constant: last.program.textValue("x") })), ["x"]);
+});
+
+test("a loan that is widened shows its referent as the arm", () => {
+    const program = new Program(), { int32, absence, truth } = program, point = program.record("Point", { x: int32 }), maybe = program.union(point, absence);
+    const callee = program.code(), it = callee.input(maybe, "read"), out = callee.output(int32);
+    callee.choose([callee.testArm(callee.temporary(truth), [it, target(maybe)], point)],
+        () => callee.leave(out, callee.copy(callee.temporary(int32), [it, target(maybe), arm(point), field(0, int32)])), () => { callee.writeConstant([out], program.number(-1)); callee.end(); });
+    const read = callee.done("read", out);
+    assert.equal(result(program, int32, code => {
+        const own = code.local(point);
+        code.write([own], record(code, point, 12));
+        const loan = code.lend(code.temporary(point, "read"), [own], "read");
+        return code.call(read, [code.widen(code.temporary(maybe, "read"), point, loan)], code.temporary(int32));
+    }), 12);
+});
+
+test("module constants are read in place and copied when they are taken", () => {
+    const program = new Program(), { int32, uint32, text, truth, absence } = program;
+    const maybe = program.union(text, absence), row = program.array(int32, 6), entry = program.record("Entry", { name: maybe, row });
+    const value = program.aggregate(entry, [program.aggregate(maybe, [program.textValue("n")]), program.filled(row, { 1: program.number(7), 4: program.number(9) })]);
+    const it = program.constant("entry", entry, value);
+    const all = program.record("All", { parts: program.array(int32, 4), named: truth, copy: entry });
+    assert.deepEqual(result(program, all, code => {
+        const from = (...steps) => code.constantPlace(it, entry, ...steps), at = slot(code, uint32, constant(program, "uint32", 4));
+        const parts = [1, 2, 0].map(position => code.copy(code.temporary(int32), from(field(1, row), fixed(program.number(position, "uint32"), int32))));
+        const loan = code.lend(code.temporary(int32, "read"), from(field(1, row), element(at, int32)), "read");
+        parts.push(code.copy(code.temporary(int32), [loan, target(int32)]));
+        const copy = code.local(entry);
+        code.write([copy], code.copy(code.temporary(entry), from()));
+        code.writeConstant([copy, field(1, row), fixed(program.number(1, "uint32"), int32)], program.number(0));
+        const made = code.begin(code.temporary(all));
+        code.write([made, field(0, program.array(int32, 4))], code.items(code.temporary(program.array(int32, 4)), parts));
+        code.write([made, field(1, truth)], code.testArm(code.temporary(truth), from(field(0, maybe)), text));
+        code.write([made, field(2, entry)], code.move(code.temporary(entry), [copy]));
+        code.complete(made);
+        return made;
+    }), [[7, 0, 0, 9], true, [["n"], { filled: { 4: 9 } }]]);
+});
