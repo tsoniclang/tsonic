@@ -5,7 +5,7 @@ import type { BodyRows } from "../core/body.js";
 import { Call } from "../core/call.js";
 import { Await, Choose, Loop, Protect, Scope, Yield } from "../core/control.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
-import type { PlaceId } from "../core/place.js";
+import { ElementStep, type PlaceId } from "../core/place.js";
 import { ByArm, type Continuation, type LivePlace, Release, type ReleaseStep } from "../core/release.js";
 import { type Slot, type SlotId, SlotUse, temporarySlot } from "../core/slot.js";
 import { Borrow, Write } from "../core/transfer.js";
@@ -49,8 +49,15 @@ class SlotAccess {
     }
 
     private keep(this: mut<SlotAccess>, body: BodyRows, place: PlaceId): void {
-        const root = body.places.at(place).root;
+        const row = body.places.at(place);
+        const root = row.root;
         if (is<Id<Slot>>(root)) this.kept.set(root, 1);
+        for (let position: uint32 = 0; position < row.steps.count; position += 1) {
+            const step = body.steps.at(body.pool.at(row.steps, position));
+            if (!is<ElementStep>(step)) continue;
+            const index = step.index;
+            if (is<Id<Slot>>(index)) this.kept.set(index, 1);
+        }
     }
 
     operations(this: mut<SlotAccess>, body: BodyRows): void {
