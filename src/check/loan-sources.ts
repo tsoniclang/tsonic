@@ -11,7 +11,7 @@ import { actBindLocal, actClosure, actCoalesce, actConditional, actConstantRead,
     actParameterCopy, actPayloadCopy, actPayloadRead, actReceiverCopy, actReturn } from "./action-kinds.js";
 import type { CapturePlan } from "./environment.js";
 import { type NodeList } from "../syntax/node.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";

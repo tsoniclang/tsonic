@@ -17,7 +17,7 @@ import { selectedSignature } from "./call-targets.js";
 import type { Action } from "./action-columns.js";
 import type { Actions } from "./operations.js";
 import { type Place, Places } from "./places.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";

@@ -1,3 +1,4 @@
+import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
 import { legacyDecorator, legacyDefinitionName, legacyFieldType, legacyFunctionModifier, legacyKind,
     legacyLocalType, legacyNameId, legacyParameterCount, legacyRestricted, legacyResult,
     legacyTypeParameterCount, formClass, formConstructor, formExternalFunction, formField, formFunction,
@@ -13,10 +14,9 @@ import { checkExternal, ExternalBindings } from "./external.js";
 import { declareLayouts } from "./origin-paths.js";
 import { resultBinding } from "./origins.js";
 import type { ResultMode, ResultBindingId } from "../types/origins.js";
-import { typeOrder } from "../binding/type-order.js";
-import type { Bindings } from "../binding/scopes.js";
-import type { StaticInput } from "../binding/binding-rows.js";
-import { type DeclarationId, type Declaration } from "../names/declaration.js";
+import { typeOrder } from "../names/type-order.js";
+import type { Bindings } from "../names/scopes.js";
+import type { StaticInput } from "../names/symbol.js";
 import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -160,7 +160,7 @@ export class Headers {
         formation.rewind(mark.annotations);
     }
 
-    declare(this: mut<Headers>, bindings: Bindings, order: Uint32Vector, reports: mut<Reports>): boolean {
+    declare(this: mut<Headers>, bindings: Bindings, order: DeclarationList, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
@@ -177,7 +177,7 @@ export class Headers {
         if (!declareLayouts(bindings, this.table.layouts, reports)) return false;
         if (!this.external.advance(syntax, syntax.fileCount(), reports)) return false;
         for (let position: uint32 = 0; position < order.count(); position += 1) {
-            const id = bindings.declarationAt(order.at(position));
+            const id = order.at(position);
             if (!this.inputs.domains(syntax, bindings, id, reports)) return false;
             if (!this.inputs.waitsForDomain(id) && !this.signatures.declareKinds(syntax, bindings, id, this.table, reports)) return false;
             if (!legacyKind(syntax, bindings.definition(id)).same(formTypeAlias)) continue;

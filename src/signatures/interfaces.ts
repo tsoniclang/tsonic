@@ -6,7 +6,7 @@ import { issueIMPL01, issueIMPL02 } from "../diagnostics/codes.js";
 import { kindNominal } from "../types/domains.js";
 import { grantsTransfer } from "../types/relations.js";
 import { sendable, shareable } from "../names/standard.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId, type Declaration } from "../names/declaration.js";
 import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";

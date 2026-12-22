@@ -1,3 +1,5 @@
+import { is, move, Error, type mut, type uint32 } from "../platform/core.js";
+import { type Family, type BinderValue, type ConstantValue } from "../names/symbol.js";
 import { legacyArrowBody, legacyBody, legacyConstantValue, legacyIsTemplate, legacyKind, legacyLocalType,
     formClass, formConstructor, formConstructorName, formExternalFunction, formField, formInterface,
     formMember, formModuleConstant, formRequirement, formSelfType, formThis, formTypeAlias,
@@ -23,11 +25,10 @@ import { type DeclarationId, type Declaration } from "../names/declaration.js";
 import { type InstanceDomain } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { applicationInstance, prepareInstance, linkRoots } from "./specialize.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type Reports, type TrialFindings } from "../diagnostics/reports.js";
 import { checkInvocation } from "./invocation.js";
 import { Initialization } from "./initialization.js";
-import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../base/pair-index.js";
 import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { HeaderMark, Headers } from "../signatures/headers.js";
@@ -278,8 +279,8 @@ function independentArrow(syntax: Syntax, bindings: Bindings, owner: Declaration
         if (!kind.same(formValueName)) continue;
         const binding = bindings.expressionValue(owner, node);
         if (binding === null) return false;
-        if (binding.binder() !== null || binding.constant() !== null) return false;
-        const family = binding.family;
+        if (is<BinderValue>(binding) || is<ConstantValue>(binding)) return false;
+        const family = is<Family>(binding) ? binding : null;
         if (family !== null) {
             if (!reports.admitWork(chargeDependency, family.count(), syntax.span(node))) return false;
             for (let slot: uint32 = 0; slot < family.count(); slot += 1) {

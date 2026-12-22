@@ -10,7 +10,7 @@ import type { ExpressionPosition } from "./position.js";
 import type { Resources } from "./release.js";
 import { OperandExits } from "./operand-exits.js";
 import { Handlers } from "./handlers.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { ScalarFacts } from "../evaluate/constants.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";

@@ -1,3 +1,5 @@
+import { is, move, type mut, type uint32 } from "../platform/core.js";
+import { type ClassValue, type BinderValue, type LocalValue, type ParameterValue, firstSource } from "../names/symbol.js";
 import { explicitCopy, supportsCopy } from "../types/relations.js";
 import { Kind, scalarDomain, kindBoolean, kindCallable, kindNominal, kindUInt32, kindVoid, numeric,
     conversionRule } from "../types/domains.js";
@@ -20,14 +22,13 @@ import { extractable, ownedRoot } from "./fragments.js";
 import { arrayTarget, checkArray, checkFactory } from "./collections.js";
 import type { LocalFlow } from "./locals.js";
 import { partition } from "../types/patterns.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type CoreDeclaration } from "../names/core.js";
 import { type DeclarationId, sameDeclarationId } from "../names/declaration.js";
 import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import { move, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { readPassing, ParameterList } from "../types/type-rows.js";
@@ -55,11 +56,11 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     if (value !== null && value.isCollection() && value.denotes(libraryFixedArray)) {
         return arrayTarget(syntax, headers, builder, node, value, reports);
     }
-    const classOwner = binding.classOwner();
+    const classOwner = is<ClassValue>(binding) ? binding.owner : null;
     if (classOwner === null) {
-        const first = binding.firstSource();
-        const site = binding.local() ?? binding.binder();
-        const slot = binding.slot();
+        const first = firstSource(binding);
+        const site = is<LocalValue>(binding) ? binding.site : is<BinderValue>(binding) ? binding.site : null;
+        const slot = is<ParameterValue>(binding) ? binding.slot : null;
         const original = first !== null ? bindings.nameNode(first)
             : site !== null ? syntax.child(site, 0)
             : slot !== null ? syntax.child(legacyParameter(syntax, bindings.definition(owner), slot), 0) : null;

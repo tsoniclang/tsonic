@@ -105,6 +105,17 @@ export async function probes(map) {
         if (!m.owner) lines.push(free(m));
         else if (legacyMethod(m)) {
             lines.push(body(m, new Set()).replace("view." + m.name + "(", legacyMethod(m) + "(view, "));
+        } else if (m.owner === "Bindings" && ["value", "ownerOf"].includes(m.name)) {
+            const method = m.name === "value" ? "scopedValue" : "scopeOwner";
+            lines.push(body(m, new Set()).replace("view." + m.name + "(", "view." + method + "("));
+        } else if (m.owner === "ValueBinding") {
+            const query = {
+                absence: "is<Absence>(view)",
+                slot: "is<ParameterValue>(view) ? view.slot : null",
+                local: "is<LocalValue>(view) ? view.site : null",
+                constant: "is<ConstantValue>(view) ? view.owner : null",
+            }[m.name];
+            lines.push(body(m, new Set()).replace("view." + m.name + "()", query));
         } else if (m.owner === "Problems" && m.name === "issue") {
             lines.push("export function " + symbol(m) + "(view: owned<Problems>): Choice<InputIssue, LimitIssue> {"
                 + " const failure = move(view).issue();"

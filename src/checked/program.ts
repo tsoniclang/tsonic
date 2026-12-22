@@ -1,7 +1,7 @@
 import type { ModuleId } from "../source/project.js";
 import { Id } from "../base/id.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { is, move, type borrow, type origins, type owned } from "../platform/core.js";
 import { issueCredential } from "../platform/identity.js";
 import { type ContextId, type EntryId, type ContextDomain, type EntryDomain, type TypeDomain } from "../base/ids.js";

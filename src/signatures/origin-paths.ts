@@ -1,3 +1,5 @@
+import { is, move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type TypeBinder, typeSource } from "../names/symbol.js";
 import { libraryFixedArray } from "../names/standard.js";
 import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
 import { legacyAliasTarget, legacyFieldType, legacyKind, legacyTypeParameterCount, formClass, formField,
@@ -5,10 +7,9 @@ import { legacyAliasTarget, legacyFieldType, legacyKind, legacyTypeParameterCoun
     formUnionType } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { LoanPath, type OriginLayouts } from "../types/origin-projection.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -183,13 +184,13 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
             const target = bindings.sourceType(head);
             const role = bindings.coreType(head);
             if (target !== null) {
-                if (target.position !== null) {
+                if (is<TypeBinder>(target)) {
                     generic = true;
-                    if (constructing !== null && target.owner.position === constructing.position && kind.same(formTypeName)) {
+                    if (constructing !== null && typeSource(target).owner.position === constructing.position && kind.same(formTypeName)) {
                         slot = target.position;
                     }
                     let scope = walk.scope(actuals);
-                    while (scope !== null && scope.owner.position !== target.owner.position) {
+                    while (scope !== null && scope.owner.position !== typeSource(target).owner.position) {
                         if (!reports.admitWork(chargeHeaders, 1, site)) return null;
                         scope = walk.scope(scope.outer);
                     }
@@ -197,12 +198,12 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
                         walk.visit(syntax.child(scope.application, target.position + 1), null, scope.outer, cursor.opaque);
                         continue;
                     }
-                } else if (!legacyKind(syntax, target.site).same(formInterface)) {
-                    if (layouts.empty(target.owner) || (empty !== null && empty.lookup(target.owner.position, 0) !== null)) continue;
+                } else if (!legacyKind(syntax, typeSource(target).site).same(formInterface)) {
+                    if (layouts.empty(typeSource(target).owner) || (empty !== null && empty.lookup(typeSource(target).owner.position, 0) !== null)) continue;
                     let recursive = false;
                     for (let scope = walk.scope(actuals); scope !== null; scope = walk.scope(scope.outer)) {
                         if (!reports.admitWork(chargeHeaders, 1, site)) return null;
-                        if (scope.owner.position === target.owner.position) {
+                        if (scope.owner.position === typeSource(target).owner.position) {
                             recursive = true;
                             break;
                         }
@@ -211,10 +212,10 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
                         walk.leaves += 1;
                         continue;
                     }
-                    const scope = walk.enter(target.owner, node, actuals);
-                    if (legacyKind(syntax, target.site).same(formTypeAlias)) {
-                        walk.visit(legacyAliasTarget(syntax, target.site), null, scope, cursor.opaque);
-                    } else if (!descend(syntax, bindings, target.owner, scope, cursor.opaque, walk, reports)) return null;
+                    const scope = walk.enter(typeSource(target).owner, node, actuals);
+                    if (legacyKind(syntax, typeSource(target).site).same(formTypeAlias)) {
+                        walk.visit(legacyAliasTarget(syntax, typeSource(target).site), null, scope, cursor.opaque);
+                    } else if (!descend(syntax, bindings, typeSource(target).owner, scope, cursor.opaque, walk, reports)) return null;
                     continue;
                 }
             } else if (role !== null && (role.isBorrowAccess() || role.isMutableAccess())) {

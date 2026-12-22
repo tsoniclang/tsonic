@@ -4,7 +4,7 @@ import { kindFin, kindFixedArray, kindNever, kindUInt32 } from "../types/domains
 import { typeName } from "../types/type-names.js";
 import { actIndexCopy, actIndexPlace, actIndexRead } from "./action-kinds.js";
 import type { ExpressionPosition } from "./position.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type Scalar } from "../types/value.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import { type DeclarationId } from "../names/declaration.js";

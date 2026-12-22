@@ -12,7 +12,7 @@ import { actAwait, actBindLocal, actClosure, actConditionalFieldWrite, actCondit
     actReplaceIndex, actReplaceLocal, actReplaceParameter, actReplacePayload, actResourceBuild, actResourceCall,
     actSourceCall, actValueCall } from "./action-kinds.js";
 import { installedType } from "./refinement.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type NodeList } from "../syntax/node.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";

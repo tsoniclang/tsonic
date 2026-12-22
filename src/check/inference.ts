@@ -1,9 +1,12 @@
+import { Kind, kindApplication, kindCallable, kindInterface, kindNever, kindNominal, kindUnion, kindVariable,
+    kindVoid } from "../types/domains.js";
+import { is, move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type LocalValue } from "../names/symbol.js";
 import { legacyArrowResult, legacyDefinitionName, legacyFirstArgument, legacyLocalType, legacyParameter,
     legacyParameterCount, legacyStaticLiteral, legacyTypeArguments, legacyTypeParameters } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
 import { chargeCandidate, chargeConformance } from "../diagnostics/dimensions.js";
 import { issueBOUND01, issueCALL06, issueKIND02, issueKIND03, issueLOCAL01, issueSIG03 } from "../diagnostics/codes.js";
-import { kindApplication, kindCallable, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindVoid } from "../types/domains.js";
 import type { ThreadUse } from "../signatures/threads.js";
 import { namedInput } from "./static-inputs.js";
 import type { LocalFlow } from "./locals.js";
@@ -15,7 +18,6 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
-import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { permitsThread, permitsTransfer } from "../signatures/contracts.js";
@@ -296,7 +298,7 @@ class Solutions {
         const known = rowAt(this.values, slot);
         if (known !== null && !known.defaulted) return true;
         if (!literals.hasLiteral(position)) return true;
-        const inferred = types.primitive(literals.literal(position).defaultDomain().kind);
+        const inferred = types.primitive(new Kind(literals.literal(position).defaultDomain()));
         if (known !== null) return known.type.position === inferred.position;
         this.assign(new Solution(slot, inferred, site, true));
         return true;
@@ -445,9 +447,9 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             let actual: TypeId | null;
             if (literal) actual = domain === null ? null : staticLiteral(syntax, headers.editTypes(), node, domain, reports);
             else if (source !== null && domain !== null) {
-                if (!builder.preparation.trial() && source.local !== null && !locals.writes.readableInput(node)) {
+                if (!builder.preparation.trial() && is<LocalValue>(source) && !locals.writes.readableInput(node)) {
                     return chooseRight<Candidate, Finding>(Finding.plain(issueLOCAL01,
-                        syntax.span(node), syntax.span(syntax.child(source.local, 0))));
+                        syntax.span(node), syntax.span(syntax.child(source.site, 0))));
                 }
                 const input = namedInput(syntax, headers, builder, locals, node, domain, reports);
                 if (input === null) return null;

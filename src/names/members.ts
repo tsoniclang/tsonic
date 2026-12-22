@@ -1,0 +1,186 @@
+import { Arena } from "../base/arena.js";
+import { Id } from "../base/id.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
+import { issueBIND01 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { Error, is, invalidRange, isUint32, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { Constructor, Contract, Field, OperatorKey, Routine, TypeAlias } from "../syntax/declaration.js";
+import { contractClass, routineStaticMethod } from "../syntax/declaration-roles.js";
+import type { NodeId } from "../syntax/node.js";
+import type { SlotOperator } from "../syntax/operators.js";
+import type { Syntax } from "../syntax/tree.js";
+import type { CoreId } from "./core.js";
+import { Declaration, type DeclarationId, definitionName, nameId, spelling } from "./declaration.js";
+import { Heads } from "./heads.js";
+import { DeclaredType, Family } from "./symbol.js";
+
+export function sameOperatorFamily(left: Family, right: Family): boolean {
+    return left.first.same(right.first);
+}
+
+export class OperatorGroup implements ImplicitlyCopyable {
+    readonly table: CoreId;
+    readonly slot: SlotOperator;
+    readonly family: Family;
+
+    constructor(table: CoreId, slot: SlotOperator, family: Family) {
+        this.table = table;
+        this.slot = slot;
+        this.family = family;
+    }
+}
+
+export class Operators {
+    private groups: List<OperatorGroup>;
+    private byOwner: PairIndex;
+    private byMethod: PairIndex;
+
+    constructor() {
+        this.groups = createList<OperatorGroup>();
+        this.byOwner = new PairIndex();
+        this.byMethod = new PairIndex();
+    }
+
+    register(this: mut<Operators>, heads: mut<Heads>, owner: DeclarationId, method: DeclarationId,
+        slot: SlotOperator, table: CoreId): void {
+        const next = rowCount(this.groups);
+        const known = this.byOwner.insert(owner.position, slot.position, next);
+        if (known === null) appendRow(this.groups, new OperatorGroup(table, slot, Family.single(method)));
+        else {
+            const family = heads.families.extend(rowAt(this.groups, known).family, method);
+            replaceRow(this.groups, known, new OperatorGroup(table, slot, family));
+        }
+        this.byMethod.insert(method.position, 0, known ?? next);
+    }
+
+    method(id: DeclarationId): OperatorGroup | null {
+        const index = this.byMethod.lookup(id.position, 0);
+        return index === null ? null : rowAt(this.groups, index);
+    }
+
+    family(owner: DeclarationId, operator: SlotOperator): Family | null {
+        const index = this.byOwner.lookup(owner.position, operator.position);
+        return index === null ? null : rowAt(this.groups, index).family;
+    }
+}
+
+// Field positions are relative to the declaring class. Methods and
+// constructors never occupy storage and cannot change a field's position.
+export class Members {
+    private constructors: PairIndex;
+    private instances: PairIndex;
+    private statics: PairIndex;
+    private fields: PairIndex;
+    private counts: Uint32Vector;
+    private slots: PairIndex;
+
+    constructor(count: uint32) {
+        this.constructors = new PairIndex();
+        this.instances = new PairIndex();
+        this.statics = new PairIndex();
+        this.fields = new PairIndex();
+        this.counts = new Uint32Vector(count);
+        this.slots = new PairIndex();
+    }
+
+    declare(this: mut<Members>, syntax: Syntax, id: DeclarationId, row: Declaration): DeclarationId | null {
+        this.counts.append(0);
+        const owner = row.parent;
+        if (owner === null) return null;
+        const data = syntax.production(row.definition);
+        if (is<Field>(data)) {
+            const slot = this.counts.at(owner.position);
+            this.fields.insert(owner.position, slot, id.position);
+            this.slots.insert(owner.position, id.position, slot);
+            this.counts.replace(owner.position, slot + 1);
+        }
+        if (is<Constructor>(data)) {
+            const prior = this.constructors.insert(owner.position, 0, id.position);
+            return prior === null ? null : new Id<Declaration>(prior);
+        }
+        const key = nameId(syntax, row.name);
+        if (is<Routine>(data) && data.modifiers.role.same(routineStaticMethod)) {
+            if (is<OperatorKey>(syntax.production(data.name.of(row.definition)))) return null;
+            const prior = this.statics.insert(owner.position, key.position, id.position);
+            return prior === null ? null : new Id<Declaration>(prior);
+        }
+        const prior = this.instances.insert(owner.position, key.position, id.position);
+        return prior === null ? null : new Id<Declaration>(prior);
+    }
+
+    fieldCount(owner: DeclarationId): uint32 { return this.counts.at(owner.position); }
+
+    field(owner: DeclarationId, slot: uint32): DeclarationId {
+        if (!isUint32(slot) || slot >= this.fieldCount(owner)) invalidRange("Invalid field position");
+        const position = this.fields.lookup(owner.position, slot);
+        if (position === null) throw new Error("Missing field");
+        return new Id<Declaration>(position);
+    }
+
+    position(owner: DeclarationId, field: DeclarationId): uint32 {
+        const slot = this.slots.lookup(owner.position, field.position);
+        if (slot === null) throw new Error("Field outside receiver class");
+        return slot;
+    }
+
+    initializer(owner: DeclarationId): DeclarationId | null {
+        const member = this.constructors.lookup(owner.position, 0);
+        return member === null ? null : new Id<Declaration>(member);
+    }
+
+    lookup(syntax: Syntax, owner: DeclarationId, site: NodeId, shared: boolean): DeclarationId | null {
+        const file = syntax.fileOf(syntax.definition(owner.position));
+        const name = syntax.fileOf(site).position === file.position
+            ? nameId(syntax, site) : file.findName(spelling(syntax, site));
+        if (name === null) return null;
+        const member = shared ? this.statics.lookup(owner.position, name.position)
+            : this.instances.lookup(owner.position, name.position);
+        return member === null ? null : new Id<Declaration>(member);
+    }
+}
+
+export class Declarations {
+    rows: Arena<Declaration>;
+    members: Members;
+    heads: Heads;
+
+    constructor(syntax: Syntax, prelude: boolean) {
+        this.rows = new Arena<Declaration>();
+        this.members = new Members(syntax.definitionCount());
+        this.heads = new Heads(syntax, prelude);
+    }
+
+    private insert(this: mut<Declarations>, syntax: Syntax, position: uint32): DeclarationId | null {
+        const definition = syntax.definition(position);
+        const name = definitionName(syntax, definition);
+        const parent = syntax.containingDeclaration(position);
+        const owner = parent === null ? null : new Id<Declaration>(parent);
+        const row = new Declaration(definition, name, owner, syntax.definitionEnd(position));
+        const id = this.rows.add(row);
+        const conflict = this.members.declare(syntax, id, row);
+        if (owner !== null) return conflict;
+        const data = syntax.production(definition);
+        const key = nameId(syntax, name);
+        if (is<Contract>(data) || is<TypeAlias>(data)) {
+            const prior = this.heads.declareNamedType(key, new DeclaredType(id, definition));
+            if (prior !== null) return prior.owner;
+            if (!is<Contract>(data) || !data.role.same(contractClass)) return null;
+        }
+        return this.heads.declare(syntax, key, id);
+    }
+
+    collect(this: mut<Declarations>, syntax: Syntax, reports: mut<Reports>): boolean {
+        for (let position: uint32 = 0; position < syntax.definitionCount(); position += 1) {
+            const prior = this.insert(syntax, position);
+            if (prior === null) continue;
+            const name = this.rows.at(new Id<Declaration>(position)).name;
+            const first = this.rows.at(prior).name;
+            if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
+        }
+        this.heads.close(syntax);
+        return true;
+    }
+}

@@ -9,9 +9,9 @@ import { typeName } from "../types/type-names.js";
 import { actArithmetic, actCompound, actFieldPlace, actIndexPlace, actLocalPlace, actOperatorCall, actOperatorUpdate,
     actParameterPlace, actPayloadPlace } from "./action-kinds.js";
 import { valueMode } from "../types/origins.js";
-import type { Family } from "../binding/links.js";
-import type { Bindings } from "../binding/scopes.js";
-import { sameOperatorFamily } from "../binding/binding-rows.js";
+import type { Family } from "../names/symbol.js";
+import type { Bindings } from "../names/scopes.js";
+import { sameOperatorFamily } from "../names/members.js";
 import type { Headers } from "../signatures/headers.js";
 import { type PendingOperands, resolveOperands } from "./literals.js";
 import type { LocalFlow } from "./locals.js";
@@ -22,8 +22,7 @@ import { type TypeId } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { comparison, integerOnly, type NumericOperator, operatorSlot, shift, type SlotOperator, opAdd, opSubtract,
-    opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight } from
-    "../types/operators.js";
+    opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight } from "../syntax/operators.js";
 import { move, Error, type mut } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Types } from "../types/formation.js";

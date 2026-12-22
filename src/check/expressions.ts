@@ -1,3 +1,5 @@
+import { is, move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type Absence, type ClassValue, type Family, type BinderValue, type LocalValue, type ConstantValue, type ParameterValue } from "../names/symbol.js";
 import { implicitCopy, supportsCopy } from "../types/relations.js";
 import { legacyFunctionModifier, legacyKind, legacyLiteralOnly, legacyLocalType, legacyLoopInitializer,
     legacyLoopTest, legacyParameter, legacyTypeParameterCount, legacyUngroup, formArrow, formAssign,
@@ -19,14 +21,13 @@ import type { ExpressionPosition } from "./position.js";
 import { selectIndex } from "./indexing.js";
 import { formClosure, type PendingArrow } from "./closures.js";
 import { partitionAbsence } from "../types/patterns.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { comparison, type NumericOperator, operatorSlot, shift } from "../syntax/operators.js";
-import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Types } from "../types/formation.js";
@@ -109,12 +110,12 @@ export class Visit {
         this.checked = checked;
         this.node = node;
         this.resultPosition = resultPosition;
-        const named = form.same(formCall) ? bindings.callTarget(owner, node) : null;
-        const family = named === null ? null : named.family;
+        const named = form.same(formCall) ? bindings.callTarget(node) : null;
+        const family = is<Family>(named) ? named : null;
         if (family !== null && reports.admitWork(chargeCandidate, family.count(), syntax.span(node))) {
             this.candidates = Candidates.declarations(family, null);
         }
-        this.intrinsic = !form.same(formCall) ? null : named === null ? bindings.finFactory(owner, node)
+        this.intrinsic = !form.same(formCall) ? null : named === null ? bindings.finFactory(node)
             : intrinsicCallee(bindings.coreValue(named));
         this.next = form.same(formFor) ? legacyLoopInitializer(syntax, node) === null ? 0 : 1
             : form.same(formUninitializedLet) || form.same(formArrow) ? syntax.childCount(node)
@@ -267,13 +268,13 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
     const node = visit.node;
     const target = bindings.expressionValue(owner, node);
     if (target === null) return bindings.missingValue(node, reports);
-    if (target.absence()) return evaluation(actAbsence, headers.editTypes().primitive(kindAbsence));
-    const local = target.local();
+    if (is<Absence>(target)) return evaluation(actAbsence, headers.editTypes().primitive(kindAbsence));
+    const local = is<LocalValue>(target) ? target.site : null;
     if (local !== null) {
         return locals.access(syntax, headers.types(), builder, node, local,
             visit.position, visit.resultPosition, reports);
     }
-    const binder = target.binder();
+    const binder = is<BinderValue>(target) ? target.site : null;
     if (binder !== null) {
         const variable = headers.typeAt(binder);
         if (variable === null) return null;
@@ -285,7 +286,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         }
         return builder.output.ops.addStaticRead(domain, variable);
     }
-    const constant = target.constant();
+    const constant = is<ConstantValue>(target) ? target.owner : null;
     if (constant !== null) {
         if (!builder.preparation.requireHeader(syntax, headers.inputs, constant, node, reports)) return null;
         if (!headers.resolved(syntax, constant)) {
@@ -310,7 +311,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         }
         return builder.output.ops.addConstantRead(type, constant, bindings.definition(constant), visit.resultPosition);
     }
-    const family = target.family;
+    const family = is<Family>(target) ? target : null;
     if (family !== null) {
         const first = family.first;
         if (family.count() !== 1 || legacyTypeParameterCount(syntax, bindings.definition(first)) !== 0) {
@@ -332,9 +333,9 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         }
         return builder.output.ops.addNamedFunction(new NamedFunction(actFunctionValue, headers.callableType(syntax, first), first, 0, null));
     }
-    const position = target.slot();
+    const position = is<ParameterValue>(target) ? target.slot : null;
     if (position === null) {
-        const classOwner = target.classOwner();
+        const classOwner = is<ClassValue>(target) ? target.owner : null;
         if (classOwner !== null && visit.position.receiver()) {
             return builder.output.ops.addClassQualifier(headers.editTypes().primitive(kindVoid), classOwner);
         }

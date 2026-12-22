@@ -5,7 +5,7 @@ import { actArrowParameter, actClosure, actComptime, actComptimeTarget, actConve
     actCopyTarget, actExplicitCopy, actExplicitMove, actExternalCall, actFieldRead, actFinFactory, actFinFrom,
     actLocalRead, actMethodCall, actMethodTarget, actMoveClosure, actMoveTarget, actParameterRead, actPatternTarget,
     actReceiver, actResourceCall, actResourceTarget, actSourceCall, actTypeTest } from "../check/action-kinds.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import type { Bodies, CheckedBody } from "../check/body-data.js";
 import type { CapturePlan } from "../check/environment.js";
 import type { Action } from "../check/action-columns.js";

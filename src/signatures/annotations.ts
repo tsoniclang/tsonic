@@ -1,3 +1,5 @@
+import { is, move, Error, invalidRange, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { type ClassValue, type TypeBinder, type DeclaredType, typeSource, extentInput } from "../names/symbol.js";
 import { Kind, libraryKind, scalarDomain, atomicDomain, kindInterface, kindNominal, kindVariable, kindVoid,
     kindWildcard } from "../types/domains.js";
 import { libraryAtomic, libraryTask } from "../names/standard.js";
@@ -19,14 +21,12 @@ import type { CoreDeclaration } from "../names/core.js";
 import { type NodeList } from "../syntax/node.js";
 import { conventionRoot } from "./origins.js";
 import { staticLiteral } from "./static.js";
-import type { Bindings } from "../binding/scopes.js";
-import { extentInput } from "../binding/binding-rows.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import { move, Error, invalidRange, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
@@ -227,15 +227,15 @@ export class SignatureFormation {
         const expected = types.constructorArity(formal);
         let arity: uint32 = 0;
         if (target !== null) {
-            const template = this.annotations.get(target.site);
+            const template = this.annotations.get(typeSource(target).site);
             if (template === null) return null;
-            if (target.position !== null) {
+            if (is<TypeBinder>(target)) {
                 arity = types.constructorArity(template);
                 if (arity === expected) return template;
-            } else if (!legacyKind(syntax, target.site).same(formInterface) && this.pending.kinds.unrestricted(target.owner)
+            } else if (!legacyKind(syntax, typeSource(target).site).same(formInterface) && this.pending.kinds.unrestricted(typeSource(target).owner)
                 && !types.kind(template).same(kindVoid)) {
-                arity = legacyTypeParameterCount(syntax, target.site);
-                if (arity === expected) return types.constructorType(target.owner, arity, template);
+                arity = legacyTypeParameterCount(syntax, typeSource(target).site);
+                if (arity === expected) return types.constructorType(typeSource(target).owner, arity, template);
             }
         }
         reports.report(Finding.difference(issueKIND02, syntax.span(node), syntax.span(binder), expected, arity));
@@ -305,32 +305,32 @@ export class SignatureFormation {
             if (role === null || (hasValue && !role.isScalar())) return null;
             return this.standard(syntax, node, head, role, types, application, reports);
         }
-        const contract = legacyKind(syntax, target.site).same(formInterface);
+        const contract = legacyKind(syntax, typeSource(target).site).same(formInterface);
         if (hasValue && contract) return null;
-        const value = contract ? this.annotations.interfaceType(target.owner) : null;
-        const declared = syntax.span(legacyDefinitionName(syntax, target.site));
+        const value = contract ? this.annotations.interfaceType(typeSource(target).owner) : null;
+        const declared = syntax.span(legacyDefinitionName(syntax, typeSource(target).site));
         if (contract && value === null) {
             reports.report(Finding.plain(issueCAP01, syntax.span(head), declared));
             return null;
         }
-        if (target.position !== null && bindings.staticBound(target.site) !== null
+        if (is<TypeBinder>(target) && bindings.staticBound(typeSource(target).site) !== null
             && !directInput && this.pending.kinds.staticBinder(node) === null) {
             reports.report(Finding.plain(issueKIND03, syntax.span(node), declared));
             return null;
         }
         const supplied: uint32 = application ? syntax.childCount(node) - 1 : 0;
-        const required = target.position === null
-            ? legacyTypeParameterCount(syntax, target.site) : types.bounds.binderArity(target.owner, target.position);
+        const required = is<DeclaredType>(target)
+            ? legacyTypeParameterCount(syntax, typeSource(target).site) : types.bounds.binderArity(typeSource(target).owner, target.position);
         if (required === 0 && application) {
             reports.report(Finding.difference(issueSIG04, syntax.span(head), declared, "TypeConstructor", "Type"));
             return null;
         }
         if (!contract && directInput && required > 0 && !application) {
-            const template = this.annotations.get(target.site);
+            const template = this.annotations.get(typeSource(target).site);
             if (template === null) return null;
-            if (target.position !== null) return template;
-            if (this.pending.kinds.unrestricted(target.owner) && !types.kind(template).same(kindVoid)) {
-                return types.constructorType(target.owner, required, template);
+            if (is<TypeBinder>(target)) return template;
+            if (this.pending.kinds.unrestricted(typeSource(target).owner) && !types.kind(template).same(kindVoid)) {
+                return types.constructorType(typeSource(target).owner, required, template);
             }
             if (!hasValue) reports.report(Finding.difference(issueKIND02, syntax.span(node), declared, required, 0));
             return null;
@@ -339,7 +339,7 @@ export class SignatureFormation {
             reports.report(Finding.difference(issueSIG03, syntax.span(node), declared, required, supplied));
             return null;
         }
-        const template = value ?? this.annotations.get(target.site);
+        const template = value ?? this.annotations.get(typeSource(target).site);
         if (template === null || !application) return template;
         this.pending.items.clear();
         for (let position: uint32 = 0; position < supplied; position += 1) {
@@ -347,7 +347,7 @@ export class SignatureFormation {
             if (actual === null) return null;
             this.pending.items.append(actual);
         }
-        if (target.position !== null) {
+        if (is<TypeBinder>(target)) {
             if (!reports.admitWork(chargeSubstitution, supplied, syntax.span(node))) return null;
             for (let index: uint32 = 0; index < supplied; index += 1) {
                 const site = syntax.span(syntax.child(node, index + 1));
@@ -355,7 +355,7 @@ export class SignatureFormation {
             }
             return types.application(template, this.pending.items);
         }
-        return this.pending.substitutions.apply(types, target.owner, template, this.pending.items, reports, syntax.span(node));
+        return this.pending.substitutions.apply(types, typeSource(target).owner, template, this.pending.items, reports, syntax.span(node));
     }
 
     private resolveRange(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, types: mut<Types>,
@@ -377,7 +377,7 @@ export class SignatureFormation {
                 this.annotations.loans.authorize(syntax, bindings, legacyResult(syntax, input), true);
             } else if (form.same(formTypeApplication)) {
                 const family = bindings.sourceType(syntax.child(input, 0));
-                if (family !== null && family.position === null
+                if (is<DeclaredType>(family)
                     && !this.pending.kinds.expect(syntax, types, input, family.owner, reports)) return false;
             }
         }
@@ -416,7 +416,7 @@ export class SignatureFormation {
                 if (domain === null) throw new Error("Missing static domain");
                 const target = kind.same(formTypeName) ? bindings.sourceType(node) : null;
                 const term = legacyStaticLiteral(syntax, node) ? staticLiteral(syntax, types, node, domain, reports)
-                    : target !== null && target.position !== null ? this.annotations.get(target.site) : null;
+                    : target !== null && is<TypeBinder>(target) ? this.annotations.get(typeSource(target).site) : null;
                 if (reports.stopped()) return false;
                 if (term !== null && sameTypeId(types.staticDomain(term), domain)) this.annotations.assign(node, term);
                 else if (!reports.report(Finding.plain(issueKIND03,
@@ -457,7 +457,7 @@ export class SignatureFormation {
         if (!legacyKind(syntax, claim).same(formTypeApplication)) return move(argumentsList);
         const contract = bindings.sourceType(syntax.child(claim, 0));
         if (contract === null) throw new Error("Missing source constraint");
-        if (!this.pending.kinds.expect(syntax, types, claim, contract.owner, reports)) return null;
+        if (!this.pending.kinds.expect(syntax, types, claim, typeSource(contract).owner, reports)) return null;
         const first = syntax.child(claim, 1);
         if (!this.resolveRange(syntax, bindings, types, first.position, syntax.subtreeEnd(claim), self, reports, null, null)) return null;
         for (let slot: uint32 = 1; slot < syntax.childCount(claim); slot += 1) {
@@ -479,7 +479,7 @@ export class SignatureFormation {
             if (form.same(formCall) && legacyTypeArguments(syntax, target) !== null) {
                 const name = legacyUngroup(syntax, syntax.child(target, 0));
                 if (legacyKind(syntax, name).same(formValueName)) {
-                    const value = bindings.coreValue(bindings.callTarget(id, target));
+                    const value = bindings.coreValue(bindings.callTarget(target));
                     if (value !== null && value.isPatternOperation()) pattern = legacyTypeArguments(syntax, target);
                 }
             }
@@ -507,7 +507,7 @@ export class SignatureFormation {
             if (!form.same(formTypeArguments) && (!form.same(formConstructorTarget) || syntax.childCount(target) < 2)) continue;
             if (form.same(formConstructorTarget)) {
                 const value = bindings.expressionValue(id, syntax.child(target, 0));
-                const declared = value === null ? null : value.classOwner();
+                const declared = is<ClassValue>(value) ? value.owner : null;
                 if (declared !== null && !this.editWork().kinds.expect(syntax, types, target, declared, reports)) return false;
             }
             const first: uint32 = form.same(formTypeArguments) ? 0 : 1;

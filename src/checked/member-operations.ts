@@ -1,3 +1,5 @@
+import { is, Error, type uint32 } from "../platform/core.js";
+import { type ClassValue, typeSource } from "../names/symbol.js";
 import { Kind, libraryKind, kindFin, kindFixedArray, kindGuard, kindInterface, kindNever, kindNominal,
     kindShared, kindUInt32, kindVariable, kindVoid } from "../types/domains.js";
 import { libraryFixedArray } from "../names/standard.js";
@@ -13,14 +15,13 @@ import { actArrayName, actArrayTarget, actClassQualifier, actCompound, actCondit
     actPayloadPlace, actPayloadRead, actReceiver, actReceiverCopy, actReplaceField, actReplaceIndex, actReplaceLocal,
     actReplaceParameter, actReplacePayload, actResourceBuild, actResourceConstructor, actResourceName,
     actResourceTarget, actSourceCall } from "../check/action-kinds.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { updateOperator } from "../check/arithmetic.js";
 import type { Bodies, CheckedBody } from "../check/body-data.js";
 import type { Action } from "../check/action-columns.js";
 import { type ContextId, sameTypeId, type ContextDomain } from "../base/ids.js";
 import { type DeclarationId, sameDeclarationId } from "../names/declaration.js";
 import { type NodeId } from "../syntax/node.js";
-import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { checkAnnotation } from "./declarations.js";
@@ -52,7 +53,7 @@ export function checkMember(syntax: Syntax, bindings: Bindings, headers: Headers
         const method = bodies.ops.method.get(operation);
         const bound = method.bound;
         const contract = bound === null ? null : bindings.sourceType(bound);
-        const owner = base !== null && base.kind.same(actClassQualifier) ? bodies.ops.qualifier.get(base).declaration : contract !== null ? contract.owner
+        const owner = base !== null && base.kind.same(actClassQualifier) ? bodies.ops.qualifier.get(base).declaration : contract !== null ? typeSource(contract).owner
             : base !== null && (headers.types().kind(base.type).same(kindNominal) || headers.types().kind(base.type).same(kindInterface)) ? headers.types().nominalOwner(base.type) : null;
         if (base === null || member === null || !member.kind.same(actMethodName) || owner === null
             || !sameMethod(bodies.ops.method.get(member), method)
@@ -190,7 +191,7 @@ export function checkDestination(syntax: Syntax, bindings: Bindings, headers: He
     }
     if (operation.kind.same(actClassQualifier)) {
         const value = bindings.expressionValue(declaration, site);
-        const owner = value === null ? null : value.classOwner();
+        const owner = is<ClassValue>(value) ? value.owner : null;
         if (owner === null || owner.position !== bodies.ops.qualifier.get(operation).declaration.position || !headers.types().kind(operation.type).same(kindVoid)) {
             throw new Error("Crossed class qualifier");
         }
@@ -233,7 +234,7 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: H
             throw new Error("Crossed array construction");
         }
     } else {
-        const owner = binding === null ? null : binding.classOwner();
+        const owner = is<ClassValue>(binding) ? binding.owner : null;
         if (!operation.kind.same(actConstruct) || !selected.kind.same(actConstructorTarget) || !identifier.kind.same(actConstructorName)
             || owner === null || types.nominalOwner(operation.type).position !== owner.position) {
             throw new Error("Crossed class construction");

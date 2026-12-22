@@ -18,7 +18,7 @@ import { valueMode } from "../types/origins.js";
 import { recordHandoff } from "./retention.js";
 import { exclusiveInvocation } from "./loans.js";
 import { resultNeedsCopy, dependencies, Requirements } from "./loan-sources.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";

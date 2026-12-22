@@ -4,7 +4,7 @@ import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { issueARROW01 } from "../diagnostics/codes.js";
 import { kindCallable, kindUnion } from "../types/domains.js";
 import { actArrowParameter, actArrowParameterName } from "./action-kinds.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import type { CoreDeclaration } from "../names/core.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";
@@ -154,7 +154,7 @@ export function contextualArrow(syntax: Syntax, bindings: Bindings, owner: Decla
     let site = legacyUngroup(syntax, node);
     let movement: CoreDeclaration | null = null;
     if (legacyKind(syntax, site).same(formCall) && legacyTypeArguments(syntax, site) === null && legacyArgumentCount(syntax, site) === 1) {
-        const operation = bindings.coreValue(bindings.callTarget(owner, site));
+        const operation = bindings.coreValue(bindings.callTarget(site));
         if (operation === null || !operation.isMoveOperation()) return null;
         movement = operation;
         site = legacyUngroup(syntax, legacyArgument(syntax, site, 0));

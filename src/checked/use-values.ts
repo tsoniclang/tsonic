@@ -1,3 +1,5 @@
+import { is, Error } from "../platform/core.js";
+import { type LocalValue } from "../names/symbol.js";
 import { legacyFieldType } from "../syntax/legacy.js";
 import type { ConversionRule, BranchOutcome, NumericOperator, ReleaseRole } from "../platform/vocabulary.js";
 import { scalarConstant } from "../types/value.js";
@@ -15,7 +17,6 @@ import type { ResultAccess } from "./observations.js";
 import { CheckedConstant } from "./constant.js";
 import { convertPreserve, convertIntegerModulo, convertRoundInteger, convertTruncateOrFault, convertRoundFloat } from "../types/domains.js";
 import { instanceKey } from "../base/ids.js";
-import { Error } from "../platform/core.js";
 import type { NodeRef, TypeRef } from "./references.js";
 import { operatorName, projectedType, requireRelease, type CheckedUseFields } from "./use-fields.js";
 
@@ -106,7 +107,7 @@ export function selectedLocalAccess(view: CheckedUseFields): ResultAccess {
 export function selectedLocal(view: CheckedUseFields): NodeRef {
     if (view.role === "StaticArgument") {
         const source = view.data.bindings.inputSource(view.node);
-        if (source !== null && source.local !== null) return issueCredential(view.data.refs.node, source.local.position);
+        if (is<LocalValue>(source)) return issueCredential(view.data.refs.node, source.site.position);
     }
     const action = view.data.bodies.actionAt(view.node);
     if (action === null || (!action.kind.same(actArrowParameter) && !action.kind.same(actArrowParameterName)

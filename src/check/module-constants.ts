@@ -1,3 +1,5 @@
+import { is, Error, type mut, type uint32 } from "../platform/core.js";
+import { type ConstantValue } from "../names/symbol.js";
 import { legacyConstantValue, legacyKind, legacyLocalType, formArrow, formBlock, formIndex, formShiftLeft,
     formShiftRight, formValueName } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
@@ -10,7 +12,7 @@ import { actArithmetic, actIndexCopy, actIndexRead } from "./action-kinds.js";
 import { valueMode } from "../types/origins.js";
 import { type NodeList } from "../syntax/node.js";
 import { checkIndex } from "./indexing.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { ScalarFacts } from "../evaluate/constants.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
@@ -18,7 +20,6 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { shift } from "../syntax/operators.js";
 import type { Initializer } from "./preparation.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { checkCount } from "./arithmetic.js";
@@ -73,7 +74,7 @@ export class ModuleValues {
                 continue;
             }
             const target = bindings.expressionValue(owner, site);
-            const constant = target === null ? null : target.constant();
+            const constant = is<ConstantValue>(target) ? target.owner : null;
             if (constant === null || headers.resolved(syntax, constant)) continue;
             if (legacyLocalType(syntax, bindings.definition(constant)) !== null) continue;
             builder.preparation.needType(syntax, constant, site, reports, null);

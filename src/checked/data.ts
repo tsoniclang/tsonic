@@ -1,4 +1,4 @@
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import type { Bodies } from "../check/body-data.js";
 import { type EntryId } from "../base/ids.js";
 import type { Choice } from "../platform/choice.js";

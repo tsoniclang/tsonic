@@ -12,7 +12,7 @@ import { actClosure, actExternalValue, actFunctionValue, actValueCall, actCondit
 import type { Types } from "../types/formation.js";
 import { valueMode } from "../types/origins.js";
 import { type NodeList } from "../syntax/node.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type InstanceId, type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";

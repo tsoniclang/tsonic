@@ -1,3 +1,4 @@
+import { typeSource } from "../names/symbol.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
 import { legacyConstraintHead, legacyImplementations, legacyKind, legacyTypeParameterCount,
     legacyTypeParameters, formInterface, formStaticMethod, formTypeApplication } from "../syntax/legacy.js";
@@ -9,7 +10,7 @@ import { kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from
 import { sendable, shareable, type TransferCapability } from "../names/standard.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { matchPattern } from "../types/patterns.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";
@@ -99,10 +100,10 @@ export class Contracts {
         receiver: TypeId, claim: NodeId, reports: mut<Reports>): boolean {
         const head = legacyConstraintHead(syntax, claim);
         const role = bindings.sourceType(head);
-        if (role === null || !legacyKind(syntax, role.site).same(formInterface)) return true;
-        const declared = syntax.span(bindings.nameNode(role.owner));
+        if (role === null || !legacyKind(syntax, typeSource(role).site).same(formInterface)) return true;
+        const declared = syntax.span(bindings.nameNode(typeSource(role).owner));
         const site = syntax.span(claim);
-        const arity = legacyTypeParameterCount(syntax, role.site);
+        const arity = legacyTypeParameterCount(syntax, typeSource(role).site);
         const count: uint32 = legacyKind(syntax, claim).same(formTypeApplication) ? syntax.childCount(claim) - 1 : 0;
         if (count !== 0 && arity === 0) return reports.report(Finding.difference(issueSIG04, syntax.span(head),
             declared, "TypeConstructor", "Type"));
@@ -113,7 +114,7 @@ export class Contracts {
             ? formation.annotations.get(bindings.definition(parent)) : null;
         const argumentsList = formation.constraintArguments(syntax, bindings, types, claim, self, reports);
         if (argumentsList === null) return !reports.stopped();
-        const contract = formation.annotations.get(role.site);
+        const contract = formation.annotations.get(typeSource(role).site);
         if (contract === null) throw new Error("Missing interface header");
         const environment = formation.editWork().substitutions.implementation(types, contract, receiver, argumentsList, reports, site);
         if (environment === null) return !reports.stopped();

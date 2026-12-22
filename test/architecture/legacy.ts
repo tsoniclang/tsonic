@@ -4,8 +4,6 @@ import ts from "typescript";
 
 // Delete a caller as soon as it reads typed productions. Never add a caller.
 const projections = new Set([
-    "binding/binding-rows.ts", "binding/links.ts", "binding/locals.ts", "binding/resolve-names.ts",
-    "binding/scopes.ts", "binding/type-order.ts",
     "check/access.ts", "check/application.ts", "check/arithmetic.ts", "check/bodies.ts", "check/body-data.ts",
     "check/calls.ts", "check/captures.ts", "check/closures.ts", "check/collections.ts", "check/conditions.ts",
     "check/contexts.ts", "check/control.ts", "check/effects.ts", "check/expressions.ts", "check/external.ts",

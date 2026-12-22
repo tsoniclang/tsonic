@@ -3,7 +3,7 @@ import { issueBODY03 } from "../diagnostics/codes.js";
 import { kindAbsence, kindBoolean, kindInterface, kindNever, kindNominal, kindString, kindUnion, kindVoid } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
 import { actAndThen, actConditional, actEqual, actNot, actNotEqual, actOrElse } from "./action-kinds.js";
-import type { Bindings } from "../binding/scopes.js";
+import type { Bindings } from "../names/scopes.js";
 import { type NodeId } from "../syntax/node.js";
 import { type TypeId } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";

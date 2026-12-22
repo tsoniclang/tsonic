@@ -1,8 +1,10 @@
+import { Constructor, Contract, Field, ModuleConstant, OperatorKey, Routine, TypeAlias } from "../syntax/declaration.js";
+import { Identifier } from "../syntax/production.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import type { NodeId } from "../syntax/node.js";
+import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import type { NameId, NodeId } from "../syntax/node.js";
 import { Block, ForLoop } from "../syntax/statement.js";
 import type { Syntax } from "../syntax/tree.js";
 
@@ -76,4 +78,38 @@ export class Scopes {
             this.locations.append(scope);
         } else this.locations.append(parent);
     }
+}
+
+export function nameId(syntax: Syntax, node: NodeId): NameId {
+    const data = syntax.production(node);
+    if (!is<Identifier>(data)) throw new Error("Expected name");
+    return syntax.nameId(node, data);
+}
+
+export function spelling(syntax: Syntax, node: NodeId): string {
+    const data = syntax.production(node);
+    if (!is<Identifier>(data)) throw new Error("Expected name");
+    return syntax.spelling(node, data);
+}
+
+export function definitionName(syntax: Syntax, node: NodeId): NodeId {
+    const data = syntax.production(node);
+    if (is<Contract>(data)) return data.header.name.of(node);
+    if (is<TypeAlias>(data)) return data.name.of(node);
+    if (is<ModuleConstant>(data)) return data.name.of(node);
+    if (is<Field>(data)) return data.name.of(node);
+    if (is<Constructor>(data)) return data.name.of(node);
+    if (!is<Routine>(data)) throw new Error("Expected declaration");
+    const name = data.name.of(node);
+    const key = syntax.production(name);
+    return is<OperatorKey>(key) ? key.name.of(name) : name;
+}
+
+export function exported(syntax: Syntax, node: NodeId): boolean {
+    const data = syntax.production(node);
+    if (is<Routine>(data)) return data.modifiers.exported;
+    if (is<ModuleConstant>(data)) return data.exported;
+    if (is<Contract>(data)) return data.exported;
+    if (is<TypeAlias>(data)) return data.exported;
+    return false;
 }
