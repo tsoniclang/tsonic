@@ -2,6 +2,7 @@ import type { Charge } from "../diagnostics/charge.js";
 import type { LimitIssue } from "../diagnostics/refusal.js";
 import { move, type uint32 } from "../platform/core.js";
 import type { ByteWidth } from "../platform/input.js";
+import type { RefusalKind } from "../platform/vocabulary.js";
 import { appendRow, createList, type List } from "../platform/list.js";
 import type { ModuleKey } from "../source/project.js";
 import type { Span } from "../source/span.js";
@@ -34,7 +35,7 @@ function trailRows(charge: Charge): List<TrailRow> {
 }
 
 export class LimitRow {
-    readonly kind: string;
+    readonly kind: RefusalKind;
     readonly dimension: string;
     readonly used: uint32;
     readonly requested: ByteWidth;

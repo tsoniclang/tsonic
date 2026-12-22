@@ -16,7 +16,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/key | `InstanceKey`, `ClosureKey`, `DeliveryKey`, `ExternalKey`, `ModuleConstantKey`: what a body refers to outside itself | what they stand for, which is in `Program` |
 | core/constant | the union `Constant`: scalar, text, absence, aggregate, filled array, callable; `ChangedElement` | literals without a type |
 | core/origin | `Origin { node, role }`: the syntax an operation comes from | positions in text |
-| core/slot | `Slot`, `SlotRole` | releases |
+| core/slot | `Slot`, `SlotRole`, `SlotName` | releases |
 | core/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
 | core/transfer | `Move`, `Copy`, `Borrow`, `Write` | |
 | core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test` | the shared descriptors and arithmetic in `types` |
@@ -27,6 +27,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/block | `Block`: operations in order | |
 | core/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/builder | helpers of lowering that write common rows | |
+| core/inputs | the slots that an operation reads, in order | what the blocks inside it read |
 | core/walk | execution order | |
 | core/edge | `Edge { operation, way }` | |
 | core/release | `Release`, `ReleaseStep`, `ScopeExit`, `Flag` | computing them |
@@ -36,7 +37,6 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/layout | `ClassLayout`, `Field`, `Cleanup` and its parts | sizes and representation |
 | core/delivery | `Delivery` | choosing a function for a slot |
 | program/boundary | `External`, `ModuleConstant`, `Entry`, `Module`, `Site` | loading an implementation |
-| program/inputs | the slots that an operation reads, in order | what the blocks inside it read |
 | program/nesting | which temporaries can be written at their use | |
 | program/program | `ProgramRows`, which are filled once, and `Program`, which supplies closed layout facts to the type store and takes ownership of the rows | |
 
@@ -49,7 +49,7 @@ A **slot** is storage of one body.
 | role | `InputSlot(position)`, `LocalSlot`, `TemporarySlot`, `CaptureSlot(position)`, `ResultSlot` or `ErrorSlot` of a handler |
 | type | type of the value, or of the referent if the slot holds a loan |
 | content | the passing mode of part 1: owned, or a loan for reading or for changing |
-| name | written name, or null |
+| name | `SlotName { text, origin }`: the written name and its declaration. Null for a slot that has no name in the source. |
 | scope | the scope that owns it |
 
 A receiver is input 0. There is no other special case for it.
@@ -154,7 +154,7 @@ A full expression that owns temporaries has a `Scope` of its own.
 | `ByArm(place, arms)` | it is there if one of these arms is active |
 | `ByFlag(flag)` | a `Flag` decides. The flag lists the edges that set it and the edges that clear it. |
 
-`plain` is true if the release does nothing except to give the storage back. A target with a garbage collector skips it.
+`plain` is true if the release does nothing except to give the storage back. A target with a garbage collector skips it. A value of an implicitly copyable type has no release at all: it owns nothing, and its storage is that of the slot.
 
 `ReleaseStep` is a `Release`, or `Either(flag, first, second)` if two paths acquired owners in a different order. The edges of the flag tell the two apart.
 
@@ -245,7 +245,7 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | `entries()` | exported name, module and instance, for each root |
 | `main()` | instance of the program, or null for a library |
 | `site(origin)` | package, module path, start and end in the source |
-| `name(id)` | the written name of a slot |
+| `name(id)` | the written name of a slot, and where it is declared |
 
 `Signature { inputs, result, resultContent, origins }`, and `Input { type, content }` with the same `Content` as a slot. `origins` is the result binding of the declaration, for clients that show or check the contract.
 

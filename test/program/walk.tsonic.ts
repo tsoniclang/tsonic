@@ -9,6 +9,7 @@ import { OperationRow } from "../../src/core/operation.js";
 import { Origin, roleWritten } from "../../src/core/origin.js";
 import { type ReleaseStep, ScopeExit } from "../../src/core/release.js";
 import { Run } from "../../src/core/run.js";
+import { SlotName } from "../../src/core/slot.js";
 import { Facts, Verified } from "../../src/core/verified.js";
 import { after, afterLoop, afterRelease, control, Cursor, enterBody, enterStep, exitOf, last, loopBody,
     loopStep, propagate } from "../../src/core/walk.js";
@@ -33,9 +34,9 @@ export function phases(): boolean {
 export function order(): boolean {
     let builder = new Builder();
     const type = new Id<TypeRow>(0);
-    const input = builder.input(type, ownedPassing, "x");
-    const place = builder.place(input);
     const origin = new Origin(new Id<Node>(0), roleWritten);
+    const input = builder.input(type, ownedPassing, new SlotName("x", origin));
+    const place = builder.place(input);
     let inside = new IdList<OperationRow>();
     const mark = builder.loop();
     const jump = builder.append(inside, origin, new Leave(new BreakExit(mark)));

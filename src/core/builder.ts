@@ -7,7 +7,7 @@ import { type Operation, type OperationId, OperationRow } from "./operation.js";
 import type { Origin } from "./origin.js";
 import { Place, type PlaceId, type Step } from "./place.js";
 import { Run } from "./run.js";
-import { InputSlot, Slot, type SlotId, temporarySlot } from "./slot.js";
+import { InputSlot, localSlot, resultSlot, Slot, type SlotId, type SlotName, temporarySlot } from "./slot.js";
 import { ownedPassing, type PassingMode, type TypeId } from "../types/type-rows.js";
 
 // Input order and block order are independent of when lowering needs a new slot.
@@ -26,12 +26,21 @@ export class Builder {
     scope(this: mut<Builder>): ScopeId { return this.rows.scopes.add(new ScopeMark()); }
     loop(this: mut<Builder>): LoopId { return this.rows.loops.add(new LoopMark()); }
 
-    input(this: mut<Builder>, type: TypeId, content: PassingMode, name: string): SlotId {
+    input(this: mut<Builder>, type: TypeId, content: PassingMode, name: SlotName): SlotId {
         const role = new InputSlot(this.inputs.count());
         const slot = new Slot(role, type, content, name, this.root);
         const id = this.rows.slots.add(slot);
         this.inputs.append(id);
         return id;
+    }
+
+    local(this: mut<Builder>, type: TypeId, content: PassingMode, name: SlotName, scope: ScopeId): SlotId {
+        return this.rows.slots.add(new Slot(localSlot, type, content, name, scope));
+    }
+
+    // What `finish` is given if the body has a result.
+    result(this: mut<Builder>, type: TypeId, content: PassingMode): SlotId {
+        return this.rows.slots.add(new Slot(resultSlot, type, content, null, this.root));
     }
 
     temporary(this: mut<Builder>, type: TypeId, scope: ScopeId): SlotId {

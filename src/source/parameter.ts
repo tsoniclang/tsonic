@@ -1,6 +1,5 @@
 import { is, type ImplicitlyCopyable } from "../platform/core.js";
 import { validLabel } from "../platform/text.js";
-import { validFlag } from "./project.js";
 import { type Callback, callbackNamed, type Write, writeNamed } from "./provider-effects.js";
 
 export class ExcludeSignedMinimum implements ImplicitlyCopyable {}
@@ -48,6 +47,6 @@ export function parameterNamed(normal: string, failure: string, retained: boolea
     const success = writeNamed(normal);
     const fault = writeNamed(failure);
     const called = callbackNamed(callback);
-    if (success === null || fault === null || called === null || !validFlag(retained)) return null;
+    if (success === null || fault === null || called === null) return null;
     return new ParameterRule(success, fault, retained, called, null);
 }

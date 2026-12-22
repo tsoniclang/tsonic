@@ -1,15 +1,15 @@
 import { Id } from "../base/id.js";
-import { ArrayBuild, ArrayFill, Begin, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "../core/build.js";
-import type { BodyRows } from "../core/body.js";
-import { Call, ValueTarget } from "../core/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Not, Test, Unary } from "../core/compute.js";
-import type { Constant } from "../core/constant.js";
-import { Await, Choose, type Control, Leave, ThrowExit, Yield } from "../core/control.js";
-import type { Operation } from "../core/operation.js";
-import { ElementStep, type Operand, type Place, type PlaceId, type Taken, TargetStep } from "../core/place.js";
-import type { Run } from "../core/run.js";
-import type { Slot, SlotId } from "../core/slot.js";
-import { Borrow, Copy, Move, type Transfer } from "../core/transfer.js";
+import { ArrayBuild, ArrayFill, Begin, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "./build.js";
+import type { BodyRows } from "./body.js";
+import { Call, ValueTarget } from "./call.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Not, Test, Unary } from "./compute.js";
+import type { Constant } from "./constant.js";
+import { Await, Choose, type Control, Leave, ThrowExit, Yield } from "./control.js";
+import type { Operation } from "./operation.js";
+import { ElementStep, type Operand, type Place, type PlaceId, type Taken, TargetStep } from "./place.js";
+import type { Run } from "./run.js";
+import type { Slot, SlotId } from "./slot.js";
+import { Borrow, Copy, Move, type Transfer } from "./transfer.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 

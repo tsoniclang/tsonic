@@ -29,7 +29,7 @@ function admitParameters(operation: ContractOperation, key: ModuleKey, problems:
     let result = createList<ParameterRule>();
     for (let position: uint32 = 0; position < count; position += 1) {
         const parameter = rowAt(operation.parameters, position);
-        if (parameter === null) return problems.invalid(InputIssue.external(key));
+        if (parameter === null || !validFlag(parameter.retained)) return problems.invalid(InputIssue.external(key));
         appendRow(result, parameter);
     }
     return move(result);

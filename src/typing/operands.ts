@@ -1,0 +1,142 @@
+import { issueLOCAL01 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { LocalValue, ParameterValue } from "../names/symbol.js";
+import { is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { type Binary, type Unary } from "../syntax/expression.js";
+import { falseLiteral, Literal, trueLiteral } from "../syntax/leaves.js";
+import type { NodeId } from "../syntax/node.js";
+import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEqual, unaryGroupedExpression,
+    unaryLogicalNot } from "../syntax/operation-roles.js";
+import { Identifier, TextLiteral } from "../syntax/production.js";
+import { Kind, kindBoolean, kindNever, kindString, kindUnion } from "../types/domains.js";
+import { relationEqual, relationNotEqual } from "../types/operators.js";
+import { truth } from "../types/value.js";
+import type { TypedRows } from "./body.js";
+import { choiceType, condition, equality } from "./conditions.js";
+import { type Context, type Expectation, unwritten } from "./context.js";
+import { Calculation, Choice, Comparison, type ExpressionId, Faulty, Negation, Read, ShortCircuit,
+    type TypedExpression, UnaryCalculation } from "./expressions.js";
+import { fitNumber } from "./literals.js";
+import { arithmetic, ArithmeticRequest, binaryOperator, orderedRelation, shiftInRange, unaryOperator } from "./operators.js";
+
+export function faulty(context: Context, rows: mut<TypedRows>, node: NodeId): ExpressionId {
+    return rows.expression(node, context.headers.types().existingPrimitive(kindNever), new Faulty());
+}
+
+export class Request implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly expected: Expectation;
+    readonly checked: boolean;
+
+    constructor(node: NodeId, expected: Expectation, checked: boolean) {
+        this.node = node;
+        this.expected = expected;
+        this.checked = checked;
+    }
+
+    child(node: NodeId, expected: Expectation): Request { return new Request(node, expected, this.checked); }
+
+    number(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+        const types = context.headers.types();
+        const expected = this.expected;
+        const target = expected !== null && (types.kind(expected).numeric() || types.kind(expected).same(kindUnion))
+            ? expected : null;
+        const scalar = fitNumber(context.bindings.syntax(), types, this.node, target, reports);
+        if (scalar === null) return faulty(context, rows, this.node);
+        return rows.expression(this.node, types.existingPrimitive(scalar.kind), scalar);
+    }
+
+    leaf(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+        const types = context.headers.types();
+        const syntax = context.bindings.syntax();
+        const data = syntax.production(this.node);
+        if (is<TextLiteral>(data)) return rows.expression(this.node, types.existingPrimitive(kindString), data.text);
+        if (is<Literal>(data) && (data.same(trueLiteral) || data.same(falseLiteral))) {
+            return rows.expression(this.node, types.existingPrimitive(kindBoolean), truth(data.same(trueLiteral)));
+        }
+        if (!is<Identifier>(data)) return unwritten(this.node);
+        const value = context.bindings.value(this.node);
+        if (!is<LocalValue>(value) && !is<ParameterValue>(value)) return unwritten(this.node);
+        const local = rows.locals.resolve(value);
+        if (local === null) {
+            const related = is<LocalValue>(value) ? syntax.span(syntax.child(value.site, 0)) : null;
+            reports.report(Finding.plain(issueLOCAL01, syntax.span(this.node), related));
+            return faulty(context, rows, this.node);
+        }
+        const type = rows.locals.at(local).type;
+        return rows.expression(this.node, type, new Read(local));
+    }
+
+    unary(context: Context, rows: mut<TypedRows>, data: Unary, input: ExpressionId, reports: mut<Reports>): ExpressionId {
+        if (data.operator.same(unaryGroupedExpression)) return input;
+        const operand: TypedExpression = rows.expressions.at(input);
+        if (is<Faulty>(operand.meaning)) return faulty(context, rows, this.node);
+        const types = context.headers.types();
+        if (data.operator.same(unaryLogicalNot)) {
+            if (!condition(context, operand, reports)) return faulty(context, rows, this.node);
+            return rows.expression(this.node, types.existingPrimitive(kindBoolean), new Negation(input));
+        }
+        const operator = unaryOperator(data.operator);
+        if (operator === null) return unwritten(this.node);
+        const request = new ArithmeticRequest(operator, this.expected, this.checked);
+        const operation = arithmetic(context, request, operand, null, reports);
+        if (operation === null) return faulty(context, rows, this.node);
+        const result = types.existingPrimitive(new Kind(operation.domain));
+        return rows.expression(this.node, result, new UnaryCalculation(operation, input));
+    }
+}
+
+export class Operands implements ImplicitlyCopyable {
+    readonly left: ExpressionId;
+    readonly right: ExpressionId;
+
+    constructor(left: ExpressionId, right: ExpressionId) {
+        this.left = left;
+        this.right = right;
+    }
+
+    binary(context: Context, rows: mut<TypedRows>, request: Request, data: Binary, reports: mut<Reports>): ExpressionId {
+        const first: TypedExpression = rows.expressions.at(this.left);
+        const second: TypedExpression = rows.expressions.at(this.right);
+        const node = request.node;
+        if (is<Faulty>(first.meaning) || is<Faulty>(second.meaning)) return faulty(context, rows, node);
+        const types = context.headers.types();
+        const logical = types.existingPrimitive(kindBoolean);
+        const role = data.operator;
+        if (role.same(binaryLogicalAnd) || role.same(binaryLogicalOr)) {
+            const valid = condition(context, first, reports);
+            if (!condition(context, second, reports) || !valid) return faulty(context, rows, node);
+            return rows.expression(node, logical, new ShortCircuit(role.same(binaryLogicalOr), this.left, this.right));
+        }
+        if (role.same(binaryStrictEqual) || role.same(binaryStrictNotEqual)) {
+            const subject = equality(context, first, second, reports);
+            if (subject === null) return faulty(context, rows, node);
+            const relation = role.same(binaryStrictEqual) ? relationEqual : relationNotEqual;
+            return rows.expression(node, logical, new Comparison(relation, subject, this.left, this.right));
+        }
+        const operator = binaryOperator(role);
+        if (operator === null) return unwritten(node);
+        const calculation = new ArithmeticRequest(operator, request.expected, request.checked);
+        const operation = arithmetic(context, calculation, first, second, reports);
+        if (operation === null) return faulty(context, rows, node);
+        const outOfRange = shiftInRange(context, operation, rows, node, this.right);
+        if (outOfRange !== null) {
+            reports.report(move(outOfRange));
+            return faulty(context, rows, node);
+        }
+        const relation = orderedRelation(operator);
+        if (relation !== null) {
+            return rows.expression(node, logical, new Comparison(relation, operation.domain, this.left, this.right));
+        }
+        const result = types.existingPrimitive(new Kind(operation.domain));
+        return rows.expression(node, result, new Calculation(operation, this.left, this.right));
+    }
+
+    choice(context: Context, rows: mut<TypedRows>, node: NodeId, test: ExpressionId, reports: mut<Reports>): ExpressionId {
+        const valid = condition(context, rows.expressions.at(test), reports);
+        const type = choiceType(context, node, rows.expressions.at(this.left), rows.expressions.at(this.right), reports);
+        if (!valid || type === null) return faulty(context, rows, node);
+        return rows.expression(node, type, new Choice(test, this.left, this.right));
+    }
+}

@@ -1,0 +1,49 @@
+import type { DeclarationId } from "../names/declaration.js";
+import type { Bindings } from "../names/scopes.js";
+import { type borrow, Error, type mut } from "../platform/core.js";
+import type { Headers } from "../signatures/publication.js";
+import type { NodeId } from "../syntax/node.js";
+import { kindAbsence, kindBoolean, kindFloat32, kindFloat64, kindInt8, kindInt16, kindInt32, kindInt64, kindNever,
+    kindString, kindUInt8, kindUInt16, kindUInt32, kindUInt64, kindVoid } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
+import type { TypeId } from "../types/type-rows.js";
+
+// Literal defaults and conversion targets need not occur in a written signature.
+export function preparePrimitives(types: mut<Types>): void {
+    types.primitive(kindBoolean);
+    types.primitive(kindString);
+    types.primitive(kindInt8);
+    types.primitive(kindInt16);
+    types.primitive(kindInt32);
+    types.primitive(kindInt64);
+    types.primitive(kindUInt8);
+    types.primitive(kindUInt16);
+    types.primitive(kindUInt32);
+    types.primitive(kindUInt64);
+    types.primitive(kindFloat32);
+    types.primitive(kindFloat64);
+    types.primitive(kindAbsence);
+    types.primitive(kindVoid);
+    types.primitive(kindNever);
+}
+
+export type Expectation = TypeId | null;
+
+export class Context {
+    readonly bindings: borrow<Bindings, bindings>;
+    readonly headers: borrow<Headers, headers>;
+    readonly declaration: DeclarationId;
+    readonly result: TypeId;
+
+    constructor(bindings: Bindings, headers: Headers, declaration: DeclarationId, result: TypeId) {
+        this.bindings = bindings;
+        this.headers = headers;
+        this.declaration = declaration;
+        this.result = result;
+    }
+}
+
+// A missing compiler stage must never become a source diagnostic or silently grant acceptance.
+export function unwritten(_node: NodeId): never {
+    throw new Error("Unimplemented body form");
+}

@@ -134,16 +134,15 @@ Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, `using`, con
 
 ## 6. Verification
 
-    interface Rule<S> {
-        enter(body: Body): S;
-        apply(state: mut<S>, operation: Operation, findings: mut<Findings>): void;
-        fail(state: mut<S>, operation: Operation): void;      // state on the error edge
-        join(state: mut<S>, other: S): boolean;               // true if changed
+    interface Rule<K, V> {            // a rule implements Merge<K, V> of flow as well
+        take(facts: mut<Facts<K, V>>, operation: OperationId): void;   // state on the error edge
+        give(facts: mut<Facts<K, V>>, operation: OperationId): void;   // state after a normal end
+        leave(facts: Facts<K, V>, scope: ScopeId, edge: Edge): void;
     }
 
-The caller owns the storage of the states, not the driver: the runner of one concrete rule makes a typed `Slots<S>`, and `Forward` borrows it. Fork writes a sibling slot, join changes the destination, undo returns to a mark. A generic body never holds an `S` of its own, so it never owes a finish for it.
+The state is `Facts<K, V>` of `flow`: values by key with an undo log. A fork is a mark in the log, a join is a `Paths`. So the state of a long body is not copied at a branch, and typing and verify join in the same way. `V` is an id of a row that the rule owns.
 
-One driver, `Forward<S, R extends Rule<S>>`, runs a rule over regions, loops to a fixed point, error edges and pending exits through finalizers. One `Backward` driver gives liveness. The drivers know control; the rules do not.
+One driver, `Forward`, runs a rule over regions, loops to a fixed point, error edges and pending exits through finalizers. One `Backward` driver gives liveness. The drivers know control; the rules do not.
 
 | Rule file | Decides | Codes |
 | --- | --- | --- |
