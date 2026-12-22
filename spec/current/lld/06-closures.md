@@ -14,7 +14,7 @@ This part covers arrows with their captured places, calls of function values, an
 | verify/demands (not written yet) | The graph over all bodies: nodes, edges, findings that wait for a node, and the solver. It moves here from `verify/replacement`. | What a node stands for |
 | verify/retention (not written yet) | Which owned inputs a function keeps | Loans inside one body |
 
-`typing/check` checks the body of an arrow with the same `Checker` as a function. `names/captures` already gives the occurrences of outer names for each arrow, also through arrows in between.
+`typing/check` checks the body of an arrow with the same `Checker` as a function. The expression walk reaches it through the interface `Bodies` in `typing/context`, because `typing/check` already imports the walk. Each arrow gets its own `Context`. `names/captures` already gives the occurrences of outer names for each arrow, also through arrows in between.
 
 ## 2. Data
 
@@ -27,6 +27,10 @@ This part covers arrows with their captured places, calls of function values, an
 | `Lowered` in lowering/lower | body, closures | The body of a function and the bodies of all arrows inside, in the order of their nodes |
 
 Each arrow has its own `TypedBody` with its own rows. Nothing in it refers to an expression of the outer body. So an attempt can check an arrow and discard it, and a repeated loop round discards it with its other rows.
+
+A known body is a `Selected` function or the node of an arrow. `typing/known` keeps it for a `const`, next to the known value. `lowering/closures` turns the node into the position in the group.
+
+The names from outside follow the parameters in `Locals`, with the outer local that each one stands for. `this` is always among them if the outer body has a receiver. A name that the body does not use is not captured.
 
 `TypedRows` gets three more tables next to `failing`, with the same `rewind`: the places that are changed, the function expressions whose call changes a capture, and the arrows. An attempt discards all of them with its rows.
 
@@ -41,7 +45,7 @@ Locals of an arrow are its parameters, then the names from outside, then its own
 3. An arrow with all parts written needs no context. It keeps its own type, and the normal conversion to the destination follows.
 4. ARROW01 is at the first parameter without a type, at the arrow if the result is missing, and at the arrow if a union does not decide.
 
-`typing/arrows` has two functions. `written(context, node, position)` gives the written type and access of a parameter or of the result with its node, or null. `signature(context, node, expected)` gives the function type or the node at which it is missing, and reports nothing. So an attempt can ask for it. The caller that decides reports ARROW01. Selection in part 5 uses both and owns the equations.
+`typing/arrows` has two functions. `written(context, node, position)` gives the written type and access of a parameter or of the result with its node, or null. `signature(context, node, expected)` gives the function type or the node at which it is missing. The caller that decides reports ARROW01. The only finding of its own is ORIGIN01, if the written result does not name the origins that it needs. An attempt discards it like its other findings. Selection in part 5 uses both and owns the equations.
 
 ## 4. The body of an arrow
 
@@ -70,7 +74,7 @@ The access is the strongest one that the body needs:
 
 Typing already reports each change of a place to `context.flow` (`assign`, `invalidate`, `exclusive`), with the expression of the place. This is where it is recorded. `Explicit` records a move. There is no second walk over the syntax.
 
-After the body, `typing/captures` makes one expression in the outer body for each captured place. This is an ordinary use there. If the outer body is an arrow too, it captures the place by the same rule. If the access is a change, the outer facts about this place end.
+After the body, `typing/captures` makes one expression in the outer body for each captured place, for a moving arrow with a `Transfer` around it. This is an ordinary use there. The rights are those of the inner expression, because the name has the same declaration in both bodies. If the outer body is an arrow too, it captures the place by the same rule. If the access is a change, the outer facts about this place end.
 
 **A plain arrow** borrows each place. A loan for change follows the rules of `mut` arguments in the outer body. Taking is ARROW02 at the `move`, with the declaration of the name.
 
