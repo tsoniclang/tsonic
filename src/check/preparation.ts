@@ -6,7 +6,7 @@ import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js"
 import type { Environment } from "../types/formation.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
-import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { PairIndex } from "../platform/pair-index.js";
@@ -186,15 +186,13 @@ class ArrowExpectation implements ImplicitlyCopyable {
     }
 }
 
-export class ArrowTrials {
-    readonly nested: boolean;
+class ArrowTrials {
     private answers: PairIndex | null;
     waiting: ArrowExpectation | null;
 
-    constructor(nested: boolean) {
+    constructor() {
         this.answers = null;
         this.waiting = null;
-        this.nested = nested;
     }
 
     check(this: mut<ArrowTrials>, independent: PairIndex | null, site: NodeId, signature: TypeId, moving: boolean): boolean | null {
@@ -217,7 +215,7 @@ export class ArrowTrials {
 }
 
 export class Preparation {
-    private arrows: ArrowTrials | null;
+    private arrows: List<ArrowTrials> | null;
     private independent: PairIndex | null;
     private inspecting: boolean;
     private choices: List<ChoiceArms> | null;
@@ -258,7 +256,7 @@ export class Preparation {
 
     active(target: DeclarationId): boolean { return this.origin(target) !== null; }
 
-    checkingArrow(): boolean { return this.arrows !== null && this.arrows.nested; }
+    checkingArrow(): boolean { return this.arrows !== null && rowCount(this.arrows) > 1; }
 
     beginArguments(this: mut<Preparation>): void {
         if (this.inspecting) throw new Error("Nested argument preview");
@@ -289,26 +287,30 @@ export class Preparation {
     trial(): boolean { return this.inspecting || this.checkingArrow(); }
 
     checkArrow(this: mut<Preparation>, site: NodeId, signature: TypeId, moving: boolean): boolean | null {
-        if (this.arrows === null) this.arrows = new ArrowTrials(false);
-        return this.arrows.check(this.independent, site, signature, moving);
+        if (this.arrows === null) {
+            this.arrows = createList<ArrowTrials>();
+            appendRow(this.arrows, new ArrowTrials());
+        }
+        return editLast(this.arrows).check(this.independent, site, signature, moving);
     }
 
-    waitingArrow(): boolean { return this.arrows !== null && this.arrows.waiting !== null; }
+    waitingArrow(): boolean {
+        return this.arrows !== null && rowAt(this.arrows, rowCount(this.arrows) - 1).waiting !== null;
+    }
 
-    takeArrows(this: mut<Preparation>): ArrowTrials {
+    beginTrial(this: mut<Preparation>, retry: boolean): ArrowExpectation {
         if (this.arrows === null) throw new Error("Missing arrow context");
-        const context = this.arrows;
-        this.arrows = null;
-        return context;
+        // A nested answer leaves the enclosing cache on top for the retry.
+        if (!retry) appendRow(this.arrows, new ArrowTrials());
+        const expectation = rowAt(this.arrows, rowCount(this.arrows) - 2).waiting;
+        if (expectation === null) throw new Error("Missing arrow trial");
+        return expectation;
     }
 
-    resumeArrows(this: mut<Preparation>, context: owned<ArrowTrials>): void {
-        this.arrows = move(context);
-    }
-
-    answerArrow(this: mut<Preparation>, parent: owned<ArrowTrials>, valid: boolean, independent: boolean): void {
-        this.arrows = move(parent);
-        const shared = this.arrows.answer(valid, independent);
+    answerArrow(this: mut<Preparation>, valid: boolean, independent: boolean): void {
+        if (this.arrows === null || rowCount(this.arrows) < 2) throw new Error("Missing arrow trial");
+        popRow(this.arrows);
+        const shared = editLast(this.arrows).answer(valid, independent);
         if (shared === null) return;
         if (this.independent === null) this.independent = new PairIndex();
         this.independent.insert(shared.site.index(), shared.signature.index(), valid ? 1 : 0);

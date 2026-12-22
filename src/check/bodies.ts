@@ -6,7 +6,7 @@ import { queuedExpansion } from "./instances.js";
 import { checkIndex } from "./indexing.js";
 import { ScalarFacts } from "../evaluate/constants.js";
 import { checkCount } from "./arithmetic.js";
-import { ArrowTrials, Cursors, type Expansion, type Initializer, Request, type Witness } from "./preparation.js";
+import { Cursors, type Expansion, type Initializer, Request, type Witness } from "./preparation.js";
 import { closureAction } from "./closures.js";
 import { prepareHeader } from "./static-inputs.js";
 import { ModuleValues, settleInitializer } from "./module-constants.js";
@@ -16,7 +16,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { type Reports, type TrialFindings } from "../model/issues.js";
 import { checkInvocation } from "./invocation.js";
 import { Initialization } from "./initialization.js";
-import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { HeaderMark, Headers } from "../signatures/headers.js";
@@ -235,13 +235,11 @@ function completeExpansion(syntax: Syntax, headers: mut<Headers>, builder: mut<B
 }
 
 class TrialFrame {
-    parent: ArrowTrials;
     readonly decisions: BodyMark;
     readonly requirements: HeaderMark;
     readonly findings: TrialFindings;
 
-    constructor(parent: owned<ArrowTrials>, builder: BodyBuilder, headers: Headers, reports: mut<Reports>) {
-        this.parent = parent;
+    constructor(builder: BodyBuilder, headers: Headers, reports: mut<Reports>) {
         this.decisions = builder.mark();
         this.requirements = headers.mark();
         this.findings = reports.beginTrial();
@@ -275,17 +273,14 @@ function independentArrow(syntax: Syntax, bindings: Bindings, owner: Declaration
 function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     id: DeclarationId, reports: mut<Reports>): boolean {
     let frames = createList<TrialFrame>();
-    let trial: ArrowTrials | null = null;
+    let retry = false;
     while (true) {
-        const parent = builder.preparation.takeArrows();
-        if (parent.waiting === null) throw new Error("Missing arrow context");
-        const context = parent.waiting;
+        const context = builder.preparation.beginTrial(retry);
+        retry = false;
         const site = context.site;
         const end = syntax.subtreeEnd(site);
         if (!reports.admitWork("candidate", end - site.index(), syntax.span(site))) return false;
-        appendRow(frames, new TrialFrame(parent, builder, headers, reports));
-        builder.preparation.resumeArrows(trial ?? new ArrowTrials(true));
-        trial = null;
+        appendRow(frames, new TrialFrame(builder, headers, reports));
         const closure = closureAction(syntax, builder, headers.types(), site, context.signature, context.moving);
         builder.decide(site, closure);
         builder.openScopes(id, null);
@@ -298,16 +293,15 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         builder.rewind(frame.decisions);
         headers.rewind(frame.requirements);
         const clean = reports.discardTrial(frame.findings);
-        const independent = frame.parent.nested && independentArrow(syntax, bindings, id, site, reports);
+        const independent = rowCount(frames) !== 0 && independentArrow(syntax, bindings, id, site, reports);
         if (reports.stopped()) return false;
-        builder.preparation.answerArrow(frame.parent, clean && valid, independent);
+        builder.preparation.answerArrow(clean && valid, independent);
         if (rowCount(frames) === 0) return true;
         let enclosing = popRow(frames);
         builder.rewind(enclosing.decisions);
         headers.rewind(enclosing.requirements);
         reports.discardTrial(enclosing.findings);
-        trial = builder.preparation.takeArrows();
-        builder.preparation.resumeArrows(enclosing.parent);
+        retry = true;
     }
 }
 
