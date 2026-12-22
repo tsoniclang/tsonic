@@ -208,7 +208,9 @@ For every closed value type that reaches a body or the program boundary, publish
 
 - A union combines the restrictions of its arms. A nonempty fixed array includes its element. A read view carries origins and may itself be duplicated. An exclusive view also prevents duplication. Neither view permits detached transfer.
 - A handle is never a bitwise copy. `Shared` and `Weak` need both thread guarantees of their payload for either guarantee of the handle. A mutex needs only transfer of its payload. A task or sequence can transfer a transferable result or item but cannot be shared. A guard carries a borrow and grants neither permission.
-- A function or interface alone does not prove the properties of captured state or a hidden receiver. Keep the conservative answer until that evidence is available. Enforce declared copy permissions separately from the physical operation of copying.
+- A function or interface with unknown captures or receiver has `borrows = true`, `bitwise = false`, `sendable = false`, `shareable = false`. Here `borrows` means that a borrow cannot be ruled out. A backend may use that fact to omit an optimization. A checker needs further evidence to reject a program. Enforce declared copy permissions separately from the physical operation of copying.
+- A generic parameter may require `Sendable`, `Shareable` or both. Each bound gives evidence for that parameter in the template and is checked on its actual type. An interface has no thread guarantee on its hidden receiver today. Bounds on its type parameters and on a method's type parameters concern those parameters alone.
+- `properties(type)` requires a published row, including for programs constructed by hand. A missing row is an internal error. Never infer permissions from the absence of a row.
 - A driver can provide the same component facts to verify before publishing the program. The backend can query only the completed table. The program tests include a recursive group, zero and positive extents, stored loans, a type with a hook, handles and a restriction from an operation.
 
 ## 7. Signatures
