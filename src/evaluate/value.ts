@@ -102,4 +102,7 @@ export class Cell implements ImplicitlyCopyable {
 
 export const emptyCell = new Cell(null, null);
 
+// Without the value. The arm stays, because another payload can be written to the same place.
+export function emptied(cell: Cell): Cell { return new Cell(null, cell.arm); }
+
 export function plainCell(value: Value): Cell { return new Cell(value, null); }

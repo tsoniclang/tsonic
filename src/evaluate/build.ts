@@ -1,4 +1,5 @@
-import { ArrayBuild, ArrayFill, Begin, type Build, ClosureBuild, Complete, InterfaceBuild, type Widen } from "../core/build.js";
+import { ArrayBuild, ArrayFill, Begin, type Build, ClosureBuild, Complete, InterfaceBuild,
+    type Widen } from "../core/build.js";
 import type { Verified } from "../core/verified.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { Account } from "./account.js";
@@ -17,7 +18,8 @@ function begin(machine: mut<Machine>, source: Source, account: mut<Account>, ope
     give(machine, operation.result, plainCell(object));
 }
 
-function array(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: ArrayBuild): void {
+function array(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
+    operation: ArrayBuild): void {
     const count = operation.elements.count;
     if (!account.takeObject(count)) return;
     const object = machine.memory.make(count);
@@ -39,7 +41,8 @@ function fill(machine: mut<Machine>, source: Source, account: mut<Account>, oper
     give(machine, operation.result, plainCell(object));
 }
 
-function close(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: ClosureBuild): void {
+function close(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
+    operation: ClosureBuild): void {
     const count = operation.captures.count;
     if (count === 0) {
         give(machine, operation.result, plainCell(new FunctionValue(operation.body, null)));
@@ -57,7 +60,8 @@ function close(machine: mut<Machine>, source: Source, account: mut<Account>, cod
 }
 
 // An owned value gets a cell of its own, so that the functions behind the interface can have a loan of it.
-function show(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: InterfaceBuild): void {
+function show(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
+    operation: InterfaceBuild): void {
     const owner = operation.access.owned();
     if (owner && !account.takeObject(1)) return;
     const cell = take(machine, source, account, code, operation.value);
@@ -80,7 +84,8 @@ function widen(machine: mut<Machine>, source: Source, account: mut<Account>, cod
     give(machine, operation.result, new Cell(cell.value, wider));
 }
 
-export function build(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Build): void {
+export function build(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
+    operation: Build): void {
     if (is<Begin>(operation)) begin(machine, source, account, operation);
     else if (is<ArrayBuild>(operation)) array(machine, source, account, code, operation);
     else if (is<ArrayFill>(operation)) fill(machine, source, account, operation);

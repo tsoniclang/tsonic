@@ -1,4 +1,4 @@
-import { Arithmetic, Bound, Compare, type Compute, Convert, Not, Test, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Test, Unary } from "../core/compute.js";
 import type { Operand } from "../core/place.js";
 import type { SlotId } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
@@ -8,7 +8,8 @@ import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
 import { type NumericOperator, opGreater, opGreaterEqual, opLess, opLessEqual } from "../syntax/operators.js";
 import { compareIdentity, compareText, type Fault, faultBounds, PlainSubject, type Relation, relationEqual,
-    relationGreater, relationGreaterEqual, relationLess, relationLessEqual, relationNotEqual } from "../types/operators.js";
+    relationGreater, relationGreaterEqual, relationLess, relationLessEqual,
+    relationNotEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
 import { armAt, give, resolve, scalarAt, valueAt } from "./location.js";
 import type { Machine } from "./machine.js";

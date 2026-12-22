@@ -85,8 +85,9 @@ export class Account {
     enter(this: mut<Account>, slots: uint32): boolean {
         if (this.missing !== null) return false;
         if (this.frames.used === this.frames.allowed) return this.refuse(resourceFrames, 1);
+        if (!this.takeBytes(amount(64, 16, slots))) return false;
         this.frames.used += 1;
-        return this.takeBytes(amount(64, 16, slots));
+        return true;
     }
 
     leave(this: mut<Account>): void { this.frames.used -= 1; }

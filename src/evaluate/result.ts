@@ -51,7 +51,8 @@ class Change implements ImplicitlyCopyable {
 function same(cell: Cell, zero: Cell): boolean {
     const left = cell.value;
     const right = zero.value;
-    return is<Scalar>(left) && is<Scalar>(right) && left.bits.low === right.bits.low && left.bits.high === right.bits.high
+    return is<Scalar>(left) && is<Scalar>(right) && left.bits.low === right.bits.low
+        && left.bits.high === right.bits.high
         && sameTypeId(cell.arm, zero.arm);
 }
 
@@ -67,7 +68,9 @@ class Storing {
         this.positions = new Uint32Vector(0xffff_ffff);
     }
 
-    begin(this: mut<Storing>, cell: Cell, type: TypeId): void { appendRow<Visit | Join | Change>(this.work, new Visit(cell, type)); }
+    begin(this: mut<Storing>, cell: Cell, type: TypeId): void {
+        appendRow<Visit | Join | Change>(this.work, new Visit(cell, type));
+    }
 
     // The last constants, in their order.
     private last(this: mut<Storing>, count: uint32): IdList<Constant> {
@@ -96,7 +99,8 @@ class Storing {
         this.done.append(rows.addConstant(new FilledConstant(change.type, changes)));
     }
 
-    private array<R extends ConstantRows>(this: mut<Storing>, rows: R, memory: Memory, object: ObjectId, type: TypeId): void {
+    private array<R extends ConstantRows>(this: mut<Storing>, rows: R, memory: Memory, object: ObjectId,
+        type: TypeId): void {
         const element = rows.types().argument(type, 0);
         const zero = zeroOf(rows.types(), element);
         const written = memory.positions(object);
@@ -118,7 +122,8 @@ class Storing {
         for (let index: uint32 = 0; index < count; index += 1) this.positions.append(others.at(index));
     }
 
-    private fields<R extends ConstantRows>(this: mut<Storing>, rows: R, memory: Memory, object: ObjectId, layout: ClassLayout): void {
+    private fields<R extends ConstantRows>(this: mut<Storing>, rows: R, memory: Memory, object: ObjectId,
+        layout: ClassLayout): void {
         const count = layout.fields.count;
         appendRow<Visit | Join | Change>(this.work, new Join(layout.type, count));
         for (let position = count; position > 0; position -= 1) {
@@ -128,7 +133,8 @@ class Storing {
     }
 
     // False if the object cannot be a constant.
-    private object<R extends ConstantRows>(this: mut<Storing>, rows: R, memory: Memory, object: ObjectId, type: TypeId): boolean {
+    private object<R extends ConstantRows>(this: mut<Storing>, rows: R, memory: Memory, object: ObjectId,
+        type: TypeId): boolean {
         if (rows.types().kind(type).same(kindFixedArray)) {
             this.array(rows, memory, object, type);
             return true;
@@ -153,7 +159,8 @@ class Storing {
         }
         if (is<Scalar>(value)) {
             const absent = value.kind.same(kindAbsence);
-            this.done.append(rows.addConstant(absent ? new AbsentConstant(visit.type) : new ScalarConstant(visit.type, value)));
+            const row: Constant = absent ? new AbsentConstant(visit.type) : new ScalarConstant(visit.type, value);
+            this.done.append(rows.addConstant(row));
             return true;
         }
         if (is<TextValue>(value)) {
@@ -164,7 +171,8 @@ class Storing {
     }
 
     // The constant, or null if the value cannot be one or the account does not have enough.
-    finish<R extends ConstantRows>(this: mut<Storing>, rows: mut<R>, memory: Memory, account: mut<Account>): ConstantId | null {
+    finish<R extends ConstantRows>(this: mut<Storing>, rows: mut<R>, memory: Memory,
+        account: mut<Account>): ConstantId | null {
         while (rowCount(this.work) !== 0) {
             const next = popRow(this.work);
             if (is<Join>(next)) this.join(rows, next);

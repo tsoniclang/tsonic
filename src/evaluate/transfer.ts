@@ -7,10 +7,11 @@ import { copyOf, isUnion, valueOf } from "./constants.js";
 import { give, owned, present, put, resolve, take } from "./location.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
-import { Cell, CellPlace, ConstantPlace, emptyCell, ShownValue, ZeroPlace } from "./value.js";
+import { Cell, CellPlace, ConstantPlace, emptied, ShownValue, ZeroPlace } from "./value.js";
 
 // An independent value of what the place holds. Null if the account does not have enough.
-function copied(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, id: PlaceId): Cell | null {
+function copied(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
+    id: PlaceId): Cell | null {
     const type = code.body.rows.places.at(id).type;
     const spot = resolve(machine, source, code, id);
     const known = present(machine, source, spot, type);
@@ -38,7 +39,9 @@ function moved(machine: mut<Machine>, source: Source, account: mut<Account>, cod
     const type = code.body.rows.places.at(id).type;
     const spot = resolve(machine, source, code, id);
     const cell = present(machine, source, spot, type);
-    put(machine, account, owned(spot), emptyCell);
+    const place = owned(spot);
+    const left = emptied(machine.memory.read(place.object, place.position));
+    put(machine, account, place, left);
     return cell;
 }
 
@@ -57,7 +60,8 @@ export function transfer(machine: mut<Machine>, source: Source, account: mut<Acc
 }
 
 // Stores the value of a `Write`. What was there before is released already.
-export function store(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, write: Write): void {
+export function store(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
+    write: Write): void {
     const cell = take(machine, source, account, code, write.value);
     if (cell === null) return;
     const place = code.body.rows.places.at(write.place);

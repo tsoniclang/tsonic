@@ -29,8 +29,10 @@ function unready(source: Source, code: Verified, operand: Operand): NeededConsta
     return is<Id<ModuleConstantKey>>(root) && source.constant(root) === null ? new NeededConstant(root) : null;
 }
 
-// What has to be ready before the operation. A `Write` has no constant as its place, and the other operations take slots.
-function needed(machine: Machine, source: Source, code: Verified, operation: Operation): NeededInstance | NeededConstant | null {
+// What has to be ready before the operation. A `Write` has no constant as its place,
+// and the other operations take slots.
+function needed(machine: Machine, source: Source, code: Verified,
+    operation: Operation): NeededInstance | NeededConstant | null {
     if (is<Call>(operation)) return neededByCall(machine, source, code, operation);
     if (is<Copy>(operation)) return unready(source, code, operation.place);
     if (is<Borrow>(operation)) return unready(source, code, operation.place);
@@ -40,7 +42,9 @@ function needed(machine: Machine, source: Source, code: Verified, operation: Ope
     if (is<Not>(operation)) return unready(source, code, operation.operand);
     if (is<Convert>(operation)) return unready(source, code, operation.operand);
     if (is<Bound>(operation)) return unready(source, code, operation.index) ?? unready(source, code, operation.length);
-    if (is<Arithmetic>(operation)) return unready(source, code, operation.left) ?? unready(source, code, operation.right);
+    if (is<Arithmetic>(operation)) {
+        return unready(source, code, operation.left) ?? unready(source, code, operation.right);
+    }
     if (is<Compare>(operation)) return unready(source, code, operation.left) ?? unready(source, code, operation.right);
     return null;
 }
@@ -57,7 +61,8 @@ function write(machine: mut<Machine>, source: Source, account: mut<Account>, id:
 }
 
 // Operations that are complete at once, or fail.
-function simple(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Operation): Fault | null {
+function simple(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
+    operation: Operation): Fault | null {
     if (is<Move>(operation) || is<Copy>(operation) || is<Borrow>(operation)) {
         transfer(machine, source, account, code, operation);
         return null;
@@ -86,8 +91,9 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
         || is<Leave>(operation)) {
         control(machine, source, account, id, operation);
     } else if (is<Write>(operation)) write(machine, source, account, id, operation);
-    else if (is<Start>(operation) || is<Await>(operation) || is<Yield>(operation)) return new Prohibited(machine.keepTrail(source));
-    else {
+    else if (is<Start>(operation) || is<Await>(operation) || is<Yield>(operation)) {
+        return new Prohibited(machine.keepTrail(source));
+    } else {
         const fault = simple(machine, source, account, code, operation);
         if (fault === null) machine.advance(source);
         else fail(machine, source, account, id, fault);
@@ -118,9 +124,7 @@ function step(machine: mut<Machine>, source: Source, account: mut<Account>): Out
     return null;
 }
 
-// Runs until there is a result, or until something is needed. Then the same machine can run again.
-export function run(machine: mut<Machine>, source: Source, account: mut<Account>): Outcome {
-    if (!machine.started()) request(machine, source, account);
+function next(machine: mut<Machine>, source: Source, account: mut<Account>): Outcome {
     while (true) {
         const shortage = account.shortage();
         if (shortage !== null) {
@@ -129,4 +133,13 @@ export function run(machine: mut<Machine>, source: Source, account: mut<Account>
         const outcome = step(machine, source, account);
         if (outcome !== null) return outcome;
     }
+}
+
+// Runs until there is a result, or until something is needed. In that case the same machine can run again.
+export function run(machine: mut<Machine>, source: Source, account: mut<Account>): Outcome {
+    if (!machine.started()) request(machine, source, account);
+    const outcome = next(machine, source, account);
+    if (is<NeededInstance>(outcome) || is<NeededConstant>(outcome)) return outcome;
+    for (let left = machine.depth(); left > 0; left -= 1) account.leave();
+    return outcome;
 }

@@ -32,7 +32,8 @@ function thrown(machine: mut<Machine>, source: Source, account: mut<Account>, er
 }
 
 // The operation leaves by its error edge.
-export function fail(machine: mut<Machine>, source: Source, account: mut<Account>, operation: OperationId, fault: Fault): void {
+export function fail(machine: mut<Machine>, source: Source, account: mut<Account>, operation: OperationId,
+    fault: Fault): void {
     const error = thrown(machine, source, account, new ErrorValue(fault, null));
     if (error === null) return;
     machine.pass(operation, wayFailed);
@@ -225,7 +226,8 @@ function error(departure: Departure): ErrorValue | null {
 }
 
 // The departure arrives at the loop, or passes it.
-function throughLoop(machine: mut<Machine>, source: Source, account: mut<Account>, activity: InLoop, departure: Departure): void {
+function throughLoop(machine: mut<Machine>, source: Source, account: mut<Account>, activity: InLoop,
+    departure: Departure): void {
     const goal = departure.goal;
     if (!is<BreakExit>(goal) && !is<ContinueExit>(goal)) return;
     const where = afterLoop(activity.loop, activity.part, goal);
@@ -276,7 +278,8 @@ function outOfBody(machine: mut<Machine>, source: Source, account: mut<Account>,
 }
 
 // Takes the last activity away and lets the departure through it.
-export function through(machine: mut<Machine>, source: Source, account: mut<Account>, departure: Departure): Outcome | null {
+export function through(machine: mut<Machine>, source: Source, account: mut<Account>,
+    departure: Departure): Outcome | null {
     const activity = machine.top();
     if (is<Calling>(activity)) return outOfBody(machine, source, account, activity, departure);
     if (is<Hooked>(activity)) return outOfBody(machine, source, account, activity, departure);

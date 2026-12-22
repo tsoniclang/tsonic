@@ -92,7 +92,8 @@ export function request(machine: mut<Machine>, source: Source, account: mut<Acco
 }
 
 // The loan of the value goes into the only input of the hook.
-export function hook(machine: mut<Machine>, source: Source, account: mut<Account>, id: InstanceId, value: CellPlace): void {
+export function hook(machine: mut<Machine>, source: Source, account: mut<Account>, id: InstanceId,
+    value: CellPlace): void {
     const slots = open(machine, source, account, id);
     if (slots === null) return;
     const body = codeOf(source, id).body.inputs;
@@ -111,7 +112,8 @@ function receiver(machine: mut<Machine>, value: ShownValue, takes: boolean): Cel
     return cell;
 }
 
-function enter(machine: mut<Machine>, source: Source, account: mut<Account>, call: Call, id: InstanceId | ClosureId): void {
+function enter(machine: mut<Machine>, source: Source, account: mut<Account>, call: Call,
+    id: InstanceId | ClosureId): void {
     const slots = open(machine, source, account, id);
     if (slots === null) return;
     const from = codeOf(source, machine.frame().code);

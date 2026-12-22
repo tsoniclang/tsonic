@@ -199,7 +199,8 @@ export function present(machine: Machine, source: Source, spot: Spot, type: Type
 export function valueAt(machine: Machine, source: Source, code: Verified, operand: Operand): Value {
     let cell: Cell | null = null;
     if (is<Id<Place>>(operand)) {
-        cell = present(machine, source, resolve(machine, source, code, operand), code.body.rows.places.at(operand).type);
+        cell = present(machine, source, resolve(machine, source, code, operand),
+            code.body.rows.places.at(operand).type);
     } else {
         const known = flat(source.value(operand));
         if (known !== null) cell = plainCell(known);

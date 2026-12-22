@@ -13,7 +13,7 @@ import { armAt, owned, resolve } from "./location.js";
 import type { Machine } from "./machine.js";
 import { NeededInstance } from "./outcome.js";
 import type { Source } from "./source.js";
-import { type Cell, CellPlace, emptyCell, FunctionValue, ObjectMark, ShownValue } from "./value.js";
+import { type Cell, CellPlace, emptied, FunctionValue, ObjectMark, ShownValue } from "./value.js";
 
 function applies(machine: Machine, source: Source, code: Verified, release: Release): boolean {
     const when = release.when;
@@ -27,7 +27,8 @@ function applies(machine: Machine, source: Source, code: Verified, release: Rele
 }
 
 // The next step of a list. A value that it releases goes on top of the list.
-export function release(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, draining: Draining): void {
+export function release(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
+    draining: Draining): void {
     if (!account.takeSteps(1)) return;
     const step: ReleaseStep = code.facts.releases.at(code.facts.pool.at(draining.list, draining.position));
     machine.replace(new Draining(draining.list, draining.position + 1, draining.then, draining.error));
@@ -47,8 +48,9 @@ function cellOf(machine: Machine, discarding: Discarding): Cell {
 
 // The value is gone, and what it consisted of is released.
 function finish(machine: mut<Machine>, discarding: Discarding): void {
+    const cell = emptied(cellOf(machine, discarding));
     machine.pop();
-    machine.memory.write(discarding.location.object, discarding.location.position, emptyCell);
+    machine.memory.write(discarding.location.object, discarding.location.position, cell);
 }
 
 function next(machine: mut<Machine>, discarding: Discarding): void {
@@ -74,7 +76,8 @@ function hidden(machine: mut<Machine>, source: Source, discarding: Discarding): 
 }
 
 // Null, or the hook that is not ready.
-function begin(machine: mut<Machine>, source: Source, account: mut<Account>, discarding: Discarding): NeededInstance | null {
+function begin(machine: mut<Machine>, source: Source, account: mut<Account>,
+    discarding: Discarding): NeededInstance | null {
     if (cellOf(machine, discarding).value === null) throw new Error("The value is released twice");
     const shape = source.types().at(discarding.type).shape;
     if (is<Signature>(shape) || is<InterfaceType>(shape)) {
@@ -116,7 +119,8 @@ function part(machine: mut<Machine>, discarding: Discarding, row: CleanupPart): 
 }
 
 // The hook of a value, or its next part.
-export function discard(machine: mut<Machine>, source: Source, account: mut<Account>, discarding: Discarding): NeededInstance | null {
+export function discard(machine: mut<Machine>, source: Source, account: mut<Account>,
+    discarding: Discarding): NeededInstance | null {
     if (discarding.position === 0) return begin(machine, source, account, discarding);
     const cleanup = source.cleanup(discarding.type);
     if (cleanup === null) throw new Error("The type has no cleanup");

@@ -2,7 +2,7 @@ import type { Id } from "../base/id.js";
 import type { ClosureId, InstanceId, InstanceKey } from "../core/key.js";
 import type { OperationId } from "../core/operation.js";
 import type { Verified } from "../core/verified.js";
-import { type borrow, is, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 import type { Source } from "./source.js";
 import type { ObjectId } from "./value.js";
 
@@ -26,7 +26,8 @@ export class Frame implements ImplicitlyCopyable {
     // The operation of the body below that called this one.
     readonly caller: OperationId | null;
 
-    constructor(code: CodeId, slots: ObjectId, environment: ObjectId | null, flags: uint32, caller: OperationId | null) {
+    constructor(code: CodeId, slots: ObjectId, environment: ObjectId | null, flags: uint32,
+        caller: OperationId | null) {
         this.code = code;
         this.slots = slots;
         this.environment = environment;
