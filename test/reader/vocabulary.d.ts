@@ -1,4 +1,4 @@
-// Closed text spellings in the TypeScript package. The portable producers
+// Expected spellings in the assertion client. The portable producers
 // select these names and their payloads. This module has no runtime values.
 
 export type NumericKind = "Int8" | "Int16" | "Int32" | "Int64" | "UInt8" | "UInt16" | "UInt32" | "UInt64"

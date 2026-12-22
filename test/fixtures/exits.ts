@@ -1,6 +1,4 @@
-import type { Bodies } from "../../dist/check/body-data.js";
-import type { Completion } from "../../dist/check/scope-exits.js";
-import type { ContextId, ScopeId } from "../../dist/model/ids.js";
+import { type Bodies, type Completion, type ContextId, type ScopeId } from "../owners/client.mjs";
 
 export function scopeExits(bodies: Bodies, context: ContextId, scope: ScopeId): Completion[] | null {
     const { inventory } = bodies.context(context);

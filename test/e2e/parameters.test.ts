@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Limited, ProjectLimits, Rejected } from "@tsonic/host";
+import { Accepted, Limited, ProjectLimits, Rejected } from "../reader/client.mjs";
 import { evaluation, check, good } from "../fixtures/consumer.ts";
 
 const helper = "function mark(main: (string), seen: boolean,) : void {}";

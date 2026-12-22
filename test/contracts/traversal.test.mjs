@@ -1,9 +1,10 @@
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
     Accepted, Rejected, Limited, Invalid, ExternalModule, ExternalOperation, ExternalParameter, EvaluationLimits,
     ModuleKey, ProjectLimits, ProjectRoot, SourceInput, SourceProject, checkSource,
-} from "@tsonic/host";
+} from "../reader/client.mjs";
 
 const root = new ModuleKey("reader","main.ts");
 const foreign = new ModuleKey("reader","math.ts");
@@ -126,6 +127,10 @@ test("the public client reads all six endpoint families, mappings, cleanup and e
     const program=outcome.program();
     const first=scan(program,false);
     const second=scan(program,true);
+    // Ordered F01 observations of the frozen host at 6d8543d72. Both
+    // traversal orders and the linked reader must preserve all 9,239 bytes.
+    const hash=createHash("sha256").update(JSON.stringify(first)).digest("hex");
+    assert.equal(hash,"99301a60508af2af4fa783c4711be07932c4aef22a11bc46cd3e22c1217aabdd");
     assert.equal(JSON.stringify(second)===JSON.stringify(first),true);
     assert.deepEqual(first.endpoints,["CallableValueEndpoint","ExternalEndpoint","InterfaceEndpoint",
         "RequirementEndpoint","SourceEndpoint","TemplateEndpoint"]);

@@ -1,10 +1,6 @@
-import { decodeSource } from "../../dist/platform/utf8.js";
-import { leftValue, rightValue } from "../../dist/platform/choice.js";
+import { TextIndex, Uint32Vector, decodeSource, isUint32, leftValue, rightValue } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isUint32 } from "../../dist/platform/core.js";
-import { TextIndex } from "../../dist/platform/text-index.js";
-import { Uint32Vector } from "../../dist/platform/uint32-vector.js";
 
 const maximum = 0xffff_ffff;
 const encoder = new TextEncoder();

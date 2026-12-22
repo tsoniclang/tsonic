@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Limited, ProjectLimits, Rejected } from "@tsonic/host";
+import { Accepted, Limited, ProjectLimits, Rejected } from "../reader/client.mjs";
 import { check, evaluation, good } from "../fixtures/consumer.ts";
 
 const packet = "class Packet { value:int32; constructor(){this.value=1;} }";

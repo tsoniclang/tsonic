@@ -6,17 +6,23 @@
   "engines": {
     "node": ">=22.18"
   },
-  "files": ["dist", "spec/LICENSE.md"],
+  "files": [
+    "dist",
+    "bootstrap",
+    "src",
+    "spec/LICENSE.md"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./build": "./bootstrap/build.mjs"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/build.mjs",
     "prepack": "node scripts/check-dist.mjs",
-    "test": "npm run build && tsc -p test && node --test --test-concurrency=4 \"test/**/*.test.ts\" \"test/**/*.test.mjs\""
+    "test": "npm run build && node test/reader/build.mjs && tsc --noEmit && node --test --test-concurrency=4 \"test/**/*.test.ts\" \"test/**/*.test.mjs\""
   },
   "devDependencies": {
     "@types/node": "25.9.1",

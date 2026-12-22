@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, type CheckedProgram, type EntryRef, type NodeRef } from "@tsonic/host";
+import { Accepted, type CheckedProgram, type EntryRef, type NodeRef } from "../reader/client.mjs";
 import { check, good, two } from "../fixtures/consumer.ts";
 
 function visit(program: CheckedProgram, reference: EntryRef, name: string, exported: boolean, start: number) {

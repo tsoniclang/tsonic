@@ -1,17 +1,9 @@
-import { Uint32Vector } from "../../dist/platform/uint32-vector.js";
+import {
+    Closure, ModulePaths, Problems, ProjectLimits, ProjectRoot, Reports, SourceProject, Uint32Vector, admit,
+    bindProject, parseModule, resolveHeaders, selectRoots,
+} from "../owners/client.mjs";
 import assert from "node:assert/strict";
-import { Closure } from "../../dist/binding/closure.js";
-import { selectRoots } from "../../dist/binding/modules.js";
-import { ModulePaths } from "../../dist/binding/paths.js";
-import { Problems } from "../../dist/model/admission.js";
-import { Reports } from "../../dist/model/issues.js";
-import { ProjectLimits } from "../../dist/model/project.js";
-import { admit } from "../../dist/project/input.js";
-import { ProjectRoot, SourceProject } from "../../dist/project/input-data.js";
 import { evaluation, root, source } from "./consumer.ts";
-import { bindProject } from "../../dist/binding/scopes.js";
-import { resolveHeaders } from "../../dist/signatures/headers.js";
-import { parseModule } from "../../dist/syntax/declarations.js";
 import { reportsFor, syntaxFor, unitOf } from "./unit.ts";
 
 export function parsed(text: string, diagnostics = 0xffff_ffff, position = 0) {

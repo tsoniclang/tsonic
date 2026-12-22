@@ -1,5 +1,4 @@
-import { typeName } from "../../dist/model/type-names.js";
-import { formGroupedExpression, formModuleConstant } from "../../dist/syntax/forms.js";
+import { formGroupedExpression, formModuleConstant, typeName } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parsed, resolved } from "../fixtures/declarations.ts";
@@ -14,8 +13,8 @@ test("a file constant has a complete syntax range and no fabricated storage bloc
     assert.equal(syntax.span(first).start(), 0);
     assert.equal(syntax.span(first).end(), text.indexOf("\r"));
     assert.equal(syntax.span(second).end(), text.length);
-    assert.equal(syntax.kind(first), formModuleConstant);
-    assert.equal(syntax.kind(syntax.constantValue(first)), formGroupedExpression);
+    assert.deepEqual(syntax.kind(first), formModuleConstant);
+    assert.deepEqual(syntax.kind(syntax.constantValue(first)), formGroupedExpression);
     assert.equal(syntax.childCount(first), 3);
     assert.equal(syntax.childCount(second), 2);
     assert.equal(syntax.isExported(first), true);

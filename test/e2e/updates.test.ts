@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Limited, ProjectLimits, Rejected } from "@tsonic/host";
+import { Accepted, Limited, ProjectLimits, Rejected } from "../reader/client.mjs";
 import { evaluation, check, good, observe } from "../fixtures/consumer.ts";
 
 const types = `class Pixel { red:uint8; constructor(red:uint8){this.red=red;} }

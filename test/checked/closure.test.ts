@@ -1,11 +1,7 @@
+import { References, checkBodies, finish, issueCredential, leftValue, rightValue, validate } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkBodies } from "../../dist/check/bodies.js";
-import { Accepted, checkSource, ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
-import { finish } from "../../dist/checked/finalize.js";
-import { References, validate } from "../../dist/checked/references.js";
-import { leftValue, rightValue } from "../../dist/platform/choice.js";
-import { issueCredential } from "../../dist/platform/identity.js";
+import { Accepted, checkSource, ProjectRoot, Rejected, SourceInput, SourceProject } from "../reader/client.mjs";
 import { check, generous, good, root } from "../fixtures/consumer.ts";
 import { resolved } from "../fixtures/declarations.ts";
 

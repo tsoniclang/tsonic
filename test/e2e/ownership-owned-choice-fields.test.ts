@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Rejected } from "@tsonic/host";
+import { Accepted, Rejected } from "../reader/client.mjs";
 import { check, good, observe } from "../fixtures/consumer.ts";
 
 const inner = "class Inner{value:int32;other:int32;constructor(value:int32,other:int32){this.value=value;this.other=other;}}";

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "frontend": "6d8543d7278b5901400040101dc6cdf2eec25a52",
+  "javascript": "ef5b8df65345deaf6440e1c672035b8addc502e4",
+  "node": "v26.13.1",
+  "platform": "linux",
+  "arch": "x64",
+  "archive": "ba96237abfe7fb048567e10c7e2e931439a250bd04e47c6390f42e44230370e5",
+  "files": 226,
+  "bytes": 2622677,
+  "entries": 54,
+  "index": "dd1f2cb1a6f870d39d11cb9bbdb296c7a8b1122d6aedc4ceb649af88e07c48e8",
+  "manifest": "06dcdce72f66f0793f79121738b759bdbe43981934b7a51c131d2ee6304eaeee",
+  "providers": "f58c2f6ea6fa11f3790c6d47019a9f7a626f3d9f572ff7d9ddf7d4c8480e223b",
+  "frontendContracts": "7f05935096b7ceb4e1a2c743571806d464b49a575d8d775c0126ea6c57453a0d"
+}

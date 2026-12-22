@@ -1,8 +1,6 @@
-import { decodeSource } from "../../dist/platform/utf8.js";
-import { leftValue } from "../../dist/platform/choice.js";
+import { type SourceText, compareText, decodeSource, leftValue, validLabel } from "../owners/client.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { type SourceText, compareText, validLabel } from "../../dist/platform/text.js";
 
 function sourceOf(text: string): SourceText {
     const bytes = new TextEncoder().encode(text);

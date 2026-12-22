@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Rejected } from "@tsonic/host";
+import { Accepted, Rejected } from "../reader/client.mjs";
 import { check, good, observe } from "../fixtures/consumer.ts";
 
 test("a later enclosing declaration is not a duplicate in an earlier nested block or loop", () => {

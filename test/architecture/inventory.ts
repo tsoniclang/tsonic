@@ -1,5 +1,4 @@
 // Independent inventory of the three roles in SELF-HOSTING.md.
-export const driver = "project/node.ts";
 export const host = [
     "platform/choice.ts", "platform/core.ts", "platform/defaults.ts", "platform/ieee.ts",
     "platform/identity.ts", "platform/input.ts", "platform/list.ts", "platform/names.ts", "platform/private.ts",
@@ -86,14 +85,14 @@ function layer(path: string): string {
 }
 
 export function allowed(file: string, target: string, runtime: boolean): boolean {
-    if (file === target || target === driver || target === "index.ts") return false;
-    if (target.startsWith("node:")) return file === driver && (target === "node:fs" || target === "node:path");
+    if (file === target || target === "index.ts") return false;
+    if (target.startsWith("node:")) return false;
     if (file === "platform/defaults.ts") {
         return target === "project/input-data.ts" || !runtime && [
             "platform/input.ts", "model/project.ts", "project/contracts.ts",
         ].includes(target);
     }
-    if (target === "platform/defaults.ts") return file === "index.ts" || file === driver;
+    if (target === "platform/defaults.ts") return file === "index.ts";
     if (target === "check/session.ts") return file === "index.ts";
     if (file === "check/session.ts" && ["project/input.ts", "project/input-data.ts", "checked/finalize.ts",
         "checked/outcome.ts"].includes(target)) return true;

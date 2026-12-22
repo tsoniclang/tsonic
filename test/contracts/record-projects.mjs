@@ -1,11 +1,11 @@
 // Optional public-client preloader for reproducing source cases on another
 // compiler. Keep the actual constructors, result, resource limits and bytes.
-import { checkSource as check } from "@tsonic/host";
+import { checkSource as check } from "../reader/client.mjs";
 import { registerHooks } from "node:module";
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-export * from "@tsonic/host";
+export * from "../reader/client.mjs";
 
 const directory = process.env.TSONIC_SOURCE_CASES;
 if (directory) {
@@ -16,7 +16,7 @@ if (directory) {
     const clients = new Set(["limit-client.mjs","traversal.test.mjs","../fixtures/consumer.ts"].map(name=>new URL(name,import.meta.url).href));
     registerHooks({
         resolve(specifier, context, next) {
-            if (specifier==="@tsonic/host" && (context.parentURL?.startsWith(e2e) || clients.has(context.parentURL))) {
+            if (specifier==="../reader/client.mjs" && (context.parentURL?.startsWith(e2e) || clients.has(context.parentURL))) {
                 return {url:import.meta.url,shortCircuit:true};
             }
             return next(specifier,context);

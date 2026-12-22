@@ -1,10 +1,11 @@
-import { formAdd, formCall, formFunctionType, formGreater, formLess, formLessEqual, formLogicalAnd,
-    formMember, formShiftLeft, formShiftRight, formTypeApplication } from "../../dist/syntax/forms.js";
+import {
+    formAdd, formCall, formFunctionType, formGreater, formLess, formLessEqual, formLogicalAnd, formMember,
+    formShiftLeft, formShiftRight, formTypeApplication, parseModule,
+} from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parsed } from "../fixtures/declarations.ts";
 import { reportsFor, unitOf } from "../fixtures/unit.ts";
-import { parseModule } from "../../dist/syntax/declarations.js";
 
 function expression(input: string) {
     const text = "function test():void{return " + input + ";}";
@@ -21,17 +22,17 @@ function expression(input: string) {
 test("postfix angles enclose a list of type roots and ordinary arguments keep their own order", () => {
     const pattern = "<Box<Box<T>>, (a: (string | boolean)) => T,>";
     const { syntax, node, text } = expression("item.apply" + pattern + "/* before call */(x,y,)");
-    assert.equal(syntax.kind(node), formCall);
-    assert.equal(syntax.kind(syntax.child(node, 0)), formMember);
+    assert.deepEqual(syntax.kind(node), formCall);
+    assert.deepEqual(syntax.kind(syntax.child(node, 0)), formMember);
     const argumentsList = syntax.typeArguments(node);
     assert.ok(argumentsList);
     const span = syntax.span(argumentsList);
     assert.equal(text.slice(span.start(), span.end()), pattern);
     assert.equal(syntax.childCount(argumentsList), 2);
     const box = syntax.child(argumentsList, 0);
-    assert.equal(syntax.kind(box), formTypeApplication);
-    assert.equal(syntax.kind(syntax.child(box, 1)), formTypeApplication);
-    assert.equal(syntax.kind(syntax.child(argumentsList, 1)), formFunctionType);
+    assert.deepEqual(syntax.kind(box), formTypeApplication);
+    assert.deepEqual(syntax.kind(syntax.child(box, 1)), formTypeApplication);
+    assert.deepEqual(syntax.kind(syntax.child(argumentsList, 1)), formFunctionType);
     assert.equal(syntax.argumentCount(node), 2);
     assert.equal(syntax.spelling(syntax.argument(node, 0)), "x");
     assert.equal(syntax.spelling(syntax.argument(node, 1)), "y");
@@ -41,9 +42,9 @@ test("a failed angle parse restores the relational token, escapes, lines, and bo
     for (const input of ["x < y + z > (other)", "x < f() > (other)", "x < (y + z) > (other)",
         "x < \\u0079 /*\r\n𝄞 */ + z > (\\u006fther)"]) {
         const { syntax, node, text } = expression(input);
-        assert.equal(syntax.kind(node), formGreater);
+        assert.deepEqual(syntax.kind(node), formGreater);
         const compared = syntax.child(node, 0);
-        assert.equal(syntax.kind(compared), formLess);
+        assert.deepEqual(syntax.kind(compared), formLess);
         const right = syntax.child(syntax.child(node, 1), 0);
         assert.equal(syntax.spelling(right), "other");
         const unit = unitOf(text);
@@ -60,20 +61,20 @@ test("outer comparisons, shifts, adjacent closers and siblings do not hide a nes
         ["left < middle && other < f<T>(x)", formLogicalAnd],
     ] as const) {
         const { syntax, node } = expression(input);
-        assert.equal(syntax.kind(node), expected);
+        assert.ok(syntax.kind(node).same(expected));
         const tail = expected === formLogicalAnd ? syntax.child(node, 1) : node;
         const call = syntax.child(tail, 1);
-        assert.equal(syntax.kind(call), formCall);
+        assert.deepEqual(syntax.kind(call), formCall);
         assert.equal(syntax.argumentCount(call), 1);
         assert.equal(syntax.spelling(syntax.child(call, 0)), "f");
     }
     const { syntax, node } = expression("a < b >> c");
-    assert.equal(syntax.kind(node), formLess);
-    assert.equal(syntax.kind(syntax.child(node, 1)), formShiftRight);
+    assert.deepEqual(syntax.kind(node), formLess);
+    assert.deepEqual(syntax.kind(syntax.child(node, 1)), formShiftRight);
 });
 
 test("a long flat chain is not charged as nested type applications", () => {
     const { syntax, node } = expression("input < ".repeat(5000) + "last");
-    assert.equal(syntax.kind(node), formLess);
+    assert.deepEqual(syntax.kind(node), formLess);
     assert.equal(syntax.spelling(syntax.child(node, 1)), "last");
 });

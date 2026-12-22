@@ -1,0 +1,32 @@
+// JS tests of the provider functions use their actual runtime arguments.
+import type { NumericBits } from "./client.mjs";
+
+export type Authority<T> = { readonly key: T };
+export type Credential<T> = { same(other: Credential<T>): boolean };
+export type Choice<L,R> = { readonly left:L; readonly right:R };
+export type List<T> = T[];
+export function createList<T>(): List<T>;
+export function rowCount<T>(rows: List<T>): number;
+export function appendRow<T>(rows: List<T>, item:T): void;
+export function chooseLeft<L,R>(item:L): Choice<L,R>;
+export function chooseRight<L,R>(item:R): Choice<L,R>;
+export function isLeft<L,R>(value:Choice<L,R>): boolean;
+export function leftValue<L,R>(value:Choice<L,R>): L;
+export function rightValue<L,R>(value:Choice<L,R>): R;
+export function takeLeft<L,R>(value:Choice<L,R>): L;
+export function createAuthority<T>(domain:string): Authority<T>;
+export function issueCredential<T>(authority:Authority<T>, index:number): Credential<T>;
+export function inspectCredential<T>(authority:Authority<T>, token:Credential<T>): Choice<number,boolean>;
+export function validLabel(label:string): boolean;
+export function compareText(left:string, right:string): number;
+export function isUint32(value:number): boolean;
+type Slot<T> = { readonly hidden: T };
+export function protect<T>(domain:string, value:T): Slot<T>;
+export function inspect<T>(target:object, slot:Slot<T>, domain:string): T;
+export function present(target:object, domain:string): boolean;
+export function attached<T>(target:object, slot:Slot<T>): boolean;
+export function attach<T>(target:object, slot:Slot<T>): boolean;
+type Codec = { readonly codec: unique symbol };
+export function createFloatCodec(): Codec;
+export function packFloat(codec:Codec, value:number, single:boolean): NumericBits;
+export function unpackFloat(codec:Codec, value:NumericBits, single:boolean): number;

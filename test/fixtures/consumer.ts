@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { checkSource, type CheckedProgram, EvaluationLimits, ModuleKey, type NodeRef, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
+import { checkSource, type CheckedProgram, EvaluationLimits, ModuleKey, type NodeRef, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "../reader/client.mjs";
 
 export const good = "export function main(): void {}";
 export const two = "function helper(): void {}\n" + good;

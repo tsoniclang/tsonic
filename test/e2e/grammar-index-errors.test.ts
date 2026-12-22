@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Limited, ProjectLimits, Rejected } from "@tsonic/host";
+import { Limited, ProjectLimits, Rejected } from "../reader/client.mjs";
 import { check, evaluation } from "../fixtures/consumer.ts";
 
 const prefix = "export function main():void{let table:int32=3;";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, type NodeRef } from "@tsonic/host";
+import { Accepted, type NodeRef } from "../reader/client.mjs";
 import { check, good, observe } from "../fixtures/consumer.ts";
 
 test("two arrow literals passed to the same run keep independent closures and one run entry", () => {

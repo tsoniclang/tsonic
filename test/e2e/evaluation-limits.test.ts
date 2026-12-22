@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, EvaluationLimits, Limited, ProjectLimits, Rejected, type Outcome } from "@tsonic/host";
+import { Accepted, EvaluationLimits, Limited, ProjectLimits, Rejected, type Outcome } from "../reader/client.mjs";
 import { check, good } from "../fixtures/consumer.ts";
 
 function run(text: string, steps: number, frames: number, bytes: number) {

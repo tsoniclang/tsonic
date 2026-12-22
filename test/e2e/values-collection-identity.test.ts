@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, checkSource, ModuleKey, ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
+import { Accepted, checkSource, ModuleKey, ProjectRoot, Rejected, SourceInput, SourceProject } from "../reader/client.mjs";
 import { check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 test("collection type identities survive aliases and a type-only re-export, not matching user spellings", () => {

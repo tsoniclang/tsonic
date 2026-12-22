@@ -1,10 +1,6 @@
+import { Actions, DeclarationId, NumericBits, type TypeId, Types, kindInt32 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Actions } from "../../dist/check/operations.js";
-import { DeclarationId, type TypeId } from "../../dist/model/ids.js";
-import { kindInt32 } from "../../dist/model/type-kinds.js";
-import { NumericBits } from "../../dist/platform/bits.js";
-import { Types } from "../../dist/types/formation.js";
 
 test("type references survive row growth and require the correct declaration domain", () => {
     const types = new Types();

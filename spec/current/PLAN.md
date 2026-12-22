@@ -34,12 +34,23 @@ the host archive and repeated 749 of the frontend checks.
 | G02, G04 | The [standalone check](../../scripts/check-portable.mjs) accepted 187 implementations and 15 host declarations for 98 operations. Returning `width` from `fits` caused only `BODY02` at `model/range.ts:4:12`. The original passed again. |
 | P12, G05 | The [combined project](../../docs/guide/rebuild.md) accepted 235 modules, 7,290 declarations and 4,047 entries. All 226 files matched through three clean rebuilds without seed packages or TypeScript. Both compilers rejected the changed source at the same site. |
 
-The seed remains available. A decision to retire it and any cutover remain
-separate from these results. See [known limits](../../docs/guide/verification.md#known-limits)
-for worker layouts, language boundaries and platform coverage.
+### Self-hosting cutover
+
+The [production build](../../docs/guide/rebuild.md#starting-compiler) now uses
+a verified local compiler. The frontend can build without a target checkout.
+The JavaScript package links the frontend and target into one checked
+project and uses the emitted compiler for the CLI and embedding.
+Use the same package instance for checking and emission.
+
+The historical TypeScript pair stays available for recovery and independent
+comparison. See [the cutover checks](../../docs/guide/rebuild.md#cutover-checks).
+Allocation work and adoption of additional Tsonic features follow this
+checkpoint. Public archive distribution, further language changes and
+native targets need their own decisions.
+
 The earlier checkpoints below describe their own revisions.
 
-### Frontend verification on 2026-12-22
+## Frontend verification on 2026-12-22
 
 After the rebuild above, the strict build and test-client compilation
 passed on Node 26.13.1 and TypeScript 6.0.3. All 718 frontend tests passed.

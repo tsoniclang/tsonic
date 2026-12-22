@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Rejected } from "@tsonic/host";
+import { Rejected } from "../reader/client.mjs";
 import { check, good, observe } from "../fixtures/consumer.ts";
 
 function refusal(text: string, code: string) {

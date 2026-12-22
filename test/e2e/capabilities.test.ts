@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, checkSource, Limited, ModuleKey, ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject } from "@tsonic/host";
+import { Accepted, checkSource, Limited, ModuleKey, ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject } from "../reader/client.mjs";
 import { evaluation, check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 const point = "class Point implements ImplicitlyCopyable{x:int32;constructor(x:int32){this.x=x;}}";

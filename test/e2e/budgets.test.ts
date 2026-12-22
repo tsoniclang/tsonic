@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Accepted, Invalid, Limited, ProjectLimits, Rejected, checkSource, ModuleKey, ProjectRoot, SourceInput, SourceProject,
-    type Dimension, type Outcome } from "@tsonic/host";
+    type Dimension, type Outcome } from "../reader/client.mjs";
 import { evaluation, check, good, root, source, two, wrongResult } from "../fixtures/consumer.ts";
 
 function stopped(outcome: Outcome, dimension: Dimension, ceiling: number, used: number, requested: number,

@@ -1,8 +1,9 @@
+import {
+    Uint32Vector, chooseLeft, chooseRight, createAuthority, inspectCredential, isLeft, issueCredential, leftValue,
+    rightValue, takeLeft,
+} from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chooseLeft, chooseRight, isLeft, leftValue, rightValue, takeLeft } from "../../dist/platform/choice.js";
-import { createAuthority, issueCredential, inspectCredential } from "../../dist/platform/identity.js";
-import { Uint32Vector } from "../../dist/platform/uint32-vector.js";
 
 test("a choice retains only its active value including zero and owned storage", () => {
     const zero = chooseLeft<number, string>(0);

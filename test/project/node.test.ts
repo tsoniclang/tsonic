@@ -1,11 +1,11 @@
-import { isLeft, leftValue, rightValue } from "../../dist/platform/choice.js";
+import { isLeft, leftValue, rightValue } from "../owners/client.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { evaluation } from "../fixtures/consumer.ts";
 import { existsSync, mkdirSync, mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Accepted, checkSource, ModuleKey, ModuleMapping, ProjectLimits, Rejected, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
-import { FileFailure, FileInput, readProject } from "../../dist/project/node.js";
+import { Accepted, checkSource, ModuleKey, ModuleMapping, ProjectLimits, Rejected, ProjectRoot, SourceInput, SourceProject } from "../reader/client.mjs";
+import { FileFailure, FileInput, readProject } from "../fixtures/files.ts";
 
 test("file and memory clients see the same byte subview, coordinates and encoding refusal", () => {
     mkdirSync(".temp", { recursive: true });

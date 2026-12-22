@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, EvaluationLimits, Limited, ProjectLimits, Rejected } from "@tsonic/host";
+import { Accepted, EvaluationLimits, Limited, ProjectLimits, Rejected } from "../reader/client.mjs";
 import { check, good, observe } from "../fixtures/consumer.ts";
 
 const library = 'import {FixedArray,Fin} from "tsonic/collections";';

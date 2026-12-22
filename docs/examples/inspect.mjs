@@ -1,72 +1,52 @@
-import { readFile } from "node:fs/promises";
-import {
-    Accepted, Invalid, Limited, ModuleKey, ProjectRoot, SourceInput,
-    SourceProject, EvaluationLimits, ProjectLimits, checkSource
-} from "@tsonic/host";
+import { mkdir, mkdtemp, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { compile, loadCompiler } from "@tsonic/host/build";
+
+// Link the reader once. A service can reuse this directory for many projects.
+await mkdir(".temp", {recursive:true});
+const root = await mkdtemp(".temp/pixels-");
+const compiler = join(root, "compiler");
+await compile(compiler, root, {
+    instance: "pixel-reader",
+    bridges: ["inspect.ts"],
+    async extend(add) { add("inspect.ts", await readFile(new URL("inspect.ts", import.meta.url))); }
+});
+const api = await loadCompiler(compiler);
+const key = name => api.moduleKey("pixels", name);
 
 async function input(name) {
     const bytes = await readFile(new URL(name, import.meta.url));
-    return new SourceInput(new ModuleKey("pixels", name), name, "docs/examples/" + name, bytes);
+    return api.projectSource(key(name), name, "docs/examples/" + name, bytes, null);
 }
 
-function showWritableArguments(program, entry) {
-    const declaration = program.declaration(entry.declaration()).value();
-    const source = program.source(declaration.module()).value();
-    const pending = [entry.body()];
-    while (pending.length > 0) {
-        const node = pending.pop();
-        const children = source.node(node).value().children();
-        for (let i = children.count(); i > 0; i--) pending.push(children.at(i - 1));
+const limits = api.projectLimits(8, 65536, 10000, 20, 256, 1000000, 256, 10000, 64, 1000000);
+const project = api.application(key("main.ts"), [await input("main.ts"), await input("tick.ts")], [], limits, true);
+const result = api.checkSource(project);
+const kind = api.outcomeKind(result);
 
-        const selected = program.use(node, entry.context());
-        if (!selected.ok()) continue;
-        const use = selected.value();
-        if (use.kind() !== "SourceCall") continue;
-        const target = program.entry(use.entry()).value();
-        for (let i = 0; i < use.argumentCount(); i++) {
-            if (use.argumentAccess(i) !== "MutArgument") continue;
-            const span = source.node(use.argumentAt(i)).value().span();
-            const text = source.text().slice(span.start(), span.end());
-            console.log(entry.name(), "->", target.name(), text, use.argumentAccess(i), use.argumentPlace(i));
+if (kind === "Accepted") {
+    const program = api.checkedProgram(result);
+    const entries = Array.from({length:api.entryCount(result)}, (_,i) => api.describeEntry(program,i));
+    const main = entries.find((_,i) => api.isMain(program,i));
+    console.log("Entry", main.name, "returns", main.result);
+    for (const [i, entry] of entries.entries()) {
+        console.log(entry.name, "exits", entry.exits, "cleanups", entry.cleanups);
+        for (let node = 0; node < entry.nodes; ++node) {
+            for (let slot = 0; ; ++slot) {
+                const arg = api.callArgument(program,i,node,slot);
+                if (!arg) break;
+                if (arg.access === "MutArgument") {
+                    console.log(entry.name, "->", arg.target, arg.text.slice(arg.start,arg.end), arg.access, arg.place);
+                }
+            }
         }
-    }
-}
-
-const limits = new ProjectLimits(
-    8, 64 * 1024, 10_000, 20, 256, 1_000_000, 256,
-    new EvaluationLimits(10_000, 64, 1_000_000)
-);
-const root = ProjectRoot.application(new ModuleKey("pixels", "main.ts"));
-const project = new SourceProject(root, [await input("main.ts"), await input("tick.ts")], [], limits);
-const result = checkSource(project);
-
-if (result.kind() === Accepted) {
-    const program = result.program();
-    const entry = program.entry(program.root().entry()).value();
-    console.log("Entry", entry.name(), "returns", program.type(entry.resultType()).value().kind());
-    const entries = program.entries();
-    for (let i = 0; i < entries.count(); i++) {
-        const current = program.entry(entries.at(i)).value();
-        const exits = program.exits(current.scope(), current.context()).value();
-        console.log(current.name(), "exits", exits.count(), "cleanups", exits.cleanupCount());
-        showWritableArguments(program, current);
     }
 } else {
     process.exitCode = 1;
-    if (result.kind() === Invalid) {
-        const issues = result.inputIssues();
-        for (let i = 0; i < issues.count(); i++) {
-            const issue = issues.at(i);
-            console.error(issue.code(), issue.field(), issue.diagnosticPath());
-        }
-    } else if (result.kind() === Limited) {
-        const limit = result.limit();
-        console.error(limit.kind(), limit.dimension(), limit.used(), limit.requested(), limit.ceiling());
-    } else {
-        const diagnostics = result.diagnostics();
-        for (let i = 0; i < diagnostics.count(); i++) {
-            const issue = diagnostics.at(i);
-            console.error(issue.diagnosticPath(), issue.line() + 1, issue.column() + 1, issue.code());
-        }
+    if (kind === "Invalid") console.error(api.inputIssue(result), api.inputField(result));
+    else if (kind === "Limited") console.error(api.limitDimension(result), api.limitOperation(result));
+    else for (let i = 0; i < api.diagnosticCount(result); ++i) {
+        console.error(api.diagnosticPath(result,i), api.diagnosticLine(result,i)+1, api.diagnosticColumn(result,i)+1,
+            api.diagnosticCode(result,i));
     }
 }

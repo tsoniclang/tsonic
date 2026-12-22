@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Rejected, type CheckedProgram, type CheckedUse, type NodeRef } from "@tsonic/host";
+import { Accepted, Rejected, type CheckedProgram, type CheckedUse, type NodeRef } from "../reader/client.mjs";
 import { check, good, observe } from "../fixtures/consumer.ts";
 
 const shapes = `

@@ -1,19 +1,15 @@
+import {
+    Charge, Counter, ModuleKey, Problems, ProjectLimits, budgetBytes, budgetDiagnostics, budgetModules,
+    budgetNodes, chargeDecode, chargeFunction, chargeInventory, chargeModule, issueSYN03, newSpan, rightValue,
+} from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Problems } from "../../dist/model/admission.js";
-import { budgetBytes, budgetDiagnostics, budgetModules, budgetNodes, chargeDecode, chargeFunction,
-    chargeInventory, chargeModule } from "../../dist/model/charges.js";
-import { issueSYN03 } from "../../dist/model/codes.js";
-import { Charge, Counter } from "../../dist/model/limits.js";
-import { ModuleKey, ProjectLimits } from "../../dist/model/project.js";
-import { Span } from "../../dist/model/span.js";
-import { rightValue } from "../../dist/platform/choice.js";
 import { evaluation } from "../fixtures/consumer.ts";
 import { reportsFor, unitOf } from "../fixtures/unit.ts";
 
 const key = new ModuleKey("pkg", "mod");
-const zero = new Span(key, 0, 0);
-const declaration = new Span(key, 0, 8);
+const zero = newSpan(key, 0, 0);
+const declaration = newSpan(key, 0, 8);
 const inventory = () => Charge.at(null, null, chargeInventory, null, 0);
 const decode = () => Charge.at(key, null, chargeDecode, null, 0);
 const moduleSite = () => Charge.at(key, zero, chargeModule.syntax, null, 0);
@@ -63,7 +59,7 @@ test("refusal at the remaining boundary is sticky for smaller retries", () => {
     assert.equal(exact.remaining(), 0);
 
     const unit = unitOf("function f() {}");
-    const site = new Span(unit.key(), 0, 0);
+    const site = newSpan(unit.key(), 0, 0);
     const reports = reportsFor(unit, 10);
     assert.equal(reports.admitNodes(chargeModule, 7, site), true);
     assert.equal(reports.admitNodes(chargeFunction, 4, site), false);
@@ -121,10 +117,10 @@ test("physical capacity failure stops before budget is exhausted", () => {
 
 test("capacity refusal remains sticky across later requests", () => {
     const problems = admission(40);
-    assert.equal(problems.admitBytes(key, 5), 5);
+    assert.equal(problems.admitBytes(key, 5n), 5);
     assert.equal(problems.capacity(key, 20), null);
     assert.equal(problems.stopped(), true);
-    assert.equal(problems.admitBytes(key, 1), null);
+    assert.equal(problems.admitBytes(key, 1n), null);
     assert.equal(problems.capacity(key, 1), null);
     assert.equal(problems.remainingBytes(), 35);
     const issue = rightValue(problems.issue());
@@ -149,10 +145,10 @@ test("invalid unsigned values are rejected before work", () => {
 
 test("stopped admission ignores invalid unsigned retries", () => {
     const problems = admission(5);
-    assert.equal(problems.admitBytes(key, 5), 5);
-    assert.equal(problems.admitBytes(key, 1), null);
-    assert.equal(problems.admitBytes(key, -1), null);
-    assert.equal(problems.admitBytes(key, 1.5), null);
+    assert.equal(problems.admitBytes(key, 5n), 5);
+    assert.equal(problems.admitBytes(key, 1n), null);
+    assert.equal(problems.admitBytes(key, -1n), null);
+    assert.equal(Reflect.apply(problems.admitBytes, problems, [key, 1.5]), null);
     assert.equal(problems.capacity(key, 0x1_0000_0000), null);
     assert.equal(problems.remainingBytes(), 0);
     const issue = rightValue(problems.issue());
@@ -163,7 +159,7 @@ test("stopped admission ignores invalid unsigned retries", () => {
 
 test("a whole function is admitted atomically before the next token", () => {
     const unit = unitOf("export function main(): void {}");
-    const site = new Span(unit.key(), 0, 31);
+    const site = newSpan(unit.key(), 0, 31);
     for (let ceiling = 1; ceiling <= 5; ceiling++) {
         const reports = reportsFor(unit, ceiling);
         assert.equal(reports.admitNodes(chargeModule, 1, site), true);

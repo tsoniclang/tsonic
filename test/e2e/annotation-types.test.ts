@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, Limited, ProjectLimits, Rejected, type CheckedProgram, type TypeRef } from "@tsonic/host";
+import { Accepted, Limited, ProjectLimits, Rejected, type CheckedProgram, type TypeRef } from "../reader/client.mjs";
 import { evaluation, check, good } from "../fixtures/consumer.ts";
 
 function source(type: string): string { return "function f(value: " + type + "): void {}" + good; }

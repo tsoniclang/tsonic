@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Rejected } from "@tsonic/host";
+import { Rejected } from "../reader/client.mjs";
 import { check, observe } from "../fixtures/consumer.ts";
 
 test("formatted operator key keeps exact span, children and declaration", () => {

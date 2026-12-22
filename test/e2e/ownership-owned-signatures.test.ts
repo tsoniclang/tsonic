@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Accepted, ProjectRoot, Rejected, SourceProject, checkSource } from "@tsonic/host";
+import { Accepted, ProjectRoot, Rejected, SourceProject, checkSource } from "../reader/client.mjs";
 import { check, generous, good, observe, root, source } from "../fixtures/consumer.ts";
 
 test("an aliased core owned import is type-only and distinct from read and mutable inputs", () => {

@@ -1,6 +1,6 @@
+import { PairIndex } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PairIndex } from "../../dist/platform/pair-index.js";
 
 test("distinct exact pairs survive bucket collisions, resizing and duplicate insertions", () => {
     const index = new PairIndex();

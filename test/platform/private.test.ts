@@ -1,6 +1,6 @@
+import { attach, attached, inspect, present, protect } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { attach, attached, inspect, present, protect } from "../../dist/platform/private.js";
 
 test("only the original receiver can project its slot and neither can be attached twice", () => {
     const slot = protect("Counter", 0);

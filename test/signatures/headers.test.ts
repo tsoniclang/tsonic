@@ -1,7 +1,6 @@
-import { typeName } from "../../dist/model/type-names.js";
+import { resolveHeaders, typeName } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { resolveHeaders } from "../../dist/signatures/headers.js";
 import { bound } from "../fixtures/declarations.ts";
 
 test("headers share semantic result and callable types", () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkSource, EvaluationLimits, Invalid, Limited, ModuleKey, ModuleMapping, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
+import { checkSource, EvaluationLimits, Invalid, Limited, ModuleKey, ModuleMapping, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "../reader/client.mjs";
 
 const root = new ModuleKey("package", "entry");
 const evaluation = new EvaluationLimits(100, 10, 2000);

@@ -4,9 +4,9 @@ import { resolve } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
 
-test("installed-shape declarations distinguish the owners of every public reference", () => {
+test("assertions distinguish the owners of every public reference and installed handles", () => {
     const prelude = [
-        'import type { CheckedProgram, NodeRef } from "@tsonic/host";',
+        'import type { CheckedProgram, NodeRef } from "../reader/client.mjs";',
         "declare const program: CheckedProgram;",
         "const entry = program.entry(program.root().entry()).value();",
         "const source = program.source(program.root().module()).value();",
@@ -30,15 +30,19 @@ test("installed-shape declarations distinguish the owners of every public refere
         ["program.contexts(program.entries().at(0));", 2345],
         ["entry.body().same(entry.resultType());", 2345],
         ["const nodes: typeof source.nodes = program.entries;", 2322],
-        ['import { ProjectLimits } from "@tsonic/host"; new ProjectLimits(1, 31, 5, 0);', 2554],
-        ['import { ProjectLimits } from "@tsonic/host"; new ProjectLimits(1, 31, 5, 0, 128);', 2554],
-        ['import { ProjectLimits } from "@tsonic/host"; new ProjectLimits(1, 31, 5, 0, 128, 21);', 2554],
-        ['import { ProjectLimits } from "@tsonic/host"; new ProjectLimits(1, 31, 5, 0, 128, 21, 1);', 2554],
-        ['import { EvaluationLimits } from "@tsonic/host"; new EvaluationLimits(1, 2);', 2554],
-        ['import { EvaluationLimits, ProjectLimits } from "@tsonic/host"; new ProjectLimits(1, 31, 5, 0, 128, 21, 1, new EvaluationLimits(1, 2, 3));', null],
+        ['import { ProjectLimits } from "../reader/client.mjs"; new ProjectLimits(1, 31, 5, 0);', 2554],
+        ['import { ProjectLimits } from "../reader/client.mjs"; new ProjectLimits(1, 31, 5, 0, 128);', 2554],
+        ['import { ProjectLimits } from "../reader/client.mjs"; new ProjectLimits(1, 31, 5, 0, 128, 21);', 2554],
+        ['import { ProjectLimits } from "../reader/client.mjs"; new ProjectLimits(1, 31, 5, 0, 128, 21, 1);', 2554],
+        ['import { EvaluationLimits } from "../reader/client.mjs"; new EvaluationLimits(1, 2);', 2554],
+        ['import { EvaluationLimits, ProjectLimits } from "../reader/client.mjs"; new ProjectLimits(1, 31, 5, 0, 128, 21, 1, new EvaluationLimits(1, 2, 3));', null],
         ["source.node({ same() { return true; } });", 2345],
-        ["new NodeRef(0);", 2693],
-        ['import { References } from "@tsonic/host";', 2305],
+        ["new NodeRef(0);", 2673],
+        ['import * as api from "@tsonic/host"; declare const p: api.SourceProject; api.outcomeKind(api.checkSource(p));', null],
+        ['import * as api from "@tsonic/host"; declare const p: api.ModuleKey; api.checkSource(p);', 2345],
+        ['import * as api from "@tsonic/host"; api.projectLimits(1, 31, 5, 0, 128, 21, 1, 2, 3);', 2554],
+        ['import * as api from "@tsonic/host"; api.checkedProgram({});', 2345],
+        ['import { References } from "../reader/client.mjs";', 2305],
         ['import { References } from "@tsonic/host/dist/checked/references.js";', 2307],
     ];
     const options: ts.CompilerOptions = {
@@ -52,6 +56,8 @@ test("installed-shape declarations distinguish the owners of every public refere
         const name = resolve("test/contracts/client-" + index + ".mts");
         clients.set(name, [...prelude, line].join("\n"));
         if (error !== null) expected.push([name, prelude.length, error]);
+        // The test reader hides the constructor and the import is type-only.
+        if (line === "new NodeRef(0);") expected.push([name, prelude.length, 1361]);
     }
     const read = host.readFile;
     host.readFile = file => clients.get(file) ?? read(file);

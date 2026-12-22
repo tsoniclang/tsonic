@@ -1,7 +1,6 @@
-import { actParameterCopy, actReturn, actString } from "../../dist/check/action-kinds.js";
+import { actParameterCopy, actReturn, actString, checkBodies } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkBodies } from "../../dist/check/bodies.js";
 import { scopeExits } from "../fixtures/exits.ts";
 import { resolved } from "../fixtures/declarations.ts";
 
@@ -30,8 +29,8 @@ test("the later return is checked but cannot take over the exit", () => {
     const range = scopeExits(bodies, bodies.contextOf(id), bindings.blockScope(declaration));
     assert.equal(range?.length, 1);
     assert.equal(range?.[0]?.source.index(), first.index());
-    assert.equal(bodies.actionAt(first)?.kind, actReturn);
-    assert.equal(bodies.actionAt(second)?.kind, actReturn);
-    assert.equal(bodies.actionAt(syntax.child(first, 0))?.kind, actParameterCopy);
-    assert.equal(bodies.actionAt(syntax.child(second, 0))?.kind, actString);
+    assert.deepEqual(bodies.actionAt(first)?.kind, actReturn);
+    assert.deepEqual(bodies.actionAt(second)?.kind, actReturn);
+    assert.deepEqual(bodies.actionAt(syntax.child(first, 0))?.kind, actParameterCopy);
+    assert.deepEqual(bodies.actionAt(syntax.child(second, 0))?.kind, actString);
 });
