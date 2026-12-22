@@ -217,6 +217,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
     const form = syntax.kind(root);
     const annotation = form.same(formLet) || form.same(formConst) ? syntax.localType(root) : null;
     const destination = rowAt(cursor.pending, 0).expected;
+    const returnsValue = form.same(formReturn) && cursor.returnsValue(headers);
     let composed: Edges | null = null;
     while (rowCount(cursor.pending) !== 0) {
         const depth = rowCount(cursor.pending);
@@ -266,7 +267,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             const loanField = left !== null && left.kind.same(actFieldPlace) && !builder.ops.field.get(left).installation.value();
             const result = current.construction !== null && current.construction.kind.same(actFixedArrayElements)
                 || kind.same(formAwait) || kind.same(formYield)
-                || kind.same(formThrow) || (kind.same(formReturn) && cursor.returnsValue(headers))
+                || kind.same(formThrow) || (kind.same(formReturn) && returnsValue)
                 || ((kind.same(formLet) || kind.same(formConst)) && (annotation === null || headers.loanAccess(bindings, annotation).value()))
                 || (kind.same(formAssign) && current.next === 1 && !loanField) || (current.resultPosition
                 && (current.intrinsic !== null && current.intrinsic.isUnsafeOperation() || kind.same(formCoalesce)

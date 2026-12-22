@@ -42,14 +42,14 @@ function trialSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers
 
 function selectContext(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, site: NodeId, expected: TypeId,
     reports: mut<Reports>): TypeId | null {
-    const types = headers.types();
-    const union = types.kind(expected).same(kindUnion);
-    const count: uint32 = union ? types.alternativeCount(expected) : 1;
+    const union = headers.types().kind(expected).same(kindUnion);
+    const count: uint32 = union ? headers.types().alternativeCount(expected) : 1;
     const parameters = syntax.parameterCount(site);
     const span = syntax.span(site);
     if (union && !reports.admitWork(chargeCandidate, count, span)) return null;
     let context: TypeId | null = null;
     for (let index: uint32 = 0; index < count; index += 1) {
+        const types = headers.types();
         const arm = union ? types.alternative(expected, index) : expected;
         if (!types.kind(arm).same(kindCallable) || types.parameterCount(arm) !== parameters) continue;
         const formed = trialSignature(syntax, bindings, headers, site, arm, reports);

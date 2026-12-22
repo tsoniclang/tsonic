@@ -303,7 +303,7 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
     skipped: PairIndex, reports: mut<Reports>): boolean {
     let graph = new Affinity();
     for (let index: uint32 = 0; index < rowCount(headers.threadUses); index += 1) {
-        const root = rowAt(headers.threadUses, index);
+        const root: ThreadUse = rowAt(headers.threadUses, index);
         graph.call(root.definition, null);
         while (rowCount(graph.pending) !== 0) {
             const invocation = popRow(graph.pending);
