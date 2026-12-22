@@ -8,34 +8,31 @@ and publishes one compiler with one set of program handles.
 
 ## Starting compiler
 
-Use Linux x64 and Node 26.13.1. With `TSONIC_BOOTSTRAP` unset, the build
-fetches the [starting compiler](https://github.com/tsoniclang/tsonic-javascript/releases/download/bootstrap-js-1/bootstrap-js-1.json.gz) from the
-[bootstrap-js-1 prerelease](https://github.com/tsoniclang/tsonic-javascript/releases/tag/bootstrap-js-1).
-The [lock](../../bootstrap/lock.json) records the URL, exact size and
-digest, source revisions and host. From the frontend checkout, run
-`node scripts/build.mjs`. It works without an npm install.
+Use Linux x64 and Node 26.13.1 to rebuild the compiler. Running the
+prebuilt [JavaScript package](https://www.npmjs.com/package/@tsonic/javascript/v/0.2.0)
+requires no rebuild.
 
-For an offline build, download that file once, keep it outside the
-output directory and use an absolute path.
+In the frontend checkout, run `node scripts/build.mjs`. With
+`TSONIC_BOOTSTRAP` unset the builder downloads the
+[0.2.0 tarball](https://registry.npmjs.org/@tsonic/javascript/-/javascript-0.2.0.tgz)
+directly from npm. The frontend build needs no npm install or target
+checkout. The [lock](../../bootstrap/lock.json) pins its 437,603 bytes,
+SHA-512 integrity, source revisions and host. To build offline, save the
+same tarball outside `dist` and select it explicitly.
 
 ```sh
-export TSONIC_BOOTSTRAP=/absolute/path/bootstrap-js-1.json.gz
+export TSONIC_BOOTSTRAP=/absolute/path/tsonic-javascript-0.2.0.tgz
 node scripts/build.mjs
 ```
 
-To verify the starting compiler and runtime independently, run
-`node scripts/bootstrap.mjs`. Each invocation with the variable unset
-downloads a fresh copy. A failed download, an invalid local path or a
-digest mismatch stops the build. A supplied path always selects the
-local file. The builder stages new output only after verification.
-
-Both commands verify the archive before importing any compiler code.
-The archive SHA-256 is
-`ba96237abfe7fb048567e10c7e2e931439a250bd04e47c6390f42e44230370e5`.
-Inside are 226 files totaling 2,622,677 bytes. The uncompressed file
-index uses UTF-8 paths in bytewise order. Each line contains the SHA-256
-of one file, two spaces, its path and a newline. The index digest is
-`dd1f2cb1a6f870d39d11cb9bbdb296c7a8b1122d6aedc4ceb649af88e07c48e8`.
+Run `node scripts/bootstrap.mjs` to check the starting compiler and
+platform on their own. Both commands check the compressed bytes before
+expansion and validate all 238 paths in memory. Only 227 regular files
+from `package/dist/compiler/` are written. The [reader](../../bootstrap/tar.mjs)
+accepts the short ustar paths of this release. Missing, extra, repeated
+or linked entries fail. An unavailable download or a bad local file
+stops the build and leaves the previous `dist` intact. The two sources
+never substitute for each other.
 
 The builder checks sources from the [ordered inventory](../../bootstrap/sources.mjs)
 and [host contracts](../../bootstrap/declarations.mjs). It verifies the
@@ -48,12 +45,21 @@ runs without the archive, TypeScript or a source checkout.
 
 ### Recover the archive
 
-In fresh sibling directories named `tsonic` and `tsonic-javascript`, check
-out [the historical frontend](https://github.com/tsoniclang/tsonic/tree/6d8543d7278b5901400040101dc6cdf2eec25a52)
-and [the historical target](https://github.com/tsoniclang/tsonic-javascript/tree/ef5b8df65345deaf6440e1c672035b8addc502e4).
-Set `current` to the absolute path of the current frontend checkout.
-Start in the historical frontend directory. This is the only route that
-builds a compiler with TypeScript. It uses the historical package locks.
+The recovery uses **two separate pairs** of sibling checkouts, each named
+`tsonic` and `tsonic-javascript`. Use Linux x64, Node 26.13.1 and npm 11.20.0.
+Set `current` to the absolute path of the current frontend checkout and `release`
+to the absolute path of the second pair's frontend directory. Keep the
+current JavaScript checkout next to `current`.
+
+1. The [historical frontend](https://github.com/tsoniclang/tsonic/tree/6d8543d7278b5901400040101dc6cdf2eec25a52)
+   and [historical target](https://github.com/tsoniclang/tsonic-javascript/tree/ef5b8df65345deaf6440e1c672035b8addc502e4)
+   build the original compiler with TypeScript and their original npm locks.
+2. The [release frontend](https://github.com/tsoniclang/tsonic/tree/e516cbedfe41079f86e44dccb8473f5392f4ded5)
+   and [release target](https://github.com/tsoniclang/tsonic-javascript/tree/2d2cfb5fad10942e4f2091e89132cffcbf380807)
+   use that compiler to produce the 0.2.0 files. This pair also contains
+   the historical archive writer.
+
+Start in the historical frontend directory. Stop at the first failed command.
 
 ```sh
 npm ci --ignore-scripts
@@ -67,21 +73,41 @@ node scripts/verify-platform.mjs .temp/input .temp/runtime
 node scripts/build-frontend.mjs .temp/input .temp/runtime .temp/one --target
 node scripts/check-frontend.mjs .temp/input .temp/one --target .temp/two
 diff -qr .temp/one .temp/two
-node "$current/scripts/pack-bootstrap.mjs" .temp/two .temp/bootstrap-js-1.json.gz
+node "$release/scripts/pack-bootstrap.mjs" .temp/two .temp/bootstrap-js-1.json.gz
 export TSONIC_BOOTSTRAP="$PWD/.temp/bootstrap-js-1.json.gz"
+echo "ba96237abfe7fb048567e10c7e2e931439a250bd04e47c6390f42e44230370e5  $TSONIC_BOOTSTRAP" | sha256sum -c -
+```
+
+The historical run reproduced the 421,446-byte archive exactly. Only
+the release checkout reads that format. Build the second pair and stage
+the npm release with the [two original metadata files](https://github.com/tsoniclang/tsonic-javascript/tree/main/docs/recovery/0.2.0).
+The private source package has different metadata.
+
+```sh
+cd "$release"
+node scripts/build.mjs
+cd ../tsonic-javascript
+npm ci --ignore-scripts
+node scripts/build.mjs
+stage=$(mktemp -d "$PWD/.temp/npm.XXXXXXXX")
+metadata="$current/../tsonic-javascript/docs/recovery/0.2.0"
+mkdir "$stage/examples"
+cp examples/tick.ts "$stage/examples/"
+cp -R dist "$stage/"
+chmod 755 "$stage/dist/driver.js"
+cp "$metadata/manifest.json" "$stage/package.json"
+cp "$metadata/README.md" "$stage/"
+{ cat LICENSE; printf '\n'; cat ../tsonic/spec/LICENSE.md; } > "$stage/LICENSE"
+cd "$stage"
+npm pack --silent
+export TSONIC_BOOTSTRAP="$stage/tsonic-javascript-0.2.0.tgz"
 cd "$current"
 node scripts/bootstrap.mjs
 ```
 
-The recovery run used both source revisions above with their original
-package locks and no starting archive. It reproduced the published
-421,446-byte file exactly. Fresh checkouts of the current pair then
-downloaded that file and produced the same compiler files as offline builds.
-
-The packer requires the locked manifest, provider identity and entire
-uncompressed index. Keep the pinned archive and original checkouts separate
-from the current build. A missing, corrupt or mismatched file stops the build.
-Changing the pin needs its own reviewed recovery and rebuild evidence.
+This recovery reproduced every byte of the 0.2.0 tarball. The last
+command verifies it against the current SHA-512 lock before extraction.
+Keep the variable set to use these bytes for subsequent builds.
 
 ## Check the frontend on its own
 
@@ -108,8 +134,8 @@ when their assertions hold.
 
 Use a matched pair of sibling checkouts. Start in `tsonic`. To build
 offline, keep the verified `TSONIC_BOOTSTRAP` path exported in both
-checkouts. The linked build takes its
-frontend sources and build functions from the local package.
+checkouts. The linked build takes its frontend sources and build functions
+from the local package.
 
 ```sh
 node scripts/build.mjs
@@ -120,18 +146,17 @@ work=$(mktemp -d "$PWD/.temp/rebuild.XXXXXXXX")
 node ../tsonic/scripts/frontend-project.mjs "$work/input"
 node scripts/verify-platform.mjs "$work/input" "$work/runtime"
 node scripts/build-frontend.mjs "$work/input" "$work/runtime" "$work/one" --target
+diff -qr dist/compiler "$work/one"
 node scripts/check-frontend.mjs "$work/input" "$work/one" --target "$work/two"
 diff -qr "$work/one" "$work/two"
 ```
 
-The pinned compiler emits `dist/compiler` from the current sources.
-That compiler knows the new [constant sharing rule](compiler-source.md#when-a-constant-can-be-shared).
-When it recompiles the same sources into `one`, private literals replace
-some inline records. Compare `one` to `two` and subsequent generations.
-A successful `diff` prints nothing.
+The npm compiler applies the [constant sharing rule](compiler-source.md#when-a-constant-can-be-shared)
+on the first build. Both `diff` commands should be silent.
 
-For the full suites, run `npm ci --ignore-scripts` and `npm test` in a
-clean frontend checkout, then in its sibling target checkout. TypeScript
+For the full suites, use Linux x64 with GNU tar available for the
+malformed archive fixture. Run `npm ci --ignore-scripts` and `npm test`
+in a clean frontend checkout, then in its sibling target checkout. TypeScript
 checks client types and reads test declarations. The frontend and target
 bodies are built with the pinned compiler. Use the [pixel reader](../examples/inspect.mjs)
 to inspect one project directly.
@@ -145,11 +170,28 @@ to inspect one project directly.
 | Frontend and JS target | 236 | 7,377 | 4,065 | 211 |
 
 The linked compiler selects 102 provider bindings. Its 211 modules,
-manifest and 15 provider files make 227 files. In the first regeneration,
-2,127 private records replace 3,420 inline arguments across 122 modules.
-Expanding the records reproduces every original byte. After that step
-all four successive outputs agree byte for byte. The manifest SHA-256 is
+manifest and 15 provider files make 227 files. All 227 matched from
+`dist/compiler` through three successors. The manifest SHA-256 remains
 `12f3e26d0c82025f9ce25893beaa6224c9a1d2dc3245baba5eb2968042622b83`.
+
+### Why the distribution digests changed
+
+The 0.2.0 package was built by the historical compiler. It knows how
+to share immutable comparison arguments. Using it to rebuild the same
+sources makes this optimization visible in the first output.
+
+| Output | Changed modules | Shared constants | Argument sites | Distribution SHA-256 prefix, old → new |
+| --- | ---: | ---: | ---: | --- |
+| Frontend | 116 | 2,012 | 3,262 | `4bad845ef5aa` → `b6fff1596196` |
+| Linked | 122 | 2,127 | 3,420 | `929150dd50aa` → `5f65cb2c56ad` |
+
+Replacing every reference with its original inline expression and
+removing the constant declarations recovered the previous modules byte
+for byte. Both manifests, the platform files, declarations, entry points
+and CLI helpers stayed identical. The two `dist/build.json` receipts
+record new distribution hashes and new source hashes for the changed
+bootstrap files and target pin.
+
 The [case matrix](verification.md) separates the current source and
 target checks from the original baseline.
 
@@ -171,7 +213,7 @@ recorded source outcomes agreed, including 18,091 budget refusals. The
 target repeated the 98 emitted cases, 31 refusals and 125 runs. The
 Node decoder now enforces the unsigned byte limit before decoding. This
 changes the provider digest and the compiler manifest relative to the
-starting compiler. The archived compiler itself stays unchanged.
+original starting compiler. The archived compiler itself stays unchanged.
 
 ## Replay ordinary programs
 
@@ -227,7 +269,7 @@ Node v26.13.1 on Linux x64 loaded the pinned runtime in a fresh process. All 102
 
 ## Build from sibling checkouts
 
-Keep the archive variable set. Run the following in a new frontend tree.
+For offline builds, keep the tarball variable set. Start in a fresh frontend tree.
 The sibling package needs the matching frontend source and build tools
 only during its build. The TypeScript tool in the frontend's development
 dependencies checks Node test clients.

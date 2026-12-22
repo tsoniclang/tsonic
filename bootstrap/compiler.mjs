@@ -5,7 +5,7 @@ import { runtime } from "./runtime.mjs";
 import { emit, writeCompiler } from "./emit.mjs";
 
 export async function compile(directory, temp, options = {}) {
-    if (options.target && options.bootstrap !== pin.index) throw Error("Mismatched bootstrap versions");
+    if (options.target && options.bootstrap !== pin.integrity) throw Error("Mismatched bootstrap versions");
     const compiler = await unpack(temp);
     const provider = await runtime(compiler);
     const input = await frontend();

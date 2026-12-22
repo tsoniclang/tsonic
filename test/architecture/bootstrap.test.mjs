@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
+import { gzipSync } from "node:zlib";
 import { pin, unpack } from "../../bootstrap/archive.mjs";
 
 test("a bootstrap failure never extracts files or changes the acquisition source", async t => {
@@ -34,4 +37,45 @@ test("a bootstrap failure never extracts files or changes the acquisition source
     await assert.rejects(unpack(output), {code: "ENOENT"});
     assert.deepEqual(requested, Array(4).fill(pin.url));
     assert.equal(existsSync(output), false);
+});
+
+test("local npm failures preserve the previous distribution before any extraction", async () => {
+    await mkdir(".temp", {recursive:true});
+    const cwd = await mkdtemp(".temp/bootstrap-build-");
+    await cp("bootstrap", join(cwd,"bootstrap"), {recursive:true});
+    await cp("scripts/build.mjs", join(cwd,"scripts/build.mjs"));
+    const dist = join(cwd,"dist");
+    await mkdir(dist);
+    await writeFile(join(dist,"previous"), "known good");
+    const path = join(cwd,"compiler.tgz");
+
+    async function refuse(reason) {
+        const run = spawnSync(process.execPath, ["scripts/build.mjs"], {
+            cwd, env:{TSONIC_BOOTSTRAP:"compiler.tgz"}, encoding:"utf8", timeout:15000
+        });
+        assert.ifError(run.error);
+        assert.equal(run.status, 1);
+        assert.match(run.stderr, reason);
+        assert.deepEqual(await readdir(dist), ["previous"]);
+        assert.equal(await readFile(join(dist,"previous"), "utf8"), "known good");
+        const work = await readdir(join(cwd,".temp"), {recursive:true});
+        assert.equal(work.some(name => name.includes("compiler-")), false);
+    }
+
+    await refuse(/ENOENT/);
+    await writeFile(path, Buffer.alloc(pin.archiveBytes));
+    await refuse(/Unrecognized bootstrap tarball/);
+
+    // Give the extra member a valid test-only pin so it reaches the path check.
+    const extra = "package/dist/compiler/extra.mjs";
+    await mkdir(join(cwd,"package/dist/compiler"), {recursive:true});
+    await writeFile(join(cwd,extra), "unexpected");
+    const tar = execFileSync("tar", ["--format=ustar", "-cf", "-", extra], {cwd});
+    const tgz = gzipSync(tar);
+    await writeFile(path, tgz);
+    const integrity = "sha512-" + createHash("sha512").update(tgz).digest("base64");
+    await writeFile(join(cwd,"bootstrap/lock.json"), JSON.stringify({
+        ...pin, integrity, archiveBytes:tgz.length, tarBytes:tar.length
+    }));
+    await refuse(/Unexpected or duplicate npm path package\/dist\/compiler\/extra\.mjs/);
 });

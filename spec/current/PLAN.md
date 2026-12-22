@@ -37,7 +37,7 @@ the host archive and repeated 749 of the frontend checks.
 ### Self-hosting cutover
 
 The [production build](../../docs/guide/rebuild.md#starting-compiler) now uses
-a pinned compiler from the JS bootstrap prerelease or an offline copy. The frontend can build without a target checkout.
+the pinned `@tsonic/javascript@0.2.0` npm tarball or an offline copy. The frontend can build without a target checkout.
 The JavaScript package links the frontend and target into one checked
 project and uses the emitted compiler for the CLI and embedding.
 Use the same package instance for checking and emission.
@@ -50,7 +50,7 @@ balanced preview and scalar comparison constants. Both emitted readers
 reproduced F01. Internal Tsonic clients cover G01 and G03. The current
 236-module linked project produces 227 files per generation. See the
 [updated matrix](../../docs/guide/verification.md) for separate historical
-and self-hosted evidence. The starting compiler is available as a [prerelease](https://github.com/tsoniclang/tsonic-javascript/releases/tag/bootstrap-js-1).
+and self-hosted evidence. The [starting compiler](https://registry.npmjs.org/@tsonic/javascript/-/javascript-0.2.0.tgz) also ships the CLI and JavaScript API.
 Language changes and native targets have separate decision gates.
 
 The earlier checkpoints below describe their own revisions.

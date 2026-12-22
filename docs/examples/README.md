@@ -40,7 +40,7 @@ export function tick(pixel: mut<Pixel>): int32 {
 
 Use Node 26.13.1 on Linux x64 for the compiler build. The build downloads
 and verifies the [starting compiler](../guide/rebuild.md#starting-compiler).
-For offline use, set `TSONIC_BOOTSTRAP` to the downloaded file.
+For offline use, set `TSONIC_BOOTSTRAP` to the downloaded npm tarball.
 The resulting package runs without the archive or any compiler dependencies.
 
 ```sh

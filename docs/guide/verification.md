@@ -3,11 +3,11 @@
 [Compiler guide](../README.md) / [Rebuild commands](rebuild.md) / [Known limits](#known-limits)
 
 **22 December 2026.** The self-hosted compiler passed all 52 cases
-through G05. The 17 parts of G04 count as one case. The frontend ran
-911 checks in the integrated run, plus a separate download refusal test.
-A separate consumer installed the packed host and repeated
-751 of them. All 116 JS checks passed. The standalone and linked
-readers traversed the same graph in both orders.
+through G05. The 17 parts of G04 count as one case. The npm-based
+build passed 913 frontend checks and 116 JavaScript checks. The frontend
+suite includes download and local tarball refusals. At the earlier
+cutover a consumer installed the packed host and repeated 751 checks.
+Both readers traversed the same graph in both orders.
 
 ## How to read the results
 
@@ -121,10 +121,10 @@ The frozen comparison above keeps its original inputs.
 | Case | Observation | Representative checks |
 | --- | --- | --- |
 | G01 | Internal Tsonic clients reversed literal candidate order. All 11 ID domains accepted their own values. All 110 crossed assignments produced `BODY02`. | [literal-ranking](../../test/check/literal-ranking.test.ts) |
-| G02 | Both offline builds verified the pinned archive. Missing and corrupt bytes stopped the build. The platform probe distinguished ordinal zero from lookup failure. | [seed](../../test/architecture/seed.test.ts) |
+| G02 | Both offline builds verified the npm tarball. Missing files, corrupt bytes and unexpected paths preserved the previous build. The platform probe distinguished ordinal zero from lookup failure. | [seed](../../test/architecture/seed.test.ts) · [tarball checks](../../test/architecture/bootstrap.test.mjs) |
 | G03 | The typed storage test rejected a crossed projection at the same position and rewound 4,096 rows three times. The checked reader retained references across 4,097 bodies. | [trial-storage](../../test/check/trial-storage.test.ts) |
 | G04 | The standalone frontend accepted 202 modules. A changed return gave only `BODY02` at `model/range.ts:4:12`. The unchanged project passed again. | [self-check](../../scripts/check-portable.mjs) |
-| G05 | All 227 files matched in four successive outputs. Three isolated rebuilds ran without installed packages, global module lookup or TypeScript stripping. | [rebuild](rebuild.md) |
+| G05 | The npm-based build and three successors agreed on all 227 files. The last two rebuilds ran in isolation without installed packages, global module lookup or TypeScript stripping. | [rebuild](rebuild.md) |
 
 ### Inside G04
 
@@ -143,7 +143,7 @@ covers one portable frontend. The disk driver is outside the 202 inputs.
 
 The [current measurements](https://github.com/tsoniclang/tsonic-javascript/blob/main/test/cost/README.md#self-hosted-compiler-on-22-december-2026)
 cover five alternating fresh runs per compiler on each input. On the
-same frozen source, the pinned compiler allocated 4.01 GB during checking,
+same frozen source, the original bootstrap compiler allocated 4.01 GB during checking,
 the current self-build 2.26 GB and the historical TypeScript build 1.38 GB.
 The median current self-build took 4.80 seconds on its own sources. The
 14 generated operations ran between 1.00× and 2.43× their handwritten controls.
@@ -166,9 +166,9 @@ seconds for one seed run. The separate check allocated 4.10 GB against
 
 ## Known limits
 
-- **Platform.** The measured system was Linux x64 with Node 26.13.1. The declared minimum Node 22.18 was untested in this run.
+- **Platform.** The measured system was Linux x64 with Node 26.13.1. The packaged CLI and API also passed the pixel and source checks on Node 22.18.0, 22.24.0 and 24.24.0 on Linux x64.
 - **Workers.** [Only documented handles](javascript.md#dedicated-workers) with transferable payloads can move between agents running the same build. Mutexes need a supported fixed layout. A receiver that dies before releasing a transferred owner leaks it. Cloning a raw interface value can silently discard methods and cleanup.
-- **Build input.** The build verifies a [pinned prerelease](rebuild.md#starting-compiler). Offline builds need a local copy.
+- **Build input.** The build verifies a [pinned npm tarball](rebuild.md#starting-compiler). Offline builds need a local copy.
 - **Origins.** A generic [pair with ambiguous inputs](ownership.md#stored-views-and-replacement) needs explicit field origins. A returned callable or interface may retain an input. Use `owned<boolean>` for a factory flag when its result must be independent.
 - **Sequences and errors.** The [JavaScript host](javascript.md) advances and closes sequences and inspects error details. Source can catch and propagate an opaque `Error`.
 - **Fixed arrays.** Construction, move, indexing and cleanup work. The checker refuses implicit and explicit array copies.
