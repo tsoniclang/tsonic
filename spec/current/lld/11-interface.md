@@ -8,35 +8,48 @@ What a caller of the compiler can do: describe a project, check it, and read the
 
 File names are relative to `src` and omit `.ts`. Files marked with * exist and change. The others are not written yet.
 
-| File | Owns | Must not do |
+| File | Owns | Excludes |
 | --- | --- | --- |
-| index * | all functions that JavaScript can call. Their inputs and results are numbers, texts, truth values, bytes, and objects of the functions before. | checking a rule |
-| public/check | `Check`, and the step from `Outcome` to it | running a stage |
-| public/issue | `IssueRow` | |
-| public/diagnostic | `DiagnosticRow`, `SiteRow` | choosing or sorting findings |
-| public/limit | `LimitRow` | |
-| public/program | `ModuleRow`, `EntryRow` | |
-| project/input-data * | `SourceProject`, `SourceInput`, `ModuleContract`, `ContractOperation`: what the caller wrote, not checked | |
-| project/input *, project/contracts * | admission, as in LLD 01 | |
-| source/project *, source/limits *, source/parameter *, source/external *, source/provider-effects * | records with readonly fields | |
-| diagnostics/diagnostics *, input *, location *, related *, refusal *, site * | records with readonly fields. `related` and `site` are removed: a list of `Location` and the `Charge` itself take their place. | |
+| public/check (not written yet) | `Check`, and the step from `Outcome` to it | running a stage |
+| public/issue (not written yet) | `IssueRow` | checking an input |
+| public/diagnostic (not written yet) | `DiagnosticRow`, `SiteRow` | choosing or sorting findings |
+| public/limit (not written yet) | `LimitRow`, `TrailRow` | charging |
+| public/program (not written yet) | `ModuleRow`, `EntryRow` | anything else about a program |
 
-`public` comes after `project` in the order of folders. Only `index` imports it. `platform/private` has no user afterwards and is removed.
+`index.ts` holds all functions that JavaScript can call. Their inputs and results are numbers, texts, truth values, bytes, and objects of the functions before.
+
+These files of [part 1](01-source-to-signatures.md) change; their rows are there:
+- `project/input-data` holds `SourceProject`, `SourceInput`, `ModuleContract` and `ContractOperation`: what the caller wrote, not checked.
+- `project/input` and `project/contracts` admit it.
+- `source/project`, `source/limits`, `source/parameter`, `source/external`, `source/provider-effects`, `diagnostics/diagnostics`, `diagnostics/input`, `diagnostics/location` and `diagnostics/refusal` hold records with readonly fields.
+- `diagnostics/related` and `diagnostics/site` are removed: a list of `Location` and the `Charge` itself take their place.
+
+`public` comes after `project` in the order of folders. Only `index.ts` imports it. `platform/private` has no user afterwards.
 
 ## 2. No protected records
 
-Before, each object of the interface kept its data in a protected record, and each access checked that the object was real. This was protection against a caller who builds such objects in another way. It cost one accessor for each field and one more class for each record, and the language cannot express it for another target.
+Before, each object of the interface kept its data in a protected record, and each access checked that the object was real. It cost one accessor for each field and one more class for each record, and the language cannot express it for another target.
 
-Now an object is an ordinary class with readonly fields. A caller in JavaScript gets objects only from functions of `index`. What such a caller can still do wrong is to pass a wrong value: a text that is empty, a number that is not a `uint32`, a flag that is not a truth value, a list that is not bytes. Admission checks exactly this. An object that did not come from the compiler is outside the contract.
+Now an object is an ordinary class with readonly fields. A caller in JavaScript gets objects only from functions of `index.ts`. What such a caller can do wrong is reported as before:
 
-IN01 for a missing project or root object and IN03 for a missing row can therefore not occur any more. All other cases of IN01 to IN09 keep their code, their field and their order.
+| Wrong | Reported |
+| --- | --- |
+| no project: null or undefined | IN01 `project` |
+| no limits, or one group missing | IN01 `limits` or `evaluation`. A project starts without limits. |
+| no root, or more than one for an application | IN01 `root` |
+| a flag that is not a truth value, a number that is not a `uint32`, a text that is empty, a list that is not bytes | the code and the field of today |
+| a contract for another module, another text, offsets out of order, an unknown name of an effect | IN09 with the key of the module |
+
+**Differences from 0.2.0.** The cases stay in the inventory of the comparison and are marked as intended:
+1. An object that no function of `index.ts` returned is outside the contract. A copy with the same fields, such as `{ ...project }`, is the same data and gives the same result. Before, it was IN01. An object without these fields is an error in the calling program, and JavaScript throws a `TypeError`.
+2. A row that is not a row (IN03 `row`), and an object of another kind as key or mapping, cannot be written, because the functions take texts.
 
 ## 3. Input
 
     export class SourceProject {
         readonly application: boolean;
         readonly prelude: boolean;
-        readonly limits: ProjectLimits;
+        readonly limits: InputLimits;
         readonly inputs: List<SourceInput>;
         readonly roots: List<ModuleKey>;
         readonly mappings: List<Route>;
@@ -48,7 +61,7 @@ IN01 for a missing project or root object and IN03 for a missing row can therefo
 | `SourceInput` | key, paths: `SourcePaths(logical, diagnostic)`, bytes: InputBytes, contract: `ModuleContract` or null |
 | `ModuleContract` | key, revision, text, operations |
 | `ContractOperation` | start, mayFail, independent, reentrant, obligation, parameters: `List<ParameterRule \| null>` |
-| `ProjectLimits` | source, analysis, evaluation, each with its limits as fields |
+| `InputLimits` | source, analysis, evaluation: each a group with its limits as fields, or null. Admission makes `ProjectLimits` from it, which has no null. |
 
 `Route` is the class of the catalog. A null in `parameters` is a parameter whose description was not valid. Admission reports it as IN09 when it gets to this operation, so the order of errors does not depend on the caller.
 
@@ -60,13 +73,13 @@ Keys of roots and mappings are texts, not positions, because a root that is miss
 
 | Function | Does |
 | --- | --- |
-| `sourceLimits(modules, bytes, nodes, diagnostics)`, `analysisLimits(depth, work, instances)`, `evaluationLimits(steps, frames, bytes)` | one group of limits |
-| `createProject(application, prelude, source, analysis, evaluation)` | a project without modules |
+| `createProject(application, prelude)` | a project without modules and limits |
+| `limitSource(project, modules, bytes, nodes, diagnostics)`, `limitAnalysis(project, depth, work, instances)`, `limitEvaluation(project, steps, frames, bytes)` | sets one group of limits |
 | `addModule(project, instance, module, bytes)` | adds a module. Both paths are the name of the module. |
 | `nameModule(project, logical, diagnostic)` | other paths for the last module |
 | `addRoot(project, instance, module)` | adds a root. An application has exactly one. |
 | `mapModule(project, owner, specifier, instance, module)` | adds a mapping |
-| `addContract(project, revision, text)` | the contract of the last module |
+| `addContract(project, instance, module, revision, text)` | the contract of the last module. The key says for which module it was written. |
 | `addOperation(project, start, mayFail, independent, reentrant)` | adds an operation to the last contract |
 | `addParameter(project, normal, failure, retained, callback)` | adds a parameter to the last operation |
 | `requireCondition(project, condition, obligation)` | the condition of the last parameter |
@@ -78,7 +91,7 @@ Bytes are viewed, not copied, until admission decodes them. A caller must not ch
 
 ## 4. Result
 
-`checkProject(project): Outcome` in `project/check` runs the compiler (LLD 02). `checkSource(project): Check` calls it and makes rows. The rows contain only texts, numbers, truth values, null and lists of rows. A caller reads fields and needs no function for each of them.
+`checkProject(project): Outcome` in `project/check` runs the compiler (LLD 02). `checkSource(project: SourceProject | null): Check` calls it and makes rows. The rows contain only texts, numbers, truth values, null and lists of rows. A caller reads fields and needs no function for each of them.
 
     export class Check {
         readonly program: Program | null;
@@ -110,14 +123,12 @@ Tools that need types, definitions and selected functions use `SourceFacts` (hig
 
 ## 5. Tests
 
-| Test | Shows |
-| --- | --- |
-| test/project/input | every case of IN01 to IN09, their order, budgets, and byte views. They run on `admit`, without the driver. |
-| test/public/rows | each `Detail`, each issue and each limit becomes a row with the right fields |
-| test/public/declarations | `host.d.ts` declares the functions of `index` with the same names and inputs, and the rows with the same fields |
-| test/public/check | the four results, through the driver (from part 2) |
+- `test/project/input`: every case of section 2 and of IN01 to IN09, their order, budgets, and byte views. They run on `admit`, without the driver.
+- `test/public/rows`: each `Detail`, each issue and each limit becomes a row with the right fields.
+- `test/public/declarations`: `host.d.ts` declares the functions of `index.ts` with the same names and inputs, and the rows with the same fields.
+- `test/public/check`: the four results, through the driver (from part 2).
 
-Old tests that passed an object of a wrong kind are removed, because no function accepts one. Old tests that build a project in Tsonic use the constructors of section 3.
+Old tests that build a project in Tsonic use the constructors of section 3. `test/contracts/javascript.test.mjs` and `direct.test.mjs` keep every case that section 2 lists.
 
 ## 6. Open questions
 
