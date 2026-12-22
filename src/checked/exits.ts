@@ -52,6 +52,11 @@ class ProtectedRange {
     }
 }
 
+function interceptsJump(regions: List<ProtectedRange>, loopDepth: uint32): boolean {
+    const depth = rowCount(regions);
+    return depth !== 0 && rowAt(regions, depth - 1).loops === loopDepth;
+}
+
 export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, ranges: CheckedScopes, initial: ScopeId): uint32 {
     const entry = ranges.exits(initial);
     let active = initial;
@@ -65,7 +70,6 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         const point = control.point(syntax);
         if (point.same(endBody)) break;
         const root = ranges.exits(active);
-        let region = rowCount(protectedRanges) === 0 ? null : editLast(protectedRanges);
         if (point.same(startTry)) {
             const statement = control.statement();
             appendRow(protectedRanges, new ProtectedRange(active, next, stream, rowCount(loops)));
@@ -78,7 +82,9 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
         if (point.same(handleSection)) {
             const frame = control.handler();
             const action = bodies.actionAt(frame.node);
-            if (region === null || action === null || action.kind !== "Try" || frame.body.index() !== root.block.index()
+            if (rowCount(protectedRanges) === 0) throw new Error("Missing protected range");
+            let region = editLast(protectedRanges);
+            if (action === null || action.kind !== "Try" || frame.body.index() !== root.block.index()
                 || next !== root.after - root.first || region.loops !== rowCount(loops)) throw new Error("Invalid protected range");
             const caught = syntax.catchBody(frame.node);
             const finalizer = syntax.finallyBody(frame.node);
@@ -100,7 +106,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             const resumes = !last || control.live();
             if (action.resumes !== resumes || action.continues !== (resumes && region.normal)) throw new Error("Crossed handler continuation");
             const completed = popRow(protectedRanges);
-            const parent = rowCount(protectedRanges) === 0 ? null : rowAt(protectedRanges, rowCount(protectedRanges) - 1);
+            const protectedJump = interceptsJump(protectedRanges, rowCount(loops));
             next = completed.next;
             active = completed.outer;
             const outer = ranges.exits(active);
@@ -109,7 +115,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
                 const exit = rowAt(completed.pending, index);
                 if (!resumes && finalizer !== null && exit.kind !== "NoReturn" && exit.source.index() < finalizer.index()) continue;
                 stream += 1;
-                if ((exit.kind === "Break" || exit.kind === "Continue") && (parent === null || parent.loops !== rowCount(loops))) {
+                if ((exit.kind === "Break" || exit.kind === "Continue") && !protectedJump) {
                     control.resumeJump(exit.kind);
                     if (exit.kind === "Break") editLast(loops).breaks += 1;
                     continue;
@@ -204,7 +210,7 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
             if (loop === null || action.target.index() !== loop.index()) throw new Error("Unbound jump");
             if (control.live()) {
                 stream += 1;
-                if (region !== null && region.loops === rowCount(loops)) {
+                if (interceptsJump(protectedRanges, rowCount(loops))) {
                     const jump = ranges.exit(root, next);
                     if (jump.source.index() !== statement.index() || jump.kind !== kind) throw new Error("Crossed protected jump");
                     next += 1;

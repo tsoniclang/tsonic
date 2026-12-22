@@ -288,11 +288,15 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             for (let slot: uint32 = template ? 1 : 0; slot < width; slot += 1) {
                 const specialization = bodies.context(new ContextId(context.index() + slot)).specialization;
                 const id = bodies.interfaces().witness(specialization, site);
-                const witness = id === null ? null : bodies.interfaces().table(id);
                 const source = bodies.projectType(types, specialization, supply.source);
                 const destination = bodies.projectType(types, specialization, supply.destination);
-                if (source.index() === destination.index() ? witness !== null
-                    : witness === null || witness.source.index() !== source.index() || witness.destination.index() !== destination.index()) {
+                if (source.index() === destination.index()) {
+                    if (id !== null) throw new Error("Unexpected identity witness");
+                    continue;
+                }
+                if (id === null) throw new Error("Missing delivery witness");
+                const witness = bodies.interfaces().table(id);
+                if (witness.source.index() !== source.index() || witness.destination.index() !== destination.index()) {
                     throw new Error("Unclosed delivery");
                 }
             }
@@ -750,8 +754,9 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             throw new Error("Crossed comptime intrinsic");
         }
         if (operation.kind === "Comptime") {
+            const required: uint32 = template ? bodies.width(context) - 1 : 1;
             if (form !== "Call" || syntax.childCount(site) !== 2 || (operation.ready(0) === null) !== template
-                || operation.resolvedCount() !== (template ? bodies.width(context) - 1 : 1)
+                || operation.resolvedCount() !== required
                 || !sameCallee(bodies.actionAt(syntax.ungroup(syntax.child(site, 0))), operation)
                 || !sameTypeId(bodies.actionTypeAt(syntax.argument(site, 0)), operation.type)) {
                 throw new Error("Unresolved comptime expression");

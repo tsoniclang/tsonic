@@ -4,7 +4,7 @@ import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -52,15 +52,15 @@ function operatorPosition(slot: SlotOperator): uint32 {
     return unreachable(slot);
 }
 
-class OperatorGroup {
+class OperatorGroup implements ImplicitlyCopyable {
     readonly tablePosition: uint32;
     readonly operator: SlotOperator;
-    family: Family;
+    readonly family: Family;
 
-    constructor(tablePosition: uint32, operator: SlotOperator, first: DeclarationId) {
+    constructor(tablePosition: uint32, operator: SlotOperator, family: Family) {
         this.tablePosition = tablePosition;
         this.operator = operator;
-        this.family = Family.single(first);
+        this.family = family;
     }
 }
 
@@ -328,7 +328,7 @@ export class Bindings {
         return this.rows.heads.coreType(link.type);
     }
 
-    operatorMethod(id: owned<DeclarationId>): borrow<OperatorGroup | null> {
+    operatorMethod(id: DeclarationId): OperatorGroup | null {
         const group = this.rows.operatorMethods.lookup(id.index(), 0);
         return group === null ? null : rowAt(this.rows.operatorGroups, group);
     }
@@ -459,10 +459,10 @@ export class Bindings {
         if (slot === null) return reports.report(Finding.operator("OP01", this.tree.span(name), this.tree.span(base)));
         const next = rowCount(this.rows.operatorGroups);
         const known = this.rows.operators.insert(owner.index(), operatorPosition(slot), next);
-        if (known === null) appendRow(this.rows.operatorGroups, new OperatorGroup(table.position, slot, method));
+        if (known === null) appendRow(this.rows.operatorGroups, new OperatorGroup(table.position, slot, Family.single(method)));
         else {
             const extended = this.rows.heads.extend(rowAt(this.rows.operatorGroups, known).family, method, this.tree.definitionCount());
-            editRow(this.rows.operatorGroups, known).family = extended;
+            replaceRow(this.rows.operatorGroups, known, new OperatorGroup(table.position, slot, extended));
         }
         this.rows.operatorMethods.insert(method.index(), 0, known ?? next);
         return true;

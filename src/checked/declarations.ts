@@ -5,6 +5,10 @@ import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 
+function sameSlot(left: uint32 | null, right: uint32 | null): boolean {
+    return left === null ? right === null : right !== null && left === right;
+}
+
 export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bodies, root: NodeId, end: uint32, context: ContextId,
     slot: uint32 | null, type: TypeId): void {
     if (!sameTypeId(headers.typeAt(root), type)) throw new Error("Wrong annotation type");
@@ -12,14 +16,14 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
         const site = new NodeId(position);
         const role = bodies.useAt(site, context);
         if (role === "OriginTerm") {
-            if (!bindings.originTerm(site) || bodies.parameterAt(site) !== slot || headers.typeAt(site) !== null) {
+            if (!bindings.originTerm(site) || !sameSlot(bodies.parameterAt(site), slot) || headers.typeAt(site) !== null) {
                 throw new Error("Crossed origin term");
             }
             continue;
         }
         if (role === "StaticArgument") {
             const term = headers.typeAt(site);
-            if (term === null || bodies.parameterAt(site) !== slot) throw new Error("Missing static term");
+            if (term === null || !sameSlot(bodies.parameterAt(site), slot)) throw new Error("Missing static term");
             const source = bindings.inputSource(site);
             if (source === null) {
                 if (headers.types().kind(term) !== "StaticValue") throw new Error("Missing literal term");
@@ -49,13 +53,13 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
                 }
                 continue;
             }
-            if (!bindings.hasType(site) || bodies.parameterAt(site) !== slot) {
+            if (!bindings.hasType(site) || !sameSlot(bodies.parameterAt(site), slot)) {
                 throw new Error("Unbound checked type");
             }
             if (role === "TypeHead") continue;
         }
         if ((role !== "Annotation" && role !== "TypeName" && role !== "SignatureName" && role !== "SignatureInput")
-            || bodies.parameterAt(site) !== slot || headers.typeAt(site) === null) {
+            || !sameSlot(bodies.parameterAt(site), slot) || headers.typeAt(site) === null) {
             throw new Error("Missing annotation use");
         }
     }
@@ -71,9 +75,9 @@ export function checkSignature(syntax: Syntax, bindings: Bindings, headers: Head
         const binding = syntax.child(parameter, 0);
         const type = headers.types().parameterType(signature, slot);
         if (!sameTypeId(headers.typeAt(binding), type) || !sameTypeId(headers.typeAt(parameter), type)
-            || bindings.signaturePosition(declaration, syntax.nameId(binding)) !== slot
-            || bodies.useAt(parameter, context) !== "Parameter" || bodies.parameterAt(parameter) !== slot
-            || bodies.useAt(binding, context) !== "ParameterName" || bodies.parameterAt(binding) !== slot) {
+            || !sameSlot(bindings.signaturePosition(declaration, syntax.nameId(binding)), slot)
+            || bodies.useAt(parameter, context) !== "Parameter" || !sameSlot(bodies.parameterAt(parameter), slot)
+            || bodies.useAt(binding, context) !== "ParameterName" || !sameSlot(bodies.parameterAt(binding), slot)) {
             throw new Error("Inconsistent parameter binding");
         }
         const end = slot + 1 === syntax.parameterCount(definition) ? annotation === null ? limit : annotation.index() : syntax.parameter(definition, slot + 1).index();
