@@ -1,3 +1,4 @@
+import { type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
 import { legacyFieldType, legacyKind, formField } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
 import { chargeStorage } from "../diagnostics/dimensions.js";
@@ -6,7 +7,6 @@ import { kindApplication, kindCallable, kindError, kindFixedArray, kindGuard, ki
     kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../types/domains.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -16,7 +16,6 @@ import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../pl
 import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type TypeList } from "../types/type-rows.js";
 import type { Substitutions } from "../types/substitution.js";
 
 export class ReleaseRole implements ImplicitlyCopyable {
@@ -149,8 +148,8 @@ class StorageWork {
     persistent: TypeList;
 
     constructor() {
-        this.inline = new IdList<TypeDomain>();
-        this.persistent = new IdList<TypeDomain>();
+        this.inline = new IdList<TypeRow>();
+        this.persistent = new IdList<TypeRow>();
     }
 
     append(this: mut<StorageWork>, type: TypeId, detached: boolean): void {
@@ -226,7 +225,7 @@ export class Releases {
             } else if (kind.same(kindNominal)) {
                 if (this.trivial !== null && this.trivial.lookup(type.position, 0) !== null) continue;
                 if (!detached && !contingent && duty === null && !headers.types().open(type)) {
-                    if (candidates === null) candidates = new IdList<TypeDomain>();
+                    if (candidates === null) candidates = new IdList<TypeRow>();
                     candidates.append(type);
                 }
                 const owner = headers.types().nominalOwner(type);

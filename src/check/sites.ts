@@ -5,7 +5,7 @@ import { actArrowParameter, actArrowParameterName, actAwait, actConditionalParam
 import type { HeaderUse } from "./header-uses.js";
 import { Continuations } from "./continuations.js";
 import { type NodeId } from "../syntax/node.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../base/pair-index.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";

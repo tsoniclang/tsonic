@@ -2,7 +2,7 @@ import { type CrossingId, Crossings } from "./continuations.js";
 import type { FragmentId } from "./fragments.js";
 import { Dependencies, type InputId, View } from "./dependencies.js";
 import { type NodeId } from "../syntax/node.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Span } from "../source/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";

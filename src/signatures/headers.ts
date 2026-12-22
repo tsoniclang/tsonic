@@ -1,3 +1,5 @@
+import { type TypeId, type TypeRow, type PassingMode, type ParameterList, mutablePassing, ownedPassing,
+    type TypeList } from "../types/type-rows.js";
 import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
 import { legacyDecorator, legacyDefinitionName, legacyFieldType, legacyFunctionModifier, legacyKind,
     legacyLocalType, legacyNameId, legacyParameterCount, legacyRestricted, legacyResult,
@@ -17,7 +19,6 @@ import type { ResultMode, ResultBindingId } from "../types/origins.js";
 import { typeOrder } from "../names/type-order.js";
 import type { Bindings } from "../names/scopes.js";
 import type { StaticInput } from "../names/symbol.js";
-import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -26,8 +27,7 @@ import { createList, popRow, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type PassingMode, type Environment, type ParameterList, mutablePassing, ownedPassing,
-    type TypeList } from "../types/type-rows.js";
+import { type Environment } from "../types/environments.js";
 import { Types } from "../types/formation.js";
 import { inputPosition, type SubstitutionMark, type Substitutions, type ValuePosition } from "../types/substitution.js";
 import { type HeaderId, HeaderInputs } from "./inputs.js";
@@ -270,7 +270,7 @@ export class Headers {
     component(bindings: Bindings, type: TypeId, field: DeclarationId): TypeId | null {
         if (this.table.argumentCount(type) === 0) return this.typeAt(bindings.definition(field));
         const index = this.components.lookup(type.position, field.position);
-        return index === null ? null : new Id<TypeDomain>(index);
+        return index === null ? null : new Id<TypeRow>(index);
     }
 
     count(): uint32 { return this.domains.count(); }

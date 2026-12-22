@@ -12,13 +12,14 @@ import type { Action } from "../check/action-columns.js";
 import type { Actions } from "../check/operations.js";
 import type { MethodSelection } from "../check/call-actions.js";
 import { type CoreDeclaration, type CoreId } from "../names/core.js";
-import { type ContextId, sameTypeId, type TypeId, type ContextDomain } from "../base/ids.js";
+import { type ContextId, type ContextDomain } from "../base/ids.js";
+import { sameTypeId, type TypeId } from "../types/type-rows.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId } from "../syntax/node.js";
 import { Error, type borrow, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Environment } from "../types/type-rows.js";
+import { type Environment } from "../types/environments.js";
 
 export function captures(bodies: Bodies, arrow: NodeId, occurrence: NodeId, root: NodeId): boolean {
     const closure = bodies.actionAt(arrow);

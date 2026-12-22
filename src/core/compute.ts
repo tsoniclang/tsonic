@@ -1,4 +1,4 @@
-import type { TypeDomain } from "../base/ids.js";
+import type { TypeRow } from "../types/type-rows.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import { conversionRule, type ConversionRule } from "../types/domains.js";
 import type { ArithmeticPolicy } from "../types/operators.js";
@@ -145,9 +145,9 @@ export class Bound implements ImplicitlyCopyable {
 export class Test implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly place: PlaceId;
-    readonly arms: Run<TypeDomain>;
+    readonly arms: Run<TypeRow>;
 
-    constructor(result: SlotId, place: PlaceId, arms: Run<TypeDomain>) {
+    constructor(result: SlotId, place: PlaceId, arms: Run<TypeRow>) {
         this.result = result;
         this.place = place;
         this.arms = arms;

@@ -2,7 +2,7 @@ import { kindUnion, numeric } from "../types/domains.js";
 import type { Calls } from "./slots.js";
 import type { Action } from "../check/action-columns.js";
 import { type NodeId } from "../syntax/node.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { EvaluationSite } from "../diagnostics/trail.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";

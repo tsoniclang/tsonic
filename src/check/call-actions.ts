@@ -1,11 +1,11 @@
+import { type PassingMode, type Partition, type TypeId } from "../types/type-rows.js";
 import { IdList } from "../base/id-list.js";
 import type { NumericDomain } from "../names/standard.js";
 import { actDiscard, actExternalTarget, actFunctionTarget, actMethodTarget, actThrow, type ActionKind } from "./action-kinds.js";
 import { type NodeList } from "../syntax/node.js";
-import { type PassingMode, type Partition, type Environment } from "../types/type-rows.js";
+import { type Environment } from "../types/environments.js";
 import type { CoreDeclaration, CoreId } from "../names/core.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { type TypeId } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { type ArithmeticPolicy, policy } from "../types/operators.js";
 import { type NumericOperator, type SlotOperator } from "../syntax/operators.js";

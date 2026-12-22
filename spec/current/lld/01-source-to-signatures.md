@@ -162,10 +162,10 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | types/operators | Arithmetic policy and scalar faults | syntax lookup |
 | types/type-names | Display names for types and scalar domains | equality by display name |
 | types/type-rows | Type cases, interned row, typed ids, argument ranges, access and partition | constructing a second identity from an ordinal |
-| types/sequences (not written yet) | Intern ordered runs of type ids and parameter modes | sorting callable inputs |
+| types/sequences | Intern ordered runs of type ids and parameter modes | sorting callable inputs |
 | types/formation | `Types` owns the arena, canonical keys and primitive identities | interpreting annotations |
-| types/unions (not written yet) | Flatten, remove bottom, order and deduplicate arms | permitting void in a written union |
-| types/environments (not written yet) | Substitution environments keyed by owner, self and ordered actuals | lexical scopes |
+| types/unions | Flatten, remove bottom, order and deduplicate arms | permitting void in a written union |
+| types/environments | Substitution environments keyed by owner, self and ordered actuals | lexical scopes |
 | types/substitution | Bind, expand, specialize and rename domains with an explicit work list | reranking a selected function |
 | types/bounds | Binder constraints and implication | collecting source claims |
 | types/origins | Result modes, source terms and interned result bindings | guessing a caller's place |

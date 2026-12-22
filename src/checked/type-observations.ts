@@ -1,3 +1,4 @@
+import { type TypeId, type PassingMode } from "../types/type-rows.js";
 import { legacyIsTemplate } from "../syntax/legacy.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { ThreadCapability, TransferCapability, ArgumentAccess, OriginShape, ResultAccess } from "../platform/vocabulary.js";
@@ -8,9 +9,7 @@ import type { NumericBits } from "../platform/bits.js";
 import type { Bodies } from "../check/body-data.js";
 import type { Headers } from "../signatures/headers.js";
 import { sendable, shareable, type TransferCapability as Transfer } from "../names/standard.js";
-import { type TypeId } from "../base/ids.js";
 import { Error, type borrow, type owned, type uint32 } from "../platform/core.js";
-import { type PassingMode } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { DeclarationRef, EntryRef, TypeRef } from "./references.js";

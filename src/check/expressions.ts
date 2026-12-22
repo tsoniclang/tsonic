@@ -23,7 +23,7 @@ import { formClosure, type PendingArrow } from "./closures.js";
 import { partitionAbsence } from "../types/patterns.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";

@@ -1,7 +1,7 @@
 import { IdList } from "../base/id-list.js";
 import { type NodeList } from "../syntax/node.js";
 import { type NodeId, type Node } from "../syntax/node.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { ResultMode } from "../types/origins.js";

@@ -1,3 +1,4 @@
+import { type TypeId, type PassingMode } from "../types/type-rows.js";
 import { legacyKind, formFor, formWhile } from "../syntax/legacy.js";
 import { type ArithmeticPolicy as ArithmeticPolicyKey, modeExact, modeWrapping, modeChecked, modeIEEE } from "../types/operators.js";
 import { type NumericOperator as NumericOperatorKey } from "../syntax/operators.js";
@@ -14,12 +15,12 @@ import type { Closure, IndexSelection } from "../check/storage-actions.js";
 import type { MethodSelection, ValueCall } from "../check/call-actions.js";
 import type { Suspension, Protection } from "../check/flow-actions.js";
 import { selectedTypeArguments } from "../check/call-targets.js";
-import { type ContextId, type TypeId } from "../base/ids.js";
+import { type ContextId } from "../base/ids.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId } from "../syntax/node.js";
 import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type PassingMode, type Environment } from "../types/type-rows.js";
+import { type Environment } from "../types/environments.js";
 import type { ProgramData } from "./data.js";
 import type { TypeRef } from "./references.js";
 

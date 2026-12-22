@@ -1,9 +1,10 @@
+import { type TypeId, type TypeRow, type Partition } from "../types/type-rows.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeOrdering, chargeSpecialization } from "../diagnostics/dimensions.js";
 import { type NodeList } from "../syntax/node.js";
 import { Interfaces } from "./interfaces.js";
-import { type InstanceId, type TypeId, instanceKey, type EntryId, type InstanceDomain, type TypeDomain } from "../base/ids.js";
+import { type InstanceId, instanceKey, type EntryId, type InstanceDomain } from "../base/ids.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -12,7 +13,7 @@ import type { Span } from "../source/span.js";
 import { move, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { type Environment, type Partition } from "../types/type-rows.js";
+import { type Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import type { Substitutions } from "../types/substitution.js";
 import type { ReleaseSlot } from "./release-profile.js";
@@ -98,7 +99,7 @@ export class Instance {
         if (!types.open(template)) return template;
         const resolved = this.images.lookup(template.position, 0);
         if (resolved === null) throw new Error("Unprepared occurrence type");
-        return new Id<TypeDomain>(resolved);
+        return new Id<TypeRow>(resolved);
     }
 
     recordIndex(this: mut<Instance>, node: NodeId, value: uint32): void {

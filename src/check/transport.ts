@@ -14,7 +14,8 @@ import { exitThrow, exitReturn } from "./control.js";
 
 import type { Bindings } from "../names/scopes.js";
 import { type NodeId, type Node } from "../syntax/node.js";
-import { instanceKey, type InstanceId, type TypeId } from "../base/ids.js";
+import { instanceKey, type InstanceId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";

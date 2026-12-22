@@ -1,4 +1,4 @@
-import type { TypeId } from "../base/ids.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { ConstantId } from "../core/constant.js";
 import type { InstanceId, InstanceKey } from "../core/key.js";
 import type { Origin } from "../core/origin.js";

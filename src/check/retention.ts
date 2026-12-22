@@ -1,3 +1,4 @@
+import { expandOrigins } from "../types/origin-projection.js";
 import { legacyArgument, legacyFieldType, legacyIsAsync, legacyIsGenerator, legacyKind, legacyParameter,
     legacyUngroup, formArrowParameter, formConstructor, formExternalFunction, formLet, formMethod,
     formParameter, formUninitializedLet } from "../syntax/legacy.js";
@@ -14,7 +15,8 @@ import { valueMode } from "../types/origins.js";
 import { type NodeList } from "../syntax/node.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { type InstanceId, type TypeId } from "../base/ids.js";
+import { type InstanceId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -143,7 +145,7 @@ function scopedInput(types: Types, signature: TypeId, slot: uint32, syntax: Synt
         return parameter !== null && parameter === slot && origin.carried && origin.shape.subtree()
             && depth !== null && depth === 0;
     }
-    const paths = types.layouts.expand(types, input, reports, syntax.span(site));
+    const paths = expandOrigins(types.layouts, types, input, reports, syntax.span(site));
     if (paths === null || rowCount(paths) === 0) return false;
     for (let i: uint32 = 0; i < rowCount(paths); i += 1) {
         const path = rowAt(paths, i);

@@ -1,5 +1,5 @@
 import { Id } from "../../src/base/id.js";
-import type { TypeDomain, TypeId } from "../../src/base/ids.js";
+import type { TypeRow, TypeId } from "../../src/types/type-rows.js";
 import { IdList } from "../../src/base/id-list.js";
 import { Arena } from "../../src/base/arena.js";
 import type { Block } from "../../src/core/block.js";
@@ -41,7 +41,7 @@ export class Writer {
     }
 }
 
-function type(): TypeId { return new Id<TypeDomain>(0); }
+function type(): TypeId { return new Id<TypeRow>(0); }
 function slotAt(position: uint32): Id<Slot> { return new Id<Slot>(position); }
 function placeAt(position: uint32): Id<Place> { return new Id<Place>(position); }
 

@@ -5,7 +5,7 @@ import { typeName } from "../types/type-names.js";
 import { actAndThen, actConditional, actEqual, actNot, actNotEqual, actOrElse } from "./action-kinds.js";
 import type { Bindings } from "../names/scopes.js";
 import { type NodeId } from "../syntax/node.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { mut } from "../platform/core.js";

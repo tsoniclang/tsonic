@@ -1,3 +1,6 @@
+import { type TypeId, type ParameterList, type PassingMode } from "../types/type-rows.js";
+import { Provider, type LoanPath, mutableMode, readMode, valueMode, type ResultMode, ResultBinding,
+    type ResultBindingId } from "../types/origins.js";
 import { legacyArrowResult, legacyFieldType, legacyKind, legacyParameter, legacyResult, formArrow,
     formConstructor, formField, formGroupedType, formOriginMap, formSelfType, formTypeApplication,
     formTypeName, formUnionType } from "../syntax/legacy.js";
@@ -8,10 +11,9 @@ import { issueORIGIN01 } from "../diagnostics/codes.js";
 import { kindApplication, kindCallable, kindFixedArray, kindInterface, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
 import { type NodeList } from "../syntax/node.js";
 import type { Bindings } from "../names/scopes.js";
-import { inputDepth, type LoanPath } from "../types/origin-projection.js";
+import { inputDepth } from "../types/origin-projection.js";
 import { loanPaths } from "./origin-paths.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { type TypeId } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -19,9 +21,7 @@ import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type ParameterList, type PassingMode } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
-import { mutableMode, readMode, valueMode, type ResultMode, ResultBinding, type ResultBindingId } from "../types/origins.js";
 
 export function conventionRoot(syntax: Syntax, annotation: NodeId): NodeId {
     let root = annotation;
@@ -170,7 +170,8 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
                 if (first === origins.count() && !reports.admitWork(chargeHeaders, width, syntax.span(annotation))) return false;
                 if (!reports.admitWork(chargeHeaders, width, syntax.span(annotation))) return false;
             }
-            origins.append(first, path.fields, slot === 0 ? null : slot - 1, path.access, carried, path.shape, depth);
+            const source = new Provider(slot === 0 ? null : slot - 1, carried, depth);
+            origins.append(first, path.fields, source, path.access, path.shape);
         }
     }
     const added = origins.count() - first;

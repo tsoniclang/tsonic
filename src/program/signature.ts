@@ -1,10 +1,9 @@
-import type { TypeId } from "../base/ids.js";
+import { type TypeId, type PassingMode } from "../types/type-rows.js";
 import type { Origin } from "../core/origin.js";
 import type { ModuleId } from "../source/project.js";
 import type { Run } from "../core/run.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { ResultBindingId } from "../types/origins.js";
-import type { PassingMode } from "../types/type-rows.js";
 
 export class Definition implements ImplicitlyCopyable {
     readonly origin: Origin;

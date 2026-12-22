@@ -1,7 +1,6 @@
+import { type TypeId, type PassingMode } from "../types/type-rows.js";
 import type { Id } from "../base/id.js";
-import type { TypeId } from "../base/ids.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
-import type { PassingMode } from "../types/type-rows.js";
 import type { ScopeId } from "./marks.js";
 
 // The receiver is input 0.

@@ -94,6 +94,7 @@ export async function probes(map) {
         const name = legacyMethod(method);
         if (name) values.add(name);
     }
+    values.add("expandOrigins");
     for (const [path, list] of Object.entries(modules)) {
         const specifier = "@owners/" + path.slice(0,-3);
         map(specifier,path);
@@ -134,11 +135,14 @@ export async function probes(map) {
         } else if (m.owner === "UnitSource" && m.ctor) {
             lines.push(body(m, new Set()).replace("key, logicalPath, diagnosticPath, text,",
                 "key, new SourcePaths(logicalPath, diagnosticPath), text,"));
+        } else if (m.owner === "OriginLayouts" && m.name === "expand") {
+            lines.push(body(m, new Set()).replace("view.expand(", "expandOrigins(view, "));
         } else if (m.owner === "ResultBinding" && m.name === "at") {
             m.result = "Origin";
             lines.push("export function " + symbol(m) + "(view: ResultBinding, position: uint32): Origin { return new Origin(view, position); }");
         } else if (m.ctor && (m.owner.endsWith("Id") || m.owner === "TypeList")) {
-            const type = m.owner === "TypeList" ? "IdList<TypeDomain>"
+            const type = m.owner === "TypeList" ? "IdList<TypeRow>"
+                : m.owner === "TypeId" ? "Id<TypeRow>"
                 : m.owner === "DeclarationId" ? "Id<Declaration>"
                 : m.owner === "ScopeId" ? "Id<Scope>"
                 : m.owner === "ModuleId" ? "Id<ModuleKey>" : m.owner === "NodeId" ? "Id<Node>" : "Id<" + m.owner.slice(0, -2) + "Domain>";

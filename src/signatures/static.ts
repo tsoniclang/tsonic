@@ -3,7 +3,7 @@ import { chargeLiteral } from "../diagnostics/dimensions.js";
 import { domainFloat32, domainFloat64 } from "../names/standard.js";
 import { kindBoolean, numeric } from "../types/domains.js";
 import { type NodeId } from "../syntax/node.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { mut } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";

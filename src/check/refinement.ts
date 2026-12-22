@@ -1,3 +1,4 @@
+import { type TypeId, type Partition } from "../types/type-rows.js";
 import { legacyArgument, legacyKind, legacyUngroup, type SyntaxForm, formCoalesce, formConditional,
     formLogicalAnd, formLogicalNot, formLogicalOr } from "../syntax/legacy.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
@@ -7,13 +8,11 @@ import { type BranchOutcome, thenOnly, elseOnly, eitherArm, branchOutcome } from
 import type { Headers } from "../signatures/headers.js";
 import { partitionAbsence } from "../types/patterns.js";
 import { type NodeId } from "../syntax/node.js";
-import { type TypeId } from "../base/ids.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { PairIndex } from "../base/pair-index.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Partition } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";

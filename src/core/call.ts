@@ -1,4 +1,4 @@
-import type { TypeDomain, TypeId } from "../base/ids.js";
+import type { TypeRow, TypeId } from "../types/type-rows.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { NodeId } from "../syntax/node.js";
@@ -55,9 +55,9 @@ export class BuiltInTarget implements ImplicitlyCopyable {
 export class RequirementTarget implements ImplicitlyCopyable {
     readonly owner: TypeId;
     readonly requirement: DeclarationId;
-    readonly actuals: Run<TypeDomain>;
+    readonly actuals: Run<TypeRow>;
 
-    constructor(owner: TypeId, requirement: DeclarationId, actuals: Run<TypeDomain>) {
+    constructor(owner: TypeId, requirement: DeclarationId, actuals: Run<TypeRow>) {
         this.owner = owner;
         this.requirement = requirement;
         this.actuals = actuals;

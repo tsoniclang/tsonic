@@ -1,3 +1,4 @@
+import { type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
 import { typeSource } from "../names/symbol.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
 import { legacyConstraintHead, legacyImplementations, legacyKind, legacyTypeParameterCount,
@@ -12,7 +13,6 @@ import { supportsThread, type ThreadUse } from "./threads.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -22,7 +22,7 @@ import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../p
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Environment, type TypeList } from "../types/type-rows.js";
+import { type Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import { inputPosition, type Substitutions } from "../types/substitution.js";
 import type { Annotations } from "./type-syntax.js";
@@ -161,7 +161,7 @@ export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, 
     const expected = required.environment;
     const count = expected.count;
     if (!reports.admitWork(chargeConformance, count, site)) return null;
-    let wanted = new IdList<TypeDomain>();
+    let wanted = new IdList<TypeRow>();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const term = types.substitutionArgument(expected, slot);
         const outer = enclosing === null ? term : substitutions.project(types, enclosing, term, reports, site);
@@ -238,7 +238,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
         if (parameters === null) throw new Error("Missing constrained binder");
         const count = syntax.childCount(parameters);
         if (!reports.admitWork(chargeConformance, count, syntax.span(target))) return false;
-        let actuals = new IdList<TypeDomain>();
+        let actuals = new IdList<TypeRow>();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const actual = formation.annotations.get(syntax.child(target, slot + 1));
             if (actual === null) break;

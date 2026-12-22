@@ -8,7 +8,7 @@ import { grantsTransfer } from "../types/relations.js";
 import { sendable, shareable } from "../names/standard.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId, type Declaration } from "../names/declaration.js";
-import { type TypeId, type TypeDomain } from "../base/ids.js";
+import { type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -55,7 +55,7 @@ export class Conformance {
 
     requirement(head: NodeId, required: DeclarationId): TypeId | null {
         const id = this.requirements.lookup(head.position, required.position);
-        return id === null ? null : new Id<TypeDomain>(id);
+        return id === null ? null : new Id<TypeRow>(id);
     }
 
     recordRequirement(this: mut<Conformance>, head: NodeId, required: DeclarationId, signature: TypeId): void {
@@ -101,7 +101,7 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
     if (arity === 0) return signature.position === actual.position;
     const site = syntax.span(legacyDefinitionName(syntax, method));
     if (!reports.admitWork(chargeConformance, arity, site)) return false;
-    let argumentsList = new IdList<TypeDomain>();
+    let argumentsList = new IdList<TypeRow>();
     for (let slot: uint32 = 0; slot < arity; slot += 1) {
         const expected = types.bounds.transferBound(required, slot);
         const added = types.bounds.transferBound(candidate, slot);

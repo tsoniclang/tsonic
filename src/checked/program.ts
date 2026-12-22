@@ -4,7 +4,8 @@ import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../pl
 import type { Bindings } from "../names/scopes.js";
 import { is, move, type borrow, type origins, type owned } from "../platform/core.js";
 import { issueCredential } from "../platform/identity.js";
-import { type ContextId, type EntryId, type ContextDomain, type EntryDomain, type TypeDomain } from "../base/ids.js";
+import { type ContextId, type EntryId, type ContextDomain, type EntryDomain } from "../base/ids.js";
+import { type TypeRow } from "../types/type-rows.js";
 import { type DeclarationId, type Scope } from "../names/declaration.js";
 import { type Node } from "../syntax/node.js";
 import type { ProgramData } from "./data.js";
@@ -86,7 +87,7 @@ export class CheckedProgram {
         const view = readRecord(this, this.slot, "CheckedProgram");
         const result = validate(view.refs.type, reference, view.headers.types().count());
         if (is<ReferenceIssue>(result)) return Read.failure<CheckedType>(result);
-        return Read.success(new CheckedType(view, new Id<TypeDomain>(result)));
+        return Read.success(new CheckedType(view, new Id<TypeRow>(result)));
     }
 
     entries(): EntryRange {

@@ -1,3 +1,5 @@
+import { LoanPath, type OriginLayouts, mutableMode, readMode, valueMode, commonOrigin, leafOrigin,
+    subtreeOrigin, type ResultMode } from "../types/origins.js";
 import { is, move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { type TypeBinder, typeSource } from "../names/symbol.js";
 import { libraryFixedArray } from "../names/standard.js";
@@ -11,11 +13,9 @@ import type { Bindings } from "../names/scopes.js";
 import { type NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { LoanPath, type OriginLayouts } from "../types/origin-projection.js";
 import { PairIndex } from "../base/pair-index.js";
 import { editLast } from "../base/stack.js";
 import type { Syntax } from "../syntax/tree.js";
-import { mutableMode, readMode, valueMode, commonOrigin, leafOrigin, subtreeOrigin, type ResultMode } from "../types/origins.js";
 
 class Arguments implements ImplicitlyCopyable {
     readonly owner: DeclarationId;

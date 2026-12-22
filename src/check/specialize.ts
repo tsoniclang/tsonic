@@ -14,7 +14,8 @@ import type { Application, Expansion } from "./preparation.js";
 import { shift } from "../syntax/operators.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { type InstanceId, type TypeId, type TypeDomain } from "../base/ids.js";
+import { type InstanceId } from "../base/ids.js";
+import { type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import type { InterfaceSupply } from "./interfaces.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -96,7 +97,7 @@ function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, 
             if (!reports.admitWork(chargeSpecialization, provided.count, site)) return false;
             if (specialization !== null) {
                 let caller = builder.output.instances.edit(specialization);
-                let projected = new IdList<TypeDomain>();
+                let projected = new IdList<TypeRow>();
                 for (let slot: uint32 = 0; slot < provided.count; slot += 1) {
                     const term = headers.types().substitutionArgument(provided, slot);
                     if (!caller.prepare(headers.editTypes(), builder.substitutions, term, reports, site)) return false;

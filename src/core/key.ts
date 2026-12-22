@@ -1,5 +1,5 @@
 import type { Id } from "../base/id.js";
-import type { TypeDomain, TypeId } from "../base/ids.js";
+import type { TypeRow, TypeId } from "../types/type-rows.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { NodeId } from "../syntax/node.js";
@@ -11,9 +11,9 @@ import type { Run } from "./run.js";
 export class InstanceKey implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly owner: TypeId | null;
-    readonly actuals: Run<TypeDomain>;
+    readonly actuals: Run<TypeRow>;
 
-    constructor(declaration: DeclarationId, owner: TypeId | null, actuals: Run<TypeDomain>) {
+    constructor(declaration: DeclarationId, owner: TypeId | null, actuals: Run<TypeRow>) {
         this.declaration = declaration;
         this.owner = owner;
         this.actuals = actuals;

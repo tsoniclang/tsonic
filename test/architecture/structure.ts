@@ -8,7 +8,7 @@ const stages = ["base", "source", "diagnostics", "syntax", "names", "types", "si
 const temporaryDomains = new Map<string, Set<string>>([
     ["base/ids.ts", new Set([
         "CaptureDomain", "WitnessDomain", "InstanceDomain",
-        "TypeDomain", "EntryDomain", "ContextDomain",
+        "EntryDomain", "ContextDomain",
     ])],
 ]);
 

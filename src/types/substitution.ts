@@ -1,3 +1,4 @@
+import { sameTypeId, type TypeId, type TypeRow, ParameterList, type TypeList } from "./type-rows.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { projectedBinding } from "./origin-projection.js";
@@ -7,14 +8,13 @@ import { kindApplication, kindAtomic, kindCallable, kindError, kindFin, kindFixe
     kindMutex, kindNominal, kindSelf, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindVoid, kindWeak,
     kindWildcard } from "./domains.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { ParameterList, type TypeList, type Environment } from "./type-rows.js";
+import { type Environment } from "./environments.js";
 import type { Types } from "./formation.js";
 
 class ValuePosition implements ImplicitlyCopyable {
@@ -65,7 +65,7 @@ export class ValueRequirements {
         this.reasons = createList<ValuePosition>();
         this.dependencies = new PairIndex();
         this.waiting = createList<List<Forward>>();
-        this.ready = new IdList<TypeDomain>();
+        this.ready = new IdList<TypeRow>();
         this.pending = createList<Forward>();
     }
 
@@ -195,7 +195,7 @@ class Step implements ImplicitlyCopyable {
 function mapped(cache: PairIndex, scope: uint32, type: TypeId): TypeId {
     const row = cache.lookup(scope, type.position);
     if (row === null) throw new Error("Unresolved substitution child");
-    return new Id<TypeDomain>(row);
+    return new Id<TypeRow>(row);
 }
 
 function children(types: Types, type: TypeId): uint32 {
@@ -256,7 +256,7 @@ export class Substitutions {
 
     constructor(obligations: owned<ValueRequirements | null>) {
         this.cache = new PairIndex();
-        this.items = new IdList<TypeDomain>();
+        this.items = new IdList<TypeRow>();
         this.obligations = move(obligations);
     }
 
@@ -299,12 +299,12 @@ export class Substitutions {
         const count = types.parameterCount(signature);
         if (arity === 0 || owner.position === representative.position || count === 0) return types.domain(signature);
         if (!reports.admitWork(chargeSubstitution, arity, site)) return null;
-        let variables = new IdList<TypeDomain>();
+        let variables = new IdList<TypeRow>();
         for (let position: uint32 = 0; position < arity; position += 1) {
             variables.append(types.parameter(representative, position));
         }
         const environment = types.environment(owner, variables, null);
-        let parameters = new IdList<TypeDomain>();
+        let parameters = new IdList<TypeRow>();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const template = types.parameterType(signature, slot);
             const type = this.project(types, environment, template, reports, site);
@@ -366,7 +366,7 @@ export class Substitutions {
     private expand(this: mut<Substitutions>, types: mut<Types>, context: Environment, type: TypeId,
         pending: mut<List<Step>>, reports: mut<Reports>, site: Span): boolean {
         const head = mapped(this.cache, context.scope, types.applicationHead(type));
-        let argumentsList = new IdList<TypeDomain>();
+        let argumentsList = new IdList<TypeRow>();
         for (let index: uint32 = 0; index < types.argumentCount(type); index += 1) {
             argumentsList.append(mapped(this.cache, context.scope, types.argument(type, index)));
         }
@@ -399,7 +399,7 @@ export class Substitutions {
         const key = environment.scope;
         if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
         const previous = this.cache.lookup(key, template.position);
-        if (previous !== null) return new Id<TypeDomain>(previous);
+        if (previous !== null) return new Id<TypeRow>(previous);
         let pending = createList<Step>();
         appendRow(pending, Step.visit(environment, template));
         while (rowCount(pending) !== 0) {

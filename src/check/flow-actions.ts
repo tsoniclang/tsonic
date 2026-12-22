@@ -5,7 +5,7 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../platform/l
 import type { Span } from "../source/span.js";
 import type { Place } from "./places.js";
 import { type NodeId } from "../syntax/node.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import { Error, type borrow, type ImplicitlyCopyable, invalidRange, move, type mut, type owned, type uint32 } from "../platform/core.js";
 
 export function jumpKind(exit: ExitReason): ActionKind {

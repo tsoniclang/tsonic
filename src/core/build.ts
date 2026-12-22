@@ -1,6 +1,5 @@
-import type { TypeId } from "../base/ids.js";
+import { type TypeId, type PassingMode } from "../types/type-rows.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
-import type { PassingMode } from "../types/type-rows.js";
 import type { ClosureId, DeliveryId } from "./key.js";
 import type { PlaceId, Taken } from "./place.js";
 import type { Run } from "./run.js";

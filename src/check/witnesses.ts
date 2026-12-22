@@ -4,7 +4,8 @@ import { chargeConformance, chargeSpecialization } from "../diagnostics/dimensio
 import { issueBOUND01 } from "../diagnostics/codes.js";
 import { kindNominal, kindVariable } from "../types/domains.js";
 import { type DeclarationId, type Declaration } from "../names/declaration.js";
-import { type InstanceId, type TypeId } from "../base/ids.js";
+import { type InstanceId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import { type NodeId } from "../syntax/node.js";
 import { type InterfaceSupply, WitnessSlot } from "./interfaces.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -13,7 +14,7 @@ import type { Span } from "../source/span.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Environment } from "../types/type-rows.js";
+import { type Environment } from "../types/environments.js";
 import type { BodyBuilder } from "./contexts.js";
 import { Destination } from "./instances.js";
 

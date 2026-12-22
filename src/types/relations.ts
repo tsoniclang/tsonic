@@ -5,7 +5,7 @@ import { chargeRelation } from "../diagnostics/dimensions.js";
 import { kindAbsence, kindBoolean, kindFin, kindNever, kindNominal, kindShared, kindString, kindUnion, kindVariable,
     kindVoid, kindWeak } from "./domains.js";
 import { type TransferCapability, copyable, implicitlyCopyable } from "../names/standard.js";
-import { type TypeId, type TypeDomain } from "../base/ids.js";
+import { type TypeId, type TypeRow } from "./type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 
@@ -48,7 +48,7 @@ export function joinAbsence(types: mut<Types>, left: TypeId, right: TypeId,
     if (reports.stopped()) return null;
     if (reports.stopped() || types.kind(left).same(kindVoid) || types.kind(right).same(kindVoid)) return null;
     if (!types.kind(left).same(kindAbsence) && !types.kind(right).same(kindAbsence)) return null;
-    let pair = new IdList<TypeDomain>();
+    let pair = new IdList<TypeRow>();
     pair.append(left);
     pair.append(right);
     return types.union(pair, reports, site);

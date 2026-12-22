@@ -1,46 +1,58 @@
+import { Arena } from "../base/arena.js";
+import { Id } from "../base/id.js";
 import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
 import { IdList } from "../base/id-list.js";
-import { move, Error, invalidRange, isUint32, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, move, Error, invalidRange, isUint32, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 
+class Leaf implements ImplicitlyCopyable {}
+class Common implements ImplicitlyCopyable {}
+class Subtree implements ImplicitlyCopyable {}
+
 class OriginExtent implements ImplicitlyCopyable {
-    private readonly code: uint32;
+    private readonly extent: Leaf | Common | Subtree;
 
-    constructor(code: uint32) {
-        if (code > 2) throw new Error("Unknown origin extent");
-        this.code = code;
-    }
-
-    index(): uint32 { return this.code; }
-    leaf(): boolean { return this.code === 0; }
-    common(): boolean { return this.code === 1; }
-    subtree(): boolean { return this.code === 2; }
+    constructor(extent: Leaf | Common | Subtree) { this.extent = extent; }
+    leaf(): boolean { return is<Leaf>(this.extent); }
+    common(): boolean { return is<Common>(this.extent); }
+    subtree(): boolean { return is<Subtree>(this.extent); }
 }
 
-export const leafOrigin = new OriginExtent(0);
-export const commonOrigin = new OriginExtent(1);
-export const subtreeOrigin = new OriginExtent(2);
+export const leafOrigin = new OriginExtent(new Leaf());
+export const commonOrigin = new OriginExtent(new Common());
+export const subtreeOrigin = new OriginExtent(new Subtree());
+
+class Value implements ImplicitlyCopyable {}
+class Read implements ImplicitlyCopyable {}
+class Mutable implements ImplicitlyCopyable {}
 
 class ResultMode implements ImplicitlyCopyable {
-    private readonly code: uint32;
+    private readonly mode: Value | Read | Mutable;
 
-    constructor(code: uint32) {
-        if (code > 2) throw new Error("Unknown result mode");
-        this.code = code;
-    }
-
-    index(): uint32 { return this.code; }
-    value(): boolean { return this.code === 0; }
-    read(): boolean { return this.code === 1; }
-    mutable(): boolean { return this.code === 2; }
-    same(other: ResultMode): boolean { return this.code === other.code; }
+    constructor(mode: Value | Read | Mutable) { this.mode = mode; }
+    value(): boolean { return is<Value>(this.mode); }
+    read(): boolean { return is<Read>(this.mode); }
+    mutable(): boolean { return is<Mutable>(this.mode); }
+    same(other: ResultMode): boolean { return this.value() === other.value() && this.read() === other.read(); }
 }
 
-export const valueMode = new ResultMode(0);
-export const readMode = new ResultMode(1);
-export const mutableMode = new ResultMode(2);
+export const valueMode = new ResultMode(new Value());
+export const readMode = new ResultMode(new Read());
+export const mutableMode = new ResultMode(new Mutable());
 export type { OriginExtent, ResultMode };
+
+export class Provider implements ImplicitlyCopyable {
+    readonly parameter: uint32 | null;
+    readonly carried: boolean;
+    readonly inputDepth: uint32 | null;
+
+    constructor(parameter: uint32 | null, carried: boolean, inputDepth: uint32 | null) {
+        this.parameter = parameter;
+        this.carried = carried;
+        this.inputDepth = inputDepth;
+    }
+}
 
 class Origin implements ImplicitlyCopyable {
     readonly offset: uint32;
@@ -52,30 +64,20 @@ class Origin implements ImplicitlyCopyable {
     readonly shape: OriginExtent;
     readonly inputDepth: uint32 | null;
 
-    constructor(offset: uint32, width: uint32, parameter: uint32 | null, access: ResultMode, carried: boolean,
-        shape: OriginExtent, inputDepth: uint32 | null) {
-        this.inputDepth = inputDepth;
+    constructor(offset: uint32, width: uint32, source: Provider, access: ResultMode, shape: OriginExtent) {
+        this.inputDepth = source.inputDepth;
         this.shape = shape;
         this.access = access;
-        this.carried = carried;
+        this.carried = source.carried;
         this.offset = offset;
         this.width = width;
-        this.parameter = parameter;
+        this.parameter = source.parameter;
     }
 
     fieldCount(): uint32 { return this.width; }
 }
 
-export class ResultBindingId implements ImplicitlyCopyable {
-    private readonly ordinal: uint32;
-
-    constructor(ordinal: uint32) {
-        if (!isUint32(ordinal)) invalidRange("Invalid result binding ordinal");
-        this.ordinal = ordinal;
-    }
-
-    index(): uint32 { return this.ordinal; }
-}
+export type ResultBindingId = Id<ResultBinding>;
 
 export class ResultBinding {
     readonly access: ResultMode;
@@ -88,8 +90,8 @@ export class ResultBinding {
         this.fields = null;
     }
 
-    append(this: mut<ResultBinding>, first: uint32, path: DeclarationList, parameter: uint32 | null,
-        access: ResultMode, carried: boolean, shape: OriginExtent, inputDepth: uint32 | null): void {
+    append(this: mut<ResultBinding>, first: uint32, path: DeclarationList, source: Provider,
+        access: ResultMode, shape: OriginExtent): void {
         const width = path.count();
         let offset: uint32 = 0;
         if (width !== 0) {
@@ -99,7 +101,7 @@ export class ResultBinding {
                 for (let step: uint32 = 0; step < width; step += 1) this.fields.append(path.at(step));
             } else offset = this.at(first).offset;
         }
-        appendRow(this.origins, new Origin(offset, width, parameter, access, carried, shape, inputDepth));
+        appendRow(this.origins, new Origin(offset, width, source, access, shape));
     }
 
     field(position: uint32, depth: uint32): DeclarationId {
@@ -115,19 +117,18 @@ export class ResultBinding {
 export class ResultBindings {
     private prefixes: PairIndex;
     private terminals: PairIndex;
-    private records: List<ResultBinding>;
+    private records: Arena<ResultBinding>;
     readonly owned: ResultBindingId;
 
     constructor() {
         this.prefixes = new PairIndex();
         this.terminals = new PairIndex();
-        this.records = createList<ResultBinding>();
-        this.owned = new ResultBindingId(0);
-        appendRow(this.records, new ResultBinding(valueMode));
+        this.records = new Arena<ResultBinding>();
+        this.owned = this.records.add(new ResultBinding(valueMode));
     }
 
     at(id: owned<ResultBindingId>): borrow<ResultBinding> {
-        return rowAt(this.records, id.index());
+        return this.records.at(id);
     }
 
     private extend(this: mut<ResultBindings>, prefix: uint32, token: uint32): uint32 {
@@ -145,8 +146,10 @@ export class ResultBindings {
         for (let slot: uint32 = 0; slot < binding.count(); slot += 1) {
             const origin = binding.at(slot);
             prefix = this.extend(prefix, origin.carried ? 1 : 0);
-            prefix = this.extend(prefix, origin.shape.index());
-            prefix = this.extend(prefix, origin.access.index());
+            prefix = this.extend(prefix, origin.shape.common() ? 1 : 0);
+            prefix = this.extend(prefix, origin.shape.subtree() ? 1 : 0);
+            prefix = this.extend(prefix, origin.access.read() ? 1 : 0);
+            prefix = this.extend(prefix, origin.access.mutable() ? 1 : 0);
             prefix = this.extend(prefix, origin.inputDepth === null ? 0 : origin.inputDepth + 1);
             prefix = this.extend(prefix, origin.fieldCount());
             for (let step: uint32 = 0; step < origin.fieldCount(); step += 1) {
@@ -154,11 +157,105 @@ export class ResultBindings {
             }
             prefix = this.extend(prefix, origin.parameter === null ? 0 : origin.parameter + 1);
         }
-        const mode = access.index();
-        const position = rowCount(this.records);
-        const previous = this.terminals.insert(prefix, mode, position);
-        if (previous !== null) return new ResultBindingId(previous);
-        appendRow(this.records, move(binding));
-        return new ResultBindingId(position);
+        prefix = this.extend(prefix, access.read() ? 1 : 0);
+        const known = this.terminals.insert(prefix, access.mutable() ? 1 : 0, this.records.count());
+        if (known !== null) return new Id<ResultBinding>(known);
+        return this.records.add(move(binding));
+    }
+}
+
+// The signature pass records declaration paths, never trial-local type IDs.
+// A slot is a class parameter whose eventual type supplies the suffix.
+export class LoanPath {
+    readonly fields: DeclarationList;
+    access: ResultMode;
+    shape: OriginExtent;
+    readonly slot: uint32 | null;
+
+    constructor(fields: owned<DeclarationList>, access: ResultMode, shape: OriginExtent, slot: uint32 | null) {
+        this.fields = move(fields);
+        this.slot = slot;
+        this.shape = shape;
+        this.access = access;
+    }
+
+    merge(this: mut<LoanPath>, fields: DeclarationList, access: ResultMode): boolean {
+        if (this.fields.count() !== fields.count()) return false;
+        for (let i: uint32 = 0; i < fields.count(); i += 1) {
+            if (this.fields.at(i).position !== fields.at(i).position) return false;
+        }
+        if (access.mutable() || (access.read() && this.access.value())) {
+            this.access = access;
+            this.shape = commonOrigin;
+        }
+        return true;
+    }
+}
+
+export class OriginLayouts {
+    private emptyClasses: PairIndex;
+    private parents: PairIndex;
+    private classes: PairIndex;
+    private paths: List<List<LoanPath>>;
+    private prefixes: PairIndex;
+    private targets: PairIndex;
+
+    constructor() {
+        this.emptyClasses = new PairIndex();
+        this.parents = new PairIndex();
+        this.classes = new PairIndex();
+        this.paths = createList<List<LoanPath>>();
+        this.prefixes = new PairIndex();
+        this.targets = new PairIndex();
+    }
+
+    empty(owner: DeclarationId): boolean { return this.emptyClasses.lookup(owner.position, 0) !== null; }
+
+    markEmpty(this: mut<OriginLayouts>, owner: DeclarationId): void {
+        this.emptyClasses.insert(owner.position, 0, 0);
+    }
+
+    field(this: mut<OriginLayouts>, field: DeclarationId, owner: DeclarationId): void {
+        this.parents.insert(field.position, 0, owner.position);
+    }
+
+    belongs(field: DeclarationId, owner: DeclarationId): boolean {
+        const parent = this.parents.lookup(field.position, 0);
+        return parent !== null && parent === owner.position;
+    }
+
+    record(this: mut<OriginLayouts>, owner: DeclarationId, paths: owned<List<LoanPath>>): void {
+        for (let i: uint32 = 0; i < rowCount(paths); i += 1) {
+            const path = rowAt(paths, i);
+            const slot = path.slot;
+            if (slot === null) continue;
+            let prefix: uint32 = 0;
+            for (let depth: uint32 = 0; depth < path.fields.count(); depth += 1) {
+                const next = this.prefixes.count() + 1;
+                prefix = this.prefixes.insert(prefix, path.fields.at(depth).position, next) ?? next;
+            }
+            this.targets.insert(owner.position, prefix, slot);
+        }
+        this.classes.insert(owner.position, 0, rowCount(this.paths));
+        appendRow(this.paths, move(paths));
+    }
+
+    prefix(prefix: uint32, field: DeclarationId): uint32 | null {
+        return this.prefixes.lookup(prefix, field.position);
+    }
+
+    target(owner: DeclarationId, prefix: uint32): uint32 | null {
+        return this.targets.lookup(owner.position, prefix);
+    }
+
+    pathCount(owner: DeclarationId): uint32 | null {
+        const index = this.classes.lookup(owner.position, 0);
+        return index === null ? null : rowCount(rowAt(this.paths, index));
+    }
+
+    path(owner: owned<DeclarationId>, position: owned<uint32>): borrow<LoanPath> {
+        const index = this.classes.lookup(owner.position, 0);
+        if (index === null) invalidRange("Missing class layout");
+        return rowAt(rowAt(this.paths, index), position);
     }
 }

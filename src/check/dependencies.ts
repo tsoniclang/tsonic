@@ -1,7 +1,7 @@
 import { issueLOOP02 } from "../diagnostics/codes.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import { type NodeId } from "../syntax/node.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";

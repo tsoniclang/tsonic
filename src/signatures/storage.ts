@@ -6,7 +6,7 @@ import { issueSIG06 } from "../diagnostics/codes.js";
 import { kindFixedArray, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { type TypeId, type TypeDomain } from "../base/ids.js";
+import { type TypeId, type TypeRow } from "../types/type-rows.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -108,7 +108,7 @@ export class Storage {
             if (previous !== null) return new SchemaId(previous);
             const width = types.argumentCount(type);
             if (!reports.admitWork(chargeStorage, width, syntax.span(definition))) return null;
-            let argumentsList = new IdList<TypeDomain>();
+            let argumentsList = new IdList<TypeRow>();
             for (let index: uint32 = 0; index < width; index += 1) {
                 const argument = types.argument(type, index);
                 argumentsList.append(types.projectsStorage(argument) ? argument : types.argument(template, index));
@@ -145,10 +145,10 @@ export class Storage {
         if (bindings.count() === 0) return true;
         const origin = syntax.span(syntax.definition(0));
         if (!reports.admitWork(chargePublication, count, origin)) return false;
-        let pending = new IdList<TypeDomain>();
+        let pending = new IdList<TypeRow>();
         let seen = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) {
-            const type = new Id<TypeDomain>(index);
+            const type = new Id<TypeRow>(index);
             if (types.kind(type).same(kindNominal) && types.argumentCount(type) !== 0 && !types.open(type)) pending.append(type);
         }
         while (pending.count() !== 0) {

@@ -1,3 +1,5 @@
+import { sameTypeId, type TypeId, type TypeRow, mutablePassing, ownedPassing, readPassing, type PassingMode,
+    ParameterList, type TypeList } from "../types/type-rows.js";
 import { legacyFunctionModifier, legacyKind, legacyParameter, legacyParameterCount, legacyReceiver,
     legacyResult, formArrowParameter, formBooleanType, formConstructor, formFunctionType, formGroupedType,
     formMethod, formNeverType, formNullType, formParameter, formReceiverParameter, formRequirement,
@@ -9,7 +11,6 @@ import { conventionRoot, LoanPositions, resultBinding } from "./origins.js";
 import type { Bindings } from "../names/scopes.js";
 import type { StaticInput } from "../names/symbol.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -17,7 +18,6 @@ import { Error, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { mutablePassing, ownedPassing, readPassing, type PassingMode, ParameterList, type TypeList } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import { armPosition, inputPosition, ValueRequirements } from "../types/substitution.js";
 
@@ -33,7 +33,7 @@ export class Annotations {
 
     interfaceType(id: DeclarationId): TypeId | null {
         const index = this.interfaces.lookup(id.position, 0);
-        return index === null ? null : new Id<TypeDomain>(index);
+        return index === null ? null : new Id<TypeRow>(index);
     }
 
     constructor(nodes: uint32) {
@@ -101,7 +101,7 @@ export class Annotations {
 
     get(node: NodeId): TypeId | null {
         const row = this.rows.at(node.position);
-        return row === 0 ? null : new Id<TypeDomain>(row - 1);
+        return row === 0 ? null : new Id<TypeRow>(row - 1);
     }
 }
 
@@ -127,7 +127,7 @@ export function callable(syntax: Syntax, bindings: Bindings, node: NodeId, types
     const modifier = legacyFunctionModifier(syntax, node);
     if (modifier !== null) {
         const expected = !modifier.generator ? kindTask : kindSequence;
-        if (!types.kind(result).same(expected) || binding.index() !== types.ownedBinding().index()) {
+        if (!types.kind(result).same(expected) || !binding.same(types.ownedBinding())) {
             reports.report(Finding.plain(issueSUSPEND01, syntax.span(legacyResult(syntax, node)), modifier.span));
             return null;
         }

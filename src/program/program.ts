@@ -1,7 +1,7 @@
 import { Arena } from "../base/arena.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Id } from "../base/id.js";
-import type { TypeId } from "../base/ids.js";
+import type { TypeId } from "../types/type-rows.js";
 import { Table } from "../base/table.js";
 import type { Constant } from "../core/constant.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "../core/key.js";

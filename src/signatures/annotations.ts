@@ -1,3 +1,4 @@
+import { sameTypeId, type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
 import { is, move, Error, invalidRange, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { type ClassValue, type TypeBinder, type DeclaredType, typeSource, extentInput } from "../names/symbol.js";
 import { Kind, libraryKind, scalarDomain, atomicDomain, kindInterface, kindNominal, kindVariable, kindVoid,
@@ -23,7 +24,6 @@ import { conventionRoot } from "./origins.js";
 import { staticLiteral } from "./static.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -32,7 +32,6 @@ import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { type TypeList } from "../types/type-rows.js";
 import { Kinds } from "./kinds.js";
 import { inputPosition, storagePosition, Substitutions, ValueRequirements } from "../types/substitution.js";
 import { Annotations, callable, resolve } from "./type-syntax.js";
@@ -90,7 +89,7 @@ class SignatureWork {
         this.byRoot = new PairIndex();
         this.active = new Uint32Vector(nodes);
         this.inputs = new IdList<Node>();
-        this.items = new IdList<TypeDomain>();
+        this.items = new IdList<TypeRow>();
         this.substitutions = new Substitutions(new ValueRequirements());
         this.kinds = new Kinds();
     }
@@ -453,7 +452,7 @@ export class SignatureFormation {
     constraintArguments(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, types: mut<Types>,
         claim: NodeId, self: TypeId | null, reports: mut<Reports>): TypeList | null {
         if (this.pending === null) throw new Error("Signature formation already closed");
-        let argumentsList = new IdList<TypeDomain>();
+        let argumentsList = new IdList<TypeRow>();
         if (!legacyKind(syntax, claim).same(formTypeApplication)) return move(argumentsList);
         const contract = bindings.sourceType(syntax.child(claim, 0));
         if (contract === null) throw new Error("Missing source constraint");

@@ -5,7 +5,7 @@ import { actExternalCall, actMethodCall, actOperatorUpdate } from "./action-kind
 import { payload, read, whole, type Write } from "../source/provider-effects.js";
 import type { Headers } from "../signatures/headers.js";
 import { type NodeId } from "../syntax/node.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";

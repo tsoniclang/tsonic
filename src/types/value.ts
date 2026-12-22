@@ -1,7 +1,8 @@
 import { Kind, kindAbsence, kindBoolean } from "./domains.js";
 import { type NumericDomain } from "../names/standard.js";
 import { onLeft, projectLeft, projectRight, variantLeft, variantRight, type Variant } from "../platform/choice.js";
-import { type CaptureId, type InstanceId, type TypeId, type WitnessId } from "../base/ids.js";
+import { type CaptureId, type InstanceId, type WitnessId } from "../base/ids.js";
+import { type TypeId } from "./type-rows.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId } from "../syntax/node.js";
 import type { Fault } from "./operators.js";

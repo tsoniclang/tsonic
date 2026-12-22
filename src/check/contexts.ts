@@ -1,3 +1,4 @@
+import { ownedPassing, readPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type DeclarationList, type DeclarationId, type ScopeId, type Declaration } from "../names/declaration.js";
 import { legacyAliasTarget, legacyArgument, legacyArrowBody, legacyArrowResult, legacyConstantValue,
     legacyConstraintHead, legacyDefinitionName, legacyFieldType, legacyImplementations, legacyIsTemplate,
@@ -22,7 +23,6 @@ import { type HeaderUse, callableUse, modifierUse, headerAnnotation, headerArity
     headerTypeParameterName, headerTypeParameters } from "./header-uses.js";
 import { type NodeList } from "../syntax/node.js";
 import { type ResultMode } from "../types/origins.js";
-import { ownedPassing, readPassing } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import { InterfaceSupply } from "./interfaces.js";
@@ -39,7 +39,7 @@ import type { ConstantValue } from "../types/value.js";
 import { FailureChecks } from "./failures.js";
 import { editLast } from "../base/stack.js";
 import { Preparation } from "./preparation.js";
-import { type TypeId, instanceKey, type InstanceId, type TypeDomain } from "../base/ids.js";
+import { instanceKey, type InstanceId } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -363,7 +363,7 @@ export class BodyBuilder {
             if (!headers.types().kind(arm).same(kindInterface)) continue;
             const width = headers.types().argumentCount(arm);
             if (!reports.admitWork(chargeConformance, width, site)) return false;
-            let argumentsList = new IdList<TypeDomain>();
+            let argumentsList = new IdList<TypeRow>();
             for (let slot: uint32 = 0; slot < width; slot += 1) argumentsList.append(headers.types().argument(arm, slot));
             const contract = headers.types().nominalOwner(arm);
             const claim = headers.directClaim(this.substitutions, receiver, source, contract, argumentsList, reports, site);

@@ -1,3 +1,4 @@
+import { type PassingMode, type TypeId } from "../types/type-rows.js";
 import { libraryKind, scalarDomain, type Kind, convertIntegerModulo, convertPreserve, type ConversionRule } from "../types/domains.js";
 import { libraryFin, libraryFixedArray, type NumericDomain } from "../names/standard.js";
 import { actArrayName, actArrayTarget, type ActionKind } from "./action-kinds.js";
@@ -7,10 +8,8 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../platform/l
 import type { ResultMode } from "../types/origins.js";
 import { type ConstantValue, publishedConstant } from "../types/value.js";
 import type { Place } from "./places.js";
-import { type PassingMode } from "../types/type-rows.js";
 import { type CoreDeclaration, type CoreId } from "../names/core.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { type ArithmeticPolicy, modeExact, modeWrapping, modeChecked, modeIEEE } from "../types/operators.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";

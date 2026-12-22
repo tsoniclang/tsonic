@@ -1,3 +1,4 @@
+import { type TypeId, type TypeRow, readPassing, ParameterList } from "../types/type-rows.js";
 import { is, move, type mut, type uint32 } from "../platform/core.js";
 import { type ClassValue, type BinderValue, type LocalValue, type ParameterValue, firstSource } from "../names/symbol.js";
 import { explicitCopy, supportsCopy } from "../types/relations.js";
@@ -25,13 +26,11 @@ import { partition } from "../types/patterns.js";
 import type { Bindings } from "../names/scopes.js";
 import { type CoreDeclaration } from "../names/core.js";
 import { type DeclarationId, sameDeclarationId } from "../names/declaration.js";
-import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { readPassing, ParameterList } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import { type Alternatives, argumentType, argumentsReady, type Candidates, commitArguments, commitSelection, mismatch, rankCandidates } from "./selection.js";
 import type { Candidate } from "./inference.js";
@@ -92,7 +91,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     let type = headers.declaredType(syntax, classOwner);
     if (supplied !== 0) {
         if (!reports.admitWork(chargeSubstitution, supplied, syntax.span(target))) return null;
-        let argumentsList = new IdList<TypeDomain>();
+        let argumentsList = new IdList<TypeRow>();
         for (let index: uint32 = 0; index < supplied; index += 1) {
             const argument = headers.typeAt(syntax.child(target, index + 1));
             if (argument === null) return null;

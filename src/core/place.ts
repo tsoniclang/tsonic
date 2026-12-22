@@ -1,5 +1,5 @@
 import type { Id } from "../base/id.js";
-import type { TypeId } from "../base/ids.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { ConstantId } from "./constant.js";
 import type { ModuleConstantId } from "./key.js";

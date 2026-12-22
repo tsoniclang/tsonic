@@ -15,7 +15,7 @@ import type { ExpressionPosition } from "./position.js";
 import { resourceMember } from "./resources.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId, sameDeclarationId } from "../names/declaration.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";

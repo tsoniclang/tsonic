@@ -1,15 +1,14 @@
+import { type TypeId, type TypeRow, Partition, type TypeList } from "./type-rows.js";
 import { IdList } from "../base/id-list.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
 import { issueSIG10 } from "../diagnostics/codes.js";
 import { kindAbsence, kindApplication, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindWildcard } from "./domains.js";
-import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { Partition, type TypeList } from "./type-rows.js";
 import type { Types } from "./formation.js";
 
 function arm(types: Types, root: TypeId, index: uint32): TypeId {
@@ -27,7 +26,7 @@ function concreteHead(types: Types, type: TypeId): boolean {
 
 function validate(types: Types, partials: TypeList, reports: mut<Reports>, site: Span): boolean {
     let seen = new PairIndex();
-    let stack = new IdList<TypeDomain>();
+    let stack = new IdList<TypeRow>();
     for (let slot: uint32 = 0; slot < partials.count(); slot += 1) stack.append(partials.at(slot));
     while (stack.count() > 0) {
         const pattern = stack.pop();
@@ -110,7 +109,7 @@ export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, rep
 function absence(types: mut<Types>, source: TypeId, empty: TypeId, reports: mut<Reports>, site: Span): Partition | null {
     const count = width(types, source);
     if (count > 1 && !reports.admitWork(chargeRelation, count, site)) return null;
-    let kept = new IdList<TypeDomain>();
+    let kept = new IdList<TypeRow>();
     let possible = false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const type = arm(types, source, slot);
@@ -135,7 +134,7 @@ export function partition(types: mut<Types>, source: TypeId, pattern: TypeId, re
     const inputs = width(types, source);
     const count = width(types, pattern);
     if (!reports.admitWork(chargeRelation, inputs, site) || !reports.admitWork(chargeRelation, count, site)) return null;
-    let partials = types.patterned(pattern) ? new IdList<TypeDomain>() : null;
+    let partials = types.patterned(pattern) ? new IdList<TypeRow>() : null;
     let openPattern = types.open(pattern);
     if (partials !== null) {
         openPattern = false;
@@ -147,8 +146,8 @@ export function partition(types: mut<Types>, source: TypeId, pattern: TypeId, re
         if (!validate(types, partials, reports, site)) return null;
     }
     if (types.kind(source).same(kindNever)) return new Partition(empty, source);
-    let matched = new IdList<TypeDomain>();
-    let remaining = new IdList<TypeDomain>();
+    let matched = new IdList<TypeRow>();
+    let remaining = new IdList<TypeRow>();
     let next: uint32 = 0;
     let exact: uint32 = 0;
     let openInput = false;

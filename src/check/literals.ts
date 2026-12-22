@@ -9,7 +9,7 @@ import { typeName } from "../types/type-names.js";
 import { actCoalesce, actConditional, actGroup, actLiteralSign } from "./action-kinds.js";
 import type { Headers } from "../signatures/headers.js";
 import { type NodeId } from "../syntax/node.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { comparison, type NumericOperator, shift } from "../syntax/operators.js";

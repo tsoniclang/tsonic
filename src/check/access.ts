@@ -20,7 +20,7 @@ import { exclusiveInvocation } from "./loans.js";
 import { resultNeedsCopy, dependencies, Requirements } from "./loan-sources.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";

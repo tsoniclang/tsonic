@@ -10,7 +10,8 @@ import { headerAnnotation, headerConstraintApplication, headerImplements, header
     headerTypeHead, headerTypeName } from "../check/header-uses.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Bodies } from "../check/body-data.js";
-import { type ContextId, sameTypeId, type TypeId } from "../base/ids.js";
+import { type ContextId } from "../base/ids.js";
+import { sameTypeId, type TypeId } from "../types/type-rows.js";
 import { type DeclarationId, sameDeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import type { Headers } from "../signatures/headers.js";

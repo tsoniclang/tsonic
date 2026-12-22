@@ -2,7 +2,7 @@ import { type DeclarationList, type DeclarationId, type Declaration } from "../n
 import { IdList } from "../base/id-list.js";
 import type { Types } from "../types/formation.js";
 import type { ResultBinding, ResultBindingId } from "../types/origins.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import { type NodeId } from "../syntax/node.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";

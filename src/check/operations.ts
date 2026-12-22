@@ -1,3 +1,4 @@
+import { type PassingMode, type Partition, type TypeId } from "../types/type-rows.js";
 import type { NumericDomain } from "../names/standard.js";
 import { actBranch, actClassQualifier, actClosure, actCoalesce, actComptime, actComptimeTarget, actConstantRead,
     actConstruct, actConversionTarget, actConvert, actCopyTarget, actExplicitCopy, actExplicitMove,
@@ -20,10 +21,9 @@ import { createList, popRow, rowCount, type List } from "../platform/list.js";
 import type { ResultMode } from "../types/origins.js";
 import type { ConstantValue } from "../types/value.js";
 import type { Place } from "./places.js";
-import { type PassingMode, type Partition, type Environment } from "../types/type-rows.js";
+import { type Environment } from "../types/environments.js";
 import type { CoreDeclaration, CoreId } from "../names/core.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import type { ArithmeticPolicy } from "../types/operators.js";
 import type { NumericOperator, SlotOperator } from "../syntax/operators.js";

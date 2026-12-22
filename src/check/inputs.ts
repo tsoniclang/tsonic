@@ -3,7 +3,7 @@ import { chargeAccess } from "../diagnostics/dimensions.js";
 import { kindNominal } from "../types/domains.js";
 import type { Bindings } from "../names/scopes.js";
 import { type NodeId } from "../syntax/node.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { move, type mut } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";

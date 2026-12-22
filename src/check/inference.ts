@@ -12,7 +12,7 @@ import { namedInput } from "./static-inputs.js";
 import type { LocalFlow } from "./locals.js";
 import { staticLiteral } from "../signatures/static.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
+import { sameTypeId, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -23,7 +23,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { permitsThread, permitsTransfer } from "../signatures/contracts.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Environment } from "../types/type-rows.js";
+import { type Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
@@ -115,7 +115,7 @@ class Arm {
     // mode now and compare the complete callable before accepting the arm.
     result(this: mut<Arm>, types: Types, formal: TypeId, actual: TypeId): boolean {
         if (!types.open(types.resultType(formal))) {
-            return types.resultBindingId(formal).index() === types.resultBindingId(actual).index();
+            return types.resultBindingId(formal).same(types.resultBindingId(actual));
         }
         if (!types.resultBinding(formal).access.same(types.resultBinding(actual).access)) return false;
         this.defer(new Equation(formal, actual));
@@ -126,7 +126,7 @@ class Arm {
         if (this.deferred === null) return true;
         const count = solution.count();
         if (!reports.admitWork(chargeCandidate, count + rowCount(this.deferred), site)) return false;
-        let actuals = new IdList<TypeDomain>();
+        let actuals = new IdList<TypeRow>();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const row = this.assigned.lookup(slot, 0);
             const fixed = row === null ? solution.at(slot) : rowAt(this.inferred, row).type;
@@ -436,7 +436,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
     if (list === null) return chooseLeft<Candidate, Finding>(new Candidate(position, signature, null, null));
     if (!reports.admitWork(chargeCandidate, count, site)) return null;
     let solution = new Solutions(declaration, explicit, count);
-    let parameters = new IdList<TypeDomain>();
+    let parameters = new IdList<TypeRow>();
     let hasConstructor = false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         if (supplied !== null && slot < explicit) {
@@ -533,7 +533,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
                 && !settleCallables(syntax, headers, builder, solution, deferred, reports, site)) return null;
         }
     }
-    let argumentsList = new IdList<TypeDomain>();
+    let argumentsList = new IdList<TypeRow>();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const actual = solution.at(slot);
         const binder = syntax.span(syntax.child(list, slot));

@@ -1,3 +1,4 @@
+import { type TypeId, ParameterList } from "../types/type-rows.js";
 import { legacyArgument, legacyArgumentCount, legacyArrowResult, legacyKind, legacyLocalType,
     legacyParameter, legacyParameterCount, legacyTypeArguments, legacyUngroup, formArrow, formCall } from "../syntax/legacy.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
@@ -7,14 +8,12 @@ import { actArrowParameter, actArrowParameterName } from "./action-kinds.js";
 import type { Bindings } from "../names/scopes.js";
 import type { CoreDeclaration } from "../names/core.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { ParameterList } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Action } from "./action-columns.js";

@@ -1,5 +1,5 @@
 import type { Id } from "../base/id.js";
-import type { TypeDomain, TypeId } from "../base/ids.js";
+import type { TypeRow, TypeId } from "../types/type-rows.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { Edge } from "./edge.js";
 import type { ScopeId } from "./marks.js";
@@ -31,9 +31,9 @@ export const always = new Always();
 // The owner is there if one of these arms is active.
 export class ByArm implements ImplicitlyCopyable {
     readonly place: PlaceId;
-    readonly arms: Run<TypeDomain>;
+    readonly arms: Run<TypeRow>;
 
-    constructor(place: PlaceId, arms: Run<TypeDomain>) {
+    constructor(place: PlaceId, arms: Run<TypeRow>) {
         this.place = place;
         this.arms = arms;
     }

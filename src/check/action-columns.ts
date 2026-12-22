@@ -1,6 +1,6 @@
 import type { ActionKind } from "./action-kinds.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { type TypeId } from "../base/ids.js";
+import { type TypeId } from "../types/type-rows.js";
 import { Error, type borrow, type comptime, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 
 export class Action implements ImplicitlyCopyable {

@@ -1,3 +1,4 @@
+import { type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
 import { legacyArgument, legacyArgumentCount, legacyDefinitionName, legacyFirstArgument, legacyParameter,
     legacyParameterCount, legacyTypeArguments, legacyTypeParameterCount } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
@@ -15,14 +16,12 @@ import type { MethodSelection } from "./call-actions.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Family } from "../names/symbol.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type TypeList } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import { ChoiceArms, type PendingOperands } from "./literals.js";
@@ -33,7 +32,7 @@ export class ViableCandidates {
 
     constructor(count: uint32) {
         this.positions = new Uint32Vector(count);
-        this.signatures = new IdList<TypeDomain>();
+        this.signatures = new IdList<TypeRow>();
     }
 
     append(this: mut<ViableCandidates>, candidate: Candidate): void {
@@ -231,7 +230,7 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         if (!reports.admitWork(chargeCandidate, rowCount(candidates), site)) return false;
         const firstPosition = rowAt(candidates, 0).position;
         const firstSignature = rowAt(candidates, 0).signature;
-        let expectations = new IdList<TypeDomain>();
+        let expectations = new IdList<TypeRow>();
         let same = true;
         for (let index: uint32 = 0; index < rowCount(candidates); index += 1) {
             const formal = headers.types().parameterType(rowAt(candidates, index).signature, slot);

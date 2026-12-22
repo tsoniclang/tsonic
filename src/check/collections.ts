@@ -1,3 +1,4 @@
+import { type TypeId, type TypeRow, readPassing, ParameterList } from "../types/type-rows.js";
 import { legacyArgumentCount, legacyFirstArgument, legacyStaticLiteral, legacyTypeArguments } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
 import { chargeCandidate, chargeSubstitution } from "../diagnostics/dimensions.js";
@@ -8,14 +9,12 @@ import { actArrayName, actArrayTarget, actFinFactory, actStaticArgument } from "
 import { valueMode } from "../types/origins.js";
 import type { CoreDeclaration } from "../names/core.js";
 import { type NodeId } from "../syntax/node.js";
-import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { readPassing, ParameterList } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -59,7 +58,7 @@ export function arrayTarget(syntax: Syntax, headers: mut<Headers>, builder: mut<
     }
     const required = implicit ? null : count;
     if (reports.stopped() || !checkArrayShape(headers.types(), extent, required, syntax.span(node), syntax.span(target), reports)) return null;
-    let inputs = new IdList<TypeDomain>();
+    let inputs = new IdList<TypeRow>();
     inputs.append(element);
     inputs.append(extent);
     const type = headers.editTypes().library(kindFixedArray, inputs);
@@ -117,9 +116,9 @@ export function checkFactory(syntax: Syntax, headers: mut<Headers>, builder: mut
     if (extent === null) return null;
     const input = headers.editTypes().primitive(kindUInt32);
     if (!checkOperands(syntax, headers, builder, call, input, literals, reports)) return null;
-    let args = new IdList<TypeDomain>();
+    let args = new IdList<TypeRow>();
     args.append(extent);
-    let cases = new IdList<TypeDomain>();
+    let cases = new IdList<TypeRow>();
     cases.append(headers.editTypes().library(kindFin, args));
     cases.append(headers.editTypes().primitive(kindAbsence));
     const result = headers.editTypes().union(cases, reports, syntax.span(call));
