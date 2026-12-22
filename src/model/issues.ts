@@ -4,14 +4,14 @@ import { unreachable } from "./core.js";
 import { typeName, type TypeKind } from "./type-names.js";
 import { Error, invalidRange, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { Charge, Counter, type EvaluationSite, EvaluationTrail, type LexicalCode, LimitIssue, type LinkCode,
+import { Charge, Counter, type EvaluationSite, EvaluationTrail, type TrailMark, type LexicalCode, LimitIssue, type LinkCode,
     type SemanticCharge, type SourceCode, type SyntaxCharge, type SimpleCode, type OperatorCode, type CapabilityCode,
     type AccessCode, type LocalCode, type MemberCode, type BoundCode, type MismatchCode, type ReleaseCode,
     type SuspensionCode, type ResourceCode, type ExternalCode, type ConstantCode } from "./limits.js";
 import { OrderedPositions } from "./order.js";
 import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { LineLookup } from "./source.js";
-import type { Span } from "./span.js";
+import { readSpan, type Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 
 type EvaluationFault = "Overflow" | "ZeroDivisor" | "ShiftRange" | "ConversionRange" | "Bounds" | "Throw";
@@ -233,7 +233,7 @@ export class Location {
 
     key(): ModuleKey { return this.#span.key(); }
     diagnosticPath(): string { return this.#path; }
-    span(): Span { return this.#span; }
+    span(): Span { return readSpan(this.#span); }
     line(): uint32 { return this.#line; }
     column(): uint32 { return this.#column; }
 }
@@ -597,18 +597,16 @@ export class Reports {
         return !this.stopped() && this.allocated.admitEvaluation(bytes, site, this.trail);
     }
 
-    suspendEvaluation(this: mut<Reports>, active: uint32): EvaluationTrail {
+    suspendEvaluation(this: mut<Reports>, active: uint32): TrailMark {
         if (active > this.frames - this.suspended) throw new Error("Unadmitted evaluator stack");
         this.suspended += active;
-        const trail = this.trail;
-        this.trail = new EvaluationTrail();
-        return trail;
+        return this.trail.suspend();
     }
 
-    resumeEvaluation(this: mut<Reports>, active: uint32, trail: owned<EvaluationTrail>): void {
+    resumeEvaluation(this: mut<Reports>, active: uint32, trail: TrailMark): void {
         if (active > this.suspended) throw new Error("Missing evaluator stack");
+        this.trail.resume(trail);
         this.suspended -= active;
-        this.trail = trail;
     }
 
     admitEvaluation(this: mut<Reports>, site: EvaluationSite, active: uint32, enabled: boolean, bytes: uint32): boolean {

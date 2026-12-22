@@ -21,7 +21,7 @@ import { type SyntaxForm, formAdd, formAmpAssign, formArrow, formArrowParameter,
 import { issueCredential } from "../platform/identity.js";
 import { NodeId } from "../model/ids.js";
 import type { ModuleKey } from "../model/project.js";
-import type { Span } from "../model/span.js";
+import { readSpan, type Span } from "../model/span.js";
 import { Error, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { SyntaxFile } from "../syntax/tree.js";
 import type { ProgramData } from "./data.js";
@@ -212,7 +212,7 @@ export class CheckedNode {
     span(): Span { return this.#data.bindings.syntax().span(this.#node); }
     functionModifier(): Span | null {
         const modifier = this.#data.bindings.syntax().functionModifier(this.#node);
-        return modifier === null ? null : modifier.span;
+        return modifier === null ? null : readSpan(modifier.span);
     }
     children(): ChildRange { return new ChildRange(this.#data, this.#node); }
     exported(): boolean { return this.#data.bindings.syntax().isExported(this.#node); }

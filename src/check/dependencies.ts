@@ -74,7 +74,7 @@ class Pending {
         this.entered = false;
         this.node = node;
         this.site = site;
-        this.reads = reads;
+        this.reads = move(reads);
     }
 }
 
@@ -122,7 +122,7 @@ export class Dependencies {
 
     defer(this: mut<Dependencies>, node: NodeId, site: Span, reads: owned<List<View>>): InputId {
         const ordinal = rowCount(this.waiting);
-        appendRow(this.waiting, new Pending(node, site, reads));
+        appendRow(this.waiting, new Pending(node, site, move(reads)));
         return this.append(new Inputs(ordinal, null, null));
     }
 

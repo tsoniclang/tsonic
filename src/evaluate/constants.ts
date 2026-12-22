@@ -9,7 +9,7 @@ import { Application } from "../check/preparation.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { selectedSignature, selectedTypeArguments, sourceDeclaration } from "../check/operations.js";
 import { instanceKey, type InstanceId, type NodeId } from "../model/ids.js";
-import { EvaluationSite, type EvaluationTrail } from "../model/limits.js";
+import { EvaluationSite, type TrailMark } from "../model/limits.js";
 import type { Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { faultBounds, faultShiftRange } from "../model/operators.js";
@@ -91,7 +91,7 @@ function operandOf(fact: Fact): Operand {
 
 class Evaluation {
     stack: Steps;
-    trail: EvaluationTrail | null;
+    trail: TrailMark | null;
     calls: Calls;
     temporaries: List<Temporary> | null;
     result: Fact | null;

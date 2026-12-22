@@ -22,20 +22,22 @@ export class Literal {
     }
 }
 
-function readDigit(source: SourceText, position: uint32): uint32 {
-    const value = digit(source.scalarAt(position));
+function readDigit(scalar: uint32): uint32 {
+    const value = digit(scalar);
     if (value === null) throw new Error("Invalid digit in accepted numeric token");
     return value;
 }
 
 function integer(value: mut<Literal>, source: SourceText, span: Span): boolean {
     let start = span.start();
-    const radix: uint32 = source.scalarAt(start) === 0x30 && start + 1 < span.end() ? base(source.scalarAt(start + 1)) : 10;
+    const radix: uint32 = source.hasScalar(start, 0x30) && start + 1 < span.end() ? base(source.scalarAt(start + 1)) : 10;
     if (radix !== 10) start += 2;
     const maximum = shiftLeftWide(wideWord(1), 1024);
     for (let offset = start; offset < span.end(); offset += 1) {
-        if (source.scalarAt(offset) === 0x5f) continue;
-        appendDigit(value.numerator, radix, readDigit(source, offset));
+        const scalar = source.scalarAt(offset);
+        if (scalar === null) throw new Error("Missing integer digit");
+        if (scalar === 0x5f) continue;
+        appendDigit(value.numerator, radix, readDigit(scalar));
         if (compareWide(value.numerator, maximum) >= 0) return false;
     }
     return true;
@@ -63,6 +65,7 @@ export function readLiteral(value: mut<Literal>, source: SourceText, span: Span)
     let position = span.start();
     while (position < span.end()) {
         const scalar = source.scalarAt(position);
+        if (scalar === null) throw new Error("Missing decimal digit");
         position += 1;
         if (scalar === 0x65 || scalar === 0x45) break;
         if (scalar === 0x5f) continue;
@@ -71,7 +74,7 @@ export function readLiteral(value: mut<Literal>, source: SourceText, span: Span)
             continue;
         }
         if (point) fraction += 1;
-        const part = readDigit(source, position - 1);
+        const part = readDigit(scalar);
         if (precision === 0 && part === 0) continue;
         if (precision < decimalPrecision) {
             appendDigit(value.numerator, 10, part);
@@ -86,11 +89,14 @@ export function readLiteral(value: mut<Literal>, source: SourceText, span: Span)
     let down = wideWord(fraction);
     if (position < span.end()) {
         const sign = source.scalarAt(position);
+        if (sign === null) throw new Error("Missing exponent");
         if (sign === 0x2b || sign === 0x2d) position += 1;
         let exponent = wideWord(0);
         const saturation = shiftLeftWide(wideWord(1), 33);
         while (position < span.end() && compareWide(exponent, saturation) < 0) {
-            if (source.scalarAt(position) !== 0x5f) appendDigit(exponent, 10, readDigit(source, position));
+            const scalar = source.scalarAt(position);
+            if (scalar === null) throw new Error("Missing exponent digit");
+            if (scalar !== 0x5f) appendDigit(exponent, 10, readDigit(scalar));
             position += 1;
         }
         if (sign === 0x2d) down = addWide(down, exponent);

@@ -606,7 +606,7 @@ export class Initialization {
 
     deferChoice(this: mut<Initialization>, node: NodeId, site: Span, inputs: owned<List<View>>): InputId {
         if (this.dependencies === null) throw new Error("Missing loop dependencies");
-        return this.dependencies.defer(node, site, inputs);
+        return this.dependencies.defer(node, site, move(inputs));
     }
 
     diagnoseChoices(this: mut<Initialization>, reports: mut<Reports>): boolean {

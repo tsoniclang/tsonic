@@ -248,7 +248,7 @@ export class Instances {
         if (caller !== null && caller.index() >= position) throw new Error("Invalid instance requester");
         const row = new Instance(id, declaration, receiver, signature, bodyResult, enclosing, environment, site, caller);
         this.argumentsCount += row.argumentCount();
-        appendRow(this.requests, row);
+        appendRow(this.requests, move(row));
         return id;
     }
 

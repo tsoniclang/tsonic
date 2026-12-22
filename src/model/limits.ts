@@ -1,9 +1,9 @@
-import { Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type ByteWidth, requestWidth } from "../platform/input.js";
-import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { ModuleKey } from "./project.js";
 import { fits } from "./range.js";
-import type { Span } from "./span.js";
+import { readSpan, type Span } from "./span.js";
 
 export type Dimension = "modules" | "bytes" | "nodes" | "diagnostics" | "depth" | "work" | "instances"
     | "evaluationSteps" | "evaluationFrames" | "evaluationBytes";
@@ -55,23 +55,47 @@ export class EvaluationSite implements ImplicitlyCopyable {
     }
 }
 
+export class TrailMark implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
+
 export class EvaluationTrail {
-    private rows: List<Span> | null;
+    private frames: List<List<Span> | null>;
 
-    constructor() { this.rows = null; }
+    constructor() {
+        this.frames = createList<List<Span> | null>();
+        appendRow<List<Span> | null>(this.frames, null);
+    }
 
-    // The parent keeps its prefix. Only the active child owns the next position.
+    suspend(this: mut<EvaluationTrail>): TrailMark {
+        const mark = new TrailMark(rowCount(this.frames));
+        appendRow<List<Span> | null>(this.frames, null);
+        return mark;
+    }
+
+    resume(this: mut<EvaluationTrail>, mark: TrailMark): void {
+        if (mark.position === 0 || mark.position !== rowCount(this.frames) - 1) throw new Error("Crossed request trail");
+        popRow(this.frames);
+    }
+
+    // A child may overwrite only the suffix of its active request.
     induced(this: mut<EvaluationTrail>, span: Span, parent: EvaluationSite): EvaluationSite {
-        if (this.rows === null) this.rows = createList<Span>();
-        if (parent.depth === rowCount(this.rows)) appendRow(this.rows, parent.span);
-        else replaceRow(this.rows, parent.depth, parent.span);
+        const active = rowCount(this.frames) - 1;
+        if (rowAt(this.frames, active) === null) replaceRow<List<Span> | null>(this.frames, active, createList<Span>());
+        let rows: mut<List<Span> | null> = editRow(this.frames, active);
+        if (rows === null) throw new Error("Missing active trail");
+        if (parent.depth === rowCount(rows)) appendRow(rows, parent.span);
+        else replaceRow(rows, parent.depth, parent.span);
         return new EvaluationSite(span, parent.depth + 1);
     }
 
     refuse(this: mut<EvaluationTrail>, site: EvaluationSite): Charge {
-        const rows = this.rows;
-        this.rows = null;
-        return new Charge(site.span.key(), site.span, "constant", site.depth === 0 ? null : rows, site.depth);
+        if (site.depth === 0) return new Charge(site.span.key(), site.span, "constant", null, 0);
+        const active = rowCount(this.frames) - 1;
+        const rows = exchangeRow<List<Span> | null>(this.frames, active, null);
+        return new Charge(site.span.key(), site.span, "constant", move(rows), site.depth);
     }
 }
 
@@ -97,7 +121,7 @@ export class Charge {
         this.key = key;
         this.span = span;
         this.operation = operation;
-        this.requests = requests;
+        this.requests = move(requests);
         this.depth = depth;
     }
 }
@@ -119,10 +143,13 @@ export class ChargeSite {
     }
 
     span(): Span | null {
-        if (this.#position === this.#charge.depth) return this.#charge.span;
+        if (this.#position === this.#charge.depth) {
+            const span = this.#charge.span;
+            return span === null ? null : readSpan(span);
+        }
         const rows: borrow<List<Span> | null> = this.#charge.requests;
         if (rows === null) invalidRange("Missing evaluation request");
-        return rowAt(rows, this.#position);
+        return readSpan(rowAt(rows, this.#position));
     }
 
     request(): ChargeSite | null {
