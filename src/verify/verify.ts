@@ -32,7 +32,6 @@ function analyse(body: Body, effects: Effects, evidence: Evidence, reports: mut<
     rule.begin(walk.facts);
     if (!walk.run(new Course(body, effects, evidence), rule, reports)) return null;
     if (!report(body, rule, evidence, reports)) return null;
-    if (body.result !== null && walk.ends()) throw new Error("Body ends without its result");
     let facts = new Facts();
     for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) {
         const outcome = walk.outcome(new Id<OperationRow>(row));

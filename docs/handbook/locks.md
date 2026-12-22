@@ -4,7 +4,7 @@ Both let several owners change something. They are used inside a [`Shared`](shar
 
 ## Atomic
 
-`Atomic<T>` holds one number or boolean.
+`Atomic<T>` holds one integer or boolean.
 
 ```ts run example() = 2
 import { Atomic, Shared } from "tsonic/resources";
@@ -89,6 +89,6 @@ return guard.value;
 
 ## Restrictions
 
-- `Atomic<T>` works for integers, floats and booleans.
+- `Atomic<T>` works for integers and booleans. Floats are refused.
 - A `Mutex` cannot be moved while it is locked.
 - With the JavaScript target, a `Mutex` works in worker threads, in output made with `--worker`. Its value must have a fixed size: numbers, booleans, `null`, and classes, unions and fixed arrays made of these.

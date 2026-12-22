@@ -1,6 +1,9 @@
 // Bodies as plain objects. A slot is { kind, scope }, a block is a list of operations.
+// A body without a result gets the return at its end, as lowering writes it, except if it is `open`.
 export function build(client, body) {
     const draft = client.createDraft();
+    const returns = body.operations.at(-1)?.kind === "return", results = body.slots.some(({ kind }) => kind === "result");
+    if (!body.open && !returns && !results) body.operations = [...body.operations, { kind: "return" }];
     for (let i = 1; i < (body.scopes ?? 1); i += 1) client.scope(draft);
     for (let i = 0; i < (body.loops ?? 0); i += 1) client.loop(draft);
     for (const { kind, scope = 0 } of body.slots) {
@@ -119,8 +122,7 @@ export function expected(body, instances = []) {
         return settle(call.fails, state);
     }
     const start = new Set(body.slots.flatMap((slot, i) => slot.kind === "input" ? [i] : []));
-    const end = run(body.operations, start, [{ scope: 0 }]);
-    if (end !== null && body.operations.length !== 0) leave(0, body.operations.at(-1), "completed");
+    run(body.operations, start, [{ scope: 0 }]);
     each(body.operations, row => { if (!outcomes.has(row.id)) outcomes.set(row.id, [false, false]); });
     return { finds: [...finds].sort(), exits: [...exits].sort(), outcomes };
 }

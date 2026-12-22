@@ -116,15 +116,17 @@ test("each edge out of a scope has one exit, from inside out", () => {
             { kind: "sum", to: 1, left: 0, right: 0, checked: true }, { kind: "break", mark: 0 },
         ] }] }] }],
     };
-    assert.deepEqual(check(body).exits, ["0 0 failed", "0 4 completed", "1 0 failed", "1 1 left", "2 0 failed", "2 1 left"]);
+    assert.deepEqual(check(body).exits, ["0 0 failed", "0 5 left", "1 0 failed", "1 1 left", "2 0 failed", "2 1 left"]);
 });
 
-test("a body with a result must not reach its end", () => {
+test("control leaves the root block only through a leave", () => {
     const slots = [{ kind: "result" }];
     const end = { slots, operations: [{ kind: "set", to: 0 }] };
-    assert.throws(() => check(end), /without its result/);
+    assert.throws(() => check(end), /passes the end of the root block/);
     const good = { slots, operations: [{ kind: "set", to: 0 }, { kind: "return" }] };
     assert.deepEqual(check(good).exits, ["0 1 left"]);
+    assert.throws(() => check({ slots: [], operations: [], open: true }), /passes the end of the root block/);
+    assert.deepEqual(check({ slots: [input], operations: [] }).exits, ["0 0 left"]);
 });
 
 test("failure goes from callee to caller through recursion, and not from calls that are not reached", () => {
