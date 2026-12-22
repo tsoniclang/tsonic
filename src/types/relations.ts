@@ -13,7 +13,7 @@ export function accepts(types: Types, expected: TypeId, actual: TypeId, reports:
     if (!types.kind(expected).same(kindUnion)) return false;
     const total = types.alternativeCount(expected);
     const union = types.kind(actual).same(kindUnion);
-    const count = union ? types.alternativeCount(actual) : 1;
+    const count: uint32 = union ? types.alternativeCount(actual) : 1;
     if (count >= total) return false;
     if (!reports.admitWork(chargeRelation, total, site) || !reports.admitWork(chargeRelation, count, site)) return false;
     let next: uint32 = 0;

@@ -95,7 +95,7 @@ export class Contracts {
         const declared = syntax.span(bindings.nameNode(role.owner));
         const site = syntax.span(claim);
         const arity = syntax.typeParameterCount(role.site);
-        const count = syntax.kind(claim).same(formTypeApplication) ? syntax.childCount(claim) - 1 : 0;
+        const count: uint32 = syntax.kind(claim).same(formTypeApplication) ? syntax.childCount(claim) - 1 : 0;
         if (count !== 0 && arity === 0) return reports.report(Finding.notConstructor(syntax.span(head), declared));
         if (count !== arity) return reports.report(Finding.arity(site, declared, arity, count));
         const variable = types.kind(receiver).same(kindVariable) ? types.variable(receiver) : null;

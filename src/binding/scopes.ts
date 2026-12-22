@@ -746,7 +746,7 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
         } else rows.fieldSlots.append(0);
         if (parent !== null) {
             if (syntax.operatorKey(definition) !== null) continue;
-            const slot = kind.same(formConstructor) ? 0 : syntax.nameId(name).index() + 1;
+            const slot: uint32 = kind.same(formConstructor) ? 0 : syntax.nameId(name).index() + 1;
             const previous = kind.same(formStaticMethod) ? rows.staticMembers.insert(parent, slot, position)
                 : rows.members.insert(parent, slot, position);
             if (previous !== null) {

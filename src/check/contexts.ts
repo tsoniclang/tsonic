@@ -933,7 +933,7 @@ export class BodyBuilder {
         const owner = kind.same(kindNominal) ? headers.types().nominalOwner(source) : null;
         if (owner !== null && !this.preparation.requireHeader(syntax, headers.inputs, owner, node, reports)) return false;
         const receiver = owner === null ? source : headers.declaredType(syntax, owner);
-        const count = union ? headers.types().alternativeCount(destination) : 1;
+        const count: uint32 = union ? headers.types().alternativeCount(destination) : 1;
         if (!reports.admitWork(chargeConformance, count, site)) return false;
         let head: NodeId | null = null;
         let selected: TypeId | null = null;

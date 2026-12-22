@@ -70,7 +70,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
         return null;
     }
     const count = syntax.childCount(node) - 1;
-    const arity = initializer === null ? 0 : syntax.parameterCount(bindings.definition(initializer));
+    const arity: uint32 = initializer === null ? 0 : syntax.parameterCount(bindings.definition(initializer));
     if (count !== arity) {
         const declared = initializer === null ? origin : syntax.span(bindings.nameNode(initializer));
         reports.report(Finding.callArity(syntax.span(node), declared, arity, count));

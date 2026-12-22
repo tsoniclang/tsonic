@@ -151,7 +151,7 @@ export class Storage {
             if (seen.insert(type.index(), 0, 0) !== null) continue;
             const kind = types.kind(type);
             if (kind.same(kindFixedArray)) {
-                if (types.size(types.extent(type)) !== 0) pending.append(types.argument(type, 0));
+                if (!types.emptyExtent(types.extent(type))) pending.append(types.argument(type, 0));
             } else if (kind.same(kindUnion)) {
                 const width = types.alternativeCount(type);
                 if (!reports.admitWork(chargePublication.work, width, origin)) return false;
@@ -247,7 +247,7 @@ export class Storage {
                     appendRow(frame.pending, new Projection(item.field, types.argument(type, target.stored.at(end - 1)), false));
                 }
             } else if (kind.same(kindFixedArray)) {
-                if (types.size(types.extent(type)) === 0 || this.visited.insert(current.index(), type.index(), 0) !== null) continue;
+                if (types.emptyExtent(types.extent(type)) || this.visited.insert(current.index(), type.index(), 0) !== null) continue;
                 appendRow(frame.pending, new Projection(item.field, types.argument(type, 0), false));
             } else if (kind.same(kindUnion)) {
                 if (this.visited.insert(current.index(), type.index(), 0) !== null) continue;

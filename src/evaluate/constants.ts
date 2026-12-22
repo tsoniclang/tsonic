@@ -408,7 +408,8 @@ export class ScalarFacts {
                             : action.kind.same(actConstruct) ? null : selectedTypeArguments(builder.ops, action);
                         const receiver = action.kind.same(actConstruct) ? action.type
                             : action.kind.same(actMethodCall) && builder.ops.methodCall.get(action).target.access !== null ? builder.decision(builder.ops.methodCall.get(action).target.base).type : null;
-                        if (!reports.admitWork(chargeSpecialization, (actuals === null ? 0 : actuals.count) + 1, syntax.span(frame.node))) return null;
+                        const argumentCount: uint32 = actuals === null ? 0 : actuals.count;
+                        if (!reports.admitWork(chargeSpecialization, argumentCount + 1, syntax.span(frame.node))) return null;
                         let instance: InstanceId | null;
                         if (linked !== null) instance = linked.specialization;
                         else {

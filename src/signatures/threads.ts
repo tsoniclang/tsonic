@@ -168,7 +168,7 @@ class Derivation {
                     this.demand(receiver, types.alternative(type, index), capability);
                 }
             } else if (kind.same(kindFixedArray)) {
-                if (types.size(types.extent(type)) !== 0) this.demand(receiver, types.argument(type, 0), capability);
+                if (!types.emptyExtent(types.extent(type))) this.demand(receiver, types.argument(type, 0), capability);
             } else if (kind.same(kindShared) || kind.same(kindWeak)) {
                 this.demand(receiver, types.argument(type, 0), sendable);
                 this.demand(receiver, types.argument(type, 0), shareable);

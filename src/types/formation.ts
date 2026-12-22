@@ -664,6 +664,11 @@ export class Types {
         return this.argument(type, kind.same(kindFixedArray) ? 1 : 0);
     }
 
+    emptyExtent(term: TypeId): boolean {
+        const size = this.size(term);
+        return size !== null && size === 0;
+    }
+
     size(term: TypeId): uint32 | null {
         if (!this.kind(term).same(kindStaticValue)) return null;
         const value = this.staticValue(term);

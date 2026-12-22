@@ -160,7 +160,7 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
             const kind = syntax.kind(leaf);
             if (kind.same(formGroupedType) || kind.same(formUnionType)) continue;
             const parameter = kind.same(formTypeName) ? bindings.originParameter(signature, leaf) : null;
-            const slot = parameter === null ? 0 : parameter + 1;
+            const slot: uint32 = parameter === null ? 0 : parameter + 1;
             if ((!kind.same(formSelfType) && parameter === null) || !eligible(receiver, parameters, slot, path.access, transferable)
                 || chosen.insert(slot, 0, position) !== null) {
                 invalid(syntax, leaf, reports);
@@ -233,7 +233,7 @@ export function resultBinding(syntax: Syntax, bindings: Bindings, types: mut<Typ
         const path = rowAt(paths, index);
         const source = constructing ? syntax.fieldType(bindings.definition(path.fields.at(0))) : annotation;
         let selected = constructing ? written(syntax, positions, source) : term;
-        const start = constructing ? 1 : 0;
+        const start: uint32 = constructing ? 1 : 0;
         for (let step: uint32 = start; step < path.fields.count() && selected !== null; step += 1) {
             if (!syntax.kind(selected).same(formOriginMap)) break;
             selected = maps.select(syntax, bindings, selected, path.fields.at(step), reports);

@@ -128,7 +128,8 @@ class Loan {
             const source = rowAt(this.sources, index);
             if (part === null || part.depth === 0) appendRow(active, source);
             else {
-                if (!reports.admitWork(chargeAccess, part.depth + (source.path === null ? 0 : source.path.fieldCount()), site)) return null;
+                const fields: uint32 = source.path === null ? 0 : source.path.fieldCount();
+                if (!reports.admitWork(chargeAccess, part.depth + fields, site)) return null;
                 if (projects(writes.placeTable(), source.path, part)) {
                     const path = source.path;
                     appendRow(active, path === null ? source : projected(source, path.suffix(part.depth)));
@@ -300,7 +301,7 @@ export class Loans {
         if (!reports.admitWork(chargeAccess, count + rowCount(sources), site)) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
             const prior: Support = rowAt(writes.loanTable().binding(position).sources, index);
-            const length = prior.path === null ? 0 : prior.path.fieldCount();
+            const length: uint32 = prior.path === null ? 0 : prior.path.fieldCount();
             if (!reports.admitWork(chargeAccess, target.depth + length, site)) return false;
             if (first) {
                 const key = writes.places().supportKey(prior.path, prior.cleanup, prior.carried, prior.exclusive);
@@ -312,7 +313,8 @@ export class Loans {
         }
         for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
             const source = rowAt(sources, index);
-            if (!reports.admitWork(chargeAccess, target.depth + (source.path === null ? 0 : source.path.fieldCount()), site)) return false;
+            const fields: uint32 = source.path === null ? 0 : source.path.fieldCount();
+            if (!reports.admitWork(chargeAccess, target.depth + fields, site)) return false;
             const stored = installed(writes.places(), source, target);
             const key = writes.places().supportKey(stored.path, stored.cleanup, stored.carried, stored.exclusive);
             const slot = writes.ensureLoans().remember(position, stored, key);
@@ -429,7 +431,9 @@ export class Loans {
             const source = rowAt(sources, index);
             if (writer(syntax, source)) continue;
             let seen = new PairIndex();
-            if (!reports.admitWork(chargeAccess, (target === null ? 0 : target.depth) + (source.path === null ? 0 : source.path.fieldCount()), site)) return false;
+            const depth: uint32 = target === null ? 0 : target.depth;
+            const fields: uint32 = source.path === null ? 0 : source.path.fieldCount();
+            if (!reports.admitWork(chargeAccess, depth + fields, site)) return false;
             const resultPath = target === null ? source.path : installed(writes.places(), source, target).path;
             appendRow(pending, source);
             while (rowCount(pending) !== 0) {
@@ -641,7 +645,7 @@ export class Requirements {
         while (cursor !== null) {
             const step = this.at(cursor);
             cursor = step.outer;
-            const length = path === null ? 0 : path.fieldCount();
+            const length: uint32 = path === null ? 0 : path.fieldCount();
             if (step.grouped()) {
                 if (!reports.admitWork(chargeAccess, 1 + length, site)) return false;
                 path = null;

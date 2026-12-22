@@ -414,7 +414,7 @@ export class SignatureFormation {
             return null;
         }
         if (target.isCollection() || target.isResource()) {
-            const count = application ? syntax.childCount(node) - 1 : 0;
+            const count: uint32 = application ? syntax.childCount(node) - 1 : 0;
             if (count !== target.arity()) {
                 reports.report(Finding.arity(syntax.span(node), null, target.arity(), count));
                 return null;
@@ -464,7 +464,7 @@ export class SignatureFormation {
             reports.report(Finding.staticArgument(syntax.span(node), declared));
             return null;
         }
-        const supplied = application ? syntax.childCount(node) - 1 : 0;
+        const supplied: uint32 = application ? syntax.childCount(node) - 1 : 0;
         const required = target.position === null
             ? syntax.typeParameterCount(target.site) : types.binderArity(target.owner, target.position);
         if (required === 0 && application) {
@@ -654,7 +654,7 @@ export class SignatureFormation {
                 const declared = value === null ? null : value.classOwner();
                 if (declared !== null && !this.pending.kinds.expect(syntax, types, target, declared, reports)) return false;
             }
-            const first = form.same(formTypeArguments) ? 0 : 1;
+            const first: uint32 = form.same(formTypeArguments) ? 0 : 1;
             for (let slot: uint32 = first; slot < syntax.childCount(target); slot += 1) {
                 const argument = syntax.child(target, slot);
                 let direct = argument;

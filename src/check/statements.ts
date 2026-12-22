@@ -243,8 +243,11 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 }
             }
         }
-        const end = kind.same(formFor) ? (syntax.loopInitializer(node) === null ? 0 : 1) + (syntax.loopTest(node) === null ? 0 : 1)
-            : kind.same(formMember) || kind.same(formIf) || kind.same(formWhile) ? 1 : syntax.childCount(node);
+        let end: uint32;
+        if (kind.same(formFor)) {
+            const first: uint32 = syntax.loopInitializer(node) === null ? 0 : 1;
+            end = syntax.loopTest(node) === null ? first : first + 1;
+        } else end = kind.same(formMember) || kind.same(formIf) || kind.same(formWhile) ? 1 : syntax.childCount(node);
         if (current.next < end) {
             if (current.next === 1 || current.next === 2) {
                 current.beforeArm(syntax, builder, definition, headers, locals, move(composed), reports);

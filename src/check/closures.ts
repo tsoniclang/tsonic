@@ -17,7 +17,7 @@ import { type Action, MoveTarget } from "./operations.js";
 export function formClosure(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     site: NodeId, expected: TypeId | null, moving: boolean, reports: mut<Reports>): Action | null {
     const union = expected !== null && headers.types().kind(expected).same(kindUnion) && needsContext(syntax, site);
-    const signature = union ? selectContext(syntax, bindings, headers, site, expected, reports)
+    const signature = expected !== null && union ? selectContext(syntax, bindings, headers, site, expected, reports)
         : arrowSignature(syntax, bindings, headers, site, expected, reports);
     if (union && signature === null && !reports.stopped()) reports.report(Finding.simple(issueARROW01, syntax.span(site)));
     return signature === null ? null : closureAction(syntax, builder, headers.types(), site, signature, moving);
@@ -44,7 +44,7 @@ function selectContext(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     reports: mut<Reports>): TypeId | null {
     const types = headers.types();
     const union = types.kind(expected).same(kindUnion);
-    const count = union ? types.alternativeCount(expected) : 1;
+    const count: uint32 = union ? types.alternativeCount(expected) : 1;
     const parameters = syntax.parameterCount(site);
     const span = syntax.span(site);
     if (union && !reports.admitWork(chargeCandidate, count, span)) return null;

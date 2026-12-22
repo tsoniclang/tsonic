@@ -43,7 +43,7 @@ export function arrayTarget(syntax: Syntax, headers: mut<Headers>, builder: mut<
     const count = syntax.argumentCount(node);
     const kind = headers.types().kind(element);
     let implicit = false;
-    if (count === 0 && headers.types().size(extent) !== 0) {
+    if (count === 0 && !headers.types().emptyExtent(extent)) {
         if (kind.numeric() || kind.same(kindBoolean)) implicit = true;
         else {
             const absence = headers.editTypes().primitive(kindAbsence);

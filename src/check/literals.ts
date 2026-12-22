@@ -89,8 +89,8 @@ export class PendingLiteral {
     rank(types: Types, destination: TypeId, reports: mut<Reports>, site: Span): uint32 | null {
         const selected = this.choose(types, destination, reports, site, false);
         if (selected === null) return null;
-        const inclusion = types.kind(destination).same(kindUnion) ? 1 : 0;
-        return selected.domain.same(this.defaultDomain()) ? inclusion : 2 + inclusion;
+        const inclusion: uint32 = types.kind(destination).same(kindUnion) ? 1 : 0;
+        return selected.domain.same(this.defaultDomain()) ? inclusion : inclusion + 2;
     }
 
     conversionInput(domain: NumericDomain): NumericDomain {

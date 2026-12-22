@@ -326,7 +326,7 @@ export class Activation {
                     return syntax.child(site, 0);
                 }
                 popRow(this.control);
-                const branch = this.taken ? 1 : 2;
+                const branch: uint32 = this.taken ? 1 : 2;
                 if (syntax.childCount(site) > branch && !this.enter(syntax, syntax.child(site, branch), origin, depth, reports)) return null;
                 continue;
             }

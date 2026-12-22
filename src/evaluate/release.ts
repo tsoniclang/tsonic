@@ -268,18 +268,20 @@ export function release(syntax: Syntax, calls: Calls, input: RuntimeValue, node:
     const site = reports.induced(syntax.span(node), origin);
     if (!reports.admitOperation(site) || !reports.admitEvaluation(site, active, true, 48)) return null;
     let order: OrderedPositions | null = null;
-    const array = id !== null && id.array ? calls.products.at(id) : null;
-    if (array !== null && array.fill !== null && array.stored() > 1) {
-        const count = array.stored();
-        if (!reports.admitEvaluationBytes(site, 8 * count)) return null;
-        for (let width: uint32 = 1; width < count; width = nextMergeWidth(width, count)) {
-            if (!reports.admitWork(chargeConstant, count, syntax.span(node))) return null;
+    if (id !== null && id.array) {
+        const array = calls.products.at(id);
+        if (array.fill !== null && array.stored() > 1) {
+            const count = array.stored();
+            if (!reports.admitEvaluationBytes(site, 8 * count)) return null;
+            for (let width: uint32 = 1; width < count; width = nextMergeWidth(width, count)) {
+                if (!reports.admitWork(chargeConstant, count, syntax.span(node))) return null;
+            }
+            order = new OrderedPositions(count, (first, second) => {
+                const left = array.key(first);
+                const right = array.key(second);
+                return left < right ? -1 : left === right ? 0 : 1;
+            });
         }
-        order = new OrderedPositions(count, (first, second) => {
-            const left = array.key(first);
-            const right = array.key(second);
-            return left < right ? -1 : left === right ? 0 : 1;
-        });
     }
     return new Release(owner, node, site, active + 1, move(order), remaining, hook);
 }

@@ -136,25 +136,25 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
     for (let index: uint32 = 0; index < count; index += 1) {
         const input = inputAt(inputs, index);
         if (input === null || !SourceInput.present(input)) return problems.invalid(InputIssue.row("row"));
-        if (invalid === "key") continue;
+        if (invalid !== null && invalid === "key") continue;
         const key = input.key();
         if (!ModuleKey.valid(key)) {
             invalid = "key";
             continue;
         }
-        if (invalid === "logicalPath") continue;
+        if (invalid !== null && invalid === "logicalPath") continue;
         const path = input.logicalPath();
         if (!validLabel(path)) {
             invalid = "logicalPath";
             continue;
         }
-        if (invalid === "diagnosticPath") continue;
+        if (invalid !== null && invalid === "diagnosticPath") continue;
         const display = input.diagnosticPath();
         if (!validLabel(display)) {
             invalid = "diagnosticPath";
             continue;
         }
-        if (invalid === "utf8") continue;
+        if (invalid !== null && invalid === "utf8") continue;
         const descriptor = new SourceDescriptor(input, key, path, display);
         if (!validBytes(descriptor.bytes)) {
             invalid = "utf8";

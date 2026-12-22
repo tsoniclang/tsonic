@@ -278,13 +278,14 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         if (!point.same(nextSource)) throw new Error("Unexpected control point");
         const statement = scan.control.statement();
         const form = syntax.kind(statement);
-        const current = rowCount(scan.loops) === 0 ? null : rowAt(scan.loops, rowCount(scan.loops) - 1);
         const edge = jumpExit(form);
         if (edge !== null) {
-            if (current === null) {
+            const depth = rowCount(scan.loops);
+            if (depth === 0) {
                 if (!reports.report(Finding.simple(issueLOOP01, syntax.span(statement)))) return false;
                 scan.reject();
             } else {
+                const current = rowAt(scan.loops, depth - 1);
                 builder.decide(statement, builder.ops.addJump(edge, headers.editTypes().primitive(kindVoid), current.node));
                 if (scan.control.live()) {
                     const jump = new Completion(edge, statement, null);

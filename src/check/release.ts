@@ -221,7 +221,7 @@ export class Releases {
             const kind = headers.types().kind(type);
             if (kind.same(kindFixedArray)) {
                 const extent = headers.types().size(headers.types().extent(type));
-                if (extent === 0) continue;
+                if (extent !== null && extent === 0) continue;
                 const element = headers.types().argument(type, 0);
                 // The element may owe cleanup but a symbolic array can still
                 // close to empty. Hook discovery visits every potential owner.
@@ -460,11 +460,15 @@ export class Resources {
     private owes(types: Types, storage: TypeId, actual: TypeId, site: Span, reports: mut<Reports>): boolean {
         if (storage.index() === actual.index() || this.cases === null) return true;
         if (types.kind(actual).same(kindNever)) return false;
-        if (!types.kind(actual).same(kindUnion)) return this.cases.lookup(actual.index(), 1) !== 0;
+        if (!types.kind(actual).same(kindUnion)) {
+            const obligation = this.cases.lookup(actual.index(), 1);
+            return obligation === null || obligation !== 0;
+        }
         const count = types.alternativeCount(actual);
         if (!reports.admitWork(chargeFlow, count, site)) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
-            if (this.cases.lookup(types.alternative(actual, index).index(), 1) !== 0) return true;
+            const obligation = this.cases.lookup(types.alternative(actual, index).index(), 1);
+            if (obligation === null || obligation !== 0) return true;
         }
         return false;
     }

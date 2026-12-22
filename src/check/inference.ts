@@ -311,7 +311,7 @@ class CallableEquation {
     private fixedArmMatches(syntax: Syntax, builder: BodyBuilder, headers: mut<Headers>, fixed: TypeId,
         arity: uint32, reports: mut<Reports>): boolean {
         const union = headers.types().kind(fixed).same(kindUnion);
-        const count = union ? headers.types().alternativeCount(fixed) : 1;
+        const count: uint32 = union ? headers.types().alternativeCount(fixed) : 1;
         if (!reports.admitWork(chargeCandidate, count, this.site)) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
             const arm = union ? headers.types().alternative(fixed, index) : fixed;
@@ -403,8 +403,8 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
     const definition = syntax.definition(declaration.index());
     const list = syntax.typeParameters(definition);
     const supplied = syntax.typeArguments(call);
-    const explicit = supplied === null ? 0 : syntax.childCount(supplied);
-    const count = list === null ? 0 : syntax.childCount(list);
+    const explicit: uint32 = supplied === null ? 0 : syntax.childCount(supplied);
+    const count: uint32 = list === null ? 0 : syntax.childCount(list);
     const site = syntax.span(call);
     if (supplied !== null && explicit > count) {
         return chooseRight<Candidate, Finding>(Finding.arity(syntax.span(supplied), syntax.span(syntax.definitionName(definition)), count, explicit));

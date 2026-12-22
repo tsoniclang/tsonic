@@ -278,8 +278,8 @@ export class Instances {
             if (first.declaration.index() !== second.declaration.index()) {
                 return first.declaration.index() < second.declaration.index() ? -1 : 1;
             }
-            const firstOwner = first.receiver === null ? 0 : first.receiver.index();
-            const secondOwner = second.receiver === null ? 0 : second.receiver.index();
+            const firstOwner: uint32 = first.receiver === null ? 0 : first.receiver.index();
+            const secondOwner: uint32 = second.receiver === null ? 0 : second.receiver.index();
             if (firstOwner !== secondOwner) return firstOwner < secondOwner ? -1 : 1;
             const arity = first.argumentCount();
             if (arity !== second.argumentCount()) throw new Error("Crossed instance arity");

@@ -137,7 +137,7 @@ export class Dependencies {
             while (rowCount(stack) !== 0) {
                 if (!reports.admitWork(chargeFlow, 1, choice.site)) return false;
                 let inputs = editRow(this.inputs, popRow(stack).slot);
-                if (inputs.seen === index) continue;
+                if (inputs.seen !== null && inputs.seen === index) continue;
                 inputs.seen = index;
                 if (inputs.call !== null) {
                     choice.cause = inputs.call;

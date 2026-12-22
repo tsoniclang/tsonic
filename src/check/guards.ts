@@ -43,7 +43,7 @@ export class Guards {
             if (!reports.admitWork(chargeAccess, rowCount(this.active), site)) return false;
             for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
                 const held = rowAt(this.active, index);
-                if (held.definite === target) {
+                if (held.definite !== null && held.definite.id.index() === target.id.index()) {
                     reports.report(Finding.resource(issueLOCK02, site, syntax.span(held.binding)));
                     return false;
                 }

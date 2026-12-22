@@ -243,12 +243,13 @@ class Grants {
         const exclusive = operand.access.exclusive();
         if (writes.loans !== null && writes.live() && region === null && !operand.access.same(addressAccess)
             && !Loans.touch(syntax, writes, place, operand.access, site, reports, null)) return false;
-        const start = exclusive ? 0 : this.firstExclusive ?? rowCount(this.active);
+        const start: uint32 = exclusive ? 0 : this.firstExclusive ?? rowCount(this.active);
         for (let index = start; index < rowCount(this.active); index += 1) {
             if (!reports.admitWork(chargeAccess, 1, site)) return false;
             const prior = rowAt(this.active, index);
             if (prior.access.transferred() || (!exclusive && !prior.access.same(mutAccess))) continue;
-            if (prior.region !== region || prior.place.root.index() !== place.root.index()) continue;
+            if (prior.place.root.index() !== place.root.index()) continue;
+            if (prior.region === null ? region !== null : region === null || prior.region !== region) continue;
             const paths = writes.placeTable();
             const earlier = paths.prefix(prior.place).depth;
             const later = paths.prefix(place).depth;
@@ -686,10 +687,14 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             if (builder.ops.explicitMove.get(action).live) pending.operand(new Operand(syntax.argument(node, 0),
                 task.access.same(evaluateAccess) ? moveAccess : transferAccess, null, null, delivery, suffix, false));
         } else if (signature !== null || action.kind.same(actFixedArrayElements)) {
-            const binding = signature === null ? null : headers.types().resultBinding(signature);
-            const access = binding === null ? valueMode : binding.access;
+            let access = valueMode;
+            let carries = false;
+            if (signature !== null) {
+                const binding = headers.types().resultBinding(signature);
+                access = binding.access;
+                carries = !access.value() || binding.count() !== 0;
+            }
             const supplied = task.access.same(readAccess) || task.access.same(mutAccess) || task.access.same(ownedAccess);
-            let carries = !access.value() || (binding !== null && binding.count() !== 0);
             if (!carries && (action.kind.same(actExplicitCopy) || action.kind.same(actFixedArrayElements))) {
                 const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, action.type, node, reports);
                 if (profile === null) return false;
@@ -729,7 +734,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             pending.operand(Operand.direct(syntax.child(node, 1), evaluateAccess));
             pending.operand(Operand.direct(syntax.child(node, 0), action.kind.same(actCompound) || action.kind.same(actOperatorUpdate) ? mutAccess : addressAccess));
         } else if (!action.kind.same(actDeclareLocal) && !action.kind.same(actConstruct) && !action.kind.same(actComptime) && !action.kind.same(actFixedArrayZero)) {
-            const start = action.kind.same(actBindLocal) ? count - 1
+            const start: uint32 = action.kind.same(actBindLocal) ? count - 1
                 : action.kind.same(actConditionalLocalWrite) || action.kind.same(actReplaceLocal) || action.kind.same(actInitializeLocal)
                     || action.kind.same(actReplaceParameter) || action.kind.same(actInitializeParameter) || action.kind.same(actConditionalParameterWrite)
                     || action.kind.same(actCheckOverflow) ? 1 : 0;

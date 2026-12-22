@@ -31,7 +31,7 @@ function request(headers: mut<Headers>, builder: mut<BodyBuilder>, declaration: 
     if (actuals !== null && (actuals.owner.index() !== declaration.index() || actuals.self !== null)) {
         throw new Error("Crossed instance arguments");
     }
-    const domain = actuals === null ? 0 : actuals.domain;
+    const domain: uint32 = actuals === null ? 0 : actuals.domain;
     const key = receiver === null ? domain : headers.editTypes().extendSequence(domain, receiver);
     const known = builder.instances.find(declaration, key);
     if (known !== null) {
@@ -166,18 +166,23 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
     const existing = builder.instances.interfaces.witness(specialization, node);
     if (existing !== null && builder.instances.interfaces.table(existing).ready) return true;
     if (!reports.admitWork(chargeSpecialization, 1, site)) return false;
-    let caller = specialization === null ? null : builder.instances.edit(specialization);
-    if (caller !== null && (!caller.prepare(headers.editTypes(), builder.substitutions, supply.source, reports, site)
-        || !caller.prepare(headers.editTypes(), builder.substitutions, supply.destination, reports, site))) return false;
-    const source = caller === null ? supply.source : caller.type(headers.types(), supply.source);
-    const destination = caller === null ? supply.destination : caller.type(headers.types(), supply.destination);
+    let source = supply.source;
+    let destination = supply.destination;
+    if (specialization !== null) {
+        let caller = builder.instances.edit(specialization);
+        if (!caller.prepare(headers.editTypes(), builder.substitutions, source, reports, site)
+            || !caller.prepare(headers.editTypes(), builder.substitutions, destination, reports, site)) return false;
+        source = caller.type(headers.types(), source);
+        destination = caller.type(headers.types(), destination);
+    }
     if (source.index() === destination.index()) return true;
     if (!headers.types().kind(source).same(kindNominal) || headers.types().open(source) || headers.types().open(destination)) throw new Error("Invalid interface source");
     const owner = headers.types().nominalOwner(destination);
     const concrete = headers.types().nominalOwner(source);
     if (!builder.preparation.requireHeader(syntax, headers.inputs, concrete, node, reports)) return false;
     let head: NodeId | null = supply.head;
-    if (caller !== null && headers.types().kind(supply.source).same(kindVariable)) {
+    if (specialization !== null && headers.types().kind(supply.source).same(kindVariable)) {
+        const caller = builder.instances.request(specialization);
         const template = headers.declaredType(syntax, concrete);
         const required = headers.contracts.atHead(supply.head);
         head = headers.resolveClaim(builder.substitutions, template, source, required, caller.enclosing, caller.environment, reports, site);
@@ -244,10 +249,14 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: mut<Headers>,
         const slot = builder.scopes(inventory).releaseAt(index);
         const site = syntax.span(slot.source);
         if (!reports.admitWork(chargeSpecialization, 1, site)) return false;
-        let instance = specialization === null ? null : builder.instances.edit(specialization);
-        if (instance !== null && !instance.prepare(headers.editTypes(), builder.substitutions, slot.storage, reports, site)) return false;
-        const actual = instance === null ? slot.storage : instance.type(headers.types(), slot.storage);
-        if (instance !== null && headers.types().open(slot.storage)) {
+        let actual = slot.storage;
+        if (specialization !== null) {
+            let instance = builder.instances.edit(specialization);
+            if (!instance.prepare(headers.editTypes(), builder.substitutions, slot.storage, reports, site)) return false;
+            actual = instance.type(headers.types(), slot.storage);
+        }
+        if (specialization !== null && headers.types().open(slot.storage)) {
+            let instance = builder.instances.edit(specialization);
             if (slot.role.binding() && syntax.kind(slot.source).same(formParameter)
                 && syntax.isGenerator(slot.region)
                 && !builder.releases.initialClose(syntax, bindings, headers, builder.substitutions, actual, slot.source, instance.site, reports)) return false;
