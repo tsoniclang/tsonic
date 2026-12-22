@@ -15,6 +15,7 @@ import type { TypedRows } from "../typing/body.js";
 import type { ArrayValue, Element, ExpressionId, FinFrom, TypedExpression } from "../typing/expressions.js";
 import { argumentsOf } from "./calls.js";
 import type { Frame } from "./frame.js";
+import { unpin } from "./pins.js";
 import { widen } from "./unions.js";
 import { constant, install, operand } from "./values.js";
 
@@ -39,7 +40,10 @@ export class Snapshot implements ImplicitlyCopyable {
     readonly id: ExpressionId;
     readonly element: Element;
 
-    constructor(id: ExpressionId, element: Element) {
+    private readonly hold: SlotId | null;
+
+    constructor(id: ExpressionId, element: Element, hold: SlotId | null) {
+        this.hold = hold;
         this.id = id;
         this.element = element;
     }
@@ -47,6 +51,7 @@ export class Snapshot implements ImplicitlyCopyable {
     save(frame: mut<Frame>, rows: TypedRows, value: Taken): void {
         const part = this.element;
         const row = rows.expressions.at(this.id);
+        unpin(frame, row.node, this.hold);
         const index = part.known === null ? value : unsigned(frame, part.known);
         const bound = part.bound;
         if (bound !== null) {
