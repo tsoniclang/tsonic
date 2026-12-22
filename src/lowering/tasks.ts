@@ -148,7 +148,8 @@ export function scheduleIndices(rows: TypedRows, segments: mut<Arena<Segment>>, 
             else if (is<View>(op)) current = op.base;
             else if (is<Element>(op)) {
                 const prefix = arrayPath(rows, segments, leaves, op.base, op.index);
-                appendRow<Task>(tasks, new IndexInput(current, op, new ArrayPin(row.node, prefix)));
+                const site = leaves.count() === 0 ? row.node : rows.expressions.at(leaves.at(0)).node;
+                appendRow<Task>(tasks, new IndexInput(current, op, new ArrayPin(site, prefix)));
                 current = op.base;
             } else break;
         }

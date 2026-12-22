@@ -5,7 +5,6 @@ import type { Reports } from "../diagnostics/reports.js";
 import { ClassValue } from "../names/symbol.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
-import { ClassHeader } from "../signatures/publication.js";
 import { Binary, Call, Conditional, Construct, Index, Member, Unary } from "../syntax/expression.js";
 import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryLogicalNot } from "../syntax/operation-roles.js";
 import { Identifier } from "../syntax/production.js";
@@ -119,9 +118,7 @@ class Spine {
         if (is<Construct>(data)) {
             const selected = invocation.construct(context, data, reports);
             if (is<DefaultObject>(selected)) {
-                const header = context.headers.at(selected.owner);
-                if (!is<ClassHeader>(header)) throw new Error("Missing default constructor type");
-                this.results.append(rows.expression(request.node, header.type, selected));
+                this.results.append(rows.expression(request.node, selected.type, selected));
             } else this.arguments(context, rows, invocation, selected);
             return;
         }

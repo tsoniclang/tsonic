@@ -36,6 +36,7 @@ export class TypedRows {
     locals: Locals;
     known: Known;
     installations: PairIndex;
+    refused: PairIndex;
     // The roots of the expressions that are reached and can fail.
     private failing: PairIndex;
     expressions: Arena<TypedExpression>;
@@ -48,6 +49,7 @@ export class TypedRows {
         this.locals = new Locals();
         this.known = new Known();
         this.installations = new PairIndex();
+        this.refused = new PairIndex();
         this.failing = new PairIndex();
         this.expressions = new Arena<TypedExpression>();
         this.statements = new Arena<TypedStatement>();

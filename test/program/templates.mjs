@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+export function checkTemplates(client, check, accepted) {
+    test("an exported template has no runtime entry but its source is checked even when unused", () => {
+        const text = "export function marker<T>(): int32 { return 11; }";
+        const program = accepted(check({ "entry.ts": text }, { instances: 0 }));
+        assert.equal(client().instanceCount(program), 0);
+        assert.equal(client().constantCount(program), 0);
+        assert.deepEqual(client().programEntries(program), []);
+        const bad = check({ "entry.ts": text.replace("11", "false") });
+        assert.deepEqual(bad.diagnostics.map(d => d.code), ["BODY02"]);
+    });
+
+    test("two types and repeated nested calls reserve one instance per closed application", () => {
+        const files = { "entry.ts": `
+            function marker<T>(): int32 { return 10; }
+            function nested<T>(): int32 { return marker<T>() + 1; }
+            export function run(): int32 { return nested<int32>() + nested<boolean>() + nested<int32>(); }
+        ` };
+        const program = accepted(check(files, { instances: 5 }));
+        assert.equal(client().instanceCount(program), 5);
+        assert.equal(client().constantCount(program), 4);
+        assert.equal(check(files, { instances: 4 }).limit.dimension, "instances");
+    });
+
+    test("recursive templates use symbolic calls in the proof and bounded closed calls in the program", () => {
+        const main = "export function run(): void { again<int32>(); }";
+        const same = "function again<T>(): void { again<T>(); }";
+        const program = accepted(check({ "entry.ts": same + main }, { instances: 2 }));
+        assert.equal(client().instanceCount(program), 2);
+        const growing = "class Box<T> {} function again<T>(): void { again<Box<T>>(); }";
+        for (const root of [main, main.replace("export ", "")]) {
+            const result = check({ "entry.ts": growing + root }, { instances: 6 });
+            assert.equal(result.limit.dimension, "instances");
+            assert.equal(result.limit.used, 6);
+        }
+    });
+
+    test("two class applications have independent constructors, stored fields and methods", () => {
+        const files = { "entry.ts": `
+            class Box<T extends ImplicitlyCopyable> {
+                value: T;
+                constructor(value: T) { this.value = value; }
+                get(): T { return this.value; }
+            }
+            export function run(): int32 {
+                const a = new Box<boolean>(true);
+                const b = new Box<int32>(42);
+                return a.get() ? b.get() : 0;
+            }
+        ` };
+        const program = accepted(check(files));
+        assert.equal(client().instanceCount(program), 5);
+        assert.equal(client().classCount(program), 2);
+    });
+
+    test("a static call on another generic class supplies no enclosing type arguments", () => {
+        const files = { "entry.ts": `
+            class Q<T> { static show(): int32 { return 1; } }
+            class V<U> { read(): int32 { return (Q).show(); } }
+            export function run(): int32 { return new V<boolean>().read(); }
+        ` };
+        assert.equal(client().instanceCount(accepted(check(files))), 3);
+    });
+}

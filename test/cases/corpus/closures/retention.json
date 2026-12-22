@@ -174,14 +174,13 @@
             "@reference",
             "class Box { i: V; constructor(i: owned<V>) { this.i = move(i); } }",
             "function store(v: owned<V>): V { new Box(copy(v)); return move(v); }",
-            "function a(v: owned<V>, n: int32): V { if (n === 0) { return store(move(v)); } return b(move(v), n - 1); }",
-            "function b(v: owned<V>, n: int32): V { return a(move(v), n); }",
+            "function a(v: owned<V>, n: int32): origins<V, v> { if (n === 0) { return store(move(v)); } return b(move(v), n - 1); }",
+            "function b(v: owned<V>, n: int32): origins<V, v> { return a(move(v), n); }",
             "function f(n: int32): void { b(new V(n), 3); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ORIGIN01","at":"V","start":325,"end":326,"related":[]},
-            {"code":"ORIGIN01","at":"V","start":432,"end":433,"related":[]}
+            {"code":"ORIGIN02","at":"new V(n)","start":515,"end":523,"related":[{"at":"n","start":521,"end":522}]}
           ]
         },
         {
@@ -191,6 +190,35 @@
             "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
             "function pass(v: owned<V>): V { return move(v); }",
             "function f(n: int32): V { return pass(new V(n)); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a function can keep a view that it only reads",
+      "cases": [
+        {
+          "name": "function-can-keep-view-only-1",
+          "source": [
+            "import { Copyable, copy, move } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "@reference",
+            "class Box { i: V; constructor(i: owned<V>) { this.i = move(i); } }",
+            "function s(v: V): Box { return new Box(copy(v)); }",
+            "function f(): void { let n = 1; const v = new V(n); s(v); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-can-keep-view-only-2",
+          "source": [
+            "import { Copyable, copy } from \"tsonic/core\";",
+            "class V implements Copyable { v: borrow<int32, x>; constructor(x: int32) { this.v = x; } }",
+            "function s(v: V): V { return copy(v); }",
+            "function f(n: int32): void { const v = new V(n); s(v); }",
             "export function main(): void {}"
           ],
           "accepted": true

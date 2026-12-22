@@ -60,7 +60,8 @@
           ],
           "refused": [
             {"code":"FIELD06","at":"this.x","start":112,"end":118,"related":[{"at":"x","start":60,"end":61}]},
-            {"code":"FIELD06","at":"this.x","start":126,"end":132,"related":[{"at":"x","start":60,"end":61}]}
+            {"code":"FIELD06","at":"this.x","start":126,"end":132,"related":[{"at":"x","start":60,"end":61}]},
+            {"code":"FIELD01","at":"}","start":138,"end":139,"related":[{"at":"x","start":60,"end":61}]}
           ]
         },
         {

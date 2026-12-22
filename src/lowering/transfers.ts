@@ -1,5 +1,5 @@
 import { Id } from "../base/id.js";
-import { Origin, roleArgument, roleImplicitCopy, roleTransfer } from "../core/origin.js";
+import { Origin, roleArgument, roleImplicitCopy, roleReceiver, roleTransfer } from "../core/origin.js";
 import type { PlaceId, Taken } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move } from "../core/transfer.js";
@@ -14,7 +14,9 @@ export function read(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: Pass
     if (!mode.owned()) {
         const scope = frame.scope();
         const result = frame.builder.loan(type, mode, scope);
-        frame.emit(new Origin(node, roleArgument), new Borrow(result, place, mode));
+        const receiver = frame.targets.receiver(node);
+        const site = receiver === null ? new Origin(node, roleArgument) : new Origin(receiver, roleReceiver);
+        frame.emit(site, new Borrow(result, place, mode));
         return result;
     }
     const result = frame.temporary(type);

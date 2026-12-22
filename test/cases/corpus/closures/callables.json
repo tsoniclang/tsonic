@@ -226,6 +226,84 @@
       ]
     },
     {
+      "rule": "the value of a local on each path to a finalizer decides",
+      "cases": [
+        {
+          "name": "value-local-on-each-path-1",
+          "source": [
+            "function see(n: int32): void {}",
+            "function run(k: () => void): void { k(); }",
+            "function f(): void { let n = 1; let k = (): void => {}; try { see(1); k = (): void => { n = 2; }; } finally { run(k); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"k","start":189,"end":190,"related":[{"at":"let k = (): void => {};","start":107,"end":130}]}
+          ]
+        },
+        {
+          "name": "value-local-on-each-path-2",
+          "source": [
+            "function see(n: int32): void {}",
+            "function run(k: () => void): void { k(); }",
+            "function f(): void { let n = 1; let k = (): void => {}; try { k = (): void => { n = 2; }; see(1); } finally { run(k); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"k","start":189,"end":190,"related":[{"at":"let k = (): void => {};","start":107,"end":130}]}
+          ]
+        },
+        {
+          "name": "value-local-on-each-path-3",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function run(k: () => void): void { k(); }",
+            "function make(): () => void { throw new Error(\"a\"); }",
+            "function f(): void { let k = (): void => {}; try { k = make(); } finally { run(k); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "value-local-on-each-path-4",
+          "source": [
+            "function run(k: () => void): void { k(); }",
+            "function change(k: mut<() => void>): void { k(); }",
+            "function f(): void { let k = (): void => {}; try { change(k); } finally { run(k); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "value-local-on-each-path-5",
+          "source": [
+            "function see(n: int32): void {}",
+            "function run(k: () => void): void { k(); }",
+            "function f(b: boolean): void { let n = 1; let k = (): void => {}; try { if (b) { k = (): void => { n = 2; }; return; } see(1); } finally { see(2); } run(k); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "value-local-on-each-path-6",
+          "source": [
+            "function f(b: boolean): void { let n = 1; let k = (): void => {}; while (b) { let j = (): void => { k(); }; j(); k = (): void => { n = 2; }; } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "value-local-on-each-path-7",
+          "source": [
+            "function f(b: boolean): void { let n = 1; let k = (): void => {}; while (b) { const j = (): void => { k(); }; j(); k = (): void => { n = 2; }; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => { k(); }","start":88,"end":108,"related":[{"at":"(): void => { k(); }","start":88,"end":108}]}
+          ]
+        }
+      ]
+    },
+    {
       "rule": "a function that calls a changing function changes too",
       "cases": [
         {

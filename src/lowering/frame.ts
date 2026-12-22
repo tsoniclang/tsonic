@@ -36,6 +36,7 @@ export interface Targets {
     primitive(kind: Kind): TypeId;
     size(extent: TypeId): uint32;
     kind(type: TypeId): Kind;
+    receiver(node: NodeId): NodeId | null;
     span(node: NodeId): Span;
 }
 
