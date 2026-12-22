@@ -63,4 +63,26 @@ export function checkTemplates(client, check, accepted) {
         ` };
         assert.equal(client().instanceCount(accepted(check(files))), 3);
     });
+
+    test("a type test requires a value type at the written argument, including through another template", () => {
+        const probe = "function probe<T>(): boolean { return is<T>(1); }";
+        const relay = "function relay<U>(): boolean { return probe<U>(); }";
+        const root = "export function run(): boolean { return relay<void>(); }";
+        for (const text of [probe + relay + root, root + relay + probe]) {
+            const result = check({ "entry.ts": text });
+            assert.equal(result.program, null);
+            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start]), [["SIG01", text.indexOf("void")]]);
+        }
+    });
+
+    test("explicit copy permission is insufficient for an implicit copy bound in a call", () => {
+        const declaration = "class Item implements Copyable {} function f<T extends ImplicitlyCopyable>(): void {}";
+        const root = "export function run(): void { f<Item>(); }";
+        for (const text of [declaration + root, root + declaration]) {
+            const result = check({ "entry.ts": text });
+            assert.equal(result.program, null);
+            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+                [["BOUND01", text.indexOf("<Item>") + 1, text.indexOf("T extends")]]);
+        }
+    });
 }

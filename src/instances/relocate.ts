@@ -12,6 +12,7 @@ import type { TypeId, TypeRow } from "../types/type-rows.js";
 export class Relocation {
     types: PairIndex;
     targets: PairIndex;
+    matches: PairIndex;
     private readonly source: Run<Constant>;
     private readonly first: uint32;
 
@@ -20,6 +21,7 @@ export class Relocation {
         this.first = first;
         this.types = new PairIndex();
         this.targets = new PairIndex();
+        this.matches = new PairIndex();
     }
 
     type(id: TypeId): TypeId {

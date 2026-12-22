@@ -54,5 +54,6 @@ export class ResolvedTargets implements Targets {
         return size;
     }
 
+    open(type: TypeId): boolean { return this.headers.types().open(type); }
     kind(type: TypeId): Kind { return this.headers.types().kind(type); }
 }

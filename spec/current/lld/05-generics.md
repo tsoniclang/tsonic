@@ -25,7 +25,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | instances/relocate | Translate operand and target ids between a template and its instance | Forming types |
 | instances/substitute | Substitute a verified body, its places, slots, operations, constants and targets | Choosing calls |
 | instances/normalize | Restore canonical tests, steps and conversions for closed unions | Ownership decisions |
-| instances/checks (not written yet) | Discharge delayed length, index, numeric and construction checks | Running a verifier rule |
+| instances/checks | Repartition tests and discharge delayed checks on actual inputs | Running a verifier rule |
 | program/applications | Bind selected keys and project the owner and actuals of nested applications | Source selection |
 | program/translation | Check a source once and lower it for a given table of targets | Choosing the roots |
 | program/pending | Align unverified bodies with effects and constants, solve the call graph | Selecting an instance |

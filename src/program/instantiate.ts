@@ -6,6 +6,7 @@ import type { Constant } from "../core/constant.js";
 import type { InstanceKey } from "../core/key.js";
 import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { checks } from "../instances/checks.js";
 import { Relocation } from "../instances/relocate.js";
 import { substitute } from "../instances/substitute.js";
 import type { References, Template } from "../instances/template.js";
@@ -66,6 +67,7 @@ export class Expansion {
             map.types.insert(type.position, 0, result.position);
             demand.layouts.include(headers, result);
         }
+        if (!checks(headers.editTypes(), rows, map, this.site, reports)) return null;
         if (!this.calls(headers, context, demand, map, reports)) return null;
         if (!demand.expand(headers, key.declaration, start, reports)) return null;
         return substitute(headers.types(), this.template, map, this.constants, output);

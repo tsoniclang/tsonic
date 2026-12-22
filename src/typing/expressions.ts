@@ -125,11 +125,13 @@ export class Present implements ImplicitlyCopyable {
 export class Tested implements ImplicitlyCopyable {
     readonly subject: ExpressionId;
     readonly split: Partition;
+    readonly pattern: TypeId;
     readonly known: boolean | null;
 
     readonly retain: boolean;
 
-    constructor(subject: ExpressionId, split: Partition, known: boolean | null, retain: boolean) {
+    constructor(subject: ExpressionId, split: Partition, known: boolean | null, retain: boolean, pattern: TypeId) {
+        this.pattern = pattern;
         this.retain = retain;
         this.subject = subject;
         this.split = split;
