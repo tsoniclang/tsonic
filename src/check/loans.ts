@@ -1,3 +1,4 @@
+import { implicitCopy } from "../model/core.js";
 import { actBindLocal, actClosure, actCoalesce, actConditional, actConstantRead, actConstruct, actExplicitCopy,
     actExplicitMove, actExternalValue, actFieldCopy, actFieldRead, actFixedArrayElements, actFixedArrayZero,
     actFunctionValue, actIndexCopy, actIndexRead, actLocalCopy, actLocalRead, actMethodCall, actMoveClosure,
@@ -854,7 +855,7 @@ export function resultNeedsCopy(ops: Actions, syntax: Syntax, headers: Headers, 
     const types = headers.types();
     const access = types.resultBinding(signature).access;
     if (access.value()) return false;
-    if (access.read() && supportsCopy(types, types.resultType(signature), "ImplicitlyCopyable", reports, syntax.span(node))) return true;
+    if (access.read() && supportsCopy(types, types.resultType(signature), implicitCopy, reports, syntax.span(node))) return true;
     if (!reports.stopped()) reports.report(Finding.access("LOAN01", syntax.span(node), null));
     return null;
 }

@@ -39,9 +39,9 @@ function copyArm(types: Types, type: TypeId, requirement: CopyRequirement): bool
     if (kind === "Nominal" || kind === "Variable") {
         const variable = kind === "Variable" ? types.variable(type) : null;
         const offered = variable === null ? types.nominalCapability(type) : types.transferBound(variable.declaration, variable.position);
-        return grantsTransfer(offered, requirement);
+        return grantsTransfer(offered, requirement.grant);
     }
-    if (kind === "Shared" || kind === "Weak") return requirement === "Copyable";
+    if (kind === "Shared" || kind === "Weak") return !requirement.grant.implicit();
     return numeric(kind) !== null || kind === "Fin" || kind === "Boolean" || kind === "String" || kind === "Absence" || kind === "Never";
 }
 

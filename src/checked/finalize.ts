@@ -126,8 +126,8 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                         if (owner === null) {
                             const capability = bindings.coreType(syntax.constraintHead(bound));
                             if (capability === null || !capability.isCapability()) throw new Error("Missing capability");
-                            const requirement = capability.requirement();
-                            if (requirement === "Sendable" || requirement === "Shareable") {
+                            const requirement = capability.threadRequirement();
+                            if (requirement !== null) {
                                 if (!headers.types().threadBound(declaration, slot, requirement)) throw new Error("Missing thread bound");
                             } else if (headers.types().transferBound(declaration, slot) === null) throw new Error("Missing transfer bound");
                         } else {

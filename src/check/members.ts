@@ -1,3 +1,4 @@
+import { implicitCopy } from "../model/core.js";
 import { actArrowParameter, actClassQualifier, actConditionalFieldWrite, actFieldCopy, actFieldName, actFieldPlace,
     actFieldRead, actIndexPlace, actIndexRead, actInitializeField, actLocalPlace, actLocalRead, actMethodTarget,
     actOperationName, actParameterPlace, actParameterRead, actPayloadName, actPayloadPlace, actPayloadRead,
@@ -37,7 +38,7 @@ export function receiver(syntax: Syntax, bindings: Bindings, owner: DeclarationI
         }
         if (!position.receiver() && !writes.availableRoot(definition, type, syntax.span(node), reports)) return null;
     }
-    if (!trial && owned && !supportsCopy(headers.types(), type, "ImplicitlyCopyable", reports, syntax.span(node))) {
+    if (!trial && owned && !supportsCopy(headers.types(), type, implicitCopy, reports, syntax.span(node))) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
             syntax.span(bindings.nameNode(parent)), "ImplicitlyCopyable", headers.types().kind(type)));
         return null;
@@ -205,7 +206,7 @@ export function selectMember(syntax: Syntax, bindings: Bindings, caller: Declara
     } else if (base.kind.same(actReceiver) && constructing && !writes.readableField(member)) {
         reports.report(Finding.member("FIELD05", syntax.span(name), related));
         return null;
-    } else if (!builder.preparation.trial() && owned && !supportsCopy(headers.types(), view, "ImplicitlyCopyable", reports, syntax.span(node))) {
+    } else if (!builder.preparation.trial() && owned && !supportsCopy(headers.types(), view, implicitCopy, reports, syntax.span(node))) {
         if (!reports.stopped()) {
             reports.report(Finding.mismatch("BODY04", syntax.span(node), related, "ImplicitlyCopyable", headers.types().kind(view)));
         }

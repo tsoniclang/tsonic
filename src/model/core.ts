@@ -72,12 +72,46 @@ export function conversionRule(source: NumericKind, destination: NumericKind): C
     return floating(destination) ? convertRoundInteger : convertIntegerModulo;
 }
 
-export type ThreadCapability = "Sendable" | "Shareable";
-export type CopyRequirement = "Copyable" | "ImplicitlyCopyable";
-export type TransferCapability = "Movable" | CopyRequirement;
+export class ThreadCapability implements ImplicitlyCopyable {
+    readonly send: boolean;
+
+    constructor(send: boolean) { this.send = send; }
+}
+
+export const sendable = new ThreadCapability(true);
+export const shareable = new ThreadCapability(false);
+
+export class TransferCapability implements ImplicitlyCopyable {
+    readonly level: uint32;
+
+    constructor(level: uint32) {
+        if (level > 2) throw new Error("Unknown transfer capability");
+        this.level = level;
+    }
+
+    moveOnly(): boolean { return this.level === 0; }
+    implicit(): boolean { return this.level === 2; }
+    name(): string { return this.implicit() ? "ImplicitlyCopyable" : this.moveOnly() ? "Movable" : "Copyable"; }
+}
+
+export const movable = new TransferCapability(0);
+export const copyable = new TransferCapability(1);
+export const implicitlyCopyable = new TransferCapability(2);
+
+export class CopyRequirement implements ImplicitlyCopyable {
+    readonly grant: TransferCapability;
+
+    constructor(grant: TransferCapability) {
+        if (grant.moveOnly()) throw new Error("Expected copy capability");
+        this.grant = grant;
+    }
+}
+
+export const explicitCopy = new CopyRequirement(copyable);
+export const implicitCopy = new CopyRequirement(implicitlyCopyable);
 
 export function grantsTransfer(offered: TransferCapability | null, required: TransferCapability): boolean {
-    return offered !== null && (required === "Movable" || offered === required || offered === "ImplicitlyCopyable");
+    return offered !== null && offered.level >= required.level;
 }
 
 export class CoreId implements ImplicitlyCopyable {
@@ -93,10 +127,10 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     private readonly role: uint32;
     private readonly numeric: NumericKind | null;
     private readonly storage: ResourceKind | CollectionKind | null;
-    private readonly bound: TransferCapability | ThreadCapability | null;
+    private readonly bound: TransferCapability | null;
 
     private constructor(position: uint32, name: string, role: uint32, numeric: NumericKind | null,
-        storage: ResourceKind | CollectionKind | null, bound: TransferCapability | ThreadCapability | null) {
+        storage: ResourceKind | CollectionKind | null, bound: TransferCapability | null) {
         this.id = new CoreId(position);
         this.name = name;
         this.role = role;
@@ -117,14 +151,19 @@ export class CoreDeclaration implements ImplicitlyCopyable {
         return new CoreDeclaration(position, name, 2, null, name, null);
     }
 
-    static capability(position: uint32, name: TransferCapability | ThreadCapability): CoreDeclaration {
-        return new CoreDeclaration(position, name, 3, null, null, name);
+    static transfer(position: uint32, capability: TransferCapability): CoreDeclaration {
+        return new CoreDeclaration(position, capability.name(), 3, null, null, capability);
+    }
+
+    static thread(position: uint32, capability: ThreadCapability): CoreDeclaration {
+        return capability.send ? new CoreDeclaration(position, "Sendable", 19, null, null, null)
+            : new CoreDeclaration(position, "Shareable", 20, null, null, null);
     }
 
     isScalar(): boolean { return this.numeric !== null; }
     isCollection(): boolean { return this.role === 1; }
     isResource(): boolean { return this.role === 2; }
-    isCapability(): boolean { return this.bound !== null; }
+    isCapability(): boolean { return this.bound !== null || this.threadRequirement() !== null; }
 
     domain(): NumericKind {
         if (this.numeric === null) throw new Error("Not a scalar");
@@ -144,9 +183,10 @@ export class CoreDeclaration implements ImplicitlyCopyable {
 
     arity(): uint32 { return libraryArity(this.library()); }
 
-    requirement(): TransferCapability | ThreadCapability {
-        if (this.bound === null) throw new Error("Not a capability");
-        return this.bound;
+    transferRequirement(): TransferCapability | null { return this.bound; }
+
+    threadRequirement(): ThreadCapability | null {
+        return this.role === 19 ? sendable : this.role === 20 ? shareable : null;
     }
 
     static comptimeOperation(position: uint32): CoreDeclaration {
@@ -270,9 +310,9 @@ export class CoreCatalog {
         next = this.declare(CoreDeclaration.dropDecorator(next));
         next = this.declare(CoreDeclaration.finishDecorator(next));
         next = this.declare(CoreDeclaration.mutableAccess(next));
-        next = this.declare(CoreDeclaration.capability(next, "Movable"));
-        next = this.declare(CoreDeclaration.capability(next, "Copyable"));
-        next = this.declare(CoreDeclaration.capability(next, "ImplicitlyCopyable"));
+        next = this.declare(CoreDeclaration.transfer(next, movable));
+        next = this.declare(CoreDeclaration.transfer(next, copyable));
+        next = this.declare(CoreDeclaration.transfer(next, implicitlyCopyable));
         next = this.declare(CoreDeclaration.copyOperation(next));
         next = this.declare(CoreDeclaration.patternOperation(next));
         next = this.declare(CoreDeclaration.constructorBound(next));
@@ -292,8 +332,8 @@ export class CoreCatalog {
         next = this.declare(CoreDeclaration.resource(next, "Task"));
         next = this.declare(CoreDeclaration.resource(next, "Sequence"));
         next = this.declare(CoreDeclaration.resource(next, "Error"));
-        next = this.declare(CoreDeclaration.capability(next, "Sendable"));
-        this.declare(CoreDeclaration.capability(next, "Shareable"));
+        next = this.declare(CoreDeclaration.thread(next, sendable));
+        this.declare(CoreDeclaration.thread(next, shareable));
     }
 
     private declare(this: mut<CoreCatalog>, value: CoreDeclaration): uint32 {

@@ -1,6 +1,6 @@
 import { actLocalRead, actPayloadCopy, actPayloadPlace, actPayloadRead, actResourceConstructor, actResourceName } from "./action-kinds.js";
 import type { ExpressionPosition } from "./position.js";
-import type { CoreDeclaration } from "../model/core.js";
+import { implicitCopy, type CoreDeclaration } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut } from "../platform/core.js";
@@ -64,7 +64,7 @@ function payloadValue(builder: mut<BodyBuilder>, syntax: Syntax, types: Types, o
     const storage = types.argument(base.type, 0);
     const place = root === null ? null : writes.places().payload(root, storage);
     const type = place === null || position.write() ? storage : writes.view(place);
-    if (!trial && owned && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
+    if (!trial && owned && !supportsCopy(types, type, implicitCopy, reports, syntax.span(node))) {
         if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node), syntax.span(name),
             "ImplicitlyCopyable", types.kind(type)));
         return null;

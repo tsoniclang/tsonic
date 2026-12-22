@@ -1,7 +1,8 @@
 import { mutableMode, readMode, type ResultBinding, type ResultBindingId, ResultBindings, type ResultMode, valueMode } from "./origins.js";
 import { allocateWords, readWord, type Words, writeWord } from "../platform/words.js";
 import type { ConstantNumber, RuntimeValue } from "./value.js";
-import { unreachable, libraryArity, type AtomKind, type LibraryKind, type NonVoidKind, type NumericKind, type ThreadCapability, type TransferCapability } from "../model/core.js";
+import { copyable, implicitlyCopyable, libraryArity, movable, sendable, shareable, type AtomKind, type LibraryKind,
+    type NonVoidKind, type NumericKind, type ThreadCapability, type TransferCapability, unreachable } from "../model/core.js";
 import { type DeclarationId, sameTypeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { nextMergeWidth, OrderedPositions } from "../model/order.js";
@@ -787,20 +788,20 @@ export class Types {
     private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {
         const claim = this.copyRights.lookup(owner.index(), key);
         if (claim === null) return null;
-        return claim === 2 ? "ImplicitlyCopyable" : claim === 1 ? "Copyable" : "Movable";
+        return claim === 2 ? implicitlyCopyable : claim === 1 ? copyable : movable;
     }
 
     nominalCapability(id: TypeId): TransferCapability {
-        return this.transfer(this.nominalOwner(id), 0) ?? "Movable";
+        return this.transfer(this.nominalOwner(id), 0) ?? movable;
     }
 
     declareTransfer(this: mut<Types>, owner: DeclarationId, slot: uint32 | null, capability: TransferCapability): void {
-        const level = capability === "ImplicitlyCopyable" ? 2 : capability === "Copyable" ? 1 : 0;
+        const level = capability.level;
         if (this.copyRights.insert(owner.index(), slot === null ? 0 : slot + 1, level) !== null) throw new Error("Duplicate transfer bound");
     }
 
     declareThread(this: mut<Types>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {
-        if (requirement === "Sendable") {
+        if (requirement.send) {
             if (this.sends === null) this.sends = new PairIndex();
             this.sends.insert(owner.index(), slot, 0);
         } else {
@@ -810,12 +811,12 @@ export class Types {
     }
 
     threadBound(owner: DeclarationId, slot: uint32, requirement: ThreadCapability): boolean {
-        if (requirement === "Sendable") return this.sends !== null && this.sends.lookup(owner.index(), slot) !== null;
+        if (requirement.send) return this.sends !== null && this.sends.lookup(owner.index(), slot) !== null;
         return this.shares !== null && this.shares.lookup(owner.index(), slot) !== null;
     }
 
     threadConstrained(owner: DeclarationId, slot: uint32): boolean {
-        return this.threadBound(owner, slot, "Sendable") || this.threadBound(owner, slot, "Shareable");
+        return this.threadBound(owner, slot, sendable) || this.threadBound(owner, slot, shareable);
     }
 
     transferBound(owner: DeclarationId, slot: uint32): TransferCapability | null {

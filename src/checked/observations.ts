@@ -8,12 +8,20 @@ import type { NamedLink } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedBody } from "../check/contexts.js";
 import type { Headers } from "../signatures/headers.js";
-import { coreModule, collectionsModule, resourcesModule, definingModule, type CoreDeclaration, type NumericKind, type StandardModule as Library, type ThreadCapability, type TransferCapability } from "../model/core.js";
+import { collectionsModule, coreModule, definingModule, resourcesModule, sendable, shareable, type CoreDeclaration,
+    type NumericKind, type StandardModule as Library, type TransferCapability as Transfer } from "../model/core.js";
 import type { DeclarationId, EntryId, TypeId } from "../model/ids.js";
 import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { PassingMode, TypeKind, Types } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
+
+export type ThreadCapability = "Sendable" | "Shareable";
+export type TransferCapability = "Movable" | "Copyable" | "ImplicitlyCopyable";
+
+function transferName(value: Transfer): TransferCapability {
+    return value.implicit() ? "ImplicitlyCopyable" : value.moveOnly() ? "Movable" : "Copyable";
+}
 
 export type ArgumentAccess = "ReadArgument" | "MutArgument" | "OwnedArgument";
 
@@ -277,18 +285,19 @@ export class CheckedType {
         return entry === null ? null : issueCredential(this.#data.refs.entry, entry.index());
     }
 
-    nominalCapability(): TransferCapability { return this.#data.headers.types().nominalCapability(this.#id); }
+    nominalCapability(): TransferCapability { return transferName(this.#data.headers.types().nominalCapability(this.#id)); }
 
     requiresThreadCapability(requirement: ThreadCapability): boolean {
         const types = this.#data.headers.types();
         const variable = types.variable(this.#id);
-        return types.threadBound(variable.declaration, variable.position, requirement);
+        return types.threadBound(variable.declaration, variable.position, requirement === "Sendable" ? sendable : shareable);
     }
 
     variableCapability(): TransferCapability | null {
         const types = this.#data.headers.types();
         const variable = types.variable(this.#id);
-        return types.transferBound(variable.declaration, variable.position);
+        const capability = types.transferBound(variable.declaration, variable.position);
+        return capability === null ? null : transferName(capability);
     }
 
     staticDomain(): TypeRef | null {

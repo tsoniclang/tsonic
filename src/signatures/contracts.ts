@@ -1,5 +1,5 @@
 import { formInterface, formStaticMethod, formTypeApplication } from "../syntax/forms.js";
-import type { TransferCapability } from "../model/core.js";
+import { explicitCopy, implicitCopy, sendable, shareable, type TransferCapability } from "../model/core.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -200,17 +200,17 @@ export function matchingClaim(types: mut<Types>, substitutions: mut<Substitution
 
 export function permitsThread(syntax: Syntax, types: Types, annotations: Annotations, owner: DeclarationId, slot: uint32,
     actual: TypeId, uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
-    if (types.threadBound(owner, slot, "Sendable")
-        && !supportsThread(syntax, types, annotations, actual, "Sendable", uses, reports, site)) return false;
-    return !types.threadBound(owner, slot, "Shareable")
-        || supportsThread(syntax, types, annotations, actual, "Shareable", uses, reports, site);
+    if (types.threadBound(owner, slot, sendable)
+        && !supportsThread(syntax, types, annotations, actual, sendable, uses, reports, site)) return false;
+    return !types.threadBound(owner, slot, shareable)
+        || supportsThread(syntax, types, annotations, actual, shareable, uses, reports, site);
 }
 
 export function permitsTransfer(types: Types, transfer: TransferCapability | null, actual: TypeId,
     reports: mut<Reports>, site: Span): boolean {
     if (transfer === null) return true;
     if (types.kind(actual) === "Void") return false;
-    return transfer === "Movable" || supportsCopy(types, actual, transfer, reports, site);
+    return transfer.moveOnly() || supportsCopy(types, actual, transfer.implicit() ? implicitCopy : explicitCopy, reports, site);
 }
 
 export function checkApplications(syntax: Syntax, types: mut<Types>, formation: mut<SignatureFormation>,

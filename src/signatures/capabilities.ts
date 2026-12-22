@@ -1,5 +1,5 @@
 import { formField, formInterface } from "../syntax/forms.js";
-import { grantsTransfer, type CopyRequirement } from "../model/core.js";
+import { explicitCopy, grantsTransfer, implicitCopy, type CopyRequirement } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -36,8 +36,8 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
             const claimSite = syntax.child(list, slot);
             const name = syntax.constraintHead(claimSite);
             const role = bindings.coreType(name);
-            const requirement = role !== null && role.isCapability() ? role.requirement() : null;
-            if (role === null || requirement === null || requirement === "Sendable" || requirement === "Shareable") {
+            const requirement = role === null ? null : role.transferRequirement();
+            if (role === null || requirement === null) {
                 const source = bindings.sourceType(name);
                 if (role === null && (source === null || syntax.kind(source.site).same(formInterface))) continue;
                 const origin = source === null ? null : syntax.span(source.site);
@@ -53,7 +53,7 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(list, previous))))) return null;
                 continue;
             }
-            if (requirement === "Movable") continue;
+            if (requirement.moveOnly()) continue;
             let decorator = syntax.decorator(definition);
             for (let member = index + 1; decorator === null && member < bindings.count()
                 && syntax.belongsTo(member, index); member += 1) {
@@ -63,10 +63,12 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
                 if (!reports.report(Finding.capability("CAP02", syntax.span(name), syntax.span(decorator)))) return null;
                 continue;
             }
-            if (claim === null || !grantsTransfer(claim.requirement, requirement)) claim = new Claim(index, name, requirement);
+            if (claim === null || !grantsTransfer(claim.requirement.grant, requirement)) {
+                claim = new Claim(index, name, requirement.implicit() ? implicitCopy : explicitCopy);
+            }
         }
         if (claim !== null) {
-            types.declareTransfer(owner, null, claim.requirement);
+            types.declareTransfer(owner, null, claim.requirement.grant);
             appendRow(claims, claim);
         }
     }

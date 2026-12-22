@@ -1,5 +1,5 @@
 import { formMethod } from "../syntax/forms.js";
-import { grantsTransfer } from "../model/core.js";
+import { grantsTransfer, sendable, shareable } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
 import { DeclarationId, type NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -96,8 +96,8 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
         const expected = types.transferBound(required, slot);
         const added = types.transferBound(candidate, slot);
         if (added !== null && !grantsTransfer(expected, added)) return false;
-        if (types.threadBound(candidate, slot, "Sendable") && !types.threadBound(required, slot, "Sendable")) return false;
-        if (types.threadBound(candidate, slot, "Shareable") && !types.threadBound(required, slot, "Shareable")) return false;
+        if (types.threadBound(candidate, slot, sendable) && !types.threadBound(required, slot, sendable)) return false;
+        if (types.threadBound(candidate, slot, shareable) && !types.threadBound(required, slot, shareable)) return false;
         argumentsList.append(types.parameter(candidate, slot));
     }
     const rename = formation.editWork().substitutions.bind(types, required, argumentsList, reports, site);

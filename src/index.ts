@@ -23,5 +23,6 @@ export type { ChargeSite, Dimension, LimitIssue, SourceCode } from "./model/limi
 export type { Span } from "./model/span.js";
 export type { Expectation, Production, TokenKind } from "./model/token.js";
 export type { ConversionRule } from "./checked/use.js";
-export type { NumericKind, ThreadCapability, TransferCapability } from "./model/core.js";
+export type { NumericKind } from "./model/core.js";
+export type { ThreadCapability, TransferCapability } from "./checked/observations.js";
 export type { TypeKind } from "./types/formation.js";

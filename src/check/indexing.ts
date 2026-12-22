@@ -1,3 +1,4 @@
+import { implicitCopy } from "../model/core.js";
 import { actIndexCopy, actIndexPlace, actIndexRead } from "./action-kinds.js";
 import type { ExpressionPosition } from "./position.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -92,7 +93,7 @@ export function selectIndex(syntax: Syntax, bindings: Bindings, owner: Declarati
             reports.report(Finding.member("FIELD06", syntax.span(node), syntax.span(base)));
             return null;
         }
-    } else if (owned && !supportsCopy(headers.types(), view, "ImplicitlyCopyable", reports, syntax.span(node))) {
+    } else if (owned && !supportsCopy(headers.types(), view, implicitCopy, reports, syntax.span(node))) {
         if (!reports.stopped()) {
             reports.report(Finding.mismatch("BODY04", syntax.span(node), syntax.span(base), "ImplicitlyCopyable", headers.types().kind(view)));
         }

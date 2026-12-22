@@ -1,3 +1,4 @@
+import { implicitCopy } from "../model/core.js";
 import { actAbsence, actAndThen, actAwait, actConditional, actConditionalParameterWrite, actConstruct, actDiscard,
     actEqual, actExternalValue, actFalse, actFunctionValue, actGroup, actInitializeParameter, actLocalPlace, actNot,
     actNotEqual, actOrElse, actParameterCopy, actParameterPlace, actParameterRead, actReplaceParameter,
@@ -291,7 +292,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
             reports.report(Finding.local("LOCAL02", syntax.span(node), syntax.span(origin)));
             return null;
         }
-        if (!builder.preparation.trial() && visit.resultPosition && !supportsCopy(headers.types(), type, "ImplicitlyCopyable", reports, syntax.span(node))) {
+        if (!builder.preparation.trial() && visit.resultPosition && !supportsCopy(headers.types(), type, implicitCopy, reports, syntax.span(node))) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
                 syntax.span(origin), "ImplicitlyCopyable", headers.types().kind(type)));
             return null;
@@ -350,7 +351,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
         return builder.ops.addParameterAccess(actParameterPlace, type, position, storage);
     }
     if (!visit.resultPosition) return builder.ops.addParameterAccess(actParameterRead, type, position, storage);
-    if (!builder.preparation.trial() && !supportsCopy(headers.types(), type, "ImplicitlyCopyable", reports, syntax.span(node))) {
+    if (!builder.preparation.trial() && !supportsCopy(headers.types(), type, implicitCopy, reports, syntax.span(node))) {
         if (!reports.stopped()) {
             const parameter = syntax.parameter(bindings.definition(owner), position);
             reports.report(Finding.mismatch("BODY04", syntax.span(node), syntax.span(parameter),

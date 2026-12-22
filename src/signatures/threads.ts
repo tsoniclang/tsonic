@@ -1,5 +1,5 @@
 import { formField, formMethod } from "../syntax/forms.js";
-import type { ThreadCapability } from "../model/core.js";
+import { sendable, shareable, type ThreadCapability } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
@@ -65,7 +65,7 @@ class Demand implements ImplicitlyCopyable {
 }
 
 function key(capability: ThreadCapability): uint32 {
-    return capability === "Sendable" ? 0 : 1;
+    return capability.send ? 0 : 1;
 }
 
 class Derivation {
@@ -102,7 +102,7 @@ class Derivation {
                 && syntax.belongsTo(member, target.index()); member += 1) {
                 if (!reports.admitWork("relation", 1, site)) return false;
                 const field = syntax.definition(member);
-                if (syntax.kind(field).same(formMethod) && (demand.capability === "Sendable"
+                if (syntax.kind(field).same(formMethod) && (demand.capability.send
                     || annotations.receiverAccess(syntax, field).read())) {
                     appendRow(uses, new ThreadUse(site, field));
                 }
@@ -166,12 +166,12 @@ class Derivation {
             } else if (kind === "FixedArray") {
                 if (types.size(types.extent(type)) !== 0) this.demand(receiver, types.argument(type, 0), capability);
             } else if (kind === "Shared" || kind === "Weak") {
-                this.demand(receiver, types.argument(type, 0), "Sendable");
-                this.demand(receiver, types.argument(type, 0), "Shareable");
+                this.demand(receiver, types.argument(type, 0), sendable);
+                this.demand(receiver, types.argument(type, 0), shareable);
             } else if (kind === "Mutex") {
-                this.demand(receiver, types.argument(type, 0), "Sendable");
+                this.demand(receiver, types.argument(type, 0), sendable);
             } else if (kind === "Sequence" || kind === "Task") {
-                if (capability === "Shareable") return false;
+                if (!capability.send) return false;
                 if (types.kind(types.argument(type, 0)) !== "Void") this.demand(receiver, types.argument(type, 0), capability);
             } else if (kind === "Guard" || kind === "Callable" || kind === "Interface" || kind === "Self" || kind === "Wildcard"
                 || kind === "StaticValue" || kind === "TypeConstructor" || kind === "Application" || kind === "Void") {

@@ -9,7 +9,7 @@ import { arrayTarget, checkArray, checkFactory } from "./collections.js";
 import type { LocalFlow } from "./locals.js";
 import { partition } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
-import { conversionRule, type CoreDeclaration } from "../model/core.js";
+import { conversionRule, explicitCopy, type CoreDeclaration } from "../model/core.js";
 import { type DeclarationId, type NodeId, sameDeclarationId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -204,7 +204,7 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
     let parameters = new ParameterList();
     parameters.append(argument, readPassing);
     if (operation.isCopyOperation()) {
-        if (!builder.preparation.trial() && !supportsCopy(types, argument, "Copyable", reports, syntax.span(node))) {
+        if (!builder.preparation.trial() && !supportsCopy(types, argument, explicitCopy, reports, syntax.span(node))) {
             if (!reports.stopped()) reports.report(Finding.capability("CAP04", syntax.span(node), syntax.span(syntax.child(call, 0))));
             return null;
         }

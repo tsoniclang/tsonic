@@ -1,3 +1,4 @@
+import { implicitCopy } from "../model/core.js";
 import { actArrowParameter, actBindLocal, actCatchParameter, actConditionalLocalWrite, actDeclareLocal,
     actInitializeLocal, actLocalCopy, actLocalName, actLocalPlace, actLocalRead, actReplaceLocal } from "./action-kinds.js";
 import { formConst, formUninitializedLet, formUsing } from "../syntax/forms.js";
@@ -124,7 +125,7 @@ export class LocalFlow {
         if (!position.receiver() && !position.write()
             && !this.writes.availableRoot(local, binding.type, syntax.span(node), reports)) return null;
         const type = position.write() ? binding.type : this.writes.rootView(local, binding.type);
-        if (!trial && owned && !supportsCopy(types, type, "ImplicitlyCopyable", reports, syntax.span(node))) {
+        if (!trial && owned && !supportsCopy(types, type, implicitCopy, reports, syntax.span(node))) {
             if (!reports.stopped()) reports.report(Finding.mismatch("BODY04", syntax.span(node),
                 syntax.span(origin), "ImplicitlyCopyable", types.kind(type)));
             return null;

@@ -620,7 +620,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
         }
         if (form.same(formThis) && ((arrow !== null && !captures(bodies, arrow, site, bindings.definition(declaration)))
             || (!operation.kind.same(actReceiver) && !operation.kind.same(actReceiverCopy)) || parent === null
-            || (operation.kind.same(actReceiverCopy) && headers.types().nominalCapability(operation.type) !== "ImplicitlyCopyable")
+            || (operation.kind.same(actReceiverCopy) && !headers.types().nominalCapability(operation.type).implicit())
             || operation.type.index() !== headers.declaredType(syntax, parent).index())) throw new Error("Invalid receiver");
         if (form.same(formConstruct)) {
             const target = syntax.child(site, 0);

@@ -1,3 +1,4 @@
+import { sendable } from "../model/core.js";
 import { actAwait, actBindLocal, actClosure, actConditionalLocalWrite, actConditionalParameterWrite, actConstruct,
     actDeclareLocal, actInitializeLocal, actInitializeParameter, actLocalCopy, actLocalPlace, actLocalRead,
     actMethodCall, actOperatorCall, actOperatorUpdate, actParameterCopy, actParameterPlace, actParameterRead,
@@ -61,7 +62,7 @@ function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: Body
             if (!builder.ops.closure.get(action).moving || projected === null) return false;
             const storage = captureStorage(builder.ops, projected);
             if (headers.types().kind(storage) === "Callable") pending.append(captureSource(entry));
-            else if (!headers.permitsThread(syntax, storage, "Sendable", reports, site)) return false;
+            else if (!headers.permitsThread(syntax, storage, sendable, reports, site)) return false;
         }
     }
     return true;
@@ -92,7 +93,7 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: mut<H
         return false;
     }
     if (headers.types().kind(storage) === "Callable" ? independentClosure(syntax, headers, builder, source, reports)
-        : headers.permitsThread(syntax, storage, "Sendable", reports, at)) return true;
+        : headers.permitsThread(syntax, storage, sendable, reports, at)) return true;
     if (!reports.stopped()) reports.report(Finding.suspension("SEND01", at, origin));
     return false;
 }

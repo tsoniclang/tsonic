@@ -1,3 +1,4 @@
+import { implicitCopy } from "../model/core.js";
 import { actAndThen, actArithmetic, actAwait, actBindLocal, actBranch, actCheckOverflow, actClosure, actCoalesce,
     actCompound, actComptime, actConditional, actConditionalFieldWrite, actConditionalLocalWrite,
     actConditionalParameterWrite, actConstantRead, actConstruct, actDeclareLocal, actEqual, actExplicitCopy,
@@ -516,7 +517,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             if (copy) builder.copyResult(node);
             else if (operand.kind.same(actParameterRead) || operand.kind.same(actLocalRead) || operand.kind.same(actConstantRead)
                 || operand.kind.same(actPayloadRead) || operand.kind.same(actFieldRead) || operand.kind.same(actIndexRead) || operand.kind.same(actReceiver)) {
-                if (!supportsCopy(headers.types(), type, "ImplicitlyCopyable", reports, site)) {
+                if (!supportsCopy(headers.types(), type, implicitCopy, reports, site)) {
                     if (reports.stopped()) return false;
                     const source = operand.kind.same(actLocalRead) ? syntax.child(builder.ops.local.get(operand).local, 0)
                         : operand.kind.same(actParameterRead) ? syntax.parameter(definition, builder.ops.parameter.get(operand).parameter)
