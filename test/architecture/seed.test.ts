@@ -56,6 +56,36 @@ function checkCycles(graph: Map<string, string[]>) {
     for (const file of graph.keys()) visit(file);
 }
 
+test("the written files of each stage match the low-level design", () => {
+    const planned = new Set<string>();
+    const written = new Set<string>();
+    const owners = new Set<string>();
+    const directory = "spec/current/lld";
+    for (const file of readdirSync(directory).filter(name => /^\d+-.*\.md$/.test(name))) {
+        const text = readFileSync(join(directory, file), "utf8");
+        for (const line of text.split("\n")) {
+            if (!/^\| [a-z][a-z0-9-]*\//.test(line)) continue;
+            const row = /^\| ([a-z][a-z0-9-]*)\/([a-z0-9-]+)( \(not written yet\))? \|/.exec(line);
+            assert.ok(row, file + " has an invalid file row " + line);
+            const folder = row[1]!;
+            const path = folder + "/" + row[2] + ".ts";
+            assert.ok(!planned.has(path) && !written.has(path), "duplicate design entry " + path);
+            owners.add(folder);
+            (row[3] ? planned : written).add(path);
+        }
+    }
+    // The platform contract and the old stages have their own inventories.
+    const remaining = new Set(["platform", "check", "checked", "evaluate"]);
+    const files: string[] = [];
+    for (const entry of readdirSync("src", { withFileTypes: true })) {
+        if (!entry.isDirectory() || remaining.has(entry.name)) continue;
+        assert.ok(owners.has(entry.name), "missing design for " + entry.name);
+        for (const file of readdirSync(join("src", entry.name))) files.push(entry.name + "/" + file);
+    }
+    for (const file of files) assert.ok(!planned.has(file), "still marked as planned " + file);
+    assert.deepEqual(files.sort(), [...written].sort());
+});
+
 test("the driver supplies every portable body and host declaration in root order", async () => {
     const { frontend } = await import("@tsonic/host/build");
     const files = readdirSync("src", { recursive: true, encoding: "utf8", withFileTypes: true })
