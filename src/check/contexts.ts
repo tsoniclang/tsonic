@@ -703,7 +703,7 @@ export class BodyBuilder {
                         continue;
                     }
                     const first = syntax.child(bound, 1);
-                    const role = this.bindings.typeBinding(syntax.child(bound, 0));
+                    const role = this.bindings.coreType(syntax.child(bound, 0));
                     const constructor = role !== null && role.kind === "ConstructorBound";
                     this.associate(bound, constructor ? "ConstructorBound" : role !== null && role.kind === "ComptimeOperation" ? "StaticBound"
                         : "ConstraintApplication", declaration, null);

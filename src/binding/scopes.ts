@@ -279,7 +279,7 @@ export class Bindings {
         const syntax = this.syntax();
         if (syntax.childCount(binder) !== 2) return null;
         const bound = syntax.child(binder, 1);
-        const binding = this.typeBinding(syntax.constraintHead(bound));
+        const binding = this.coreType(syntax.constraintHead(bound));
         return binding !== null && binding.kind === "ComptimeOperation" ? bound : null;
     }
 
@@ -317,11 +317,28 @@ export class Bindings {
         return this.rows.parameters.lookup(signature.index(), this.tree.nameId(name).index());
     }
 
-    typeBinding(site: NodeId): TypeBinding | CoreType | null {
+    private typeCode(site: NodeId): uint32 {
         const form = this.tree.kind(site);
         if (form !== "TypeHead" && form !== "TypeName") throw new Error("Not a type occurrence");
-        const row = this.rows.resolutions.at(site.index());
-        return row === 0 ? null : this.rows.heads.typeAt(row);
+        return this.rows.resolutions.at(site.index());
+    }
+
+    hasType(site: NodeId): boolean { return this.typeCode(site) !== 0; }
+
+    sourceType(site: NodeId): TypeBinding | null {
+        return this.rows.heads.sourceAt(this.typeCode(site));
+    }
+
+    coreType(site: NodeId): CoreType | null {
+        return this.rows.heads.coreType(this.typeCode(site));
+    }
+
+    linkSource(link: NamedLink): TypeBinding | null {
+        return this.rows.heads.sourceAt(link.type);
+    }
+
+    linkCore(link: NamedLink): CoreType | null {
+        return this.rows.heads.coreType(link.type);
     }
 
     operatorMethod(id: owned<DeclarationId>): borrow<OperatorGroup | null> {
@@ -634,7 +651,7 @@ export class Bindings {
                 }
                 if (kind === "TypeHead" && target !== 0 && position > 0) {
                     const application = new NodeId(position - 1);
-                    const role = this.typeBinding(node);
+                    const role = this.rows.heads.coreType(target);
                     if (this.tree.kind(application) !== "TypeApplication") continue;
                     if (role !== null && (role.kind === "BorrowAccess" || role.kind === "MutableAccess"
                         || role.kind === "OriginContract") && this.tree.childCount(application) >= 3) {
@@ -643,8 +660,9 @@ export class Bindings {
                         if (!reports.admitWork("binding", end - first, this.tree.span(application))) return false;
                         for (let term = first; term < end; term += 1) this.rows.originTerms.insert(term, 0, application.index());
                     }
-                    if (role !== null && role.kind === "Source" && role.position === null) {
-                        const parameters = this.tree.typeParameters(role.site);
+                    const source = this.rows.heads.sourceAt(target);
+                    if (source !== null && source.position === null) {
+                        const parameters = this.tree.typeParameters(source.site);
                         if (parameters !== null) {
                             const owner = this.declarationAt(declaration);
                             this.bindInputs(locals, owner, application, parameters);

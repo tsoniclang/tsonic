@@ -86,8 +86,8 @@ export class Contracts {
     private record(this: mut<Contracts>, syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
         receiver: TypeId, claim: NodeId, reports: mut<Reports>): boolean {
         const head = syntax.constraintHead(claim);
-        const role = bindings.typeBinding(head);
-        if (role === null || role.kind !== "Source" || syntax.kind(role.site) !== "Interface") return true;
+        const role = bindings.sourceType(head);
+        if (role === null || syntax.kind(role.site) !== "Interface") return true;
         const declared = syntax.span(bindings.nameNode(role.owner));
         const site = syntax.span(claim);
         const arity = syntax.typeParameterCount(role.site);

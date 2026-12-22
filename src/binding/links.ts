@@ -10,13 +10,11 @@ import { type Closure, Destination, type ModuleTarget } from "./closure.js";
 import { Components } from "./components.js";
 
 export class TypeBinding implements ImplicitlyCopyable {
-    readonly kind: "Source";
     readonly owner: DeclarationId;
     readonly site: NodeId;
     readonly position: uint32 | null;
 
     constructor(owner: DeclarationId, site: NodeId, position: uint32 | null) {
-        this.kind = "Source";
         this.owner = owner;
         this.site = site;
         this.position = position;
@@ -124,13 +122,15 @@ export class Heads {
         return prefix + rowCount(this.types);
     }
 
-    typeAt(code: uint32): TypeBinding | CoreType {
-        if (code === 0) invalidRange("Missing type binding");
-        const prefix = this.core.count();
-        if (code > prefix) return rowAt(this.types, code - prefix - 1);
+    coreType(code: uint32): CoreType | null {
+        if (code === 0 || code > this.core.count()) return null;
         const role = typeRole(this.core.at(code - 1));
         if (role === null) throw new Error("Value-only compiler operation");
         return role;
+    }
+
+    sourceAt(code: uint32): TypeBinding | null {
+        return code <= this.core.count() ? null : this.sourceType(code);
     }
 
     sourceType(code: uint32): TypeBinding {
@@ -226,11 +226,11 @@ class Targets implements ImplicitlyCopyable {
 
 export class NamedLink implements ImplicitlyCopyable {
     readonly module: Destination;
-    readonly type: TypeBinding | CoreType | null;
+    readonly type: uint32;
     readonly value: ModuleValue | null;
 
-    constructor(module: Destination, type: TypeBinding | CoreType | null, value: ModuleValue | null) {
-        if (type === null && value === null) throw new Error("Empty named binding");
+    constructor(module: Destination, type: uint32, value: ModuleValue | null) {
+        if (type === 0 && value === null) throw new Error("Empty named binding");
         this.module = module;
         this.type = type;
         this.value = value;
@@ -438,9 +438,8 @@ export class Links {
         if (type !== 0) group.typeSite = edge.bound;
         if (value !== null) group.valueSite = edge.bound;
         group.answer = new Targets(type === 0 ? group.answer.type : type, value ?? group.answer.value);
-        const typeTarget = type === 0 ? null : heads.typeAt(type);
         this.sites.insert(edge.node.index(), 0, rowCount(this.resolved));
-        appendRow(this.resolved, new NamedLink(source, typeTarget, value));
+        appendRow(this.resolved, new NamedLink(source, type, value));
         return true;
     }
 

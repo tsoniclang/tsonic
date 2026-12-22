@@ -98,8 +98,8 @@ export class CheckedLink {
     }
 
     typeCore(): CoreRef | null {
-        const binding = this.#binding.type;
-        return binding !== null && binding.kind !== "Source" ? issueCredential(this.#data.refs.core, binding.position) : null;
+        const binding = this.#data.bindings.linkCore(this.#binding);
+        return binding !== null ? issueCredential(this.#data.refs.core, binding.position) : null;
     }
 
     valueCore(): CoreRef | null {
@@ -108,8 +108,8 @@ export class CheckedLink {
     }
 
     typeDeclaration(): DeclarationRef | null {
-        const target = this.#binding.type;
-        return target === null || target.kind !== "Source" ? null : issueCredential(this.#data.refs.declaration, target.owner.index());
+        const target = this.#data.bindings.linkSource(this.#binding);
+        return target === null ? null : issueCredential(this.#data.refs.declaration, target.owner.index());
     }
 
     valueCount(): uint32 {

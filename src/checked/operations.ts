@@ -446,12 +446,12 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                     || member.type.index() !== operation.type.index()) throw new Error("Crossed Fin factory selection");
             } else if (operation.kind === "MethodTarget") {
                 const bound = operation.bound;
-                const contract = bound === null ? null : bindings.typeBinding(bound);
-                const owner = base !== null && base.kind === "ClassQualifier" ? base.declaration : contract !== null && contract.kind === "Source" ? contract.owner
+                const contract = bound === null ? null : bindings.sourceType(bound);
+                const owner = base !== null && base.kind === "ClassQualifier" ? base.declaration : contract !== null ? contract.owner
                     : base !== null && (headers.types().kind(base.type) === "Nominal" || headers.types().kind(base.type) === "Interface") ? headers.types().nominalOwner(base.type) : null;
                 if (base === null || member === null || member.kind !== "MethodName" || owner === null
                     || !sameMethod(member, operation)
-                    || (bound !== null && (contract === null || contract.kind !== "Source" || headers.types().kind(base.type) !== "Variable"
+                    || (bound !== null && (contract === null || headers.types().kind(base.type) !== "Variable"
                         || headers.contracts.atHead(bound).receiver.index() !== base.type.index()
                         || (operation.actuals === null && !sameTypeId(headers.requirementType(bound, operation.declaration), operation.type))))
                     || !selectedArguments(syntax, bindings, operation.declaration, operation.actuals)

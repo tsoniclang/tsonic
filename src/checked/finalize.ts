@@ -96,7 +96,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                         || bodies.useAt(bound, context) !== "StaticBound" || bodies.useAt(head, context) !== "TypeHead") {
                         throw new Error("Invalid static binder");
                     }
-                    const operation = bindings.typeBinding(head);
+                    const operation = bindings.coreType(head);
                     if (operation === null || operation.kind !== "ComptimeOperation"
                         || !sameTypeId(headers.typeAt(argument), domain)) throw new Error("Invalid static binder");
                     checkAnnotation(bindings, headers, bodies, argument, syntax.subtreeEnd(bound), context, null, domain);
@@ -108,7 +108,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                     if (bodies.useAt(bound, context) !== "ConstructorBound" || bodies.useAt(head, context) !== "TypeHead") {
                         throw new Error("Invalid constructor binder");
                     }
-                    const operation = bindings.typeBinding(head);
+                    const operation = bindings.coreType(head);
                     if (operation === null || operation.kind !== "ConstructorBound" || bodies.useAt(argument, context) !== "ArityLiteral"
                         || headers.types().threadConstrained(declaration, slot) || headers.types().transferBound(declaration, slot) !== null) throw new Error("Invalid constructor binder");
                 } else {
@@ -116,7 +116,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                         const bound = syntax.child(binder, index);
                         const owner = checkContract(syntax, bindings, headers, bodies, context, bound);
                         if (owner === null) {
-                            const capability = bindings.typeBinding(syntax.constraintHead(bound));
+                            const capability = bindings.coreType(syntax.constraintHead(bound));
                             if (capability === null || capability.kind !== "Capability") throw new Error("Missing capability");
                             if (capability.name === "Sendable" || capability.name === "Shareable") {
                                 if (!headers.types().threadBound(declaration, slot, capability.name)) throw new Error("Missing thread bound");

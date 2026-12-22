@@ -122,8 +122,8 @@ export class HeaderInputs {
                 if (position < body && source !== null && source.kind === "Constant") this.add(id, domain, new Prerequisite(site, source.owner, null));
                 continue;
             }
-            const target = bindings.typeBinding(site);
-            if (target === null || target.kind !== "Source" || target.position !== null) continue;
+            const target = bindings.sourceType(site);
+            if (target === null || target.position !== null) continue;
             const dependency = syntax.kind(target.site) === "TypeAlias" ? this.lookup(target.owner, false)
                 : this.lookup(target.owner, true);
             if (dependency !== null) this.add(id, domain, new Prerequisite(site, null, dependency));

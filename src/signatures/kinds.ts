@@ -11,7 +11,7 @@ import { Literal, positiveWord, readLiteral } from "../types/literals.js";
 
 function readArity(syntax: Syntax, bindings: Bindings, bound: NodeId, reports: mut<Reports>): uint32 {
     const head = syntax.constraintHead(bound);
-    const binding = bindings.typeBinding(head);
+    const binding = bindings.coreType(head);
     if (binding === null) return 0;
     if (binding.kind === "ConstructorBound" && syntax.childCount(bound) === 2) {
         const argument = syntax.child(bound, 1);
@@ -76,17 +76,19 @@ export class Kinds {
                 for (let index: uint32 = 1; index < syntax.childCount(binder); index += 1) {
                     const bound = syntax.child(binder, index);
                     const head = syntax.constraintHead(bound);
-                    const role = bindings.typeBinding(head);
-                    if (role === null) continue;
+                    const role = bindings.coreType(head);
+                    if (role === null) {
+                        const source = bindings.sourceType(head);
+                        if (source === null) continue;
+                        if (syntax.kind(source.site) === "Interface") this.constrained.insert(owner.index(), 0, 0);
+                        else if (!reports.report(Finding.kindBound(syntax.span(bound)))) return false;
+                        continue;
+                    }
                     if (role.kind === "ComptimeOperation" && syntax.childCount(binder) === 2) continue;
                     if (role.kind === "ConstructorBound" && syntax.childCount(binder) === 2) {
                         arity = readArity(syntax, bindings, bound, reports);
                         if (reports.stopped()) return false;
                         if (arity > 0) types.declareKind(owner, position, arity);
-                        continue;
-                    }
-                    if (role.kind === "Source" && syntax.kind(role.site) === "Interface") {
-                        this.constrained.insert(owner.index(), 0, 0);
                         continue;
                     }
                     if (role.kind !== "Capability" || head.index() !== bound.index()) {

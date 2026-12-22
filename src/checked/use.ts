@@ -192,8 +192,8 @@ export class CheckedUse {
             return issueCredential(this.#data.refs.core, role.position);
         }
         if (this.#role === "TypeName" || this.#role === "TypeHead") {
-            const binding = this.#data.bindings.typeBinding(this.#node);
-            return binding !== null && binding.kind !== "Source" ? issueCredential(this.#data.refs.core, binding.position) : null;
+            const binding = this.#data.bindings.coreType(this.#node);
+            return binding !== null ? issueCredential(this.#data.refs.core, binding.position) : null;
         }
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null) return null;
@@ -512,8 +512,8 @@ export class CheckedUse {
             return issueCredential(this.#data.refs.declaration, functionTarget(this.#data.bodies, this.#node).index());
         }
         if (this.#role === "TypeName" || this.#role === "TypeHead") {
-            const type = this.#data.bindings.typeBinding(this.#node);
-            if (type === null || type.kind !== "Source") throw new Error("Not a source type");
+            const type = this.#data.bindings.sourceType(this.#node);
+            if (type === null) throw new Error("Not a source type");
             return issueCredential(this.#data.refs.declaration, type.owner.index());
         }
         if (this.#role !== "ModuleConstant" && this.#role !== "ExternalFunction" && this.#role !== "Requirement" && this.#role !== "Interface"

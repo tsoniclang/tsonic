@@ -26,7 +26,7 @@ export class LoanPositions {
     authorize(this: mut<LoanPositions>, syntax: Syntax, bindings: Bindings, annotation: NodeId, result: boolean): void {
         const application = conventionRoot(syntax, annotation);
         if (syntax.kind(application) !== "TypeApplication") return;
-        const role = bindings.typeBinding(syntax.child(application, 0));
+        const role = bindings.coreType(syntax.child(application, 0));
         if (role !== null && role.kind === "OriginContract") {
             if (result) this.positions.insert(application.index(), 0, 2);
             return;
@@ -46,7 +46,7 @@ export class LoanPositions {
         const application = conventionRoot(syntax, annotation);
         const position = this.positions.lookup(application.index(), 0);
         if (position === null || position === 2) return valueMode;
-        const binding = bindings.typeBinding(syntax.child(application, 0));
+        const binding = bindings.coreType(syntax.child(application, 0));
         return binding !== null && binding.kind === "MutableAccess" ? mutableMode : readMode;
     }
 }

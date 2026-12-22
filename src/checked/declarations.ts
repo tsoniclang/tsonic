@@ -45,12 +45,12 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
                 const term = headers.typeAt(site);
                 if (role !== "TypeName" || slot !== null || bodies.parameterAt(site) !== null
                     || term === null || headers.types().kind(term) !== "Wildcard"
-                    || bodies.useAt(owner, context) !== "TypeTest" || bindings.typeBinding(site) !== null) {
+                    || bodies.useAt(owner, context) !== "TypeTest" || bindings.hasType(site)) {
                     throw new Error("Crossed wildcard");
                 }
                 continue;
             }
-            if (bindings.typeBinding(site) === null || bodies.parameterAt(site) !== slot) {
+            if (!bindings.hasType(site) || bodies.parameterAt(site) !== slot) {
                 throw new Error("Unbound checked type");
             }
             if (role === "TypeHead") continue;
@@ -87,9 +87,10 @@ export function checkContract(syntax: Syntax, bindings: Bindings, headers: Heade
     context: ContextId, claim: NodeId): DeclarationId | null {
     const head = syntax.constraintHead(claim);
     if (bodies.useAt(head, context) !== "TypeHead") throw new Error("Missing constraint head");
-    const binding = bindings.typeBinding(head);
-    if (binding !== null && binding.kind === "Capability" && head.index() === claim.index()) return null;
-    if (binding === null || binding.kind !== "Source" || syntax.kind(binding.site) !== "Interface") throw new Error("Invalid constraint");
+    const role = bindings.coreType(head);
+    if (role !== null && role.kind === "Capability" && head.index() === claim.index()) return null;
+    const binding = bindings.sourceType(head);
+    if (binding === null || syntax.kind(binding.site) !== "Interface") throw new Error("Invalid constraint");
     if (claim.index() !== head.index()) {
         if (bodies.useAt(claim, context) !== "ConstraintApplication") throw new Error("Invalid application");
         for (let index: uint32 = 1; index < syntax.childCount(claim); index += 1) {

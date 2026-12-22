@@ -169,8 +169,9 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
         let generic = false;
         if (kind === "TypeName" || kind === "TypeApplication") {
             const head = kind === "TypeName" ? node : syntax.child(node, 0);
-            const target = bindings.typeBinding(head);
-            if (target !== null && target.kind === "Source") {
+            const target = bindings.sourceType(head);
+            const role = bindings.coreType(head);
+            if (target !== null) {
                 if (target.position !== null) {
                     generic = true;
                     let scope = walk.scope(actuals);
@@ -198,12 +199,12 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
                     } else if (!descend(syntax, bindings, target.owner, scope, cursor.opaque, walk, reports)) return null;
                     continue;
                 }
-            } else if (target !== null && (target.kind === "BorrowAccess" || target.kind === "MutableAccess")) {
-                access = target.kind === "MutableAccess" ? mutableMode : readMode;
-            } else if (target !== null && (target.kind === "OriginContract" || target.kind === "OwnedAccess")
-                || (target !== null && target.kind === "Collection" && target.name === "FixedArray")) {
+            } else if (role !== null && (role.kind === "BorrowAccess" || role.kind === "MutableAccess")) {
+                access = role.kind === "MutableAccess" ? mutableMode : readMode;
+            } else if (role !== null && (role.kind === "OriginContract" || role.kind === "OwnedAccess")
+                || (role !== null && role.kind === "Collection" && role.name === "FixedArray")) {
                 if (syntax.childCount(node) > 1) {
-                    walk.visit(syntax.child(node, 1), null, actuals, cursor.opaque || target.kind === "Collection");
+                    walk.visit(syntax.child(node, 1), null, actuals, cursor.opaque || role.kind === "Collection");
                 }
                 continue;
             } else continue;

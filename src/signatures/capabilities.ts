@@ -34,10 +34,11 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const claimSite = syntax.child(list, slot);
             const name = syntax.constraintHead(claimSite);
-            const role = bindings.typeBinding(name);
-            if (role === null || (role.kind === "Source" && syntax.kind(role.site) === "Interface")) continue;
-            if (role.kind !== "Capability" || role.name === "Sendable" || role.name === "Shareable") {
-                const origin = role.kind === "Source" ? syntax.span(role.site) : null;
+            const role = bindings.coreType(name);
+            if (role === null || role.kind !== "Capability" || role.name === "Sendable" || role.name === "Shareable") {
+                const source = bindings.sourceType(name);
+                if (role === null && (source === null || syntax.kind(source.site) === "Interface")) continue;
+                const origin = source === null ? null : syntax.span(source.site);
                 if (!reports.report(Finding.capability("CAP01", syntax.span(name), origin))) return null;
                 continue;
             }

@@ -1,3 +1,4 @@
+import type { CoreType } from "../model/core.js";
 import { NodeList } from "../model/id-lists.js";
 import { conventionRoot, LoanPositions, resultBinding } from "./origins.js";
 import { staticLiteral } from "./static.js";
@@ -63,7 +64,7 @@ export class Annotations {
         const application = inputRoot(syntax, parameter);
         if (syntax.kind(application) !== "TypeApplication") return;
         const head = syntax.child(application, 0);
-        const binding = bindings.typeBinding(head);
+        const binding = bindings.coreType(head);
         if (binding === null) return;
         const kind = binding.kind;
         if (kind === "MutableAccess" || kind === "OwnedAccess") {
@@ -357,12 +358,12 @@ export class SignatureFormation {
     private constructorArgument(syntax: Syntax, bindings: Bindings, types: mut<Types>, node: NodeId,
         binder: NodeId, reports: mut<Reports>): TypeId | null {
         if (this.pending === null) throw new Error("Signature formation already closed");
-        const target = bindings.typeBinding(node);
+        const target = bindings.sourceType(node);
         const formal = this.annotations.get(binder);
-        if (formal === null || target === null) return null;
+        if (formal === null || !bindings.hasType(node)) return null;
         const expected = types.constructorArity(formal);
         let arity: uint32 = 0;
-        if (target.kind === "Source") {
+        if (target !== null) {
             const template = this.annotations.get(target.site);
             if (template === null) return null;
             if (target.position !== null) {
@@ -378,24 +379,11 @@ export class SignatureFormation {
         return null;
     }
 
-    private named(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, node: NodeId,
-        types: mut<Types>, directInput: boolean, reports: mut<Reports>): TypeId | null {
+    private standard(this: mut<SignatureFormation>, syntax: Syntax, node: NodeId, head: NodeId, target: CoreType,
+        types: mut<Types>, application: boolean, reports: mut<Reports>): TypeId | null {
         if (this.pending === null) throw new Error("Signature formation already closed");
-        if (bindings.wildcardOwner(node) !== null) return types.wildcard();
-        const expected = this.pending.kinds.binder(node);
-        if (expected !== null) return this.constructorArgument(syntax, bindings, types, node, expected, reports);
-        const application = syntax.kind(node) === "TypeApplication";
-        const head = application ? syntax.child(node, 0) : node;
-        const target = bindings.typeBinding(head);
-        if (target === null) return null;
-        const hasValue = directInput && !application && bindings.inputSource(node) !== null;
-        if (hasValue && target.kind !== "Scalar" && (target.kind !== "Source" || syntax.kind(target.site) === "Interface")) {
-            return null;
-        }
-        const contract = target.kind === "Source" && syntax.kind(target.site) === "Interface";
-        const value = contract ? this.annotations.interfaceType(target.owner) : null;
-        if (target.kind === "ComptimeOperation" || target.kind === "ConstructorBound" || target.kind === "Capability" || (contract && value === null)) {
-            reports.report(Finding.capability("CAP01", syntax.span(head), target.kind === "Source" ? syntax.span(syntax.definitionName(target.site)) : null));
+        if (target.kind === "ComptimeOperation" || target.kind === "ConstructorBound" || target.kind === "Capability") {
+            reports.report(Finding.capability("CAP01", syntax.span(head), null));
             return null;
         }
         if (application && this.annotations.loans.permits(syntax, node)) {
@@ -436,7 +424,32 @@ export class SignatureFormation {
             }
             return types.library(target.name, this.pending.items);
         }
+        throw new Error("Unknown standard type");
+    }
+
+    private named(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, node: NodeId,
+        types: mut<Types>, directInput: boolean, reports: mut<Reports>): TypeId | null {
+        if (this.pending === null) throw new Error("Signature formation already closed");
+        if (bindings.wildcardOwner(node) !== null) return types.wildcard();
+        const expected = this.pending.kinds.binder(node);
+        if (expected !== null) return this.constructorArgument(syntax, bindings, types, node, expected, reports);
+        const application = syntax.kind(node) === "TypeApplication";
+        const head = application ? syntax.child(node, 0) : node;
+        const hasValue = directInput && !application && bindings.inputSource(node) !== null;
+        const target = bindings.sourceType(head);
+        if (target === null) {
+            const role = bindings.coreType(head);
+            if (role === null || (hasValue && role.kind !== "Scalar")) return null;
+            return this.standard(syntax, node, head, role, types, application, reports);
+        }
+        const contract = syntax.kind(target.site) === "Interface";
+        if (hasValue && contract) return null;
+        const value = contract ? this.annotations.interfaceType(target.owner) : null;
         const declared = syntax.span(syntax.definitionName(target.site));
+        if (contract && value === null) {
+            reports.report(Finding.capability("CAP01", syntax.span(head), declared));
+            return null;
+        }
         if (target.position !== null && bindings.staticBound(target.site) !== null
             && !directInput && this.pending.kinds.staticBinder(node) === null) {
             reports.report(Finding.staticArgument(syntax.span(node), declared));
@@ -499,8 +512,8 @@ export class SignatureFormation {
             } else if (form === "FunctionType") {
                 this.annotations.loans.authorize(syntax, bindings, syntax.result(input), true);
             } else if (form === "TypeApplication") {
-                const family = bindings.typeBinding(syntax.child(input, 0));
-                if (family !== null && family.kind === "Source" && family.position === null
+                const family = bindings.sourceType(syntax.child(input, 0));
+                if (family !== null && family.position === null
                     && !this.pending.kinds.expect(syntax, types, input, family.owner, reports)) return false;
             }
         }
@@ -537,9 +550,9 @@ export class SignatureFormation {
                 }
                 const domain = this.annotations.inputDomain(types, input);
                 if (domain === null) throw new Error("Missing static domain");
-                const target = kind === "TypeName" ? bindings.typeBinding(node) : null;
+                const target = kind === "TypeName" ? bindings.sourceType(node) : null;
                 const term = syntax.staticLiteral(node) ? staticLiteral(syntax, types, node, domain, reports)
-                    : target !== null && target.kind === "Source" && target.position !== null ? this.annotations.get(target.site) : null;
+                    : target !== null && target.position !== null ? this.annotations.get(target.site) : null;
                 if (reports.stopped()) return false;
                 if (term !== null && sameTypeId(types.staticDomain(term), domain)) this.annotations.assign(node, term);
                 else if (!reports.report(Finding.staticArgument(syntax.span(node), input.binder === null ? null : syntax.span(input.binder)))) return false;
@@ -576,8 +589,8 @@ export class SignatureFormation {
         if (this.pending === null) throw new Error("Signature formation already closed");
         let argumentsList = new TypeList();
         if (syntax.kind(claim) !== "TypeApplication") return argumentsList;
-        const contract = bindings.typeBinding(syntax.child(claim, 0));
-        if (contract === null || contract.kind !== "Source") throw new Error("Missing source constraint");
+        const contract = bindings.sourceType(syntax.child(claim, 0));
+        if (contract === null) throw new Error("Missing source constraint");
         if (!this.pending.kinds.expect(syntax, types, claim, contract.owner, reports)) return null;
         const first = syntax.child(claim, 1);
         if (!this.resolveRange(syntax, bindings, types, first.index(), syntax.subtreeEnd(claim), self, reports, null, null)) return null;
