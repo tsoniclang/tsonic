@@ -43,7 +43,7 @@ export class ExternalBindings {
         const slot = this.next;
         if (slot >= source.externalCount()) return reports.report(Finding.plain(issueEXTERNAL01, syntax.span(node), null));
         this.next += 1;
-        if (source.external(slot).start() !== syntax.span(node).start()) {
+        if (source.external(slot).start !== syntax.span(node).start()) {
             return reports.report(Finding.plain(issueEXTERNAL01, syntax.span(node), null));
         }
         if (this.slots === null) this.slots = new PairIndex();

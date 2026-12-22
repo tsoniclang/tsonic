@@ -3,9 +3,8 @@ import type { ConstantId } from "../core/constant.js";
 import type { InstanceId, InstanceKey } from "../core/key.js";
 import type { Origin } from "../core/origin.js";
 import type { Run } from "../core/run.js";
-import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
-import type { ParameterRule } from "../source/parameter.js";
-import type { OperationEffects } from "../source/provider-effects.js";
+import { move, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
+import type { ExternalRules } from "../source/external.js";
 import type { ModuleId } from "../source/project.js";
 import type { CallSignature, Definition } from "./signature.js";
 
@@ -22,35 +21,19 @@ export class Delivery implements ImplicitlyCopyable {
     }
 }
 
-export class ProviderEffects implements ImplicitlyCopyable {
-    readonly operation: OperationEffects;
-    readonly parameters: Run<ParameterRule>;
-
-    constructor(operation: OperationEffects, parameters: Run<ParameterRule>) {
-        this.operation = operation;
-        this.parameters = parameters;
-    }
-}
-
-export class External implements ImplicitlyCopyable {
+export class External {
     readonly origin: Origin;
     readonly module: ModuleId;
     readonly name: string;
-    readonly revision: string;
-    // Position of the declaration in the contract text.
-    readonly start: uint32;
     readonly signature: CallSignature;
-    readonly effects: ProviderEffects;
+    readonly rules: ExternalRules;
 
-    constructor(definition: Definition, revision: string, start: uint32, signature: CallSignature,
-        effects: ProviderEffects) {
-        this.effects = effects;
+    constructor(definition: Definition, signature: CallSignature, rules: owned<ExternalRules>) {
         this.origin = definition.origin;
         this.module = definition.module;
         this.name = definition.name;
-        this.revision = revision;
-        this.start = start;
         this.signature = signature;
+        this.rules = move(rules);
     }
 }
 
@@ -61,10 +44,10 @@ export class ModuleConstant implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly value: ConstantId;
 
-    constructor(origin: Origin, module: ModuleId, name: string, type: TypeId, value: ConstantId) {
-        this.origin = origin;
-        this.module = module;
-        this.name = name;
+    constructor(definition: Definition, type: TypeId, value: ConstantId) {
+        this.origin = definition.origin;
+        this.module = definition.module;
+        this.name = definition.name;
         this.type = type;
         this.value = value;
     }

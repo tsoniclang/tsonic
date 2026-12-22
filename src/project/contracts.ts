@@ -144,7 +144,7 @@ export function admitContracts(module: ExternalModule, key: ModuleKey, source: S
         const affinity = item.affinity();
         const reentrant = item.reentrant();
         const obligation = item.obligation();
-        if (!isUint32(start) || start >= source.length || (position > 0 && rowAt(contracts, position - 1).start() >= start)
+        if (!isUint32(start) || start >= source.length || (position > 0 && rowAt(contracts, position - 1).start >= start)
             || !validInputs(parameters) || (failure !== "Never" && failure !== "MayFail")
             || (affinity !== "Independent" && affinity !== "CallingThread") || !validFlag(reentrant)
             || (obligation !== null && !validLabel(obligation))) return problems.invalid(InputIssue.external(key));

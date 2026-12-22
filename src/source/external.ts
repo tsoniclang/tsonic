@@ -6,20 +6,18 @@ import type { OperationEffects } from "./provider-effects.js";
 import type { ExternalParameter, ParameterRule } from "./parameter.js";
 
 export class ExternalRules {
-    private readonly revisionValue: string;
-    private readonly startValue: uint32;
+    readonly revision: string;
+    readonly start: uint32;
     private readonly parameters: List<ParameterRule>;
     readonly effects: OperationEffects;
 
     constructor(revision: string, start: uint32, parameters: owned<List<ParameterRule>>, effects: OperationEffects) {
-        this.revisionValue = revision;
-        this.startValue = start;
+        this.revision = revision;
+        this.start = start;
         this.parameters = move(parameters);
         this.effects = effects;
     }
 
-    revision(): string { return this.revisionValue; }
-    start(): uint32 { return this.startValue; }
     parameterCount(): uint32 { return rowCount(this.parameters); }
     parameter(slot: uint32): ParameterRule { return rowAt(this.parameters, slot); }
 }
@@ -42,8 +40,8 @@ export class ExternalContract {
 
     private attach(): void { attachRecord(this, this.slot); }
 
-    revision(): string { return readRecord(this, this.slot, "ExternalContract").rules.revision(); }
-    start(): uint32 { return readRecord(this, this.slot, "ExternalContract").rules.start(); }
+    revision(): string { return readRecord(this, this.slot, "ExternalContract").rules.revision; }
+    start(): uint32 { return readRecord(this, this.slot, "ExternalContract").rules.start; }
     parameterCount(): uint32 { return readRecord(this, this.slot, "ExternalContract").rules.parameterCount(); }
     parameter(slot: uint32): ExternalParameter {
         return readRecord(this, this.slot, "ExternalContract").rules.parameter(slot).parameter();
