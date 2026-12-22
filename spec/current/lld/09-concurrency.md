@@ -1,0 +1,227 @@
+# Low-level design, part 9: tasks, sequences, locks, threads and external operations
+
+This part covers `async`, `await`, `function*`, `yield`, the types of `tsonic/resources`, `using`, the check of what may go to another thread, and calls of external operations with their contracts.
+
+## 1. Files
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| typing/suspension (not written yet) | Whether `await` and `yield` are allowed here, their operand and their type | What lives across them |
+| typing/resources (not written yet) | Creating `Shared`, `Mutex` and `Atomic`, and the members of the library types | Loans, releases |
+| typing/guards (not written yet) | The local of `using`, and where the name of a guard may be | Whether the lock is held already |
+| typing/externals (not written yet) | `unsafe(() => …)`, and what a contract says about the inputs of a call | Choosing the overload |
+| lowering/suspension (not written yet) | `Start`, `Await`, `Yield` and the form of a body | Rules |
+| lowering/resources (not written yet) | Built-in calls, and the step into the payload of a `Shared` or a guard | Rules |
+| verify/suspension (not written yet) | The third walk, for bodies with a suspension: values that live across one, and a suspension while the body is being closed | Loans |
+| verify/suppliers (not written yet) | The one body, or external operation, that a function slot is known to hold | |
+| verify/threads (not written yet) | What a body does that ties it to its thread, over all bodies, and the demands that wait for the answer | Which types have the capability |
+| program/externals (not written yet) | One row of `ProgramRows.externals` for each external operation that is used | The provider |
+
+`signatures/threads` derives `Sendable` and `Shareable` of a type and `signatures/external` checks a contract against its declaration. Both exist and stay.
+
+**Entry points in files of other parts**
+
+| Where | What is added |
+| --- | --- |
+| typing/spine | an `await` goes to `awaited`, a call of the core operation `unsafe` to `acknowledged` |
+| typing/check | `yield` goes to `yielded`, `using` to `guarded`; the result of an async body is the argument of its `Task`, the one of a generator is void |
+| typing/callee, typing/calls | a member of a library type goes to `resourceMember`, `new` of one to `constructResource`; a chosen external operation goes through `permitted` |
+| typing/application | the change of a `mut` input is that of the contract |
+| typing/expressions, typing/statements | the variants of section 2 |
+| program/demand, program/targets | an external operation gets its id |
+
+## 2. Data
+
+| Type | Fields | Meaning |
+| --- | --- | --- |
+| `Awaiting` in typing/expressions | task | The expression has the type of the result |
+| `ResourceCall` in typing/expressions | operation, type, first, count | A built-in operation. A receiver is the first input. |
+| `Payload` in typing/expressions | base, access | The value inside a `Shared`, read only, or inside a guard, which can be changed |
+| `Yielding` in typing/statements | value | |
+| `Form` in typing/context | role, element | Ordinary, task or sequence, and what `return` or `yield` gives. An arrow is always ordinary. |
+| `Crossing` in verify/suspension | cut, earlier | A chain: this value was there before these suspensions |
+| `Closing` in verify/suspension | protect | On some path the body is being closed, and this is the region whose finalizer ran first |
+
+`Selected` stands for an external operation too: its header has the slot of the contract. A call that is acknowledged is the same `DirectCall`, with the whole `unsafe(…)` as its node. So there is no new expression for it, no closure and no operation in core. `using` is a `Declaration` of a local with the type `Guard<T>`.
+
+Core already has `Start`, `Await`, `Yield`, `PayloadStep`, `BuiltInTarget` and `ExternalId`. `Evidence` gets these questions: `form()`, `contract(external)`, `keeps(target, input)`, `replaces(target, input, failing)`, `unreliable(type)` for a type whose release can fail, `obliged(type)` for the class that has to be finished, and `sendable(type)`.
+
+## 3. Tasks and sequences
+
+1. `async function` and `function*` are ordinary functions for a caller. A call gives an owned `Task` or `Sequence`. It cannot fail and always completes: an error of the body arrives at `await` or at the advance. `Effects` answers this from the form of the body.
+2. `await` takes an owned `Task<T>` and gives a `T`. A name needs `move` (BODY04). `await` can fail. After an `await` of `Task<never>` nothing is reached.
+3. `yield` takes an owned value of the element type. It is a statement.
+4. SUSPEND02 is at the `await` or the `yield`, with the function or the arrow around it, if the form does not allow it. It is at the operand of `await`, with the word `async`, if that is not a task.
+5. The signature rules SUSPEND01 are in signatures already.
+6. A body of the form sequence begins with `Start`, after its inputs are owned. Its origin is the function, at the `*`.
+
+For the facts of typing, an `await` is a call without arguments, and `await` and `yield` have a second way out: the body is closed. `flow/routes` gets `routeClosed`. It passes handlers, enters each finalizer around, and goes on after it. Without it a finalizer would not know what holds at a `yield`, which cannot fail:
+
+    v = 4;  try { yield 1; } finally { see(v); }
+
+`Start` needs no route, because it is outside every region.
+
+## 4. Closing and failing releases
+
+`verify/forward` walks two more edges. Both are described in [part 0, section 5](00-core-and-program.md#5-releases).
+
+**closed.** `Start`, `Await` and `Yield` leave through `closed`, after `take`, with the state of `failed`. The edge passes all handlers around the suspension and waits at each finalizer. `Departing.failing` becomes `Departing.cause`: normal, error, or closed. A finalizer that runs for a closed edge and lets an error out keeps the cause closed for the frames around it. A `break` or `continue` that leaves such a finalizer arrives as usual.
+
+FINISH02 needs no new code: an exit of the `closed` edge lists what is still owned. It is at the suspension, with the declaration of the owner. For `Start` it is at the `*`, with the parameter.
+
+**released.** A release can fail if the type contains a task, a sequence, a function, an interface value or an open type. If `verify/suppliers` knows the function, its captures decide. The first walk notes each pair of scope and edge whose list has such a release, and the second walk reads this. After such a list the edge `(operation, released)` leaves from the point that part 0 gives for it, as an error does.
+
+    const k = new Ticket();
+    { const t = start(); }        // FINISH02: closing `t` can fail, and then `k` is lost
+    move(k).end();
+
+0.2.0 accepts this. `Effect` gets the field `written`: the body fails by an operation of the source, or by such a failure in something that it calls. DROP03 and FINISH03 ask for it. `fails` includes the releases.
+
+## 5. What lives across a suspension
+
+**Loans** (SUSPEND03, in `verify/loans`). A suspension breaks every loan, as a change of its place does, with the suspension as the cause. The exception is a loan that came inside of an owned input: it does not refer to the frame, and section 6 decides about it. A loan of a parameter that was passed by read or for change is broken like the others.
+
+| Held | Finding | Related |
+| --- | --- | --- |
+| in a temporary, which is always used later | at the suspension | where the temporary was filled |
+| in a value with a release, which the `closed` edge runs | at the suspension | the declaration |
+| in a named value or an input that is used later | at that use | the declaration |
+
+    async function f(x: int32): Task<int32> { const y = await pause(); return x + y; }     // SUSPEND03 at x
+    return read(new View(x), await pause());                                               // SUSPEND03 at the await
+    using g = m.lock();  return await pause();                                             // SUSPEND03 at the await
+
+A guard holds a loan of its mutex and has a release, so it needs no rule of its own. A dead loan is no finding. A new value of a local is not broken.
+
+**Values** (`verify/suspension`). The walk has one fact for each slot: the chain of suspensions since its value was stored. A suspension adds itself to the chain of each slot that holds something. A store of the whole slot removes it, and a join has the suspensions of both paths. Equal chains are one row, sorted by suspension. A use follows the chain, writes the pair of suspension and slot into `Facts.live`, and stops at a row that it has seen for this slot. So the work is the number of pairs and not the product. A temporary, and an owner with a release, live across a suspension as soon as they are there. The value that waits for a finalizer is used when the finalizer ends.
+
+This replaces the backward pass that part 3 announced. The backward pass would need a second walk against control, with finalizers and loops, for the same pairs. Here the slot that is used is known at the use, and that is where the finding is.
+
+**Closing twice** (CLOSE01, same walk). When a finalizer runs for a `closed` edge, the body has the fact `Closing`. A join keeps it if one path has it. A suspension that is reached with it is CLOSE01, with the whole `try`. This includes one after the finalizer:
+
+    while (ask()) { try { yield 1; } finally { break; } }
+    yield 2;                                                 // CLOSE01, accepted by 0.2.0
+
+A handler is not entered by closing, so `catch (e) { await retry(); }` is allowed.
+
+The walk runs only for a body with a suspension, after the other two, and only if the loans are in order. It uses `Forward` with its own `Rule`.
+
+## 6. Threads
+
+**Types.** `signatures/threads` answers for a type and collects the methods that it relies on. A function type, an interface, a loan and a guard have no capability by themselves.
+
+**Values at a suspension.** A task can go on in another thread. So each value that lives across a suspension has to be `Sendable`, else SEND01, at the positions of the table in section 5. This is also the answer for a loan inside of an owned input: its type is never `Sendable`.
+
+A function value is allowed if `verify/suppliers` knows it: a slot that one operation fills, from a `ClosureBuild`, a constant, or another such slot. Then its captures have to be owned and `Sendable`, a captured function has to be known in the same way, and its body must not be tied to its thread. An external operation is asked for `independent`.
+
+**Bodies.** A body is tied to its thread if it, or anything it calls, does one of these:
+
+| Operation | Related position |
+| --- | --- |
+| a call of an external operation that is not `independent` | the call |
+| a call through a function value that is not known, or through an interface | the call |
+| a release of a value with a function that is not known, or of an interface value | its declaration |
+
+A handler does not help, because the operation has run. A release runs the hooks of its type, so they count as calls. A loan releases nothing. The body of an arrow does not count for the function that makes it. A call of an async function or a generator counts as a call of its body, because its first part, or its end, runs here.
+
+`verify/threads` adds each body after it is verified: its own first reason and its calls. `solve` runs once at the end. It goes from the bodies with a reason of their own to their callers, breadth first and in the order of the source, so the reason that is reported is one with the fewest calls between.
+
+**Demands.** A demand is a site and a body. It comes from a type argument or a bound that relies on methods, or from a function that lives across a suspension. SEND01 is at the site, with the reason. For a function value the site is its declaration. If the type is open, each instance makes its own demand with its closed type. A demand of an overload that was not chosen is discarded with the attempt.
+
+    function send<T extends Sendable>(x: T): void {}
+    send<Handle>(h);       // SEND01 at Handle, with the call of the external operation in its hook
+
+## 7. Shared ownership and locks
+
+| Written | Core | Can fail |
+| --- | --- | --- |
+| `new Shared<T>(v)`, `new Mutex<T>(v)`, `new Atomic<T>(v)` | `Call` of the built-in, the value is owned | no |
+| `s.value`, `g.value` | a place with a `PayloadStep` | |
+| `s.weak()`, `w.upgrade()` | `Call`, the receiver is read. The result of `upgrade` is `Shared<T> \| null`. | no |
+| `m.lock()` | `Call`, the receiver is read and the loan stays in the guard | yes, if this thread holds it already |
+| `a.load()`, `a.store(v)` | `Call`, the receiver is read | no |
+
+- A payload must not depend on anything: `keeps` is true for the input of all three constructors, so `verify/retention` gives ORIGIN02. A store through `g.value` goes to a persistent place, by the same rule as a store into a `@reference` object.
+- A payload with a type that has to be finished is FINISH02 at the `new`, with the class. This is a rule of verify, so it holds for each instance.
+- `s.value` is read only (FIELD06 for a store) and nothing can be moved out of it or out of `g.value` (MOVE01).
+- Another member is FIELD04. A member that is not called is BODY05. A wrong number of arguments is CALL02.
+- RESOURCE01 for `Atomic` is in signatures. The constructor asks the same function.
+
+**Guards.** `using g = m.lock();` is the only place where a lock can be taken. LOCK01 is at another initializer, with the declaration, and at any other call of `lock`. The name of a guard is only allowed before `.value` and not in an arrow, else LOCK01 at the name, with the name in the declaration.
+
+A guard is a slot that is released at the end of its block. Its payload is storage of this slot. So a loan of `g.value` cannot leave the block: that is ORIGIN02 with the declaration, from the rules of part 3.
+
+While a guard lives, a change or a move of the mutex is LOAN02 at the change, with the declaration of the guard. It is not reported at the end of the block, because the release is certain. LOCK02 is at the declaration of the second guard, with that of the first: the loan of the new guard has one entry, and a guard that is held has the same region as its only entry. If the region is not sure, the lock fails at run time.
+
+## 8. External operations
+
+A contract gives, for the operation: may fail, independent, reentrant, a condition in words. For each input: what is changed after success and after an error, whether it is kept, whether a function is called during the call or kept, and a condition on the value.
+
+| Fact | Used by |
+| --- | --- |
+| may fail | `outcomeOf`, `scan` |
+| change `None`, `Contents`, `Replace`, for each of the two ends | typing: facts of the place after the call and at the handler. verify: `replaces`, on the edge it belongs to |
+| kept | `verify/retention` |
+| independent | `verify/threads` |
+| condition | `permitted` |
+| reentrant, called during the call | the row in `Program`. A function that is passed can be called in any case, so no check depends on it. |
+
+After `Contents`, what is known about the place itself stays and what is known about anything below it ends. After `Replace` both end. After `None` nothing changes, although the parameter is `mut`. At an error the caller has the facts of the second column: the inputs that were moved are gone, and the inputs that were changed are as the contract says.
+
+**Acknowledgement.** An operation with a condition, on itself or on an input, has to be the direct body of `unsafe(() => …)`:
+
+| Finding | Where | Related |
+| --- | --- | --- |
+| UNSAFE01 | a call without it, or the name used as a value | the name in the declaration |
+| UNSAFE02 | `unsafe` around something that is not a call written in place; or the inner call, if its operation has no condition | the name in the declaration, if there is one |
+| UNSAFE03 | an input that is known to break a condition | the parameter |
+
+`acknowledged` unpacks the arrow: no parameters, no written result, an expression that is a call. The call is typed at this place, by the usual selection, with a mark that belongs to its request and not to its arguments. So `unsafe(() => abs(abs(x)))` is UNSAFE01 at the inner call. A function of the program with the name `unsafe` is an ordinary function.
+
+UNSAFE03 uses the values that typing knows. If the value is only known in an instance, `instances/checks` finds it like a shift that is too large.
+
+**In the program.** `ProgramRows.externals` has one row for each operation that is used, in the order of first use: module, name, signature, contract. An external operation as a value is a `CallableConstant` with this id. Evaluation stops at a call of it, of `lock`, and of a function that is not ordinary (CONST03, exists).
+
+## 9. Retention
+
+- A generator keeps all of its inputs from `Start` on. An input whose type has a loan field is ORIGIN02 at the parameter, with the `*`. For a function or an interface value the caller gets the finding, as for any input that is kept.
+- An async function keeps nothing by itself: what lives across a suspension has no loans (section 6).
+- A value that is yielded, and the result of an async function, must not depend on anything. `yield new View(p.n)` with a local `p` is ORIGIN02. 0.2.0 accepts it, although the value can outlive the sequence.
+
+## 10. Rules
+
+| Rules | Decided in |
+| --- | --- |
+| R141, R165, R171–177 | signatures, exist |
+| R114, R269 | types, typing/resources |
+| R272, R273 | typing/suspension |
+| R274–277 | typing/externals, instances/checks |
+| R330 for guards, R372 | typing/guards, verify/loans |
+| R373 | verify/loans |
+| R374–376 | verify/loans, verify/suspension |
+| R377 | verify/suspension |
+| R378 | verify/ownership, from the `closed` edge |
+| R379, R380 | verify/suspension, verify/suppliers, verify/threads |
+| CONST03 for tasks, locks and external operations | evaluate, exists |
+
+Differences from 0.2.0:
+- The two programs above with `break` in a finalizer and with a yielded view are refused.
+- A value that has to be finished must not be lost if a release fails (section 4).
+- A local whose two function values are both known, and which is stored only once after its declaration, is still not known. This is the same as before. A `let` that is stored once is known, which 0.2.0 refuses.
+- SEND01 is reported once the loans of the body are in order.
+- An operation that ties a body to its thread is the one with the fewest calls between, not the last one found.
+- LOCK02 also holds for a lock through a local loan of the same mutex.
+- After an error, a local whose initializer failed is not LOCAL01 as well.
+
+## 11. Tests
+
+- `test/cases/corpus/concurrency`: one case for each row and example of sections 3 to 9. The probes of 0.2.0 for this design are among them.
+- `test/verify`: hand-written bodies for `closed` and `released` on each kind of exit, with nested finalizers that end normally, fail, return and jump; for chains over branches and loops; and for `verify/threads` with bodies in both orders and in a cycle.
+- `test/evaluate`: every kind of body with a suspension stops the evaluation with its trail.
+- Random bodies with suspensions, compared with 0.2.0. A second implementation by enumeration of paths gives `live`, CLOSE01 and the releases of `closed`.
+- The interpreter does not run tasks. The backend runs the emitted programs: completion, error, closing before the first advance, closing at each suspension, an error while closing, and a lock that is taken twice.
+- 1,000 suspensions with 1,000 locals, of which few are used later, with the work that is charged.
+
+## 12. Open
+
+None. Async methods, async arrows, async generators and `for … of` are not part of the language yet.

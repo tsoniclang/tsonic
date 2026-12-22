@@ -5,7 +5,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import type { TypedRows } from "./body.js";
 import { Collection } from "./arrays.js";
-import { FunctionValue, noteFunction, settled } from "./callables.js";
+import { emptied, FunctionValue, noteFunction, settled } from "./callables.js";
 import { PartialCall } from "./callee.js";
 import { Solution } from "./solutions.js";
 import { CheckedCall, type DeclaredCall, Invocation, type Selection } from "./calls.js";
@@ -53,7 +53,8 @@ export class Apply implements ImplicitlyCopyable {
         if (is<Explicit>(target)) {
             const input = results.pop();
             const result = target.select(context, rows, input, reports);
-            if (target.moving && result !== null) context.flow.invalidate(rows, input, context.bindings.syntax().span(node), reports);
+            const site = context.bindings.syntax().span(node);
+            if (target.moving && result !== null) emptied(context, rows, input, site, reports);
             return result === null ? faulty(context, rows, node) : result;
         }
         if (is<CheckedCall>(target)) {

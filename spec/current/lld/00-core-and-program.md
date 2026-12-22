@@ -208,7 +208,7 @@ A release can fail if the cleanup of its type reaches a task, a sequence, a func
 - A `break` or `continue` ends the close only if the destination is outside the finalizer that is running because of the close. The change takes effect on arrival after the loop or at its step. A release that fails on the way still belongs to the close. Handlers work normally after arrival. Verify rejects any reachable further suspension (CLOSE01), including one reached through a loop back edge.
 - The `failed` and the `closed` edge of one operation have the same list in every scope that both leave, because in both cases the operation has taken its inputs and given no result.
 
-        try { using child = start(); await other(); } catch (error) { note(1); }
+        try { const child = start(); await other(); } catch (error) { note(1); }
         await last();      // not reached while closing, also if closing `child` fails
 
 In this example the `break` exits the inner finalizer and its loop. Execution remains in the outer finalizer that is unwinding the suspension. Its error bypasses the handler, so the second wait cannot run during close.
