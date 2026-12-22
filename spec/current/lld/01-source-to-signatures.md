@@ -199,6 +199,8 @@ A scalar carries its domain and exact bits. Constants distinguish scalar, text, 
 
 The three closed-type queries use component data supplied by the declaration pass, with work lists for recursive declarations. A read view and an exclusive view have different copy and transfer conditions. A zero-length array has no stored element. Open variables retain their conservative obligations.
 
+For every closed value type that reaches a body or the program boundary, publish one immutable `Properties` row. Its `borrows` flag includes stored views in nonempty aggregates. Its `bitwise` flag permits a copy without any operation on a component, including retention of a handle. The `sendable` and `shareable` flags give independent guarantees for transferring ownership and sharing access. All four answers apply to the type as a whole. A particular closure may need additional facts about its captures. An open type or a pattern has no published row. The driver completes the component analysis before publishing a closed body.
+
 ## 7. Signatures
 
 | File | Data and work | Excludes |
@@ -269,6 +271,7 @@ These are the read interfaces. Grouped names share the stated input or result. A
 | | `environment(id)` | Substitution environment |
 | | `open(type), patterned(type)` | Presence of variables or holes |
 | | `bounds(variable)` | Declared requirements |
+| | `properties(type)` | `Properties { borrows, bitwise, sendable, shareable }` for a published closed value type |
 | | `literal(id)` | Pooled literal |
 | Headers | `types()` | Type store for the published signatures |
 | | `at(declaration)` | Published header? |
