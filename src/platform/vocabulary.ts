@@ -143,6 +143,7 @@ export type InvocationEndpoint = "SourceEndpoint" | "TemplateEndpoint" | "Requir
     | "ExternalEndpoint" | "CallableValueEndpoint";
 export type ReleaseRole = "Binding" | "Temporary" | "Installation" | "Overwrite";
 export type IndexMode = "Constant" | "Bounded" | "Dynamic";
+export type CallableAccess = "Read" | "Mut";
 export type CallReceiver = ReceiverAccess | "Static";
 export type PlacePart = "Whole" | "Payload";
 export type LiveRole = "Binding" | "Prepared";

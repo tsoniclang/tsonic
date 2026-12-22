@@ -254,7 +254,10 @@ to `readProject` alongside ordinary file inputs from that same instance such as
 `model/range.ts` and `model/ids.ts`. Its type exports forward the selected
 `tsonic/core` declarations and its Error constructor comes from
 `tsonic/resources`. Neither the file path nor the seed definitions grant
-authority. Forward the canonical `move` value through the same module.
+authority. Forward the canonical `move` value and `origins` type through the same
+module. A read selected by a credential can borrow only from the program
+that validated it. Use the explicit receiver origin on that result. The
+seed erases the origin type while preserving the actual borrowed value.
 For an independent working table with no observable cleanup, moving a
 whole owner on its last use passes its existing JS storage directly to
 the next owner. That transfer needs no runtime operation apart from the

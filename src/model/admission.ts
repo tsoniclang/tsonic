@@ -1,3 +1,4 @@
+import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { RowField, EnvelopeField, InvalidField, InputCode } from "../platform/vocabulary.js";
 export type { DescriptorField, InputCode } from "../platform/vocabulary.js";
 import { budgetBytes, budgetModules, budgetWork, chargeDecode, chargeInventory, type Budget } from "./charges.js";
@@ -7,18 +8,29 @@ import { type ByteWidth, narrowWidth } from "../platform/input.js";
 import { Charge, Counter, dimensionName, LimitIssue } from "./limits.js";
 import type { ModuleKey, ProjectLimits } from "./project.js";
 
+class InputIssueFields {
+    readonly code: InputCode;
+    readonly field: InvalidField;
+    readonly key: ModuleKey | null;
+    readonly path: string | null;
+
+    constructor(code: InputCode, field: InvalidField, key: ModuleKey | null, path: string | null) {
+        this.code = code;
+        this.field = field;
+        this.key = key;
+        this.path = path;
+    }
+}
+
 export class InputIssue {
-    readonly #code: InputCode;
-    readonly #field: InvalidField;
-    readonly #key: ModuleKey | null;
-    readonly #path: string | null;
+    private readonly slot: PrivateRecord<InputIssueFields>;
 
     private constructor(code: InputCode, field: InvalidField, key: ModuleKey | null, path: string | null) {
-        this.#code = code;
-        this.#field = field;
-        this.#key = key;
-        this.#path = path;
+        this.slot = storeRecord("InputIssue", new InputIssueFields(code, field, key, path));
+        this.attach();
     }
+
+    private attach(): void { attachRecord(this, this.slot); }
 
     static envelope(field: EnvelopeField): InputIssue {
         return new InputIssue("IN01", field, null, null);
@@ -56,10 +68,10 @@ export class InputIssue {
         return new InputIssue("IN07", "root", key, null);
     }
 
-    code(): InputCode { return this.#code; }
-    field(): InvalidField { return this.#field; }
-    key(): ModuleKey | null { return this.#key; }
-    diagnosticPath(): string | null { return this.#path; }
+    code(): InputCode { return readRecord(this, this.slot, "InputIssue").code; }
+    field(): InvalidField { return readRecord(this, this.slot, "InputIssue").field; }
+    key(): ModuleKey | null { return readRecord(this, this.slot, "InputIssue").key; }
+    diagnosticPath(): string | null { return readRecord(this, this.slot, "InputIssue").path; }
 }
 
 export class Problems {

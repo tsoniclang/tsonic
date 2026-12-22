@@ -4,6 +4,7 @@ export type float64 = number;
 export type borrow<Value> = Value;
 export type mut<Value> = Value;
 export type owned<Value> = Value;
+export type origins<Value, _Source> = Value;
 export interface ImplicitlyCopyable {}
 
 // The JS representation of an independent owner without a drop action

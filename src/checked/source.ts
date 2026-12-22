@@ -1,3 +1,4 @@
+import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { NodeKind } from "../platform/vocabulary.js";
 export type { NodeKind } from "../platform/vocabulary.js";
 import { type SyntaxForm, formAdd, formAmpAssign, formArrow, formArrowParameter, formAssign, formAwait,
@@ -24,7 +25,7 @@ import { issueCredential } from "../platform/identity.js";
 import { NodeId } from "../model/ids.js";
 import type { ModuleKey } from "../model/project.js";
 import { readSpan, type Span } from "../model/span.js";
-import { Error, type borrow, type owned, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type origins, type owned, type uint32 } from "../platform/core.js";
 import type { SyntaxFile } from "../syntax/tree.js";
 import type { ProgramData } from "./data.js";
 import { type NodeRef, Read, ReferenceRange, validate } from "./references.js";
@@ -165,70 +166,133 @@ function nodeKind(form: SyntaxForm): NodeKind {
 
 export type NodeRange = ReferenceRange<NodeId>;
 
-export class ChildRange {
-    readonly #data: borrow<ProgramData>;
-    readonly #node: NodeId;
+class ChildRangeFields {
+    readonly data: borrow<ProgramData>;
+    readonly node: NodeId;
 
     constructor(data: ProgramData, node: owned<NodeId>) {
-        this.#data = data;
-        this.#node = node;
+        this.data = data;
+        this.node = node;
+    }
+}
+
+export class ChildRange {
+    private readonly slot: PrivateRecord<ChildRangeFields>;
+
+    constructor(data: ProgramData, node: owned<NodeId>) {
+        this.slot = storeRecord("ChildRange", new ChildRangeFields(data, node));
+        this.attach();
     }
 
-    count(): uint32 { return this.#data.bindings.syntax().childCount(this.#node); }
+    private attach(): void { attachRecord(this, this.slot); }
 
-    at(position: uint32): NodeRef {
-        const child = this.#data.bindings.syntax().child(this.#node, position);
-        return issueCredential(this.#data.refs.node, child.index());
+    count(): uint32 {
+        const view = readRecord(this, this.slot, "ChildRange");
+        return view.data.bindings.syntax().childCount(view.node);
+    }
+
+    at(position: owned<uint32>): NodeRef {
+        const view = readRecord(this, this.slot, "ChildRange");
+        const child = view.data.bindings.syntax().child(view.node, position);
+        return issueCredential(view.data.refs.node, child.index());
+    }
+}
+
+class CheckedNodeFields {
+    readonly data: borrow<ProgramData>;
+    readonly node: NodeId;
+
+    constructor(data: ProgramData, node: owned<NodeId>) {
+        this.data = data;
+        this.node = node;
     }
 }
 
 export class CheckedNode {
-    readonly #data: borrow<ProgramData>;
-    readonly #node: NodeId;
+    private readonly slot: PrivateRecord<CheckedNodeFields>;
 
     constructor(data: ProgramData, node: owned<NodeId>) {
-        this.#data = data;
-        this.#node = node;
+        this.slot = storeRecord("CheckedNode", new CheckedNodeFields(data, node));
+        this.attach();
     }
 
-    kind(): NodeKind { return nodeKind(this.#data.bindings.syntax().kind(this.#node)); }
-    span(): Span { return this.#data.bindings.syntax().span(this.#node); }
+    private attach(): void { attachRecord(this, this.slot); }
+
+    kind(): NodeKind {
+        const view = readRecord(this, this.slot, "CheckedNode");
+        return nodeKind(view.data.bindings.syntax().kind(view.node));
+    }
+    span(): Span {
+        const view = readRecord(this, this.slot, "CheckedNode");
+        return view.data.bindings.syntax().span(view.node);
+    }
     functionModifier(): Span | null {
-        const modifier = this.#data.bindings.syntax().functionModifier(this.#node);
+        const view = readRecord(this, this.slot, "CheckedNode");
+        const modifier = view.data.bindings.syntax().functionModifier(view.node);
         return modifier === null ? null : readSpan(modifier.span);
     }
-    children(): ChildRange { return new ChildRange(this.#data, this.#node); }
-    exported(): boolean { return this.#data.bindings.syntax().isExported(this.#node); }
-    stringValue(): string { return this.#data.bindings.syntax().stringValue(this.#node); }
-    name(): string { return this.#data.bindings.syntax().spelling(this.#node); }
+    children(): ChildRange {
+        const view = readRecord(this, this.slot, "CheckedNode");
+        return new ChildRange(view.data, view.node);
+    }
+    exported(): boolean {
+        const view = readRecord(this, this.slot, "CheckedNode");
+        return view.data.bindings.syntax().isExported(view.node);
+    }
+    stringValue(): string {
+        const view = readRecord(this, this.slot, "CheckedNode");
+        return view.data.bindings.syntax().stringValue(view.node);
+    }
+    name(): string {
+        const view = readRecord(this, this.slot, "CheckedNode");
+        return view.data.bindings.syntax().spelling(view.node);
+    }
+}
+
+class SourceUnitFields {
+    readonly data: borrow<ProgramData>;
+    readonly file: borrow<SyntaxFile>;
+
+    constructor(data: ProgramData, position: owned<uint32>) {
+        this.data = data;
+        this.file = data.bindings.syntax().file(position);
+    }
 }
 
 export class SourceUnit {
-    readonly #data: borrow<ProgramData>;
-    readonly #file: borrow<SyntaxFile>;
+    private readonly slot: PrivateRecord<SourceUnitFields>;
 
     constructor(data: ProgramData, position: owned<uint32>) {
-        this.#data = data;
-        this.#file = data.bindings.syntax().file(position);
+        this.slot = storeRecord("SourceUnit", new SourceUnitFields(data, position));
+        this.attach();
     }
 
-    key(): ModuleKey { return this.#file.parsed.unit().key(); }
-    logicalPath(): string { return this.#file.parsed.unit().logicalPath(); }
-    diagnosticPath(): string { return this.#file.parsed.unit().diagnosticPath(); }
-    text(): string { return this.#file.parsed.unit().text().content(); }
-    lineAt(offset: uint32): uint32 | null { return this.#file.parsed.lineAt(offset); }
-    columnAt(offset: uint32): uint32 | null { return this.#file.parsed.columnAt(offset); }
-    root(): NodeRef { return issueCredential(this.#data.refs.node, this.#file.root().index()); }
+    private attach(): void { attachRecord(this, this.slot); }
+
+    key(): ModuleKey { return readRecord(this, this.slot, "SourceUnit").file.parsed.unit().key(); }
+    logicalPath(): string { return readRecord(this, this.slot, "SourceUnit").file.parsed.unit().logicalPath(); }
+    diagnosticPath(): string { return readRecord(this, this.slot, "SourceUnit").file.parsed.unit().diagnosticPath(); }
+    text(): string { return readRecord(this, this.slot, "SourceUnit").file.parsed.unit().text().content(); }
+    lineAt(offset: uint32): uint32 | null { return readRecord(this, this.slot, "SourceUnit").file.parsed.lineAt(offset); }
+    columnAt(offset: uint32): uint32 | null {
+        return readRecord(this, this.slot, "SourceUnit").file.parsed.columnAt(offset);
+    }
+    root(): NodeRef {
+        const view = readRecord(this, this.slot, "SourceUnit");
+        return issueCredential(view.data.refs.node, view.file.root().index());
+    }
 
     nodes(): NodeRange {
-        return new ReferenceRange<NodeId>(this.#data.refs.node, this.#file.start, this.#file.parsed.count());
+        const view = readRecord(this, this.slot, "SourceUnit");
+        return new ReferenceRange<NodeId>(view.data.refs.node, view.file.start, view.file.parsed.count());
     }
 
-    node(reference: NodeRef): Read<CheckedNode> {
-        const position = validate(this.#data.refs.node, reference, this.#data.bindings.syntax().count());
+    node(reference: NodeRef): origins<Read<CheckedNode>, this> {
+        const view = readRecord(this, this.slot, "SourceUnit");
+        const position = validate(view.data.refs.node, reference, view.data.bindings.syntax().count());
         if (!position.ok()) return Read.failure<CheckedNode>(position.issue());
         const node = new NodeId(position.value());
-        if (this.#data.bindings.syntax().fileOf(node).position !== this.#file.position) return Read.crossed<CheckedNode>();
-        return Read.success(new CheckedNode(this.#data, node));
+        if (view.data.bindings.syntax().fileOf(node).position !== view.file.position) return Read.crossed<CheckedNode>();
+        return Read.success(new CheckedNode(view.data, node));
     }
 }

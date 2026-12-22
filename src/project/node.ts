@@ -33,12 +33,12 @@ const write = new ExternalParameter("Contents", "None", false, "Never", "None", 
 
 export function coreBinding(packageInstance: string): SourceInput {
     const library = new Library('import type { uint32 } from "tsonic/core";\n'
-        + 'export type { uint32, int32, float64, borrow, mut, owned, ImplicitlyCopyable } from "tsonic/core";\n'
+        + 'export type { uint32, int32, float64, borrow, mut, owned, origins, ImplicitlyCopyable } from "tsonic/core";\n'
         + 'export { move } from "tsonic/core";\n'
         + 'export { Error } from "tsonic/resources";\n');
     library.operation("export declare function isUint32(value: uint32): boolean;", [read], "Never");
     library.operation("export declare function invalidRange(message: string): never;", [read], "MayFail");
-    return library.input(packageInstance, "platform/core.ts", "platform-core-4");
+    return library.input(packageInstance, "platform/core.ts", "platform-core-5");
 }
 
 export function inputBinding(packageInstance: string): SourceInput {
@@ -77,7 +77,7 @@ export function vocabularyBinding(packageInstance: string): SourceInput {
         'export type ActualText = string; export type ArgumentAccess = string;\n'
         + 'export type ArithmeticPolicy = string; export type AssignmentToken = string;\n'
         + 'export type BranchOutcome = string; export type CallArgument = string;\n'
-        + 'export type CallReceiver = string; export type ConstantKind = string;\n'
+        + 'export type CallableAccess = string; export type CallReceiver = string; export type ConstantKind = string;\n'
         + 'export type ContainerForm = string; export type ConversionRule = string;\n'
         + 'export type CoreKind = string; export type DescriptorField = string;\n'
         + 'export type Dimension = string; export type EnvelopeField = string;\n'

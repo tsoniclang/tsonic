@@ -1,8 +1,9 @@
+import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { ReleaseKind, ExitKind } from "../platform/vocabulary.js";
 export type { ReleaseKind, ExitKind } from "../platform/vocabulary.js";
 import { actBranch, actTry } from "../check/action-kinds.js";
 import { formFor, formIf, formReturn, formThrow } from "../syntax/forms.js";
-import { type ContextId, type InstanceId, sameDeclarationId, type ScopeId } from "../model/ids.js";
+import { type ContextId, type NodeId, type InstanceId, sameDeclarationId, type ScopeId } from "../model/ids.js";
 import { issueCredential } from "../platform/identity.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedScopes, Completion, ScopeTableId } from "../check/contexts.js";
@@ -252,81 +253,125 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
     return count;
 }
 
-export class CheckedExit {
-    readonly #block: NodeRef;
-    readonly #scope: ScopeRef;
-    readonly #context: ContextRef;
-    readonly #reason: ExitReason;
-    readonly #source: NodeRef;
+class CheckedExitFields {
+    readonly data: borrow<ProgramData>;
+    readonly block: NodeId;
+    readonly scope: ScopeId;
+    readonly context: ContextId;
+    readonly reason: ExitReason;
+    readonly source: NodeId;
 
-    constructor(reason: ExitReason, source: NodeRef, block: NodeRef, scope: ScopeRef, context: ContextRef) {
-        this.#source = source;
-        this.#reason = reason;
-        this.#block = block;
-        this.#scope = scope;
-        this.#context = context;
+    constructor(data: ProgramData, reason: owned<ExitReason>, source: owned<NodeId>, block: owned<NodeId>,
+        scope: owned<ScopeId>, context: owned<ContextId>) {
+        this.data = data;
+        this.source = source;
+        this.reason = reason;
+        this.block = block;
+        this.scope = scope;
+        this.context = context;
     }
-
-    kind(): ExitKind {
-        if (this.#reason.same(exitThrow)) return "Throw";
-        if (this.#reason.same(exitClose)) return "Close";
-        if (this.#reason.same(exitBreak)) return "Break";
-        if (this.#reason.same(exitContinue)) return "Continue";
-        if (this.#reason.same(exitNormal)) return "Normal";
-        if (this.#reason.same(exitReturn)) return "Return";
-        if (this.#reason.same(exitNoReturn)) return "NoReturn";
-        throw new Error("Unknown exit");
-    }
-    source(): NodeRef { return this.#source; }
-    block(): NodeRef { return this.#block; }
-    scope(): ScopeRef { return this.#scope; }
-    context(): ContextRef { return this.#context; }
 }
 
-export class ExitRange {
-    readonly #data: borrow<ProgramData>;
-    readonly #inventory: ScopeTableId;
-    readonly #slot: uint32;
-    readonly #specialization: InstanceId | null;
-    readonly #scope: ScopeId;
-    readonly #context: ContextId;
+export class CheckedExit {
+    private readonly slot: PrivateRecord<CheckedExitFields>;
+
+    constructor(data: ProgramData, reason: owned<ExitReason>, source: owned<NodeId>, block: owned<NodeId>,
+        scope: owned<ScopeId>, context: owned<ContextId>) {
+        this.slot = storeRecord("CheckedExit", new CheckedExitFields(data, reason, source, block, scope, context));
+        this.attach();
+    }
+
+    private attach(): void { attachRecord(this, this.slot); }
+
+    kind(): ExitKind {
+        const view = readRecord(this, this.slot, "CheckedExit");
+        if (view.reason.same(exitThrow)) return "Throw";
+        if (view.reason.same(exitClose)) return "Close";
+        if (view.reason.same(exitBreak)) return "Break";
+        if (view.reason.same(exitContinue)) return "Continue";
+        if (view.reason.same(exitNormal)) return "Normal";
+        if (view.reason.same(exitReturn)) return "Return";
+        if (view.reason.same(exitNoReturn)) return "NoReturn";
+        throw new Error("Unknown exit");
+    }
+    source(): NodeRef {
+        const view = readRecord(this, this.slot, "CheckedExit");
+        return issueCredential(view.data.refs.node, view.source.index());
+    }
+    block(): NodeRef {
+        const view = readRecord(this, this.slot, "CheckedExit");
+        return issueCredential(view.data.refs.node, view.block.index());
+    }
+    scope(): ScopeRef {
+        const view = readRecord(this, this.slot, "CheckedExit");
+        return issueCredential(view.data.refs.scope, view.scope.index());
+    }
+    context(): ContextRef {
+        const view = readRecord(this, this.slot, "CheckedExit");
+        return issueCredential(view.data.refs.context, view.context.index());
+    }
+}
+
+class ExitRangeFields {
+    readonly data: borrow<ProgramData>;
+    readonly inventory: ScopeTableId;
+    readonly slot: uint32;
+    readonly specialization: InstanceId | null;
+    readonly scope: ScopeId;
+    readonly context: ContextId;
 
     constructor(data: ProgramData, inventory: owned<ScopeTableId>, slot: owned<uint32>, scope: owned<ScopeId>,
         context: owned<ContextId>, specialization: owned<InstanceId | null>) {
-        this.#data = data;
-        this.#inventory = inventory;
-        this.#slot = slot;
-        this.#specialization = specialization;
-        this.#scope = scope;
-        this.#context = context;
+        this.data = data;
+        this.inventory = inventory;
+        this.slot = slot;
+        this.specialization = specialization;
+        this.scope = scope;
+        this.context = context;
     }
+}
+
+export class ExitRange {
+    private readonly slot: PrivateRecord<ExitRangeFields>;
+
+    constructor(data: ProgramData, inventory: owned<ScopeTableId>, slot: owned<uint32>, scope: owned<ScopeId>,
+        context: owned<ContextId>, specialization: owned<InstanceId | null>) {
+        this.slot = storeRecord("ExitRange", new ExitRangeFields(data, inventory, slot, scope, context,
+            specialization));
+        this.attach();
+    }
+
+    private attach(): void { attachRecord(this, this.slot); }
 
     cleanupCount(): uint32 {
-        return this.#data.bodies.cleanupCount(this.#inventory, this.#slot, this.#specialization);
+        const view = readRecord(this, this.slot, "ExitRange");
+        return view.data.bodies.cleanupCount(view.inventory, view.slot, view.specialization);
     }
 
-    cleanupSource(index: uint32): NodeRef {
-        const site = this.#data.bodies.cleanupSource(this.#inventory, this.#slot, this.#specialization, index);
-        return issueCredential(this.#data.refs.node, site.index());
+    cleanupSource(index: owned<uint32>): NodeRef {
+        const view = readRecord(this, this.slot, "ExitRange");
+        const site = view.data.bodies.cleanupSource(view.inventory, view.slot, view.specialization, index);
+        return issueCredential(view.data.refs.node, site.index());
     }
 
     cleanupKind(index: uint32): ReleaseKind {
-        const site = this.#data.bodies.cleanupSource(this.#inventory, this.#slot, this.#specialization, index);
-        const slot = this.#data.bodies.releaseAt(this.#inventory, site, this.#specialization);
+        const view = readRecord(this, this.slot, "ExitRange");
+        const site = view.data.bodies.cleanupSource(view.inventory, view.slot, view.specialization, index);
+        const slot = view.data.bodies.releaseAt(view.inventory, site, view.specialization);
         if (slot === null || !slot.role.binding()) throw new Error("Missing cleanup binding");
         return releaseName(slot);
     }
 
-    count(): uint32 { return this.#data.bodies.scopes(this.#inventory).rangeAt(this.#slot).exitCount(); }
+    count(): uint32 {
+        const view = readRecord(this, this.slot, "ExitRange");
+        return view.data.bodies.scopes(view.inventory).rangeAt(view.slot).exitCount();
+    }
 
-    at(position: uint32): CheckedExit {
-        const scopes = this.#data.bodies.scopes(this.#inventory);
-        const body = scopes.rangeAt(this.#slot);
+    at(position: owned<uint32>): CheckedExit {
+        const view = readRecord(this, this.slot, "ExitRange");
+        const scopes = view.data.bodies.scopes(view.inventory);
+        const body = scopes.rangeAt(view.slot);
         const exit = scopes.exit(body, position);
-        const source = issueCredential(this.#data.refs.node, exit.source.index());
-        const block = issueCredential(this.#data.refs.node, body.block.index());
-        const scope = issueCredential(this.#data.refs.scope, this.#scope.index());
-        const context = issueCredential(this.#data.refs.context, this.#context.index());
-        return new CheckedExit(exit.kind, source, block, scope, context);
+        return new CheckedExit(view.data, exit.kind, exit.source, body.block, view.scope, view.context);
     }
 }

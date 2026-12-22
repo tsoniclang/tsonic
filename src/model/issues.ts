@@ -1,3 +1,4 @@
+import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { EvaluationFault, ActualText, ExpectedText } from "../platform/vocabulary.js";
 import { budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames, budgetEvaluationSteps,
     budgetInstances, budgetNodes, chargeFunction, chargeSpecialization, type SemanticCharge, type SyntaxCharge } from "./charges.js";
@@ -10,7 +11,7 @@ import { issueBIND01, issueBIND02, issueBIND03, issueBIND04, issueBIND05, issueB
 import { type Kind } from "./type-kinds.js";
 import { faultBounds, faultConversionRange, faultOverflow, faultShiftRange, faultThrow, faultZeroDivisor, type Fault } from "./operators.js";
 import { typeName } from "./type-names.js";
-import { Error, invalidRange, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Charge, codeName, Counter, type EvaluationSite, EvaluationTrail, type TrailMark, LimitIssue,
     type SourceCode } from "./limits.js";
@@ -50,7 +51,7 @@ export class Finding {
         this.code = code;
         this.span = span;
         this.related = related;
-        this.trail = trail;
+        this.trail = move(trail);
         this.expected = expected;
         this.actual = actual;
         this.production = production;
@@ -77,12 +78,12 @@ export class Finding {
     static selectionCycle(call: Span, dependency: Span, test: Span): Finding {
         let trail = createList<Span>();
         appendRow(trail, test);
-        return new Finding(issueLOOP02, call, dependency, null, null, null, null, trail);
+        return new Finding(issueLOOP02, call, dependency, null, null, null, null, move(trail));
     }
 
     static constant(code: ConstantCode, request: Span,
         origin: Span, trail: owned<List<Span>>, fault: Fault | null): Finding {
-        return new Finding(code.constant, request, origin, null, fault === null ? null : faultName(fault), null, null, trail);
+        return new Finding(code.constant, request, origin, null, fault === null ? null : faultName(fault), null, null, move(trail));
     }
 
     static simple(code: SimpleCode, span: Span): Finding {
@@ -217,11 +218,11 @@ export class Finding {
     }
 }
 
-export class Location {
-    readonly #path: string;
-    readonly #span: Span;
-    readonly #line: uint32;
-    readonly #column: uint32;
+class LocationFields {
+    readonly path: string;
+    readonly span: Span;
+    readonly line: uint32;
+    readonly column: uint32;
 
     constructor(span: Span, unit: UnitSource, point: LineLookup) {
         const line = point.ordinal();
@@ -229,30 +230,41 @@ export class Location {
         if (span.key().compare(unit.key()) !== 0 || line === null || column === null || !span.within(unit.text().length)) {
             throw new Error("Location outside scanned text");
         }
-        this.#path = unit.diagnosticPath();
-        this.#span = span;
-        this.#line = line;
-        this.#column = column;
+        this.path = unit.diagnosticPath();
+        this.span = span;
+        this.line = line;
+        this.column = column;
+    }
+}
+
+export class Location {
+    private readonly slot: PrivateRecord<LocationFields>;
+
+    constructor(span: Span, unit: UnitSource, point: LineLookup) {
+        this.slot = storeRecord("Location", new LocationFields(span, unit, point));
+        this.attach();
     }
 
-    key(): ModuleKey { return this.#span.key(); }
-    diagnosticPath(): string { return this.#path; }
-    span(): Span { return readSpan(this.#span); }
-    line(): uint32 { return this.#line; }
-    column(): uint32 { return this.#column; }
+    private attach(): void { attachRecord(this, this.slot); }
+
+    key(): ModuleKey { return readRecord(this, this.slot, "Location").span.key(); }
+    diagnosticPath(): string { return readRecord(this, this.slot, "Location").path; }
+    span(): Span { return readSpan(readRecord(this, this.slot, "Location").span); }
+    line(): uint32 { return readRecord(this, this.slot, "Location").line; }
+    column(): uint32 { return readRecord(this, this.slot, "Location").column; }
 }
 
 export interface SourceIndex {
     location(span: Span): Location;
 }
 
-export class RelatedSites {
-    readonly #items: List<Location> | null;
+class RelatedSitesFields {
+    readonly items: List<Location> | null;
 
     constructor(finding: Finding, lines: SourceIndex, requests: List<Span> | null) {
         const trail: borrow<List<Span> | null> = finding.trail;
         if (finding.related === null && finding.trailCount() === 0 && requests === null) {
-            this.#items = null;
+            this.items = null;
         } else {
             let items = createList<Location>();
             if (finding.related !== null) appendRow(items, lines.location(finding.related));
@@ -262,65 +274,95 @@ export class RelatedSites {
                 }
             }
             if (requests !== null) {
-                const first = finding.related !== null && compareSpans(finding.related, rowAt(requests, 0)) === 0 ? 1 : 0;
+                const first: uint32 = finding.related !== null && compareSpans(finding.related, rowAt(requests, 0)) === 0 ? 1 : 0;
                 for (let slot: uint32 = first; slot < rowCount(requests); slot += 1) {
                     appendRow(items, lines.location(rowAt(requests, slot)));
                 }
             }
-            this.#items = items;
+            this.items = move(items);
         }
     }
+}
 
-    count(): uint32 { return this.#items === null ? 0 : rowCount(this.#items); }
+export class RelatedSites {
+    private readonly slot: PrivateRecord<RelatedSitesFields>;
+
+    constructor(finding: Finding, lines: SourceIndex, requests: List<Span> | null) {
+        this.slot = storeRecord("RelatedSites", new RelatedSitesFields(finding, lines, requests));
+        this.attach();
+    }
+
+    private attach(): void { attachRecord(this, this.slot); }
+
+    count(): uint32 {
+        const view = readRecord(this, this.slot, "RelatedSites");
+        return view.items === null ? 0 : rowCount(view.items);
+    }
 
     at(position: owned<uint32>): borrow<Location> {
-        if (this.#items === null) invalidRange("Invalid related site");
-        return rowAt(this.#items, position);
+        const view = readRecord(this, this.slot, "RelatedSites");
+        if (view.items === null) invalidRange("Invalid related site");
+        return rowAt(view.items, position);
+    }
+}
+
+class DiagnosticFields {
+    readonly code: SourceCode;
+    readonly expected: Expected | null;
+    readonly actual: Actual | null;
+    readonly production: Production | null;
+    readonly spelling: string | null;
+    readonly primary: Location;
+    readonly related: RelatedSites;
+
+    constructor(finding: Finding, lines: SourceIndex, requests: List<Span> | null) {
+        this.code = codeName(finding.code);
+        this.expected = finding.expected;
+        this.actual = finding.actual;
+        this.production = finding.production;
+        this.spelling = finding.spelling;
+        this.primary = lines.location(finding.span);
+        this.related = new RelatedSites(finding, lines, requests);
     }
 }
 
 export class Diagnostic {
-    readonly #code: SourceCode;
-    readonly #expected: Expected | null;
-    readonly #actual: Actual | null;
-    readonly #production: Production | null;
-    readonly #spelling: string | null;
-    readonly #primary: Location;
-    readonly #related: RelatedSites;
+    private readonly slot: PrivateRecord<DiagnosticFields>;
 
     constructor(finding: Finding, lines: SourceIndex, requests: List<Span> | null) {
-        this.#code = codeName(finding.code);
-        this.#expected = finding.expected;
-        this.#actual = finding.actual;
-        this.#production = finding.production;
-        this.#spelling = finding.spelling;
-        this.#primary = lines.location(finding.span);
-        this.#related = new RelatedSites(finding, lines, requests);
+        this.slot = storeRecord("Diagnostic", new DiagnosticFields(finding, lines, requests));
+        this.attach();
     }
 
-    code(): SourceCode { return this.#code; }
-    key(): ModuleKey { return this.#primary.key(); }
-    diagnosticPath(): string { return this.#primary.diagnosticPath(); }
-    span(): Span { return this.#primary.span(); }
-    line(): uint32 { return this.#primary.line(); }
-    column(): uint32 { return this.#primary.column(); }
-    related(): borrow<RelatedSites> { return this.#related; }
-    expected(): Expected | null { return this.#expected; }
-    actual(): Actual | null { return this.#actual; }
-    production(): Production | null { return this.#production; }
-    spelling(): string | null { return this.#spelling; }
+    private attach(): void { attachRecord(this, this.slot); }
+
+    code(): SourceCode { return readRecord(this, this.slot, "Diagnostic").code; }
+    key(): ModuleKey { return readRecord(this, this.slot, "Diagnostic").primary.key(); }
+    diagnosticPath(): string { return readRecord(this, this.slot, "Diagnostic").primary.diagnosticPath(); }
+    span(): Span { return readRecord(this, this.slot, "Diagnostic").primary.span(); }
+    line(): uint32 { return readRecord(this, this.slot, "Diagnostic").primary.line(); }
+    column(): uint32 { return readRecord(this, this.slot, "Diagnostic").primary.column(); }
+    related(): borrow<RelatedSites> { return readRecord(this, this.slot, "Diagnostic").related; }
+    expected(): Expected | null { return readRecord(this, this.slot, "Diagnostic").expected; }
+    actual(): Actual | null { return readRecord(this, this.slot, "Diagnostic").actual; }
+    production(): Production | null { return readRecord(this, this.slot, "Diagnostic").production; }
+    spelling(): string | null { return readRecord(this, this.slot, "Diagnostic").spelling; }
 }
 
 export class Diagnostics {
-    readonly #items: List<Diagnostic>;
+    private readonly slot: PrivateRecord<List<Diagnostic>>;
 
     constructor(items: owned<List<Diagnostic>>) {
-        if (rowCount(items) === 0) throw new Error("Empty rejection");
-        this.#items = items;
+        this.slot = storeRecord("Diagnostics", move(items));
+        this.attach();
     }
 
-    count(): uint32 { return rowCount(this.#items); }
-    at(position: owned<uint32>): borrow<Diagnostic> { return rowAt(this.#items, position); }
+    private attach(): void { attachRecord(this, this.slot); }
+
+    count(): uint32 { return rowCount(readRecord(this, this.slot, "Diagnostics")); }
+    at(position: owned<uint32>): borrow<Diagnostic> {
+        return rowAt(readRecord(this, this.slot, "Diagnostics"), position);
+    }
 }
 
 function compareSpans(first: Span, second: Span): int32 {
@@ -423,7 +465,7 @@ export class Reports {
         this.flowDepth = 0;
         this.nodes = new Counter(budgetNodes, limits.nodes());
         this.diagnostics = new Counter(budgetDiagnostics, limits.diagnostics());
-        this.work = work;
+        this.work = move(work);
         this.instances = new Counter(budgetInstances, limits.instances());
         this.depth = limits.depth();
         const evaluation = limits.evaluation();
@@ -451,7 +493,7 @@ export class Reports {
         }
         if (this.requests === null) this.requests = createList<List<Span>>();
         const slot = rowCount(this.requests);
-        appendRow(this.requests, sites);
+        appendRow(this.requests, move(sites));
         for (let position = first; position < end; position += 1) editRow(this.findings, position).attach(slot);
         return true;
     }
@@ -552,7 +594,7 @@ export class Reports {
         if (this.stopped() || this.priorNodes !== null) return false;
         if (this.flowDepth !== 0 && rowCount(this.findings) - this.diagnostics.used() > this.diagnostics.remaining()) return true;
         if (this.flowDepth === 0 && !this.diagnostics.admitDiagnostic(finding.code, finding.span)) return false;
-        appendRow(this.findings, finding);
+        appendRow(this.findings, move(finding));
         return true;
     }
 
@@ -570,6 +612,6 @@ export class Reports {
                 appendRow(items, new Diagnostic(finding, lines, rowAt(this.requests, slot)));
             }
         }
-        return new Diagnostics(items);
+        return new Diagnostics(move(items));
     }
 }

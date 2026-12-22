@@ -1,3 +1,4 @@
+import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { ConstantKind } from "../platform/vocabulary.js";
 import { issueCredential } from "../platform/identity.js";
 import { kindAbsence, numeric } from "../model/type-kinds.js";
@@ -20,58 +21,75 @@ function elements(data: ProgramData, value: owned<ConstantValue>): borrow<Aggreg
     return data.bodies.constants.at(product);
 }
 
-export class CheckedConstant {
-    readonly #data: borrow<ProgramData>;
-    readonly #value: ConstantValue;
+class CheckedConstantFields {
+    readonly data: borrow<ProgramData>;
+    readonly value: ConstantValue;
 
     constructor(data: ProgramData, value: owned<ConstantValue>) {
-        this.#data = data;
-        this.#value = value;
+        this.data = data;
+        this.value = value;
+    }
+}
+
+export class CheckedConstant {
+    private readonly slot: PrivateRecord<CheckedConstantFields>;
+
+    constructor(data: ProgramData, value: owned<ConstantValue>) {
+        this.slot = storeRecord("CheckedConstant", new CheckedConstantFields(data, value));
+        this.attach();
     }
 
+    private attach(): void { attachRecord(this, this.slot); }
+
     kind(): ConstantKind {
-        const scalar = constantScalar(this.#value);
+        const view = readRecord(this, this.slot, "CheckedConstant");
+        const scalar = constantScalar(view.value);
         if (scalar !== null) {
             const domain = numeric(scalar.kind);
             if (domain !== null) return numericName(domain);
             return scalar.kind.same(kindAbsence) ? "Absence" : "Boolean";
         }
-        const product = constantAggregate(this.#value);
+        const product = constantAggregate(view.value);
         if (product !== null) return product.array ? "FixedArray" : "Nominal";
-        return constantFin(this.#value) === null ? "String" : "Fin";
+        return constantFin(view.value) === null ? "String" : "Fin";
     }
 
     type(): TypeRef {
-        const type = this.#data.headers.types().constantType(this.#value);
-        return issueCredential(this.#data.refs.type, type.index());
+        const view = readRecord(this, this.slot, "CheckedConstant");
+        const type = view.data.headers.types().constantType(view.value);
+        return issueCredential(view.data.refs.type, type.index());
     }
 
     text(): string {
-        const text = constantText(this.#value);
+        const text = constantText(readRecord(this, this.slot, "CheckedConstant").value);
         if (text === null) throw new Error("Not a string constant");
         return text;
     }
 
     boolean(): boolean {
-        const scalar = constantScalar(this.#value);
+        const scalar = constantScalar(readRecord(this, this.slot, "CheckedConstant").value);
         const value = scalar === null ? null : scalar.booleanValue();
         if (value === null) throw new Error("Not a boolean constant");
         return value;
     }
 
-    high(): uint32 { return numericBits(this.#value).high; }
-    low(): uint32 { return numericBits(this.#value).low; }
+    high(): uint32 { return numericBits(readRecord(this, this.slot, "CheckedConstant").value).high; }
+    low(): uint32 { return numericBits(readRecord(this, this.slot, "CheckedConstant").value).low; }
 
     index(): uint32 {
-        const value = constantFin(this.#value);
+        const value = constantFin(readRecord(this, this.slot, "CheckedConstant").value);
         if (value === null) throw new Error("Not a bounded index");
         return value.index;
     }
 
-    count(): uint32 { return elements(this.#data, this.#value).count; }
+    count(): uint32 {
+        const view = readRecord(this, this.slot, "CheckedConstant");
+        return elements(view.data, view.value).count;
+    }
 
-    at(position: uint32): CheckedConstant {
+    at(position: owned<uint32>): CheckedConstant {
+        const view = readRecord(this, this.slot, "CheckedConstant");
         if (!isUint32(position)) invalidRange("Invalid constant position");
-        return new CheckedConstant(this.#data, elements(this.#data, this.#value).constantAt(position));
+        return new CheckedConstant(view.data, elements(view.data, view.value).constantAt(position));
     }
 }

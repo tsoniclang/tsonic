@@ -1,3 +1,4 @@
+import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { Dimension, SourceCode, Operation, RefusalKind } from "../platform/vocabulary.js";
 export type { Dimension, SourceCode } from "../platform/vocabulary.js";
 import { budgetBytes, budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames,
@@ -271,38 +272,52 @@ export class Charge {
     }
 }
 
-export class ChargeSite {
-    readonly #charge: borrow<Charge>;
-    readonly #position: uint32;
+class ChargeSiteFields {
+    readonly charge: borrow<Charge>;
+    readonly position: uint32;
 
-    constructor(charge: Charge, position: uint32) {
-        this.#charge = charge;
-        this.#position = position;
+    constructor(charge: Charge, position: owned<uint32>) {
+        this.charge = charge;
+        this.position = position;
+    }
+}
+
+export class ChargeSite {
+    private readonly slot: PrivateRecord<ChargeSiteFields>;
+
+    constructor(charge: Charge, position: owned<uint32>) {
+        this.slot = storeRecord("ChargeSite", new ChargeSiteFields(charge, position));
+        this.attach();
     }
 
+    private attach(): void { attachRecord(this, this.slot); }
+
     key(): ModuleKey | null {
-        if (this.#position === this.#charge.depth) return this.#charge.key;
+        const view = readRecord(this, this.slot, "ChargeSite");
+        if (view.position === view.charge.depth) return view.charge.key;
         const span = this.span();
         if (span === null) invalidRange("Missing evaluation span");
         return span.key();
     }
 
     span(): Span | null {
-        if (this.#position === this.#charge.depth) {
-            const span = this.#charge.span;
+        const view = readRecord(this, this.slot, "ChargeSite");
+        if (view.position === view.charge.depth) {
+            const span = view.charge.span;
             return span === null ? null : readSpan(span);
         }
-        const rows: borrow<List<Span> | null> = this.#charge.requests;
+        const rows: borrow<List<Span> | null> = view.charge.requests;
         if (rows === null) invalidRange("Missing evaluation request");
-        return readSpan(rowAt(rows, this.#position));
+        return readSpan(rowAt(rows, view.position));
     }
 
     request(): ChargeSite | null {
-        return this.#position === 0 ? null : new ChargeSite(this.#charge, this.#position - 1);
+        const view = readRecord(this, this.slot, "ChargeSite");
+        return view.position === 0 ? null : new ChargeSite(view.charge, view.position - 1);
     }
 
     operation(): Operation {
-        const operation = this.#charge.operation;
+        const operation = readRecord(this, this.slot, "ChargeSite").charge.operation;
         const activity = projectLeft(operation);
         if (activity !== null) return activityName(activity);
         const code = projectRight(operation);
@@ -311,13 +326,13 @@ export class ChargeSite {
     }
 }
 
-export class LimitIssue {
-    readonly #capacity: boolean;
-    readonly #dimension: Budget;
-    readonly #used: uint32;
-    readonly #requested: ByteWidth;
-    readonly #ceiling: uint32;
-    readonly #site: Charge;
+class LimitIssueFields {
+    readonly capacity: boolean;
+    readonly dimension: Budget;
+    readonly used: uint32;
+    readonly requested: ByteWidth;
+    readonly ceiling: uint32;
+    readonly site: Charge;
 
     constructor(
         capacity: boolean,
@@ -327,36 +342,56 @@ export class LimitIssue {
         ceiling: uint32,
         site: owned<Charge>,
     ) {
-        this.#capacity = capacity;
-        this.#dimension = dimension;
-        this.#used = used;
-        this.#requested = requested;
-        this.#ceiling = ceiling;
-        this.#site = move(site);
+        this.capacity = capacity;
+        this.dimension = dimension;
+        this.used = used;
+        this.requested = requested;
+        this.ceiling = ceiling;
+        this.site = move(site);
+    }
+}
+
+export class LimitIssue {
+    private readonly slot: PrivateRecord<LimitIssueFields>;
+
+    constructor(
+        capacity: boolean,
+        dimension: Budget,
+        used: uint32,
+        requested: ByteWidth,
+        ceiling: uint32,
+        site: owned<Charge>,
+    ) {
+        this.slot = storeRecord("LimitIssue", new LimitIssueFields(capacity, dimension, used, requested,
+            ceiling, move(site)));
+        this.attach();
     }
 
+    private attach(): void { attachRecord(this, this.slot); }
+
     kind(): RefusalKind {
-        return this.#capacity ? "capacity" : "budget";
+        return readRecord(this, this.slot, "LimitIssue").capacity ? "capacity" : "budget";
     }
 
     dimension(): Dimension {
-        return dimensionName(this.#dimension);
+        return dimensionName(readRecord(this, this.slot, "LimitIssue").dimension);
     }
 
     used(): uint32 {
-        return this.#used;
+        return readRecord(this, this.slot, "LimitIssue").used;
     }
 
     requested(): ByteWidth {
-        return this.#requested;
+        return readRecord(this, this.slot, "LimitIssue").requested;
     }
 
     ceiling(): uint32 {
-        return this.#ceiling;
+        return readRecord(this, this.slot, "LimitIssue").ceiling;
     }
 
     site(): ChargeSite {
-        return new ChargeSite(this.#site, this.#site.depth);
+        const view = readRecord(this, this.slot, "LimitIssue");
+        return new ChargeSite(view.site, view.site.depth);
     }
 }
 
@@ -394,6 +429,7 @@ export class Counter {
 
     issue(this: owned<Counter>): LimitIssue {
         const issue = move(this.refusal);
+        this.refusal = null;
         if (issue === null) invalidRange("No limit issue recorded");
         return move(issue);
     }

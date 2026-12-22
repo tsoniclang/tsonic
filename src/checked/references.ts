@@ -1,9 +1,10 @@
+import { attach, attachRecord, inspect, protect, readRecord, storeRecord, type PrivateRecord, type PrivateValue } from "../platform/private.js";
 import type { ReferenceCode } from "../platform/vocabulary.js";
 export type { ReferenceCode } from "../platform/vocabulary.js";
 import type { CoreDeclaration } from "../model/core.js";
 import type { ContextId, DeclarationId, EntryId, ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import { chooseLeft, chooseRight, isLeft, leftValue, rightValue, type Choice } from "../platform/choice.js";
-import { type borrow, type ImplicitlyCopyable, invalidRange, isUint32, type owned, type uint32 } from "../platform/core.js";
+import { move, type borrow, type ImplicitlyCopyable, invalidRange, isUint32, type owned, type uint32 } from "../platform/core.js";
 import { type Authority, createAuthority, type Credential, inspectCredential, issueCredential } from "../platform/identity.js";
 
 export type CoreRef = Credential<CoreDeclaration>;
@@ -16,24 +17,30 @@ export type ScopeRef = Credential<ScopeId>;
 export type ContextRef = Credential<ContextId>;
 
 export class ReferenceIssue implements ImplicitlyCopyable {
-    readonly #code: ReferenceCode;
+    private readonly slot: PrivateValue<ReferenceCode>;
 
     constructor(code: ReferenceCode) {
-        this.#code = code;
+        this.slot = protect("ReferenceIssue", code);
+        this.attach();
     }
 
-    code(): ReferenceCode { return this.#code; }
+    private attach(): void { attach(this, this.slot); }
+
+    code(): ReferenceCode { return inspect(this, this.slot, "ReferenceIssue"); }
 }
 
 export class Read<Value> {
-    readonly #answer: Choice<Value, ReferenceIssue>;
+    private readonly slot: PrivateRecord<Choice<Value, ReferenceIssue>>;
 
     private constructor(answer: owned<Choice<Value, ReferenceIssue>>) {
-        this.#answer = answer;
+        this.slot = storeRecord("Read", move(answer));
+        this.attach();
     }
 
+    private attach(): void { attachRecord(this, this.slot); }
+
     static success<Value>(value: owned<Value>): Read<Value> {
-        return new Read<Value>(chooseLeft<Value, ReferenceIssue>(value));
+        return new Read<Value>(chooseLeft<Value, ReferenceIssue>(move(value)));
     }
 
     static failure<Value>(issue: owned<ReferenceIssue>): Read<Value> {
@@ -44,9 +51,9 @@ export class Read<Value> {
         return Read.failure<Value>(new ReferenceIssue("REF04"));
     }
 
-    ok(): boolean { return isLeft(this.#answer); }
-    value(): borrow<Value> { return leftValue(this.#answer); }
-    issue(): borrow<ReferenceIssue> { return rightValue(this.#answer); }
+    ok(): boolean { return isLeft(readRecord(this, this.slot, "Read")); }
+    value(): borrow<Value> { return leftValue(readRecord(this, this.slot, "Read")); }
+    issue(): borrow<ReferenceIssue> { return rightValue(readRecord(this, this.slot, "Read")); }
 }
 
 export class References {
@@ -82,22 +89,34 @@ export function validate<Key>(authority: Authority<Key>, reference: Credential<K
     return Read.success(position);
 }
 
-export class ReferenceRange<Key> {
-    readonly #issuer: borrow<Authority<Key>>;
-    readonly #start: uint32;
-    readonly #count: uint32;
+class ReferenceRangeFields<Key> {
+    readonly issuer: borrow<Authority<Key>>;
+    readonly start: uint32;
+    readonly count: uint32;
 
     constructor(issuer: Authority<Key>, start: owned<uint32>, count: owned<uint32>) {
-        this.#issuer = issuer;
-        this.#start = start;
-        this.#count = count;
+        this.issuer = issuer;
+        this.start = start;
+        this.count = count;
+    }
+}
+
+export class ReferenceRange<Key> {
+    private readonly slot: PrivateRecord<ReferenceRangeFields<Key>>;
+
+    constructor(issuer: Authority<Key>, start: owned<uint32>, count: owned<uint32>) {
+        this.slot = storeRecord("ReferenceRange", new ReferenceRangeFields<Key>(issuer, start, count));
+        this.attach();
     }
 
-    count(): uint32 { return this.#count; }
+    private attach(): void { attachRecord(this, this.slot); }
+
+    count(): uint32 { return readRecord(this, this.slot, "ReferenceRange").count; }
 
     at(position: owned<uint32>): Credential<Key> {
-        if (!isUint32(position) || position >= this.#count) invalidRange("Invalid reference position");
-        return issueCredential(this.#issuer, this.#start + position);
+        const view = readRecord(this, this.slot, "ReferenceRange");
+        if (!isUint32(position) || position >= view.count) invalidRange("Invalid reference position");
+        return issueCredential(view.issuer, view.start + position);
     }
 }
 

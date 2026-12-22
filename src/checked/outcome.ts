@@ -1,10 +1,11 @@
+import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { OutcomeKind } from "../platform/vocabulary.js";
 export type { OutcomeKind } from "../platform/vocabulary.js";
 import type { InputIssue } from "../model/admission.js";
 import type { Diagnostics } from "../model/issues.js";
 import type { LimitIssue } from "../model/limits.js";
 import { chooseLeft, chooseRight, isLeft, leftValue, rightValue, type Choice } from "../platform/choice.js";
-import { type borrow, invalidRange, type owned, type uint32 } from "../platform/core.js";
+import { move, type borrow, invalidRange, type owned, type uint32 } from "../platform/core.js";
 import type { CheckedProgram } from "./program.js";
 
 export const Accepted = "Accepted";
@@ -13,17 +14,20 @@ export const Invalid = "Invalid";
 export const Limited = "Limited";
 
 export class InputIssues {
-    readonly #issue: InputIssue;
+    private readonly slot: PrivateRecord<InputIssue>;
 
     constructor(issue: owned<InputIssue>) {
-        this.#issue = issue;
+        this.slot = storeRecord("InputIssues", move(issue));
+        this.attach();
     }
+
+    private attach(): void { attachRecord(this, this.slot); }
 
     count(): uint32 { return 1; }
 
     at(position: owned<uint32>): borrow<InputIssue> {
         if (position !== 0) invalidRange("Invalid input issue position");
-        return this.#issue;
+        return readRecord(this, this.slot, "InputIssues");
     }
 }
 
@@ -31,39 +35,45 @@ type InputFailure = Choice<InputIssues, LimitIssue>;
 type Failure = Choice<Diagnostics, InputFailure>;
 
 export class Outcome {
-    readonly #result: Choice<CheckedProgram, Failure>;
+    private readonly slot: PrivateRecord<Choice<CheckedProgram, Failure>>;
 
     private constructor(result: owned<Choice<CheckedProgram, Failure>>) {
-        this.#result = result;
+        this.slot = storeRecord("Outcome", move(result));
+        this.attach();
     }
 
+    private attach(): void { attachRecord(this, this.slot); }
+
     static accepted(program: owned<CheckedProgram>): Outcome {
-        return new Outcome(chooseLeft<CheckedProgram, Failure>(program));
+        return new Outcome(chooseLeft<CheckedProgram, Failure>(move(program)));
     }
 
     static rejected(diagnostics: owned<Diagnostics>): Outcome {
-        return new Outcome(chooseRight<CheckedProgram, Failure>(chooseLeft<Diagnostics, InputFailure>(diagnostics)));
+        return new Outcome(chooseRight<CheckedProgram, Failure>(chooseLeft<Diagnostics, InputFailure>(move(diagnostics))));
     }
 
     static invalid(issue: owned<InputIssue>): Outcome {
         return new Outcome(chooseRight<CheckedProgram, Failure>(chooseRight<Diagnostics, InputFailure>(
-            chooseLeft<InputIssues, LimitIssue>(new InputIssues(issue)))));
+            chooseLeft<InputIssues, LimitIssue>(new InputIssues(move(issue))))));
     }
 
     static limited(limit: owned<LimitIssue>): Outcome {
         return new Outcome(chooseRight<CheckedProgram, Failure>(chooseRight<Diagnostics, InputFailure>(
-            chooseRight<InputIssues, LimitIssue>(limit))));
+            chooseRight<InputIssues, LimitIssue>(move(limit)))));
     }
 
     kind(): OutcomeKind {
-        if (isLeft(this.#result)) return Accepted;
-        const failure = rightValue(this.#result);
+        const view = readRecord(this, this.slot, "Outcome");
+        if (isLeft(view)) return Accepted;
+        const failure = rightValue(view);
         if (isLeft(failure)) return Rejected;
         return isLeft(rightValue(failure)) ? Invalid : Limited;
     }
 
-    program(): borrow<CheckedProgram> { return leftValue(this.#result); }
-    diagnostics(): borrow<Diagnostics> { return leftValue(rightValue(this.#result)); }
-    inputIssues(): borrow<InputIssues> { return leftValue(rightValue(rightValue(this.#result))); }
-    limit(): borrow<LimitIssue> { return rightValue(rightValue(rightValue(this.#result))); }
+    program(): borrow<CheckedProgram> { return leftValue(readRecord(this, this.slot, "Outcome")); }
+    diagnostics(): borrow<Diagnostics> { return leftValue(rightValue(readRecord(this, this.slot, "Outcome"))); }
+    inputIssues(): borrow<InputIssues> {
+        return leftValue(rightValue(rightValue(readRecord(this, this.slot, "Outcome"))));
+    }
+    limit(): borrow<LimitIssue> { return rightValue(rightValue(rightValue(readRecord(this, this.slot, "Outcome")))); }
 }
