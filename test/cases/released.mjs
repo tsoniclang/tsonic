@@ -1,8 +1,8 @@
 // The interface of the released compiler 0.2.0.
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { called } from "./values.mjs";
+import { callAll, caseFolder } from "./emitted.mjs";
 
 const dimensions = ["modules", "bytes", "nodes", "diagnostics", "depth", "work", "instances", "evaluationSteps", "evaluationFrames", "evaluationBytes"];
 
@@ -11,10 +11,9 @@ export async function released(directory) {
     return {
         check(project) { return outcomeOf(api, api.checkSource(build(api, project)), project); },
         async call(project, calls) {
-            const emission = emit(api, project, [...new Set(calls.map(row => row.call))]);
-            if (emission.project === null) return { failed: emission.diagnostic.code + " " + emission.diagnostic.message };
-            const functions = await load(emission.project);
-            return { calls: calls.map(row => called(functions.get(row.call), row.with ?? [])) };
+            const output = emit(api, project, [...new Set(calls.map(row => row.call))]);
+            if (output.project === null) return { failed: output.diagnostic.code + " " + output.diagnostic.message };
+            return callAll(await store(output.project), calls);
         },
     };
 }
@@ -85,12 +84,8 @@ function emit(api, project, names) {
     return api.emitJavaScript(program, api.projectOptions([], names.map(name => api.compilerSelection(program, 0, name)), false, []));
 }
 
-// The exported functions of the emitted modules, by name. The files stay in a folder below .temp.
-async function load({ files, exports }) {
-    await mkdir(".temp", { recursive: true });
-    const folder = await mkdtemp(resolve(".temp/case-"));
+async function store({ files, exports }) {
+    const folder = await caseFolder();
     for (const file of files) await writeFile(join(folder, file.path), file.text);
-    const functions = new Map();
-    for (const { name, module } of exports) functions.set(name, (await import(pathToFileURL(join(folder, module))))[name]);
-    return functions;
+    return { folder, exports };
 }
