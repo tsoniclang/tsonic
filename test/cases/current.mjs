@@ -35,7 +35,7 @@ export const current = {
         const { program, issue, diagnostics, limit } = api.checkSource(build(project));
         if (program !== null) return { accepted: api.programEntries(program).map(entry => entry.name) };
         if (issue !== null) return { invalid: { ...issue } };
-        if (limit !== null) return { limited: { dimension: limit.dimension, used: limit.used, requested: limit.requested } };
+        if (limit !== null) return { limited: { dimension: limit.dimension, used: limit.used, requested: Number(limit.requested) } };
         return { refused: diagnostics.map(({ code, site, related, expected, actual, spelling, production }) =>
             ({ code, ...place(site), related: related.map(place), expected, actual, spelling, production })) };
     },

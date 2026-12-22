@@ -1,4 +1,4 @@
-// Explicit private test roots. The public reader has only the package mapping.
+// The modules and names of the frontend that the tests of single stages use.
 export const modules = {
     "names/closure.ts": "Closure",
     "names/components.ts": "Components",

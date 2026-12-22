@@ -2,9 +2,11 @@ import { compileClient } from "../../bootstrap/client.mjs";
 
 let client, compiled;
 
+const parts = ["builder", "types", "bodies", "operations", "releases", "functions", "constants"];
+
 // Compiles the client once for a test process, also if several files ask for it at the same time.
 export async function load() {
-    compiled ??= compileClient("test/evaluate/session.tsonic.ts", { roots: ["test/evaluate/bodies.tsonic.ts"] });
+    compiled ??= compileClient("test/evaluate/session.tsonic.ts", { roots: parts.map(name => "test/evaluate/" + name + ".tsonic.ts") });
     client = await compiled;
     return client;
 }

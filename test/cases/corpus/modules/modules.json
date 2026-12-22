@@ -956,6 +956,67 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a package imports only the module of another package that a mapping names",
+      "cases": [
+        {
+          "name": "mapped-module",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "app/entry.ts",
+              "text": "import{visible}from \"library\";export function main():void{visible();}"
+            },
+            {
+              "instance": "library",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "library/index.ts",
+              "text": "export function visible():void{}"
+            },
+            {
+              "instance": "library",
+              "module": "hidden",
+              "logical": "hidden.ts",
+              "path": "library/hidden.ts",
+              "text": "export function hidden():void{}"
+            }
+          ],
+          "maps": [["app", "library", ["library", "index"]]],
+          "accepted": true
+        },
+        {
+          "name": "unmapped-module",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "app/entry.ts",
+              "text": "import{hidden}from \"library/hidden\";export function main():void{hidden();}"
+            },
+            {
+              "instance": "library",
+              "module": "index",
+              "logical": "index.ts",
+              "path": "library/index.ts",
+              "text": "export function visible():void{}"
+            },
+            {
+              "instance": "library",
+              "module": "hidden",
+              "logical": "hidden.ts",
+              "path": "library/hidden.ts",
+              "text": "export function hidden():void{}"
+            }
+          ],
+          "maps": [["app", "library", ["library", "index"]]],
+          "refused": [{ "code": "LINK01", "at": "\"library/hidden\"", "start": 19, "end": 35 }]
+        }
+      ]
     }
   ]
 }

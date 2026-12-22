@@ -71,7 +71,7 @@ export class HeaderTasks {
     validate(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean;
     finishDomains(this: mut<HeaderTasks>, syntax: Syntax, reports: mut<Reports>): boolean;
     finishStorage(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean;
-    publish(reports: Reports): origins<Headers, this>;
+    publish(this: mut<HeaderTasks>, reports: Reports): origins<Headers, this>;
     inferConstant(this: mut<HeaderTasks>, syntax: Syntax, id: DeclarationId, type: TypeId): void;
 }
 export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): HeaderTasks | null;
