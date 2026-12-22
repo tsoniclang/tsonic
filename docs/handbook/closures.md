@@ -1,0 +1,141 @@
+# Closures
+
+An arrow function can use the variables around it. It is then an object that holds what it uses, and the rules of ownership apply to it.
+
+```ts run example() = 12
+function twice(change: (n: int32) => int32, start: int32): int32 {
+    return change(change(start));
+}
+
+export function example(): int32 {
+    const step = 5;
+    return twice(n => n + step, 2);
+}
+```
+
+## What it holds
+
+The compiler looks at how the function uses each variable.
+
+- A variable that is only read is borrowed for reading.
+- A variable that is changed is borrowed for changing.
+
+Nothing is copied.
+
+```ts run example() = 6
+function each(limit: int32, visit: mut<(n: int32) => void>): void {
+    for (let i = 1; i <= limit; i += 1) visit(i);
+}
+
+export function example(): int32 {
+    let sum = 0;
+    let add = (n: int32): void => { sum += n; };
+    each(3, add);
+    return sum;
+}
+```
+
+`visit` has the type `mut<…>` because calling it changes something. A parameter of a plain function type accepts only functions that change nothing.
+
+```ts fails ARROW02
+function each(limit: int32, visit: (n: int32) => void): void {
+    for (let i = 1; i <= limit; i += 1) visit(i);
+}
+
+// ---
+export function example(): int32 {
+    let sum = 0;
+    each(3, (n: int32): void => { sum += n; });
+    return sum;
+}
+```
+
+```text
+each(3, (n: int32): void => { sum += n; });
+        ^ ARROW02 The captured value cannot be used with this closure lifetime or access.
+```
+
+While `add` is in use, `sum` belongs to it. Other code cannot read or change `sum` until the last call of `add`.
+
+## Taking the variables along
+
+A function that is returned or stored cannot borrow from variables that end. `move(() => …)` gives the variables to the closure.
+
+```ts run example() = 42
+function counter(start: owned<int32>): () => int32 {
+    return move(() => start + 1);
+}
+
+export function example(): int32 {
+    const next = counter(41);
+    return next();
+}
+```
+
+```ts fails ORIGIN02
+export function counter(start: owned<int32>): () => int32 {
+    return () => start + 1;
+}
+```
+
+```text
+return () => start + 1;
+       ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
+```
+
+`move` takes every variable that the function uses. To keep one, make a copy first and let the function use the copy.
+
+The closure owns these values and cleans them up when it ends.
+
+## Returning a function that borrows
+
+If the result depends on a parameter, that is part of the function's type. With one parameter it is filled in.
+
+```ts run example() = 8
+class Pixel {
+    red: int32;
+    constructor(red: int32) { this.red = red; }
+}
+
+function reader(pixel: Pixel): () => int32 {
+    return () => pixel.red;
+}
+
+export function example(): int32 {
+    const pixel = new Pixel(8);
+    const read = reader(pixel);
+    return read();
+}
+```
+
+`pixel` cannot be changed while `read` is in use. With several parameters, write `origins<() => int32, a | b>`. See [Origins](origins.md).
+
+## Calling again
+
+A function value can be called any number of times. So it cannot give away what it holds.
+
+```ts fails ARROW02
+class Letter {
+    page: int32;
+    constructor(page: int32) { this.page = page; }
+}
+
+function send(letter: owned<Letter>): void {}
+
+export function example(): void {
+    const letter = new Letter(1);
+    const post = move((): void => { send(move(letter)); });
+}
+```
+
+```text
+const post = move((): void => { send(move(letter)); });
+                              ^ ARROW02 The captured value cannot be used with this closure lifetime or access.
+```
+
+## Restrictions
+
+- There are no closures that can be called only once.
+- `===` does not compare functions.
+- A value that [must be finished](finish.md) cannot be held by a closure, because the closure could be dropped.
+- `this` in an arrow function is the `this` around it, as in JavaScript.

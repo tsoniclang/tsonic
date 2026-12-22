@@ -1,0 +1,185 @@
+# Classes
+
+A class has fields, one constructor, methods and static functions.
+
+```ts run example() = 12
+class Rectangle {
+    readonly width: int32;
+    readonly height: int32;
+
+    constructor(width: int32, height: int32) {
+        this.width = width;
+        this.height = height;
+    }
+
+    area(): int32 { return this.width * this.height; }
+
+    static square(side: int32): Rectangle { return new Rectangle(side, side); }
+}
+
+export function example(): int32 {
+    const shape = new Rectangle(3, 4);
+    return shape.area();
+}
+```
+
+## The constructor sets every field
+
+Each path through the constructor must give every field a value.
+
+```ts fails FIELD01
+export class Rectangle {
+    width: int32;
+    height: int32;
+
+    constructor(width: int32) {
+        this.width = width;
+    }
+}
+```
+
+```text
+constructor(width: int32) {
+                          ^ FIELD01 Initialize every field on each successful constructor path.
+```
+
+Until all fields are set, the object is not complete. The constructor can read the fields that are set, and cannot call a method or pass `this` to anything.
+
+```ts fails FIELD01 FIELD03
+class Rectangle {
+    width: int32;
+    height: int32;
+
+    constructor(side: int32) {
+        this.width = side;
+        this.height = this.area();
+    }
+
+    area(): int32 { return this.width * this.width; }
+}
+
+export function example(): int32 { return new Rectangle(2).height; }
+```
+
+```text
+constructor(side: int32) {
+                         ^ FIELD01 Initialize every field on each successful constructor path.
+this.height = this.area();
+              ^ FIELD03 The receiver is unavailable or would escape before initialization.
+```
+
+A class without fields does not need a constructor.
+
+A constructor stores a parameter that is not a simple value by taking it with `owned<T>`.
+
+```ts run example() = 5
+class Engine {
+    power: int32;
+    constructor(power: int32) { this.power = power; }
+}
+
+class Car {
+    engine: Engine;
+    constructor(engine: owned<Engine>) { this.engine = move(engine); }
+}
+
+export function example(): int32 {
+    const car = new Car(new Engine(5));
+    return car.engine.power;
+}
+```
+
+## Methods
+
+A method can read its object. To change it, the method declares `this`.
+
+```ts run example() = 3
+class Counter {
+    private count: int32;
+    constructor() { this.count = 0; }
+
+    value(): int32 { return this.count; }
+    add(this: mut<Counter>, n: int32): void { this.count += n; }
+}
+
+export function example(): int32 {
+    let counter = new Counter();
+    counter.add(1);
+    counter.add(2);
+    return counter.value();
+}
+```
+
+`this` is not an argument of the call. The calls look as usual.
+
+A method always belongs to an object. `const f = counter.value` is an error; write `() => counter.value()`.
+
+## Access
+
+Members are public. `private` limits a member to the class, including other objects of the same class. `readonly` allows a field to be set only in the constructor.
+
+```ts fails FIELD06
+class Point {
+    readonly x: int32;
+    constructor(x: int32) { this.x = x; }
+}
+
+export function example(): int32 {
+    let point = new Point(1);
+    point.x = 2;
+    return point.x;
+}
+```
+
+```text
+point.x = 2;
+^ FIELD06 The field does not allow this write.
+```
+
+A `private constructor` means that only the static functions of the class can make objects. This is a way to guarantee that every object is valid.
+
+```ts run [example(150), example(30)] = [null, 30]
+class Percent {
+    readonly value: int32;
+    private constructor(value: int32) { this.value = value; }
+
+    static from(value: int32): Percent | null {
+        if (value < 0 || value > 100) return null;
+        return new Percent(value);
+    }
+}
+
+export function example(value: int32): int32 | null {
+    const percent = Percent.from(value);
+    return percent === null ? null : percent.value;
+}
+```
+
+## A class is a value
+
+An object of a class is a value, as a number is. A field of a class type holds the whole object and not a reference to it. Two variables never share one object by accident. [Copying and identity](copying.md) explains what assignment does and what `@reference` changes.
+
+Because of this, a class cannot contain itself.
+
+```ts fails SIG06
+export class Person {
+    parent: Person | null;
+    constructor() { this.parent = null; }
+}
+```
+
+```text
+parent: Person | null;
+        ^ SIG06 This type contains a recursive path with no finite storage layout.
+```
+
+Use a position in a list, or a [`Shared`](shared.md) handle.
+
+## Restrictions
+
+- There is no `extends`. Put the common part in a field, or describe it with an [interface](interfaces.md).
+- A class has one constructor. Use static functions for other ways to make an object.
+- Fields are set in the constructor and not in their declaration.
+- There are no getters, setters, static fields or static blocks.
+- There are no class expressions.
+- `===` does not compare the fields of two objects. Write a method.

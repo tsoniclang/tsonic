@@ -1,0 +1,218 @@
+# Tsonic for TypeScript programmers
+
+Tsonic looks like TypeScript and most of what you know about its syntax still applies. The meaning is different. TypeScript describes JavaScript programs and then removes the types. In Tsonic the types decide what the program does.
+
+This page goes through the differences you will meet first. Each section links to the chapter with the details.
+
+## There is no `number`
+
+You choose a size. A whole number in the source is an `int32` unless something else is expected. A number with a decimal point is a `float64`.
+
+```ts compiles
+export function area(width: int32, height: int32): int32 {
+    return width * height;
+}
+
+export function half(x: float64): float64 {
+    return x / 2.0;
+}
+```
+
+Types of different sizes do not mix. You convert by calling the type you want.
+
+```ts fails BODY03
+export function total(count: uint32, extra: int32): uint32 {
+    return count + extra;
+}
+```
+
+```text
+return count + extra;
+               ^ BODY03 expected UInt32 found Int32 An operand has an incompatible type for this operation.
+```
+
+```ts run total(40, 2) = 42
+export function total(count: uint32, extra: int32): uint32 {
+    return count + uint32(extra);
+}
+```
+
+See [Numbers](numbers.md).
+
+## Conditions are booleans
+
+There is no truthiness. A number, a string or a possibly missing value cannot be used as a condition.
+
+```ts fails BODY03
+export function any(count: uint32): boolean {
+    if (count) return true;
+    return false;
+}
+```
+
+```text
+if (count) return true;
+    ^ BODY03 expected Boolean found UInt32 An operand has an incompatible type for this operation.
+```
+
+Write the test you mean.
+
+```ts run [any(0), any(3)] = [false, true]
+export function any(count: uint32): boolean {
+    return count !== 0;
+}
+```
+
+`==` and `!=` do not exist. Use `===` and `!==`.
+
+## `null` and `undefined` are the same
+
+Both words are accepted and both mean that there is no value. A type has to allow it, with `| null`. Zero, `false` and the empty string are values, so `??` leaves them alone.
+
+```ts run [size(0), size(null)] = [0, 4]
+export function size(value: uint32 | null): uint32 {
+    return value ?? 4;
+}
+```
+
+## Objects come from classes
+
+There are no object literals. Every object is made by a class, and two classes with the same fields are still two different types.
+
+```ts fails CALL03
+class Metres {
+    value: float64;
+    constructor(value: float64) { this.value = value; }
+}
+
+class Feet {
+    value: float64;
+    constructor(value: float64) { this.value = value; }
+}
+
+function climb(height: Metres): void {}
+
+export function example(): void {
+    climb(new Feet(30.0));
+}
+```
+
+```text
+climb(new Feet(30.0));
+      ^ CALL03 expected Nominal found Nominal The argument does not match its parameter.
+```
+
+A class implements an interface only if it says so. Having the right methods is not enough.
+
+## Assignment does not share
+
+In TypeScript, `b = a` gives you two names for one object. In Tsonic a class is a value. If the class allows it, assignment makes a copy. If not, you must say what you want.
+
+```ts fails BODY04
+class Settings {
+    volume: int32;
+    constructor(volume: int32) { this.volume = volume; }
+}
+
+export function example(): void {
+    const a = new Settings(3);
+    const b = a;
+}
+```
+
+```text
+const b = a;
+          ^ BODY04 expected ImplicitlyCopyable found Nominal This use requires an implicit copy that the value does not support.
+```
+
+`move(a)` hands the value to `b`, and `a` can no longer be used.
+
+```ts run example() = 3
+class Settings {
+    volume: int32;
+    constructor(volume: int32) { this.volume = volume; }
+}
+
+export function example(): int32 {
+    const a = new Settings(3);
+    const b = move(a);
+    return b.volume;
+}
+```
+
+See [Owning, reading and changing](ownership.md).
+
+## Parameters are read-only
+
+A function cannot change its argument unless the parameter type is `mut<T>`.
+
+```ts fails FIELD06
+class Settings {
+    volume: int32;
+    constructor(volume: int32) { this.volume = volume; }
+}
+
+export function mute(settings: Settings): void {
+    settings.volume = 0;
+}
+```
+
+```text
+settings.volume = 0;
+^ FIELD06 The field does not allow this write.
+```
+
+The same is true of `this`. A method that changes its object declares it.
+
+```ts run example() = 0
+class Settings {
+    volume: int32;
+    constructor(volume: int32) { this.volume = volume; }
+
+    mute(this: mut<Settings>): void { this.volume = 0; }
+}
+
+export function example(): int32 {
+    let settings = new Settings(3);
+    settings.mute();
+    return settings.volume;
+}
+```
+
+## `is` replaces `typeof` and `instanceof`
+
+`is<T>(value)` tests which member of a union you have. It works for every type, including two kinds of number, and it narrows the value the way `typeof` does.
+
+```ts run [percent(50), 1] = [50, 1]
+function read(reading: int32 | float64): float64 {
+    if (is<int32>(reading)) return float64(reading);
+    return reading * 100.0;
+}
+// ---
+export function percent(n: int32): float64 { return read(n); }
+```
+
+There are no `as` casts and there is no `!` operator.
+
+## Importing a module runs nothing
+
+A module contains declarations and constants. It has no statements of its own, so the order of imports cannot matter. A program starts at an exported function called `main`.
+
+## What is missing
+
+These parts of TypeScript do not exist in Tsonic.
+
+| Missing | Use |
+| --- | --- |
+| `any`, `unknown`, `as`, `!` | Unions and `is<T>` |
+| `number` | A sized number type |
+| `var` | `let` and `const` |
+| `==`, `!=` | `===` and `!==` |
+| Object literals, spread, destructuring | Classes with constructors |
+| Class inheritance (`extends`) | Interfaces and fields |
+| Optional, default and rest parameters | Overloads |
+| Getters and setters | Methods |
+| Conditional and mapped types | Generics, overloads and `comptime` |
+| `for...of`, `for...in`, `do`, `switch` | `for`, `while` and `if` |
+| Default exports, dynamic `import()` | Named exports |
+| Regular expression literals, template strings | No replacement yet |

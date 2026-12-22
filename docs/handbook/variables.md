@@ -1,0 +1,145 @@
+# Variables
+
+`const` declares a variable that keeps its value. `let` declares one that can change.
+
+```ts run example() = 6
+export function example(): int32 {
+    const step = 2;
+    let total = 0;
+    while (total < 5) total += step;
+    return total;             // 6
+}
+```
+
+## Types
+
+The type is taken from the value. Write it when you want another one.
+
+```ts run example() = 300
+export function example(): uint32 {
+    const width: uint32 = 100;    // without the type it would be int32
+    let sum: uint32 = 0;
+    sum += width * 3;
+    return sum;
+}
+```
+
+The type of a variable never changes. A variable that can be empty has to say so.
+
+```ts fails BODY02
+export function example(): void {
+    let last = 5;
+    last = null;
+}
+```
+
+```text
+last = null;
+       ^ BODY02 expected Int32 found Absence The return value does not match the declared result.
+```
+
+```ts run example() = null
+export function example(): int32 | null {
+    let last: int32 | null = 5;
+    last = null;
+    return last;
+}
+```
+
+## Giving the value later
+
+A `let` with a type can be declared without a value. The compiler checks that every path has given it one before it is read.
+
+```ts run [sign(-3), sign(8)] = [-1, 1]
+export function sign(n: int32): int32 {
+    let result: int32;
+    if (n < 0) result = -1;
+    else result = 1;
+    return result;
+}
+```
+
+```ts fails LOCAL01
+export function sign(n: int32): int32 {
+    let result: int32;
+    if (n < 0) result = -1;
+    return result;
+}
+```
+
+```text
+return result;
+       ^ LOCAL01 This binding may be uninitialized or already consumed.
+```
+
+There is no default value. Reading a variable too early is an error of the compiler and never gives `undefined`.
+
+## Scope
+
+A variable exists from its declaration to the end of its block. An inner block can declare the same name again. The outer variable is not touched.
+
+```ts run example() = 1
+export function example(): int32 {
+    const n = 1;
+    if (n === 1) {
+        const n = 2;
+        const twice = n * 2;
+    }
+    return n;                 // 1
+}
+```
+
+A value that needs [cleanup](cleanup.md) is cleaned up when its variable goes out of scope.
+
+## `const` covers the whole value
+
+In TypeScript a `const` object can still be changed through its fields. In Tsonic it cannot.
+
+```ts fails ACCESS01
+class Point {
+    x: int32;
+    constructor(x: int32) { this.x = x; }
+
+    shift(this: mut<Point>): void { this.x += 1; }
+}
+
+export function example(): void {
+    const point = new Point(1);
+    point.shift();
+}
+```
+
+```text
+point.shift();
+^ ACCESS01 This operation needs a writable location.
+```
+
+The value of a `const` can still be [moved](ownership.md#taking) to a new owner, because that ends the variable.
+
+## Names for places
+
+A variable can also stand for a place that belongs to something else. Its type is `borrow<T>` for reading or `mut<T>` for changing.
+
+```ts run example() = 11
+class Point {
+    x: int32;
+    y: int32;
+    constructor(x: int32, y: int32) { this.x = x; this.y = y; }
+}
+
+export function example(): int32 {
+    let point = new Point(1, 2);
+    let x: mut<int32> = point.x;
+    x += 10;
+    return point.x;           // 11
+}
+```
+
+Here `x` is another name for the field `point.x`, not a copy. See [Owning, reading and changing](ownership.md).
+
+## Restrictions
+
+- `var` does not exist.
+- One declaration declares one variable, without destructuring.
+- Assignment is a statement. `a = b = 0` and `if (x = next())` are errors.
+- A module has only constants. See [Modules and programs](modules.md).
