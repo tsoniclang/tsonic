@@ -8,24 +8,25 @@ This file describes the interpreter: it runs one closed, verified body and gives
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| evaluate/account (not written yet) | `Account`: steps, frames and bytes, used and allowed | diagnostics |
-| evaluate/value (not written yet) | the unions `Value` and `Location`, `Cell` | storage |
-| evaluate/source (not written yet) | the interface `Source`: what the interpreter reads about the program. The interface `ConstantRows`: where constants go. | making an instance |
-| evaluate/memory (not written yet) | objects, their cells, filled arrays | meaning of a type |
-| evaluate/constants (not written yet) | constant to value, value to constant, copy of a value, zero value of a type | |
-| evaluate/frame (not written yet) | `Frame`: one running body with its slots | control |
-| evaluate/flags (not written yet) | for each body, which flags an edge sets and clears. The flags of the running bodies. | |
-| evaluate/activity (not written yet) | the unions `Activity` and `Goal`, `Departure` | |
-| evaluate/outcome (not written yet) | the union `Outcome`, `Trail` | |
-| evaluate/machine (not written yet) | `Machine`: what an evaluation keeps while it waits | running it |
-| evaluate/location (not written yet) | the step from a place to its location, and reading and writing there | |
-| evaluate/transfer (not written yet) | `Move`, `Copy`, `Borrow`, `Write` | releases |
-| evaluate/compute (not written yet) | `Arithmetic` to `Test` | arithmetic itself, which is in `types` |
-| evaluate/build (not written yet) | `Begin` to `Widen` | |
-| evaluate/call (not written yet) | targets, entering and leaving a frame | |
-| evaluate/release (not written yet) | release steps, hooks and parts | deciding what is released |
-| evaluate/control (not written yet) | blocks, scopes, loops, protected regions, and a departure on its way | |
-| evaluate/run (not written yet) | the loop, what an operation needs, the result | |
+| evaluate/account | `Account`: steps, frames and bytes, used and allowed | diagnostics |
+| evaluate/value | the unions `Value` and `Location`, `Cell` | storage |
+| evaluate/source | the interface `Source`: what the interpreter reads about the program. The interface `ConstantRows`: where constants go. | making an instance |
+| evaluate/memory | objects, their cells, filled arrays | meaning of a type |
+| evaluate/constants | constant to value, copy of a value, zero value of a type | |
+| evaluate/outcome | the union `Outcome`, `Trail` | |
+| evaluate/result | the result of an evaluation as constants | |
+| evaluate/frame | `Frame`: one running body with its slots | control |
+| evaluate/flags | for each body, which flags an edge sets and clears. The flags of the running bodies. | |
+| evaluate/activity | the unions `Activity` and `Goal`, `Departure` | |
+| evaluate/machine | `Machine`: what an evaluation keeps while it waits | running it |
+| evaluate/location | the step from a place to its location, and reading and writing there | |
+| evaluate/transfer | `Move`, `Copy`, `Borrow`, `Write` | releases |
+| evaluate/compute | `Arithmetic` to `Test` | arithmetic itself, which is in `types` |
+| evaluate/build | `Begin` to `Widen` | |
+| evaluate/call | targets, entering and leaving a frame | |
+| evaluate/release | release steps, hooks and parts | deciding what is released |
+| evaluate/control | blocks, scopes, loops, protected regions, and a departure on its way | |
+| evaluate/run | the loop, what an operation needs, the result | |
 
 A file imports only files above it.
 
@@ -159,9 +160,9 @@ An error in a release does not end the list. The rest runs, and then the departu
 
 ## 6. Constants
 
-`constants` changes a cell into a `Constant` and back.
+`constants` makes values from constants, and `result` makes constants from a value.
 
-    constantOf(machine: mut<Machine>, source: Source, account: mut<Account>, rows: mut<ConstantRows>, result: Produced): ConstantId | Prohibited | Refused
+    constantOf(memory: Memory, source: Source, account: mut<Account>, rows: mut<ConstantRows>, result: Produced): ConstantId | Prohibited | Refused
 
 `ConstantRows` adds a constant, a changed element and the runs of both to the rows of the program. The trail of these outcomes is empty, because no operation is running. The host stack is not used, however deep the value is.
 

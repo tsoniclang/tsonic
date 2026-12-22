@@ -1,0 +1,41 @@
+import type { Id } from "../base/id.js";
+import type { IdList } from "../base/id-list.js";
+import type { ChangedElement, Constant, ConstantId } from "../core/constant.js";
+import type { Delivery } from "../core/delivery.js";
+import type { Closure, Instance } from "../core/function.js";
+import type { ClosureId, DeliveryId, InstanceId, ModuleConstantId } from "../core/key.js";
+import type { ClassLayout, Cleanup, CleanupPart, Field } from "../core/layout.js";
+import type { Run } from "../core/run.js";
+import type { Verified } from "../core/verified.js";
+import type { borrow, mut, uint32 } from "../platform/core.js";
+import type { Types } from "../types/formation.js";
+import type { TypeId } from "../types/type-rows.js";
+
+// What the interpreter reads about the program. The driver decides what is ready.
+export interface Source {
+    // The body to evaluate.
+    request(): borrow<Verified, this>;
+    ready(instance: InstanceId): boolean;
+    instance(id: InstanceId): borrow<Instance, this>;
+    closure(id: ClosureId): borrow<Closure, this>;
+    // Null if the constant is not evaluated yet.
+    constant(id: ModuleConstantId): ConstantId | null;
+    value(id: ConstantId): Constant;
+    layout(type: TypeId): ClassLayout | null;
+    cleanup(type: TypeId): Cleanup | null;
+    delivery(id: DeliveryId): Delivery;
+    field(run: Run<Field>, position: uint32): Field;
+    part(run: Run<CleanupPart>, position: uint32): CleanupPart;
+    component(run: Run<Constant>, position: uint32): ConstantId;
+    change(run: Run<ChangedElement>, position: uint32): ChangedElement;
+    target(delivery: Delivery, position: uint32): InstanceId;
+    types(): borrow<Types, this>;
+}
+
+// Takes the rows of a constant that an evaluation has produced.
+export interface ConstantRows {
+    constant(this: mut<this>, row: Constant): ConstantId;
+    change(this: mut<this>, row: ChangedElement): Id<ChangedElement>;
+    components(this: mut<this>, ids: IdList<Constant>): Run<Constant>;
+    changes(this: mut<this>, ids: IdList<ChangedElement>): Run<ChangedElement>;
+}
