@@ -34,7 +34,7 @@ import { verify } from "../../src/verify/verify.js";
 
 // Check a single body with the declared completion of its direct callees.
 function verified(context: Context, body: TypedBody, demand: mut<Demand>, reports: mut<Reports>): boolean {
-    const instance = demand.reserve(context.declaration, reports);
+    const instance = demand.reserveDefinition(context.headers, context.declaration, reports);
     if (instance === null || !demand.calls(context.headers, context.declaration, body, reports) || !demand.contracts(context.headers, reports)) throw new Error("Stopped reserving a function");
     const count = demand.close();
     let constants = new Arena<Constant>();
@@ -46,7 +46,7 @@ function verified(context: Context, body: TypedBody, demand: mut<Demand>, report
         if (result === null) throw new Error("Missing result");
         summaries.declare(!context.headers.types().kind(result).same(kindNever));
     }
-    const evidence = new BodyEvidence(context.bindings.syntax(), constants, demand, context.headers, context.declaration);
+    const evidence = new BodyEvidence(context.bindings.syntax(), constants, demand, context.headers, instance);
     if (!scan(summaries, instance, lowered, evidence, reports)) throw new Error("Stopped collecting effects");
     const effects = solve(move(summaries));
     let replacements = new Replacements();
@@ -97,7 +97,7 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
         throw new Error("Wrong local declaration");
     }
     if (is<DirectCall>(meaning)) {
-        if (definition === null || !definition.same(bindings.definition(meaning.target))) throw new Error("Wrong callee");
+        if (definition === null || !definition.same(bindings.definition(meaning.target.declaration))) throw new Error("Wrong callee");
         if (facts.selectedAt(row.node) !== null) throw new Error("Premature instance");
         const target = demand.instance(meaning.target);
         facts.select(row.node, target);

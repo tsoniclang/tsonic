@@ -1,0 +1,29 @@
+import type { DeclarationId } from "../names/declaration.js";
+import type { Bindings } from "../names/scopes.js";
+import { Error, is, type ImplicitlyCopyable } from "../platform/core.js";
+import { type CallableHeader, ClassHeader, type Headers, InterfaceHeader } from "../signatures/publication.js";
+import type { TypeId, TypeRange } from "../types/type-rows.js";
+
+// The application and signature chosen here stay together through lowering.
+export class Selected implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly owner: TypeId | null;
+    readonly actuals: TypeRange;
+    readonly header: CallableHeader;
+
+    constructor(declaration: DeclarationId, owner: TypeId | null, actuals: TypeRange, header: CallableHeader) {
+        this.declaration = declaration;
+        this.owner = owner;
+        this.actuals = actuals;
+        this.header = header;
+    }
+}
+
+export function declaredOwner(bindings: Bindings, headers: Headers, declaration: DeclarationId): TypeId | null {
+    const parent = bindings.parent(declaration);
+    if (parent === null) return null;
+    const owner = headers.at(parent);
+    if (is<InterfaceHeader>(owner)) return owner.self;
+    if (!is<ClassHeader>(owner)) throw new Error("Missing type of callable owner");
+    return owner.type;
+}

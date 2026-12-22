@@ -1,12 +1,12 @@
 import type { InstanceId } from "../core/key.js";
 import type { Targets } from "../lowering/frame.js";
-import type { DeclarationId } from "../names/declaration.js";
-import { Error, is, type borrow, type uint32 } from "../platform/core.js";
-import { CallableHeader, type Headers } from "../signatures/publication.js";
+import { Error, type borrow, type uint32 } from "../platform/core.js";
+import type { Headers } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Kind } from "../types/domains.js";
 import { PassingMode, type TypeId } from "../types/type-rows.js";
+import type { Selected } from "../typing/targets.js";
 import type { Demand } from "./demand.js";
 
 // Lowering can only look up an instance that collection has reserved.
@@ -19,21 +19,19 @@ export class ResolvedTargets implements Targets {
         this.demand = demand;
     }
 
-    instance(declaration: DeclarationId): InstanceId { return this.demand.instance(declaration); }
+    instance(target: Selected): InstanceId { return this.demand.instance(target); }
     span(node: NodeId): Span { return this.demand.span(node); }
 
-    access(declaration: DeclarationId, position: uint32): PassingMode {
-        const header = this.headers.at(declaration);
-        if (!is<CallableHeader>(header)) throw new Error("No callable signature for target");
+    access(target: Selected, position: uint32): PassingMode {
+        const header = target.header;
         const mode = header.receiver;
         if (mode !== null && position === 0) return mode;
         const index = mode === null ? position : position - 1;
         return this.headers.types().parameterAccess(header.signature, index);
     }
 
-    parameter(declaration: DeclarationId, position: uint32): TypeId | null {
-        const header = this.headers.at(declaration);
-        if (!is<CallableHeader>(header)) throw new Error("Missing callable input");
+    parameter(target: Selected, position: uint32): TypeId | null {
+        const header = target.header;
         if (header.receiver !== null && position === 0) return null;
         const index = header.receiver === null ? position : position - 1;
         return this.headers.types().parameterType(header.signature, index);
@@ -42,9 +40,8 @@ export class ResolvedTargets implements Targets {
     alternativeCount(type: TypeId): uint32 { return this.headers.types().alternativeCount(type); }
     alternative(type: TypeId, position: uint32): TypeId { return this.headers.types().alternative(type, position); }
 
-    resultAccess(declaration: DeclarationId): PassingMode {
-        const header = this.headers.at(declaration);
-        if (!is<CallableHeader>(header)) throw new Error("Missing callable result");
+    resultAccess(target: Selected): PassingMode {
+        const header = target.header;
         return new PassingMode(this.headers.types().resultBinding(header.signature).access);
     }
 

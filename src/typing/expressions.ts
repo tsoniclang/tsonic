@@ -6,6 +6,7 @@ import type { CompareSubject, NumericConversion, NumericOperation, Relation } fr
 import type { Partition, PassingMode, TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
 import type { LocalId } from "./locals.js";
+import type { Selected } from "./targets.js";
 
 export type ExpressionId = Id<TypedExpression>;
 
@@ -153,11 +154,11 @@ export class DefaultObject implements ImplicitlyCopyable {
 }
 
 export class DirectCall implements ImplicitlyCopyable {
-    readonly target: DeclarationId;
+    readonly target: Selected;
     readonly first: uint32;
     readonly count: uint32;
 
-    constructor(target: DeclarationId, first: uint32, count: uint32) {
+    constructor(target: Selected, first: uint32, count: uint32) {
         this.target = target;
         this.first = first;
         this.count = count;
