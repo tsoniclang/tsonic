@@ -129,6 +129,7 @@ Tools that need types, definitions and selected functions use `SourceFacts` (hig
 - `test/public/rows`: each `Detail`, each issue and each limit becomes a row with the right fields.
 - `test/public/declarations`: `host.d.ts` declares the functions of `index.ts` with the same names and inputs, and the rows with the same fields. It refuses a program as a project, a missing argument, an object without a program, and a path into the package.
 - `test/public/check`: the four results, through the driver (from part 2).
+- `test/public/guide`: every `js` block of `docs/guide/frontend.md` runs, and prints the `text` block that follows it. The example in `docs/examples` prints what its README shows.
 - `test/public/isolated`: a project is checked in a context that has only the language and `TextDecoder`. `isolated.mjs` is the client, and it runs in its own process.
 
 Old tests that build a project in Tsonic use the constructors of section 3. `test/project/input` and `test/public/check` keep every case that section 2 lists. The programs of the tests before the redesign are [cases](12-cases.md).
