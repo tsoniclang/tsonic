@@ -1,0 +1,84 @@
+import type { ScopeId } from "../core/marks.js";
+import type { Edge } from "../core/edge.js";
+import type { OperationId } from "../core/operation.js";
+import type { DiagnosticCode } from "../diagnostics/codes.js";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import type { Span } from "../source/span.js";
+import type { ListId } from "./lists.js";
+import type { StateId } from "./state.js";
+import type { SubjectId } from "./subjects.js";
+
+export class Misuse implements ImplicitlyCopyable {
+    readonly code: DiagnosticCode;
+    readonly site: Span;
+    readonly related: Span;
+
+    constructor(code: DiagnosticCode, site: Span, related: Span) {
+        this.code = code;
+        this.site = site;
+        this.related = related;
+    }
+}
+
+// Control goes out of the scope by this edge.
+export class Departure implements ImplicitlyCopyable {
+    readonly scope: ScopeId;
+    readonly edge: Edge;
+    readonly releases: ListId;
+
+    constructor(scope: ScopeId, edge: Edge, releases: ListId) {
+        this.scope = scope;
+        this.edge = edge;
+        this.releases = releases;
+    }
+}
+
+// What a write releases before it stores.
+export class Replacement implements ImplicitlyCopyable {
+    readonly operation: OperationId;
+    readonly releases: ListId;
+
+    constructor(operation: OperationId, releases: ListId) {
+        this.operation = operation;
+        this.releases = releases;
+    }
+}
+
+// The operation has filled the subject, which was in this state before.
+export class Fill implements ImplicitlyCopyable {
+    readonly subject: SubjectId;
+    readonly operation: OperationId;
+    readonly before: StateId;
+
+    constructor(subject: SubjectId, operation: OperationId, before: StateId) {
+        this.subject = subject;
+        this.operation = operation;
+        this.before = before;
+    }
+}
+
+// The operation has taken the subject away.
+export class Drain implements ImplicitlyCopyable {
+    readonly subject: SubjectId;
+    readonly operation: OperationId;
+
+    constructor(subject: SubjectId, operation: OperationId) {
+        this.subject = subject;
+        this.operation = operation;
+    }
+}
+
+export type Entry = Misuse | Departure | Replacement | Fill | Drain;
+
+// What the walk finds out. A round of a loop cuts it back to its start, so each entry comes from the last round.
+export class Journal {
+    private entries: List<Entry>;
+
+    constructor() { this.entries = createList<Entry>(); }
+
+    count(): uint32 { return rowCount(this.entries); }
+    at(position: uint32): Entry { return rowAt(this.entries, position); }
+    add(this: mut<Journal>, entry: Entry): void { appendRow(this.entries, entry); }
+    rewind(this: mut<Journal>, count: uint32): void { while (rowCount(this.entries) > count) popRow(this.entries); }
+}

@@ -1,50 +1,55 @@
-import { Id } from "../base/id.js";
 import type { Body } from "../core/body.js";
-import type { OperationRow } from "../core/operation.js";
-import type { Continuation, LivePlace, ReleaseStep } from "../core/release.js";
-import { Run } from "../core/run.js";
-import type { Slot } from "../core/slot.js";
-import { Facts, OperationFacts, Verified } from "../core/verified.js";
-import { issueLOCAL01 } from "../diagnostics/codes.js";
+import { Place, type Step } from "../core/place.js";
+import { Verified } from "../core/verified.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type List, rowAt, rowCount } from "../platform/list.js";
+import { IdList } from "../base/id-list.js";
 import type { Effects } from "./effects.js";
 import type { Evidence } from "./evidence.js";
 import { Course, Forward } from "./forward.js";
-import { Initialization, type Ready } from "./initialization.js";
+import { type Journal, Misuse } from "./journal.js";
+import { Ownership } from "./ownership.js";
+import { type NewPlace, type Publication, publish } from "./publish.js";
+import type { State } from "./state.js";
+import type { Subject } from "./subjects.js";
 
-function report(body: Body, rule: Initialization, evidence: Evidence, reports: mut<Reports>): boolean {
-    for (let position: uint32 = 0; position < rule.misread.count(); position += 1) {
-        const operation = rule.misread.at(position);
-        const slot = rule.culprit(operation);
-        const name = slot === null ? null : body.rows.slots.at(slot).name;
-        if (name === null) throw new Error("Missing name of a slot that was read");
-        const site = evidence.span(body.rows.operations.at(operation).origin);
-        if (!reports.report(Finding.plain(issueLOCAL01, site, evidence.span(name.origin)))) return false;
+// True if there is nothing to report.
+function clean(journal: Journal, reports: mut<Reports>): boolean {
+    let result = true;
+    for (let position: uint32 = 0; position < journal.count(); position += 1) {
+        const entry = journal.at(position);
+        if (!is<Misuse>(entry)) continue;
+        result = false;
+        if (!reports.report(Finding.plain(entry.code, entry.site, entry.related))) return false;
     }
-    return rule.misread.count() === 0;
+    return result;
 }
 
-function analyse(body: Body, effects: Effects, evidence: Evidence, reports: mut<Reports>): Facts | null {
-    let rule = new Initialization(body);
-    let walk = new Forward<Slot, Ready>(body);
+function analyse(body: Body, effects: Effects, evidence: Evidence, reports: mut<Reports>): Publication | null {
+    let rule = new Ownership(body, evidence);
+    let walk = new Forward<Subject, State>(body);
     rule.begin(walk.facts);
     if (!walk.run(new Course(body, effects, evidence), rule, reports)) return null;
-    if (!report(body, rule, evidence, reports)) return null;
-    let facts = new Facts();
-    for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) {
-        const outcome = walk.outcome(new Id<OperationRow>(row));
-        facts.operations.append(new OperationFacts(outcome.fails, outcome.completes, new Run<ReleaseStep>(0, 0),
-            new Run<LivePlace>(0, 0), new Run<Continuation>(0, 0)));
+    if (!clean(rule.records.journal, reports)) return null;
+    return publish(rule.records, walk.outcomes);
+}
+
+function addPlaces(body: mut<Body>, places: List<NewPlace>): void {
+    for (let position: uint32 = 0; position < rowCount(places); position += 1) {
+        const place = rowAt(places, position);
+        let steps = new IdList<Step>();
+        for (let step: uint32 = 0; step < rowCount(place.steps); step += 1) steps.append(body.rows.steps.add(rowAt(place.steps, step)));
+        const run = body.rows.pool.run(steps);
+        body.rows.places.add(new Place(place.slot, run, place.type));
     }
-    rule.exits.publish(facts, body.rows.scopes.count());
-    return move(facts);
 }
 
 // Null after a finding or if the work is refused. `reports` has the reason.
 export function verify(body: owned<Body>, effects: Effects, evidence: Evidence, reports: mut<Reports>): Verified | null {
-    const facts = analyse(body, effects, evidence, reports);
-    if (facts === null) return null;
-    return new Verified(move(body), move(facts));
+    const result = analyse(body, effects, evidence, reports);
+    if (result === null) return null;
+    addPlaces(body, result.places);
+    return new Verified(move(body), move(result.facts));
 }

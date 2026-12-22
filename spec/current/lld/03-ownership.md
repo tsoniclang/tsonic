@@ -15,6 +15,8 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/release (not written yet) | The list of releases on one edge or before a write, MOVE02 on an edge, and FINISH02 | When an edge exists |
 | verify/scopes (not written yet) | The slots of each scope, and those with a release in the order of release | The state |
 | verify/lists (not written yet) | Release steps and lists, each stored once | Their order |
+| verify/holdings (not written yet) | Reading and changing the state of a subject and its parts, and the first hole | Findings |
+| verify/records (not written yet) | What the rule and the releases of one body share | The walk |
 | verify/journal (not written yet) | What the rounds record: findings, exits, previous values, fills and clears. Cut back at the start of a round | Its meaning |
 | verify/publish (not written yet) | `Facts` from the journal, with a flag for each subject that a list asks for. Replaces `verify/exits` | Decisions |
 | verify/access (not written yet) | Which places an operation reads, changes, lends or takes | Conflicts |
@@ -56,6 +58,7 @@ A slot, and each field of an object that is taken apart, has a state. It says wh
 - A read, move or borrow of a place needs the slot, every field on the way, the place itself, and everything inside it. If the slot is missing, it is LOCAL01. If a part is missing, it is MOVE02 with the declaration of the field. Siblings of a hole can be used.
 - A write to a field needs the slot and every field on the way, but not the field itself. It fills the hole. A write of the whole object needs that the old one has no hole, because the old one is released: `x = new Box(2)` after `move(x.value)` is MOVE02. The hole stays after this finding, so the end of the scope reports it as well.
 - An edge that releases an object with a hole is MOVE02. This includes the `failed` edges: a hole has to be filled before something can fail.
+- An operation is **refused** if it misses an input or a part. Then each place that it would fill or empty gets the join of what it would get and what it had, and its parts stay as they are. A result is `Maybe`. So a name that was never set is reported at each read, an owner is still lost at the end after a refused move, and a slot without a name is refused without another finding. A transfer with this rule stays monotone.
 - A value of an implicitly copyable type can be moved as well. It becomes `Empty` like any other, and it has no release.
 
 **Construction.** `Begin` starts an unfinished object: its slot is `Full` and has the mark `unfinished`, and each field has the row `Empty`. A write to a field that can be empty is a first store on the paths where it is. A constructor cannot move a field out of its object (MOVE01), so fields only arrive. `Complete` removes the mark. It needs all fields `Full`: otherwise FIELD01 for each missing field, with its declaration. A read of a field that is not `Full` is FIELD05. A use of the whole object before `Complete` is FIELD03. Lowering never joins a path on which the object is unfinished with one on which it is complete.
@@ -68,7 +71,7 @@ An unfinished object is one owner from the moment the last field is filled, not 
 | one is `Empty` | the fields that can be there, in reverse order of arrival. No hook. |
 | all can be there, some are `Maybe` | `Either` with the flag of the first such field in order of declaration; each side is decided again with this field `Full` or `Empty` |
 
-**Terminal methods.** The body of a `@finish` method has its receiver as an unfinished object with all fields `Full` from the start, and never completes it. Its fields are released one by one, the hook never runs, and an empty field at the end is not a hole.
+**Terminal methods.** The body of a `@finish` method has its receiver as an ordinary owned object. It cannot be moved as a whole (FINISH03, typing). On an edge out of the root scope the hook does not run and the object itself owes nothing: its fields are released one by one, in reverse order of declaration. A field that must be finished has to be `Empty` there, otherwise it is FINISH02. Every other field that can be missing is a hole as usual, so it is MOVE02. This is the behaviour of 0.2.0.
 
 **Where a finding is.**
 
@@ -78,9 +81,9 @@ An unfinished object is one owner from the moment the last field is filled, not 
 | `failed` | the operation that can fail |
 | `completed`, the normal end of a scope | the closing brace of the block of this `Scope` |
 
-Each edge gives at most one MOVE02: for the first owner in the order of release, with its first hole in order of declaration, from outside to inside. FINISH02 comes once for each owner. If the owner is a temporary, it is at the operation that filled it.
+Each edge gives at most one MOVE02: for the first owner in the order of release, with its first hole in order of declaration, from outside to inside. FINISH02 comes once for each owner on each edge. A temporary has no brace: at a `completed` edge its finding is at the operation that filled it, and at every other edge this operation is the related position.
 
-Two differences from 0.2.0 are intended. It puts FINISH02 and FIELD01 at the normal end of a block on the opening brace, and MOVE02 on the closing one. Here all of them are on the closing brace, where the owner is lost. It also does not report a hole on a `failed` edge if the body has another finding. Here both are reported.
+Three differences from 0.2.0 are intended. It puts FINISH02 and FIELD01 at the normal end of a block on the opening brace, and MOVE02 on the closing one. Here all of them are on the closing brace, where the owner is lost. It also does not report a hole on a `failed` edge if the body has another finding. Here both are reported. And if two owners are not finished at one edge, it reports only the first one.
 
 ## 3. Releases
 
@@ -102,7 +105,7 @@ A type that must be finished has no release. If such a slot is `Full` or `Maybe`
 
 **Before a write.** `Write.previous` is the release of what the place holds: always, by flag, or nothing. The value is ready before; then the old one is released, then the new one is stored. If the state is `Maybe`, the write is a first store on some paths.
 
-**Flags.** A place gets a flag only if some edge or some write asks for it. `set` lists the `completed` edges of all operations that fill the place, `clear` those that empty it. A flag has its start value whenever control enters the scope of its slot. So `Flag` has the field `scope`, and a backend resets the flag there. An owned input is there without any operation that fills it, so its flag starts as set. Without the reset an owner of the previous round of a loop would be released again:
+**Flags.** A place gets a flag only if some edge or some write asks for it. `set` lists the `completed` edges of all operations that fill the place, `clear` those that empty it. A fill of the whole object also sets the flags of its fields. An operation that finds the place `Full` changes nothing. A flag has its start value whenever control enters the scope of its slot. So `Flag` has the field `scope`, and a backend resets the flag there. An owned input is there without any operation that fills it, so its flag starts as set. Without the reset an owner of the previous round of a loop would be released again:
 
     while (more()) { let r: R; if (test()) r = new R(); }
 
