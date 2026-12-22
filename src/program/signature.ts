@@ -1,8 +1,22 @@
 import type { TypeId } from "../base/ids.js";
+import type { Origin } from "../core/origin.js";
+import type { ModuleId } from "../source/project.js";
 import type { Run } from "../core/run.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { ResultBindingId } from "../types/origins.js";
 import type { PassingMode } from "../types/type-rows.js";
+
+export class Definition implements ImplicitlyCopyable {
+    readonly origin: Origin;
+    readonly module: ModuleId;
+    readonly name: string;
+
+    constructor(origin: Origin, module: ModuleId, name: string) {
+        this.origin = origin;
+        this.module = module;
+        this.name = name;
+    }
+}
 
 // `content` says whether the function gets or returns a value or a loan. The receiver is input 0.
 export class Input implements ImplicitlyCopyable {

@@ -1,3 +1,6 @@
+import { Kind, libraryKind, scalarDomain, atomicDomain, kindInterface, kindNominal, kindVariable, kindVoid,
+    kindWildcard } from "../types/domains.js";
+import { libraryAtomic, libraryTask } from "../names/standard.js";
 import { legacyAliasTarget, legacyArrowBody, legacyArrowResult, legacyBody, legacyConstantValue,
     legacyDefinitionName, legacyFieldType, legacyKind, legacyLocalType, legacyParameter,
     legacyParameterCount, legacyReceiver, legacyResult, legacyStaticLiteral, legacyTypeArguments,
@@ -12,8 +15,7 @@ import { IdList } from "../base/id-list.js";
 import { chargeHeaders, chargeSubstitution } from "../diagnostics/dimensions.js";
 import { issueCAP01, issueKIND01, issueKIND02, issueKIND03, issueORIGIN01, issueRESOURCE01, issueSIG03,
     issueSIG04, issueSIG07, issueSIG08, issueSIG09 } from "../diagnostics/codes.js";
-import { atomicDomain, kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
-import type { CoreDeclaration } from "../model/core.js";
+import type { CoreDeclaration } from "../names/core.js";
 import { type NodeList } from "../syntax/node.js";
 import { conventionRoot } from "./origins.js";
 import { staticLiteral } from "./static.js";
@@ -261,7 +263,7 @@ export class SignatureFormation {
             return this.annotations.get(syntax.child(node, 1));
         }
         if (target.isScalar()) {
-            if (!application) return types.primitive(target.domain().kind);
+            if (!application) return types.primitive(new Kind(scalarDomain(target)));
             reports.report(Finding.difference(issueSIG04, syntax.span(head), null, "TypeConstructor", "Type"));
             return null;
         }
@@ -276,14 +278,14 @@ export class SignatureFormation {
                 const argument = syntax.child(node, index);
                 const actual = this.annotations.get(argument);
                 if (actual === null) return null;
-                if (target.name === "Atomic" && !types.kind(actual).same(kindWildcard) && !atomicDomain(types.kind(actual))) {
+                if (target.denotes(libraryAtomic) && !types.kind(actual).same(kindWildcard) && !atomicDomain(types.kind(actual))) {
                     reports.report(Finding.plain(issueRESOURCE01, syntax.span(argument), syntax.span(head)));
                     return null;
                 }
-                if ((target.isCollection() ? index !== count : target.name !== "Task") && !this.pending.substitutions.requirements().value(types, actual, inputPosition, reports, syntax.span(argument))) return null;
+                if ((target.isCollection() ? index !== count : !target.denotes(libraryTask)) && !this.pending.substitutions.requirements().value(types, actual, inputPosition, reports, syntax.span(argument))) return null;
                 this.pending.items.append(actual);
             }
-            return types.library(target.library(), this.pending.items);
+            return types.library(libraryKind(target), this.pending.items);
         }
         throw new Error("Unknown standard type");
     }

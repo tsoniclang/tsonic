@@ -3,8 +3,8 @@ import { legacyArgument, legacyArgumentCount, legacyDefinitionName, legacyFirstA
 import { IdList } from "../base/id-list.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { issueACCESS02, issueCALL02, issueCALL03, issueCALL04 } from "../diagnostics/codes.js";
-import { kindCallable, type Kind } from "../model/type-kinds.js";
-import { typeName } from "../model/type-names.js";
+import { kindCallable, type Kind } from "../types/domains.js";
+import { typeName } from "../types/type-names.js";
 import { isLeft, takeLeft, takeRight } from "../platform/choice.js";
 import type { LocalFlow } from "./locals.js";
 import { Candidate, infer } from "./inference.js";

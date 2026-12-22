@@ -1,4 +1,4 @@
-import { kindUnion, numeric } from "../model/type-kinds.js";
+import { kindUnion, numeric } from "../types/domains.js";
 import type { Calls } from "./slots.js";
 import type { Action } from "../check/action-columns.js";
 import { type NodeId } from "../syntax/node.js";

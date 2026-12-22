@@ -2,11 +2,11 @@ import { legacyArgumentCount, legacyFirstArgument, legacyStaticLiteral, legacyTy
 import { IdList } from "../base/id-list.js";
 import { chargeCandidate, chargeSubstitution } from "../diagnostics/dimensions.js";
 import { issueCALL02, issueCALL03, issueSIG03 } from "../diagnostics/codes.js";
-import { kindAbsence, kindBoolean, kindFin, kindFixedArray, kindUInt32 } from "../model/type-kinds.js";
-import { typeName } from "../model/type-names.js";
+import { kindAbsence, kindBoolean, kindFin, kindFixedArray, kindUInt32 } from "../types/domains.js";
+import { typeName } from "../types/type-names.js";
 import { actArrayName, actArrayTarget, actFinFactory, actStaticArgument } from "./action-kinds.js";
 import { valueMode } from "../types/origins.js";
-import type { CoreDeclaration } from "../model/core.js";
+import type { CoreDeclaration } from "../names/core.js";
 import { type NodeId } from "../syntax/node.js";
 import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";

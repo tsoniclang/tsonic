@@ -54,6 +54,9 @@ export function body(method, vocabulary) {
     const call = ctor ? "new " + owner : (factory ? owner : target) + "." + name;
     const actuals = inputs.map(p => p.type.startsWith("owned<") ? "move(" + p.id + ")" : p.id);
     if (ctor && owner === "ExternalParameter") actuals.splice(0, 2, "new ExternalWrites(normal, failure)");
+    if (ctor && owner === "ExternalOperation") {
+        actuals.splice(2, 4, "new ExternalBehavior(failure, affinity, reentrant, obligation)");
+    }
     if (ctor && owner === "ProjectLimits") {
         actuals.splice(0, 7, "new SourceLimits(modules, bytes, nodes, diagnostics)", "new AnalysisLimits(depth, work, instances)");
     }
@@ -72,7 +75,7 @@ export function source({ methods, classes, vocabulary }) {
     const types = classes.filter(owner => !values.includes(owner));
     const lines = [
         'import { move, type uint32, type uint64, type int32, type borrow, type owned, type origins } from "tsonic/core";',
-        'import { SourceLimits, AnalysisLimits, ExternalWrites, ' + values.join(", ") + ' } from "@tsonic/host";',
+        'import { SourceLimits, AnalysisLimits, ExternalWrites, ExternalBehavior, ' + values.join(", ") + ' } from "@tsonic/host";',
         'import type { ' + types.join(", ") + ', InputBytes, InputList, Expected, Actual } from "@tsonic/host";'
     ];
     for (const method of methods) lines.push(body(method, vocabulary));

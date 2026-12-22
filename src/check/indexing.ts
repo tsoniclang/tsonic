@@ -1,7 +1,7 @@
+import { implicitCopy, supportsCopy } from "../types/relations.js";
 import { issueBODY04, issueFIELD06, issueINDEX01, issueINDEX02 } from "../diagnostics/codes.js";
-import { kindFin, kindFixedArray, kindNever, kindUInt32 } from "../model/type-kinds.js";
-import { typeName } from "../model/type-names.js";
-import { implicitCopy } from "../model/core.js";
+import { kindFin, kindFixedArray, kindNever, kindUInt32 } from "../types/domains.js";
+import { typeName } from "../types/type-names.js";
 import { actIndexCopy, actIndexPlace, actIndexRead } from "./action-kinds.js";
 import type { ExpressionPosition } from "./position.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -16,7 +16,6 @@ import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { supportsCopy } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { LocalFlow } from "./locals.js";
 import { writable } from "./members.js";

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { posix } from "node:path";
 import ts from "typescript";
 
-const stages = ["base", "source", "diagnostics", "syntax", "names", "types", "signatures"];
+const stages = ["base", "source", "diagnostics", "syntax", "names", "types", "signatures", "core", "program", "project"];
 
 // Each domain leaves this list when its row type becomes the key. Empty by slice 10.
 const temporaryDomains = new Map<string, Set<string>>([
@@ -66,6 +66,47 @@ function checkKind(tree: ts.SourceFile, node: ts.Node): void {
     }
 }
 
+// These values use their public name for equality. A repeated label would
+// silently collapse two distinct language choices.
+const choices = new Map([
+    ["Terminal", "syntax/terminals.ts"],
+    ["NumericOperator", "syntax/operators.ts"],
+    ["StandardModule", "names/standard.ts"],
+    ["NumericDomain", "names/standard.ts"],
+    ["Library", "names/standard.ts"],
+    ["ThreadCapability", "names/standard.ts"],
+    ["TransferCapability", "names/standard.ts"],
+    ["Qualifier", "names/core.ts"],
+    ["Decoration", "names/core.ts"],
+    ["Operation", "names/core.ts"],
+    ["Builtin", "types/domains.ts"],
+    ["ConversionRule", "types/domains.ts"],
+    ["ArithmeticPolicy", "types/operators.ts"],
+    ["Fault", "types/operators.ts"],
+    ["BuiltIn", "core/call.ts"],
+    ["PlainSubject", "core/compute.ts"],
+    ["Relation", "core/compute.ts"],
+    ["EdgeWay", "core/edge.ts"],
+    ["OriginRole", "core/origin.ts"],
+    ["SlotUse", "core/slot.ts"],
+    ["BodyForm", "program/function.ts"],
+]);
+
+function checkChoice(tree: ts.SourceFile, node: ts.NewExpression, labels: Set<string>): void {
+    const name = node.expression.getText(tree);
+    const owner = choices.get(name);
+    if (!owner) return;
+    assert.equal(tree.fileName, owner, name + " belongs to " + owner);
+    const length = name === "NumericDomain" ? 2 : 1;
+    for (let index = 0; index < length; index++) {
+        const label = node.arguments?.[index];
+        assert.ok(label && ts.isStringLiteral(label), name + " needs a literal label");
+        const key = name + "/" + index + "/" + label.text;
+        assert.ok(!labels.has(key), "Duplicate " + name + " label " + label.text);
+        labels.add(key);
+    }
+}
+
 export function inspect(file: string, source: string): string[] {
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
     const dependencies: string[] = [];
@@ -75,13 +116,7 @@ export function inspect(file: string, source: string): string[] {
         if (ts.isClassDeclaration(node) && node.name && node.name.text.endsWith("Domain") && !node.members.length) {
             assert.ok(domains.delete(node.name.text), file + " needs an actual row type for " + node.name.text);
         }
-        if (ts.isNewExpression(node) && node.expression.getText(tree) === "Terminal") {
-            assert.equal(file, "syntax/terminals.ts");
-            const label = node.arguments?.[0];
-            assert.ok(label && ts.isStringLiteral(label), "Each terminal needs a literal diagnostic label");
-            assert.ok(!labels.has(label.text), "Duplicate terminal label " + label.text);
-            labels.add(label.text);
-        }
+        if (ts.isNewExpression(node)) checkChoice(tree, node, labels);
         if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
             if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
                 dependencies.push(edge(file, node.moduleSpecifier.text));

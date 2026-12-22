@@ -1,3 +1,7 @@
+import { explicitCopy, supportsCopy } from "../types/relations.js";
+import { Kind, scalarDomain, kindBoolean, kindCallable, kindNominal, kindUInt32, kindVoid, numeric,
+    conversionRule } from "../types/domains.js";
+import { libraryFixedArray } from "../names/standard.js";
 import { legacyArgument, legacyArgumentCount, legacyArrowBody, legacyFirstArgument, legacyIsTemplate,
     legacyKind, legacyParameter, legacyParameterCount, legacyRestricted, legacySpelling, legacyStaticLiteral,
     legacyTypeArguments, legacyTypeParameterCount, legacyUngroup, formExternalFunction,
@@ -6,8 +10,7 @@ import { IdList } from "../base/id-list.js";
 import { chargeCandidate, chargeSubstitution } from "../diagnostics/dimensions.js";
 import { issueCALL01, issueCALL02, issueCALL03, issueCALL05, issueCAP04, issueFIELD02, issueFINISH03,
     issueMOVE01, issueNUM03, issueSIG01, issueSIG03, issueUNSAFE01, issueUNSAFE02 } from "../diagnostics/codes.js";
-import { kindBoolean, kindCallable, kindNominal, kindUInt32, kindVoid, numeric } from "../model/type-kinds.js";
-import { typeName } from "../model/type-names.js";
+import { typeName } from "../types/type-names.js";
 import { actAcknowledgement, actCheckOverflow, actClosure, actConstruct, actConstructorName, actConstructorTarget,
     actCopyTarget, actExternalCall, actExternalTarget, actFieldRead, actFinFactoryName, actFinQualifier,
     actFunctionTarget, actGroup, actLocalRead, actMethodName, actMethodTarget, actOverflowTarget, actParameterRead,
@@ -18,7 +21,7 @@ import { arrayTarget, checkArray, checkFactory } from "./collections.js";
 import type { LocalFlow } from "./locals.js";
 import { partition } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
-import { conversionRule, explicitCopy, type CoreDeclaration } from "../model/core.js";
+import { type CoreDeclaration } from "../names/core.js";
 import { type DeclarationId, sameDeclarationId } from "../names/declaration.js";
 import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
@@ -29,7 +32,6 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { readPassing, ParameterList } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
-import { supportsCopy } from "../types/relations.js";
 import { type Alternatives, argumentType, argumentsReady, type Candidates, commitArguments, commitSelection, mismatch, rankCandidates } from "./selection.js";
 import type { Candidate } from "./inference.js";
 import type { PendingOperands } from "./literals.js";
@@ -50,7 +52,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     if (value !== null && value.isResource()) {
         return constructResource(syntax, headers, builder, node, value, reports);
     }
-    if (value !== null && value.isCollection() && value.name === "FixedArray") {
+    if (value !== null && value.isCollection() && value.denotes(libraryFixedArray)) {
         return arrayTarget(syntax, headers, builder, node, value, reports);
     }
     const classOwner = binding.classOwner();
@@ -213,7 +215,7 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
     const node = syntax.child(call, 1);
     if (literals !== null && literals.hasLiteral(1)) {
         const literal = literals.literal(1);
-        const input = operation.isScalar() ? types.primitive(literal.conversionInput(operation.domain()).kind) : null;
+        const input = operation.isScalar() ? types.primitive(new Kind(literal.conversionInput(scalarDomain(operation)))) : null;
         if (!literal.commit(syntax, builder, types, node, input, reports)) return null;
     }
     const argument = argumentType(builder, node);
@@ -235,10 +237,10 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
             syntax.span(syntax.child(call, 0)), "Numeric", typeName(kind)));
         return null;
     }
-    const target = types.primitive(operation.domain().kind);
+    const target = types.primitive(new Kind(scalarDomain(operation)));
     const binding = types.ownedBinding();
     const signature = types.callable(parameters, target, binding);
-    return builder.output.ops.addConversionTarget(new ConversionTarget(signature, operation, conversionRule(source, operation.domain())));
+    return builder.output.ops.addConversionTarget(new ConversionTarget(signature, operation, conversionRule(source, scalarDomain(operation))));
 }
 
 function typeTest(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, call: NodeId,

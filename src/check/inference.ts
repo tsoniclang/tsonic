@@ -3,7 +3,7 @@ import { legacyArrowResult, legacyDefinitionName, legacyFirstArgument, legacyLoc
 import { IdList } from "../base/id-list.js";
 import { chargeCandidate, chargeConformance } from "../diagnostics/dimensions.js";
 import { issueBOUND01, issueCALL06, issueKIND02, issueKIND03, issueLOCAL01, issueSIG03 } from "../diagnostics/codes.js";
-import { kindApplication, kindCallable, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindVoid } from "../model/type-kinds.js";
+import { kindApplication, kindCallable, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindVoid } from "../types/domains.js";
 import type { ThreadUse } from "../signatures/threads.js";
 import { namedInput } from "./static-inputs.js";
 import type { LocalFlow } from "./locals.js";

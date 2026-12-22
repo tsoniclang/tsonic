@@ -2,7 +2,7 @@ import type { ModuleId } from "../source/project.js";
 import { attach, attachRecord, inspect, protect, readRecord, storeRecord, type PrivateRecord, type PrivateValue } from "../platform/private.js";
 import type { ReferenceCode } from "../platform/vocabulary.js";
 export type { ReferenceCode } from "../platform/vocabulary.js";
-import type { CoreDeclaration } from "../model/core.js";
+import type { CoreDeclaration } from "../names/core.js";
 import { type ContextId, type EntryId, type TypeId } from "../base/ids.js";
 import { type DeclarationId, type ScopeId } from "../names/declaration.js";
 import { type NodeId } from "../syntax/node.js";

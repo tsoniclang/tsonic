@@ -1,5 +1,5 @@
 import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainUInt8, type NumericDomain } from "../model/type-kinds.js";
+    domainUInt64, domainUInt8, type NumericDomain } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
 import { Error, type uint32 } from "../platform/core.js";
 import { addWide, compareWide, lowWord, quotientWide, remainderWide, shiftLeftWide, subtractWide,

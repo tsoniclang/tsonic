@@ -1,8 +1,8 @@
+import { implicitCopy, supportsCopy } from "../types/relations.js";
 import { legacyKind, legacyLocalType, formConst, formUninitializedLet, formUsing } from "../syntax/legacy.js";
 import { issueACCESS01, issueBODY02, issueBODY04, issueLOAN01, issueLOCAL01, issueLOCAL02, issueLOCAL03, issueLOCK01 } from "../diagnostics/codes.js";
-import { kindVoid } from "../model/type-kinds.js";
-import { typeName } from "../model/type-names.js";
-import { implicitCopy } from "../model/core.js";
+import { kindVoid } from "../types/domains.js";
+import { typeName } from "../types/type-names.js";
 import { actArrowParameter, actBindLocal, actCatchParameter, actConditionalLocalWrite, actDeclareLocal,
     actInitializeLocal, actLocalCopy, actLocalName, actLocalPlace, actLocalRead, actReplaceLocal } from "./action-kinds.js";
 import { type ResultMode, valueMode } from "../types/origins.js";
@@ -21,7 +21,6 @@ import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platfo
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { supportsCopy } from "../types/relations.js";
 import { Initialization } from "./initialization.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Action } from "./action-columns.js";

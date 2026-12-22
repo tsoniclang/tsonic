@@ -3,7 +3,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargePublication, chargeStorage } from "../diagnostics/dimensions.js";
 import { issueSIG06 } from "../diagnostics/codes.js";
-import { kindFixedArray, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
+import { kindFixedArray, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId, type TypeDomain } from "../base/ids.js";

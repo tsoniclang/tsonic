@@ -1,6 +1,6 @@
 import { legacyCatchBody, legacyCatchClause, legacyCatchParameter, legacyFinallyBody, legacyTryBody } from "../syntax/legacy.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
-import { kindVoid } from "../model/type-kinds.js";
+import { kindVoid } from "../types/domains.js";
 import { actCatch, actCatchParameter, actFinally, actLocalName } from "./action-kinds.js";
 import { valueMode } from "../types/origins.js";
 import { type NodeId } from "../syntax/node.js";

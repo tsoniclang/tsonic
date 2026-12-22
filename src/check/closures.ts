@@ -2,10 +2,10 @@ import { legacyArgument, legacyArgumentCount, legacyArrowResult, legacyKind, leg
     legacyParameter, legacyParameterCount, legacyTypeArguments, legacyUngroup, formArrow, formCall } from "../syntax/legacy.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { issueARROW01 } from "../diagnostics/codes.js";
-import { kindCallable, kindUnion } from "../model/type-kinds.js";
+import { kindCallable, kindUnion } from "../types/domains.js";
 import { actArrowParameter, actArrowParameterName } from "./action-kinds.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { CoreDeclaration } from "../model/core.js";
+import type { CoreDeclaration } from "../names/core.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";

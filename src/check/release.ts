@@ -4,7 +4,7 @@ import { legacyFieldType, legacyFirstArgument, legacyFunctionModifier, legacyKin
 import { IdList } from "../base/id-list.js";
 import { chargeFlow, chargeStorage } from "../diagnostics/dimensions.js";
 import { issueARROW02 } from "../diagnostics/codes.js";
-import { kindMutex, kindNever, kindNominal, kindShared, kindUnion } from "../model/type-kinds.js";
+import { kindMutex, kindNever, kindNominal, kindShared, kindUnion } from "../types/domains.js";
 import { actAwait, actBindLocal, actClosure, actConditionalFieldWrite, actConditionalLocalWrite,
     actConditionalParameterWrite, actConstruct, actDeclareLocal, actExplicitCopy, actExplicitMove, actExternalCall,
     actFieldPlace, actFixedArrayElements, actFixedArrayZero, actInitializeField, actInitializeLocal,

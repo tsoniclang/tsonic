@@ -1,11 +1,11 @@
+import { implicitCopy, supportsCopy } from "../types/relations.js";
 import { legacyFieldType, legacyKind, legacyReadonlyField, legacyReceiver, legacyRestricted,
     legacyTypeParameterCount, legacyUngroup, formConst, formConstructor, formField, formMethod } from "../syntax/legacy.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { issueBODY02, issueBODY04, issueBODY05, issueDROP02, issueFIELD02, issueFIELD03, issueFIELD04,
     issueFIELD05, issueFIELD06, issueLOAN01, issueLOCAL01 } from "../diagnostics/codes.js";
-import { kindAtomic, kindGuard, kindInterface, kindMutex, kindNominal, kindShared, kindVariable, kindVoid, kindWeak } from "../model/type-kinds.js";
-import { typeName } from "../model/type-names.js";
-import { implicitCopy } from "../model/core.js";
+import { kindAtomic, kindGuard, kindInterface, kindMutex, kindNominal, kindShared, kindVariable, kindVoid, kindWeak } from "../types/domains.js";
+import { typeName } from "../types/type-names.js";
 import { actArrowParameter, actClassQualifier, actConditionalFieldWrite, actFieldCopy, actFieldName, actFieldPlace,
     actFieldRead, actIndexPlace, actIndexRead, actInitializeField, actLocalPlace, actLocalRead, actMethodTarget,
     actOperationName, actParameterPlace, actParameterRead, actPayloadName, actPayloadPlace, actPayloadRead,
@@ -25,7 +25,6 @@ import { move, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { valueMode, type ResultMode } from "../types/origins.js";
-import { supportsCopy } from "../types/relations.js";
 import type { Initialization } from "./initialization.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Action } from "./action-columns.js";

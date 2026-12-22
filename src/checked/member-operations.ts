@@ -1,8 +1,9 @@
+import { Kind, libraryKind, kindFin, kindFixedArray, kindGuard, kindInterface, kindNever, kindNominal,
+    kindShared, kindUInt32, kindVariable, kindVoid } from "../types/domains.js";
+import { libraryFixedArray } from "../names/standard.js";
 import { legacyArgumentCount, legacyKind, legacyReadonlyField, legacyRestricted, legacyUngroup,
     type SyntaxForm, formAssign, formIndex, formRequirement, formThis, numericOperator } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
-import { kindFin, kindFixedArray, kindGuard, kindInterface, kindNever, kindNominal, kindShared, kindUInt32,
-    kindVariable, kindVoid } from "../model/type-kinds.js";
 import { actArrayName, actArrayTarget, actClassQualifier, actCompound, actConditionalFieldWrite,
     actConditionalLocalWrite, actConditionalParameterWrite, actConstruct, actConstructorName, actConstructorTarget,
     actFieldName, actFieldPlace, actFinFactory, actFinFactoryName, actFinQualifier, actFixedArrayElements,
@@ -158,7 +159,7 @@ export function checkDestination(syntax: Syntax, bindings: Bindings, headers: He
         const place = bodies.actionAt(legacyUngroup(syntax, syntax.child(site, 0)));
         if ((place === null || (!place.kind.same(actPayloadPlace) && !place.kind.same(actIndexPlace) && !place.kind.same(actFieldPlace)
                  && !place.kind.same(actLocalPlace) && !place.kind.same(actParameterPlace)))
-            || (operation.kind.same(actCompound) && !headers.types().kind(place.type).same(bodies.ops.arithmetic.get(operation).domain.kind))
+            || (operation.kind.same(actCompound) && !headers.types().kind(place.type).same(new Kind(bodies.ops.arithmetic.get(operation).domain)))
             || !headers.types().kind(operation.type).same(kindVoid)) throw new Error("Invalid compound assignment");
     }
     if (form.same(formAssign)) {
@@ -217,14 +218,14 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: H
     if (operation.kind.same(actResourceBuild)) {
         const resource = bindings.coreValue(binding);
         if (resource === null || !resource.isResource() || !resource.id.same(bodies.ops.resource.get(operation).resource)
-            || !resource.resourceKind().same(bodies.ops.resource.get(operation).resourceKind) || !selected.kind.same(actResourceConstructor) || !identifier.kind.same(actResourceName)
+            || !libraryKind(resource).same(bodies.ops.resource.get(operation).resourceKind) || !selected.kind.same(actResourceConstructor) || !identifier.kind.same(actResourceName)
             || !bodies.ops.resource.get(operation).resourceKind.same(types.kind(operation.type)) || types.resultType(bodies.ops.resource.get(operation).signature).position !== operation.type.position
             || legacyArgumentCount(syntax, site) !== 1 || !types.parameterAccess(bodies.ops.resource.get(operation).signature, 0).owned()) {
             throw new Error("Crossed resource constructor");
         }
     } else if (operation.kind.same(actFixedArrayZero) || operation.kind.same(actFixedArrayElements)) {
         const collection = bindings.coreValue(binding);
-        if (collection === null || !collection.isCollection() || collection.name !== "FixedArray"
+        if (collection === null || !collection.isCollection() || !collection.denotes(libraryFixedArray)
             || !collection.id.same(bodies.ops.array.get(operation).collection) || !types.kind(operation.type).same(kindFixedArray)
             || !selected.kind.same(actArrayTarget) || !identifier.kind.same(actArrayName)
             || !bodies.ops.collection.get(selected).collection.same(bodies.ops.array.get(operation).collection) || !bodies.ops.collection.get(identifier).collection.same(bodies.ops.array.get(operation).collection)

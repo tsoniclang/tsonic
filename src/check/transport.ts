@@ -4,8 +4,8 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeAccess, chargeFlow } from "../diagnostics/dimensions.js";
 import { issueCLOSE01, issueFINISH02, issueSEND01, issueSUSPEND03 } from "../diagnostics/codes.js";
-import { kindCallable, kindInterface, kindVoid } from "../model/type-kinds.js";
-import { sendable } from "../model/core.js";
+import { kindCallable, kindInterface, kindVoid } from "../types/domains.js";
+import { sendable } from "../names/standard.js";
 import { actAwait, actBindLocal, actClosure, actConditionalLocalWrite, actConditionalParameterWrite, actConstruct,
     actDeclareLocal, actInitializeLocal, actInitializeParameter, actLocalCopy, actLocalPlace, actLocalRead,
     actMethodCall, actOperatorCall, actOperatorUpdate, actParameterCopy, actParameterPlace, actParameterRead,

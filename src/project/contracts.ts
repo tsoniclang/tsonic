@@ -7,23 +7,19 @@ import { duringCall, noCallback, OperationEffects, payload, read, retainedCall, 
     type Write } from "../source/provider-effects.js";
 import type { ExternalAffinity, ExternalFailure, ExternalWrite } from "../platform/vocabulary.js";
 import { ModuleKey, validFlag } from "../source/project.js";
-import { move, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, isUint32, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type InputList, inputAt, inputCount, validInputs } from "../platform/input.js";
 import { appendRow, createList, rowAt, type List } from "../platform/list.js";
 import { type SourceText, validLabel } from "../platform/text.js";
 
-class ExternalOperationFields {
-    readonly start: uint32;
-    readonly parameters: InputList<ExternalParameter>;
+// Keep raw host values intact until the contract and its parameters are checked.
+export class ExternalBehavior implements ImplicitlyCopyable {
     readonly failure: ExternalFailure;
     readonly affinity: ExternalAffinity;
     readonly reentrant: boolean;
     readonly obligation: string | null;
 
-    constructor(start: uint32, parameters: owned<InputList<ExternalParameter>>, failure: ExternalFailure,
-        affinity: ExternalAffinity, reentrant: boolean, obligation: string | null) {
-        this.start = start;
-        this.parameters = move(parameters);
+    constructor(failure: ExternalFailure, affinity: ExternalAffinity, reentrant: boolean, obligation: string | null) {
         this.failure = failure;
         this.affinity = affinity;
         this.reentrant = reentrant;
@@ -31,13 +27,24 @@ class ExternalOperationFields {
     }
 }
 
+class ExternalOperationFields {
+    readonly start: uint32;
+    readonly parameters: InputList<ExternalParameter>;
+    readonly behavior: ExternalBehavior;
+
+    constructor(start: uint32, parameters: owned<InputList<ExternalParameter>>, behavior: ExternalBehavior) {
+        this.start = start;
+        this.parameters = move(parameters);
+        this.behavior = behavior;
+    }
+}
+
 export class ExternalOperation {
     private readonly slot: PrivateRecord<ExternalOperationFields>;
 
-    constructor(start: uint32, parameters: owned<InputList<ExternalParameter>>, failure: ExternalFailure,
-        affinity: ExternalAffinity, reentrant: boolean, obligation: string | null) {
-        this.slot = storeRecord("ExternalOperation", new ExternalOperationFields(start, move(parameters),
-            failure, affinity, reentrant, obligation));
+    constructor(start: uint32, parameters: owned<InputList<ExternalParameter>>, behavior: ExternalBehavior) {
+        const fields = new ExternalOperationFields(start, move(parameters), behavior);
+        this.slot = storeRecord("ExternalOperation", move(fields));
         this.attach();
     }
 
@@ -49,10 +56,10 @@ export class ExternalOperation {
 
     start(): uint32 { return readRecord(this, this.slot, "ExternalOperation").start; }
     parameters(): borrow<InputList<ExternalParameter>> { return readRecord(this, this.slot, "ExternalOperation").parameters; }
-    failure(): ExternalFailure { return readRecord(this, this.slot, "ExternalOperation").failure; }
-    affinity(): ExternalAffinity { return readRecord(this, this.slot, "ExternalOperation").affinity; }
-    reentrant(): boolean { return readRecord(this, this.slot, "ExternalOperation").reentrant; }
-    obligation(): string | null { return readRecord(this, this.slot, "ExternalOperation").obligation; }
+    failure(): ExternalFailure { return readRecord(this, this.slot, "ExternalOperation").behavior.failure; }
+    affinity(): ExternalAffinity { return readRecord(this, this.slot, "ExternalOperation").behavior.affinity; }
+    reentrant(): boolean { return readRecord(this, this.slot, "ExternalOperation").behavior.reentrant; }
+    obligation(): string | null { return readRecord(this, this.slot, "ExternalOperation").behavior.obligation; }
 }
 
 class ExternalModuleFields {
@@ -137,7 +144,7 @@ export function admitContracts(module: ExternalModule, key: ModuleKey, source: S
         const affinity = item.affinity();
         const reentrant = item.reentrant();
         const obligation = item.obligation();
-        if (!isUint32(start) || start >= source.length || (position > 0 && rowAt(contracts, position - 1).start() >= start)
+        if (!isUint32(start) || start >= source.length || (position > 0 && rowAt(contracts, position - 1).start >= start)
             || !validInputs(parameters) || (failure !== "Never" && failure !== "MayFail")
             || (affinity !== "Independent" && affinity !== "CallingThread") || !validFlag(reentrant)
             || (obligation !== null && !validLabel(obligation))) return problems.invalid(InputIssue.external(key));

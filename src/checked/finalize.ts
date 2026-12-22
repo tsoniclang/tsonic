@@ -5,7 +5,7 @@ import { legacyAliasTarget, legacyBody, legacyConstantValue, legacyConstraintHea
     formExternalFunction, formField, formInterface, formLink, formMethod, formModuleConstant,
     formRequirement, formStaticMethod, formTypeAlias, formTypeLink } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
-import { kindInterface, kindNominal, kindVoid } from "../model/type-kinds.js";
+import { kindInterface, kindNominal, kindVoid } from "../types/domains.js";
 import { actModuleConstant } from "../check/action-kinds.js";
 import { callableUse, modifierUse, headerArityLiteral, headerBlock, headerClass, headerConstructorBound,
     headerDecorator, headerDecoratorName, headerDefiningName, headerExternalFunction, headerField, headerInterface,
@@ -257,7 +257,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         if (form.same(formExternalFunction)) {
             const contract = syntax.external(headers.external.selected(syntax, declaration));
             if (id !== null || body !== null || !bodies.hasHeader(definition, context, headerExternalFunction) || parent !== null
-                || contract.start() !== syntax.span(definition).start()
+                || contract.start !== syntax.span(definition).start()
                 || contract.parameterCount() !== legacyParameterCount(syntax, definition)) throw new Error("Invalid external binding");
             checkSignature(syntax, bindings, headers, bodies, declaration, context, annotation, bindings.extent(declaration));
             continue;

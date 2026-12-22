@@ -1,10 +1,11 @@
+import { scalarDomain } from "../types/domains.js";
 import { legacyDecorator, legacyFieldType, legacyFunctionModifier, legacyKind, legacyReadonlyField,
     legacyRestricted, legacySpelling, legacyTypeParameterCount, legacyTypeParameters, formField,
     formStaticMethod } from "../syntax/legacy.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { ResultAccess, StandardModule,
     CoreKind, RootKind, FunctionKind } from "../platform/vocabulary.js";
-import { numericName, type NumericKind } from "../model/type-names.js";
+import { numericName, type NumericKind } from "../types/type-names.js";
 import { issueCredential } from "../platform/identity.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { ExternalContract } from "../source/external.js";
@@ -12,7 +13,7 @@ import type { NamedLink } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { CheckedBody } from "../check/body-data.js";
 import { collectionsModule, coreModule, resourcesModule, type StandardModule as Library } from "../names/standard.js";
-import { definingModule, type CoreDeclaration } from "../model/core.js";
+import { definingModule, type CoreDeclaration } from "../names/core.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type EntryId } from "../base/ids.js";
 import { is, Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
@@ -103,7 +104,7 @@ export class CheckedCore {
         if (view.isFinishDecorator()) return "FinishDecorator";
         throw new Error("Unknown core role");
     }
-    domain(): NumericKind { return numericName(readRecord(this, this.slot, "CheckedCore").domain()); }
+    domain(): NumericKind { return numericName(scalarDomain(readRecord(this, this.slot, "CheckedCore"))); }
 }
 
 class CheckedLinkFields {

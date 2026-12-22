@@ -1,7 +1,7 @@
 import { legacyArgument, legacyKind, legacyUngroup, type SyntaxForm, formCoalesce, formConditional,
     formLogicalAnd, formLogicalNot, formLogicalOr } from "../syntax/legacy.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
-import { kindBoolean, kindNever, kindUnion } from "../model/type-kinds.js";
+import { kindBoolean, kindNever, kindUnion } from "../types/domains.js";
 import { actAbsence, actEqual, actFalse, actFieldPlace, actNotEqual, actPayloadPlace, actTrue, actTypeTest } from "./action-kinds.js";
 import { type BranchOutcome, thenOnly, elseOnly, eitherArm, branchOutcome } from "./control.js";
 import type { Headers } from "../signatures/headers.js";

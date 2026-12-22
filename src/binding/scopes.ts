@@ -1,11 +1,11 @@
+import { libraryFin, coreModule } from "../names/standard.js";
 import { legacyBody, legacyConstantValue, legacyConstraintHead, legacyIsExported, legacyKind, legacyNameId,
     legacyParameter, legacySpelling, legacyUngroup, formClass, formConstructorName, formField, formMember,
     formModuleConstant, formStaticMethod, formTypeHead, formTypeName, formValueName } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { chargeBinding } from "../diagnostics/dimensions.js";
 import { issueBIND04, issueLINK06 } from "../diagnostics/codes.js";
-import { coreModule } from "../names/standard.js";
-import { type CoreDeclaration, type CoreCatalog, valueRole } from "../model/core.js";
+import { type CoreDeclaration, type CoreCatalog, valueRole } from "../names/core.js";
 import { type DeclarationId, type ScopeId, type Declaration, type Scope } from "../names/declaration.js";
 import { type NameId, type NodeId, type Node } from "../syntax/node.js";
 import type { SlotOperator } from "../syntax/operators.js";
@@ -284,7 +284,7 @@ export class Bindings {
         const base = legacyUngroup(syntax, syntax.child(member, 0));
         if (!legacyKind(syntax, base).same(formValueName)) return null;
         const value = this.coreValue(this.expressionValue(owner, base));
-        return value !== null && value.isCollection() && value.name === "Fin" ? value : null;
+        return value !== null && value.isCollection() && value.denotes(libraryFin) ? value : null;
     }
 
     expressionValue(owner: DeclarationId, node: NodeId): ValueBinding | null {

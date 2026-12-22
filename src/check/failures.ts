@@ -1,3 +1,4 @@
+import { numeric, convertTruncateOrFault } from "../types/domains.js";
 import { legacyArgument, legacyArrowBody, legacyBody, legacyCatchBody, legacyFinallyBody,
     legacyFunctionModifier, legacyKind, legacyTryBody, legacyUngroup, formArrow, formConst,
     formExternalFunction, formRequirement } from "../syntax/legacy.js";
@@ -5,8 +6,6 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import { issueARROW02, issueDROP03, issueFINISH02, issueLOAN02, issueMOVE02 } from "../diagnostics/codes.js";
-import { numeric } from "../model/type-kinds.js";
-import { convertTruncateOrFault } from "../model/core.js";
 import { actArithmetic, actAwait, actClosure, actCompound, actConstruct, actConvert, actExplicitCopy, actExplicitMove,
     actExternalCall, actExternalValue, actFunctionValue, actIndexCopy, actIndexPlace, actIndexRead, actLocalCopy,
     actLocalRead, actMethodCall, actMoveClosure, actOperatorCall, actOperatorUpdate, actResourceCall, actSourceCall,
@@ -18,7 +17,7 @@ import type { Headers } from "../signatures/headers.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { shift, opDivide, opRemainder, opShiftRight } from "../syntax/operators.js";
-import { modeChecked, modeIEEE } from "../model/operators.js";
+import { modeChecked, modeIEEE } from "../types/operators.js";
 import type { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";

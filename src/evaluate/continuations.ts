@@ -10,7 +10,7 @@ import type { EvaluationSite } from "../diagnostics/trail.js";
 import type { Span } from "../source/span.js";
 import type { EvaluationFault } from "../platform/vocabulary.js";
 import { faultBounds, faultConversionRange, faultOverflow, faultShiftRange,
-    faultThrow, faultZeroDivisor, type Fault } from "../model/operators.js";
+    faultThrow, faultZeroDivisor, type Fault } from "../types/operators.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";

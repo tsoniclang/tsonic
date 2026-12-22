@@ -5,7 +5,7 @@ import { legacyArrowBody, legacyBody, legacyConstantValue, legacyIsTemplate, leg
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeBodies, chargeCandidate, chargeDependency } from "../diagnostics/dimensions.js";
-import { kindNominal } from "../model/type-kinds.js";
+import { kindNominal } from "../types/domains.js";
 import { actArithmetic, actCompound, actExternalCall } from "./action-kinds.js";
 
 import { closeFailures } from "./failures.js";

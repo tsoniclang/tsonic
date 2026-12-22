@@ -1,7 +1,7 @@
 import { legacyConstraintHead, legacyKind, legacyNameId, legacyParameter, legacyParameterCount,
     legacyRestricted, formInterface, formMethod } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
-import { kindStaticValue, kindWildcard } from "../model/type-kinds.js";
+import { kindStaticValue, kindWildcard } from "../types/domains.js";
 import { actStaticArgument, actTypeName, actTypeTest } from "../check/action-kinds.js";
 import { headerAnnotation, headerConstraintApplication, headerImplements, headerMagnitude, headerOriginTerm,
     headerParameter, headerParameterName, headerSignatureInput, headerSignatureName, headerStaticArgument,

@@ -5,7 +5,7 @@ import { legacyDefinitionName, legacyIsExported, legacyKind, legacyNameId, legac
 import { Id } from "../base/id.js";
 import { issueBIND01, issueLINK03, issueLINK04, issueLINK05 } from "../diagnostics/codes.js";
 import { type StandardModule } from "../names/standard.js";
-import { CoreCatalog, type CoreDeclaration, typeRole, valueRole } from "../model/core.js";
+import { CoreCatalog, type CoreDeclaration, typeRole, valueRole } from "../names/core.js";
 import { type DeclarationId, type Declaration } from "../names/declaration.js";
 import { type NameId, type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";

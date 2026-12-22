@@ -1,8 +1,8 @@
 import { legacyKind, formFor, formWhile } from "../syntax/legacy.js";
-import { type ArithmeticPolicy as ArithmeticPolicyKey, modeExact, modeWrapping, modeChecked, modeIEEE } from "../model/operators.js";
+import { type ArithmeticPolicy as ArithmeticPolicyKey, modeExact, modeWrapping, modeChecked, modeIEEE } from "../types/operators.js";
 import { type NumericOperator as NumericOperatorKey } from "../syntax/operators.js";
 import type { UseKind, NumericOperator, ArithmeticPolicy, ReceiverAccess } from "../platform/vocabulary.js";
-import { kindInterface } from "../model/type-kinds.js";
+import { kindInterface } from "../types/domains.js";
 import { actAwait, actClosure, actExternalCall, actExternalTarget, actExternalValue, actFunctionTarget,
     actFunctionValue, actIndexCopy, actIndexPlace, actIndexRead, actMethodCall, actMethodName, actMethodTarget,
     actSourceCall, actTry, actValueCall, actYield } from "../check/action-kinds.js";

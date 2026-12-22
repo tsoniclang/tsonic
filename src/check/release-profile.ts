@@ -3,7 +3,7 @@ import { IdList } from "../base/id-list.js";
 import { chargeStorage } from "../diagnostics/dimensions.js";
 import { issueORIGIN02, issueFINISH02 } from "../diagnostics/codes.js";
 import { kindApplication, kindCallable, kindError, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal,
-    kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../model/type-kinds.js";
+    kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../types/domains.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId, type TypeDomain } from "../base/ids.js";

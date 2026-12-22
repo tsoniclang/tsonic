@@ -3,7 +3,7 @@ import { legacyArgument, legacyFieldType, legacyIsAsync, legacyIsGenerator, lega
     formParameter, formUninitializedLet } from "../syntax/legacy.js";
 import { chargeAccess } from "../diagnostics/dimensions.js";
 import { issueORIGIN02 } from "../diagnostics/codes.js";
-import { kindCallable, kindMutex, kindSequence, kindShared, kindTask, kindVariable } from "../model/type-kinds.js";
+import { kindCallable, kindMutex, kindSequence, kindShared, kindTask, kindVariable } from "../types/domains.js";
 import { actClosure, actExternalValue, actFunctionValue, actValueCall, actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite, actFieldPlace,
     actFieldRead, actIndexPlace, actIndexRead, actInitializeField, actInitializeLocal, actInitializeParameter,
     actLocalPlace, actLocalRead, actMethodCall, actOperatorUpdate, actParameterPlace, actParameterRead,

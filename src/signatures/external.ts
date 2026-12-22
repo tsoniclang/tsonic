@@ -1,7 +1,7 @@
 import { legacyParameter } from "../syntax/legacy.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueEXTERNAL01, issueEXTERNAL02 } from "../diagnostics/codes.js";
-import { kindCallable, kindInt16, kindInt32, kindInt64, kindInt8 } from "../model/type-kinds.js";
+import { kindCallable, kindInt16, kindInt32, kindInt64, kindInt8 } from "../types/domains.js";
 import { type ExternalRules } from "../source/external.js";
 import { ExternalSlot } from "../syntax/external-slot.js";
 import { type DeclarationId } from "../names/declaration.js";
@@ -43,7 +43,7 @@ export class ExternalBindings {
         const slot = this.next;
         if (slot >= source.externalCount()) return reports.report(Finding.plain(issueEXTERNAL01, syntax.span(node), null));
         this.next += 1;
-        if (source.external(slot).start() !== syntax.span(node).start()) {
+        if (source.external(slot).start !== syntax.span(node).start()) {
             return reports.report(Finding.plain(issueEXTERNAL01, syntax.span(node), null));
         }
         if (this.slots === null) this.slots = new PairIndex();

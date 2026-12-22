@@ -1,7 +1,7 @@
+import { explicitCopy, grantsTransfer, implicitCopy, type CopyRequirement, supportsCopy } from "../types/relations.js";
 import { legacyConstraintHead, legacyDecorator, legacyFieldType, legacyImplementations, legacyKind,
     formField, formInterface } from "../syntax/legacy.js";
 import { issueBIND01, issueCAP01, issueCAP02, issueCAP03, issueSIG04 } from "../diagnostics/codes.js";
-import { explicitCopy, grantsTransfer, implicitCopy, type CopyRequirement } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -11,7 +11,6 @@ import { appendRow, createList, rowAt, rowCount, type List } from "../platform/l
 import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { supportsCopy } from "../types/relations.js";
 import type { Annotations } from "./type-syntax.js";
 
 export class Claim {

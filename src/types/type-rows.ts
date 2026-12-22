@@ -1,5 +1,5 @@
 import { IdList } from "../base/id-list.js";
-import type { Kind } from "../model/type-kinds.js";
+import type { Kind } from "./domains.js";
 import { mutableMode, readMode, type ResultBindingId, type ResultMode, valueMode } from "./origins.js";
 import type { Scalar } from "./value.js";
 import { type DeclarationId } from "../names/declaration.js";

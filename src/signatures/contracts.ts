@@ -1,11 +1,12 @@
+import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
 import { legacyConstraintHead, legacyImplementations, legacyKind, legacyTypeParameterCount,
     legacyTypeParameters, formInterface, formStaticMethod, formTypeApplication } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeConformance } from "../diagnostics/dimensions.js";
 import { issueBIND01, issueBOUND01, issueSIG03, issueSIG04 } from "../diagnostics/codes.js";
-import { kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
-import { explicitCopy, implicitCopy, sendable, shareable, type TransferCapability } from "../model/core.js";
+import { kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../types/domains.js";
+import { sendable, shareable, type TransferCapability } from "../names/standard.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -22,7 +23,6 @@ import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Environment, type TypeList } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
-import { supportsCopy } from "../types/relations.js";
 import { inputPosition, type Substitutions } from "../types/substitution.js";
 import type { Annotations } from "./type-syntax.js";
 import type { SignatureFormation } from "./annotations.js";

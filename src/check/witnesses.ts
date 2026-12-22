@@ -2,7 +2,7 @@ import { legacyIsTemplate } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { chargeConformance, chargeSpecialization } from "../diagnostics/dimensions.js";
 import { issueBOUND01 } from "../diagnostics/codes.js";
-import { kindNominal, kindVariable } from "../model/type-kinds.js";
+import { kindNominal, kindVariable } from "../types/domains.js";
 import { type DeclarationId, type Declaration } from "../names/declaration.js";
 import { type InstanceId, type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";

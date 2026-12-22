@@ -10,7 +10,7 @@ import { legacyAliasTarget, legacyArgument, legacyArrowBody, legacyArrowResult, 
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeConformance, chargeRelation } from "../diagnostics/dimensions.js";
-import { kindInterface, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
+import { kindInterface, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
 import { actAwait, actClosure, actCoalesce, actComptime, actConditional, actExternalCall, actGroup, actMethodCall,
     actSourceCall, actUnsafe, actValueCall, actYield } from "./action-kinds.js";
 import { type HeaderUse, callableUse, modifierUse, headerAnnotation, headerArityLiteral, headerBlock, headerClass,

@@ -1,8 +1,8 @@
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { ConstantKind } from "../platform/vocabulary.js";
 import { issueCredential } from "../platform/identity.js";
-import { kindAbsence, numeric } from "../model/type-kinds.js";
-import { numericName } from "../model/type-names.js";
+import { kindAbsence, numeric } from "../types/domains.js";
+import { numericName } from "../types/type-names.js";
 import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
 import { constantAggregate, constantFin, constantScalar, constantText, type Aggregate, type ConstantValue } from "../types/value.js";

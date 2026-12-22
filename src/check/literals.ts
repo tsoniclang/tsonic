@@ -1,13 +1,13 @@
+import { Kind, kindFloat64, kindInt32, kindUInt32, kindUnion, numeric, floating } from "../types/domains.js";
 import { legacyKind, legacyUngroup, formAssign, formCoalesce, formConditional, formConst,
     formGroupedExpression, formIndex, formLet, formReturn, formStrictEqual, formStrictNotEqual,
     formUnaryMinus, formUnaryPlus } from "../syntax/legacy.js";
 import { chargeAlternatives, chargeCandidate } from "../diagnostics/dimensions.js";
 import { issueNUM01, issueNUM02 } from "../diagnostics/codes.js";
-import { domainFloat64, domainInt32, kindFloat64, kindInt32, kindUInt32, kindUnion, numeric, type NumericDomain } from "../model/type-kinds.js";
-import { typeName } from "../model/type-names.js";
+import { domainFloat64, domainInt32, type NumericDomain } from "../names/standard.js";
+import { typeName } from "../types/type-names.js";
 import { actCoalesce, actConditional, actGroup, actLiteralSign } from "./action-kinds.js";
 import type { Headers } from "../signatures/headers.js";
-import { floating } from "../model/core.js";
 import { type NodeId } from "../syntax/node.js";
 import { type TypeId } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -63,7 +63,7 @@ export class PendingLiteral {
 
     private choose(types: Types, destination: TypeId | null, reports: mut<Reports>, site: Span, diagnose: boolean): Fit | null {
         const preferred = this.defaultDomain();
-        const kind = destination === null ? preferred.kind : types.kind(destination);
+        const kind = destination === null ? new Kind(preferred) : types.kind(destination);
         let selected: Fit | null = null;
         let ambiguous = false;
         if (destination !== null && kind.same(kindUnion)) {
@@ -105,7 +105,7 @@ export class PendingLiteral {
         const site = syntax.span(node);
         const selected = this.choose(types, expected, reports, site, true);
         if (selected === null || reports.stopped()) return false;
-        const type = types.primitive(selected.domain.kind);
+        const type = types.primitive(new Kind(selected.domain));
         let cursor = node;
         while (legacyKind(syntax, cursor).same(formGroupedExpression) || legacyKind(syntax, cursor).same(formUnaryMinus)
             || legacyKind(syntax, cursor).same(formUnaryPlus)) {

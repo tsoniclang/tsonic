@@ -1,3 +1,4 @@
+import { implicitCopy, supportsCopy } from "../types/relations.js";
 import { legacyFunctionModifier, legacyKind, legacyLiteralOnly, legacyLocalType, legacyLoopInitializer,
     legacyLoopTest, legacyParameter, legacyTypeParameterCount, legacyUngroup, formArrow, formAssign,
     formAwait, formCall, formCoalesce, formConditional, formConst, formConstruct, formExpressionStatement,
@@ -8,9 +9,8 @@ import { legacyFunctionModifier, legacyKind, legacyLiteralOnly, legacyLocalType,
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { issueACCESS01, issueBODY02, issueBODY04, issueBODY05, issueLOCAL01, issueLOCAL02, issueSUSPEND02,
     issueUNSAFE01 } from "../diagnostics/codes.js";
-import { kindAbsence, kindBoolean, kindNever, kindString, kindTask, kindUInt32, kindVoid } from "../model/type-kinds.js";
-import { typeName } from "../model/type-names.js";
-import { implicitCopy } from "../model/core.js";
+import { kindAbsence, kindBoolean, kindNever, kindString, kindTask, kindUInt32, kindVoid } from "../types/domains.js";
+import { typeName } from "../types/type-names.js";
 import { actAbsence, actAwait, actConditionalParameterWrite, actConstruct, actDiscard, actExternalValue, actFalse,
     actFunctionValue, actGroup, actInitializeParameter, actLocalPlace, actParameterCopy, actParameterPlace,
     actParameterRead, actReplaceParameter, actResourceBuild, actReturn, actString, actThrow, actTrue, actYield } from "./action-kinds.js";
@@ -30,7 +30,6 @@ import { move, Error, type mut, type owned, type uint32 } from "../platform/core
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Types } from "../types/formation.js";
-import { supportsCopy } from "../types/relations.js";
 import { absentEdges, armOrder, ExpressionChoice, testEdges } from "./refinement.js";
 import { arithmetic, candidatesFor, updateOperator } from "./arithmetic.js";
 import { Alternatives, Candidates } from "./selection.js";

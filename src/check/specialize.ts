@@ -3,7 +3,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import { issueFINISH02 } from "../diagnostics/codes.js";
-import { kindInterface } from "../model/type-kinds.js";
+import { kindInterface } from "../types/domains.js";
 import { actArithmetic, actCoalesce, actCompound, actComptime, actConstruct, actExternalCall, actFieldCopy,
     actFieldPlace, actFieldRead, actFixedArrayElements, actFixedArrayZero, actIndexCopy, actIndexPlace, actIndexRead,
     actLocalCopy, actLocalPlace, actLocalRead, actMethodCall, actOperatorCall, actOperatorUpdate, actParameterCopy,

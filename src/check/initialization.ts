@@ -2,7 +2,7 @@ import { legacyKind, legacyLocalType, legacyParameter, legacyUngroup, formField 
 import { IdList } from "../base/id-list.js";
 import { chargeAccess, chargeCandidate, chargeFlow } from "../diagnostics/dimensions.js";
 import { issueFIELD01 } from "../diagnostics/codes.js";
-import { kindNever } from "../model/type-kinds.js";
+import { kindNever } from "../types/domains.js";
 import { actBindLocal, actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead,
     actLocalCopy, actLocalPlace, actLocalRead, actParameterCopy, actParameterPlace, actParameterRead, actPayloadCopy,
     actPayloadPlace, actPayloadRead, actReceiver, actReceiverCopy } from "./action-kinds.js";

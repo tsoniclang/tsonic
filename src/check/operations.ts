@@ -1,4 +1,4 @@
-import type { NumericDomain } from "../model/type-kinds.js";
+import type { NumericDomain } from "../names/standard.js";
 import { actBranch, actClassQualifier, actClosure, actCoalesce, actComptime, actComptimeTarget, actConstantRead,
     actConstruct, actConversionTarget, actConvert, actCopyTarget, actExplicitCopy, actExplicitMove,
     actExternalCall, actFinFrom, actFixedArrayElements, actFixedArrayZero, actMethodCall, actModuleConstant,
@@ -21,11 +21,11 @@ import type { ResultMode } from "../types/origins.js";
 import type { ConstantValue } from "../types/value.js";
 import type { Place } from "./places.js";
 import { type PassingMode, type Partition, type Environment } from "../types/type-rows.js";
-import type { CoreDeclaration, CoreId } from "../model/core.js";
+import type { CoreDeclaration, CoreId } from "../names/core.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
-import type { ArithmeticPolicy } from "../model/operators.js";
+import type { ArithmeticPolicy } from "../types/operators.js";
 import type { NumericOperator, SlotOperator } from "../syntax/operators.js";
 import { Error, type borrow, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";

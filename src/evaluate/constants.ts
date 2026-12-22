@@ -16,7 +16,7 @@ import { type NodeId } from "../syntax/node.js";
 import { EvaluationSite } from "../diagnostics/trail.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
-import { faultBounds, faultShiftRange } from "../model/operators.js";
+import { faultBounds, faultShiftRange } from "../types/operators.js";
 import { Calculation } from "../types/arithmetic.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
