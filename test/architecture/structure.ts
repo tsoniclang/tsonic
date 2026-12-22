@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { posix } from "node:path";
 import ts from "typescript";
 
-const stages = ["base", "source", "diagnostics", "syntax", "names", "types", "signatures", "flow", "typing", "core", "program", "project", "public"];
+const stages = ["base", "source", "diagnostics", "syntax", "names", "types", "signatures", "flow", "typing", "core", "verify", "program", "project", "public"];
 
 // The external declarations are supplied by the reviewed bootstrap package.
 function stage(path: string): number {
