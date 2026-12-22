@@ -1,4 +1,5 @@
-import { type SyntaxForm, formBreak, formContinue, formDecorator, formPrivate, formPublic, formReadonly, formStatic } from "../syntax/forms.js";
+import { type SyntaxForm, formDecorator, formPrivate, formPublic, formReadonly, formStatic } from "../syntax/forms.js";
+import { type ExitReason, exitBreak, exitContinue } from "./control.js";
 import { NodeList } from "../model/id-lists.js";
 import type { Holding } from "./continuations.js";
 import type { CapturePlan } from "./environment.js";
@@ -25,10 +26,10 @@ export type HeaderUse = "StaticArgument" | "StaticBound" | "Magnitude" | "Operat
 
 export type ReturnKind = "Return";
 export type JumpKind = "Break" | "Continue";
-export function jumpKind(form: SyntaxForm): JumpKind | null {
-    if (form.same(formBreak)) return "Break";
-    if (form.same(formContinue)) return "Continue";
-    return null;
+export function jumpKind(exit: ExitReason): JumpKind {
+    if (exit.same(exitBreak)) return "Break";
+    if (exit.same(exitContinue)) return "Continue";
+    throw new Error("Expected loop transfer");
 }
 
 export function modifierUse(form: SyntaxForm): HeaderUse {
@@ -50,7 +51,6 @@ type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace"
 type NamedUse = "ExternalValue" | "ExternalTarget" | "FunctionValue" | "FunctionTarget";
 export type ActionKind = Action["kind"];
 export type UseKind = HeaderUse | ActionKind;
-export type ExitKind = "Throw" | "Close" | JumpKind | "Normal" | ReturnKind | "NoReturn";
 export type Action = StaticRead | ComptimeTarget | Comptime | ModuleConstant | ConstantRead | Jump | ClassQualifier | SlotCall | Coalesce | Conditional | TypeTest | PatternTarget
     | Suspension | ResourceBuild | ResourceTarget | ResourceCall | PayloadSelection
     | ArrayBuild | CollectionHead | FinFrom
@@ -100,8 +100,8 @@ export class Jump implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly target: NodeId;
 
-    constructor(kind: JumpKind, type: TypeId, target: NodeId) {
-        this.kind = kind;
+    constructor(reason: ExitReason, type: TypeId, target: NodeId) {
+        this.kind = jumpKind(reason);
         this.type = type;
         this.target = target;
     }

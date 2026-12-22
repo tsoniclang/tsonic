@@ -2,6 +2,7 @@ import { formAssign, formAwait, formCall, formCoalesce, formConditional, formCon
     formFloatLiteral, formFor, formGroupedExpression, formIf, formIntegerLiteral, formLet, formLogicalAnd,
     formLogicalNot, formLogicalOr, formMember, formReturn, formThrow, formUnaryMinus, formUnaryPlus,
     formUninitializedLet, formUsing, formWhile, formYield } from "../syntax/forms.js";
+import { type ExitReason, exitThrow, exitClose, exitNormal, exitReturn, exitNoReturn } from "./control.js";
 import { calleePosition, receiverPosition, updatePosition, valuePosition, writePosition } from "./position.js";
 import { recordWrite } from "./retention.js";
 import { PreparedInputs, producesObligation, releaseFailure } from "./release.js";
@@ -34,7 +35,7 @@ import type { Invocation } from "./invocation.js";
 import { LocalFlow } from "./locals.js";
 import { Completion } from "./contexts.js";
 import { disposalRisk, failureEdge } from "./failures.js";
-import { type Action, type ExitKind, selectedSignature } from "./operations.js";
+import { type Action, selectedSignature } from "./operations.js";
 import { Alternatives, argumentsReady, rankCandidates } from "./selection.js";
 import { prepareInputs } from "./static-inputs.js";
 
@@ -131,7 +132,7 @@ export function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mu
 
 export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
     builder: mut<BodyBuilder>, root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>,
-    reports: mut<Reports>): ExitKind | null {
+    reports: mut<Reports>): ExitReason | null {
     if (cursor.failed) {
         cursor.failed = false;
         cursor.inspect = false;
@@ -201,7 +202,7 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
 }
 
 function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId, builder: mut<BodyBuilder>,
-    root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, reports: mut<Reports>): ExitKind | null {
+    root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, reports: mut<Reports>): ExitReason | null {
     const definition = bindings.definition(owner);
     const initializer = cursor.initializer;
     const suspending = !builder.preparation.trial() && locals.arrow === null && syntax.functionModifier(definition) !== null;
@@ -333,7 +334,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 outer = wrapper;
                 popRow(cursor.pending);
             }
-            if (rowCount(cursor.pending) === 0) return literal.commit(syntax, builder, headers.editTypes(), outer, destination, reports) ? "Normal" : null;
+            if (rowCount(cursor.pending) === 0) return literal.commit(syntax, builder, headers.editTypes(), outer, destination, reports) ? exitNormal : null;
             editLast(cursor.pending).deferLiteral(literal);
             continue;
         }
@@ -352,7 +353,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 const expected = target.type;
                 const value = builder.actionType(right);
                 if (value === null || !builder.fit(syntax, headers, right, expected, value, null, reports)) return null;
-                return visit.blocked ? "NoReturn" : "Normal";
+                return visit.blocked ? exitNoReturn : exitNormal;
             }
         }
         if (cursor.preview !== null && rowCount(cursor.pending) === 0) {
@@ -365,7 +366,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (cursor.preview === null) throw new Error("Missing preview result");
             cursor.preview.selected = move(selected);
             appendRow(cursor.pending, visit);
-            return "Normal";
+            return exitNormal;
         }
         const resumed = cursor.suspended !== null;
         let fresh: Action | null = null;
@@ -446,7 +447,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 if (!locals.writes.holes().complete(boundary, syntax.span(node), reports)
                     || !locals.resources.check(syntax, headers.types(), locals.writes, boundary, node, reports,
                         builder.failures, false, locals.exits, close)) return null;
-                if (target !== null && !locals.handlers.edit(target).route(syntax, headers, locals.writes, new Completion("Close", node, null),
+                if (target !== null && !locals.handlers.edit(target).route(syntax, headers, locals.writes, new Completion(exitClose, node, null),
                     reports, locals.exits, close)) return null;
             }
             if (!trial && visit.inactiveRoot !== null) {
@@ -481,7 +482,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (handler !== null && action.kind === "ExternalCall") {
                 const mark = locals.writes.mark();
                 if (!forgetReplacements(syntax, headers, builder, definition, locals.writes, node, action, reports, true)
-                    || !locals.handlers.edit(handler).route(syntax, headers, locals.writes, new Completion("Throw", node, null),
+                    || !locals.handlers.edit(handler).route(syntax, headers, locals.writes, new Completion(exitThrow, node, null),
                         reports, locals.exits, failure)
                     || !locals.writes.rewind(mark, syntax.span(node), reports)) return null;
             }
@@ -508,7 +509,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 && locals.resources !== null && !locals.resources.operation(syntax, bindings, headers, builder, locals.writes,
                     definition, node, root, reports)) return null;
             if (handler !== null && role !== "ExternalCall"
-                && !locals.handlers.edit(handler).route(syntax, headers, locals.writes, new Completion("Throw", node, null),
+                && !locals.handlers.edit(handler).route(syntax, headers, locals.writes, new Completion(exitThrow, node, null),
                     reports, locals.exits, failure)) return null;
             if (kind.same(formAssign) && !visit.blocked && visit.inactiveRoot === null && locals.writes.live()
                 && !assignedCase(syntax, builder, definition, headers.types(), node, locals.writes, reports)) return null;
@@ -559,9 +560,9 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             }
             if (!trial && form.same(formUsing) && !blocked
                 && !acquireGuard(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;
-            if (kind.same(formThrow) && !visit.blocked) return "Throw";
-            if (blocked) return "NoReturn";
-            return kind.same(formReturn) ? "Return" : "Normal";
+            if (kind.same(formThrow) && !visit.blocked) return exitThrow;
+            if (blocked) return exitNoReturn;
+            return kind.same(formReturn) ? exitReturn : exitNormal;
         }
         let parent = editLast(cursor.pending);
         if (kind.same(formMember) || kind.same(formGroupedExpression)) {

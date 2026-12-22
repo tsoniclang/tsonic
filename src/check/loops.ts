@@ -7,7 +7,7 @@ import type { HeaderMark, Headers } from "../signatures/headers.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Feedback } from "./dependencies.js";
-import type { Control } from "./control.js";
+import { type Control, exitBreak, exitContinue, exitNoReturn } from "./control.js";
 import { type BodyBuilder, type BodyMark, Completion, type ExitStreamId } from "./contexts.js";
 import { checkStatement, type Statement } from "./statements.js";
 import { Incoming } from "./initialization.js";
@@ -70,14 +70,14 @@ export class Repetition {
                 const completion = checkStatement(syntax, bindings, headers, owner, builder, initial, locals, cursor, reports);
                 if (cursor.paused() || reports.stopped() || builder.preparation.pending()) return false;
                 this.initialValid = completion !== null;
-                if (completion === "NoReturn") this.initialStop = initial;
+                if (completion !== null && completion.same(exitNoReturn)) this.initialStop = initial;
             }
             this.before = false;
         }
         const reached = control.live() && this.initialStop === null;
         if (this.round === null) {
             this.valid = this.initialValid;
-            if (this.initialStop !== null && control.live()) builder.editScopes().record(this.exits, new Completion("NoReturn", this.initialStop,
+            if (this.initialStop !== null && control.live()) builder.editScopes().record(this.exits, new Completion(exitNoReturn, this.initialStop,
                 null));
             if (!locals.writes.beginIteration(syntax.loopBody(node), site, reports)) return false;
             this.round = new Round(builder, headers, reports, locals);
@@ -86,7 +86,9 @@ export class Repetition {
         const result = checkStatement(syntax, bindings, headers, owner, builder, node, locals, cursor, reports);
         if (cursor.paused() || reports.stopped() || builder.preparation.pending()) return false;
         if (result === null) this.valid = false;
-        if (result === "NoReturn" && reached) builder.editScopes().record(this.exits, new Completion("NoReturn", node, null));
+        else if (result.same(exitNoReturn) && reached) {
+            builder.editScopes().record(this.exits, new Completion(exitNoReturn, node, null));
+        }
         const action = builder.action(node);
         const outcome = action !== null && action.kind === "Branch" ? action.outcome : "Either";
         control.open(syntax, this.initialStop !== null, outcome, locals.pendingTruth());
@@ -105,7 +107,7 @@ export class Repetition {
         reports: mut<Reports>): boolean {
         if (this.round === null) throw new Error("Transfer outside an iteration");
         const site = syntax.span(jump.source);
-        return jump.kind === "Break" ? locals.writes.arrive(this.round.exits, headers.editTypes(), site, reports)
+        return jump.kind.same(exitBreak) ? locals.writes.arrive(this.round.exits, headers.editTypes(), site, reports)
             : locals.writes.arrive(this.round.steps, headers.editTypes(), site, reports);
     }
 
@@ -125,8 +127,8 @@ export class Repetition {
             const completion = checkStatement(syntax, bindings, headers, owner, builder, step, locals, cursor, reports);
             if (cursor.paused() || reports.stopped() || builder.preparation.pending()) return null;
             if (completion === null) this.valid = false;
-            if (backLive && completion === "NoReturn") {
-                builder.editScopes().record(this.exits, new Completion("NoReturn", step, null));
+            else if (backLive && completion.same(exitNoReturn)) {
+                builder.editScopes().record(this.exits, new Completion(exitNoReturn, step, null));
                 backLive = false;
             }
         }
@@ -161,9 +163,9 @@ export class Repetition {
         const scope = syntax.kind(this.node).same(formFor) && !builder.preparation.trial() ? builder.editScopes().openStream() : null;
         for (let index: uint32 = 0; index < terminals; index += 1) {
             const edge = builder.activeScopes().terminal(this.exits, index);
-            if (edge.kind === "Continue") continue;
+            if (edge.kind.same(exitContinue)) continue;
             if (scope !== null) builder.editScopes().record(scope, edge);
-            if (edge.kind !== "Break") builder.editScopes().record(this.previous, edge);
+            if (!edge.kind.same(exitBreak)) builder.editScopes().record(this.previous, edge);
         }
         if (scope !== null) {
             if (control.skips() && locals.resources !== null && !locals.resources.check(syntax, headers.types(), locals.writes,

@@ -1,10 +1,36 @@
-import { formBlock, formFor, formTry, formWhile } from "../syntax/forms.js";
+import { type SyntaxForm, formBlock, formBreak, formContinue, formFor, formTry, formWhile } from "../syntax/forms.js";
 import { NodeId } from "../model/ids.js";
 import { type borrow, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { BranchOutcome, JumpKind } from "./operations.js";
+import type { BranchOutcome } from "./operations.js";
+
+export class ExitReason implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 6) throw new Error("Unknown completion reason");
+        this.code = code;
+    }
+
+    same(other: ExitReason): boolean { return this.code === other.code; }
+    jumps(): boolean { return this.same(exitBreak) || this.same(exitContinue); }
+}
+
+export const exitThrow = new ExitReason(0);
+export const exitClose = new ExitReason(1);
+export const exitBreak = new ExitReason(2);
+export const exitContinue = new ExitReason(3);
+export const exitNormal = new ExitReason(4);
+export const exitReturn = new ExitReason(5);
+export const exitNoReturn = new ExitReason(6);
+
+export function jumpExit(form: SyntaxForm): ExitReason | null {
+    if (form.same(formBreak)) return exitBreak;
+    if (form.same(formContinue)) return exitContinue;
+    return null;
+}
 
 const nextStatement: uint32 = 1;
 const loopBreak: uint32 = 2;
@@ -198,17 +224,18 @@ export class Control {
         this.index = syntax.loopBody(node).index();
     }
 
-    jump(this: mut<Control>, kind: JumpKind): void {
+    jump(this: mut<Control>, kind: ExitReason): void {
         if (this.reachable) this.resumeJump(kind);
     }
 
-    resumeJump(this: mut<Control>, kind: JumpKind): void {
+    resumeJump(this: mut<Control>, kind: ExitReason): void {
         if (this.loops === null) throw new Error("Jump outside loop");
         let loop = editLast(this.loops);
-        if (kind === "Break") {
+        if (kind.same(exitBreak)) {
             loop.exits = true;
             if ((this.proof & nextOrBreak) !== 0) this.proof = loopBreak | nextOrBreak;
-        } else loop.steps = true;
+        } else if (kind.same(exitContinue)) loop.steps = true;
+        else throw new Error("Expected a loop exit");
     }
 
     private activeLoop(): borrow<Loop> {

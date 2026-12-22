@@ -1,4 +1,5 @@
 import { formBlock, formFor, formIf, formReturn, formThrow, formTry, formWhile } from "../syntax/forms.js";
+import { jumpExit } from "../check/control.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { CaptureId, NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -355,10 +356,10 @@ export class Activation {
                 this.throwing = site;
                 return syntax.child(site, 0);
             } else {
-                const edge = jumpKind(kind);
+                const edge = jumpExit(kind);
                 if (edge === null) return site;
                 const jump = builder.action(site);
-                if (jump === null || jump.kind !== edge) throw new Error("Missing checked loop edge");
+                if (jump === null || jump.kind !== jumpKind(edge)) throw new Error("Missing checked loop edge");
                 this.exit = jump;
                 this.jump = site;
             }

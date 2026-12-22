@@ -11,13 +11,13 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { applyCaptures, summarizeCaptures } from "./captures.js";
 import { type BodyBuilder, Completion, type ExitStreamId } from "./contexts.js";
-import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection,
-    joinBranch, leaveBlock, nextSource, openLoop, startTry } from "./control.js";
+import { alternateBranch, backEdge, Control, endBody, enterBlock, handleSection, joinBranch, leaveBlock, nextSource,
+    openLoop, startTry, jumpExit, exitThrow, exitBreak, exitNormal, exitReturn, exitNoReturn } from "./control.js";
 import { bindingRelease, releaseFailure, Resources } from "./release.js";
 import { Initialization, type Split } from "./initialization.js";
 import { ArrowBody, LocalFlow } from "./locals.js";
 import { Repetition } from "./loops.js";
-import { Jump, jumpKind } from "./operations.js";
+import { Jump } from "./operations.js";
 import { applyEdge } from "./refinement.js";
 import { checkStatement, inspectArguments, Statement } from "./statements.js";
 
@@ -86,7 +86,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
         if (frame.scan === null) {
             const exit = checkStatement(syntax, bindings, headers, owner, builder, frame.root, frame.locals, frame.cursor, reports);
             valid = exit !== null;
-            if (valid && exit !== "NoReturn") {
+            if (exit !== null && !exit.same(exitNoReturn)) {
                 const boundary = arrow ?? definition;
                 valid = frame.locals.writes.holes().complete(boundary, syntax.span(frame.root), reports)
                     && (frame.locals.resources === null || frame.locals.resources.check(syntax, headers.types(), frame.locals.writes,
@@ -122,10 +122,10 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
 
 function dispatch(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>, scan: mut<BlockScan>,
     definition: NodeId, exit: Completion, reports: mut<Reports>): boolean {
-    const jump = exit.kind === "Break" || exit.kind === "Continue";
+    const jump = exit.kind.jumps();
     const target = jump ? scan.control.loop() : null;
     const abandonedOwner = locals.handlers.abandoned(target);
-    if (exit.kind === "Throw" && abandonedOwner !== null && locals.resources !== null) {
+    if (exit.kind.same(exitThrow) && abandonedOwner !== null && locals.resources !== null) {
         if (!builder.failures.protect(syntax, exit.source, syntax.span(abandonedOwner), disposalRisk, reports)) return false;
     } else if (abandonedOwner !== null) {
         reports.report(Finding.release("FINISH02", syntax.span(exit.source), syntax.span(abandonedOwner)));
@@ -133,20 +133,20 @@ function dispatch(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bui
     }
     const recipient = locals.handlers.intercept(target);
     const boundary = recipient === null ? (target === null ? definition
-        : exit.kind === "Break" ? target : syntax.loopBody(target)) : locals.handlers.at(recipient).site;
-    if (exit.kind === "Throw") {
+        : exit.kind.same(exitBreak) ? target : syntax.loopBody(target)) : locals.handlers.at(recipient).site;
+    if (exit.kind.same(exitThrow)) {
         if (locals.resources !== null && !releaseFailure(syntax, headers.types(), builder, locals, exit.source, boundary, reports, null)) return false;
     } else if (!locals.writes.holes().complete(boundary, syntax.span(exit.source), reports)
         || (locals.resources !== null && !locals.resources.check(syntax, headers.types(), locals.writes, boundary, exit.source, reports,
             builder.failures, false, locals.exits, null))) scan.reject();
     if (recipient !== null) return locals.handlers.edit(recipient).route(syntax, headers, locals.writes, exit, reports, locals.exits, null);
     const site = syntax.span(exit.source);
-    if (exit.kind === "Break" || exit.kind === "Continue") {
+    if (jump) {
         let current = editLast(scan.loops);
         scan.control.resumeJump(exit.kind);
         return current.transfer(syntax, headers, locals, exit, reports);
     }
-    if (exit.kind === "Return" && (!locals.writes.complete(syntax, bindings, exit.source, reports)
+    if (exit.kind.same(exitReturn) && (!locals.writes.complete(syntax, bindings, exit.source, reports)
         || (locals.writes.loans !== null && !locals.writes.loans.require(syntax, locals.writes, exit.source, site, reports, null, false)))) scan.reject();
     return !reports.stopped();
 }
@@ -187,8 +187,8 @@ function handle(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, build
     if (!reports.admitWork("flow", terminals, syntax.span(handler.site))) return false;
     for (let index: uint32 = 0; index < terminals; index += 1) {
         const exit = builder.activeScopes().terminal(inner, index);
-        if (exit.kind === "Throw" && protectedExit !== null && exit.source.index() < syntax.subtreeEnd(protectedExit)) continue;
-        if (exit.kind !== "NoReturn" && !handler.resumes() && finalizer !== null && exit.source.index() < finalizer.index()) continue;
+        if (exit.kind.same(exitThrow) && protectedExit !== null && exit.source.index() < syntax.subtreeEnd(protectedExit)) continue;
+        if (!exit.kind.same(exitNoReturn) && !handler.resumes() && finalizer !== null && exit.source.index() < finalizer.index()) continue;
         builder.editScopes().record(scan.exits, exit);
     }
     return handler.finish(syntax, headers, builder, locals.writes, scan.control, reports);
@@ -276,7 +276,7 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         const statement = scan.control.statement();
         const form = syntax.kind(statement);
         const current = rowCount(scan.loops) === 0 ? null : rowAt(scan.loops, rowCount(scan.loops) - 1);
-        const edge = jumpKind(form);
+        const edge = jumpExit(form);
         if (edge !== null) {
             if (current === null) {
                 if (!reports.report(Finding.simple("LOOP01", syntax.span(statement)))) return false;
@@ -296,10 +296,11 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
         const completion = checkStatement(syntax, bindings, headers, id, builder, statement, locals, cursor, reports);
         if (cursor.paused() || reports.stopped() || builder.preparation.pending()) return false;
         const accepted = completion !== null;
-        const terminator = completion ?? (form.same(formReturn) ? "Return" : "Normal");
-        if (scan.control.live() && terminator !== "Normal") {
+        const terminator = completion ?? (form.same(formReturn) ? exitReturn : exitNormal);
+        const terminal = !terminator.same(exitNormal);
+        if (scan.control.live() && terminal) {
             const exit = new Completion(terminator, statement, cursor.returned);
-            if (accepted && terminator !== "NoReturn" && !dispatch(syntax, bindings, headers, builder, locals, scan, definition, exit, reports)) return false;
+            if (accepted && !terminator.same(exitNoReturn) && !dispatch(syntax, bindings, headers, builder, locals, scan, definition, exit, reports)) return false;
             builder.editScopes().record(scan.exits, exit);
         }
         if (!accepted) scan.reject();
@@ -309,8 +310,8 @@ function checkBlock(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, b
             appendRow(scan.branches, locals.writes.split(statement));
             if (action !== null && action.kind === "Branch" && !applyEdge(locals.writes, headers.types(), action.refinement, true,
                 syntax.span(statement), reports)) return false;
-            scan.control.advance(syntax, terminator !== "Normal", outcome, locals.pendingTruth());
-        } else scan.control.advance(syntax, terminator !== "Normal", null, false);
+            scan.control.advance(syntax, terminal, outcome, locals.pendingTruth());
+        } else scan.control.advance(syntax, terminal, null, false);
     }
     if (scan.control.live()) {
         if (!locals.writes.complete(syntax, bindings, block, reports)) scan.reject();

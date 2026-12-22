@@ -1,3 +1,4 @@
+import { exitClose, exitThrow } from "./control.js";
 import type { NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -64,7 +65,7 @@ export class OperandExit {
             let handler = handlers.edit(this.handler);
             if (handler.site.index() !== this.boundary.index()) throw new Error("Mismatched operand handler");
             let transfer = editRow(handler.transfers, this.transfer);
-            if (transfer.exit.source.index() !== this.node.index() || transfer.exit.kind !== (this.close ? "Close" : "Throw")) {
+            if (transfer.exit.source.index() !== this.node.index() || !transfer.exit.kind.same(this.close ? exitClose : exitThrow)) {
                 throw new Error("Mismatched operand transfer");
             }
             if (!writes.collectSupports(mark, this.boundary, transfer.state, site, reports)) return false;

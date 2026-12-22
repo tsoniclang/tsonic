@@ -3,6 +3,7 @@ import { formArrow, formBindingName, formBlock, formClass, formCoalesce, formCon
     formGroupedExpression, formInterface, formLet, formMagnitude, formMethod, formNegativeArgument, formRequirement,
     formSignatureInput, formStaticMethod, formTypeAlias, formTypeArguments, formTypeHead, formTypeName,
     formUninitializedLet } from "../syntax/forms.js";
+import { type ExitReason, exitNormal } from "./control.js";
 import { DeclarationList, NodeList } from "../model/id-lists.js";
 import { valueMode, type ResultMode } from "../types/origins.js";
 import { ownedPassing, readPassing, TypeList, type Types } from "../types/formation.js";
@@ -29,7 +30,7 @@ import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import { Substitutions } from "../types/substitution.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Action, ConstantRead, type DeclarationUse, EvaluationAction, type ExitKind, FieldSelection, PayloadSelection, type HeaderUse, IndexSelection, LocalAction,
+import { type Action, ConstantRead, type DeclarationUse, EvaluationAction, FieldSelection, PayloadSelection, type HeaderUse, IndexSelection, LocalAction,
     modifierUse, ParameterAccess, type UseKind } from "./operations.js";
 
 function copiedInput(read: Action): Action {
@@ -158,12 +159,12 @@ class Sites {
 }
 
 export class Completion implements ImplicitlyCopyable {
-    readonly kind: ExitKind;
+    readonly kind: ExitReason;
     readonly source: NodeId;
 
     readonly obligation: NodeId | null;
 
-    constructor(kind: ExitKind, source: NodeId, obligation: NodeId | null) {
+    constructor(kind: ExitReason, source: NodeId, obligation: NodeId | null) {
         this.obligation = obligation;
         this.kind = kind;
         this.source = source;
@@ -312,7 +313,7 @@ export class CheckedScopes {
     exit(range: ScopeExits, position: uint32): Completion {
         if (!isUint32(position) || position >= range.exitCount()) invalidRange("Invalid exit");
         const index = range.first + position;
-        return index === range.after ? new Completion("Normal", range.block, null) : this.terminal(range.stream, index);
+        return index === range.after ? new Completion(exitNormal, range.block, null) : this.terminal(range.stream, index);
     }
 
     store(this: mut<CheckedScopes>, scope: ScopeId, block: NodeId, first: uint32, stream: ExitStreamId,

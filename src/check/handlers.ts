@@ -6,7 +6,7 @@ import { appendRow, createList, editRow, popRow, rowAt, rowCount, swapRows, type
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder, Completion, ExitStreamId } from "./contexts.js";
-import type { Control } from "./control.js";
+import { type Control, exitThrow, exitClose, exitReturn } from "./control.js";
 import { Incoming, type Initialization, type Split } from "./initialization.js";
 import type { OperandExits } from "./operand-exits.js";
 import { EvaluationAction, LocalAction, Protection } from "./operations.js";
@@ -68,8 +68,8 @@ class Handler {
         const slot = rowCount(this.transfers);
         appendRow(this.transfers, new Transfer(exit));
         if (operand !== null) {
-            if (exits === null || (exit.kind !== "Throw" && exit.kind !== "Close")) throw new Error("Missing operand route");
-            exits.edit(operand, exit.source, exit.kind === "Close").route(this.position, slot);
+            if (exits === null || (!exit.kind.same(exitThrow) && !exit.kind.same(exitClose))) throw new Error("Missing operand route");
+            exits.edit(operand, exit.source, exit.kind.same(exitClose)).route(this.position, slot);
         }
         return writes.collect(this.split.mark, this.site.index(), editRow(this.transfers, slot).state,
             headers.editTypes(), syntax.span(exit.source), reports);
@@ -104,7 +104,7 @@ class Handler {
                 if (!reports.admitWork("flow", rowCount(this.transfers), span)) return null;
                 for (let index: uint32 = 0; index < rowCount(this.transfers); index += 1) {
                     const exit = rowAt(this.transfers, index).exit;
-                    if (exit.kind === "Return") writes.loans.pendingReturn(exit.source, false);
+                    if (exit.kind.same(exitReturn)) writes.loans.pendingReturn(exit.source, false);
                 }
             }
             return false;
@@ -124,7 +124,7 @@ class Handler {
             let kept: uint32 = 0;
             for (let index: uint32 = 0; index < count; index += 1) {
                 const transfer = rowAt(this.transfers, index);
-                if (transfer.exit.kind === "Throw") {
+                if (transfer.exit.kind.same(exitThrow)) {
                     if (!writes.include(failures, transfer.state, headers.editTypes(), span, reports)) return null;
                 } else {
                     if (kept !== index) swapRows(this.transfers, kept, index);
@@ -150,8 +150,8 @@ class Handler {
         if (!reports.admitWork("flow", rowCount(this.transfers), span)) return null;
         for (let index: uint32 = 0; index < rowCount(this.transfers); index += 1) {
             const transfer = rowAt(this.transfers, index);
-            if (transfer.exit.kind === "Close") this.closing = true;
-            if (transfer.exit.kind === "Return") if (writes.loans !== null) writes.loans.pendingReturn(transfer.exit.source, true);
+            if (transfer.exit.kind.same(exitClose)) this.closing = true;
+            if (transfer.exit.kind.same(exitReturn)) if (writes.loans !== null) writes.loans.pendingReturn(transfer.exit.source, true);
             if (transfer.exit.obligation !== null) this.pendingOwner = transfer.exit.obligation;
             if (!writes.include(this.combined, transfer.state, headers.editTypes(), span, reports)) return null;
         }

@@ -1,4 +1,5 @@
 import { formArrow, formConst, formExternalFunction, formParameter, formThrow } from "../syntax/forms.js";
+import { exitThrow, exitReturn } from "./control.js";
 import { NodeList } from "../model/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId, type InstanceId, NodeId, type TypeId } from "../model/ids.js";
@@ -122,7 +123,7 @@ export function suspendFinalizers(syntax: Syntax, bindings: Bindings, headers: m
         if (!reports.admitWork("flow", count, site)) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
             const exit = rowAt(current.transfers, index).exit;
-            if (exit.kind !== "Return" && (exit.kind !== "Throw" || !syntax.kind(exit.source).same(formThrow))) continue;
+            if (!exit.kind.same(exitReturn) && (!exit.kind.same(exitThrow) || !syntax.kind(exit.source).same(formThrow))) continue;
             if (syntax.childCount(exit.source) !== 0 && !retainPrepared(syntax, bindings, headers, builder, owner,
                 writes, cut, syntax.child(exit.source, 0), reports)) return false;
         }
