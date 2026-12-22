@@ -327,6 +327,24 @@ Further controls cover overlapping grants, guarded storage, drop hooks,
 worker ownership, suspension and provider contracts. The emitted compiler
 must independently reproduce these observations.
 
+### Worker and resource checks on 2026-12-22
+
+A clean pair of frontend `4c06d4646` and
+[target `e1983c2`](https://github.com/tsoniclang/tsonic-javascript/tree/e1983c23ef9d9a99cf06d305a6002c8849b74d51/test)
+passed 863 frontend checks, 709 of those repeated against the installed
+host and 92 JS checks. Both packages and the strict public client built.
+
+| Case group | Observation |
+| --- | --- |
+| A02, B01, C06, D01–10, E01 | Caller permissions, required evaluation and implicit duplication were checked independently. Receiver and array payloads retained writes through failure. Both possible origins were protected. A drop hook could update a field and release a different owner. |
+| E04 | Each of 67 rounds observed exactly one cleanup, including each forced order, upgrade during cleanup and 64 simultaneous attempts. The [worker layout rules](https://github.com/tsoniclang/tsonic-javascript/blob/e1983c23ef9d9a99cf06d305a6002c8849b74d51/README.md#worker-ownership) preserve a single count and mutable cells. Other worker handles reject structured cloning and remain usable locally. |
+| E05–06 | A second worker waited on the first worker's lock. After release it read the update. Reentry failed, a fault preserved a write and the next acquisition succeeded. Thread-affine destruction prevented transfer. |
+| E07 | Closing before first resume released the input. Closing a suspended parent released the child first. Cancellation after completion and before delivery released the pending result. Borrowed callbacks and guards could not cross suspension. |
+| E08–09, F05 | An actual signed 32-bit C operation received −42 once and returned 42. It received no call for the minimum. The client checked mutable location identity, callbacks, error identity, revision and ABI. Import-only checks caught direct and transitive output. |
+
+These checks used the seed compiler. Full public observations, changed
+source inputs, independent compiler reproduction and costs remain open.
+
 ### Frontend completion run
 
 Start from the consolidated compiler, not empty phase directories. This
