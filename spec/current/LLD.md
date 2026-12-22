@@ -336,6 +336,15 @@ context; the same node can have a template use and several concrete uses.
 Each executable child is reached through its actual enclosing entry. Returning
 the same decision must never trigger further checking, IO or emission.
 
+For a nominal class, `fieldCount()` and `fieldAt(position)` enumerate field
+declarations in storage order. `fieldAccess()` on each declaration distinguishes
+owned storage from a read or mutable loan. `fieldType(position)` on the class
+type returns the projected component type for materialized storage. A generic
+template or an unexpanded indirect type can return null. Projection stops at
+indirection boundaries. A consumer must never infer the missing projection
+from source text. On a `ConstantRead`, `constant()` retrieves the checked
+value of the named definition directly.
+
 `CheckedUse` is a closed discriminated family, not a record of nullable
 possibilities. Common source identity plus:
 

@@ -6,7 +6,7 @@ import { resultBinding } from "./origins.js";
 import type { ResultMode, ResultBindingId } from "../types/origins.js";
 import { typeOrder } from "../binding/type-order.js";
 import type { Bindings, StaticInput } from "../binding/scopes.js";
-import { DeclarationId, type NodeId, type TypeId } from "../model/ids.js";
+import { DeclarationId, type NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { createList, popRow, rowCount, type List } from "../platform/list.js";
@@ -69,6 +69,7 @@ class SignatureState {
 
 export class Headers {
     private pendingStorage: Storage | null;
+    private components: PairIndex;
     private table: Types;
     private signatures: SignatureState;
     contracts: Contracts;
@@ -122,6 +123,7 @@ export class Headers {
         this.hooks = new PairIndex();
         this.hasHooks = false;
         this.pendingStorage = new Storage();
+        this.components = new PairIndex();
         this.domains = new Uint32Vector(syntax.definitionCount());
         this.signatures = new SignatureState(syntax.count());
         this.table = new Types();
@@ -272,9 +274,17 @@ export class Headers {
 
     finishStorage(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
         if (this.pendingStorage === null) throw new Error("Storage already closed");
+        if (!reports.hasErrors() && !this.pendingStorage.components(bindings, this.table,
+            this.signatures.decisions(), this.components, reports)) return false;
         const valid = this.pendingStorage.close(bindings.syntax(), bindings, this.table, this.signatures.decisions(), reports);
         this.pendingStorage = null;
         return valid;
+    }
+
+    component(bindings: Bindings, type: TypeId, field: DeclarationId): TypeId | null {
+        if (this.table.argumentCount(type) === 0) return this.typeAt(bindings.definition(field));
+        const index = this.components.lookup(type.index(), field.index());
+        return index === null ? null : new TypeId(index);
     }
 
     count(): uint32 { return this.domains.count(); }

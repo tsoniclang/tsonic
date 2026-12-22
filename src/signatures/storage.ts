@@ -1,5 +1,5 @@
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, TypeId } from "../model/ids.js";
+import { type DeclarationId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -125,6 +125,56 @@ export class Storage {
             if (!this.check(syntax, bindings, types, annotations, instance, reports)) return false;
         }
         return this.close(syntax, bindings, types, annotations, reports);
+    }
+
+    // Start with the checked inventory. Follow only inline components of
+    // fresh projections, never the open-ended graph behind a reference.
+    components(this: mut<Storage>, bindings: Bindings, types: mut<Types>, annotations: Annotations,
+        output: mut<PairIndex>, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const count = types.count();
+        if (bindings.count() === 0) return true;
+        const origin = syntax.span(syntax.definition(0));
+        if (!reports.admitWork("publication", count, origin)) return false;
+        let pending = new TypeList();
+        let seen = new PairIndex();
+        for (let index: uint32 = 0; index < count; index += 1) {
+            const type = new TypeId(index);
+            if (types.kind(type) === "Nominal" && types.argumentCount(type) !== 0 && !types.open(type)) pending.append(type);
+        }
+        while (pending.count() !== 0) {
+            const type = pending.pop();
+            if (seen.insert(type.index(), 0, 0) !== null) continue;
+            const kind = types.kind(type);
+            if (kind === "FixedArray") {
+                if (types.size(types.extent(type)) !== 0) pending.append(types.argument(type, 0));
+            } else if (kind === "Union") {
+                const width = types.alternativeCount(type);
+                if (!reports.admitWork("publication", width, origin)) return false;
+                for (let slot: uint32 = 0; slot < width; slot += 1) pending.append(types.alternative(type, slot));
+            } else if (kind === "Nominal" && types.argumentCount(type) !== 0) {
+                const owner = types.nominalOwner(type);
+                const width = bindings.fieldCount(owner);
+                if (!reports.admitWork("publication", width, syntax.span(bindings.definition(owner)))) return false;
+                for (let slot: uint32 = 0; slot < width; slot += 1) {
+                    const field = bindings.fieldAt(owner, slot);
+                    const node = bindings.definition(field);
+                    const template = annotations.get(node);
+                    if (template === null) throw new Error("Missing declared field type");
+                    const actual = this.substitutions.member(types, type, template, reports, syntax.span(node));
+                    if (actual === null) {
+                        if (reports.stopped()) return false;
+                        if (!reports.hasErrors()) throw new Error("Missing storage projection");
+                        continue;
+                    }
+                    output.insert(type.index(), field.index(), actual.index());
+                    if (!annotations.loans.access(syntax, bindings, syntax.fieldType(node)).value()) continue;
+                    if (types.kind(actual) === "Nominal" && bindings.hasDecorator(types.nominalOwner(actual), "ReferenceDecorator")) continue;
+                    if (actual.index() >= count) pending.append(actual);
+                }
+            }
+        }
+        return true;
     }
 
     close(this: mut<Storage>, syntax: Syntax, bindings: Bindings, types: mut<Types>, annotations: Annotations,

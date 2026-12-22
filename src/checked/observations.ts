@@ -4,6 +4,7 @@ import type { ResultMode } from "../types/origins.js";
 import { ExternalContract } from "../model/external.js";
 import type { NumericBits } from "../platform/bits.js";
 import type { NamedLink } from "../binding/links.js";
+import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedBody } from "../check/contexts.js";
 import type { Headers } from "../signatures/headers.js";
 import { definingModule, type CoreDeclaration, type NumericKind, type StandardModule, type ThreadCapability, type TransferCapability } from "../model/core.js";
@@ -143,6 +144,13 @@ export class CheckedDeclaration {
         return new ExternalContract(this.#data.bindings.syntax().external(position));
     }
     declaredType(): TypeRef { return issueCredential(this.#data.refs.type, this.#data.headers.declaredType(this.#data.bindings.syntax(), this.#id).index()); }
+    fieldAccess(): ResultAccess {
+        const bindings: borrow<Bindings> = this.#data.bindings;
+        const syntax = bindings.syntax();
+        const field = bindings.definition(this.#id);
+        if (syntax.kind(field) !== "Field") throw new Error("Not a field declaration");
+        return resultAccess(this.#data.headers.loanAccess(bindings, syntax.fieldType(field)));
+    }
     typeParameterCount(): uint32 {
         return this.#data.bindings.syntax().typeParameterCount(this.#data.bindings.definition(this.#id));
     }
@@ -189,6 +197,23 @@ export class CheckedType {
     }
 
     kind(): TypeKind { return this.#data.headers.types().kind(this.#id); }
+
+    fieldCount(): uint32 {
+        return this.#data.bindings.fieldCount(this.#data.headers.types().nominalOwner(this.#id));
+    }
+
+    fieldAt(position: uint32): DeclarationRef {
+        const owner = this.#data.headers.types().nominalOwner(this.#id);
+        return issueCredential(this.#data.refs.declaration, this.#data.bindings.fieldAt(owner, position).index());
+    }
+
+    fieldType(position: uint32): TypeRef | null {
+        const headers: borrow<Headers> = this.#data.headers;
+        const owner = headers.types().nominalOwner(this.#id);
+        const field = this.#data.bindings.fieldAt(owner, position);
+        const type = headers.component(this.#data.bindings, this.#id, field);
+        return type === null ? null : issueCredential(this.#data.refs.type, type.index());
+    }
 
     requiresFinish(): boolean {
         const headers: borrow<Headers> = this.#data.headers;

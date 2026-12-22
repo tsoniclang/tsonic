@@ -80,6 +80,7 @@ class OperatorGroup {
 class BindingRows {
     names: Uint32Vector;
     fieldSlots: Uint32Vector;
+    fields: PairIndex;
     blocks: Uint32Vector;
     owners: Uint32Vector;
     heads: Heads;
@@ -117,6 +118,7 @@ class BindingRows {
         const count = syntax.definitionCount();
         this.names = new Uint32Vector(count);
         this.fieldSlots = new Uint32Vector(count);
+        this.fields = new PairIndex();
         this.blocks = new Uint32Vector(syntax.count());
         this.owners = new Uint32Vector(syntax.count());
         this.heads = new Heads(syntax, prelude);
@@ -200,6 +202,13 @@ export class Bindings {
     fieldCount(owner: DeclarationId): uint32 {
         if (this.tree.kind(this.definition(owner)) !== "Class") throw new Error("Expected a class layout");
         return this.rows.fieldSlots.at(owner.index());
+    }
+
+    fieldAt(owner: DeclarationId, slot: uint32): DeclarationId {
+        if (!isUint32(slot) || slot >= this.fieldCount(owner)) invalidRange("Invalid field position");
+        const position = this.rows.fields.lookup(owner.index(), slot);
+        if (position === null) throw new Error("Missing field");
+        return new DeclarationId(position);
     }
 
     fieldPosition(owner: DeclarationId, field: DeclarationId): uint32 {
@@ -709,6 +718,7 @@ function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Reports>): b
         const parent = syntax.containingDeclaration(position);
         if (parent !== null && kind === "Field") {
             const slot = rows.fieldSlots.at(parent);
+            rows.fields.insert(parent, slot, position);
             rows.fieldSlots.append(slot);
             rows.fieldSlots.replace(parent, slot + 1);
         } else rows.fieldSlots.append(0);

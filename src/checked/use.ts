@@ -289,6 +289,11 @@ export class CheckedUse {
         if (action !== null && action.kind === "ModuleConstant") {
             return new CheckedConstant(this.#data, action.value);
         }
+        if (action !== null && action.kind === "ConstantRead") {
+            const definition = this.#data.bodies.actionAt(action.definition);
+            if (definition === null || definition.kind !== "ModuleConstant") throw new Error("Missing module constant");
+            return new CheckedConstant(this.#data, definition.value);
+        }
         if (action !== null && action.kind === "Comptime") {
             const value = action.ready(key === null ? 0 : key.key());
             if (value !== null) return new CheckedConstant(this.#data, value);
