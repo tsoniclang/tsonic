@@ -9,7 +9,7 @@ import type { NodeId } from "../syntax/node.js";
 import type { Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import type { ResultMode } from "../types/origins.js";
-import { inputPosition, type ValuePosition } from "../types/requirements.js";
+import { inputPosition, type SubstitutionMark, type ValuePosition } from "../types/requirements.js";
 import { ClassType, type PassingMode, type TypeId, type TypeList, type TypeRow } from "../types/type-rows.js";
 
 import { CallableHeader, FieldHeader, type Header, type Declarations, type MemberEvidence } from "./publication.js";
@@ -26,6 +26,11 @@ export class Headers {
         this.table = types;
         this.declarations = rows;
         this.evidence = evidence;
+    }
+
+    substitutionMark(this: mut<Headers>): SubstitutionMark { return this.formation.substitutions.mark(); }
+    rewindSubstitutions(this: mut<Headers>, mark: SubstitutionMark): void {
+        this.formation.substitutions.rewind(mark);
     }
 
     annotationMark(): uint32 { return this.formation.mark(); }

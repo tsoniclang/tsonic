@@ -1,3 +1,4 @@
+import { checkOverloads } from "./overloads.mjs";
 import { checkInference } from "./inference.mjs";
 import { checkTemplates } from "./templates.mjs";
 import { checkCollections } from "./collections.mjs";
@@ -265,3 +266,4 @@ checkCollections(check, accepted);
 
 checkTemplates(() => api, check, accepted);
 checkInference(() => api, check, accepted);
+checkOverloads(() => api, check, accepted);

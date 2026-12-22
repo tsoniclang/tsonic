@@ -89,7 +89,7 @@ export class CheckedCall implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Selection = PartialCall | Collection | NewError | DeclaredCall | ScalarCall | CheckedCall | Explicit | Pattern;
+export type Selection = Family | PartialCall | Collection | NewError | DeclaredCall | ScalarCall | CheckedCall | Explicit | Pattern;
 
 export function ungroup(syntax: Syntax, site: NodeId): NodeId {
     let node = site;
@@ -225,7 +225,7 @@ export class Invocation implements ImplicitlyCopyable {
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
         if (is<Family>(value)) {
-            if (value.count() !== 1) return unwritten(name);
+            if (value.count() !== 1) return value;
             return this.declared(context, value.first, null, null, reports);
         }
         if (is<CoreDeclaration>(value)) {
