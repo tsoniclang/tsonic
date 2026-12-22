@@ -69,7 +69,8 @@ const chosen = maybe ?? negative;`);
     assert.equal(input.kind(), "ConstantRead");
     assert.equal(input.declaration().same(constant(0).declaration()), true);
     assert.equal(input.type().same(constant(0).type()), true);
-    assert.throws(() => input.constant().high());
+    assert.deepEqual([input.constant().high(), input.constant().low()], [0xffff_ffff, 0xffff_ffff]);
+    assert.throws(() => input.constant().text());
 });
 
 test("constant binding is independent of order and shadowed reads keep their source owner", () => {

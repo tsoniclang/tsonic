@@ -7,6 +7,7 @@ import type { ThreadCapability } from "../model/core.js";
 import type { Span } from "../model/span.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { checkExternal, ExternalBindings } from "./external.js";
+import { declareLayouts } from "./origin-paths.js";
 import { resultBinding } from "./origins.js";
 import type { ResultMode, ResultBindingId } from "../types/origins.js";
 import { typeOrder } from "../binding/type-order.js";
@@ -165,6 +166,7 @@ export class Headers {
                 if (!this.signatures.declareAggregate(syntax, bindings, definition, id, this.table, reports)) return false;
             }
         }
+        if (!declareLayouts(bindings, this.table.layouts, reports)) return false;
         if (!this.external.advance(syntax, syntax.fileCount(), reports)) return false;
         for (let position: uint32 = 0; position < order.count(); position += 1) {
             const id = bindings.declarationAt(order.at(position));

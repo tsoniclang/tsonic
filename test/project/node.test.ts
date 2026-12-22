@@ -1,3 +1,4 @@
+import { isLeft, leftValue, rightValue } from "../../dist/platform/choice.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { evaluation } from "../fixtures/consumer.ts";
@@ -20,7 +21,7 @@ test("file and memory clients see the same byte subview, coordinates and encodin
             writeFileSync(path, bytes);
             const input = new SourceInput(root, "source", "display", bytes);
             const memory = new SourceProject(ProjectRoot.application(root), [input], [], limits);
-            const disk = readProject(ProjectRoot.application(root), [file], [], limits).left();
+            const disk = leftValue(readProject(ProjectRoot.application(root), [file], [], limits));
             for (const project of [memory, disk]) {
                 const outcome = checkSource(project);
                 if (bytes.length === 1) {
@@ -64,8 +65,8 @@ test("reads files in supplied order and preserves metadata and bytes", () => {
         ];
 
         const outcome = readProject(ProjectRoot.application(root), files, [], limits);
-        assert.equal(outcome.isLeft(), true);
-        const project = outcome.left();
+        assert.equal(isLeft(outcome), true);
+        const project = leftValue(outcome);
         assert.equal(project.root().isApplication(), true);
         assert.equal(project.root().keys()[0], root);
         assert.equal(project.limits(), limits);
@@ -108,8 +109,8 @@ test("returns the first missing file as a read failure", () => {
         ];
 
         const outcome = readProject(ProjectRoot.application(root), files, [], limits);
-        assert.equal(outcome.isLeft(), false);
-        const failure = outcome.right();
+        assert.equal(isLeft(outcome), false);
+        const failure = rightValue(outcome);
         assert.ok(failure instanceof FileFailure);
         assert.equal(failure.index(), 1);
         assert.equal(failure.path(), missingPath);
@@ -148,7 +149,7 @@ test("file locations cannot supply, prefer or override a logical dependency", ()
         }
         for (const count of [1, 3, 4]) {
             const routes = count === 1 ? [] : mappings;
-            const disk = readProject(root, files.slice(0, count), routes, caps).left();
+            const disk = leftValue(readProject(root, files.slice(0, count), routes, caps));
             const memory = new SourceProject(root, entries.slice(0, count), routes, caps);
             for (const project of [disk, memory]) {
                 const result = checkSource(project);
@@ -181,7 +182,7 @@ test("the file adapter preserves explicit prelude choice and uses the same compi
     const text = "function id(x:int32):int32 {return x;} export function main():void {}";
     try {
         writeFileSync(path, text);
-        const stored = (enabled: boolean) => readProject(ProjectRoot.application(root), [file], [], limits, enabled).left();
+        const stored = (enabled: boolean) => leftValue(readProject(ProjectRoot.application(root), [file], [], limits, enabled));
         assert.equal(checkSource(stored(true)).kind(), Accepted);
         assert.equal(checkSource(stored(false)).diagnostics().at(0).code(), "BIND02");
         writeFileSync(path, 'import { int32 } from "tsonic/core";' + text);
@@ -189,5 +190,63 @@ test("the file adapter preserves explicit prelude choice and uses the same compi
     } finally {
         if (existsSync(path)) unlinkSync(path);
         rmdirSync(directory);
+    }
+});
+
+test("disk and memory agree on normalized paths and package-local bindings in both input orders", () => {
+    mkdirSync(".temp", { recursive: true });
+    const folder = mkdtempSync(join(".temp", "inventory-"));
+    const root = new ModuleKey("app", "root");
+    const point = new ModuleKey("app", "point");
+    const plugin = new ModuleKey("plugin", "entry");
+    const first = new ModuleKey("first", "item");
+    const second = new ModuleKey("second", "item");
+    const rows: [ModuleKey, string, string][] = [
+        [root, "main.ts", `import { f } from "./point.js";
+import { f as again } from "./geometry/../point.js";
+import { Item } from "data";
+import { type Value } from "plugin";
+function convert(x: Item): Value { return true; }
+export function main(): void { f(); again(); }`],
+        [point, "point.ts", "export function f(): void {}"],
+        [plugin, "index.ts", 'export type { Item as Value } from "data";'],
+        [first, "item.ts", "export type Item = string;"],
+        [second, "item.ts", "export type Item = boolean;"],
+    ];
+    const routes = [new ModuleMapping("app", "plugin", plugin), new ModuleMapping("app", "data", first),
+        new ModuleMapping("plugin", "data", second)];
+    const files: FileInput[] = [];
+    const inputs: SourceInput[] = [];
+    for (const [key, logical, text] of rows) {
+        const display = key.packageInstance() + "/" + logical;
+        const path = join(folder, key.packageInstance() + "-" + key.module() + ".ts");
+        writeFileSync(path, text);
+        files.push(new FileInput(key, logical, display, path));
+        inputs.push(new SourceInput(key, logical, display, new TextEncoder().encode(text)));
+    }
+    const caps = new ProjectLimits(5, 4096, 2048, 20, 128, 100000, 100, evaluation);
+    const app = ProjectRoot.application(root);
+    for (const reverse of [false, true]) {
+        if (reverse) {
+            routes.reverse();
+            files.reverse();
+            inputs.reverse();
+        }
+        const disk = leftValue(readProject(app, files, routes, caps));
+        const memory = new SourceProject(app, inputs, routes, caps);
+        for (const project of [disk, memory]) {
+            const program = checkSource(project).program();
+            const unit = program.source(program.root().module()).value();
+            const imports = unit.node(unit.root()).value().children();
+            const link = (index: number) => program.link(unit.node(imports.at(index)).value().children().at(0)).value();
+            assert.equal(link(1).valueAt(0).same(link(0).valueAt(0)), true);
+            const local = link(2).typeDeclaration();
+            const foreign = link(3).typeDeclaration();
+            if (local === null || foreign === null) assert.fail("Missing import");
+            assert.equal(local.same(foreign), false);
+            const owner = (ref: typeof local) => program.source(program.declaration(ref).value().module()).value().key();
+            assert.equal(owner(foreign).compare(second), 0);
+            assert.equal(owner(local).compare(first), 0);
+        }
     }
 });

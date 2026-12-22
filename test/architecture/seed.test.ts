@@ -3,308 +3,23 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
+import { readFrontend } from "../../dist/project/node.js";
+import { leftValue } from "../../dist/platform/choice.js";
+import { generous } from "../fixtures/consumer.ts";
+import { allowed, driver, host, portable } from "./inventory.ts";
 
-const modules: [string, readonly string[]][] = [
-    ["index.ts", ["./checked/use.js", "./project/contracts.js", "./model/external.js", "./checked/constant.js", "./checked/exits.js", "./model/operators.js", "./model/core.js", "./check/session.js", "./check/operations.js", "./checked/outcome.js", "./checked/program.js",
-        "./checked/observations.js", "./checked/references.js", "./checked/source.js", "./model/admission.js",
-        "./model/issues.js", "./model/limits.js", "./model/project.js", "./model/span.js", "./model/token.js",
-        "./project/input-data.js", "./syntax/tree.js", "./types/formation.js"]],
-    ["binding/closure.ts", ["../model/core.js", "../model/ids.js", "../model/issues.js", "../platform/core.js", "../platform/list.js",
-        "../platform/uint32-vector.js", "../project/input.js", "../syntax/declarations.js", "../syntax/tree.js", "./paths.js"]],
-    ["binding/components.ts", ["../platform/core.js", "../platform/list.js", "../platform/uint32-vector.js", "./closure.js"]],
-    ["binding/links.ts", ["../model/core.js", "../model/ids.js", "../model/issues.js", "../platform/core.js", "../platform/list.js",
-        "../platform/pair-index.js", "../platform/uint32-vector.js", "../syntax/tree.js", "./closure.js", "./components.js"]],
-    ["binding/paths.ts", ["../model/core.js", "../model/admission.js", "../model/ids.js", "../model/order.js", "../model/project.js",
-        "../platform/core.js", "../platform/list.js", "../platform/text.js", "../platform/uint32-vector.js",
-        "../platform/unicode.js", "../project/input.js", "./modules.js"]],
-    ["binding/modules.ts", ["../model/admission.js", "../model/ids.js", "../model/project.js", "../platform/core.js",
-        "../platform/uint32-vector.js", "../project/input.js"]],
-    ["binding/type-order.ts", ["../model/ids.js", "../model/issues.js", "../platform/core.js", "../platform/list.js",
-        "../platform/uint32-vector.js", "../syntax/tree.js", "./scopes.js"]],
-    ["binding/locals.ts", ["../model/ids.js", "../model/issues.js", "../platform/core.js", "../platform/list.js", "../platform/pair-index.js",
-        "./scopes.js", "../platform/uint32-vector.js", "../syntax/tree.js"]],
-    ["binding/scopes.ts", ["../model/operators.js", "../platform/list.js", "./locals.js", "../model/core.js", "./closure.js", "./links.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../platform/pair-index.js", "../platform/uint32-vector.js", "../syntax/tree.js"]],
-    ["check/application.ts", ["../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../model/span.js",
-        "../platform/core.js", "../signatures/headers.js", "../syntax/tree.js"]],
-    ["check/control.ts", ["../model/ids.js", "../platform/core.js", "../platform/list.js", "../syntax/tree.js", "./operations.js"]],
-    ["check/refinement.ts", ["../types/patterns.js", "./locals.js", "../model/span.js", "../platform/pair-index.js", "../model/ids.js", "../model/issues.js", "../platform/core.js", "../syntax/tree.js",
-        "../types/formation.js", "./contexts.js", "./initialization.js", "./operations.js"]],
-    ["check/instances.ts", ["./release.js", "../model/ids.js", "../model/issues.js", "../model/order.js", "../model/span.js", "../platform/core.js",
-        "../platform/list.js", "../platform/pair-index.js", "../platform/uint32-vector.js", "../types/formation.js", "../types/substitution.js"]],
-    ["check/specialize.ts", ["./release.js", "./retention.js", "./preparation.js", "../model/operators.js", "../binding/scopes.js", "../model/ids.js",
-        "../model/issues.js", "../model/span.js", "../platform/core.js", "../signatures/contracts.js",
-        "../signatures/headers.js", "../syntax/tree.js", "../types/formation.js", "../types/patterns.js", "./contexts.js",
-        "./instances.js", "./collections.js", "./operations.js", "./release.js"]],
-    ["check/effects.ts", ["../binding/links.js", "../model/external.js", "../signatures/headers.js", "../model/ids.js", "../model/issues.js", "../platform/core.js", "../platform/list.js",
-        "../syntax/tree.js", "../types/formation.js", "./contexts.js", "./dependencies.js", "./inference.js",
-        "./initialization.js", "./operations.js", "./places.js", "./selection.js"]],
-    ["check/dependencies.ts", ["../model/ids.js", "../model/issues.js", "../model/span.js", "../platform/core.js",
-        "../platform/list.js", "../platform/pair-index.js"]],
-    ["check/module-constants.ts", ["./indexing.js", "../binding/scopes.js", "../evaluate/constants.js", "../model/ids.js",
-        "../model/issues.js", "../model/operators.js", "./preparation.js", "../platform/core.js", "../platform/list.js",
-        "../signatures/headers.js", "../syntax/tree.js", "../types/relations.js", "./arithmetic.js", "./contexts.js",
-        "./operations.js"]],
-    ["check/preparation.ts", ["../signatures/contracts.js", "../signatures/inputs.js", "../evaluate/constants.js", "./instances.js", "../types/formation.js", "../model/ids.js", "../model/issues.js", "../model/span.js", "../platform/core.js",
-        "../platform/list.js", "../platform/pair-index.js", "../syntax/tree.js"]],
-    ["evaluate/execute.ts", ["../check/instances.js", "../check/environment.js", "../check/contexts.js", "../model/ids.js",
-        "../model/issues.js", "../model/limits.js", "../platform/core.js", "../platform/list.js", "../platform/pair-index.js",
-        "../syntax/tree.js", "../types/value.js", "../check/operations.js"]],
-    ["signatures/static.ts", ["../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../syntax/tree.js", "../types/formation.js", "../types/literals.js", "../types/numbers.js", "../types/value.js"]],
-    ["check/static-inputs.ts", ["../signatures/inputs.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../signatures/headers.js", "../syntax/tree.js", "./contexts.js", "./locals.js"]],
-    ["signatures/inputs.ts", ["../binding/links.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../platform/list.js", "../platform/pair-index.js", "../syntax/tree.js"]],
-    ["check/indexing.ts", ["../binding/scopes.js", "../evaluate/constants.js", "../model/ids.js", "../model/issues.js",
-        "../platform/core.js", "../signatures/headers.js", "../syntax/tree.js", "../types/formation.js", "../types/relations.js",
-        "./contexts.js", "./instances.js", "./locals.js", "./members.js", "./operations.js"]],
-    ["model/external.ts", ["../platform/core.js", "../platform/list.js"]],
-    ["project/contracts.ts", ["../model/admission.js", "../model/external.js", "../model/project.js", "../platform/core.js",
-        "../platform/input.js", "../platform/list.js", "../platform/text.js"]],
-    ["signatures/external.ts", ["../model/external.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../platform/pair-index.js", "../syntax/tree.js", "../types/formation.js"]],
-    ["check/external.ts", ["../evaluate/constants.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../platform/wide.js", "../syntax/tree.js", "../types/formation.js", "../types/numbers.js", "./contexts.js",
-        "./operations.js"]],
-    ["check/resources.ts", ["../model/core.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../signatures/headers.js", "../syntax/tree.js", "../types/formation.js", "../types/relations.js", "./contexts.js",
-        "./initialization.js", "./operations.js"]],
-    ["check/guards.ts", ["../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../platform/list.js", "../signatures/headers.js", "../syntax/tree.js", "./contexts.js", "./initialization.js",
-        "./loans.js", "./places.js"]],
-    ["signatures/threads.ts", ["../model/core.js", "../model/ids.js", "../model/issues.js", "../model/span.js",
-        "../platform/core.js", "../platform/list.js", "../platform/pair-index.js", "../syntax/tree.js", "../types/formation.js",
-        "./annotations.js", "./origins.js"]],
-    ["check/transport.ts", ["./instances.js", "../platform/list.js", "../platform/pair-index.js", "../signatures/threads.js", "./failures.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../signatures/headers.js", "../syntax/tree.js", "./contexts.js", "./initialization.js", "./operations.js"]],
-    ["check/handlers.ts", ["../model/ids.js", "../model/issues.js", "../platform/core.js", "../platform/list.js",
-        "../signatures/headers.js", "../syntax/tree.js", "./contexts.js", "./control.js", "./initialization.js", "./locals.js",
-        "./operations.js"]],
-    ["check/release.ts", ["./places.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../model/span.js",
-        "../platform/core.js", "../platform/list.js", "../platform/pair-index.js", "../signatures/headers.js", "../syntax/tree.js",
-        "./contexts.js", "./initialization.js", "./locals.js", "./operations.js", "./transport.js"]],
-    ["check/retention.ts", ["../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../platform/list.js", "../platform/pair-index.js", "../signatures/headers.js", "../syntax/tree.js", "./contexts.js",
-        "./failures.js", "./initialization.js", "./instances.js", "./loans.js", "./operations.js"]],
-    ["check/continuations.ts", ["../model/ids.js", "../model/issues.js", "../model/span.js", "../platform/core.js",
-        "../platform/list.js", "../platform/pair-index.js", "./contexts.js"]],
-    ["signatures/origin-paths.ts", ["../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../platform/list.js", "../syntax/tree.js", "../types/origins.js"]],
-    ["checked/use.ts", ["../types/origins.js", "./constant.js", "../check/contexts.js", "../check/operations.js",
-        "../model/core.js", "../model/ids.js", "../model/operators.js", "../platform/core.js", "../types/formation.js",
-        "./data.js", "./references.js"]],
-    ["check/loops.ts", ["./handlers.js", "../model/ids.js", "../model/issues.js", "../platform/core.js", "../platform/list.js",
-        "../signatures/headers.js", "../binding/scopes.js", "../syntax/tree.js", "./control.js", "./contexts.js",
-        "./statements.js", "./initialization.js", "./locals.js", "./refinement.js"]],
-    ["check/bodies.ts", ["./transport.js", "./external.js", "./initialization.js", "./indexing.js", "../evaluate/constants.js", "./arithmetic.js", "./preparation.js", "./closures.js",
-        "./static-inputs.js", "./module-constants.js", "../model/ids.js", "../signatures/interfaces.js", "./specialize.js",
-        "../binding/scopes.js", "../model/issues.js", "./invocation.js", "../platform/core.js", "../platform/list.js",
-        "../signatures/headers.js", "../syntax/tree.js", "./contexts.js"]],
-    ["check/access.ts", ["./transport.js", "./retention.js", "./captures.js", "./loans.js", "../platform/pair-index.js", "../types/relations.js", "./places.js", "./initialization.js", "./contexts.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../platform/list.js", "../signatures/headers.js", "../syntax/tree.js", "./members.js", "./operations.js"]],
-    ["check/arithmetic.ts", ["../binding/links.js", "../binding/scopes.js", "../signatures/headers.js", "../types/relations.js", "./literals.js", "./selection.js",
-        "./contexts.js", "../evaluate/constants.js", "../types/numbers.js", "../model/core.js", "../model/ids.js", "../model/issues.js", "../model/operators.js",
-        "../platform/core.js", "../syntax/tree.js", "../types/formation.js", "./operations.js"]],
-    ["check/inference.ts", ["../signatures/threads.js", "./static-inputs.js", "./locals.js", "../signatures/static.js", "../model/ids.js",
-        "../model/issues.js", "../model/span.js", "../platform/choice.js", "../platform/core.js", "../platform/list.js",
-        "../platform/pair-index.js", "../signatures/contracts.js", "../signatures/headers.js", "../syntax/tree.js",
-        "../types/formation.js", "../types/substitution.js", "./contexts.js", "./literals.js", "./operations.js",
-        "./closures.js"]],
-    ["check/selection.ts", ["./locals.js", "./inference.js", "../platform/list.js", "../platform/pair-index.js", "./operations.js", "../binding/links.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../signatures/headers.js", "../syntax/tree.js", "../types/formation.js",
-        "../types/relations.js", "./contexts.js", "./literals.js"]],
-    ["check/fragments.ts", ["../signatures/headers.js", "./operations.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../model/span.js", "../platform/core.js", "../platform/list.js", "../syntax/tree.js", "./contexts.js", "./places.js"]],
-    ["check/collections.ts", ["../model/core.js", "../model/ids.js", "../model/issues.js", "../model/span.js", "../platform/core.js", "../signatures/headers.js",
-        "../syntax/tree.js", "../types/formation.js", "../types/relations.js", "./contexts.js", "./literals.js", "./operations.js"]],
-    ["check/calls.ts", ["./resources.js", "./collections.js", "./fragments.js", "./locals.js", "../types/patterns.js", "./selection.js", "./contexts.js", "./literals.js", "../model/core.js", "../binding/links.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js",
-        "../platform/core.js", "../signatures/headers.js", "../syntax/tree.js",
-        "../types/formation.js", "../types/relations.js", "./operations.js"]],
-    ["check/literals.ts", ["./closures.js", "./contexts.js", "../model/operators.js", "../model/core.js", "../model/ids.js", "../model/issues.js", "../model/span.js", "../platform/core.js",
-        "../platform/list.js", "../syntax/tree.js", "../types/formation.js", "../types/literals.js", "../types/numbers.js", "./operations.js"]],
-    ["check/places.ts", ["../model/ids.js", "../platform/core.js", "../platform/list.js", "../platform/pair-index.js"]],
-    ["check/initialization.ts", ["./continuations.js", "./guards.js", "./loans.js", "./fragments.js", "./dependencies.js", "./places.js", "./operations.js", "../types/formation.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../model/span.js",
-        "../platform/core.js", "../platform/list.js", "../platform/pair-index.js", "../syntax/tree.js"]],
-    ["check/members.ts", ["./resources.js", "../platform/pair-index.js", "./selection.js", "./contexts.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "./initialization.js", "../signatures/headers.js", "../syntax/tree.js", "../types/relations.js", "./operations.js"]],
-    ["check/loans.ts", ["../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../model/span.js", "../platform/core.js", "../platform/list.js", "../platform/pair-index.js", "../signatures/headers.js", "../syntax/tree.js", "../types/relations.js", "../types/origins.js", "./contexts.js", "./initialization.js", "./members.js", "./operations.js", "./places.js"]],
-    ["check/locals.ts", ["./release.js", "./handlers.js", "../binding/scopes.js", "./contexts.js", "../evaluate/constants.js", "../model/ids.js", "../model/issues.js", "../platform/core.js", "./initialization.js",
-        "../signatures/headers.js", "../syntax/tree.js", "../types/formation.js", "../types/relations.js", "./operations.js"]],
-    ["check/closures.ts", ["../binding/scopes.js", "../model/core.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../signatures/headers.js", "../syntax/tree.js", "../types/formation.js", "./contexts.js", "./operations.js"]],
-    ["check/captures.ts", ["../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js", "../platform/list.js",
-        "../platform/pair-index.js", "../signatures/headers.js", "../syntax/tree.js", "./contexts.js", "./environment.js", "./locals.js", "./operations.js", "./places.js"]],
-    ["check/invocation.ts", ["./release.js", "./handlers.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../model/span.js",
-        "../platform/core.js", "../platform/list.js", "../signatures/headers.js", "../syntax/tree.js", "./captures.js",
-        "./contexts.js", "./control.js", "./expressions.js", "./initialization.js", "./locals.js", "./loops.js",
-        "./operations.js", "./refinement.js", "./statements.js"]],
-    ["check/statements.ts", ["./retention.js", "./release.js", "./failures.js", "./handlers.js", "./transport.js", "./guards.js", "./external.js", "./loans.js", "../types/origins.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../model/operators.js",
-        "../platform/core.js", "../platform/list.js", "../platform/pair-index.js", "../signatures/headers.js",
-        "../syntax/tree.js", "../types/relations.js", "./access.js", "./arithmetic.js", "./closures.js", "./contexts.js",
-        "./effects.js", "./expressions.js", "./literals.js", "./locals.js", "./operations.js", "./selection.js",
-        "./static-inputs.js"]],
-    ["check/expressions.ts", ["./continuations.js", "./indexing.js", "./closures.js", "../types/patterns.js", "../binding/scopes.js",
-        "../model/ids.js", "../model/issues.js", "../model/operators.js", "../platform/core.js", "../signatures/headers.js",
-        "../syntax/events.js", "../syntax/tree.js", "../types/formation.js", "../types/relations.js", "./refinement.js",
-        "./arithmetic.js", "./selection.js", "./calls.js", "./locals.js", "./members.js", "./literals.js", "./contexts.js",
-        "./operations.js"]],
-    ["check/environment.ts", ["../model/ids.js", "../platform/core.js", "../platform/list.js", "../platform/pair-index.js"]],
-    ["check/operations.ts", ["./continuations.js", "../model/external.js", "./environment.js", "../types/origins.js", "../platform/pair-index.js", "../platform/list.js", "../types/value.js", "../model/span.js", "./places.js", "../types/formation.js", "../model/operators.js", "../types/numbers.js", "../model/core.js", "../model/ids.js", "../platform/core.js"]],
-    ["check/receiver.ts", ["../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js", "../platform/list.js",
-        "../platform/pair-index.js", "../signatures/headers.js", "../syntax/tree.js", "./contexts.js", "./failures.js", "./operations.js"]],
-    ["check/failures.ts", ["../signatures/headers.js", "../evaluate/constants.js", "../model/ids.js", "../model/issues.js", "../model/operators.js", "../model/span.js", "../platform/core.js", "../platform/list.js",
-        "../platform/pair-index.js", "../platform/wide.js", "../syntax/tree.js", "../types/formation.js", "../types/numbers.js", "./contexts.js", "./operations.js"]],
-    ["check/contexts.ts", ["./receiver.js", "./continuations.js", "./retention.js", "./release.js", "./environment.js", "../binding/scopes.js", "../model/issues.js",
-        "./failures.js", "./preparation.js", "./instances.js", "../model/ids.js", "../platform/core.js",
-        "../platform/pair-index.js", "../platform/list.js", "../platform/uint32-vector.js", "../signatures/headers.js",
-        "../types/substitution.js", "../syntax/tree.js", "./operations.js"]],
-    ["check/session.ts", ["../binding/closure.js", "../binding/modules.js", "../binding/paths.js", "../binding/scopes.js",
-        "../checked/finalize.js", "../checked/outcome.js", "../model/admission.js", "../model/ids.js", "../model/issues.js",
-        "../platform/choice.js", "../platform/uint32-vector.js", "../project/input.js", "../project/input-data.js",
-        "../signatures/headers.js", "./application.js", "./bodies.js"]],
-    ["checked/data.ts", ["../platform/core.js", "../binding/scopes.js", "../check/contexts.js", "../model/ids.js",
-        "../platform/choice.js", "../platform/uint32-vector.js", "../signatures/headers.js",
-        "../syntax/tree.js", "./references.js"]],
-    ["checked/declarations.ts", ["../binding/scopes.js", "../check/contexts.js", "../model/ids.js", "../platform/core.js",
-        "../signatures/headers.js", "../syntax/tree.js"]],
-    ["checked/exits.ts", ["../check/release.js", "../binding/scopes.js", "../check/contexts.js", "../check/control.js", "../check/operations.js",
-        "../platform/core.js", "../platform/list.js", "../syntax/tree.js", "./data.js", "./references.js"]],
-    ["checked/finalize.ts", ["./exits.js", "./operations.js", "./declarations.js",
-        "../binding/closure.js", "../binding/scopes.js", "../check/contexts.js", "../model/ids.js",
-        "../platform/choice.js", "../platform/core.js", "../platform/uint32-vector.js",
-        "../signatures/headers.js", "./data.js", "./program.js"]],
-    ["checked/operations.ts", ["../check/external.js", "./exits.js", "../platform/list.js", "../binding/scopes.js", "../check/arithmetic.js", "../check/contexts.js", "../model/ids.js",
-        "../platform/core.js", "../signatures/headers.js", "../syntax/events.js", "../syntax/tree.js", "./declarations.js"]],
-    ["checked/constant.ts", ["../model/core.js", "../platform/core.js", "../types/numbers.js", "../types/value.js", "./data.js", "./references.js"]],
-    ["checked/observations.ts", ["../types/origins.js", "../model/external.js", "../types/numbers.js", "../check/contexts.js", "../model/core.js", "../binding/links.js", "../model/ids.js", "../platform/core.js",
-        "../types/formation.js", "./data.js", "./references.js"]],
-    ["checked/outcome.ts", ["../model/admission.js", "../model/issues.js", "../model/limits.js",
-        "../platform/choice.js", "../platform/core.js", "./program.js"]],
-    ["checked/program.ts", ["./use.js", "./exits.js", "../model/ids.js", "./data.js", "./observations.js", "./references.js", "./source.js"]],
-    ["checked/references.ts", ["../platform/choice.js", "../platform/core.js", "../platform/identity.js"]],
-    ["checked/source.ts", ["../model/ids.js", "../model/project.js", "../model/span.js", "../platform/core.js",
-        "../syntax/tree.js", "./data.js", "./references.js"]],
-    ["model/admission.ts", ["../platform/choice.js", "../platform/core.js", "../platform/input.js", "./limits.js", "./project.js"]],
-    ["model/digits.ts", ["../platform/core.js"]],
-    ["model/operators.ts", ["./core.js"]],
-    ["model/core.ts", ["../platform/core.js", "../platform/list.js", "../platform/text-index.js"]],
-    ["model/ids.ts", ["../platform/core.js"]],
-    ["model/issues.ts", ["./operators.js", "./core.js", "../platform/core.js", "../platform/list.js", "./limits.js", "./order.js", "./project.js", "./span.js", "./token.js"]],
-    ["model/limits.ts", ["../platform/core.js", "../platform/input.js", "./project.js", "./range.js", "./span.js"]],
-    ["model/order.ts", ["../platform/core.js", "../platform/uint32-vector.js"]],
-    ["model/project.ts", ["./external.js", "../platform/list.js", "../platform/core.js", "../platform/text.js", "./ids.js"]],
-    ["model/range.ts", ["../platform/core.js"]],
-    ["model/span.ts", ["../platform/core.js", "./project.js", "./range.js"]],
-    ["model/token.ts", []],
-    ["model/source.ts", ["../platform/core.js", "../platform/text.js", "../platform/uint32-vector.js", "./range.js"]],
-    ["platform/choice.ts", []],
-    ["platform/wide.ts", ["./core.js"]],
-    ["platform/core.ts", []],
-    ["platform/identity.ts", ["./choice.js", "./core.js"]],
-    ["platform/input.ts", ["./core.js"]],
-    ["platform/list.ts", ["./core.js"]],
-    ["platform/pair-index.ts", ["./core.js", "./uint32-vector.js"]],
-    ["platform/text.ts", ["./core.js"]],
-    ["platform/text-index.ts", ["./core.js"]],
-    ["platform/unicode.ts", ["./core.js"]],
-    ["platform/uint32-vector.ts", ["./core.js"]],
-    ["project/input-data.ts", ["./contracts.js", "../model/project.js", "../platform/input.js"]],
-    ["project/input.ts", ["./contracts.js", "../model/core.js", "../model/admission.js", "../model/ids.js", "../model/order.js", "../model/project.js",
-        "../platform/core.js", "../platform/input.js", "../platform/list.js", "../platform/text.js", "./input-data.js"]],
-    ["project/node.ts", ["node:fs", "../model/project.js", "../platform/choice.js", "../platform/core.js", "./input-data.js"]],
-    ["signatures/kinds.ts", ["../model/core.js", "../platform/list.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../platform/pair-index.js", "../syntax/tree.js", "../types/formation.js", "../types/literals.js"]],
-    ["signatures/origins.ts", ["./origin-paths.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js", "../platform/list.js", "../platform/pair-index.js", "../syntax/tree.js", "../types/formation.js", "../types/origins.js"]],
-    ["signatures/annotations.ts", ["./origins.js", "../platform/list.js", "./static.js", "./kinds.js", "../platform/pair-index.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../platform/uint32-vector.js", "../syntax/tree.js", "../types/formation.js", "../types/substitution.js"]],
-    ["signatures/storage.ts", ["../types/substitution.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../platform/list.js", "../platform/pair-index.js", "../platform/uint32-vector.js", "../syntax/tree.js",
-        "../types/formation.js", "./annotations.js"]],
-    ["signatures/capabilities.ts", ["../model/core.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../platform/list.js", "../platform/pair-index.js", "../syntax/tree.js", "../types/formation.js",
-        "../types/relations.js", "./annotations.js"]],
-    ["signatures/contracts.ts", ["./threads.js", "../types/patterns.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../model/span.js",
-        "../platform/core.js", "../platform/list.js", "../platform/pair-index.js", "../syntax/tree.js",
-        "../types/formation.js", "../types/relations.js", "../types/substitution.js", "./annotations.js"]],
-    ["signatures/interfaces.ts", ["../platform/list.js", "../types/substitution.js", "./contracts.js", "../model/core.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../platform/pair-index.js", "../syntax/tree.js", "../types/formation.js", "./annotations.js"]],
-    ["signatures/headers.ts", ["../model/core.js", "../model/span.js", "./threads.js", "../types/origins.js", "./external.js", "./origins.js", "./inputs.js", "../platform/list.js", "./contracts.js", "./interfaces.js", "./capabilities.js", "../types/substitution.js", "./storage.js", "../binding/type-order.js", "../binding/scopes.js", "../model/ids.js", "../model/issues.js", "../platform/core.js",
-        "../platform/pair-index.js", "../platform/uint32-vector.js", "../syntax/tree.js", "../types/formation.js", "./annotations.js"]],
-    ["syntax/modules.ts", ["../model/issues.js", "../model/span.js", "../platform/core.js", "./events.js", "./grammar.js",
-        "./scan.js", "./tree.js"]],
-    ["syntax/declarations.ts", ["./modules.js", "../model/issues.js", "../model/project.js", "../model/span.js", "../platform/core.js",
-        "./events.js", "./grammar.js", "./scan.js", "./statements.js", "./tree.js", "./types.js"]],
-    ["syntax/statements.ts", ["../model/token.js", "../platform/list.js", "./types.js", "../model/issues.js", "../platform/core.js", "./events.js",
-        "./expressions.js", "./grammar.js", "./scan.js"]],
-    ["syntax/expressions.ts", ["../model/issues.js", "../model/token.js", "../platform/core.js",
-        "../platform/list.js", "./events.js", "./grammar.js", "./scan.js", "./types.js"]],
-    ["syntax/grammar.ts", ["../model/issues.js", "../model/token.js", "../platform/core.js", "./events.js", "./scan.js"]],
-    ["syntax/types.ts", ["../model/issues.js", "../platform/core.js", "../platform/list.js",
-        "./events.js", "./grammar.js", "./scan.js"]],
-    ["syntax/events.ts", ["../model/token.js", "../model/operators.js", "../model/span.js", "../platform/core.js", "../platform/list.js"]],
-    ["syntax/characters.ts", ["../platform/core.js", "../platform/unicode.js"]],
-    ["syntax/escapes.ts", ["../model/digits.js", "../model/source.js", "../platform/core.js", "../platform/text.js",
-        "../platform/unicode.js", "./characters.js"]],
-    ["syntax/numbers.ts", ["../model/digits.js", "../model/source.js", "../platform/core.js", "../platform/text.js", "./characters.js"]],
-    ["syntax/punctuation.ts", ["../model/source.js", "../model/token.js", "../platform/core.js", "../platform/text.js"]],
-    ["syntax/scan.ts", ["../platform/list.js", "../model/issues.js", "../model/limits.js", "../model/project.js", "../model/source.js", "../model/span.js",
-        "../model/token.js", "../platform/core.js", "../platform/text.js", "./characters.js", "./escapes.js",
-        "./numbers.js", "./punctuation.js"]],
-    ["syntax/tree.ts", ["../model/ids.js", "../model/issues.js", "../model/project.js", "../model/source.js",
-        "../model/span.js", "../platform/core.js", "../platform/list.js", "../platform/text-index.js",
-        "../platform/uint32-vector.js", "./events.js"]],
-    ["types/relations.ts", ["../model/core.js", "../model/ids.js", "../model/issues.js", "../model/span.js",
-        "../platform/core.js", "./formation.js"]],
-    ["types/substitution.ts", ["../model/ids.js", "../model/issues.js", "../model/span.js", "../platform/core.js",
-        "../platform/list.js", "../platform/pair-index.js", "./formation.js"]],
-    ["types/literals.ts", ["../model/digits.js", "../model/span.js", "../platform/core.js", "../platform/wide.js", "../platform/text.js"]],
-    ["platform/ieee.ts", ["./core.js", "./wide.js"]],
-    ["types/value.ts", ["../model/core.js", "../model/ids.js", "../model/issues.js", "../model/span.js",
-        "../platform/pair-index.js", "../platform/core.js", "../platform/list.js", "./numbers.js"]],
-    ["evaluate/collections.ts", ["../model/ids.js", "../model/issues.js", "../model/limits.js", "../platform/core.js", "../platform/wide.js",
-        "../types/formation.js", "../types/numbers.js", "../types/value.js"]],
-    ["evaluate/constants.ts", ["../check/preparation.js", "../check/instances.js", "../check/contexts.js",
-        "../check/operations.js", "../model/ids.js", "../model/limits.js", "../model/span.js", "../model/issues.js",
-        "../platform/core.js", "../platform/ieee.js", "../platform/list.js", "../platform/pair-index.js",
-        "../signatures/headers.js", "../syntax/tree.js", "../types/formation.js", "../types/value.js", "./collections.js",
-        "./continuations.js", "./functions.js", "./frame.js", "./release.js", "./storage.js"]],
-    ["evaluate/continuations.ts", ["../check/operations.js", "../model/ids.js", "../model/span.js", "../model/issues.js",
-        "../platform/core.js", "../platform/list.js", "../syntax/tree.js", "../types/formation.js", "../types/value.js",
-        "./frame.js", "./release.js"]],
-    ["evaluate/release.ts", ["../check/contexts.js", "../check/instances.js", "../check/preparation.js", "../model/ids.js",
-        "../model/issues.js", "../model/limits.js", "../model/order.js", "../platform/core.js", "../platform/list.js",
-        "../platform/uint32-vector.js", "../signatures/headers.js", "../syntax/tree.js", "../types/value.js", "./execute.js",
-        "./frame.js", "./functions.js"]],
-    ["evaluate/functions.ts", ["../check/contexts.js", "../check/environment.js", "../check/operations.js", "../model/ids.js",
-        "../model/issues.js", "../model/limits.js", "../platform/core.js", "../platform/list.js", "../syntax/tree.js",
-        "../types/formation.js", "../types/value.js", "./execute.js", "./frame.js"]],
-    ["evaluate/frame.ts", ["../check/instances.js", "./collections.js", "./execute.js", "../check/contexts.js",
-        "../check/operations.js", "../model/ids.js", "../model/issues.js", "../model/operators.js", "../model/limits.js",
-        "../platform/core.js", "../platform/ieee.js", "../syntax/tree.js", "../types/arithmetic.js", "../types/formation.js",
-        "../types/numbers.js", "../types/value.js"]],
-    ["evaluate/storage.ts", ["../model/ids.js", "../model/issues.js", "../model/limits.js", "../platform/core.js",
-        "../platform/list.js", "../platform/pair-index.js", "../signatures/headers.js", "../syntax/tree.js", "../types/value.js"]],
-    ["types/arithmetic.ts", ["../model/core.js", "../model/operators.js", "../platform/core.js", "../platform/ieee.js",
-        "../platform/wide.js", "./literals.js", "./numbers.js"]],
-    ["types/numbers.ts", ["../model/core.js", "../platform/core.js", "../platform/wide.js", "./literals.js"]],
-    ["types/patterns.ts", ["../model/ids.js", "../model/issues.js", "../model/span.js", "../platform/core.js",
-        "../platform/list.js", "../platform/pair-index.js", "./formation.js"]],
-    ["types/origins.ts", ["../model/ids.js", "../platform/core.js", "../platform/list.js", "../platform/pair-index.js"]],
-    ["types/formation.ts", ["./origins.js", "./value.js", "../model/core.js", "../model/ids.js", "../model/issues.js", "../model/order.js", "../model/span.js",
-        "../platform/core.js", "../platform/list.js",
-        "../platform/pair-index.js", "../platform/uint32-vector.js"]],
-];
-const inputs = new Map(modules);
+const inputs = new Set([...portable, ...host, driver]);
 
-function dependencies(file: string, source: string): string[] {
+function dependencies(file: string, source: string): Map<string, boolean> {
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
-    const imports = new Set<string>();
+    const imports = new Map<string, boolean>();
     function collect(node: ts.Node): void {
         if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
             const path = node.moduleSpecifier;
             if (path === undefined) return;
             if (!ts.isStringLiteral(path)) assert.fail(file + ": expected a module path");
-            imports.add(path.text);
+            const typeOnly = ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly : node.isTypeOnly;
+            imports.set(path.text, !typeOnly || imports.get(path.text) === true);
         }
         if (ts.isImportTypeNode(node) || ts.isImportEqualsDeclaration(node)
             || (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword
@@ -314,31 +29,71 @@ function dependencies(file: string, source: string): string[] {
         ts.forEachChild(node, collect);
     }
     collect(tree);
-    return [...imports].sort();
+    return imports;
 }
 
-test("every input is accounted for and only the disk adapter can use file services", () => {
+function importsOf(file: string, source: string): string[] {
+    const runtime: string[] = [];
+    for (const [path, value] of dependencies(file, source)) {
+        const local = /^\.\.?\//.test(path) && path.endsWith(".js");
+        const target = local ? join(file, "..", path.slice(0, -3) + ".ts").replaceAll(sep, "/") : path;
+        assert.ok((local ? inputs.has(target) : path.startsWith("node:")) && allowed(file, target, value),
+            file + " cannot import " + path);
+        if (local && value) runtime.push(target);
+    }
+    return runtime;
+}
+
+function checkCycles(graph: Map<string, string[]>) {
+    const done = new Set<string>();
+    const visiting = new Set<string>();
+    function visit(file: string): void {
+        if (done.has(file)) return;
+        assert.ok(!visiting.has(file), "Runtime cycle " + [...visiting, file].join(" -> "));
+        visiting.add(file);
+        for (const target of graph.get(file) ?? []) visit(target);
+        visiting.delete(file);
+        done.add(file);
+    }
+    for (const file of graph.keys()) visit(file);
+}
+
+test("the driver supplies every portable body and host declaration in root order", () => {
     const files = readdirSync("src", { recursive: true, encoding: "utf8", withFileTypes: true })
         .filter(entry => !entry.isDirectory())
         .map(entry => relative("src", join(entry.parentPath, entry.name)).replaceAll(sep, "/"));
-    assert.equal(inputs.size, modules.length);
-    assert.deepEqual(files.sort(), [...inputs.keys()].sort());
-    for (const [file, expected] of inputs) {
-        const source = readFileSync("src/" + file, "utf8");
-        const actual = dependencies(file, source);
-        assert.deepEqual(actual, [...expected].sort(), file);
-        for (const edge of actual) {
-            if (file === "project/node.ts" && edge === "node:fs") continue;
-            assert.ok(/^\.\.?\//.test(edge) && edge.endsWith(".js"), file + ": " + edge);
-            const target = join(file, "..", edge.slice(0, -3) + ".ts").replaceAll(sep, "/");
-            assert.equal(inputs.has(target) && target !== "project/node.ts", true, file + ": " + target);
-        }
+    assert.equal(inputs.size, portable.length + host.length + 1);
+    assert.deepEqual(files.sort(), [...inputs].sort());
+    const project = leftValue(readFrontend("frontend", "src", generous));
+    assert.equal(project.prelude(), false);
+    assert.equal(project.root().isApplication(), false);
+    assert.deepEqual(project.root().keys().map(key => key.module()), [...portable, ...host]);
+    assert.deepEqual(project.inputs().map(input => input.key().module()), [...portable, ...host]);
+    for (const input of project.inputs()) {
+        const path = input.key().module();
+        if (host.includes(path)) assert.ok(input.external(), path);
+        else assert.deepEqual(Buffer.from(input.utf8()), readFileSync(join("src", path)), path);
+    }
+});
+
+test("all static imports obey decision ownership and runtime imports are acyclic", () => {
+    const graph = new Map<string, string[]>();
+    for (const file of inputs) graph.set(file, importsOf(file, readFileSync("src/" + file, "utf8")));
+    checkCycles(graph);
+    assert.throws(() => checkCycles(new Map([["a", ["b"]], ["b", ["a"]]])), /Runtime cycle/);
+    for (const [file, specifier] of [
+        ["model/ids.ts", "../project/node.js"], ["project/input.ts", "./../project/node.js"],
+        ["model/ids.ts", "node:fs"], [driver, "node:child_process"], ["syntax/tree.ts", "typescript"],
+        ["syntax/tree.ts", "../check/control.js"], ["check/places.ts", "../checked/finalize.js"],
+        ["evaluate/constants.ts", "../check/session.js"], ["evaluate/frame.ts", "../binding/modules.js"],
+    ] as const) {
+        assert.throws(() => importsOf(file, 'import type { T } from "' + specifier + '";'), /cannot import/);
     }
 });
 
 test("the inventory sees type edges and re-exports, and refuses dynamic loading", () => {
     const sample = 'import type { Node } from "checker"; export { readFile } from "node:fs";';
-    assert.deepEqual(dependencies("sample.ts", sample), ["checker", "node:fs"]);
+    assert.deepEqual([...dependencies("sample.ts", sample).keys()], ["checker", "node:fs"]);
     for (const statement of [
         'type Node = import("checker").Node;',
         'import checker = require("checker");',

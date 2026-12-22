@@ -1,10 +1,11 @@
+import { decodeSource } from "../../dist/platform/utf8.js";
+import { leftValue } from "../../dist/platform/choice.js";
 import assert from "node:assert/strict";
 import { evaluation } from "../fixtures/consumer.ts";
 import { test } from "node:test";
 import { EntryId, ModuleId, NodeId, TypeId } from "../../dist/model/ids.js";
 import { ModuleKey, ProjectLimits, UnitSource } from "../../dist/model/project.js";
 import { Span } from "../../dist/model/span.js";
-import { SourceText } from "../../dist/platform/text.js";
 
 test("IDs are nominal and spans may end at the last address", () => {
     const key = new ModuleKey("app", "entry");
@@ -30,9 +31,8 @@ test("module lookup uses two scalar strings in UTF-16 order, not display names",
     assert.equal(key.compare(new ModuleKey("a", "bc")), 1);
     assert.equal(key.compare(new ModuleKey("ac", "c")), -1);
     assert.equal(new ModuleKey("a", "😃").compare(new ModuleKey("a", "\ue000")), -1);
-    const text = SourceText.decode(new TextEncoder().encode("ok"), 2);
-    if (typeof text === "string") assert.fail(text);
-    const unit = new UnitSource(new ModuleId(7), key, "a.ts", "p/a.ts", text);
+    const text = leftValue(decodeSource(new TextEncoder().encode("ok"), 2));
+    const unit = new UnitSource(new ModuleId(7), key, "a.ts", "p/a.ts", text, null);
     assert.equal(unit.id().index(), 7);
     assert.equal(unit.key().module(), "c");
     assert.equal(unit.text().matches(0, 2, "ok"), true);

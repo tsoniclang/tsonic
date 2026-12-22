@@ -1,7 +1,8 @@
+import { decodeSource } from "../../dist/platform/utf8.js";
+import { leftValue, rightValue } from "../../dist/platform/choice.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isUint32 } from "../../dist/platform/core.js";
-import { SourceText } from "../../dist/platform/text.js";
 import { TextIndex } from "../../dist/platform/text-index.js";
 import { Uint32Vector } from "../../dist/platform/uint32-vector.js";
 
@@ -13,13 +14,12 @@ test("invalid seed numbers are rejected before an allocation, conversion or inde
     assert.equal(isUint32(maximum), true);
     const vector = new Uint32Vector(2);
     vector.append(18);
-    const source = SourceText.decode(encoder.encode("a"), 1);
-    if (typeof source === "string") assert.fail(source);
+    const source = leftValue(decodeSource(encoder.encode("a"), 1));
     for (const value of [-1, NaN, Infinity, 0.5, maximum + 1]) {
         assert.equal(isUint32(value), false);
         assert.throws(() => new Uint32Vector(value), RangeError);
         assert.throws(() => new TextIndex(value), RangeError);
-        assert.throws(() => SourceText.decode(new Uint8Array(), value), RangeError);
+        assert.throws(() => decodeSource(new Uint8Array(), value), RangeError);
         assert.equal(vector.reserve(value), false);
         assert.throws(() => vector.append(value), RangeError);
         assert.throws(() => vector.at(value), RangeError);
@@ -32,17 +32,16 @@ test("invalid seed numbers are rejected before an allocation, conversion or inde
 
 test("source decoding retains actual text, distinguishes malformed input and refuses an oversized input first", () => {
     const bytes = encoder.encode("\uFEFF\uFFFD\0");
-    const source = SourceText.decode(bytes, bytes.length);
-    if (typeof source === "string") assert.fail(source);
+    const source = leftValue(decodeSource(bytes, bytes.length));
     bytes.fill(0);
     assert.equal(source.matches(0, 3, "\uFEFF\uFFFD\0"), true);
     assert.equal(source.byteLength, 7);
     assert.equal(source.length, 3);
-    assert.equal(SourceText.decode(encoder.encode("😃"), 3), "text-limit");
+    assert.equal(rightValue(decodeSource(encoder.encode("😃"), 3)), true);
     for (const invalid of [[0x80], [0xc0, 0x80], [0xe2, 0x82], [0xed, 0xa0, 0x80], [0xf4, 0x90, 0x80, 0x80]]) {
         const input = Uint8Array.from(invalid);
-        assert.equal(SourceText.decode(input, 0), "text-limit");
-        assert.equal(SourceText.decode(input, input.length), "invalid-utf8");
+        assert.equal(rightValue(decodeSource(input, 0)), true);
+        assert.equal(rightValue(decodeSource(input, input.length)), false);
     }
 });
 

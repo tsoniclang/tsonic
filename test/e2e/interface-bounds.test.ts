@@ -55,7 +55,7 @@ test("resizeAndDraw binds both method requirements under the declared intersecti
 });
 
 test("project the requirement's own arguments and self, preserving access and avoiding receiver aliasing", () => {
-    const declarations = "interface Change<V>{patch(this:mut<this>,prior:V,other:this):V;}";
+    const declarations = "interface Change<V>{patch(this:mut<this>,prior:V,other:this):origins<V,prior>;}";
     const text = declarations + "function update<T extends Change<int32>>(a:mut<T>,b:T):int32{return a.patch(1,b);}";
     const program = check(text + good).program();
     const { child, item, use } = observe(program);

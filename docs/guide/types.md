@@ -73,7 +73,7 @@ function read(value: Shape): int32 { return value.area(); }
 | `T extends Drawable & Resizable` | Both declared sets of requirements must hold. Intersections belong in constraints. |
 | `value: Shape` | Different implementations can arrive at runtime. Closed interface delivery records the exact requirement-to-entry slots. |
 
-The [geometry project](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/geometry.ts) returns either a square or a rectangle through a common interface. The target follows the checked slots. Arbitrary member lookup and `dyn` are outside this path.
+The [geometry project](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/geometry.ts) returns either a square or a rectangle through a common interface. The target follows the checked slots. Arbitrary member lookup and `dyn` are outside this path.
 
 ## Operator slots
 
@@ -86,7 +86,7 @@ static [operators.add](a: Stereo, b: Stereo): Stereo {
 }
 ```
 
-The corresponding `a + b` identifies that declaration. In [Mix](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/mix.ts), `output += sample` also writes the result back to a single selected location. A second slot combines a shared stereo snapshot and a value.
+The corresponding `a + b` identifies that declaration. In [Mix](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/mix.ts), `output += sample` also writes the result back to a single selected location. A second slot combines a shared stereo snapshot and a value.
 
 ## Static parameters and fixed storage
 
@@ -108,7 +108,7 @@ function sampleAt(block: FixedArray<float32, 128>, index: uint32): float32 {
 
 `render<128>(ramp)` fixes the extent. Its body runs when called. A typed boolean or integer static argument can come from a literal, an enclosing static parameter or a suitable named constant. Equal typed values such as `128` and `0x80` share the specialization. Static dimensions can also be inferred from nominal inputs.
 
-`FixedArray` carries its element and extent as type arguments. The example uses zero initialization for numeric storage. A no-argument construction can also initialize booleans to false and absence-bearing elements to absence. For explicit elements, supply the exact count, as in `new FixedArray<int32, 3>(2, 3, 5)`. Ordinary unsigned indices are bounds checked. `Fin.from<128>` returns absence for 128 and above. A present `Fin<128>` carries the proof for that extent. [Full ramp source](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/ramp.ts)
+`FixedArray` carries its element and extent as type arguments. A fixed array can move between owners. The checker rejects both implicit and explicit copies. The example uses zero initialization for numeric storage. A no-argument construction can also initialize booleans to false and absence-bearing elements to absence. For explicit elements, supply the exact count, as in `new FixedArray<int32, 3>(2, 3, 5)`. Ordinary unsigned indices are bounds checked. `Fin.from<128>` returns absence for 128 and above. A present `Fin<128>` carries the proof for that extent. [Full ramp source](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/ramp.ts)
 
 ## Required evaluation
 

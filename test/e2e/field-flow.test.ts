@@ -143,7 +143,7 @@ test("the same field declaration has distinct storage under different generic re
         return 5;
     }`;
     assert.equal(check(source + good).kind(), Accepted);
-    const projected = header + "function get<T extends ImplicitlyCopyable>(x:Box<T>,fallback:T):T{" +
+    const projected = header + "function get<T extends ImplicitlyCopyable>(x:Box<T>,fallback:T):origins<T,x|fallback>{" +
         "if(x.field===null)return fallback;return x.field;}function run(x:Box<int32>):int32{return get(x,3);}";
     const program = check(projected + good).program();
     const { item, child, use } = observe(program);

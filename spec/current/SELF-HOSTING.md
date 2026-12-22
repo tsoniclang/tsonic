@@ -1,5 +1,7 @@
 # Self-hosting is a constraint on the first file
 
+See the [JavaScript verification record](../../docs/guide/verification.md) for measured results and limits on 22 December 2026.
+
 **Objective:** the compiler sources themselves must be economical inputs
 to both a CIL and a Mojo backend. This requirement applies to architecture,
 language usage, memory ownership and tests **now**. Building those backends

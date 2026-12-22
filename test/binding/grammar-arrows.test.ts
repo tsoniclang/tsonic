@@ -29,9 +29,10 @@ test("arrow arguments shadow an outer parameter only during the body, and restor
     const sum = syntax.arrowBody(nested);
     const pair = syntax.child(sum, 0);
     const identity = (node: NodeId) => {
-        const value = bindings.expressionValue(syntax, owner, node);
-        if (value === null || value === "Absence") assert.fail("missing lexical identity");
-        return value.kind === "Local" ? value.declaration.index() : value.kind;
+        const value = bindings.expressionValue(owner, node);
+        if (value === null || value.absence()) assert.fail("missing lexical identity");
+        if (value.slot() !== null) return "Parameter";
+        return value.local()?.index();
     };
     assert.equal(identity(syntax.argument(write, 0)), local.index());
     assert.equal(identity(syntax.child(pair, 0)), parameter.index());
@@ -47,12 +48,10 @@ test("an initializer's arrow has lexical bindings without a containing function"
     const arrow = syntax.constantValue(bindings.definition(owner));
     const body = syntax.arrowBody(arrow);
     const declaration = syntax.child(body, 0);
-    const row = bindings.expressionValue(syntax, owner, syntax.child(declaration, 1));
-    const slot = bindings.expressionValue(syntax, owner, syntax.child(syntax.child(body, 1), 0));
-    assert.ok(row !== "Absence" && row?.kind === "Local");
-    assert.ok(slot !== "Absence" && slot?.kind === "Local");
-    assert.equal(row.declaration.index(), syntax.parameter(arrow, 0).index());
-    assert.equal(slot.declaration.index(), declaration.index());
+    const row = bindings.expressionValue(owner, syntax.child(declaration, 1));
+    const slot = bindings.expressionValue(owner, syntax.child(syntax.child(body, 1), 0));
+    assert.equal(row?.local()?.index(), syntax.parameter(arrow, 0).index());
+    assert.equal(slot?.local()?.index(), declaration.index());
 });
 
 test("duplicate arrow bindings report the escaped site and original parameter exactly", () => {

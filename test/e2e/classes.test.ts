@@ -230,7 +230,7 @@ test("constructor syntax, annotation and runtime operands have separate budget f
     const issue = limited(count, 2, 1000).limit();
     assert.equal(issue.dimension(), "depth");
     assert.equal(issue.site().span()?.start(), text.indexOf("(value"));
-    const bound = count * 4 + 2;
+    const bound = count * 4 + 2 + 1 + 8;
     assert.equal(limited(count, 3, bound).kind(), Accepted);
     for (let work = 0; work < bound; work += 1) assert.equal(limited(count, 3, work).limit().dimension(), "work");
 });

@@ -1,5 +1,6 @@
+import { Uint32Vector } from "../../dist/platform/uint32-vector.js";
 import assert from "node:assert/strict";
-import { discover } from "../../dist/binding/closure.js";
+import { Closure } from "../../dist/binding/closure.js";
 import { selectRoots } from "../../dist/binding/modules.js";
 import { ModulePaths } from "../../dist/binding/paths.js";
 import { Problems } from "../../dist/model/admission.js";
@@ -31,23 +32,26 @@ export function discovered(project: SourceProject) {
     const paths = ModulePaths.create(input, issues);
     assert.ok(paths);
     const reports = new Reports(input.limits(), issues.takeWork());
-    const closure = discover(input, roots, paths, reports);
-    assert.ok(closure);
-    return { closure, syntax: closure.syntax, reports };
+    const prelude = input.prelude;
+    const positions = new Uint32Vector(input.rootCount());
+    const closure = new Closure();
+    const syntax = closure.discover(input, roots, paths, positions, reports);
+    assert.ok(syntax);
+    return { closure, syntax, positions, prelude, reports };
 }
 
 export function bound(text: string, diagnostics = 0xffff_ffff) {
     const limits = new ProjectLimits(1, 0xffff_ffff, 0xffff_ffff, diagnostics, 128, 0xffff_ffff, 0xffff_ffff, evaluation);
-    const project = new SourceProject(ProjectRoot.application(root()), [source(text)], [], limits);
-    const { closure, syntax, reports } = discovered(project);
-    const bindings = bindProject(closure, reports);
+    const project = new SourceProject(ProjectRoot.application(root()), [source(text)], [], limits, true);
+    const discovery = discovered(project);
+    const bindings = bindProject(discovery.syntax, discovery.closure, discovery.prelude, discovery.reports);
     if (bindings === null) assert.fail("Unexpected stop during binding");
-    return { closure, syntax, reports, bindings };
+    return { ...discovery, syntax: bindings.syntax(), bindings };
 }
 
 export function resolved(text: string, diagnostics = 0xffff_ffff) {
-    const { closure, syntax, reports, bindings } = bound(text, diagnostics);
-    const headers = resolveHeaders(syntax, bindings, reports);
+    const result = bound(text, diagnostics);
+    const headers = resolveHeaders(result.bindings, result.reports);
     if (headers === null) assert.fail("Unexpected stop during header resolution");
-    return { closure, syntax, reports, bindings, headers };
+    return { ...result, headers };
 }

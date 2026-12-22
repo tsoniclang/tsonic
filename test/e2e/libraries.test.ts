@@ -125,17 +125,19 @@ test("a library shares one node, diagnostic and work account in canonical module
     const inputs = [source(good, second), source(good, first)];
     const run = (nodes: number, work: number) =>
         library([second, first], inputs, new ProjectLimits(2, 62, nodes, 0, 128, work, 0xffff_ffff, evaluation));
-    assert.equal(run(10, 40).kind(), Accepted);
+    assert.equal(run(10, 42).kind(), Accepted);
     for (let nodes = 0; nodes < 10; nodes += 1) {
-        const result = run(nodes, 40);
+        const result = run(nodes, 42);
         assert.equal(result.kind(), Limited);
         assert.equal(result.limit().site().key()?.compare(nodes < 5 ? first : second), 0);
         assert.throws(() => result.program());
     }
-    for (let work = 0; work < 40; work += 1) {
+    for (let work = 0; work < 42; work += 1) {
         const result = run(10, work);
         assert.equal(result.kind(), Limited);
-        assert.equal(result.limit().site().key()?.compare(work % 10 < 5 ? first : second), 0);
+        // Both modules share one two-type publication inventory at the first definition.
+        const owner = work < 30 ? (work % 10 < 5 ? first : second) : work < 37 ? first : second;
+        assert.equal(result.limit().site().key()?.compare(owner), 0);
         assert.equal(result.limit().site().span()?.start(), 0);
     }
     const wrong = "function f(): boolean {}";

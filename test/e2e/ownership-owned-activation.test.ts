@@ -66,12 +66,12 @@ test("owned activation reinstallation and forwarding preserve all four exact bud
         "function increment(input:mut<int32>):void{input+=1;}" + good;
     const run = (work: number, steps: number, frames: number, bytes: number) =>
         check(text, new ProjectLimits(1, text.length, 300, 100, 100, work, 100, new EvaluationLimits(steps, frames, bytes)));
-    const reader = observe(run(278, 26, 8, 1584).program());
+    const reader = observe(run(283, 26, 8, 1584).program());
     assert.equal(reader.use(reader.item(0)).constant().low(), 4);
-    const limits = [["work", 278], ["evaluationSteps", 26], ["evaluationFrames", 8], ["evaluationBytes", 1584]] as const;
+    const limits = [["work", 283], ["evaluationSteps", 26], ["evaluationFrames", 8], ["evaluationBytes", 1584]] as const;
     for (const [name, limit] of limits) {
         for (let cut = 0; cut < limit; cut += 1) {
-            const result = run(name === "work" ? cut : 278, name === "evaluationSteps" ? cut : 26,
+            const result = run(name === "work" ? cut : 283, name === "evaluationSteps" ? cut : 26,
                 name === "evaluationFrames" ? cut : 8, name === "evaluationBytes" ? cut : 1584);
             assert.equal(result.kind(), Limited, name + " " + cut);
             assert.equal(result.limit().dimension(), name);

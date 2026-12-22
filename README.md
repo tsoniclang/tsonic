@@ -1,6 +1,6 @@
 # Tsonic
 
-Tsonic is a strict language with TypeScript syntax, fixed-width numbers and explicit ownership. Its frontend checks an in-memory source project and returns a read-only program. The independent [JavaScript target](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/README.md) turns that program into a Node ESM application or library.
+Tsonic is a strict language with TypeScript syntax, fixed-width numbers and explicit ownership. Its frontend checks an in-memory source project and returns a read-only program. The independent [JavaScript target](https://github.com/tsoniclang/tsonic-javascript/blob/6e2a89df37472f38ff72c0decb48736b9d7fc44a/README.md) turns that program into a Node ESM application or library.
 
 **[Compiler guide](docs/README.md)** · [First project](docs/examples/README.md) · [19 example projects](docs/guide/examples.md) · [Language specification](spec/current/README.md) · [Rebuild evidence](docs/guide/rebuild.md)
 
@@ -75,11 +75,17 @@ node scripts/frontend-project.mjs .temp/frontend-input
 
 The exporter writes the portable source inventory, library roots and external declarations in `src/` and `project.json`, plus Node primitives in `platform/`. The [compiler rebuild](docs/guide/rebuild.md) shows how to combine these inputs with the target, verify its runtime and reproduce the compiler.
 
-**Current evidence.** The emitted compiler reproduced all 224 output files across the seed build, first self-build and two clean rebuilds on the recorded inputs. Application execution, the deferred suite and independent release checks are tracked in the [delivery plan](spec/current/PLAN.md#javascript-build-status).
+**JavaScript verification.** The emitted compiler reproduced all 226 files through three clean rebuilds. The seed and rebuilt compiler agreed on 98 emitted projects, 31 refusals and 125 executions. See the [52 cases and limits](docs/guide/verification.md) and [delivery plan](spec/current/PLAN.md#javascript-build-status). The seed remains available.
 
 ## Build and test
 
-`npm test` builds the implementation, checks test clients against emitted declarations and runs the unit and architecture tests. See the [verification contract](spec/current/TESTING.md) and [known inventory work](docs/architecture/source-review.md#evidence-and-open-work).
+Run `npm ci`, `npm run build` and `npm pack` in a clean checkout to create
+a local package. Packing checks that each source module has a JavaScript
+file and declaration in `dist/` and rejects extra files. This catches
+output left behind by a rename. Build again after edits because the
+inventory check compares names only.
+
+`npm test` builds the implementation, checks test clients against emitted declarations and runs the unit and architecture tests. See the [verification contract](spec/current/TESTING.md) and [source inventory review](docs/architecture/source-review.md#evidence-and-open-work).
 
 ## Layout
 

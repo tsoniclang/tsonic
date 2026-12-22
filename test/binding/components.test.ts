@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ModuleKey, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
-import { components } from "../../dist/binding/components.js";
+import { Components } from "../../dist/binding/components.js";
 import { generous } from "../fixtures/consumer.ts";
 import { discovered } from "../fixtures/declarations.ts";
 
@@ -22,9 +22,9 @@ test("all three-unit dependency graphs group exactly the mutually reachable modu
             return new SourceInput(key, path, path, encoder.encode(lines.join("\n")));
         });
         const project = new SourceProject(ProjectRoot.library(keys), rows.reverse(), [], generous);
-        const { closure, reports } = discovered(project);
+        const { closure, reports, syntax } = discovered(project);
         assert.equal(reports.hasErrors(), false);
-        const groups = components(closure);
+        const groups = new Components(syntax, closure);
         const order = new Map<number, number>();
         for (let group = 0; group < groups.count(); group += 1) {
             assert.ok(groups.start(group) < groups.end(group));

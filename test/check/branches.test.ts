@@ -1,6 +1,9 @@
+import { type Completion } from "../../dist/check/scope-exits.js";
+import { exitReturn } from "../../dist/check/control.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkBodies } from "../../dist/check/bodies.js";
+import { scopeExits } from "../fixtures/exits.ts";
 import { resolved } from "../fixtures/declarations.ts";
 
 test("exhaustive four-leaf branches agree with enumerating every reachable normal predecessor", () => {
@@ -25,11 +28,15 @@ test("exhaustive four-leaf branches agree with enumerating every reachable norma
         } else {
             assert.equal(reports.errorCount(), 0, input);
             assert.ok(selected);
-            const body = bodies.entry(selected);
-            assert.equal(body.root().exitCount(), exits === 4 ? 4 : exits + 1, input);
-            for (let index = 0; index < body.root().exitCount(); index += 1) {
-                assert.equal(body.root().exit(index).kind, "Return");
-                const span = syntax.span(body.root().exit(index).source);
+            const scope = bindings.blockScope(bodies.entry(selected).declaration());
+            const range = scopeExits(bodies, bodies.contextOf(selected), scope);
+            assert.ok(range);
+            assert.equal(range.length, exits === 4 ? 4 : exits + 1, input);
+            for (let index = 0; index < range.length; index += 1) {
+                const completion: Completion | undefined = range[index];
+                assert.ok(completion);
+                assert.equal(completion.kind, exitReturn);
+                const span = syntax.span(completion.source);
                 assert.equal(input.slice(span.start(), span.end()), index === exits ? "return value;" : "return 0;");
             }
         }

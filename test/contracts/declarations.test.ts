@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
@@ -14,7 +15,7 @@ test("installed-shape declarations distinguish the owners of every public refere
         ["const node: NodeRef = entry.body(); program.use(node, entry.context());", null],
         ["program.type(program.type(entry.callableType()).value().parameterType(0));", null],
         ["program.type(program.declaration(entry.declaration()).value().declaredType());", null],
-        ["program.declaration(entry.declaration()).value().functionNode();", 2339],
+        ["program.declaration(entry.declaration()).value().functionNode();", 2551],
         ["program.declaration(entry.declaration()).value().callableType();", 2339],
         ["program.use(entry.body(), entry.context()).value().resultType();", 2339],
         ["source.node(program.type(entry.callableType()).value().parameterType(0));", 2345],
@@ -55,7 +56,7 @@ test("installed-shape declarations distinguish the owners of every public refere
     const read = host.readFile;
     host.readFile = file => clients.get(file) ?? read(file);
     const program = ts.createProgram([...clients.keys()], options, host);
-    assert.ok(program.getSourceFile(resolve("dist/index.d.ts")));
+    assert.ok(program.getSourceFile(fileURLToPath(new URL("./index.d.ts", import.meta.resolve("@tsonic/host")))));
     const actual = ts.getPreEmitDiagnostics(program).map(issue => {
         if (!issue.file || issue.start === undefined) assert.fail(ts.flattenDiagnosticMessageText(issue.messageText, "\n"));
         return [issue.file.fileName, issue.file.getLineAndCharacterOfPosition(issue.start).line, issue.code];

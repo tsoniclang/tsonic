@@ -1,47 +1,44 @@
+import { Location } from "../../dist/model/diagnostics.js";
+import { SourceCursor } from "../../dist/model/source.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { TokenKind } from "../../dist/model/token.js";
+import { tokenName, type TokenKind } from "../../dist/model/token.js";
 import { Scanner } from "../../dist/syntax/scan.js";
 import { reportsFor, unitOf } from "../fixtures/unit.ts";
 
 function scan(text: string, diagnostics = 1) {
     const unit = unitOf(text);
     const reports = reportsFor(unit, 0xffffffff, diagnostics);
-    const scanner = new Scanner(unit);
+    const cursor = new SourceCursor(unit.text());
+    const scanner = new Scanner(unit.key(), unit.text(), cursor);
     assert.equal(scanner.scan(reports), diagnostics > 0);
-    return { unit, scanner, reports };
+    return { unit, scanner, reports, cursor };
 }
 
 function literal(text: string, kind: TokenKind) {
     const { scanner, reports } = scan(text);
     assert.equal(reports.errorCount(), 0, text);
-    assert.deepEqual([scanner.kind(), scanner.start(), scanner.end()], [kind, 0, text.length], text);
+    assert.deepEqual([tokenName(scanner.kind()), scanner.start(), scanner.end()], [kind, 0, text.length], text);
     const value = kind === "String" ? scanner.stringValue() : null;
     assert.equal(scanner.scan(reports), true);
-    assert.equal(scanner.kind(), "End");
+    assert.equal(tokenName(scanner.kind()), "End");
     assert.throws(() => scanner.stringValue(), /Expected string/);
     return value;
 }
 
 function malformed(text: string, code: string) {
-    const { unit, scanner, reports } = scan(text);
-    assert.equal(scanner.kind(), "Error", text);
+    const { unit, scanner, reports, cursor } = scan(text);
+    assert.equal(tokenName(scanner.kind()), "Error", text);
     assert.equal(reports.errorCount(), 1);
-    const cursor = scanner.finish();
     const issue = reports.rejection({
-        fileFor: () => ({
-            unit: () => unit,
-            lineAt: offset => cursor.lineAt(offset).ordinal(),
-            columnAt: offset => cursor.columnAt(offset),
-        }),
+        location: span => new Location(span, unit, cursor.lineAt(span.start())),
     }).at(0);
     assert.deepEqual([issue.code(), issue.span().start(), issue.span().end()], [code, 0, text.length], text);
     const denied = scan(text, 0);
-    const stop = denied.reports.limit();
-    assert.equal(stop.site().operation(), code);
+    assert.equal(denied.reports.stopped(), true);
     assert.equal(denied.reports.errorCount(), 0);
     assert.equal(denied.scanner.scan(denied.reports), false);
-    assert.equal(denied.reports.limit() === stop, true);
+    assert.equal(denied.reports.limit().site().operation(), code);
     assert.equal(denied.scanner.position(), text.length);
 }
 
@@ -65,11 +62,11 @@ test("quoted text has scalar values, with original ranges including escapes", ()
     for (const invalid of ["'\\uD800'", "'\\uDC00'", "'\\uD800b\\uDC00'", "'\\u{}'", "'\\u{110000}'",
         "'\\xZ0'", "'\\1'", "'\\08'", "'\\u12'"]) malformed(invalid, "SYN10");
     for (const unterminated of ["'", "'open", '"tail\\']) malformed(unterminated, "SYN09");
-    const { scanner, reports } = scan("'abc\\\r\ndef' next");
+    const { scanner, reports, cursor } = scan("'abc\\\r\ndef' next");
     assert.equal(scanner.stringValue(), "abcdef");
     assert.equal(scanner.scan(reports), true);
     assert.equal(scanner.lineBefore(), false);
-    assert.equal(scanner.finish().lineAt(12).ordinal(), 1);
+    assert.equal(cursor.lineAt(12).ordinal(), 1);
 });
 
 test("angles remain splittable, and unary signs are separate except in the exponent", () => {
@@ -79,7 +76,7 @@ test("angles remain splittable, and unary signs are separate except in the expon
         "NotEqual", "Plus", "Integer", "Slash", "Integer", "End"];
     const actual: TokenKind[] = [];
     for (const kind of expected) {
-        actual.push(scanner.kind());
+        actual.push(tokenName(scanner.kind()));
         if (kind !== "End") assert.equal(scanner.scan(reports), true);
     }
     assert.deepEqual(actual, expected);

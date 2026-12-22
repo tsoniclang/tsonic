@@ -1,3 +1,4 @@
+import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { NodeKind } from "../platform/vocabulary.js";
 export type { NodeKind } from "../platform/vocabulary.js";
@@ -290,8 +291,8 @@ export class SourceUnit {
     node(reference: NodeRef): origins<Read<CheckedNode>, this> {
         const view = readRecord(this, this.slot, "SourceUnit");
         const position = validate(view.data.refs.node, reference, view.data.bindings.syntax().count());
-        if (!position.ok()) return Read.failure<CheckedNode>(position.issue());
-        const node = new NodeId(position.value());
+        if (!isLeft(position)) return Read.failure<CheckedNode>(rightValue(position));
+        const node = new NodeId(leftValue(position));
         if (view.data.bindings.syntax().fileOf(node).position !== view.file.position) return Read.crossed<CheckedNode>();
         return Read.success(new CheckedNode(view.data, node));
     }

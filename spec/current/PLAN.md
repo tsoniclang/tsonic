@@ -20,27 +20,60 @@ review per changed repository only after P12 integrated acceptance.
 
 ## JavaScript build status
 
-On 2026-12-22 the emitted compiler rebuilt the frontend and JavaScript
-target together. The first recorded run reproduced 182 files. After the
-[source split](../../docs/architecture/source-review.md), the seed output,
-first self-build and two clean rebuilds matched across all 224 files.
-**Release acceptance remains open.** The [rebuild guide](../../docs/guide/rebuild.md)
-records both sets of revisions, commands and the scope of the comparisons.
+**22 December 2026.** The [52 JS cases through G05](../../docs/guide/verification.md)
+have passing evidence on [frontend `6d8543d72`](https://github.com/tsoniclang/tsonic/tree/6d8543d7278b5901400040101dc6cdf2eec25a52) and [target `ef5b8df`](https://github.com/tsoniclang/tsonic-javascript/tree/ef5b8df65345deaf6440e1c672035b8addc502e4).
+The code review accepted this pair. Both strict builds passed, with
+908 frontend checks and 115 JavaScript checks. A separate client installed
+the host archive and repeated 749 of the frontend checks.
 
-| Work | Evidence at frontend `dc10c8428` and target `8168f7c` | Remaining |
-| --- | --- | --- |
-| P09 and G04 | The combined compiler accepted the full frontend inventory through the public API. The JS emitter consumed the checked program. | G04.17 changed-body rejection, independent client checks, resource and language case matrix. |
-| P10 | Installed packages produced standalone ESM. The pinned Node provider passed an isolated import. All 102 functions matched the declared physical arities. | Execute the multi-module and mutation examples, including exceptional writes, single evaluation and provider refusal. |
-| P11 | The generated compiler used 101 provider bindings and executed its own checking and emission paths. | Verify the remaining B–F cases, including arithmetic, ownership, failure cleanup, suspension, worker behavior and costs. Worker mutex layouts are limited to the documented finite representations. |
-| P12 and G05 | The seed output, first self-build and two clean rebuilds matched. The clean builds used the emitted compiler, its providers and Node file IO with no installed compiler packages or TypeScript toolchain. | Compare changed-input diagnostics, accepted and rejected applications, runtime traces and costs. Complete independent review before retiring the seed. |
+| Check | Observed result |
+| --- | --- |
+| P10 | [Pixel](../../docs/examples/README.md) returned 42 and wrote 42. The launcher ran once. Imports stayed idle. Provider mismatches failed before publication. |
+| P11 | The two compilers agreed on 3,003 non-budget source summaries and 18,091 budget refusals, 98 emitted projects, 31 refusals and 125 executions. [Fourteen operation timings](https://github.com/tsoniclang/tsonic-javascript/blob/6e2a89df37472f38ff72c0decb48736b9d7fc44a/test/cost/README.md) ranged from 0.68× to 2.39× their handwritten controls. |
+| F01, G01, G03 | Complete [typed traversal](../../test/contracts/traversal.test.mjs) and direct [storage checks](../../test/check/trial-storage.test.ts) ran on the seed. Rebuilt evidence comes from summaries, identical emission, platform observations and the clean rebuild. |
+| G02, G04 | The [standalone check](../../scripts/check-portable.mjs) accepted 187 implementations and 15 host declarations for 98 operations. Returning `width` from `fits` caused only `BODY02` at `model/range.ts:4:12`. The original passed again. |
+| P12, G05 | The [combined project](../../docs/guide/rebuild.md) accepted 235 modules, 7,290 declarations and 4,047 entries. All 226 files matched through three clean rebuilds without seed packages or TypeScript. Both compilers rejected the changed source at the same site. |
 
-After the split each generation accepted 233 source modules, 7,217 declarations
-and 4,001 entries, then emitted 208 JavaScript modules. The remaining
-16 files are the manifest and provider closure. The manifest SHA-256 was
-`c40e29e652597d657bf10d94638355ef43f898303fa63d4c69f9dc3d819f82f3`
-on Linux x64 with Node v26.13.1. The runtime witness includes the Node
-version and platform. The test suite and application executions were
-deferred for this run.
+The seed remains available. A decision to retire it and any cutover remain
+separate from these results. See [known limits](../../docs/guide/verification.md#known-limits)
+for worker layouts, language boundaries and platform coverage.
+The earlier checkpoints below describe their own revisions.
+
+### Frontend verification on 2026-12-22
+
+After the rebuild above, the strict build and test-client compilation
+passed on Node 26.13.1 and TypeScript 6.0.3. All 718 frontend tests passed.
+A separate consumer installed the packed frontend and passed all 565
+public contract and end-to-end tests. The 406 built JavaScript and
+declaration files matched a clean build byte for byte.
+
+The [architecture tests](../../test/architecture/seed.test.ts) reconcile
+187 portable inputs, 15 host declarations and one disk driver. They check
+the actual root order and portable bytes, forbidden imports, runtime cycles
+and the public export boundary. The [origin tests](../../test/e2e/generic-origins.test.ts)
+exercise specialization and reject escapes through generic calls.
+
+This established the G04.01 inventory at that revision. The
+[integrated run](#javascript-build-status) subsequently covered the full
+G04 inventory, F01 traversal and rebuild.
+
+### Installed JavaScript execution on 2026-12-22
+
+A fresh consumer installed both packages built from frontend `872dab366`
+and [target `316c066`](https://github.com/tsoniclang/tsonic-javascript/tree/316c0663c67afbcba63f1518214a0a265a61aaff/test).
+All 23 target checks passed under Node 26.13.1. These are the P10, F02
+and F03 observations from the seed compiler.
+
+| Input | Observed result |
+| --- | --- |
+| Pixel mutation and evaluation order | `tick` returned 42 and left the caller's field at 42. A receiver ran once. Arguments ran left to right. A write before failure survived with its sibling intact. |
+| Application and library loading | Static and dynamic imports were silent. A worker-only provider loaded in a worker. Public `then` failed with `JS_NAME`. An alias, private link, local and method worked. |
+| Recorder | Two distinct calls selected one width-4 entry. The launcher invoked main once, read two blocks and called the microphone eight times. `observe(42, 1, 5, 8)` preceded one `closed()` on success and injected failure. The original error reached the caller. |
+| Changed inputs | Shadowing the conversion produced samples 99 and 99. Removing the drop hook removed the close event. Incompatible actuals and an unused matrix mismatch produced `CALL06`. Missing, stale or wrong-profile bindings produced `JS_PROVIDER` before publication. |
+| Runtime errors | Division, remainder, shifts, overflow, conversion and indexing retained category, operation and source offsets. Rethrow and task delivery preserved the division site. |
+
+The [integrated run](#javascript-build-status) later reproduced these
+outcomes and covered ownership, providers, workers and costs.
 
 ## 0. Design review
 
@@ -237,7 +270,7 @@ separate from frontend certification.
 
 1. Build from a clean dependency graph. Verify every source family and
    each checked variant through a separately compiled client, including
-   all five [call endpoints](LLD.md#5-read-surface), distinguishing an
+   all six [call endpoints](LLD.md#5-read-surface), distinguishing an
    open template requirement from a closed interface call. Reverse read
    order and cross modules, overloads, contexts and sessions deliberately.
 2. Run every source A–E case and F01 through normal project entry. Repeat
@@ -253,6 +286,60 @@ separate from frontend certification.
 
 Exit: accepted frontend on its own, including G04: check its actual portable
 source without any compiler privileges. This does **not** certify JS.
+
+### Language and specialization checks on 2026-12-22
+
+The next clean pair used frontend `f2cda6be5` and
+[target `f09cf25`](https://github.com/tsoniclang/tsonic-javascript/tree/f09cf25cd8c67355673366ce0322c1404d87aa11/test).
+The strict builds and all 728 frontend, 574 installed public and 49 JS
+checks passed. The public checks repeat part of the frontend suite.
+
+| Case group | Evidence |
+| --- | --- |
+| A01–06 | Disk and memory resolution agreed on normalized paths and distinct package instances. A separate host client ran with a restricted module loader and no process or filesystem globals. Decorator and malformed-token checks retained UTF-16 sites. |
+| B01–04 | Point copies were independent. A moved camera kept its identity. All eight integer domains agreed with independent bit patterns. Direct uint64 conversion rounded to `0x5f000001` in binary32. The binary64 detour produced `0x5f000000`. |
+| B05–08 | Overloads survived reversed order. Two concrete suppliers used one interface slot, direct generic calls kept their own implementations, a failed mutable call left 42 and each owned supplier dropped once. The right-owned product returned 11 with operand order 1 then 2. |
+| C01–08 | Nested constructors and aliases produced ordinary fields. Matrix results and bounded indices matched. Widths 4, 4 and 8 yielded first samples 1, 5 and 9 after 16 reads. Two width-1024 calls read 2048 times. Required and live sums agreed. |
+| C07 | [Independent clients](../../test/contracts/isolated.test.mjs) measured all ten limits in both orders. The recursive input first succeeded at 214 work units, two instances, 62 evaluation steps, 21 frames and 4368 evaluation bytes. The lower cuts retained the first unpaid operations and request chains. |
+
+These observations used the seed pair. See the [integrated results](#javascript-build-status)
+for subsequent execution by the emitted compiler and costs.
+
+### Storage and cleanup checks on 2026-12-22
+
+The seed pair used frontend `2df67e2e0` and
+[target `3dad9dd`](https://github.com/tsoniclang/tsonic-javascript/tree/3dad9dd20e88f3d018db9f67df27d110e2846cfd/test).
+The strict builds passed along with 793 frontend checks, 639 of those
+checks repeated against the installed host and 67 JS checks.
+
+| Case group | Observation |
+| --- | --- |
+| B09, D01–04 | Assignment evaluated the address before the right operand and stopped at the first fault. A stored mutable result wrote into the chosen input. Two simultaneous grants changed only indices 2 and 65000. |
+| D05–09 | Closing a generic identity over a view preserved the declared loan fields. Both a named function and an arrow returned a live view. [Conversion checks](../../test/e2e/callback-retention.test.ts) rejected a target which additionally kept the input in a reference object, including through a relay or mutual recursion. A direct call kept the independent-storage requirement. |
+| D10 | A handler read 42 after a write and a fault. [Lifetime checks](../../test/e2e/location-contracts.test.ts) rejected a local backing installed either directly or through a returned mutable location. |
+| E01–03 | Throwing before either field, after b, and after both installations released nothing, b alone, and then the whole object followed by b and a. Commit, rollback and failed commit consumed a transaction once. Retrying, abandoning and overwriting it failed checking. |
+
+Subsequent checks covered overlapping grants, guarded storage, drop hooks,
+worker ownership, suspension and provider contracts. The [replay](#javascript-build-status)
+verified the recorded behavior with the emitted compiler.
+
+### Worker and resource checks on 2026-12-22
+
+A clean pair of frontend `4c06d4646` and
+[target `e1983c2`](https://github.com/tsoniclang/tsonic-javascript/tree/e1983c23ef9d9a99cf06d305a6002c8849b74d51/test)
+passed 863 frontend checks, 709 of those repeated against the installed
+host and 92 JS checks. Both packages and the strict public client built.
+
+| Case group | Observation |
+| --- | --- |
+| A02, B01, C06, D01–10, E01 | Caller permissions, required evaluation and implicit duplication were checked independently. Receiver and array payloads retained writes through failure. Both possible origins were protected. A drop hook could update a field and release a different owner. |
+| E04 | Each of 67 rounds observed exactly one cleanup, including each forced order, upgrade during cleanup and 64 simultaneous attempts. The [worker layout rules](https://github.com/tsoniclang/tsonic-javascript/blob/e1983c23ef9d9a99cf06d305a6002c8849b74d51/README.md#worker-ownership) preserve a single count and mutable cells. Other worker handles reject structured cloning and remain usable locally. |
+| E05–06 | A second worker waited on the first worker's lock. After release it read the update. Reentry failed, a fault preserved a write and the next acquisition succeeded. Thread-affine destruction prevented transfer. |
+| E07 | Closing before first resume released the input. Closing a suspended parent released the child first. Cancellation after completion and before delivery released the pending result. Borrowed callbacks and guards could not cross suspension. |
+| E08–09, F05 | An actual signed 32-bit C operation received −42 once and returned 42. It received no call for the minimum. The client checked mutable location identity, callbacks, error identity, revision and ABI. Import-only checks caught direct and transitive output. |
+
+These checks used the seed compiler. The [replay results](#javascript-build-status)
+cover the subsequent integrated build.
 
 ### Frontend completion run
 

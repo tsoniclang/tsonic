@@ -183,4 +183,7 @@ test("recursive stored claims cannot justify one another, and invalid declaratio
     const limits = new ProjectLimits(1, text.length + good.length, 30000, 10, 50, 100000, 0xffff_ffff, evaluation);
     assert.equal(check(text + good, limits).kind(), Accepted);
     refusal(text.replace("Leaf implements ImplicitlyCopyable", "Leaf implements Copyable") + good, "CAP03");
+    const reversed = text.split(/(?=class )/).reverse().join("");
+    assert.equal(check(reversed + good, new ProjectLimits(1, text.length + good.length, 30000, 10, 50,
+        100000 + steps * (steps - 1) / 2, 0xffff_ffff, evaluation)).kind(), Accepted);
 });

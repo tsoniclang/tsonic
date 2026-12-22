@@ -28,8 +28,8 @@ function sweep(text: string, nodes: number, trace: [string, number, string][]) {
 test("all four source passes and selection are charged before their work, including publication", () => {
     assert.equal(sweep(good, 5, [
         ["binding", 5, good], ["headers", 5, good], ["bodies", 5, good],
-        ["selection", 1, good], ["publication", 5, good],
-    ]), 21);
+        ["publication", 2, good], ["selection", 1, good], ["publication", 5, good],
+    ]), 23);
 });
 
 test("a short alias can expand many alternatives: charge the dependency, copied range and actual sort widths", () => {
@@ -41,6 +41,7 @@ test("a short alias can expand many alternatives: charge the dependency, copied 
         ["alternatives", 2, first], ["ordering", 2, first],
         ["alternatives", 2, second], ["alternatives", 2, second],
         ["ordering", 3, second], ["ordering", 3, second],
-        ["bodies", 15, text], ["selection", 1, text], ["publication", 15, text],
-    ]), 76);
+        ["bodies", 15, text], ["publication", 7, "type Choice = string | boolean;"],
+        ["selection", 1, text], ["publication", 15, text],
+    ]), 83);
 });

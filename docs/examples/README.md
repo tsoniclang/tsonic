@@ -65,7 +65,7 @@ The script also shows how to report a malformed project, exhausted budget or sou
 
 ## 3. Emit a library
 
-Use sibling checkouts called `tsonic` and [`tsonic-javascript`](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/README.md). Build the frontend first. Install the target after that build because it copies the host package. Keep the current directory at the frontend root.
+Use sibling checkouts called `tsonic` and [`tsonic-javascript`](https://github.com/tsoniclang/tsonic-javascript/blob/6e2a89df37472f38ff72c0decb48736b9d7fc44a/README.md). Build the frontend first. Install the target after that build because it copies the host package. Keep the current directory at the frontend root.
 
 ```sh
 npm --prefix ../tsonic-javascript ci --ignore-scripts
@@ -74,7 +74,7 @@ node ../tsonic-javascript/dist/driver.js --out .temp/pixel-lib \
   --library docs/examples/tick.ts --export tick
 ```
 
-Use a fresh destination each time. Here only `tick.ts` is needed. The manifest from the equivalent [target example](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/tick.ts) contains this entry.
+Use a fresh destination each time. Here only `tick.ts` is needed. The library manifest contains this entry. The [target example](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/tick.ts) uses the same convention.
 
 ```json
 {
@@ -85,7 +85,7 @@ Use a fresh destination each time. Here only `tick.ts` is needed. The manifest f
 }
 ```
 
-The earlier emitted module shows how the field reaches the helper. The module name and private helper spelling are implementation details.
+The emitted module shows how the field reaches the helper. The module name and private helper spelling are implementation details.
 
 ```js
 function tick(pixel) {
@@ -100,7 +100,7 @@ function advance(target) {
 export { tick };
 ```
 
-The compiler knows every call to this helper selects `red`. It passes the pixel directly and uses the known key. The final `| 0` implements wrapping signed 32-bit addition. [Levels](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/levels.ts) shows the case where the key depends on a runtime comparison.
+The compiler knows every call to this helper selects `red`. It passes the pixel directly and uses the known key. The final `| 0` implements wrapping signed 32-bit addition. [Levels](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/levels.ts) shows the case where the key depends on a runtime comparison.
 
 ## 4. Call the export
 
@@ -124,6 +124,6 @@ node .temp/pixel-app/start.mjs
 
 Here the launcher calls `main`, which discards the return value. Expect no console output. A library has no launcher. Its consumer decides when to call each export.
 
-> The module and manifest excerpts come from an earlier emission of the same source. The reader and caller are documentation examples. Their execution remains deferred. [What was run](../guide/rebuild.md)
+> On 22 December 2026 the [verified pair](../guide/rebuild.md) produced both grants above. The library caller printed `{ result: 42, red: 42 }` and the application exited successfully without output.
 
 [Next · Values and control flow →](../guide/language.md) · [All examples](../guide/examples.md)

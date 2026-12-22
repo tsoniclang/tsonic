@@ -195,7 +195,7 @@ test("nested calls use explicit stacks and debit candidate checks at the authore
     const sample = prefix + "same(true);}";
     const program = check(sample).program();
     const nodes = program.source(program.root().module()).value().nodes().count();
-    const exact = nodes * 4 + 3;
+    const exact = nodes * 4 + 3 + 4;
     assert.equal(check(sample, limits(nodes, 1, exact)).kind(), Accepted);
     for (let work = 0; work < exact; work += 1) {
         const result = check(sample, limits(nodes, 1, work));

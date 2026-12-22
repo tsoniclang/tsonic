@@ -49,7 +49,7 @@ test("generic callable slots use sibling anchors in either order, explicit argum
 test("a missing or contradictory equation cannot be solved by the arrow body or the caller's result", () => {
     for (const expression of ["factory(arg=>int8(1))", "apply(value, (arg:int32)=>arg)"]) {
         const result = check("function factory<T>(op:(arg:T)=>T):T{while(true){}}" +
-            "function apply<T>(value:T,op:(arg:T)=>T):T{return op(value);}" +
+            "function apply<T>(value:T,op:(arg:T)=>T):origins<T,value>{return op(value);}" +
             "function bad(value:int8):int8{return " + expression + ";}" + good);
         assert.equal(result.kind(), Rejected);
         assert.throws(() => result.program());
@@ -58,7 +58,7 @@ test("a missing or contradictory equation cannot be solved by the arrow body or 
 });
 
 test("a generic method applies both its actual receiver and its inferred input to a callback", () => {
-    const result = check("class Box<T>{map<U>(value:U, op:(x:T,y:U)=>U):void{}}" +
+    const result = check("class Box<T>{map<U>(value:U, op:(x:T,y:U)=>origins<U,y>):void{}}" +
         "function run(b:Box<boolean>,token:int8):void{b.map(token,(flag,arg)=>flag?arg:int8(2));}" + good);
     assert.equal(result.kind(), Accepted);
     const program = result.program();

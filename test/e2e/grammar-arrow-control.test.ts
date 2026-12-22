@@ -147,6 +147,9 @@ test("loop rechecks and a delayed constant demand leave one completed closure", 
     assert.equal(terminals.at(0).source().same(child(body, 1)), true);
     const wrong = check(source.replace("comptime(later())", "true") + good);
     assert.equal(wrong.kind(), Rejected);
-    assert.equal(wrong.diagnostics().count(), 1);
+    // A failed initializer leaves the local uninitialized at its later call.
+    assert.equal(wrong.diagnostics().count(), 2);
     assert.equal(wrong.diagnostics().at(0).code(), "BODY02");
+    assert.equal(wrong.diagnostics().at(1).code(), "LOCAL01");
+    assert.equal(wrong.diagnostics().at(1).span().start(), source.replace("comptime(later())", "true").indexOf("task();"));
 });

@@ -8,10 +8,16 @@ test("the same admission covers the closure and checked body, without a named en
     const checkAt = (nodes: number, depth: number, work: number) =>
         check(text, new ProjectLimits(1, text.length, nodes, 0, depth, work, 1, evaluation));
     const nodes = 14;
+    const local = "const invoke:()=>int32=()=>1;";
+    const block = "{" + local + " invoke();}";
     let used = 0;
     for (const [operation, request, site] of [
         ["binding", nodes, text], ["headers", nodes, text], ["bodies", nodes, text],
-        ["literal", 1, "1"], ["selection", 1, text], ["publication", nodes, text],
+        ["literal", 1, "1"], ["storage", 1, local], ["flow", 1, local], ["access", 1, "()=>1"],
+        ["flow", 1, "invoke()"], ["access", 1, "invoke();"], ["access", 1, "invoke();"],
+        ["access", 1, "invoke()"], ["access", 1, "invoke()"], ["access", 1, "invoke"], ["access", 1, "invoke"],
+        ["flow", 1, block], ["specialization", 1, local], ["storage", 1, local],
+        ["publication", 4, text], ["selection", 1, text], ["publication", nodes, text],
     ] as const) {
         for (let cap = used; cap < used + request; cap++) {
             const result = checkAt(nodes, 1, cap);

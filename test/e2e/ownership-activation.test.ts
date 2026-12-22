@@ -34,13 +34,13 @@ test("scalar moves and reinstalls honor exact evaluation and access work", () =>
     const text = "const out=run();function run():int32{let value:int32=1;value=move(value)+1;return move(value);}" + good;
     const run = (work: number, steps: number, frames: number, bytes: number) =>
         check(text, new ProjectLimits(1, text.length, 300, 100, 100, work, 100, new EvaluationLimits(steps, frames, bytes)));
-    const program = run(161, 15, 7, 928).program();
+    const program = run(165, 15, 7, 928).program();
     const reader = observe(program);
     assert.equal(reader.use(reader.item(0)).constant().low(), 2);
-    const limits = [["work", 161], ["evaluationSteps", 15], ["evaluationFrames", 7], ["evaluationBytes", 928]] as const;
+    const limits = [["work", 165], ["evaluationSteps", 15], ["evaluationFrames", 7], ["evaluationBytes", 928]] as const;
     for (const [name, limit] of limits) {
         for (let cut = 0; cut < limit; cut += 1) {
-            const result = run(name === "work" ? cut : 161, name === "evaluationSteps" ? cut : 15,
+            const result = run(name === "work" ? cut : 165, name === "evaluationSteps" ? cut : 15,
                 name === "evaluationFrames" ? cut : 7, name === "evaluationBytes" ? cut : 928);
             assert.equal(result.kind(), Limited, name + " " + cut);
             assert.equal(result.limit().dimension(), name);

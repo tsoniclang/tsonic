@@ -115,20 +115,20 @@ test("invalid generic declarations and applications report the original operatio
 test("an environment hit pays the key and lookup, not another traversal; every lower ceiling refuses", () => {
     const text = "type Wrap<T> = (x:T)=>T;type A = Wrap<boolean>;type B = Wrap<boolean>;" + good;
     const input = (work: number) => check(text, new ProjectLimits(1, text.length, 25, 0, 1, work, 0xffff_ffff, evaluation));
-    const program = input(111).program();
+    const program = input(122).program();
     assert.equal(program.source(program.root().module()).value().nodes().count(), 25);
-    const operations = ["binding", "headers", "dependency", "substitution", "bodies", "selection", "publication"];
+    const operations = ["binding", "headers", "dependency", "substitution", "bodies", "publication", "selection"];
     const reached = new Set<string>();
-    for (let work = 0; work < 111; work++) {
+    for (let work = 0; work < 122; work++) {
         const outcome = input(work);
         assert.equal(outcome.kind(), Limited, "work " + work);
         const stop = outcome.limit();
         assert.equal(stop.dimension(), "work");
         reached.add(stop.site().operation());
-        if (work >= 54 && work < 60) {
+        if (work >= 58 && work < 65) {
             assert.equal(stop.site().operation(), "substitution");
             const site = stop.site().span();
-            assert.equal(site?.start(), work < 58 ? text.indexOf("Wrap<boolean>") : text.lastIndexOf("Wrap<boolean>"));
+            assert.equal(site?.start(), work < 63 ? text.indexOf("Wrap<boolean>") : text.lastIndexOf("Wrap<boolean>"));
         }
     }
     assert.deepEqual([...reached], operations);

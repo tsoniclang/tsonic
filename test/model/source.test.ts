@@ -1,16 +1,17 @@
+import { decodeSource } from "../../dist/platform/utf8.js";
+import { leftValue } from "../../dist/platform/choice.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fits } from "../../dist/model/range.js";
 import { SourceCursor } from "../../dist/model/source.js";
-import { SourceText } from "../../dist/platform/text.js";
+import { type SourceText } from "../../dist/platform/text.js";
 
 const maximum = 0xffff_ffff;
 const encoder = new TextEncoder();
 
 function sourceOf(text: string): SourceText {
     const bytes = encoder.encode(text);
-    const source = SourceText.decode(bytes, bytes.length);
-    if (typeof source === "string") assert.fail(source);
+    const source = leftValue(decodeSource(bytes, bytes.length));
     return source;
 }
 

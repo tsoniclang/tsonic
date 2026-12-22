@@ -1,3 +1,4 @@
+import { isLeft, leftValue } from "../../dist/platform/choice.js";
 import assert from "node:assert/strict";
 import { evaluation } from "../fixtures/consumer.ts";
 import { test } from "node:test";
@@ -19,11 +20,11 @@ const keys = [
 ];
 const emptyInputs: SourceInput[] = [];
 const inputs = keys.map((key, position) => new SourceInput(key, `module-${position}.ts`, "module.ts",
-    position === 2 ? invalidBytes : validBytes)).reverse();
+    position === 2 ? invalidBytes : validBytes, null)).reverse();
 const limits = new ProjectLimits(5, 4096, 100, 16, 128, 0xffff_ffff, 0xffff_ffff, evaluation);
 
 function admitProject(root: ModuleKey, entries: SourceInput[], problems: Problems) {
-    const admitted = admit(new SourceProject(ProjectRoot.application(root), entries, [], limits), problems);
+    const admitted = admit(new SourceProject(ProjectRoot.application(root), entries, [], limits, true), problems);
     if (admitted === null) assert.fail("expected admitted project");
     return admitted;
 }
@@ -59,8 +60,8 @@ test("selectRoots reports missing roots as IN06", () => {
         const admitted = admitProject(missing.request, missing.entries, problems);
         assert.equal(selectRoots(admitted, problems), null);
         const choice = problems.issue();
-        assert.equal(choice.isLeft(), true);
-        const issue = choice.left();
+        assert.equal(isLeft(choice), true);
+        const issue = leftValue(choice);
         assert.equal(issue.code(), "IN06");
         assert.equal(issue.key()?.compare(missing.request), 0);
     }
@@ -71,11 +72,11 @@ test("selectRoots preserves stopped issue on reuse", () => {
     const stoppedProblems = new Problems();
     const missing = admitProject(new ModuleKey("a", "z"), inputs, stoppedProblems);
     assert.equal(selectRoots(missing, stoppedProblems), null);
-    const previousChoice = stoppedProblems.issue();
-    assert.equal(previousChoice.isLeft(), true);
-    const previousIssue = previousChoice.left();
+    assert.equal(stoppedProblems.stopped(), true);
     assert.equal(selectRoots(valid, stoppedProblems), null);
-    const reusedChoice = stoppedProblems.issue();
-    assert.equal(reusedChoice.isLeft(), true);
-    assert.equal(reusedChoice.left() === previousIssue, true);
+    const failure = stoppedProblems.issue();
+    assert.equal(isLeft(failure), true);
+    const issue = leftValue(failure);
+    assert.equal(issue.code(), "IN06");
+    assert.equal(issue.key()?.compare(new ModuleKey("a", "z")), 0);
 });

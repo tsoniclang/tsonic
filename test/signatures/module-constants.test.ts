@@ -1,3 +1,5 @@
+import { typeName } from "../../dist/model/type-names.js";
+import { formGroupedExpression, formModuleConstant } from "../../dist/syntax/forms.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parsed, resolved } from "../fixtures/declarations.ts";
@@ -12,8 +14,8 @@ test("a file constant has a complete syntax range and no fabricated storage bloc
     assert.equal(syntax.span(first).start(), 0);
     assert.equal(syntax.span(first).end(), text.indexOf("\r"));
     assert.equal(syntax.span(second).end(), text.length);
-    assert.equal(syntax.kind(first), "ModuleConstant");
-    assert.equal(syntax.kind(syntax.constantValue(first)), "GroupedExpression");
+    assert.equal(syntax.kind(first), formModuleConstant);
+    assert.equal(syntax.kind(syntax.constantValue(first)), formGroupedExpression);
     assert.equal(syntax.childCount(first), 3);
     assert.equal(syntax.childCount(second), 2);
     assert.equal(syntax.isExported(first), true);
@@ -28,11 +30,10 @@ test("module constants bind before inference; only an annotation issues their in
     const first = bindings.declarationAt(0);
     const second = bindings.declarationAt(1);
     const site = syntax.constantValue(bindings.definition(first));
-    const target = bindings.expressionValue(syntax, first, site);
-    if (target === "Absence" || target?.kind !== "Constant") assert.fail("Expected a constant binding");
-    assert.equal(target.owner.index(), second.index());
-    assert.equal(headers.types().kind(headers.declaredType(first)), "Boolean");
-    assert.equal(headers.resolved(second), false);
-    assert.throws(() => headers.callableType(first));
-    assert.throws(() => bindings.expressionValue(syntax, second, site));
+    const target = bindings.expressionValue(first, site);
+    assert.equal(target?.constant()?.index(), second.index());
+    assert.equal(typeName(headers.types().kind(headers.declaredType(syntax, first))), "Boolean");
+    assert.equal(headers.resolved(syntax, second), false);
+    assert.throws(() => headers.callableType(syntax, first));
+    assert.throws(() => bindings.expressionValue(second, site));
 });

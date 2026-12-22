@@ -93,10 +93,13 @@ test("a required value propagates before aliases erase it, even through a late g
 });
 
 test("generic requirements cannot gain a new caller obligation in the implementation", () => {
-    const requirement = "interface Reader{use<T extends Copyable>(value:T):void;}";
-    const implementation = "class Read implements Reader{use<U extends Copyable>(value:U):void{copy(value);}}";
+    const discard = "interface Reader{use<T extends Copyable>(value:T):void;}" +
+        "class Read implements Reader{use<U extends Copyable>(value:U):void{copy(value);}}";
+    reject(discard, "FINISH02");
+    const requirement = "interface Reader{use<T extends Copyable>(value:T):origins<T,value>;}";
+    const implementation = "class Read implements Reader{use<U extends Copyable>(value:U):origins<U,value>{return copy(value);}}";
     assert.equal(check(requirement + implementation + good).kind(), Accepted);
-    assert.equal(check(requirement + "class Read implements Reader{use<U>(input:U):void{}}" + good).kind(), Accepted);
+    assert.equal(check(requirement + "class Read implements Reader{use<U>(input:U):origins<U,input>{while(true){}}}" + good).kind(), Accepted);
     reject(requirement.replace(" extends Copyable", "") + implementation, "IMPL02");
     reject(requirement + implementation.replace("Copyable", "ImplicitlyCopyable"), "IMPL02");
 });

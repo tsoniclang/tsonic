@@ -7,7 +7,7 @@ import type { ModuleKey, UnitSource } from "./project.js";
 import type { LineLookup } from "./source.js";
 import { readSpan, type Span } from "./span.js";
 import type { Production } from "./token.js";
-import { type Actual, type Expected, type Finding, type SourceIndex } from "./issues.js";
+import type { Actual, Expected, Finding, SourceIndex } from "./issues.js";
 
 class LocationFields {
     readonly path: string;

@@ -63,8 +63,8 @@ test("restoration through a nonfailing callee retains every prior work cut", () 
         "function keep(n:int32):int32{return checked(n/2);}" +
         "function run(n:int32):int32{let cell=new Box();const was=move(cell.value);cell.value=keep(n);return was;}" + good;
     const attempt = (work: number) => check(text, new ProjectLimits(1, text.length, 300, 100, 100, work, 100, evaluation));
-    assert.equal(attempt(272).kind(), Accepted);
-    for (let work = 0; work < 272; work += 1) {
+    assert.equal(attempt(285).kind(), Accepted);
+    for (let work = 0; work < 285; work += 1) {
         const result = attempt(work);
         assert.equal(result.kind(), Limited, String(work));
         assert.equal(result.limit().dimension(), "work");

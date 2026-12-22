@@ -83,12 +83,12 @@ class Match {
 class Arm {
     private assigned: PairIndex;
     private inferred: List<Solution>;
-    private unions: List<Equation> | null;
+    private deferred: List<Equation> | null;
 
     constructor() {
         this.assigned = new PairIndex();
         this.inferred = createList<Solution>();
-        this.unions = null;
+        this.deferred = null;
     }
 
     propose(this: mut<Arm>, slot: uint32, type: TypeId, site: Span): boolean {
@@ -99,14 +99,25 @@ class Arm {
     }
 
     defer(this: mut<Arm>, pair: Equation): void {
-        if (this.unions === null) this.unions = createList<Equation>();
-        appendRow(this.unions, pair);
+        if (this.deferred === null) this.deferred = createList<Equation>();
+        appendRow(this.deferred, pair);
+    }
+
+    // An open subtree can vanish on substitution. Preserve the result
+    // mode now and compare the complete callable before accepting the arm.
+    result(this: mut<Arm>, types: Types, formal: TypeId, actual: TypeId): boolean {
+        if (!types.open(types.resultType(formal))) {
+            return types.resultBindingId(formal).index() === types.resultBindingId(actual).index();
+        }
+        if (!types.resultBinding(formal).access.same(types.resultBinding(actual).access)) return false;
+        this.defer(new Equation(formal, actual));
+        return true;
     }
 
     compatible(headers: mut<Headers>, builder: mut<BodyBuilder>, solution: Solutions, reports: mut<Reports>, site: Span): boolean {
-        if (this.unions === null) return true;
+        if (this.deferred === null) return true;
         const count = solution.count();
-        if (!reports.admitWork(chargeCandidate, count + rowCount(this.unions), site)) return false;
+        if (!reports.admitWork(chargeCandidate, count + rowCount(this.deferred), site)) return false;
         let actuals = new TypeList();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const row = this.assigned.lookup(slot, 0);
@@ -116,10 +127,13 @@ class Arm {
         }
         const context = builder.substitutions.bind(headers.editTypes(), solution.owner, actuals, reports, site);
         if (context === null) return false;
-        for (let index: uint32 = 0; index < rowCount(this.unions); index += 1) {
-            const pair = rowAt(this.unions, index);
+        for (let index: uint32 = 0; index < rowCount(this.deferred); index += 1) {
+            const pair = rowAt(this.deferred, index);
             const image = builder.substitutions.project(headers.editTypes(), context, pair.formal, reports, site);
-            if (image === null || (!headers.types().open(image) && image.index() !== pair.actual.index())) return false;
+            if (image === null) return false;
+            const actual = headers.types().open(pair.actual)
+                ? builder.substitutions.project(headers.editTypes(), context, pair.actual, reports, site) : pair.actual;
+            if (actual === null || (!headers.types().open(image) && image.index() !== actual.index())) return false;
         }
         return true;
     }
@@ -183,7 +197,7 @@ class Solutions {
         if (!reports.admitWork(chargeCandidate, count + 1, syntax.span(arrow))) return false;
         if (scan.proposal !== null) {
             const shape = argument.shape(syntax, builder.bindings, headers, formal, reports);
-            if (shape === null || headers.types().resultBindingId(formal).index() !== headers.types().resultBindingId(shape).index()) return false;
+            if (shape === null || !scan.proposal.result(headers.types(), formal, shape)) return false;
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 if (!headers.types().parameterAccess(formal, slot).same(headers.types().parameterAccess(shape, slot))) return false;
             }
@@ -256,7 +270,7 @@ class Solutions {
                     if (scan.proposal !== null) return false;
                     continue;
                 }
-                if (scan.proposal !== null && types.resultBindingId(input).index() !== types.resultBindingId(value).index()) return false;
+                if (scan.proposal !== null && !scan.proposal.result(types, input, value)) return false;
                 if (!reports.admitWork(chargeCandidate, count + 1, site)) return false;
                 appendRow(scan.pending, new Equation(types.resultType(input), types.resultType(value)));
                 for (let next = count; next > 0; next -= 1) {

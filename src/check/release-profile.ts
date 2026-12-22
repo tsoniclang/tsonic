@@ -160,6 +160,7 @@ class StorageWork {
 export class Releases {
     private positions: PairIndex;
     private profiles: List<StorageProfile>;
+    private trivial: PairIndex | null;
     private readonly scalar: StorageProfile;
     private hooks: HookTable | null;
     private effectsByType: List<ReleaseEffects>;
@@ -167,6 +168,7 @@ export class Releases {
     constructor() {
         this.positions = new PairIndex();
         this.profiles = createList<StorageProfile>();
+        this.trivial = null;
         this.scalar = new StorageProfile(null, false, false, false, false);
         this.hooks = null;
         this.effectsByType = createList<ReleaseEffects>();
@@ -190,6 +192,7 @@ export class Releases {
         let borrows = false;
         let possible = false;
         let usesLoans = false;
+        let candidates: TypeList | null = null;
         while (true) {
             if (work.empty()) {
                 if (conditional === null) break;
@@ -217,6 +220,11 @@ export class Releases {
                 if (!reports.admitWork(chargeStorage, width, site)) return null;
                 for (let index: uint32 = 0; index < width; index += 1) work.append(headers.types().alternative(type, index), detached);
             } else if (kind.same(kindNominal)) {
+                if (this.trivial !== null && this.trivial.lookup(type.index(), 0) !== null) continue;
+                if (!detached && !contingent && duty === null && !headers.types().open(type)) {
+                    if (candidates === null) candidates = new TypeList();
+                    candidates.append(type);
+                }
                 const owner = headers.types().nominalOwner(type);
                 const hook = headers.dropHook(owner);
                 const reference = bindings.hasReferenceDecorator(owner);
@@ -266,6 +274,15 @@ export class Releases {
                     if (kind.same(kindInterface) || kind.same(kindCallable)) this.hookTable().opaquePayload = true;
                     if (kind.same(kindShared) || kind.same(kindMutex)) work.persistent.append(headers.types().argument(type, 0));
                 }
+            }
+        }
+        // Every inline child of a wholly trivial graph is also trivial.
+        // Publish the proof only after a complete traversal. Reuse it for
+        // later roots that share the same concrete fields.
+        if (candidates !== null && duty === null && !mandatory && !borrows && !possible && !usesLoans) {
+            if (this.trivial === null) this.trivial = new PairIndex();
+            for (let index: uint32 = 0; index < candidates.count(); index += 1) {
+                this.trivial.insert(candidates.at(index).index(), 0, 0);
             }
         }
         return new StorageProfile(duty, mandatory, borrows, possible, usesLoans);
