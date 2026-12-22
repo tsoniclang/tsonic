@@ -239,6 +239,15 @@ For every closed value type that reaches a body or the program boundary, publish
 
 ### Construction and queries
 
+Within signatures, each arrow points from the importer to its dependency. The structure check enforces this order for type imports as well as runtime imports.
+
+```text
+applications -> contracts -> annotations -> named-types, requests
+named-types -> kinds, types/substitution
+```
+
+Publication is below all of these files and imports none of them. Annotations keeps the two passes that prepare written positions and form their types. Named types check binder sorts and value requirements while resolving the application. Applications checks claims after collection. Reversing this order would require the complete set of claims to form the types from which the claims are collected.
+
 A declaration and a binder domain are different subjects of a header task. A task id indexes a single row. The current state owns the position of the next prerequisite or the terminal answer. Each request identifies the task, the input position, the source site and one prerequisite. An answer to a constant request supplies a static term of the required domain. An answer to a header dependency refers to the completed prerequisite. A failed answer propagates the original cause. The driver retains the active demand stack and gives a cycle its diagnostic. It cannot edit a task row. Completing a task validates the current request first. A stale answer, a mismatched prerequisite or an attempt to publish twice is an internal error.
 
 Header construction owns the type store, open annotation work, declarations and the task queue. A completed record refers to its declaration and its type facts by identity. A building header cannot be read as a completed record. The same table backs reads during construction and after publication. Closing construction checks that every required task has an answer and every trial has closed. The completed set gives access to the finished records and canonical types. A query never restarts construction.
