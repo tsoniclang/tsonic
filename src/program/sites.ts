@@ -99,10 +99,7 @@ export class BodyEvidence implements Evidence {
     member(origin: Origin, depth: uint32): Span { return this.projection(origin, depth); }
 
     method(origin: Origin): Span | null {
-        if (!origin.role.same(roleReceiver)) return null;
-        const written = this.syntax.production(ungroup(this.syntax, origin.node));
-        if (!is<Member>(written)) throw new Error("Missing method of a receiver");
-        return this.syntax.span(written.name.of(ungroup(this.syntax, origin.node)));
+        return origin.role.same(roleReceiver) ? this.demand.method(origin.node) : null;
     }
 
     declaration(name: Origin): Span {

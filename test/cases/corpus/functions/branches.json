@@ -234,8 +234,8 @@
           "name": "constructor-field-order-read-permission-6",
           "source": "class Box{readonly data:int32;constructor(flag:boolean){if(flag)this.data=1;this.data=2;}read():int32{return this.data;}}export function main(): void {}",
           "refused": [
-            { "code": "FIELD01", "at": "{if(flag)this.data=1;this.data=2;}", "start": 55, "end": 89, "related": [{ "at": "data", "start": 19, "end": 23 }] },
-            { "code": "FIELD06", "at": "this.data", "start": 76, "end": 85, "related": [{ "at": "data", "start": 19, "end": 23 }] }
+            { "code": "FIELD06", "at": "this.data", "start": 76, "end": 85, "related": [{ "at": "data", "start": 19, "end": 23 }] },
+            { "code": "FIELD01", "at": "}", "start": 88, "end": 89, "related": [{ "at": "data", "start": 19, "end": 23 }] }
           ]
         },
         {

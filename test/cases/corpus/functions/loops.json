@@ -198,8 +198,8 @@
           "name": "zero-iterations-continue-step-constructor-11",
           "source": "class Cell{readonly x:int32;constructor(flag:boolean){for(;;){this.x=2;if(flag)break;}}}export function main(): void {}",
           "refused": [
-            { "code": "FIELD01", "at": "{for(;;){this.x=2;if(flag)break;}}", "start": 53, "end": 87, "related": [{ "at": "x", "start": 20, "end": 21 }] },
-            { "code": "FIELD06", "at": "this.x", "start": 62, "end": 68, "related": [{ "at": "x", "start": 20, "end": 21 }] }
+            { "code": "FIELD06", "at": "this.x", "start": 62, "end": 68, "related": [{ "at": "x", "start": 20, "end": 21 }] },
+            { "code": "FIELD01", "at": "}", "start": 86, "end": 87, "related": [{ "at": "x", "start": 20, "end": 21 }] }
           ]
         },
         {

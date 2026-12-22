@@ -2,6 +2,8 @@ import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, type ImplicitlyCopyable } from "../platform/core.js";
 import { type CallableHeader, ClassHeader, type Headers, InterfaceHeader } from "../signatures/publication.js";
+import { Routine } from "../syntax/declaration.js";
+import { routineStaticMethod } from "../syntax/declaration-roles.js";
 import type { TypeId, TypeRange } from "../types/type-rows.js";
 
 // The application and signature chosen here stay together through lowering.
@@ -22,6 +24,8 @@ export class Selected implements ImplicitlyCopyable {
 export function declaredOwner(bindings: Bindings, headers: Headers, declaration: DeclarationId): TypeId | null {
     const parent = bindings.parent(declaration);
     if (parent === null) return null;
+    const definition = bindings.syntax().production(bindings.definition(declaration));
+    if (is<Routine>(definition) && definition.modifiers.role.same(routineStaticMethod)) return null;
     const owner = headers.at(parent);
     if (is<InterfaceHeader>(owner)) return owner.self;
     if (!is<ClassHeader>(owner)) throw new Error("Missing type of callable owner");

@@ -4,7 +4,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { typeParameters } from "../names/inputs.js";
-import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { CallableHeader } from "../signatures/publication.js";
 import { Application } from "../signatures/specialize.js";
 import type { NodeId } from "../syntax/node.js";
@@ -12,16 +12,16 @@ import { noArguments, sameTypeId, type TypeId, type TypeRow } from "../types/typ
 import { type Context, unwritten } from "./context.js";
 import { Selected } from "./targets.js";
 
-// The name belongs to the declaration. The arguments and receiver belong to this use.
-export class Callee implements ImplicitlyCopyable {
-    readonly declaration: DeclarationId;
-    readonly owner: TypeId | null;
-    readonly header: CallableHeader;
+// A class head starts with its name. A call's type argument list starts with the first argument.
+class WrittenArguments implements ImplicitlyCopyable {
+    private readonly declaration: DeclarationId;
+    private readonly supplied: NodeId;
+    private readonly first: uint32;
 
-    constructor(declaration: DeclarationId, owner: TypeId | null, header: CallableHeader) {
+    constructor(declaration: DeclarationId, supplied: NodeId, first: uint32) {
         this.declaration = declaration;
-        this.owner = owner;
-        this.header = header;
+        this.supplied = supplied;
+        this.first = first;
     }
 
     private argument(context: Context, index: uint32, site: NodeId, binder: NodeId, reports: mut<Reports>): TypeId | null {
@@ -43,31 +43,64 @@ export class Callee implements ImplicitlyCopyable {
         return actual;
     }
 
-    select(context: mut<Context>, node: NodeId, supplied: NodeId | null, reports: mut<Reports>): Selected | null {
+    read(context: Context, reports: mut<Reports>): IdList<TypeRow> | null {
         const syntax = context.bindings.syntax();
-        const id = this.declaration;
-        const owner = this.owner;
-        const parameters = typeParameters(syntax, context.bindings.definition(id));
-        if (parameters !== null && supplied === null) return unwritten(node);
+        const parameters = typeParameters(syntax, context.bindings.definition(this.declaration));
         const expected: uint32 = parameters === null ? 0 : syntax.childCount(parameters);
-        const count: uint32 = supplied === null ? 0 : syntax.childCount(supplied);
+        const count = syntax.childCount(this.supplied) - this.first;
         if (count !== expected) {
-            const declared = syntax.span(context.bindings.nameNode(id));
-            reports.report(Finding.difference(issueSIG03, syntax.span(supplied ?? node), declared, expected, count));
+            const declared = syntax.span(context.bindings.nameNode(this.declaration));
+            reports.report(Finding.difference(issueSIG03, syntax.span(this.supplied), declared, expected, count));
             return null;
         }
-        if (count === 0 && (owner === null || !context.headers.types().open(this.header.signature))) {
-            return new Selected(id, owner, noArguments, this.header);
-        }
         let actuals = new IdList<TypeRow>();
-        if (parameters !== null && supplied !== null) {
+        if (parameters !== null) {
             for (let slot: uint32 = 0; slot < count; slot += 1) {
-                const argument = syntax.child(supplied, slot);
-                const type = this.argument(context, slot, argument, syntax.child(parameters, slot), reports);
+                const node = syntax.child(this.supplied, slot + this.first);
+                const type = this.argument(context, slot, node, syntax.child(parameters, slot), reports);
                 if (type === null) return null;
                 actuals.append(type);
             }
         }
+        return move(actuals);
+    }
+}
+
+export function constructed(context: mut<Context>, id: DeclarationId, type: TypeId, target: NodeId,
+    reports: mut<Reports>): TypeId | null {
+    const syntax = context.bindings.syntax();
+    if (syntax.childCount(target) === 1 && !context.headers.types().open(type)) return type;
+    const actuals = new WrittenArguments(id, target, 1).read(context, reports);
+    if (actuals === null) return null;
+    const site = syntax.span(target);
+    const projection = new Application(id, null).bind(context.headers, actuals, site, reports);
+    return projection === null ? null : projection.project(context.headers, type, site, reports);
+}
+
+// The name belongs to the declaration. The arguments and receiver belong to this use.
+export class Callee implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly owner: TypeId | null;
+    readonly header: CallableHeader;
+
+    constructor(declaration: DeclarationId, owner: TypeId | null, header: CallableHeader) {
+        this.declaration = declaration;
+        this.owner = owner;
+        this.header = header;
+    }
+
+    select(context: mut<Context>, node: NodeId, supplied: NodeId | null, reports: mut<Reports>): Selected | null {
+        const syntax = context.bindings.syntax();
+        const id = this.declaration;
+        const owner = this.owner;
+        if (supplied === null) {
+            if (typeParameters(syntax, context.bindings.definition(id)) !== null) return unwritten(node);
+            if (owner === null || !context.headers.types().open(this.header.signature)) {
+                return new Selected(id, owner, noArguments, this.header);
+            }
+        }
+        const actuals = supplied === null ? new IdList<TypeRow>() : new WrittenArguments(id, supplied, 0).read(context, reports);
+        if (actuals === null) return null;
         const site = syntax.span(node);
         const application = new Application(id, owner);
         const projection = application.bind(context.headers, actuals, site, reports);

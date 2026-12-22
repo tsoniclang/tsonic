@@ -148,9 +148,9 @@ export class Transfer implements ImplicitlyCopyable {
 }
 
 export class DefaultObject implements ImplicitlyCopyable {
-    readonly owner: DeclarationId;
+    readonly type: TypeId;
 
-    constructor(owner: DeclarationId) { this.owner = owner; }
+    constructor(type: TypeId) { this.type = type; }
 }
 
 export class DirectCall implements ImplicitlyCopyable {
