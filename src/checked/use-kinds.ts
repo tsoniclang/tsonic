@@ -2,35 +2,15 @@ import type { NodeKind, UseKind } from "../platform/vocabulary.js";
 import { Error, Fin, FixedArray } from "../platform/core.js";
 import type { SyntaxForm } from "../syntax/forms.js";
 import type { Bodies } from "../check/body-data.js";
-import { type ContextId, type NodeId } from "../base/ids.js";
+import { type ContextId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 
-// Built once per published program. Keep each vocabulary in the order of
-// its defining tags and validate the full mapping in the inventory test.
+// Actions and header roles still use their publication tables.
 export class KindNames {
-    private readonly forms: FixedArray<string, 130>;
     private readonly actions: FixedArray<string, 115>;
     private readonly headers: FixedArray<string, 45>;
 
     constructor() {
-        this.forms = new FixedArray<string, 130>(
-            "Module", "OperatorBase", "ReceiverName", "MemberName", "ConstructorName", "DecoratorName", "LinkName",
-            "BindingName", "TypeName", "TypeHead", "ValueName", "StringLiteral", "ModulePath", "SelfType",
-            "VoidType", "BooleanType", "StringType", "NeverType", "NullType", "UndefinedType", "IntegerArgument",
-            "Magnitude", "TrueArgument", "FalseArgument", "Static", "Private", "Public", "Readonly", "This",
-            "IntegerLiteral", "FloatLiteral", "TrueLiteral", "FalseLiteral", "NullLiteral", "Try", "Catch",
-            "Finally", "Block", "If", "For", "While", "Break", "Continue", "Return", "ExpressionStatement",
-            "Throw", "Yield", "Using", "Let", "Const", "UninitializedLet", "ForUpdate", "ModuleConstant", "Assign",
-            "PlusAssign", "MinusAssign", "StarAssign", "SlashAssign", "PercentAssign", "XorAssign", "AmpAssign",
-            "PipeAssign", "ShiftLeftAssign", "ShiftRightAssign", "Function", "ExternalFunction", "Method",
-            "StaticMethod", "Requirement", "CatchParameter", "ArrowParameter", "NegativeArgument", "OperatorKey",
-            "Interface", "Implements", "ReceiverParameter", "Member", "Field", "Constructor", "ConstructorTarget",
-            "Decorator", "Class", "Import", "TypeImport", "ExportList", "TypeExport", "Link", "TypeLink", "Await",
-            "Arrow", "Construct", "Call", "Index", "GroupedExpression", "LogicalNot", "Complement", "UnaryPlus",
-            "UnaryMinus", "Conditional", "Add", "Subtract", "Multiply", "Divide", "Remainder", "BitAnd", "BitOr",
-            "BitXor", "ShiftLeft", "ShiftRight", "Less", "LessEqual", "Greater", "GreaterEqual", "Coalesce",
-            "LogicalAnd", "LogicalOr", "StrictEqual", "StrictNotEqual", "Parameter", "GroupedType", "UnionType",
-            "OriginMap", "OriginField", "FunctionType", "SignatureInput", "TypeAlias", "TypeApplication",
-            "TypeArguments", "TypeParameters", "TypeParameter");
         this.actions = new FixedArray<string, 115>(
             "StaticRead", "ComptimeTarget", "Comptime", "ModuleConstant", "ConstantRead", "Break", "Continue",
             "ClassQualifier", "OperatorCall", "OperatorUpdate", "Coalesce", "Conditional", "AndThen", "OrElse",
@@ -61,11 +41,7 @@ export class KindNames {
             "TypeParameter", "TypeParameterName");
     }
 
-    node(form: SyntaxForm): NodeKind {
-        const index = Fin.from<130>(form.ordinal());
-        if (index === null) throw new Error("Unknown syntax form");
-        return this.forms[index];
-    }
+    node(form: SyntaxForm): NodeKind { return form.label; }
 
     use(bodies: Bodies, site: NodeId, context: ContextId): UseKind | null {
         const role = bodies.headerAt(site, context);

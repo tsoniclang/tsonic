@@ -114,10 +114,28 @@ test("only the checked source contract is exported", async () => {
     }
 });
 
-test("every checked name occupies the slot defined by its nominal tag", () => {
+test("the grammar and operator labels match the reader vocabulary", () => {
+    for (const [file, prefix, value, count] of [
+        ["forms", "form", "SyntaxForm", 130],
+        ["operators", "op", "NumericOperator", 17],
+        ["terminals", "token", "Terminal", 56],
+    ] as const) {
+        const source = readFileSync("src/syntax/" + file + ".ts", "utf8");
+        const labels = new Set<string>();
+        for (const [, key, type, label] of source.matchAll(/export const (\w+) = new (\w+)\("(\w+)"\);/g)) {
+            assert.ok(label);
+            assert.equal(type, value);
+            assert.equal(key, prefix + label);
+            assert.ok(!labels.has(label));
+            labels.add(label);
+        }
+        assert.equal(labels.size, count);
+    }
+});
+
+test("every checked action and header name occupies its declared slot", () => {
     const tables = readFileSync("src/checked/use-kinds.ts", "utf8");
     for (const [path, prefix, name, size] of [
-        ["syntax/forms", "form", "forms", 130],
         ["check/action-kinds", "act", "actions", 115],
         ["check/header-uses", "header", "headers", 45],
     ] as const) {

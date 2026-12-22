@@ -4,7 +4,8 @@ import { kindApplication, kindCallable, kindFixedArray, kindGuard, kindInterface
     kindWeak, kindWildcard } from "../model/type-kinds.js";
 import { formField, formMethod } from "../syntax/forms.js";
 import { sendable, shareable, type ThreadCapability } from "../model/core.js";
-import { type DeclarationId, type NodeId, type TypeId } from "../base/ids.js";
+import { type DeclarationId, type TypeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";

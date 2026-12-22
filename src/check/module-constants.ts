@@ -7,14 +7,15 @@ import { typeName } from "../model/type-names.js";
 import { actArithmetic, actIndexCopy, actIndexRead } from "./action-kinds.js";
 import { formArrow, formBlock, formIndex, formShiftLeft, formShiftRight, formValueName } from "../syntax/forms.js";
 import { valueMode } from "../types/origins.js";
-import { type NodeList } from "../base/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import { checkIndex } from "./indexing.js";
 import type { Bindings } from "../binding/scopes.js";
 import { ScalarFacts } from "../evaluate/constants.js";
-import { type DeclarationId, type NodeId, type NodeDomain } from "../base/ids.js";
+import { type DeclarationId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import { shift } from "../model/operators.js";
+import { shift } from "../syntax/operators.js";
 import type { Initializer } from "./preparation.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
@@ -49,7 +50,7 @@ export class ModuleValues {
     private facts: ScalarFacts;
 
     constructor() {
-        this.counts = new IdList<NodeDomain>();
+        this.counts = new IdList<Node>();
         this.facts = ScalarFacts.forInitializers();
     }
 
@@ -58,7 +59,7 @@ export class ModuleValues {
         const owner = frame.declaration;
         const end = bindings.extent(owner);
         while (frame.next < end) {
-            const site = new Id<NodeDomain>(frame.next);
+            const site = new Id<Node>(frame.next);
             if (!reports.admitWork(chargeConstant, 1, syntax.span(site))) return false;
             frame.next += 1;
             const form = syntax.kind(site);

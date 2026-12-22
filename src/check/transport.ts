@@ -12,7 +12,8 @@ import { formArrow, formConst, formExternalFunction, formParameter, formThrow } 
 import { exitThrow, exitReturn } from "./control.js";
 
 import type { Bindings } from "../binding/scopes.js";
-import { type NodeId, instanceKey, type DeclarationId, type InstanceId, type TypeId, type NodeDomain } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
+import { instanceKey, type DeclarationId, type InstanceId, type TypeId } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
@@ -41,7 +42,7 @@ function captureSource(capture: Capture): NodeId {
 function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: BodyBuilder,
     source: NodeId, reports: mut<Reports>): boolean {
     const site = syntax.span(source);
-    let pending = new IdList<NodeDomain>();
+    let pending = new IdList<Node>();
     let seen = new PairIndex();
     pending.append(source);
     while (pending.count() !== 0) {
@@ -325,7 +326,7 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
             const end = syntax.subtreeEnd(body);
             if (!reports.admitWork(chargeFlow, end - body.position, root.site)) return false;
             for (let position = body.position; position < end; position += 1) {
-                const node = new Id<NodeDomain>(position);
+                const node = new Id<Node>(position);
                 const action = builder.action(node);
                 if (action === null) continue;
                 if (action.kind.same(actClosure)) {

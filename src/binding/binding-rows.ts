@@ -1,8 +1,9 @@
 import { issueBIND01 } from "../diagnostics/codes.js";
 import { Id } from "../base/id.js";
 import { formClass, formConstructor, formField, formInterface, formStaticMethod, formTypeAlias } from "../syntax/forms.js";
-import { type DeclarationId, type NodeId, type DeclarationDomain } from "../base/ids.js";
-import type { SlotOperator } from "../model/operators.js";
+import { type DeclarationId, type DeclarationDomain } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
+import type { SlotOperator } from "../syntax/operators.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";

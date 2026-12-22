@@ -2,7 +2,8 @@ import { issueBIND03 } from "../diagnostics/codes.js";
 import { Id } from "../base/id.js";
 import { chargeDependency } from "../diagnostics/charges.js";
 import { formTypeAlias, formTypeHead, formTypeName } from "../syntax/forms.js";
-import { type DeclarationId, type NodeId, type NodeDomain } from "../base/ids.js";
+import { type DeclarationId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { move, type mut, type uint32 } from "../platform/core.js";
@@ -33,7 +34,7 @@ class Expansion {
     next(this: mut<Expansion>, syntax: Syntax, bindings: Bindings): NodeId | null {
         while (true) {
             while (this.position < this.end) {
-                const site = new Id<NodeDomain>(this.position);
+                const site = new Id<Node>(this.position);
                 this.position += 1;
                 if (syntax.kind(site).same(formTypeName) || syntax.kind(site).same(formTypeHead)) return site;
             }

@@ -4,8 +4,9 @@ import { actClosure, actFieldCopy, actFieldPlace, actFieldRead, actFunctionValue
     actIndexRead, actLocalCopy, actLocalRead } from "../check/action-kinds.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Capture, CapturePlan } from "../check/environment.js";
-import { type CaptureId, type NodeId, type CaptureDomain, type NodeDomain } from "../base/ids.js";
-import { type NodeList } from "../base/id-lists.js";
+import { type CaptureId, type CaptureDomain } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
+import { type NodeList } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { EvaluationSite } from "../diagnostics/trail.js";
 import { type borrow, Error, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -100,7 +101,7 @@ export class CaptureStore {
         if (this.path !== null) this.path.truncate(0);
         for (let index: uint32 = 0; index < capture.depth; index += 1) {
             if (!reports.admitOperation(site) || !reports.admitEvaluationBytes(site, 16)) return null;
-            if (this.path === null) this.path = new IdList<NodeDomain>();
+            if (this.path === null) this.path = new IdList<Node>();
             this.path.append(node);
             node = syntax.ungroup(syntax.child(node, 0));
         }

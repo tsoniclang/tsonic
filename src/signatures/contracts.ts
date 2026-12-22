@@ -8,7 +8,8 @@ import { explicitCopy, implicitCopy, sendable, shareable, type TransferCapabilit
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type NodeId, type TypeId, type NodeDomain, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId, type TypeId, type TypeDomain } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
@@ -116,7 +117,7 @@ export class Contracts {
         if (environment === null) return !reports.stopped();
         const duplicate = this.instances.insert(receiver.position, environment.scope, claim.position);
         if (duplicate !== null) return reports.report(Finding.plain(issueBIND01,
-            site, syntax.span(new Id<NodeDomain>(duplicate))));
+            site, syntax.span(new Id<Node>(duplicate))));
         const position = rowCount(this.claims);
         if (this.heads.insert(head.position, 0, position) !== null) throw new Error("Duplicate contract head");
         appendRow(this.claims, new Contract(claim, head, receiver, environment));

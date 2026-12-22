@@ -15,7 +15,8 @@ import { type HeaderUse, callableUse, modifierUse, headerAnnotation, headerArity
     headerReceiverParameter, headerRequirement, headerSignatureInput, headerSignatureName, headerStaticArgument,
     headerStaticBound, headerTypeAlias, headerTypeArguments, headerTypeHead, headerTypeName, headerTypeParameter,
     headerTypeParameterName, headerTypeParameters } from "./header-uses.js";
-import { type DeclarationList, type NodeList } from "../base/id-lists.js";
+import { type DeclarationList } from "../base/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import { type ResultMode } from "../types/origins.js";
 import { ownedPassing, readPassing } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
@@ -34,8 +35,9 @@ import type { ConstantValue } from "../types/value.js";
 import { FailureChecks } from "./failures.js";
 import { editLast } from "../base/stack.js";
 import { Preparation } from "./preparation.js";
-import { type DeclarationId, type NodeId, type ScopeId, type TypeId, instanceKey, type InstanceId,
-    type DeclarationDomain, type NodeDomain, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId, type ScopeId, type TypeId, instanceKey, type InstanceId, type DeclarationDomain,
+    type TypeDomain } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
@@ -79,9 +81,9 @@ export class BodyBuilder {
         this.substitutions = new Substitutions(null);
         this.definitions = createList<Definition | null>();
         this.bindings = Bindings;
-        this.payloads = new IdList<NodeDomain>();
-        this.roots = new IdList<NodeDomain>();
-        this.moduleRequests = new IdList<NodeDomain>();
+        this.payloads = new IdList<Node>();
+        this.roots = new IdList<Node>();
+        this.moduleRequests = new IdList<Node>();
         this.decided = new Uint32Vector(nodes);
     }
 
@@ -104,7 +106,7 @@ export class BodyBuilder {
     private annotation(this: mut<BodyBuilder>, syntax: Syntax, start: NodeId, end: uint32,
         declaration: DeclarationId, slot: uint32 | null): void {
         for (let index = start.position; index < end; index += 1) {
-            const type = new Id<NodeDomain>(index);
+            const type = new Id<Node>(index);
             const kind = syntax.kind(type);
             if (this.bindings.originTerm(type)) this.associate(type, headerOriginTerm, declaration, slot);
             else if (syntax.staticLiteral(type) || this.bindings.staticInput(type) !== null) this.associate(type, headerStaticArgument, declaration, slot);
@@ -153,7 +155,7 @@ export class BodyBuilder {
                         : headerConstraintApplication, declaration, null);
                     this.associate(syntax.child(bound, 0), headerTypeHead, declaration, null);
                     if (constructor) this.associate(first, headerArityLiteral, declaration, null);
-                    this.annotation(syntax, constructor ? new Id<NodeDomain>(first.position + 1) : first, syntax.subtreeEnd(bound), declaration, null);
+                    this.annotation(syntax, constructor ? new Id<Node>(first.position + 1) : first, syntax.subtreeEnd(bound), declaration, null);
                 }
             }
         }
@@ -233,7 +235,7 @@ export class BodyBuilder {
     private expressions(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, start: uint32, extent: uint32): void {
         let position = start;
         while (position < extent) {
-            const node = new Id<NodeDomain>(position);
+            const node = new Id<Node>(position);
             const form = syntax.kind(node);
             this.associate(node, form.same(formBlock) ? headerBlock : form.same(formTypeArguments) ? headerTypeArguments : null, declaration, null);
             position += 1;
@@ -315,7 +317,7 @@ export class BodyBuilder {
         const form = syntax.kind(root);
         if (!form.same(formConditional) && !form.same(formCoalesce)) return true;
         // Commit only after the enclosing use has selected its convention.
-        let pending = new IdList<NodeDomain>();
+        let pending = new IdList<Node>();
         pending.append(root);
         while (pending.count() !== 0) {
             const choice = pending.pop();

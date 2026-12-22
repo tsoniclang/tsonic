@@ -9,13 +9,14 @@ import { actArithmetic, actAwait, actClosure, actCompound, actConstruct, actConv
     actLocalRead, actMethodCall, actMoveClosure, actOperatorCall, actOperatorUpdate, actResourceCall, actSourceCall,
     actThrow, actTry, actValueCall } from "./action-kinds.js";
 import { formArrow, formConst, formExternalFunction, formRequirement } from "../syntax/forms.js";
-import { type NodeList } from "../base/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import { ScalarFacts } from "../evaluate/constants.js";
-import { type NodeId, type NodeDomain } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import type { Headers } from "../signatures/headers.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import { shift, opDivide, opRemainder, opShiftRight, modeChecked, modeIEEE } from "../model/operators.js";
+import { shift, opDivide, opRemainder, opShiftRight } from "../syntax/operators.js";
+import { modeChecked, modeIEEE } from "../model/operators.js";
 import type { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -305,7 +306,7 @@ class FailureGraph {
             const end = syntax.subtreeEnd(block);
             if (!reports.admitWork(chargeFlow, end - block.position, syntax.span(block))) return false;
             for (let position = block.position; position < end; position += 1) {
-                const node = new Id<NodeDomain>(position);
+                const node = new Id<Node>(position);
                 const action = builder.action(node);
                 if (action !== null && action.kind.same(actTry)) {
                     if (syntax.catchBody(node) !== null) position = syntax.subtreeEnd(syntax.tryBody(node)) - 1;
@@ -359,7 +360,7 @@ export class FailureChecks {
 
     constructor() {
         this.obligations = createList<Boundary>();
-        this.excluded = new IdList<NodeDomain>();
+        this.excluded = new IdList<Node>();
     }
 
     first(): NodeId | null { return this.count() === 0 ? null : rowAt(this.obligations, 0).node; }

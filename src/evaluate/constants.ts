@@ -10,7 +10,8 @@ import { activeExpansion, failedExpansion, queuedExpansion } from "../check/inst
 import { Application } from "../check/preparation.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { selectedSignature, selectedTypeArguments, sourceDeclaration } from "../check/call-targets.js";
-import { instanceKey, type InstanceId, type NodeId } from "../base/ids.js";
+import { instanceKey, type InstanceId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { EvaluationSite } from "../diagnostics/trail.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";

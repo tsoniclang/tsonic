@@ -11,9 +11,10 @@ import { actArithmetic, actCoalesce, actCompound, actComptime, actConstruct, act
 import { formParameter } from "../syntax/forms.js";
 import { checkDetachedStorage } from "./retention.js";
 import type { Application, Expansion } from "./preparation.js";
-import { shift } from "../model/operators.js";
+import { shift } from "../syntax/operators.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type InstanceId, type NodeId, type TypeId, type NodeDomain, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId, type InstanceId, type TypeId, type TypeDomain } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import type { InterfaceSupply } from "./interfaces.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -212,7 +213,7 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
         expansion.cursor = first;
     }
     while (expansion.cursor < end) {
-        const node = new Id<NodeDomain>(expansion.cursor);
+        const node = new Id<Node>(expansion.cursor);
         expansion.cursor += 1;
         const site = syntax.span(node);
         const action = builder.action(node);

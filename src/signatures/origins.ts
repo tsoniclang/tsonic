@@ -5,11 +5,12 @@ import { issueORIGIN01 } from "../diagnostics/codes.js";
 import { kindApplication, kindCallable, kindFixedArray, kindInterface, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { formArrow, formConstructor, formField, formGroupedType, formOriginMap, formSelfType, formTypeApplication,
     formTypeName, formUnionType } from "../syntax/forms.js";
-import { type NodeList } from "../base/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import type { Bindings } from "../binding/scopes.js";
 import { inputDepth, type LoanPath } from "../types/origin-projection.js";
 import { loanPaths } from "./origin-paths.js";
-import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
+import { type DeclarationId, type TypeId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
@@ -76,7 +77,7 @@ class OriginMaps {
         this.matched = new PairIndex();
         this.terms = new PairIndex();
         this.maps = new PairIndex();
-        this.entries = new IdList<NodeDomain>();
+        this.entries = new IdList<Node>();
     }
 
     select(this: mut<OriginMaps>, syntax: Syntax, bindings: Bindings, term: NodeId, field: DeclarationId,
@@ -99,7 +100,7 @@ class OriginMaps {
         const entry = this.terms.lookup(term.position, field.position);
         if (entry === null) return null;
         this.matched.insert(entry, 0, 0);
-        return conventionRoot(syntax, syntax.child(new Id<NodeDomain>(entry), 1));
+        return conventionRoot(syntax, syntax.child(new Id<Node>(entry), 1));
     }
 
     complete(syntax: Syntax, reports: mut<Reports>): boolean {
@@ -144,7 +145,7 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
         const end = syntax.subtreeEnd(term);
         if (!reports.admitWork(chargeHeaders, end - term.position, syntax.span(term))) return false;
         for (let position = term.position; position < end; position += 1) {
-            const leaf = new Id<NodeDomain>(position);
+            const leaf = new Id<Node>(position);
             const kind = syntax.kind(leaf);
             if (kind.same(formGroupedType) || kind.same(formUnionType)) continue;
             const parameter = kind.same(formTypeName) ? bindings.originParameter(signature, leaf) : null;

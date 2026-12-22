@@ -1,20 +1,19 @@
-import { Error, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+import type { ImplicitlyCopyable } from "../platform/core.js";
+import type { NodeKind } from "../platform/vocabulary.js";
 
-// Stored by value in completion order and in the final source tree.
-export class SyntaxForm implements ImplicitlyCopyable {
-    private readonly code: uint32;
+// Grammar labels are also published by the source reader.
+class SyntaxForm implements ImplicitlyCopyable {
+    readonly label: NodeKind;
 
-    constructor(code: uint32) {
-        if (code > 129) throw new Error("Invalid syntax form");
-        this.code = code;
+    constructor(label: NodeKind) { this.label = label; }
+    same(other: SyntaxForm): boolean { return this.label === other.label; }
+
+    name(): boolean {
+        return this.same(formOperatorBase) || this.same(formReceiverName) || this.same(formMemberName)
+            || this.same(formConstructorName) || this.same(formDecoratorName) || this.same(formLinkName)
+            || this.same(formBindingName) || this.same(formTypeName) || this.same(formTypeHead)
+            || this.same(formValueName);
     }
-
-    ordinal(): uint32 { return this.code; }
-    same(other: SyntaxForm): boolean { return this.code === other.code; }
-    name(): boolean { return this.code >= formOperatorBase.code && this.code <= formValueName.code; }
-    text(): boolean { return this.code >= formOperatorBase.code && this.code <= formModulePath.code; }
-    leaf(): boolean { return this.code >= formSelfType.code && this.code <= formNullLiteral.code; }
-    enclosing(): boolean { return this.code >= formTry.code; }
 
     moduleDeclaration(): boolean {
         return this.same(formClass) || this.same(formInterface) || this.same(formTypeAlias)
@@ -26,139 +25,141 @@ export class SyntaxForm implements ImplicitlyCopyable {
             || this.same(formMethod) || this.same(formStaticMethod);
     }
 
-    callable(): boolean { return this.code >= formFunction.code && this.code <= formRequirement.code; }
+    callable(): boolean {
+        return this.same(formFunction) || this.same(formExternalFunction) || this.same(formMethod)
+            || this.same(formStaticMethod) || this.same(formRequirement);
+    }
 }
 
-export const formModule = new SyntaxForm(0);
+export type { SyntaxForm };
 
-export const formOperatorBase = new SyntaxForm(1);
-export const formReceiverName = new SyntaxForm(2);
-export const formMemberName = new SyntaxForm(3);
-export const formConstructorName = new SyntaxForm(4);
-export const formDecoratorName = new SyntaxForm(5);
-export const formLinkName = new SyntaxForm(6);
-export const formBindingName = new SyntaxForm(7);
-export const formTypeName = new SyntaxForm(8);
-export const formTypeHead = new SyntaxForm(9);
-export const formValueName = new SyntaxForm(10);
-export const formStringLiteral = new SyntaxForm(11);
-export const formModulePath = new SyntaxForm(12);
-
-export const formSelfType = new SyntaxForm(13);
-export const formVoidType = new SyntaxForm(14);
-export const formBooleanType = new SyntaxForm(15);
-export const formStringType = new SyntaxForm(16);
-export const formNeverType = new SyntaxForm(17);
-export const formNullType = new SyntaxForm(18);
-export const formUndefinedType = new SyntaxForm(19);
-export const formIntegerArgument = new SyntaxForm(20);
-export const formMagnitude = new SyntaxForm(21);
-export const formTrueArgument = new SyntaxForm(22);
-export const formFalseArgument = new SyntaxForm(23);
-export const formStatic = new SyntaxForm(24);
-export const formPrivate = new SyntaxForm(25);
-export const formPublic = new SyntaxForm(26);
-export const formReadonly = new SyntaxForm(27);
-export const formThis = new SyntaxForm(28);
-export const formIntegerLiteral = new SyntaxForm(29);
-export const formFloatLiteral = new SyntaxForm(30);
-export const formTrueLiteral = new SyntaxForm(31);
-export const formFalseLiteral = new SyntaxForm(32);
-export const formNullLiteral = new SyntaxForm(33);
-
-export const formTry = new SyntaxForm(34);
-export const formCatch = new SyntaxForm(35);
-export const formFinally = new SyntaxForm(36);
-export const formBlock = new SyntaxForm(37);
-export const formIf = new SyntaxForm(38);
-export const formFor = new SyntaxForm(39);
-export const formWhile = new SyntaxForm(40);
-export const formBreak = new SyntaxForm(41);
-export const formContinue = new SyntaxForm(42);
-export const formReturn = new SyntaxForm(43);
-export const formExpressionStatement = new SyntaxForm(44);
-export const formThrow = new SyntaxForm(45);
-export const formYield = new SyntaxForm(46);
-export const formUsing = new SyntaxForm(47);
-export const formLet = new SyntaxForm(48);
-export const formConst = new SyntaxForm(49);
-export const formUninitializedLet = new SyntaxForm(50);
-export const formForUpdate = new SyntaxForm(51);
-export const formModuleConstant = new SyntaxForm(52);
-export const formAssign = new SyntaxForm(53);
-export const formPlusAssign = new SyntaxForm(54);
-export const formMinusAssign = new SyntaxForm(55);
-export const formStarAssign = new SyntaxForm(56);
-export const formSlashAssign = new SyntaxForm(57);
-export const formPercentAssign = new SyntaxForm(58);
-export const formXorAssign = new SyntaxForm(59);
-export const formAmpAssign = new SyntaxForm(60);
-export const formPipeAssign = new SyntaxForm(61);
-export const formShiftLeftAssign = new SyntaxForm(62);
-export const formShiftRightAssign = new SyntaxForm(63);
-export const formFunction = new SyntaxForm(64);
-export const formExternalFunction = new SyntaxForm(65);
-export const formMethod = new SyntaxForm(66);
-export const formStaticMethod = new SyntaxForm(67);
-export const formRequirement = new SyntaxForm(68);
-export const formCatchParameter = new SyntaxForm(69);
-export const formArrowParameter = new SyntaxForm(70);
-export const formNegativeArgument = new SyntaxForm(71);
-export const formOperatorKey = new SyntaxForm(72);
-export const formInterface = new SyntaxForm(73);
-export const formImplements = new SyntaxForm(74);
-export const formReceiverParameter = new SyntaxForm(75);
-export const formMember = new SyntaxForm(76);
-export const formField = new SyntaxForm(77);
-export const formConstructor = new SyntaxForm(78);
-export const formConstructorTarget = new SyntaxForm(79);
-export const formDecorator = new SyntaxForm(80);
-export const formClass = new SyntaxForm(81);
-export const formImport = new SyntaxForm(82);
-export const formTypeImport = new SyntaxForm(83);
-export const formExportList = new SyntaxForm(84);
-export const formTypeExport = new SyntaxForm(85);
-export const formLink = new SyntaxForm(86);
-export const formTypeLink = new SyntaxForm(87);
-export const formAwait = new SyntaxForm(88);
-export const formArrow = new SyntaxForm(89);
-export const formConstruct = new SyntaxForm(90);
-export const formCall = new SyntaxForm(91);
-export const formIndex = new SyntaxForm(92);
-export const formGroupedExpression = new SyntaxForm(93);
-export const formLogicalNot = new SyntaxForm(94);
-export const formComplement = new SyntaxForm(95);
-export const formUnaryPlus = new SyntaxForm(96);
-export const formUnaryMinus = new SyntaxForm(97);
-export const formConditional = new SyntaxForm(98);
-export const formAdd = new SyntaxForm(99);
-export const formSubtract = new SyntaxForm(100);
-export const formMultiply = new SyntaxForm(101);
-export const formDivide = new SyntaxForm(102);
-export const formRemainder = new SyntaxForm(103);
-export const formBitAnd = new SyntaxForm(104);
-export const formBitOr = new SyntaxForm(105);
-export const formBitXor = new SyntaxForm(106);
-export const formShiftLeft = new SyntaxForm(107);
-export const formShiftRight = new SyntaxForm(108);
-export const formLess = new SyntaxForm(109);
-export const formLessEqual = new SyntaxForm(110);
-export const formGreater = new SyntaxForm(111);
-export const formGreaterEqual = new SyntaxForm(112);
-export const formCoalesce = new SyntaxForm(113);
-export const formLogicalAnd = new SyntaxForm(114);
-export const formLogicalOr = new SyntaxForm(115);
-export const formStrictEqual = new SyntaxForm(116);
-export const formStrictNotEqual = new SyntaxForm(117);
-export const formParameter = new SyntaxForm(118);
-export const formGroupedType = new SyntaxForm(119);
-export const formUnionType = new SyntaxForm(120);
-export const formOriginMap = new SyntaxForm(121);
-export const formOriginField = new SyntaxForm(122);
-export const formFunctionType = new SyntaxForm(123);
-export const formSignatureInput = new SyntaxForm(124);
-export const formTypeAlias = new SyntaxForm(125);
-export const formTypeApplication = new SyntaxForm(126);
-export const formTypeArguments = new SyntaxForm(127);
-export const formTypeParameters = new SyntaxForm(128);
-export const formTypeParameter = new SyntaxForm(129);
+export const formModule = new SyntaxForm("Module");
+export const formOperatorBase = new SyntaxForm("OperatorBase");
+export const formReceiverName = new SyntaxForm("ReceiverName");
+export const formMemberName = new SyntaxForm("MemberName");
+export const formConstructorName = new SyntaxForm("ConstructorName");
+export const formDecoratorName = new SyntaxForm("DecoratorName");
+export const formLinkName = new SyntaxForm("LinkName");
+export const formBindingName = new SyntaxForm("BindingName");
+export const formTypeName = new SyntaxForm("TypeName");
+export const formTypeHead = new SyntaxForm("TypeHead");
+export const formValueName = new SyntaxForm("ValueName");
+export const formStringLiteral = new SyntaxForm("StringLiteral");
+export const formModulePath = new SyntaxForm("ModulePath");
+export const formSelfType = new SyntaxForm("SelfType");
+export const formVoidType = new SyntaxForm("VoidType");
+export const formBooleanType = new SyntaxForm("BooleanType");
+export const formStringType = new SyntaxForm("StringType");
+export const formNeverType = new SyntaxForm("NeverType");
+export const formNullType = new SyntaxForm("NullType");
+export const formUndefinedType = new SyntaxForm("UndefinedType");
+export const formIntegerArgument = new SyntaxForm("IntegerArgument");
+export const formMagnitude = new SyntaxForm("Magnitude");
+export const formTrueArgument = new SyntaxForm("TrueArgument");
+export const formFalseArgument = new SyntaxForm("FalseArgument");
+export const formStatic = new SyntaxForm("Static");
+export const formPrivate = new SyntaxForm("Private");
+export const formPublic = new SyntaxForm("Public");
+export const formReadonly = new SyntaxForm("Readonly");
+export const formThis = new SyntaxForm("This");
+export const formIntegerLiteral = new SyntaxForm("IntegerLiteral");
+export const formFloatLiteral = new SyntaxForm("FloatLiteral");
+export const formTrueLiteral = new SyntaxForm("TrueLiteral");
+export const formFalseLiteral = new SyntaxForm("FalseLiteral");
+export const formNullLiteral = new SyntaxForm("NullLiteral");
+export const formTry = new SyntaxForm("Try");
+export const formCatch = new SyntaxForm("Catch");
+export const formFinally = new SyntaxForm("Finally");
+export const formBlock = new SyntaxForm("Block");
+export const formIf = new SyntaxForm("If");
+export const formFor = new SyntaxForm("For");
+export const formWhile = new SyntaxForm("While");
+export const formBreak = new SyntaxForm("Break");
+export const formContinue = new SyntaxForm("Continue");
+export const formReturn = new SyntaxForm("Return");
+export const formExpressionStatement = new SyntaxForm("ExpressionStatement");
+export const formThrow = new SyntaxForm("Throw");
+export const formYield = new SyntaxForm("Yield");
+export const formUsing = new SyntaxForm("Using");
+export const formLet = new SyntaxForm("Let");
+export const formConst = new SyntaxForm("Const");
+export const formUninitializedLet = new SyntaxForm("UninitializedLet");
+export const formForUpdate = new SyntaxForm("ForUpdate");
+export const formModuleConstant = new SyntaxForm("ModuleConstant");
+export const formAssign = new SyntaxForm("Assign");
+export const formPlusAssign = new SyntaxForm("PlusAssign");
+export const formMinusAssign = new SyntaxForm("MinusAssign");
+export const formStarAssign = new SyntaxForm("StarAssign");
+export const formSlashAssign = new SyntaxForm("SlashAssign");
+export const formPercentAssign = new SyntaxForm("PercentAssign");
+export const formXorAssign = new SyntaxForm("XorAssign");
+export const formAmpAssign = new SyntaxForm("AmpAssign");
+export const formPipeAssign = new SyntaxForm("PipeAssign");
+export const formShiftLeftAssign = new SyntaxForm("ShiftLeftAssign");
+export const formShiftRightAssign = new SyntaxForm("ShiftRightAssign");
+export const formFunction = new SyntaxForm("Function");
+export const formExternalFunction = new SyntaxForm("ExternalFunction");
+export const formMethod = new SyntaxForm("Method");
+export const formStaticMethod = new SyntaxForm("StaticMethod");
+export const formRequirement = new SyntaxForm("Requirement");
+export const formCatchParameter = new SyntaxForm("CatchParameter");
+export const formArrowParameter = new SyntaxForm("ArrowParameter");
+export const formNegativeArgument = new SyntaxForm("NegativeArgument");
+export const formOperatorKey = new SyntaxForm("OperatorKey");
+export const formInterface = new SyntaxForm("Interface");
+export const formImplements = new SyntaxForm("Implements");
+export const formReceiverParameter = new SyntaxForm("ReceiverParameter");
+export const formMember = new SyntaxForm("Member");
+export const formField = new SyntaxForm("Field");
+export const formConstructor = new SyntaxForm("Constructor");
+export const formConstructorTarget = new SyntaxForm("ConstructorTarget");
+export const formDecorator = new SyntaxForm("Decorator");
+export const formClass = new SyntaxForm("Class");
+export const formImport = new SyntaxForm("Import");
+export const formTypeImport = new SyntaxForm("TypeImport");
+export const formExportList = new SyntaxForm("ExportList");
+export const formTypeExport = new SyntaxForm("TypeExport");
+export const formLink = new SyntaxForm("Link");
+export const formTypeLink = new SyntaxForm("TypeLink");
+export const formAwait = new SyntaxForm("Await");
+export const formArrow = new SyntaxForm("Arrow");
+export const formConstruct = new SyntaxForm("Construct");
+export const formCall = new SyntaxForm("Call");
+export const formIndex = new SyntaxForm("Index");
+export const formGroupedExpression = new SyntaxForm("GroupedExpression");
+export const formLogicalNot = new SyntaxForm("LogicalNot");
+export const formComplement = new SyntaxForm("Complement");
+export const formUnaryPlus = new SyntaxForm("UnaryPlus");
+export const formUnaryMinus = new SyntaxForm("UnaryMinus");
+export const formConditional = new SyntaxForm("Conditional");
+export const formAdd = new SyntaxForm("Add");
+export const formSubtract = new SyntaxForm("Subtract");
+export const formMultiply = new SyntaxForm("Multiply");
+export const formDivide = new SyntaxForm("Divide");
+export const formRemainder = new SyntaxForm("Remainder");
+export const formBitAnd = new SyntaxForm("BitAnd");
+export const formBitOr = new SyntaxForm("BitOr");
+export const formBitXor = new SyntaxForm("BitXor");
+export const formShiftLeft = new SyntaxForm("ShiftLeft");
+export const formShiftRight = new SyntaxForm("ShiftRight");
+export const formLess = new SyntaxForm("Less");
+export const formLessEqual = new SyntaxForm("LessEqual");
+export const formGreater = new SyntaxForm("Greater");
+export const formGreaterEqual = new SyntaxForm("GreaterEqual");
+export const formCoalesce = new SyntaxForm("Coalesce");
+export const formLogicalAnd = new SyntaxForm("LogicalAnd");
+export const formLogicalOr = new SyntaxForm("LogicalOr");
+export const formStrictEqual = new SyntaxForm("StrictEqual");
+export const formStrictNotEqual = new SyntaxForm("StrictNotEqual");
+export const formParameter = new SyntaxForm("Parameter");
+export const formGroupedType = new SyntaxForm("GroupedType");
+export const formUnionType = new SyntaxForm("UnionType");
+export const formOriginMap = new SyntaxForm("OriginMap");
+export const formOriginField = new SyntaxForm("OriginField");
+export const formFunctionType = new SyntaxForm("FunctionType");
+export const formSignatureInput = new SyntaxForm("SignatureInput");
+export const formTypeAlias = new SyntaxForm("TypeAlias");
+export const formTypeApplication = new SyntaxForm("TypeApplication");
+export const formTypeArguments = new SyntaxForm("TypeArguments");
+export const formTypeParameters = new SyntaxForm("TypeParameters");
+export const formTypeParameter = new SyntaxForm("TypeParameter");

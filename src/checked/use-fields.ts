@@ -1,6 +1,5 @@
-import { type ArithmeticPolicy as ArithmeticPolicyKey, type NumericOperator as NumericOperatorKey, opAdd, opSubtract,
-    opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual,
-    opGreater, opGreaterEqual, opPositive, opNegate, opComplement, modeExact, modeWrapping, modeChecked, modeIEEE } from "../model/operators.js";
+import { type ArithmeticPolicy as ArithmeticPolicyKey, modeExact, modeWrapping, modeChecked, modeIEEE } from "../model/operators.js";
+import { type NumericOperator as NumericOperatorKey } from "../syntax/operators.js";
 import type { UseKind, NumericOperator, ArithmeticPolicy, ReceiverAccess } from "../platform/vocabulary.js";
 import { kindInterface } from "../model/type-kinds.js";
 import { actAwait, actClosure, actExternalCall, actExternalTarget, actExternalValue, actFunctionTarget,
@@ -15,7 +14,8 @@ import type { Closure, IndexSelection } from "../check/storage-actions.js";
 import type { MethodSelection, ValueCall } from "../check/call-actions.js";
 import type { Suspension, Protection } from "../check/flow-actions.js";
 import { selectedTypeArguments } from "../check/call-targets.js";
-import { type ContextId, type DeclarationId, type NodeId, type TypeId } from "../base/ids.js";
+import { type ContextId, type DeclarationId, type TypeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type PassingMode, type Environment } from "../types/type-rows.js";
@@ -23,24 +23,7 @@ import type { ProgramData } from "./data.js";
 import type { TypeRef } from "./references.js";
 
 export function operatorName(key: NumericOperatorKey): NumericOperator {
-    if (key.same(opAdd)) return "Add";
-    if (key.same(opSubtract)) return "Subtract";
-    if (key.same(opMultiply)) return "Multiply";
-    if (key.same(opDivide)) return "Divide";
-    if (key.same(opRemainder)) return "Remainder";
-    if (key.same(opBitAnd)) return "BitAnd";
-    if (key.same(opBitOr)) return "BitOr";
-    if (key.same(opBitXor)) return "BitXor";
-    if (key.same(opShiftLeft)) return "ShiftLeft";
-    if (key.same(opShiftRight)) return "ShiftRight";
-    if (key.same(opLess)) return "Less";
-    if (key.same(opLessEqual)) return "LessEqual";
-    if (key.same(opGreater)) return "Greater";
-    if (key.same(opGreaterEqual)) return "GreaterEqual";
-    if (key.same(opPositive)) return "Positive";
-    if (key.same(opNegate)) return "Negate";
-    if (key.same(opComplement)) return "Complement";
-    throw new Error("Unexpected NumericOperator");
+    return key.label;
 }
 
 export function modeName(key: ArithmeticPolicyKey): ArithmeticPolicy {

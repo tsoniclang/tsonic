@@ -3,7 +3,7 @@ import { type Crossing, type CrossingId, Crossings } from "./continuations.js";
 import { Holes } from "./fragments.js";
 import { Dependencies, type Feedback, type InputId, repeatRound, stableRound, View } from "./dependencies.js";
 import type { Place } from "./places.js";
-import { type NodeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Span } from "../source/span.js";
 import { move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";

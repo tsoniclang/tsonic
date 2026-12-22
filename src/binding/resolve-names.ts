@@ -8,8 +8,9 @@ import { formArrow, formBlock, formCall, formCatch, formClass, formConstructor, 
     formValueName } from "../syntax/forms.js";
 
 import { coreModule, typeRole } from "../model/core.js";
-import { type DeclarationId, type NodeId, type DeclarationDomain, type NodeDomain } from "../base/ids.js";
-import { operatorKey } from "../model/operators.js";
+import { type DeclarationId, type DeclarationDomain } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
+import { operatorKey } from "../syntax/operators.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
@@ -39,7 +40,7 @@ function bindOperator(bindings: mut<Bindings>, method: DeclarationId,
     const slot = operatorKey(bindings.tree.spelling(name));
     if (slot === null) return reports.report(Finding.plain(issueOP01, bindings.tree.span(name), bindings.tree.span(base)));
     const next = rowCount(bindings.rows.operatorGroups);
-    const known = bindings.rows.operators.insert(owner.position, slot.position(), next);
+    const known = bindings.rows.operators.insert(owner.position, slot.position, next);
     if (known === null) appendRow(bindings.rows.operatorGroups, new OperatorGroup(table.id.position, slot, Family.single(method)));
     else {
         const extended = bindings.rows.heads.extend(rowAt(bindings.rows.operatorGroups, known).family, method, bindings.tree.definitionCount());
@@ -57,7 +58,7 @@ function bindInput(bindings: mut<Bindings>, locals: LexicalNames,
     const local = locals.resolve(name.position);
     const slot = bindings.signaturePosition(owner, name);
     let source: InputSource;
-    if (local !== 0) source = InputSource.fromLocal(new Id<NodeDomain>(local - 1));
+    if (local !== 0) source = InputSource.fromLocal(new Id<Node>(local - 1));
     else if (slot !== null) source = parameterInput;
     else {
         const variable = bindings.variable(owner.position, name);
@@ -96,17 +97,17 @@ function bindInputs(bindings: mut<Bindings>, locals: LexicalNames,
 
 export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): boolean {
     let locals = new LexicalNames(bindings.tree.nameCount());
-    let arrows = new IdList<NodeDomain>();
+    let arrows = new IdList<Node>();
     let pendingArrow: NodeId | null = null;
     let inlineCall: NodeId | null = null;
     let pendingCatch: NodeId | null = null;
     let pendingCall: NodeId | null = null;
     let patternCall: NodeId | null = null;
     let patternEnd: uint32 = 0;
-    let missing = new IdList<NodeDomain>();
+    let missing = new IdList<Node>();
     let next: uint32 = 0;
     for (let position: uint32 = 0; position < bindings.tree.count(); position += 1) {
-        const node = new Id<NodeDomain>(position);
+        const node = new Id<Node>(position);
         const kind = bindings.tree.kind(node);
         if (next < bindings.tree.definitionCount() && bindings.tree.definition(next).position === position) {
             const list = bindings.tree.typeParameters(node);
@@ -236,7 +237,7 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
                     bindings.tree.spelling(node), null))) return false;
             }
             if (kind.same(formTypeHead) && target !== 0 && position > 0) {
-                const application = new Id<NodeDomain>(position - 1);
+                const application = new Id<Node>(position - 1);
                 const role = bindings.rows.heads.coreType(target);
                 if (!bindings.tree.kind(application).same(formTypeApplication)) continue;
                 if (role !== null && (role.isBorrowAccess() || role.isMutableAccess()
@@ -277,9 +278,9 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
                 const role = bindings.coreValue(binding);
                 if (declared !== null) {
                     const parameters = bindings.tree.typeParameters(bindings.definition(declared));
-                    if (parameters !== null) bindInputs(bindings, locals, owner, new Id<NodeDomain>(position - 1), parameters);
+                    if (parameters !== null) bindInputs(bindings, locals, owner, new Id<Node>(position - 1), parameters);
                 } else if (role !== null && role.isCollection()) {
-                    const application = new Id<NodeDomain>(position - 1);
+                    const application = new Id<Node>(position - 1);
                     if (bindings.tree.childCount(application) === role.arity() + 1) {
                         bindExtent(bindings, locals, owner, application);
                     }

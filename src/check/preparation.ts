@@ -1,11 +1,12 @@
 import { IdList } from "../base/id-list.js";
 import { chargeConstant } from "../diagnostics/charges.js";
 import { issueCONST01, issueCONST02 } from "../diagnostics/codes.js";
-import { type NodeList } from "../base/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import type { ChoiceArms } from "./literals.js";
 import type { Instances } from "./instances.js";
-import { type DeclarationId, type InstanceId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
+import { type DeclarationId, type InstanceId, type TypeId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { type Environment } from "../types/type-rows.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -98,8 +99,8 @@ export class Expansion {
         this.cursor = null;
         this.prepared = false;
         this.valid = true;
-        this.requests = new IdList<NodeDomain>();
-        this.counts = new IdList<NodeDomain>();
+        this.requests = new IdList<Node>();
+        this.counts = new IdList<Node>();
         this.specialization = specialization;
     }
 }

@@ -1,5 +1,5 @@
 import { chargeFlow } from "../diagnostics/charges.js";
-import { type NodeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";

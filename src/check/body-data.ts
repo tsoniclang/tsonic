@@ -1,14 +1,15 @@
 import { Id } from "../base/id.js";
 import type { HeaderUse } from "./header-uses.js";
-import { type NodeList } from "../base/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import type { Types } from "../types/formation.js";
 import type { Interfaces } from "./interfaces.js";
 import type { ReleaseSlot } from "./release-profile.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { AggregateTable } from "../types/value.js";
 import { Instances, type Instance, type Destination } from "./instances.js";
-import { type ContextId, type DeclarationId, type EntryId, type NodeId, type TypeId, type InstanceId,
-    type ContextDomain, type EntryDomain } from "../base/ids.js";
+import { type ContextId, type DeclarationId, type EntryId, type TypeId, type InstanceId, type ContextDomain,
+    type EntryDomain } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../base/pair-index.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";

@@ -8,7 +8,7 @@ import { actBindLocal, actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, 
 import { formField } from "../syntax/forms.js";
 import type { LocalFlow } from "./locals.js";
 import type { Invocation } from "./invocation.js";
-import { type NodeList } from "../base/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import { Guards } from "./guards.js";
 import { Loans } from "./loans.js";
 import { Holes } from "./fragments.js";
@@ -18,7 +18,8 @@ import type { Action } from "./action-columns.js";
 import type { Actions } from "./operations.js";
 import { type Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
+import { type DeclarationId, type TypeId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { Span } from "../source/span.js";
@@ -453,7 +454,7 @@ export class Initialization {
         if (previous === null) {
             appendRow(this.journal.cells, Cell.storage(local.position, ready));
             if (this.captured(local)) {
-                if (this.movedCaptures === null) this.movedCaptures = new IdList<NodeDomain>();
+                if (this.movedCaptures === null) this.movedCaptures = new IdList<Node>();
                 this.movedCaptures.append(local);
             }
         }

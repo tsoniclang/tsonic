@@ -18,7 +18,8 @@ import { Cursors, type Expansion, type Initializer, Request, type Witness } from
 import { closureAction } from "./closures.js";
 import { prepareHeader } from "./static-inputs.js";
 import { ModuleValues, settleInitializer } from "./module-constants.js";
-import { type DeclarationId, type NodeId, type DeclarationDomain, type InstanceDomain, type NodeDomain } from "../base/ids.js";
+import { type DeclarationId, type DeclarationDomain, type InstanceDomain } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { applicationInstance, prepareInstance, linkRoots } from "./specialize.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type Reports, type TrialFindings } from "../diagnostics/reports.js";
@@ -268,7 +269,7 @@ function independentArrow(syntax: Syntax, bindings: Bindings, owner: Declaration
     const end = syntax.subtreeEnd(site);
     if (!reports.admitWork(chargeDependency, end - site.position, syntax.span(site))) return false;
     for (let index = site.position; index < end; index += 1) {
-        const node = new Id<NodeDomain>(index);
+        const node = new Id<Node>(index);
         const kind = syntax.kind(node);
         if (kind.same(formThis) || kind.same(formSelfType) || kind.same(formMember) || kind.same(formConstructorName)
             || kind.same(formTypeArguments) || kind.same(formTypeHead) || bindings.inputSource(node) !== null) return false;

@@ -1,10 +1,11 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeOrdering, chargeSpecialization } from "../diagnostics/charges.js";
-import { type NodeList } from "../base/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import { Interfaces } from "./interfaces.js";
-import { type InstanceId, type TypeId, instanceKey, type DeclarationId, type EntryId, type NodeId,
-    type InstanceDomain, type NodeDomain, type TypeDomain } from "../base/ids.js";
+import { type InstanceId, type TypeId, instanceKey, type DeclarationId, type EntryId, type InstanceDomain,
+    type TypeDomain } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { nextMergeWidth, OrderedPositions } from "../base/order.js";
 import type { Span } from "../source/span.js";
@@ -130,7 +131,7 @@ export class Instance {
             const row = this.images.lookup(source.position, 2);
             if (row !== null && rowAt(this.releases, row) === null) {
                 if (closed === null) {
-                    closed = new IdList<NodeDomain>();
+                    closed = new IdList<Node>();
                     for (let prior: uint32 = 0; prior < index; prior += 1) closed.append(slots.at(prior));
                 }
             } else if (closed !== null) closed.append(source);

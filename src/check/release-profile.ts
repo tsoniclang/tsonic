@@ -5,7 +5,8 @@ import { kindApplication, kindCallable, kindError, kindFixedArray, kindGuard, ki
     kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../model/type-kinds.js";
 import { formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type NodeId, type TypeId, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId, type TypeId, type TypeDomain } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";

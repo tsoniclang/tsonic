@@ -3,7 +3,7 @@ import { issueUNSAFE03 } from "../diagnostics/codes.js";
 import { numeric } from "../model/type-kinds.js";
 import { formArrow, formCall } from "../syntax/forms.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
-import { type NodeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";

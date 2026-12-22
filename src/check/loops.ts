@@ -1,7 +1,8 @@
 import { chargeFlow } from "../diagnostics/charges.js";
 import { actBranch } from "./action-kinds.js";
 import { formFor } from "../syntax/forms.js";
-import { type DeclarationId, type NodeId } from "../base/ids.js";
+import { type DeclarationId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { rowCount } from "../platform/list.js";

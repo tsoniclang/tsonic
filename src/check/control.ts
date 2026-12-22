@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { type SyntaxForm, formBlock, formBreak, formContinue, formFor, formTry, formWhile } from "../syntax/forms.js";
-import { type NodeId, type NodeDomain } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { type borrow, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { editLast } from "../base/stack.js";
@@ -296,7 +296,7 @@ export class Control {
         return block;
     }
 
-    statement(): NodeId { return new Id<NodeDomain>(this.index); }
+    statement(): NodeId { return new Id<Node>(this.index); }
 
     private branch(): borrow<Fork> {
         if (this.branches === null || (!this.edge.same(alternateBranch) && !this.edge.same(joinBranch))) {

@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
-import { type WitnessId, instanceKey, type DeclarationId, type InstanceId, type NodeId, type TypeId,
-    type WitnessDomain } from "../base/ids.js";
+import { type WitnessId, instanceKey, type DeclarationId, type InstanceId, type TypeId, type WitnessDomain } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { Error, type ImplicitlyCopyable, type borrow, type owned, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";

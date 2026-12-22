@@ -16,11 +16,11 @@ import type { Bindings } from "../binding/scopes.js";
 import { updateOperator } from "../check/arithmetic.js";
 import type { Bodies, CheckedBody } from "../check/body-data.js";
 import type { Action } from "../check/action-columns.js";
-import { type ContextId, type DeclarationId, type NodeId, sameDeclarationId, sameTypeId,
-    type ContextDomain } from "../base/ids.js";
+import { type ContextId, type DeclarationId, sameDeclarationId, sameTypeId, type ContextDomain } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
-import { numericOperator } from "../syntax/events.js";
+import { numericOperator } from "../syntax/operator-forms.js";
 import type { Syntax } from "../syntax/tree.js";
 import { checkAnnotation } from "./declarations.js";
 import { captures, sameMethod, selectedArguments, checkSourceEndpoint } from "./operation-targets.js";

@@ -3,7 +3,7 @@ import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../pl
 import type { NodeKind } from "../platform/vocabulary.js";
 export type { NodeKind } from "../platform/vocabulary.js";
 import { issueCredential } from "../platform/identity.js";
-import { type NodeId, type NodeDomain } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import type { ModuleKey } from "../source/project.js";
 import { readSpan, type Span } from "../source/span.js";
 import { Error, is, type borrow, type origins, type owned, type uint32 } from "../platform/core.js";
@@ -138,7 +138,7 @@ export class SourceUnit {
         const view = readRecord(this, this.slot, "SourceUnit");
         const position = validate(view.data.refs.node, reference, view.data.bindings.syntax().count());
         if (is<ReferenceIssue>(position)) return Read.failure<CheckedNode>(position);
-        const node = new Id<NodeDomain>(position);
+        const node = new Id<Node>(position);
         if (view.data.bindings.syntax().fileOf(node).position !== view.file.position) return Read.crossed<CheckedNode>();
         return Read.success(new CheckedNode(view.data, node));
     }

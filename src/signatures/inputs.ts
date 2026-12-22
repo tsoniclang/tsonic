@@ -3,7 +3,8 @@ import { chargeDependency } from "../diagnostics/charges.js";
 import { formConstructor, formFunction, formMethod, formModuleConstant, formStaticMethod, formTypeAlias,
     formTypeHead, formTypeName, formTypeParameter } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type NodeId, type NodeDomain } from "../base/ids.js";
+import { type DeclarationId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -114,7 +115,7 @@ export class HeaderInputs {
             : kind.same(formFunction) || kind.same(formMethod) || kind.same(formStaticMethod) || kind.same(formConstructor)
                 ? syntax.body(definition).position : end;
         for (let position = first; position < end; position += 1) {
-            const site = new Id<NodeDomain>(position);
+            const site = new Id<Node>(position);
             const form = syntax.kind(site);
             if (!domain && form.same(formTypeParameter) && bindings.staticBound(site) !== null) {
                 position = syntax.subtreeEnd(site) - 1;

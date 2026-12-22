@@ -2,7 +2,7 @@ import { issueBIND01, issueCAP01, issueCAP02, issueCAP03, issueSIG04 } from "../
 import { formField, formInterface } from "../syntax/forms.js";
 import { explicitCopy, grantsTransfer, implicitCopy, type CopyRequirement } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type NodeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { move, type mut, type uint32 } from "../platform/core.js";

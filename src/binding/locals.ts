@@ -3,8 +3,9 @@ import { Id } from "../base/id.js";
 import { chargeBinding } from "../diagnostics/charges.js";
 import { formArrowParameter, formCatchParameter, formConst, formLet, formModuleConstant, formUninitializedLet,
     formUsing } from "../syntax/forms.js";
-import { type NodeList } from "../base/id-lists.js";
-import { type DeclarationId, type NodeId, type NodeDomain } from "../base/ids.js";
+import { type NodeList } from "../syntax/node.js";
+import { type DeclarationId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -110,7 +111,7 @@ export class LexicalNames {
             const previous = this.resolve(key);
             const parameter = outer ? bindings.valueParameter(owner, syntax.nameId(name)) : null;
             if (parameter !== null || (previous > scope.position && previous <= end)) {
-                const prior = parameter ?? new Id<NodeDomain>(previous - 1);
+                const prior = parameter ?? new Id<Node>(previous - 1);
                 if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(syntax.child(prior, 0))))) return false;
                 continue;
             }

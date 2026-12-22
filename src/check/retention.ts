@@ -10,9 +10,10 @@ import { formArrowParameter, formConstructor, formExternalFunction, formLet, for
     formUninitializedLet } from "../syntax/forms.js";
 import type { Types } from "../types/formation.js";
 import { valueMode } from "../types/origins.js";
-import { type NodeList } from "../base/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type InstanceId, type NodeId, type TypeId } from "../base/ids.js";
+import { type DeclarationId, type InstanceId, type TypeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";

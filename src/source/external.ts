@@ -1,20 +1,9 @@
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { ExternalFailure, ExternalAffinity } from "../platform/vocabulary.js";
-import type { NodeId } from "../base/ids.js";
-import { move, type borrow, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
+import { move, type borrow, type owned, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
 import type { OperationEffects } from "./provider-effects.js";
 import type { ExternalParameter, ParameterRule } from "./parameter.js";
-
-export class ExternalSlot implements ImplicitlyCopyable {
-    readonly definition: NodeId;
-    readonly position: uint32;
-
-    constructor(definition: NodeId, position: uint32) {
-        this.definition = definition;
-        this.position = position;
-    }
-}
 
 export class ExternalRules {
     private readonly revisionValue: string;

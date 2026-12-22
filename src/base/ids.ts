@@ -5,8 +5,6 @@ import type { Id } from "./id.js";
 export class CaptureDomain {}
 export class WitnessDomain {}
 export class InstanceDomain {}
-export class NodeDomain {}
-export class NameDomain {}
 export class DeclarationDomain {}
 export class ScopeDomain {}
 export class TypeDomain {}
@@ -16,8 +14,6 @@ export class ContextDomain {}
 export type CaptureId = Id<CaptureDomain>;
 export type WitnessId = Id<WitnessDomain>;
 export type InstanceId = Id<InstanceDomain>;
-export type NodeId = Id<NodeDomain>;
-export type NameId = Id<NameDomain>;
 export type DeclarationId = Id<DeclarationDomain>;
 export type ScopeId = Id<ScopeDomain>;
 export type TypeId = Id<TypeDomain>;

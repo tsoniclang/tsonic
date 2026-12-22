@@ -1,7 +1,7 @@
 import { chargeFlow } from "../diagnostics/charges.js";
 import { issueLOAN02 } from "../diagnostics/codes.js";
 import { exitClose, exitThrow } from "./control.js";
-import { type NodeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";

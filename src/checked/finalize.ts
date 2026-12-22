@@ -11,8 +11,8 @@ import { callableUse, modifierUse, headerArityLiteral, headerBlock, headerClass,
 import { checkOperations } from "./operations.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/body-data.js";
-import { type DeclarationId, sameDeclarationId, sameTypeId, type ContextDomain, type NodeDomain,
-    type WitnessDomain } from "../base/ids.js";
+import { type DeclarationId, sameDeclarationId, sameTypeId, type ContextDomain, type WitnessDomain } from "../base/ids.js";
+import { type Node } from "../syntax/node.js";
 import { chooseLeft, chooseRight } from "../platform/choice.js";
 import { checkExits } from "./exits.js";
 import { move, Error, type owned, type uint32 } from "../platform/core.js";
@@ -31,7 +31,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         const file = syntax.file(index);
         if (!file.parsed.complete() || bodies.contextFor(file.root()) !== null) throw new Error("Unclosed module");
         for (let position = file.start; position < file.end(); position += 1) {
-            const site = new Id<NodeDomain>(position);
+            const site = new Id<Node>(position);
             const kind = syntax.kind(site);
             if ((kind.same(formLink) || kind.same(formTypeLink)) && bindings.link(site) === null) {
                 throw new Error("Unresolved module binding");

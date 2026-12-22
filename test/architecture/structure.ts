@@ -7,7 +7,7 @@ const stages = ["base", "source", "diagnostics", "syntax", "names", "types", "si
 // Each domain leaves this list when its row type becomes the key. Empty by slice 10.
 const temporaryDomains = new Map<string, Set<string>>([
     ["base/ids.ts", new Set([
-        "CaptureDomain", "WitnessDomain", "InstanceDomain", "NodeDomain", "NameDomain",
+        "CaptureDomain", "WitnessDomain", "InstanceDomain",
         "DeclarationDomain", "ScopeDomain", "TypeDomain", "EntryDomain", "ContextDomain",
     ])],
 ]);

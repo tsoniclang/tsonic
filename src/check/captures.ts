@@ -10,7 +10,8 @@ import { formConst, formConstructor, formGroupedExpression, formIndex, formMembe
     formUninitializedLet, formUsing } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 
-import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
+import { type DeclarationId, type TypeId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
@@ -53,7 +54,7 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
     const body = syntax.arrowBody(arrow);
     const end = syntax.subtreeEnd(body);
     for (let position = body.position; position < end; position += 1) {
-        const site = new Id<NodeDomain>(position);
+        const site = new Id<Node>(position);
         if (!reports.admitWork(chargeAccess, 1, syntax.span(site))) return null;
         const action = builder.action(site);
         if (action === null) continue;
@@ -98,7 +99,7 @@ export function captureStorage(ops: Actions, action: Action): TypeId {
 
 export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<Places>, root: NodeId, site: NodeId, reports: mut<Reports>): Place | null {
     let cursor = site;
-    let steps = new IdList<NodeDomain>();
+    let steps = new IdList<Node>();
     while (true) {
         if (!reports.admitWork(chargeAccess, 1, syntax.span(cursor))) return null;
         const action = builder.action(cursor);
@@ -160,7 +161,7 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
                 writes = true;
                 transfer = grant === 1;
             }
-            const parent = new Id<NodeDomain>(cursor.position - 1);
+            const parent = new Id<Node>(cursor.position - 1);
             const kind = syntax.kind(parent);
             if (!kind.same(formGroupedExpression) && !kind.same(formMember) && !kind.same(formIndex)) break;
             if (syntax.child(parent, 0).position !== cursor.position) break;

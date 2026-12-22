@@ -4,7 +4,7 @@ import { actBindLocal, actClosure, actFieldRead, actLocalRead, actParameterRead 
 import type { CapturePlan } from "./environment.js";
 import { formArrow, formConstructor, formUsing } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type NodeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";

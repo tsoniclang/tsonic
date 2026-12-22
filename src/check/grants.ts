@@ -6,13 +6,14 @@ import type { CapturePlan } from "./environment.js";
 import { formArrow, formArrowParameter, formMethod, formParameter } from "../syntax/forms.js";
 import type { Span } from "../source/span.js";
 import { editLast } from "../base/stack.js";
-import { type NodeList } from "../base/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import { retainPrepared } from "./transport.js";
 import { capturePlace } from "./captures.js";
 import { Loans, Support } from "./loans.js";
 import type { Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
+import { type DeclarationId, type TypeId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -83,7 +84,7 @@ export class Grants {
         this.projections = null;
         this.active = createList<Grant>();
         this.firstExclusive = null;
-        this.prepared = suspension ? new IdList<NodeDomain>() : null;
+        this.prepared = suspension ? new IdList<Node>() : null;
     }
 
     start(this: mut<Grants>, writes: mut<Initialization>, node: NodeId): void {

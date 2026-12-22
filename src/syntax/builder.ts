@@ -115,50 +115,47 @@ export class SyntaxBuilder {
         const last = events.count() - 1;
         const root = events.at(last);
         if (root.width !== events.count()) throw new Error("Incomplete declaration");
-        if (root.form.same(formFunction)) {
+        if (root.form().same(formFunction)) {
             if (!reports.admitNodes(chargeFunction, 4, root.span)) return false;
-        } else if (root.form.same(formExternalFunction)) {
+        } else if (root.form().same(formExternalFunction)) {
             if (!reports.admitNodes(chargeFunction, 3, root.span)) return false;
-        } else if (root.form.same(formClass) || root.form.same(formInterface)) {
-            if (!reports.admitNodes(root.form.same(formClass) ? chargeClass : chargeInterface, 2, root.span)) return false;
-        } else if (root.form.same(formTypeAlias)) {
+        } else if (root.form().same(formClass) || root.form().same(formInterface)) {
+            if (!reports.admitNodes(root.form().same(formClass) ? chargeClass : chargeInterface, 2, root.span)) return false;
+        } else if (root.form().same(formTypeAlias)) {
             if (!reports.admitNodes(chargeAlias, 3, root.span)) return false;
-        } else if (!root.form.same(formModuleConstant) && !root.form.same(formImport)
-            && !root.form.same(formTypeImport) && !root.form.same(formExportList)
-            && !root.form.same(formTypeExport)) throw new Error("Unexpected module item");
+        } else if (!root.form().same(formModuleConstant) && !root.form().same(formImport)
+            && !root.form().same(formTypeImport) && !root.form().same(formExportList)
+            && !root.form().same(formTypeExport)) throw new Error("Unexpected module item");
         rows.items.append(rowCount(rows.kinds));
         this.pending.append(last);
-        let text: uint32 = 0;
         while (this.pending.count() !== 0) {
             const position = this.pending.pop();
             const event = events.at(position);
             let payload: uint32 = 0;
-            if (event.form.same(formStringLiteral) || event.form.same(formModulePath)) {
-                if (event.form.same(formModulePath)) rows.paths.append(rowCount(rows.kinds));
-                const decoded = events.decodedText(text);
-                text += 1;
+            if (event.form().same(formStringLiteral) || event.form().same(formModulePath)) {
+                if (event.form().same(formModulePath)) rows.paths.append(rowCount(rows.kinds));
+                const decoded = event.decoded();
                 if (decoded === null) throw new Error("Missing decoded literal");
                 payload = rowCount(rows.strings);
                 appendRow(rows.strings, decoded);
-            } else if (event.form.name()) {
+            } else if (event.form().name()) {
                 const span = event.span;
-                const word = events.decodedText(text) ?? rows.source.text().slice(span.start(), span.end());
-                text += 1;
+                const word = event.decoded() ?? rows.source.text().slice(span.start(), span.end());
                 if (word === null) throw new Error("Invalid name range");
                 const index = rows.words.intern(word);
                 if (index === null) return reports.capacity(span);
                 payload = index;
-            } else if (event.form.same(formFunction) && modifier !== null) {
+            } else if (event.form().same(formFunction) && modifier !== null) {
                 payload = firstModifier + rowCount(rows.modifiers);
                 appendRow(rows.modifiers, modifier);
-            } else if (event.form.same(formArrow) || event.form.same(formBlock)
-                || event.form.same(formIf) || event.form.same(formWhile) || event.form.same(formFor)
-                || event.form.same(formTry) || event.form.same(formCatch) || event.form.same(formFinally)) {
+            } else if (event.form().same(formArrow) || event.form().same(formBlock)
+                || event.form().same(formIf) || event.form().same(formWhile) || event.form().same(formFor)
+                || event.form().same(formTry) || event.form().same(formCatch) || event.form().same(formFinally)) {
                 payload = event.width;
             } else if (event.literalOnly || (position === last && exported)) {
                 payload = 1;
             }
-            rows.append(event.form, event.span, payload);
+            rows.append(event.form(), event.span, payload);
             if (event.width > 1) rows.appendChildren(events, position, this.pending);
         }
         return true;

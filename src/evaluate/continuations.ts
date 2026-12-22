@@ -4,7 +4,7 @@ import type { BodyBuilder } from "../check/contexts.js";
 import { actComptime, actConditionalLocalWrite, actConditionalParameterWrite, actConstantRead, actFieldCopy,
     actFieldPlace, actFieldRead, actGroup, actIndexCopy, actIndexPlace, actIndexRead, actInitializeLocal,
     actInitializeParameter, actReplaceLocal, actReplaceParameter, type ActionKind } from "../check/action-kinds.js";
-import { type NodeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import type { EvaluationSite } from "../diagnostics/trail.js";
 import type { Span } from "../source/span.js";
 import type { EvaluationFault } from "../platform/vocabulary.js";

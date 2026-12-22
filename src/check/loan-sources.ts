@@ -9,9 +9,10 @@ import { actBindLocal, actClosure, actCoalesce, actConditional, actConstantRead,
     actParameterCopy, actPayloadCopy, actPayloadRead, actReceiverCopy, actReturn } from "./action-kinds.js";
 import type { CapturePlan } from "./environment.js";
 import { formArrowParameter, formLet, formMethod, formParameter, formUsing } from "../syntax/forms.js";
-import { type NodeList } from "../base/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
+import { type DeclarationId, type TypeId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
@@ -385,7 +386,7 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
     if (type === null) return null;
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, source, type, reports, Requirements.operand(valueMode));
     if (sources === null || !readCallable(syntax, sources, syntax.span(source), reports)) return null;
-    let roots = new IdList<NodeDomain>();
+    let roots = new IdList<Node>();
     if (rowCount(sources) === 0) return move(roots);
     let seen = new PairIndex();
     if (!reports.admitWork(chargeAccess, rowCount(sources), syntax.span(source))) return null;

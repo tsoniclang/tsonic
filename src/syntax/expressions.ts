@@ -146,7 +146,6 @@ function callAngles(scanner: mut<Scanner>, events: mut<Completions>, depth: uint
     const saved = scanner.bookmark();
     const start = scanner.start();
     const first = events.count();
-    const text = events.textCount();
     reports.beginSyntaxTrial();
     const closer = reports.admitNodes(chargeType, 1, scanner.span()) ? typeArguments(scanner, events, depth, reports) : null;
     const commit = closer !== null && scanner.kind().same(tokenLParen);
@@ -156,7 +155,7 @@ function callAngles(scanner: mut<Scanner>, events: mut<Completions>, depth: uint
         scanner.restore(saved);
     }
     if (closer !== null && commit) events.close(formTypeArguments, scanner.range(start, closer), first);
-    else events.discard(first, text);
+    else events.discard(first);
     return commit;
 }
 
@@ -250,7 +249,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
                 continue;
             }
             if (!operand(scanner, events, allowsArrow, reports)) return false;
-            if (scanner.kind().same(tokenArrow) && events.at(events.count() - 1).form.same(formBindingName)) {
+            if (scanner.kind().same(tokenArrow) && events.at(events.count() - 1).form().same(formBindingName)) {
                 const first = events.count() - 1;
                 const name = events.at(first).span;
                 if (!reports.enter(chargeExpression, outer + rowCount(pending), name)

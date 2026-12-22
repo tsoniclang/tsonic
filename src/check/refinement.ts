@@ -5,7 +5,8 @@ import { type BranchOutcome, thenOnly, elseOnly, eitherArm, branchOutcome } from
 import { type SyntaxForm, formCoalesce, formConditional, formLogicalAnd, formLogicalNot, formLogicalOr } from "../syntax/forms.js";
 import type { Headers } from "../signatures/headers.js";
 import { partitionAbsence } from "../types/patterns.js";
-import { type NodeId, type TypeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
+import { type TypeId } from "../base/ids.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { PairIndex } from "../base/pair-index.js";

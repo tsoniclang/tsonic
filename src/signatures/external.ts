@@ -1,8 +1,10 @@
 import { chargeHeaders } from "../diagnostics/charges.js";
 import { issueEXTERNAL01, issueEXTERNAL02 } from "../diagnostics/codes.js";
 import { kindCallable, kindInt16, kindInt32, kindInt64, kindInt8 } from "../model/type-kinds.js";
-import { type ExternalRules, ExternalSlot } from "../source/external.js";
-import { type DeclarationId, type NodeId, type TypeId } from "../base/ids.js";
+import { type ExternalRules } from "../source/external.js";
+import { ExternalSlot } from "../syntax/external-slot.js";
+import { type DeclarationId, type TypeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";

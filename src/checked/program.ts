@@ -4,8 +4,9 @@ import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../pl
 import type { Bindings } from "../binding/scopes.js";
 import { is, move, type borrow, type origins, type owned } from "../platform/core.js";
 import { issueCredential } from "../platform/identity.js";
-import { type ContextId, type DeclarationId, type EntryId, type ContextDomain,
-    type EntryDomain, type NodeDomain, type ScopeDomain, type TypeDomain } from "../base/ids.js";
+import { type ContextId, type DeclarationId, type EntryId, type ContextDomain, type EntryDomain,
+    type ScopeDomain, type TypeDomain } from "../base/ids.js";
+import { type Node } from "../syntax/node.js";
 import type { ProgramData } from "./data.js";
 import { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot } from "./observations.js";
 import { CheckedType } from "./type-observations.js";
@@ -42,7 +43,7 @@ export class CheckedProgram {
         const view = readRecord(this, this.slot, "CheckedProgram");
         const position = validate(view.refs.node, reference, view.bindings.syntax().count());
         if (is<ReferenceIssue>(position)) return Read.failure<CheckedLink>(position);
-        const node = new Id<NodeDomain>(position);
+        const node = new Id<Node>(position);
         const binding = view.bindings.link(node);
         if (binding === null) return Read.crossed<CheckedLink>();
         return Read.success(new CheckedLink(view, binding));
@@ -76,7 +77,7 @@ export class CheckedProgram {
         const bindings: borrow<Bindings> = view.bindings;
         const member = validate(view.refs.declaration, requirement, bindings.count());
         if (is<ReferenceIssue>(member)) return Read.failure<DeclarationRef>(member);
-        const method = view.headers.implementation(new Id<NodeDomain>(site), bindings.declarationAt(member));
+        const method = view.headers.implementation(new Id<Node>(site), bindings.declarationAt(member));
         if (method === null) return Read.crossed<DeclarationRef>();
         return Read.success(issueCredential(view.refs.declaration, method.position));
     }
@@ -104,7 +105,7 @@ export class CheckedProgram {
         const view = readRecord(this, this.slot, "CheckedProgram");
         const result = validate(view.refs.node, reference, view.bindings.syntax().count());
         if (is<ReferenceIssue>(result)) return Read.failure<ContextRange>(result);
-        const context = view.bodies.contextFor(new Id<NodeDomain>(result));
+        const context = view.bodies.contextFor(new Id<Node>(result));
         if (context === null) return Read.success(new ReferenceRange<ContextId>(view.refs.context, 0, 0));
         return Read.success(new ReferenceRange<ContextId>(view.refs.context, context.position, view.bodies.width(context)));
     }
@@ -115,7 +116,7 @@ export class CheckedProgram {
         if (is<ReferenceIssue>(position)) return Read.failure<CheckedUse>(position);
         const owner = validate(view.refs.context, context, view.bodies.contextCount());
         if (is<ReferenceIssue>(owner)) return Read.failure<CheckedUse>(owner);
-        const site = new Id<NodeDomain>(position);
+        const site = new Id<Node>(position);
         const key = new Id<ContextDomain>(owner);
         const role = view.names.use(view.bodies, site, key);
         if (role === null) return Read.crossed<CheckedUse>();

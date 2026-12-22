@@ -4,9 +4,9 @@ import { issueBIND04, issueLINK06 } from "../diagnostics/codes.js";
 import { formBlock, formClass, formConstructorName, formField, formFor, formMember, formModuleConstant,
     formStaticMethod, formTypeHead, formTypeName, formValueName } from "../syntax/forms.js";
 import { coreModule, type CoreDeclaration, type CoreCatalog, valueRole } from "../model/core.js";
-import { type DeclarationId, type NameId, type NodeId, type ScopeId, type DeclarationDomain,
-    type NodeDomain, type ScopeDomain } from "../base/ids.js";
-import type { SlotOperator } from "../model/operators.js";
+import { type DeclarationId, type ScopeId, type DeclarationDomain, type ScopeDomain } from "../base/ids.js";
+import { type NameId, type NodeId, type Node } from "../syntax/node.js";
+import type { SlotOperator } from "../syntax/operators.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -77,7 +77,7 @@ export class Bindings {
     }
 
     definition(id: DeclarationId): NodeId { return this.tree.definition(id.position); }
-    nameNode(id: DeclarationId): NodeId { return new Id<NodeDomain>(this.rows.names.at(id.position)); }
+    nameNode(id: DeclarationId): NodeId { return new Id<Node>(this.rows.names.at(id.position)); }
 
     extent(id: DeclarationId): uint32 { return this.tree.definitionEnd(id.position); }
 
@@ -145,12 +145,12 @@ export class Bindings {
 
     blockNode(scope: ScopeId): NodeId {
         if (scope.position < this.tree.fileCount()) throw new Error("Module scope has no block");
-        return new Id<NodeDomain>(this.rows.blocks.at(scope.position - this.tree.fileCount()));
+        return new Id<Node>(this.rows.blocks.at(scope.position - this.tree.fileCount()));
     }
 
     wildcardOwner(site: NodeId): NodeId | null {
         const owner = this.rows.wildcards.lookup(site.position, 0);
-        return owner === null ? null : new Id<NodeDomain>(owner);
+        return owner === null ? null : new Id<Node>(owner);
     }
 
     variable(owner: uint32, name: NameId): uint32 | null {
@@ -192,7 +192,7 @@ export class Bindings {
         if (this.extentArgument(site)) return this.rows.inputs.lookup(site.position, 0) === null ? null : extentInput;
         const target = this.rows.inputBinders.lookup(site.position, 0);
         if (target === null) return null;
-        const binder = new Id<NodeDomain>(target);
+        const binder = new Id<Node>(target);
         return this.staticBound(binder) === null ? null : new StaticInput(binder);
     }
 
@@ -241,7 +241,7 @@ export class Bindings {
     }
 
     operatorFamily(owner: DeclarationId, operator: SlotOperator): Family | null {
-        const group = this.rows.operators.lookup(owner.position, operator.position());
+        const group = this.rows.operators.lookup(owner.position, operator.position);
         return group === null ? null : rowAt(this.rows.operatorGroups, group).family;
     }
 
@@ -307,7 +307,7 @@ export class Bindings {
             throw new Error("Expected value in this initializer");
         }
         const row = this.rows.resolutions.at(node.position);
-        return row === 0 ? this.moduleValue(node) : ValueBinding.localValue(new Id<NodeDomain>(row - 1));
+        return row === 0 ? this.moduleValue(node) : ValueBinding.localValue(new Id<Node>(row - 1));
     }
 
     value(scope: ScopeId, node: NodeId): ValueBinding | null {
@@ -318,7 +318,7 @@ export class Bindings {
             throw new Error("Expected value in this module");
         }
         const row = this.rows.resolutions.at(node.position);
-        if (row !== 0) return ValueBinding.localValue(new Id<NodeDomain>(row - 1));
+        if (row !== 0) return ValueBinding.localValue(new Id<Node>(row - 1));
         const name = syntax.nameId(node);
         const position = this.parameterPosition(scope, name);
         if (position !== null) return ValueBinding.parameter(position);

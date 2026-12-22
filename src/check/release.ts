@@ -11,8 +11,9 @@ import { actAwait, actBindLocal, actClosure, actConditionalFieldWrite, actCondit
 import { formArrow, formConstructor, formField, formMethod, formModuleConstant, formUninitializedLet, formUsing } from "../syntax/forms.js";
 import { installedType } from "./refinement.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type NodeList } from "../base/id-lists.js";
-import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
+import { type NodeList } from "../syntax/node.js";
+import { type DeclarationId, type TypeId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
@@ -322,7 +323,7 @@ export class Resources {
     leave(this: mut<Resources>, boundary: NodeId): NodeList | null {
         let result: NodeList | null = null;
         while (rowCount(this.slots) !== 0 && rowAt(this.slots, rowCount(this.slots) - 1).source.position >= boundary.position) {
-            if (result === null) result = new IdList<NodeDomain>();
+            if (result === null) result = new IdList<Node>();
             result.append(popRow(this.slots).source);
         }
         return move(result);

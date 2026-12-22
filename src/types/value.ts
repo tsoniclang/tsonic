@@ -1,6 +1,7 @@
 import { kindAbsence, kindBoolean, type Kind, type NumericDomain } from "../model/type-kinds.js";
 import { onLeft, projectLeft, projectRight, variantLeft, variantRight, type Variant } from "../platform/choice.js";
-import { type CaptureId, type DeclarationId, type InstanceId, type NodeId, type TypeId, type WitnessId } from "../base/ids.js";
+import { type CaptureId, type DeclarationId, type InstanceId, type TypeId, type WitnessId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import type { Fault } from "../model/operators.js";
 import type { Span } from "../source/span.js";
 import { PairIndex } from "../base/pair-index.js";

@@ -3,7 +3,8 @@ import { issueBIND01, issueLINK03, issueLINK04, issueLINK05 } from "../diagnosti
 import { formClass, formExportList, formExternalFunction, formFunction, formImport, formModuleConstant,
     formModulePath, formTypeExport, formTypeImport, formTypeLink } from "../syntax/forms.js";
 import { type StandardModule, CoreCatalog, type CoreDeclaration, typeRole, valueRole } from "../model/core.js";
-import { type DeclarationId, type NameId, type NodeId, type DeclarationDomain, type NodeDomain } from "../base/ids.js";
+import { type DeclarationId, type DeclarationDomain } from "../base/ids.js";
+import { type NameId, type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -82,9 +83,9 @@ export class ValueBinding implements ImplicitlyCopyable {
     constant(): DeclarationId | null { return this.role === 2 ? new Id<DeclarationDomain>(this.index) : null; }
     corePosition(): uint32 | null { return this.role === 3 ? this.index : null; }
     absence(): boolean { return this.role === 4; }
-    local(): NodeId | null { return this.role === 5 ? new Id<NodeDomain>(this.index) : null; }
+    local(): NodeId | null { return this.role === 5 ? new Id<Node>(this.index) : null; }
     slot(): uint32 | null { return this.role === 6 ? this.index : null; }
-    binder(): NodeId | null { return this.role === 7 ? new Id<NodeDomain>(this.index) : null; }
+    binder(): NodeId | null { return this.role === 7 ? new Id<Node>(this.index) : null; }
 }
 
 function firstSource(value: ValueBinding | null): DeclarationId | null {

@@ -9,8 +9,9 @@ import { type SyntaxForm, formArrow, formArrowParameter, formBlock, formCall, fo
     formReadonly, formReceiverParameter, formRequirement, formStatic, formStaticMethod, formStringLiteral,
     formTrueArgument, formTry, formTypeAlias, formTypeApplication, formTypeArguments, formTypeHead,
     formTypeParameters, formUninitializedLet, formUsing, formWhile } from "./forms.js";
-import type { ExternalRules, ExternalSlot } from "../source/external.js";
-import { type NameId, type NodeId, type NameDomain, type NodeDomain } from "../base/ids.js";
+import type { ExternalRules } from "../source/external.js";
+import type { ExternalSlot } from "./external-slot.js";
+import { type NameId, type NodeId, type Node } from "./node.js";
 import { Location } from "../diagnostics/location.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { SourceIndex } from "../diagnostics/location.js";
@@ -20,7 +21,7 @@ import { Span } from "../source/span.js";
 import { is, move, Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { numericSyntax } from "./events.js";
+import { numericSyntax } from "./operator-forms.js";
 import { type FunctionModifier, firstModifier, type TreeRows } from "./builder.js";
 
 export class ParsedFile {
@@ -71,12 +72,12 @@ export class SyntaxFile {
         this.nameBase = nameBase;
     }
 
-    root(): NodeId { return new Id<NodeDomain>(this.start); }
+    root(): NodeId { return new Id<Node>(this.start); }
     end(): uint32 { return this.start + this.parsed.count(); }
 
     findName(text: string): NameId | null {
         const index = this.parsed.rows.words.lookup(text);
-        return index === null ? null : new Id<NameDomain>(this.nameBase + index);
+        return index === null ? null : new Id<string>(this.nameBase + index);
     }
 }
 
@@ -128,7 +129,7 @@ export class Syntax implements SourceIndex {
                 this.parents.append(0);
                 const end = start + (index + 1 === rows.count() ? file.count() : rows.at(index + 1));
                 if (form.same(formClass) || form.same(formInterface)) {
-                    const root = new Id<NodeDomain>(start + local);
+                    const root = new Id<Node>(start + local);
                     for (let slot: uint32 = 0; slot < this.childCount(root); slot += 1) {
                         const member = this.child(root, slot);
                         const kind = this.kind(member);
@@ -165,7 +166,7 @@ export class Syntax implements SourceIndex {
 
     definitionEnd(position: uint32): uint32 { return this.ends.at(position); }
     definitionCount(): uint32 { return this.definitions.count(); }
-    definition(position: uint32): NodeId { return new Id<NodeDomain>(this.definitions.at(position)); }
+    definition(position: uint32): NodeId { return new Id<Node>(this.definitions.at(position)); }
 
     admitPass(phase: Activity, reports: mut<Reports>): boolean {
         for (let position: uint32 = 0; position < this.fileCount(); position += 1) {
@@ -249,9 +250,9 @@ export class Syntax implements SourceIndex {
         const file = this.fileOf(node);
         const rows: borrow<TreeRows> = file.parsed.rows;
         const index = node.position - file.start;
-        if (index === 0) return new Id<NodeDomain>(file.start + rows.items.at(position));
+        if (index === 0) return new Id<Node>(file.start + rows.items.at(position));
         if (!isUint32(position) || position >= this.childCount(node)) invalidRange("Invalid child position");
-        return new Id<NodeDomain>(file.start + rows.children.at(rows.childStarts.at(index) + position));
+        return new Id<Node>(file.start + rows.children.at(rows.childStarts.at(index) + position));
     }
 
     localType(node: NodeId): NodeId | null {
@@ -522,7 +523,7 @@ export class Syntax implements SourceIndex {
     nameId(node: NodeId): NameId {
         if (!this.kind(node).name()) throw new Error("Expected name");
         const file = this.fileOf(node);
-        return new Id<NameDomain>(file.nameBase + file.parsed.rows.payloads.at(node.position - file.start));
+        return new Id<string>(file.nameBase + file.parsed.rows.payloads.at(node.position - file.start));
     }
 
     spelling(node: NodeId): string {

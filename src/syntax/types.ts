@@ -277,7 +277,7 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
             if (!scanner.scan(reports)) return false;
         } else if (frame.container.same(groupedType)) {
             if (!scanner.kind().same(tokenRParen)) return failure(scanner, reports, "RParen", production, false);
-            const inside = events.at(frame.first).form;
+            const inside = events.at(frame.first).form();
             events.close(formGroupedType, scanner.range(frame.start, scanner.end()), frame.first);
             if (!scanner.scan(reports)) return false;
             if (scanner.kind().same(tokenArrow) && events.count() - frame.first === 2

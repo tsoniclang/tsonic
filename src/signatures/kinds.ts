@@ -6,7 +6,8 @@ import type { Bindings } from "../binding/scopes.js";
 import { StaticInput } from "../binding/binding-rows.js";
 import { grantsTransfer, type TransferCapability } from "../model/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
-import { type DeclarationId, type NodeId, type NodeDomain } from "../base/ids.js";
+import { type DeclarationId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
@@ -103,7 +104,7 @@ export class Kinds {
                     }
                     const previous = this.first.insert(binder.position, role.id.position, head.position);
                     if (previous !== null && !reports.report(Finding.plain(issueBIND01,
-                        syntax.span(head), syntax.span(new Id<NodeDomain>(previous))))) return false;
+                        syntax.span(head), syntax.span(new Id<Node>(previous))))) return false;
                     const thread = role.threadRequirement();
                     if (thread !== null) {
                         this.constrained.insert(owner.position, 0, 0);
@@ -155,12 +156,12 @@ export class Kinds {
 
     staticBinder(node: NodeId): StaticInput | null {
         const index = this.statics.lookup(node.position, 0);
-        return index === null ? null : new StaticInput(new Id<NodeDomain>(index));
+        return index === null ? null : new StaticInput(new Id<Node>(index));
     }
 
     binder(node: NodeId): NodeId | null {
         const index = this.requests.lookup(node.position, 0);
-        return index === null ? null : new Id<NodeDomain>(index);
+        return index === null ? null : new Id<Node>(index);
     }
 
     unrestricted(owner: DeclarationId): boolean {
