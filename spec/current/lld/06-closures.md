@@ -108,7 +108,7 @@ The expression itself says whether its call changes a capture:
 - a `let` local, as long as its current value can be such a function,
 - a conditional with such an arm.
 
-**The current value of a `let` local** uses the facts that typing has. A function type is not a union, so its place has no fact today. Now a fact at the place of a `let` local, with its own type, means that a call only reads. A new value sets it or removes it. Three places in `typing/narrowing` know about it:
+**The current value of a `let` local** uses the facts that typing has. A function type is not a union, so its place has no fact today. Now a fact at the place of a `let` local, with its own type, means that a call only reads. A new value sets it or removes it. A local whose value was moved out has the fact too: nothing is there, so a use of it is LOCAL01 and not ARROW02. Three places in `typing/narrowing` know about it:
 
 - `assign` keeps a fact for a new function that only reads, although its type is the declared one,
 - `exclusive` leaves the fact of a function local, because a callee cannot store a changing function through a loan,

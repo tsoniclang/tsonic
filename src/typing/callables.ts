@@ -3,6 +3,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { LocalValue } from "../names/symbol.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindCallable } from "../types/domains.js";
 import type { TypeId } from "../types/type-rows.js";
@@ -40,6 +41,13 @@ export function startReader(context: mut<Context>, rows: mut<TypedRows>, id: Loc
 // A new local of this body starts with what its initializer is.
 export function declareFunction(context: mut<Context>, rows: mut<TypedRows>, id: LocalId, value: ExpressionId): void {
     if (holder(context, rows, id) && !rows.changes(value)) startReader(context, rows, id);
+}
+
+// The value has left the place. What is not there cannot change a capture, so a later use is only missing its value.
+export function emptied(context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+    context.flow.invalidate(rows, id, site, reports);
+    const place = rows.expressions.at(id).meaning;
+    if (is<Read>(place) && holder(context, rows, place.local)) startReader(context, rows, place.local);
 }
 
 // Remembers whether a call of the function at this place can change a capture.
