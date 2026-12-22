@@ -8,16 +8,23 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| verify/paths (not written yet) | The places of a body as a tree: slot, field, element, referent. Whether two of them overlap | State |
-| verify/ownership (not written yet) | What each slot and field holds, and whether an object is unfinished, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05. Replaces `verify/initialization` | Loans |
-| verify/arrival (not written yet) | Which field of an unfinished object can have arrived before which, and the release order that follows | Named owners |
-| verify/release (not written yet) | The release steps of one edge, and FINISH02 | When an edge exists |
-| verify/flags (not written yet) | The edges that set and clear a flag | Who needs a flag |
+| verify/subjects (not written yet) | What the state is about: a slot, a field of another subject, or which of two fields arrived first. One id for each, and the fields below a subject | State |
+| verify/state (not written yet) | `Empty`, `Full`, `Maybe`, `Unfinished`, and how two of them are joined | Subjects |
+| verify/ownership (not written yet) | The rule: what each operation does to the state, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05. Replaces `verify/initialization` | Releases |
+| verify/arrival (not written yet) | The release order of the fields of an unfinished object | Named owners |
+| verify/release (not written yet) | The list of releases on one edge or before a write, MOVE02 on an edge, and FINISH02 | When an edge exists |
+| verify/scopes (not written yet) | The slots of each scope, and those with a release in the order of release | The state |
+| verify/lists (not written yet) | Release steps and lists, each stored once | Their order |
+| verify/journal (not written yet) | What the rounds record: findings, exits, previous values, fills and clears. Cut back at the start of a round | Its meaning |
+| verify/publish (not written yet) | `Facts` from the journal, with a flag for each subject that a list asks for. Replaces `verify/exits` | Decisions |
 | verify/access (not written yet) | Which places an operation reads, changes, lends or takes | Conflicts |
 | verify/loans (not written yet) | What each loan depends on, and ACCESS03 and LOAN02 | What a signature promises |
 | verify/origins (not written yet) | What a result may depend on, and ORIGIN02 | Inference of origins in a signature |
+| flow/seeds (not written yet) | The changes that a visit of a loop leaves for the next one | The walk |
 
-`verify/exits` gets the lists of `verify/release` instead of empty ones. Equal lists become the same run.
+**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `fieldCount(type)` and `field(type, position)` for the fields of a class. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
+
+**The rule and the walk.** `Rule` gets `forget(facts, scope)`, called where control goes on outside a scope, and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
 
 **Who decides what.** Typing decides what follows from declarations: MOVE01 (the place is not owned here, `const`, `readonly`), ACCESS01, ACCESS02, FIELD02, FIELD04, FIELD06, LOAN01, DROP02, FINISH03. Verify decides what depends on the path: the codes in the table above, and DROP03 with the effects of part 8. A body with a finding of typing does not reach verify.
 
@@ -69,7 +76,7 @@ An unfinished object is one owner from the moment the last field is filled, not 
 | --- | --- |
 | `left` | the operation that leaves. For the `Leave` at the end of a function without a result this is the closing brace. |
 | `failed` | the operation that can fail |
-| `completed`, the normal end of a scope | the closing brace of the block. `Evidence` answers `end(origin)` for the origin of the `Scope`. |
+| `completed`, the normal end of a scope | the closing brace of the block of this `Scope` |
 
 Each edge gives at most one MOVE02: for the first owner in the order of release, with its first hole in order of declaration, from outside to inside. FINISH02 comes once for each owner. If the owner is a temporary, it is at the operation that filled it.
 
@@ -80,10 +87,10 @@ Two differences from 0.2.0 are intended. It puts FINISH02 and FIELD01 at the nor
 A slot has a release if its type is not implicitly copyable and it is not a loan. The order inside a scope:
 
 1. Named owners in reverse order of declaration. A write or a move does not change this order. It is the order of the slots in the body.
-2. A temporary belongs to the scope of its full expression. Temporaries are released in reverse order of acquisition. This is the order of the last operation that fills each, in the order of the walk. A temporary that both arms of a choice fill comes after the ones inside the arms.
+2. Temporaries of a scope are released before its named owners. A temporary belongs to the scope of its full expression. Temporaries are released in reverse order of acquisition. This is the order of the last operation that fills each, in the order of the walk. A temporary that both arms of a choice fill comes after the ones inside the arms.
 3. Only the fields of an open object can arrive in an order that depends on the path. See below.
 
-The result slot has no release on a `ReturnExit`: the caller owns it. Inputs that are owned belong to the root scope and are declared before all locals.
+The result slot has no release on a `ReturnExit`: the caller owns it. On other edges it is released in the order of its slot. A slot that a closure captured has none: the closure owns it. Inputs that are owned belong to the root scope and are declared before all locals.
 
 | State at the edge | Step |
 | --- | --- |
@@ -95,7 +102,7 @@ A type that must be finished has no release. If such a slot is `Full` or `Maybe`
 
 **Before a write.** `Write.previous` is the release of what the place holds: always, by flag, or nothing. The value is ready before; then the old one is released, then the new one is stored. If the state is `Maybe`, the write is a first store on some paths.
 
-**Flags.** A place gets a flag only if some edge or some write asks for it. `set` lists the `completed` edges of all operations that fill the place, `clear` those that empty it. A flag is clear whenever control enters the scope of its slot. So `Flag` gets the field `scope`, and a backend clears the flag there. Without this an owner of the previous round of a loop would be released again:
+**Flags.** A place gets a flag only if some edge or some write asks for it. `set` lists the `completed` edges of all operations that fill the place, `clear` those that empty it. A flag has its start value whenever control enters the scope of its slot. So `Flag` has the field `scope`, and a backend resets the flag there. An owned input is there without any operation that fills it, so its flag starts as set. Without the reset an owner of the previous round of a loop would be released again:
 
     while (more()) { let r: R; if (test()) r = new R(); }
 
@@ -108,7 +115,7 @@ A type that must be finished has no release. If such a slot is `Full` or `Maybe`
 3. Otherwise the pairs form a cycle in which each pair has one direction. On a real path the fields that are there have an order, so not all fields of the cycle are there. `Either` with the flag of the first `Maybe` field of the cycle: one side continues with this field `Full`, the other one without it.
 4. A cycle of fields that are all `Full` cannot happen on a real path. It only appears on a side of step 3. The rest is released in reverse order of declaration, so that the list stays complete.
 
-Each step removes a pair, a field or a `Maybe`, so this ends. Each step that is made charges a unit of work, because many conflicts give a large tree.
+Each step removes a pair, a field or a `Maybe`, so this ends. Each step that is made charges a unit of work, because many conflicts give a large tree. Fields with a `plain` duty have no observable order, so their pairs are ignored. If the whole object is `plain`, no test for "all there" is made.
 
 The flag of a pair says that `y` came after `x`. The operations that fill `y` set it, those that fill `x` clear it. If the field can be there already, the change has `unless` with the flag of the field. A flag exists only if a list asks for it.
 

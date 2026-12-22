@@ -14,13 +14,16 @@ import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 
 // A slot that an operation reads. `fixed` is true if only the loan in the slot matters and not what it refers to.
+// `taken` is true if the operation takes the value over, so the slot is empty afterwards.
 export class SlotInput implements ImplicitlyCopyable {
     readonly slot: SlotId;
     readonly fixed: boolean;
+    readonly taken: boolean;
 
-    constructor(slot: SlotId, fixed: boolean) {
+    constructor(slot: SlotId, fixed: boolean, taken: boolean) {
         this.slot = slot;
         this.fixed = fixed;
+        this.taken = taken;
     }
 }
 
@@ -34,10 +37,10 @@ export class Inputs {
     count(): uint32 { return rowCount(this.rows); }
     at(position: uint32): SlotInput { return rowAt(this.rows, position); }
 
-    private slot(this: mut<Inputs>, slot: SlotId): void { appendRow(this.rows, new SlotInput(slot, false)); }
+    private slot(this: mut<Inputs>, slot: SlotId): void { appendRow(this.rows, new SlotInput(slot, false, false)); }
 
     private taken(this: mut<Inputs>, value: Taken): void {
-        if (is<Id<Slot>>(value)) this.slot(value);
+        if (is<Id<Slot>>(value)) appendRow(this.rows, new SlotInput(value, false, true));
     }
 
     private list(this: mut<Inputs>, body: BodyRows, values: Run<Taken>): void {
@@ -50,7 +53,7 @@ export class Inputs {
     private place(this: mut<Inputs>, body: BodyRows, id: PlaceId, addressed: boolean): void {
         const place = body.places.at(id);
         const root = place.root;
-        if (is<Id<Slot>>(root)) appendRow(this.rows, new SlotInput(root, addressed && referent(body, place)));
+        if (is<Id<Slot>>(root)) appendRow(this.rows, new SlotInput(root, addressed && referent(body, place), false));
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
             const step = body.steps.at(body.pool.at(place.steps, position));
             if (!is<ElementStep>(step)) continue;

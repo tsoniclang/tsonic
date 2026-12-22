@@ -108,7 +108,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 2. When every body exists: `scan(summaries, instance, body, evidence, reports): boolean` for each. It keeps the own failures and the calls of the body, not the body. Then `solve(summaries): Effects`, which takes the summaries over. Only failure is propagated. A body whose calls never return because they are recursive still completes: only a declaration says that a function does not.
 3. `verify(body, effects, evidence, reports): Verified | null`, which takes the body over. Null after a finding or a refused charge.
 
-`Effects` answers `fails(instance)` and `completes(instance)`. `Evidence` is an interface with two queries: `span(origin): Span`, and `truth(constant): boolean` for a test that is a constant. [03](03-ownership.md#2-what-a-place-holds) adds `end(origin)`. The same object serves both calls.
+`Effects` answers `fails(instance)` and `completes(instance)`. `Evidence` is an interface with two queries: `span(origin): Span`, and `truth(constant): boolean` for a test that is a constant. [03](03-ownership.md#1-files) adds queries about types. The same object serves both calls.
 
 **What lowering promises.** Verify relies on these and does not test them again. A broken promise is a fault of the compiler, not a finding.
 
@@ -117,6 +117,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 - If typing knows the value of a test, the test is a constant operand. What the test reads or does otherwise runs once before the `Choose`. For verify, only one arm of such a `Choose` is reachable. Typing and verify therefore agree on what can be reached: `if (true) return 1;` returns on every path.
 - Each read of a named place in the source is an operation with the origin of that read: a `Copy`, `Move` or `Borrow` into a temporary, or a `Test`. The operands of computations are temporaries and constants. `y + y` contains two reads with two positions.
 - A scope is entered again only through a loop. The state at the start of a loop is joined with the entry, where the slots of the scopes inside hold nothing. So a scope starts empty each time, and nothing has to clear its slots.
+- Operations are numbered in the order of the source text: the blocks of an operation come before the operation itself.
 - The end of a loop's body and step, of an arm and of a `Scope` is the end of a block. No `Leave` stands for it.
 
 **The walk.** `Forward` goes along control once, with one frame for each open operation that has blocks, so the depth of the source does not use the stack of the host. It asks `outcome` whether an operation fails and completes. For each operation that is reached it calls the rule:

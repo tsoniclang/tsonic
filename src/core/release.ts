@@ -19,15 +19,18 @@ export class FlagChange implements ImplicitlyCopyable {
     }
 }
 
-// Remembers how control got here. It is clear when control enters the scope, also in a later round of a loop.
+// Remembers how control got here. It has the value `start` when control enters the scope, also in a later round of a loop.
+// Only an owner that is there from the beginning starts as true.
 // A target can use an unusual value of the place instead of storage for the flag.
 export class Flag implements ImplicitlyCopyable {
     readonly scope: ScopeId;
+    readonly start: boolean;
     readonly set: Run<FlagChange>;
     readonly clear: Run<FlagChange>;
 
-    constructor(scope: ScopeId, set: Run<FlagChange>, clear: Run<FlagChange>) {
+    constructor(scope: ScopeId, start: boolean, set: Run<FlagChange>, clear: Run<FlagChange>) {
         this.scope = scope;
+        this.start = start;
         this.set = set;
         this.clear = clear;
     }
