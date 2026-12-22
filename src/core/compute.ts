@@ -1,24 +1,12 @@
 import type { TypeRow } from "../types/type-rows.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import { conversionRule, type ConversionRule } from "../types/domains.js";
-import type { ArithmeticPolicy } from "../types/operators.js";
+import type { ArithmeticPolicy, CompareSubject, NumericOperation, Relation } from "../types/operators.js";
 import type { NumericDomain } from "../names/standard.js";
 import type { NumericOperator } from "../syntax/operators.js";
 import type { Operand, PlaceId } from "./place.js";
 import type { Run } from "./run.js";
 import type { SlotId } from "./slot.js";
-
-export class NumericOperation implements ImplicitlyCopyable {
-    readonly operator: NumericOperator;
-    readonly domain: NumericDomain;
-    readonly policy: ArithmeticPolicy;
-
-    constructor(operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy) {
-        this.operator = operator;
-        this.domain = domain;
-        this.policy = policy;
-    }
-}
 
 // The count of a shift is a uint32. Every other pair of operands has the domain of the result.
 export class Arithmetic implements ImplicitlyCopyable {
@@ -54,37 +42,6 @@ export class Unary implements ImplicitlyCopyable {
         this.operand = operand;
     }
 }
-
-class Relation implements ImplicitlyCopyable {
-    readonly label: string;
-
-    constructor(label: string) { this.label = label; }
-    same(other: Relation): boolean { return this.label === other.label; }
-}
-
-class PlainSubject implements ImplicitlyCopyable {
-    readonly label: string;
-
-    constructor(label: string) { this.label = label; }
-    same(other: PlainSubject): boolean { return this.label === other.label; }
-}
-
-export type { PlainSubject, Relation };
-
-export const relationEqual = new Relation("equal");
-export const relationNotEqual = new Relation("not equal");
-export const relationLess = new Relation("less");
-export const relationLessEqual = new Relation("less or equal");
-export const relationGreater = new Relation("greater");
-export const relationGreaterEqual = new Relation("greater or equal");
-
-export const compareTruth = new PlainSubject("truth");
-export const compareText = new PlainSubject("text");
-export const compareIndex = new PlainSubject("index");
-// Two loans of the same object.
-export const compareIdentity = new PlainSubject("identity");
-
-export type CompareSubject = NumericDomain | PlainSubject;
 
 export class Compare implements ImplicitlyCopyable {
     readonly result: SlotId;

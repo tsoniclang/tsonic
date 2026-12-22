@@ -425,5 +425,3 @@ export class Types {
         return this.rows.add(new TypeRow(new UnionType(range), range.open, range.patterned));
     }
 }
-
-export { ParameterList } from "./type-rows.js";
