@@ -20,7 +20,7 @@ function named(ledger: Ledger, slot: SlotId): boolean { return ledger.body.rows.
 // Where the slot got its value.
 export function filledAt(ledger: Ledger, slot: SlotId, otherwise: Span): Span {
     const filler = ledger.scopes.filler(slot);
-    return filler === null ? otherwise : spanOf(ledger, filler);
+    return filler === null ? otherwise : ledger.evidence.filled(ledger.body.rows.operations.at(filler).origin);
 }
 
 // The whole declaration of a slot. A temporary has only the operation that filled it.
@@ -61,7 +61,7 @@ export class Blame {
         const cause = this.search.cause(ledger, held, this.endings, cell, new Window(since, operation));
         if (cause === null) return true;
         const root = ledger.rootOf(cause);
-        const site = spanOf(ledger, since ?? operation);
+        const site = since === null ? spanOf(ledger, operation) : filledAt(ledger, slot, spanOf(ledger, operation));
         if (named(ledger, root)) {
             this.journal.add(new Misuse(issueLOAN02, site, declared(ledger, root, site)));
             return false;

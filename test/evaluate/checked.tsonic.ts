@@ -38,6 +38,7 @@ class Answers implements Evidence {
         if (!is<ScalarConstant>(row)) throw new Error("The index is not a number");
         return row.value.bits.low;
     }
+    filled(origin: Origin): Span { return this.span(origin); }
     root(origin: Origin): Span { return this.span(origin); }
     member(origin: Origin, depth: uint32): Span { return this.span(origin); }
     declaration(name: Origin): Span { return this.span(name); }

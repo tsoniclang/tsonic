@@ -85,6 +85,7 @@ export class BodyEvidence implements Evidence {
         return this.syntax.span(names.at(names.count() - 1 - depth));
     }
 
+    filled(origin: Origin): Span { return this.span(origin); }
     root(origin: Origin): Span { return this.projection(origin, null); }
     member(origin: Origin, depth: uint32): Span { return this.projection(origin, depth); }
 
