@@ -1,15 +1,11 @@
+import type { RowField, EnvelopeField, InvalidField, InputCode } from "../platform/vocabulary.js";
+export type { DescriptorField, InputCode } from "../platform/vocabulary.js";
 import { budgetBytes, budgetModules, budgetWork, chargeDecode, chargeInventory, type Budget } from "./charges.js";
 import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
 import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type ByteWidth, narrowWidth } from "../platform/input.js";
-import { Charge, Counter, type Dimension, dimensionName, LimitIssue } from "./limits.js";
+import { Charge, Counter, dimensionName, LimitIssue } from "./limits.js";
 import type { ModuleKey, ProjectLimits } from "./project.js";
-
-export type DescriptorField = "key" | "logicalPath" | "diagnosticPath" | "utf8";
-type RowField = "row" | DescriptorField;
-type EnvelopeField = "prelude" | "project" | "root" | "inputs" | "limits" | "evaluation";
-type InvalidField = "external" | "mappings" | EnvelopeField | Dimension | RowField;
-export type InputCode = "IN01" | "IN02" | "IN03" | "IN04" | "IN05" | "IN06" | "IN07" | "IN08" | "IN09";
 
 export class InputIssue {
     readonly #code: InputCode;

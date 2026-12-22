@@ -1,15 +1,11 @@
+import type { NumericKind, TypeKind } from "../platform/vocabulary.js";
+export type { NumericKind, TypeKind } from "../platform/vocabulary.js";
 import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32,
     domainUInt64, domainUInt8, kindAbsence, kindApplication, kindAtomic, kindBoolean, kindCallable, kindError,
     kindFin, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNever, kindNominal, kindSelf, kindSequence,
     kindShared, kindStaticValue, kindString, kindTask, kindTypeConstructor, kindUnion, kindVariable, kindVoid,
     kindWeak, kindWildcard, numeric, type Kind, type NumericDomain } from "./type-kinds.js";
 import { Error } from "../platform/core.js";
-
-export type NumericKind = "Int8" | "Int16" | "Int32" | "Int64" | "UInt8" | "UInt16" | "UInt32" | "UInt64"
-    | "Float32" | "Float64";
-export type TypeKind = NumericKind | "Boolean" | "String" | "Never" | "Absence" | "Void" | "FixedArray" | "Fin"
-    | "Shared" | "Weak" | "Atomic" | "Mutex" | "Guard" | "Task" | "Sequence" | "Error" | "Self" | "TypeConstructor"
-    | "StaticValue" | "Callable" | "Variable" | "Union" | "Nominal" | "Interface" | "Application" | "Wildcard";
 
 export function numericName(domain: NumericDomain): NumericKind {
     if (domain.same(domainInt8)) return "Int8";

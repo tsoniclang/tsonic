@@ -1,3 +1,6 @@
+import type { ThreadCapability, TransferCapability, ArgumentAccess, OriginShape, ResultAccess, StandardModule,
+    CoreKind, RootKind, FunctionKind } from "../platform/vocabulary.js";
+export type { ThreadCapability, TransferCapability, ArgumentAccess, OriginShape, ResultAccess } from "../platform/vocabulary.js";
 import { numericName, type NumericKind, type TypeKind, typeName } from "../model/type-names.js";
 import { formField, formStaticMethod } from "../syntax/forms.js";
 import { issueCredential } from "../platform/identity.js";
@@ -17,14 +20,9 @@ import type { PassingMode, Types } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
 
-export type ThreadCapability = "Sendable" | "Shareable";
-export type TransferCapability = "Movable" | "Copyable" | "ImplicitlyCopyable";
-
 function transferName(value: Transfer): TransferCapability {
     return value.implicit() ? "ImplicitlyCopyable" : value.moveOnly() ? "Movable" : "Copyable";
 }
-
-export type ArgumentAccess = "ReadArgument" | "MutArgument" | "OwnedArgument";
 
 export function argumentAccess(mode: PassingMode): ArgumentAccess {
     if (mode.read()) return "ReadArgument";
@@ -32,9 +30,6 @@ export function argumentAccess(mode: PassingMode): ArgumentAccess {
     if (mode.owned()) return "OwnedArgument";
     throw new Error("Unknown argument access");
 }
-
-export type OriginShape = "Leaf" | "Subtree" | "Common";
-export type ResultAccess = "Read" | "Mut" | "Value";
 
 export function resultAccess(mode: ResultMode): ResultAccess {
     if (mode.value()) return "Value";
@@ -50,7 +45,7 @@ export class CheckedRoot {
         this.#data = data;
     }
 
-    kind(): "Application" | "Library" { return isLeft(this.#data.selected) ? "Application" : "Library"; }
+    kind(): RootKind { return isLeft(this.#data.selected) ? "Application" : "Library"; }
 
     module(): ModuleRef {
         return issueCredential(this.#data.refs.module, leftValue(this.#data.selected).module);
@@ -64,20 +59,12 @@ export class CheckedRoot {
     }
 }
 
-type StandardModule = "Core" | "Collections" | "Resources";
-
 function standardName(library: Library): StandardModule {
     if (library.same(coreModule)) return "Core";
     if (library.same(collectionsModule)) return "Collections";
     if (library.same(resourcesModule)) return "Resources";
     throw new Error("Unknown standard module");
 }
-
-type CoreKind = "Scalar" | "Resource" | "Collection" | "Capability"
-    | "ComptimeOperation" | "OverflowScope" | "MutableAccess" | "OriginContract"
-    | "BorrowAccess" | "OwnedAccess" | "OperatorTable" | "ConstructorBound"
-    | "PatternOperation" | "UnsafeOperation" | "MoveOperation" | "CopyOperation"
-    | "ReferenceDecorator" | "DropDecorator" | "FinishDecorator";
 
 export class CheckedCore {
     readonly #definition: CoreDeclaration;
@@ -180,7 +167,7 @@ export class CheckedDeclaration {
         return issueCredential(this.#data.refs.module, this.#data.bindings.syntax().fileOf(definition).position);
     }
     definition(): NodeRef { return issueCredential(this.#data.refs.node, this.#data.bindings.definition(this.#id).index()); }
-    functionKind(): "Ordinary" | "Async" | "Generator" {
+    functionKind(): FunctionKind {
         const modifier = this.#data.bindings.syntax().functionModifier(this.#data.bindings.definition(this.#id));
         return modifier === null ? "Ordinary" : modifier.generator ? "Generator" : "Async";
     }

@@ -1,3 +1,5 @@
+import type { NodeKind } from "../platform/vocabulary.js";
+export type { NodeKind } from "../platform/vocabulary.js";
 import { type SyntaxForm, formAdd, formAmpAssign, formArrow, formArrowParameter, formAssign, formAwait,
     formBindingName, formBitAnd, formBitOr, formBitXor, formBlock, formBooleanType, formBreak, formCall, formCatch,
     formCatchParameter, formClass, formCoalesce, formComplement, formConditional, formConst, formConstruct,
@@ -26,25 +28,6 @@ import { Error, type borrow, type owned, type uint32 } from "../platform/core.js
 import type { SyntaxFile } from "../syntax/tree.js";
 import type { ProgramData } from "./data.js";
 import { type NodeRef, Read, ReferenceRange, validate } from "./references.js";
-
-export type NodeKind = "Module" | "OperatorBase" | "ReceiverName" | "MemberName" | "ConstructorName" |
-    "DecoratorName" | "LinkName" | "BindingName" | "TypeName" | "TypeHead" | "ValueName" | "StringLiteral" |
-    "ModulePath" | "SelfType" | "VoidType" | "BooleanType" | "StringType" | "NeverType" | "NullType" |
-    "UndefinedType" | "IntegerArgument" | "Magnitude" | "TrueArgument" | "FalseArgument" | "Static" | "Private" |
-    "Public" | "Readonly" | "This" | "IntegerLiteral" | "FloatLiteral" | "TrueLiteral" | "FalseLiteral" |
-    "NullLiteral" | "Try" | "Catch" | "Finally" | "Block" | "If" | "For" | "While" | "Break" | "Continue" |
-    "Return" | "ExpressionStatement" | "Throw" | "Yield" | "Using" | "Let" | "Const" | "UninitializedLet" |
-    "ForUpdate" | "ModuleConstant" | "Assign" | "PlusAssign" | "MinusAssign" | "StarAssign" | "SlashAssign" |
-    "PercentAssign" | "XorAssign" | "AmpAssign" | "PipeAssign" | "ShiftLeftAssign" | "ShiftRightAssign" |
-    "Function" | "ExternalFunction" | "Method" | "StaticMethod" | "Requirement" | "CatchParameter" |
-    "ArrowParameter" | "NegativeArgument" | "OperatorKey" | "Interface" | "Implements" | "ReceiverParameter" |
-    "Member" | "Field" | "Constructor" | "ConstructorTarget" | "Decorator" | "Class" | "Import" | "TypeImport" |
-    "ExportList" | "TypeExport" | "Link" | "TypeLink" | "Await" | "Arrow" | "Construct" | "Call" | "Index" |
-    "GroupedExpression" | "LogicalNot" | "Complement" | "UnaryPlus" | "UnaryMinus" | "Conditional" | "Add" |
-    "Subtract" | "Multiply" | "Divide" | "Remainder" | "BitAnd" | "BitOr" | "BitXor" | "ShiftLeft" | "ShiftRight"
-    | "Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Coalesce" | "LogicalAnd" | "LogicalOr" | "StrictEqual"
-    | "StrictNotEqual" | "Parameter" | "GroupedType" | "UnionType" | "OriginMap" | "OriginField" | "FunctionType"
-    | "SignatureInput" | "TypeAlias" | "TypeApplication" | "TypeArguments" | "TypeParameters" | "TypeParameter";
 
 function nodeKind(form: SyntaxForm): NodeKind {
     if (form.same(formModule)) return "Module";

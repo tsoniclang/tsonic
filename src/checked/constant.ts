@@ -1,6 +1,7 @@
+import type { ConstantKind } from "../platform/vocabulary.js";
 import { issueCredential } from "../platform/identity.js";
 import { kindAbsence, numeric } from "../model/type-kinds.js";
-import { numericName, type NumericKind } from "../model/type-names.js";
+import { numericName } from "../model/type-names.js";
 import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
 import { constantAggregate, constantFin, constantScalar, constantText, type Aggregate, type ConstantValue } from "../types/value.js";
@@ -28,7 +29,7 @@ export class CheckedConstant {
         this.#value = value;
     }
 
-    kind(): NumericKind | "String" | "Boolean" | "Absence" | "Fin" | "FixedArray" | "Nominal" {
+    kind(): ConstantKind {
         const scalar = constantScalar(this.#value);
         if (scalar !== null) {
             const domain = numeric(scalar.kind);

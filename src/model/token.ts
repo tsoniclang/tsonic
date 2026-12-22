@@ -1,27 +1,7 @@
+import type { TokenKind } from "../platform/vocabulary.js";
+export type { AssignmentToken, NumericToken, TokenKind, Expectation, TypeProduction, HandlerClause, ProtectedForm,
+    ContainerForm, StatementProduction, Production } from "../platform/vocabulary.js";
 import { Error, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
-
-export type AssignmentToken = "Assign" | "PlusAssign" | "MinusAssign" | "StarAssign" | "SlashAssign" | "PercentAssign"
-    | "XorAssign" | "AmpAssign" | "PipeAssign" | "ShiftLeftAssign" | "ShiftRightAssign";
-
-export type NumericToken = "Integer" | "Float";
-
-export type TokenKind = "Export" | "Function" | "Void" | "BooleanType" | "Word"
-    | "LParen" | "RParen" | "Colon" | "LBrace" | "RBrace" | "Semicolon"
-    | "LBracket" | "RBracket" | "At" | "Comma" | "Dot" | "Less" | "Greater" | "Tilde"
-    | "LessEqual" | "GreaterEqual" | "ShiftLeft" | "ShiftRight"
-    | "Plus" | "Minus" | "Star" | "Slash" | "Percent" | "Xor" | "Amp" | "Pipe"
-    | AssignmentToken | "And" | "Or" | "Coalesce" | "Question"
-    | "Bang" | "Equal" | "NotEqual" | "Arrow" | NumericToken | "String"
-    | "End" | "Error" | "Other";
-
-export type Expectation = TokenKind | "Statement" | "From" | "BindingName" | "Result" | "Type" | "Expression" | "CatchOrFinally";
-export type TypeProduction = "Bound" | "Constraint" | "Local" | "Parameters" | "Result" | "TypeAlias" | "Class" | "Expression";
-export type HandlerClause = "Catch" | "Finally";
-export type ProtectedForm = "Try" | HandlerClause;
-export type ContainerForm = "Block" | "If" | "For" | "While";
-export type StatementProduction = "Break" | "Continue" | "Return" | "ExpressionStatement" | "Throw" | "Yield" | "Using";
-export type Production = TypeProduction | ProtectedForm | ContainerForm | StatementProduction
-    | "Interface" | "Decorator" | "ModuleList" | "Declaration" | "BindingName";
 
 export class Token implements ImplicitlyCopyable {
     private readonly code: uint32;

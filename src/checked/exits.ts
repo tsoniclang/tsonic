@@ -1,3 +1,5 @@
+import type { ReleaseKind, ExitKind } from "../platform/vocabulary.js";
+export type { ReleaseKind, ExitKind } from "../platform/vocabulary.js";
 import { actBranch, actTry } from "../check/action-kinds.js";
 import { formFor, formIf, formReturn, formThrow } from "../syntax/forms.js";
 import { type ContextId, type InstanceId, sameDeclarationId, type ScopeId } from "../model/ids.js";
@@ -15,8 +17,6 @@ import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { ProgramData } from "./data.js";
 import type { ContextRef, NodeRef, ScopeRef } from "./references.js";
-
-export type ReleaseKind = "Release" | "GuardRelease" | "MustFinish";
 
 export function releaseName(slot: ReleaseSlot): ReleaseKind {
     if (slot.duty.automatic()) return "Release";
@@ -251,8 +251,6 @@ export function checkExits(syntax: Syntax, bindings: Bindings, bodies: Bodies, r
     if (next !== entry.exitCount()) throw new Error("Unconsumed body exit");
     return count;
 }
-
-export type ExitKind = "Throw" | "Close" | "Break" | "Continue" | "Normal" | "Return" | "NoReturn";
 
 export class CheckedExit {
     readonly #block: NodeRef;

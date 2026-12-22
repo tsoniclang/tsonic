@@ -1,3 +1,7 @@
+import type { ConversionRule, ResourceOperation, UseKind, BranchOutcome, NumericOperator, ArithmeticPolicy,
+    ReceiverAccess, InvocationEndpoint, ReleaseRole, IndexMode, CallReceiver, PlacePart, LiveRole, CallArgument } from "../platform/vocabulary.js";
+export type { ConversionRule, ResourceOperation, UseKind, BranchOutcome, NumericOperator, ArithmeticPolicy,
+    InvocationEndpoint } from "../platform/vocabulary.js";
 import { scalarConstant } from "../types/value.js";
 import { kindInterface } from "../model/type-kinds.js";
 import { numericName, type NumericKind } from "../model/type-names.js";
@@ -32,7 +36,7 @@ import { headerAnnotation, headerArityLiteral, headerBlock, headerClass, headerC
 import { issueCredential } from "../platform/identity.js";
 import { captureStorage } from "../check/captures.js";
 import { InterfaceSupply } from "../check/interfaces.js";
-import { argumentAccess, type ArgumentAccess, resultAccess, type ResultAccess } from "./observations.js";
+import { argumentAccess, resultAccess, type ResultAccess } from "./observations.js";
 import { CheckedConstant } from "./constant.js";
 import type { Bodies, CheckedContext } from "../check/contexts.js";
 import type { Capture, CapturePlan } from "../check/environment.js";
@@ -50,35 +54,6 @@ import type { Syntax } from "../syntax/tree.js";
 import type { PassingMode, Environment } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
-
-export type ConversionRule = "Preserve" | "IntegerModulo" | "RoundInteger" | "TruncateOrFault" | "RoundFloat";
-export type ResourceOperation = "Weaken" | "Upgrade" | "Lock" | "Load" | "Store";
-
-export type UseKind = "StaticRead" | "ComptimeTarget" | "Comptime" | "ModuleConstant" | "ConstantRead" | "Break"
-    | "Continue" | "ClassQualifier" | "OperatorCall" | "OperatorUpdate" | "Coalesce" | "Conditional" | "AndThen"
-    | "OrElse" | "TypeTest" | "PatternTarget" | "Await" | "Yield" | "ResourceBuild" | "ResourceTarget"
-    | "ResourceCall" | "PayloadRead" | "PayloadPlace" | "PayloadCopy" | "FixedArrayZero" | "FixedArrayElements"
-    | "ArrayName" | "ArrayTarget" | "FinQualifier" | "FinFactoryName" | "FinFactory" | "FinFrom" | "Branch" | "Try"
-    | "CopyTarget" | "ExplicitCopy" | "MoveTarget" | "ExplicitMove" | "CatchParameter" | "ConditionalLocalWrite"
-    | "LocalName" | "DeclareLocal" | "BindLocal" | "LocalRead" | "LocalCopy" | "LocalPlace" | "InitializeLocal"
-    | "ReplaceLocal" | "MethodCall" | "MethodTarget" | "MethodName" | "Construct" | "ConditionalFieldWrite"
-    | "FieldName" | "InitializeField" | "ReplaceField" | "IndexRead" | "IndexCopy" | "IndexPlace" | "FieldRead"
-    | "FieldCopy" | "FieldPlace" | "Arithmetic" | "Compound" | "OverflowTarget" | "CheckOverflow" | "Numeric"
-    | "Throw" | "Catch" | "Finally" | "ResourceName" | "ResourceConstructor" | "OperationName" | "PayloadName"
-    | "ReplacePayload" | "Acknowledgement" | "ReplaceIndex" | "ReceiverCopy" | "Receiver" | "ConstructorTarget"
-    | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not" | "Equal"
-    | "NotEqual" | "Return" | "Discard" | "ParameterRead" | "ParameterCopy" | "ParameterPlace"
-    | "InitializeParameter" | "ConditionalParameterWrite" | "ReplaceParameter" | "ExternalValue" | "ExternalTarget"
-    | "FunctionValue" | "FunctionTarget" | "SourceCall" | "ExternalCall" | "Unsafe" | "UnsafeTarget" | "ValueCall"
-    | "ConversionTarget" | "Convert" | "ArrowParameter" | "ArrowParameterName" | "Closure" | "MoveClosure"
-    | "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate"
-    | "Constructor" | "ConstructorTemplate" | "Function" | "FunctionTemplate" | "ExternalFunction" | "Interface"
-    | "Requirement" | "Field" | "Class" | "TypeAlias" | "StaticArgument" | "StaticBound" | "Magnitude"
-    | "OperatorKey" | "OperatorBase" | "ConstructorBound" | "ArityLiteral" | "ConstraintApplication"
-    | "TypeArguments" | "Implements" | "ReceiverParameter" | "ReceiverName" | "Static" | "Private" | "Public"
-    | "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation"
-    | "Block" | "OriginTerm" | "SignatureInput" | "SignatureName" | "TypeName" | "TypeHead" | "TypeParameters"
-    | "TypeParameter" | "TypeParameterName";
 
 export function useKind(bodies: Bodies, site: NodeId, context: ContextId): UseKind | null {
     const role = bodies.headerAt(site, context);
@@ -262,12 +237,6 @@ export function useKind(bodies: Bodies, site: NodeId, context: ContextId): UseKi
     throw new Error("Missing checked header name");
 }
 
-export type BranchOutcome = "Then" | "Else" | "Either" | "Neither";
-
-export type NumericOperator = "Add" | "Subtract" | "Multiply" | "Divide" | "Remainder" | "BitAnd" | "BitOr" |
-    "BitXor" | "ShiftLeft" | "ShiftRight" | "Less" | "LessEqual" | "Greater" | "GreaterEqual" | "Positive" |
-    "Negate" | "Complement";
-
 function operatorName(key: NumericOperatorKey): NumericOperator {
     if (key.same(opAdd)) return "Add";
     if (key.same(opSubtract)) return "Subtract";
@@ -289,8 +258,6 @@ function operatorName(key: NumericOperatorKey): NumericOperator {
     throw new Error("Unexpected NumericOperator");
 }
 
-export type ArithmeticPolicy = "Exact" | "Wrapping" | "Checked" | "IEEE";
-
 function modeName(key: ArithmeticPolicyKey): ArithmeticPolicy {
     if (key.same(modeExact)) return "Exact";
     if (key.same(modeWrapping)) return "Wrapping";
@@ -299,17 +266,12 @@ function modeName(key: ArithmeticPolicyKey): ArithmeticPolicy {
     throw new Error("Unexpected ArithmeticPolicy");
 }
 
-type ReceiverAccess = "Read" | "Mut" | "Owned";
-
 function receiverAccess(mode: PassingMode): ReceiverAccess {
     if (mode.read()) return "Read";
     if (mode.mutable()) return "Mut";
     if (mode.owned()) return "Owned";
     throw new Error("Unknown receiver access");
 }
-
-export type InvocationEndpoint = "SourceEndpoint" | "TemplateEndpoint" | "RequirementEndpoint" | "InterfaceEndpoint"
-    | "ExternalEndpoint" | "CallableValueEndpoint";
 
 export class CheckedInterfaceDelivery {
     readonly #data: borrow<ProgramData>;
@@ -434,8 +396,6 @@ function interfaceReceiver(data: ProgramData, owner: CheckedContext, base: NodeI
     const type = data.bodies.projectType(types, key, receiver.type);
     return types.kind(type).same(kindInterface) ? type : null;
 }
-
-type ReleaseRole = "Binding" | "Temporary" | "Installation" | "Overwrite";
 
 function requireRelease(data: ProgramData, owner: CheckedContext, node: NodeId): ReleaseSlot {
     const slot = data.bodies.contextRelease(owner, node);
@@ -632,7 +592,7 @@ export class CheckedUse {
         return issueCredential(this.#data.refs.node, this.#data.bodies.ops.localOf(action).index());
     }
 
-    indexMode(): "Constant" | "Bounded" | "Dynamic" {
+    indexMode(): IndexMode {
         const action = indexSelection(this.#data.bodies, this.#node);
         if (action.bounded) return "Bounded";
         return elementOrdinal(this.#data.bodies, this.#owner, this.#node, action) === null ? "Dynamic" : "Constant";
@@ -751,7 +711,7 @@ export class CheckedUse {
         return issueCredential(this.#data.refs.node, valueCall(this.#data.bodies, this.#node).exclusiveAt(index).index());
     }
 
-    receiverAccess(): ReceiverAccess | "Static" {
+    receiverAccess(): CallReceiver {
         if (this.#role === "StaticMethod" || this.#role === "StaticMethodTemplate") return "Static";
         if (this.#role === "Requirement" || this.#role === "Method" || this.#role === "MethodTemplate") {
             return receiverAccess(this.#data.headers.receiverAccess(this.#data.bindings.syntax(), this.#owner.declaration));
@@ -980,19 +940,19 @@ export class CheckedUse {
         return issueCredential(this.#data.refs.node, this.#data.bindings.syntax().argument(this.#node, slot).index());
     }
 
-    receiverPlace(): "Whole" | "Payload" {
+    receiverPlace(): PlacePart {
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null || !action.kind.same(actMethodCall) || !this.#data.bodies.ops.methodCall.get(action).target.mutatesReceiver()) throw new Error("Not an exclusive receiver");
         return this.#data.bodies.takesPayload(this.#data.bodies.ops.methodCall.get(action).target.base) ? "Payload" : "Whole";
     }
 
-    updatePlace(): "Whole" | "Payload" {
+    updatePlace(): PlacePart {
         if (this.#role !== "Compound" && this.#role !== "OperatorUpdate") throw new Error("Not an update");
         const actual = this.#data.bindings.syntax().child(this.#node, 0);
         return this.#data.bodies.takesPayload(actual) ? "Payload" : "Whole";
     }
 
-    argumentPlace(slot: uint32): "Whole" | "Payload" {
+    argumentPlace(slot: uint32): PlacePart {
         if (this.argumentAccess(slot) !== "MutArgument") throw new Error("Not an exclusive argument");
         const actual = this.#data.bindings.syntax().argument(this.#node, slot);
         return this.#data.bodies.takesPayload(actual) ? "Payload" : "Whole";
@@ -1006,7 +966,7 @@ export class CheckedUse {
         return issueCredential(this.#data.refs.node, suspension(this.#data.bodies, this.#node).at(position).source.index());
     }
 
-    liveRole(position: uint32): "Binding" | "Prepared" {
+    liveRole(position: uint32): LiveRole {
         return suspension(this.#data.bodies, this.#node).at(position).prepared ? "Prepared" : "Binding";
     }
 
@@ -1038,7 +998,7 @@ export class CheckedUse {
         return this.#data.bodies.requiresIndependent(this.#node);
     }
 
-    argumentAccess(slot: uint32): ArgumentAccess | "MoveArgument" {
+    argumentAccess(slot: uint32): CallArgument {
         if (!isUint32(slot) || slot >= this.argumentCount()) invalidRange("Invalid argument");
         const action = this.#data.bodies.actionAt(this.#node);
         if (action !== null && action.kind.same(actFixedArrayElements)) return "OwnedArgument";

@@ -1,12 +1,8 @@
+import type { ExternalWrite, ExternalCallback, ExternalFailure, ExternalAffinity, ExternalCondition } from "../platform/vocabulary.js";
+export type { ExternalWrite, ExternalCallback, ExternalFailure, ExternalAffinity, ExternalCondition } from "../platform/vocabulary.js";
 import type { NodeId } from "./ids.js";
 import type { borrow, ImplicitlyCopyable, owned, uint32 } from "../platform/core.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
-
-export type ExternalWrite = "None" | "Contents" | "Replace";
-export type ExternalCallback = "Never" | "DuringCall" | "Retained";
-export type ExternalFailure = "Never" | "MayFail";
-export type ExternalAffinity = "Independent" | "CallingThread";
-export type ExternalCondition = "None" | "ExcludeSignedMinimum" | "Residual";
 
 export class ExternalParameter implements ImplicitlyCopyable {
     readonly #normal: ExternalWrite;

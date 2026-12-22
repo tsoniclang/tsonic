@@ -1,3 +1,5 @@
+import type { ReferenceCode } from "../platform/vocabulary.js";
+export type { ReferenceCode } from "../platform/vocabulary.js";
 import type { CoreDeclaration } from "../model/core.js";
 import type { ContextId, DeclarationId, EntryId, ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import { chooseLeft, chooseRight, isLeft, leftValue, rightValue, type Choice } from "../platform/choice.js";
@@ -12,8 +14,6 @@ export type TypeRef = Credential<TypeId>;
 export type EntryRef = Credential<EntryId>;
 export type ScopeRef = Credential<ScopeId>;
 export type ContextRef = Credential<ContextId>;
-
-export type ReferenceCode = "REF01" | "REF02" | "REF03" | "REF04";
 
 export class ReferenceIssue implements ImplicitlyCopyable {
     readonly #code: ReferenceCode;

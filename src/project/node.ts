@@ -70,6 +70,42 @@ export function utf8Binding(packageInstance: string): SourceInput {
     return library.input(packageInstance, "platform/utf8.ts", "platform-utf8-1");
 }
 
+export function vocabularyBinding(packageInstance: string): SourceInput {
+    // This package carries public text only. No operation or tag selection
+    // crosses the provider boundary.
+    const library = new Library(
+        'export type ActualText = string; export type ArgumentAccess = string;\n'
+        + 'export type ArithmeticPolicy = string; export type AssignmentToken = string;\n'
+        + 'export type BranchOutcome = string; export type CallArgument = string;\n'
+        + 'export type CallReceiver = string; export type ConstantKind = string;\n'
+        + 'export type ContainerForm = string; export type ConversionRule = string;\n'
+        + 'export type CoreKind = string; export type DescriptorField = string;\n'
+        + 'export type Dimension = string; export type EnvelopeField = string;\n'
+        + 'export type EvaluationFault = string; export type ExitKind = string;\n'
+        + 'export type Expectation = string; export type ExpectedText = string;\n'
+        + 'export type ExternalAffinity = string; export type ExternalCallback = string;\n'
+        + 'export type ExternalCondition = string; export type ExternalFailure = string;\n'
+        + 'export type ExternalWrite = string; export type FunctionKind = string;\n'
+        + 'export type HandlerClause = string; export type IndexMode = string;\n'
+        + 'export type InputCode = string; export type InvalidField = string;\n'
+        + 'export type InvocationEndpoint = string; export type LiveRole = string;\n'
+        + 'export type NodeKind = string; export type NumericKind = string;\n'
+        + 'export type NumericOperator = string; export type NumericToken = string;\n'
+        + 'export type Operation = string; export type OriginShape = string;\n'
+        + 'export type OutcomeKind = string; export type PlacePart = string;\n'
+        + 'export type Production = string; export type ProtectedForm = string;\n'
+        + 'export type ReceiverAccess = string; export type ReferenceCode = string;\n'
+        + 'export type RefusalKind = string; export type ReleaseKind = string;\n'
+        + 'export type ReleaseRole = string; export type ResourceOperation = string;\n'
+        + 'export type ResultAccess = string; export type RootKind = string;\n'
+        + 'export type RowField = string; export type SourceCode = string;\n'
+        + 'export type StandardModule = string; export type StatementProduction = string;\n'
+        + 'export type ThreadCapability = string; export type TokenKind = string;\n'
+        + 'export type TransferCapability = string; export type TypeKind = string;\n'
+        + 'export type TypeProduction = string; export type UseKind = string;\n');
+    return library.input(packageInstance, "platform/vocabulary.ts", "platform-vocabulary-1");
+}
+
 export function privateBinding(packageInstance: string): SourceInput {
     const library = new Library('import type { ImplicitlyCopyable, origins } from "tsonic/core";\n'
         + 'export class PrivateValue<Value extends ImplicitlyCopyable> implements ImplicitlyCopyable {\n'
@@ -419,7 +455,7 @@ export function readFrontend(packageInstance: string, sourceDirectory: string, l
         choiceBinding(packageInstance), coreBinding(packageInstance), floatBinding(packageInstance),
         identityBinding(packageInstance), inputBinding(packageInstance), listBinding(packageInstance),
         nameBinding(packageInstance), privateBinding(packageInstance), stringBinding(packageInstance), unicodeBinding(packageInstance),
-        utf8Binding(packageInstance), wideBinding(packageInstance), wordBinding(packageInstance),
+        utf8Binding(packageInstance), vocabularyBinding(packageInstance), wideBinding(packageInstance), wordBinding(packageInstance),
     ];
     for (const library of libraries) roots.push(library.key());
     return readProject(ProjectRoot.library(roots), files, [], limits, false, libraries);

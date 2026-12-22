@@ -1,3 +1,4 @@
+import type { EvaluationFault, ActualText, ExpectedText } from "../platform/vocabulary.js";
 import { budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames, budgetEvaluationSteps,
     budgetInstances, budgetNodes, chargeFunction, chargeSpecialization, type SemanticCharge, type SyntaxCharge } from "./charges.js";
 import { issueBIND01, issueBIND02, issueBIND03, issueBIND04, issueBIND05, issueBODY01, issueBODY05, issueCALL02,
@@ -8,7 +9,7 @@ import { issueBIND01, issueBIND02, issueBIND03, issueBIND04, issueBIND05, issueB
     type SimpleCode, type SuspensionCode } from "./codes.js";
 import { type Kind } from "./type-kinds.js";
 import { faultBounds, faultConversionRange, faultOverflow, faultShiftRange, faultThrow, faultZeroDivisor, type Fault } from "./operators.js";
-import { typeName, type TypeKind } from "./type-names.js";
+import { typeName } from "./type-names.js";
 import { Error, invalidRange, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Charge, codeName, Counter, type EvaluationSite, EvaluationTrail, type TrailMark, LimitIssue,
@@ -18,8 +19,6 @@ import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { LineLookup } from "./source.js";
 import { readSpan, type Span } from "./span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
-
-type EvaluationFault = "Overflow" | "ZeroDivisor" | "ShiftRange" | "ConversionRange" | "Bounds" | "Throw";
 
 function faultName(fault: Fault): EvaluationFault {
     if (fault.same(faultOverflow)) return "Overflow";
@@ -31,8 +30,8 @@ function faultName(fault: Fault): EvaluationFault {
     throw new Error("Unknown evaluation fault");
 }
 
-export type Actual = EvaluationFault | TokenKind | TypeKind | "Fallthrough" | "Type" | uint32;
-export type Expected = Expectation | "Value" | TypeKind | "Constructor" | "ImplicitlyCopyable" | "Scalar" | "Numeric" | uint32;
+export type Actual = ActualText | uint32;
+export type Expected = ExpectedText | uint32;
 
 export class Finding {
     readonly code: DiagnosticCode;

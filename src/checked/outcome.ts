@@ -1,3 +1,5 @@
+import type { OutcomeKind } from "../platform/vocabulary.js";
+export type { OutcomeKind } from "../platform/vocabulary.js";
 import type { InputIssue } from "../model/admission.js";
 import type { Diagnostics } from "../model/issues.js";
 import type { LimitIssue } from "../model/limits.js";
@@ -9,7 +11,6 @@ export const Accepted = "Accepted";
 export const Rejected = "Rejected";
 export const Invalid = "Invalid";
 export const Limited = "Limited";
-export type OutcomeKind = typeof Accepted | typeof Rejected | typeof Invalid | typeof Limited;
 
 export class InputIssues {
     readonly #issue: InputIssue;

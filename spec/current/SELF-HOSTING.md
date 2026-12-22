@@ -430,6 +430,15 @@ scanned limit of zero.
 Add exact literal magnitudes, work stacks and output storage at their first
 real consumers. They are not dependencies of the cursor or name index.
 
+The vocabulary binding contains only the public text types. The seed
+uses literal unions to restrict each field in emitted TS declarations.
+Each is physically immutable text in common source. Counts remain a
+separate integer alternative. The binding has no functions, tables,
+values or conversions. Select output names from the portable typed facts.
+Validate text inputs at admission before using them for semantic decisions.
+A consumer must never infer that an arbitrary input string is a validated
+contract simply because a seed declaration lists its legal spellings.
+
 Use the private storage binding for typed records that cross the seed
 boundary. For a copyable record the sole slot holds one private value
 of that same type. Protect the value at construction and attach the

@@ -1,3 +1,5 @@
+import type { Dimension, SourceCode, Operation, RefusalKind } from "../platform/vocabulary.js";
+export type { Dimension, SourceCode } from "../platform/vocabulary.js";
 import { budgetBytes, budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames,
     budgetEvaluationSteps, budgetInstances, budgetModules, budgetNodes, budgetWork, chargeAccess, chargeAlias,
     chargeAlternatives, chargeBinding, chargeBodies, chargeCandidate, chargeClass, chargeConformance, chargeConstant,
@@ -13,22 +15,6 @@ import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt,
 import type { ModuleKey } from "./project.js";
 import { fits } from "./range.js";
 import { readSpan, type Span } from "./span.js";
-
-export type Dimension = "modules" | "bytes" | "nodes" | "diagnostics" | "depth" | "work" | "instances"
-    | "evaluationSteps" | "evaluationFrames" | "evaluationBytes";
-
-export type SourceCode = "SYN01" | "SYN02" | "SYN03" | "SYN04" | "SYN05" | "SYN06" | "SYN07" | "SYN08" | "SYN09"
-    | "SYN10" | "BIND01" | "BIND02" | "BIND03" | "BIND04" | "SIG01" | "SIG02" | "SIG03" | "SIG04" | "ENTRY01"
-    | "ENTRY02" | "ENTRY03" | "ENTRY04" | "ENTRY05" | "BODY01" | "BODY02" | "BODY03" | "BODY04" | "BODY05"
-    | "LINK01" | "LINK02" | "LINK03" | "LINK04" | "LINK05" | "LINK06" | "CALL01" | "CALL02" | "CALL03" | "CALL04"
-    | "NUM01" | "NUM02" | "NUM03" | "NUM04" | "BIND05" | "CALL05" | "SIG05" | "SIG06" | "FIELD01" | "FIELD02"
-    | "FIELD03" | "FIELD04" | "FIELD05" | "FIELD06" | "SIG07" | "LOCAL01" | "LOCAL02" | "LOCAL03" | "SIG08"
-    | "ACCESS01" | "ACCESS02" | "ACCESS03" | "CAP01" | "CAP02" | "CAP03" | "CAP04" | "SIG09" | "IMPL01" | "IMPL02"
-    | "KIND01" | "KIND02" | "OP01" | "OP02" | "OP03" | "SIG10" | "BOUND01" | "CALL06" | "LOOP01" | "LOOP02"
-    | "CONST01" | "CONST02" | "CONST03" | "CONST04" | "KIND03" | "MOVE01" | "MOVE02" | "INDEX01" | "INDEX02"
-    | "ARROW01" | "ARROW02" | "ORIGIN01" | "ORIGIN02" | "LOAN01" | "LOAN02" | "EXTERNAL01" | "EXTERNAL02"
-    | "UNSAFE01" | "UNSAFE02" | "UNSAFE03" | "RESOURCE01" | "LOCK01" | "LOCK02" | "DROP01" | "DROP02" | "DROP03"
-    | "FINISH01" | "FINISH02" | "FINISH03" | "CLOSE01" | "SUSPEND01" | "SUSPEND02" | "SUSPEND03" | "SEND01";
 
 export function codeName(code: DiagnosticCode): SourceCode {
     if (code.rank === 0) return "SYN01";
@@ -144,12 +130,6 @@ export function codeName(code: DiagnosticCode): SourceCode {
     if (code.rank === 123) return "SEND01";
     throw new Error("Unknown diagnostic code");
 }
-
-type Operation = SourceCode | "inventory" | "decode" | "interface" | "class" | "decorator" | "link" | "module"
-    | "function" | "parameter" | "type" | "alias" | "expression" | "statement" | "binding" | "headers" | "bodies"
-    | "publication" | "specialization" | "conformance" | "flow" | "access" | "storage" | "constant" | "literal"
-    | "candidate" | "resolution" | "dependency" | "alternatives" | "ordering" | "selection" | "substitution"
-    | "relation";
 
 export function dimensionName(key: Budget): Dimension {
     if (key.same(budgetModules)) return "modules";
@@ -355,7 +335,7 @@ export class LimitIssue {
         this.#site = move(site);
     }
 
-    kind(): "budget" | "capacity" {
+    kind(): RefusalKind {
         return this.#capacity ? "capacity" : "budget";
     }
 
