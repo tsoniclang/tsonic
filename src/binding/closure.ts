@@ -8,7 +8,8 @@ import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, swapRows, 
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { AdmittedProject } from "../source/catalog.js";
 import { parseModule } from "../syntax/declarations.js";
-import { type ParsedFile, Syntax } from "../syntax/tree.js";
+import { type ParsedFile } from "../syntax/file.js";
+import { Syntax } from "../syntax/tree.js";
 import type { ModulePaths } from "./paths.js";
 
 export class Destination implements ImplicitlyCopyable {

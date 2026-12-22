@@ -1,0 +1,134 @@
+import type { ImplicitlyCopyable } from "../platform/core.js";
+import type { Child, Siblings } from "./children.js";
+import type { SyntaxForm } from "./forms.js";
+
+export class Block implements ImplicitlyCopyable {
+    readonly statements: Siblings;
+
+    constructor(statements: Siblings) {
+        this.statements = statements;
+    }
+}
+
+export class Branch implements ImplicitlyCopyable {
+    readonly test: Child;
+    readonly consequent: Child;
+    readonly alternative: Child | null;
+
+    constructor(test: Child, consequent: Child, alternative: Child | null) {
+        this.test = test;
+        this.consequent = consequent;
+        this.alternative = alternative;
+    }
+}
+
+export class WhileLoop implements ImplicitlyCopyable {
+    readonly test: Child;
+    readonly body: Child;
+
+    constructor(test: Child, body: Child) {
+        this.test = test;
+        this.body = body;
+    }
+}
+
+export class ForLoop implements ImplicitlyCopyable {
+    readonly initializer: Child | null;
+    readonly test: Child | null;
+    readonly update: Child | null;
+    readonly body: Child;
+
+    constructor(initializer: Child | null, test: Child | null, update: Child | null, body: Child) {
+        this.initializer = initializer;
+        this.test = test;
+        this.update = update;
+        this.body = body;
+    }
+}
+
+export class Protected implements ImplicitlyCopyable {
+    readonly body: Child;
+    readonly handler: Child | null;
+    readonly finalizer: Child | null;
+
+    constructor(body: Child, handler: Child | null, finalizer: Child | null) {
+        this.body = body;
+        this.handler = handler;
+        this.finalizer = finalizer;
+    }
+}
+
+export class Handler implements ImplicitlyCopyable {
+    readonly parameter: Child | null;
+    readonly body: Child;
+
+    constructor(parameter: Child | null, body: Child) {
+        this.parameter = parameter;
+        this.body = body;
+    }
+}
+
+export class Finalizer implements ImplicitlyCopyable {
+    readonly body: Child;
+
+    constructor(body: Child) {
+        this.body = body;
+    }
+}
+
+export class Return implements ImplicitlyCopyable {
+    readonly value: Child | null;
+
+    constructor(value: Child | null) {
+        this.value = value;
+    }
+}
+
+export class Evaluation implements ImplicitlyCopyable {
+    readonly form: SyntaxForm;
+    readonly expression: Child;
+
+    constructor(form: SyntaxForm, expression: Child) {
+        this.form = form;
+        this.expression = expression;
+    }
+}
+
+export class Assignment implements ImplicitlyCopyable {
+    readonly operator: SyntaxForm;
+    readonly target: Child;
+    readonly value: Child;
+
+    constructor(operator: SyntaxForm, target: Child, value: Child) {
+        this.operator = operator;
+        this.target = target;
+        this.value = value;
+    }
+}
+
+export class Local implements ImplicitlyCopyable {
+    readonly form: SyntaxForm;
+    readonly name: Child;
+    readonly annotation: Child | null;
+    readonly value: Child;
+
+    constructor(form: SyntaxForm, name: Child, annotation: Child | null, value: Child) {
+        this.form = form;
+        this.name = name;
+        this.annotation = annotation;
+        this.value = value;
+    }
+}
+
+export class Uninitialized implements ImplicitlyCopyable {
+    readonly name: Child;
+    readonly annotation: Child;
+
+    constructor(name: Child, annotation: Child) {
+        this.name = name;
+        this.annotation = annotation;
+    }
+}
+
+export type Statement = Block | Branch | WhileLoop | ForLoop | Protected | Handler | Finalizer | Return
+    | Evaluation | Assignment | Local | Uninitialized;

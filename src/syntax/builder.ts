@@ -1,171 +1,106 @@
-import { chargeAlias, chargeClass, chargeFunction, chargeInterface } from "../diagnostics/charges.js";
-import { type SyntaxForm, formArrow, formAwait, formBlock, formCatch, formClass, formExportList, formExternalFunction,
-    formFinally, formFor, formFunction, formIf, formImport, formInterface, formModule, formModuleConstant,
-    formModulePath, formStringLiteral, formTry, formTypeAlias, formTypeExport, formTypeImport, formWhile, formYield } from "./forms.js";
-import type { Reports } from "../diagnostics/reports.js";
-import type { UnitSource } from "../source/project.js";
-import { Span } from "../source/span.js";
-import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, rowCount, type List } from "../platform/list.js";
-import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import type { Completions } from "./events.js";
+import { chargeAlias, chargeClass, chargeFunction, chargeInterface } from "../diagnostics/charges.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import type { UnitSource } from "../source/project.js";
+import { buildProduction, Visibility } from "./build-production.js";
+import { Children } from "./children.js";
+import type { Completion, Completions } from "./events.js";
+import { FileTree } from "./file-tree.js";
+import { formClass, formExternalFunction, formFunction, formInterface, formTypeAlias } from "./forms.js";
+import type { FunctionModifier } from "./modifier.js";
+import { Node } from "./node.js";
 
-export class FunctionModifier implements ImplicitlyCopyable {
-    readonly generator: boolean;
-    readonly span: Span;
-    readonly exported: boolean;
+class Item {
+    readonly events: Completions;
+    readonly header: Visibility;
 
-    private constructor(generator: boolean, span: Span, exported: boolean) {
-        this.generator = generator;
-        this.span = span;
-        this.exported = exported;
+    constructor(events: owned<Completions>, header: owned<Visibility>) {
+        this.events = move(events);
+        this.header = move(header);
     }
-
-    static asynchronous(span: Span, exported: boolean): FunctionModifier {
-        return new FunctionModifier(false, span, exported);
-    }
-
-    static starred(span: Span, exported: boolean): FunctionModifier {
-        return new FunctionModifier(true, span, exported);
-    }
-
-    permits(form: SyntaxForm): boolean { return this.generator ? form.same(formYield) : form.same(formAwait); }
 }
 
-export const firstModifier: uint32 = 2;
+function admitItem(root: Completion, reports: mut<Reports>): boolean {
+    const form = root.form();
+    if (form.same(formFunction)) return reports.admitNodes(chargeFunction, 4, root.span);
+    if (form.same(formExternalFunction)) return reports.admitNodes(chargeFunction, 3, root.span);
+    if (form.same(formClass)) return reports.admitNodes(chargeClass, 2, root.span);
+    if (form.same(formInterface)) return reports.admitNodes(chargeInterface, 2, root.span);
+    if (form.same(formTypeAlias)) return reports.admitNodes(chargeAlias, 3, root.span);
+    return true;
+}
 
-export class TreeRows {
-    readonly source: UnitSource;
-    complete: boolean;
-    kinds: List<SyntaxForm>;
-    starts: Uint32Vector;
-    ends: Uint32Vector;
-    payloads: Uint32Vector;
-    childStarts: Uint32Vector;
-    children: Uint32Vector;
-    items: Uint32Vector;
-    paths: Uint32Vector;
-    words: TextIndex;
-    strings: List<string>;
-    modifiers: List<FunctionModifier>;
-
-    constructor(source: owned<UnitSource>) {
-        this.kinds = createList<SyntaxForm>();
-        this.strings = createList<string>();
-        this.modifiers = createList<FunctionModifier>();
-        const extent = new Span(source.key(), 0, source.text().length);
-        const limit = extent.end() + 1;
-        this.complete = false;
-        this.source = move(source);
-        this.starts = new Uint32Vector(limit);
-        this.ends = new Uint32Vector(limit);
-        this.payloads = new Uint32Vector(limit);
-        this.childStarts = new Uint32Vector(limit);
-        this.children = new Uint32Vector(limit);
-        this.items = new Uint32Vector(limit);
-        this.paths = new Uint32Vector(limit);
-        this.words = new TextIndex(limit);
-        this.append(formModule, extent, 0);
+// Each completion gives the size of its subtree. Visit immediate children in
+// reverse, so that popping the pending stack produces a single preorder pass.
+function schedule(events: Completions, end: uint32, pending: mut<Uint32Vector>, offsets: mut<Uint32Vector>): void {
+    const start = end + 1 - events.at(end).width;
+    const mark = pending.count();
+    let cursor = end;
+    while (cursor > start) {
+        const position = cursor - 1;
+        pending.append(position);
+        cursor -= events.at(position).width;
     }
-
-    append(this: mut<TreeRows>, kind: SyntaxForm, span: Span, payload: uint32): void {
-        if (span.key().compare(this.source.key()) !== 0 || !span.within(this.source.text().length)) throw new Error("Invalid node span");
-        appendRow(this.kinds, kind);
-        this.starts.append(span.start());
-        this.ends.append(span.end());
-        this.payloads.append(payload);
-        this.childStarts.append(this.children.count());
+    let offset: uint32 = 1;
+    for (let index = pending.count(); index > mark; index -= 1) {
+        offsets.append(offset);
+        offset += events.at(pending.at(index - 1)).width;
     }
+}
 
-    appendChildren(this: mut<TreeRows>, events: Completions, end: uint32, pending: mut<Uint32Vector>): void {
-        const width = events.at(end).width;
-        const start = end + 1 - width;
-        const mark = pending.count();
-        let childEnd = end;
-        while (childEnd > start) {
-            const position = childEnd - 1;
-            const childWidth = events.at(position).width;
-            if (childWidth > childEnd - start) throw new Error("Overlapping child ranges");
-            pending.append(position);
-            childEnd -= childWidth;
-        }
-        let ordinal = rowCount(this.kinds);
-        for (let index = pending.count(); index > mark; index -= 1) {
-            this.children.append(ordinal);
-            ordinal += events.at(pending.at(index - 1)).width;
-        }
+function appendItem(tree: mut<FileTree>, item: Item, pending: mut<Uint32Vector>, reports: mut<Reports>): boolean {
+    const last = item.events.count() - 1;
+    pending.append(last);
+    while (pending.count() !== 0) {
+        const position = pending.pop();
+        const event = item.events.at(position);
+        const start = tree.offsets.count();
+        schedule(item.events, position, pending, tree.offsets);
+        const parts = new Children(item.events, pending, tree.offsets, start);
+        const node = new Node(event.span, event.width, start, parts.count);
+        const data = buildProduction(tree.words, tree.source.text(), event, parts,
+            position === last ? item.header : null);
+        if (data === null) return reports.capacity(event.span);
+        tree.append(node, data);
     }
+    return true;
 }
 
 export class SyntaxBuilder {
-    private rows: TreeRows | null;
-    private pending: Uint32Vector;
+    private source: UnitSource;
+    private items: List<Item>;
+    private width: uint32;
 
     constructor(unit: owned<UnitSource>) {
-        const limit = unit.text().length + 1;
-        this.rows = new TreeRows(move(unit));
-        this.pending = new Uint32Vector(limit);
+        this.source = move(unit);
+        this.items = createList<Item>();
+        this.width = 1;
     }
 
-    appendItem(this: mut<SyntaxBuilder>, exported: boolean, events: Completions, reports: mut<Reports>,
+    appendItem(this: mut<SyntaxBuilder>, exported: boolean, events: owned<Completions>, reports: mut<Reports>,
         modifier: FunctionModifier | null): boolean {
-        let rows: mut<TreeRows | null> = this.rows;
-        if (rows === null) throw new Error("Closed syntax");
-        const last = events.count() - 1;
-        const root = events.at(last);
-        if (root.width !== events.count()) throw new Error("Incomplete declaration");
-        if (root.form().same(formFunction)) {
-            if (!reports.admitNodes(chargeFunction, 4, root.span)) return false;
-        } else if (root.form().same(formExternalFunction)) {
-            if (!reports.admitNodes(chargeFunction, 3, root.span)) return false;
-        } else if (root.form().same(formClass) || root.form().same(formInterface)) {
-            if (!reports.admitNodes(root.form().same(formClass) ? chargeClass : chargeInterface, 2, root.span)) return false;
-        } else if (root.form().same(formTypeAlias)) {
-            if (!reports.admitNodes(chargeAlias, 3, root.span)) return false;
-        } else if (!root.form().same(formModuleConstant) && !root.form().same(formImport)
-            && !root.form().same(formTypeImport) && !root.form().same(formExportList)
-            && !root.form().same(formTypeExport)) throw new Error("Unexpected module item");
-        rows.items.append(rowCount(rows.kinds));
-        this.pending.append(last);
-        while (this.pending.count() !== 0) {
-            const position = this.pending.pop();
-            const event = events.at(position);
-            let payload: uint32 = 0;
-            if (event.form().same(formStringLiteral) || event.form().same(formModulePath)) {
-                if (event.form().same(formModulePath)) rows.paths.append(rowCount(rows.kinds));
-                const decoded = event.decoded();
-                if (decoded === null) throw new Error("Missing decoded literal");
-                payload = rowCount(rows.strings);
-                appendRow(rows.strings, decoded);
-            } else if (event.form().name()) {
-                const span = event.span;
-                const word = event.decoded() ?? rows.source.text().slice(span.start(), span.end());
-                if (word === null) throw new Error("Invalid name range");
-                const index = rows.words.intern(word);
-                if (index === null) return reports.capacity(span);
-                payload = index;
-            } else if (event.form().same(formFunction) && modifier !== null) {
-                payload = firstModifier + rowCount(rows.modifiers);
-                appendRow(rows.modifiers, modifier);
-            } else if (event.form().same(formArrow) || event.form().same(formBlock)
-                || event.form().same(formIf) || event.form().same(formWhile) || event.form().same(formFor)
-                || event.form().same(formTry) || event.form().same(formCatch) || event.form().same(formFinally)) {
-                payload = event.width;
-            } else if (event.literalOnly || (position === last && exported)) {
-                payload = 1;
-            }
-            rows.append(event.form(), event.span, payload);
-            if (event.width > 1) rows.appendChildren(events, position, this.pending);
-        }
+        const root = events.at(events.count() - 1);
+        if (root.width !== events.count()) throw new Error("Unclosed declaration");
+        if (!admitItem(root, reports)) return false;
+        this.width += root.width;
+        appendRow(this.items, new Item(move(events), new Visibility(exported, modifier)));
         return true;
     }
 
-    finish(this: owned<SyntaxBuilder>, complete: boolean): TreeRows {
-        let rows = move(this.rows);
-        this.rows = null;
-        if (rows === null) throw new Error("Closed syntax");
-        rows.complete = complete;
-        return move(rows);
+    finish(this: owned<SyntaxBuilder>, complete: boolean, reports: mut<Reports>): FileTree | null {
+        const count = rowCount(this.items);
+        let tree = new FileTree(move(this.source), complete, this.width, count);
+        let position: uint32 = 1;
+        for (let index: uint32 = 0; index < count; index += 1) {
+            tree.offsets.append(position);
+            position += rowAt(this.items, index).events.count();
+        }
+        let pending = new Uint32Vector(this.width);
+        for (let index: uint32 = 0; index < count; index += 1) {
+            if (!appendItem(tree, rowAt(this.items, index), pending, reports)) return null;
+        }
+        return move(tree);
     }
 }

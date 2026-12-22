@@ -21,8 +21,10 @@ import { readModuleList } from "./modules.js";
 import { builtin, readType, typeParameters } from "./types.js";
 import { Scanner } from "./scan.js";
 import { readBlock, readConstant } from "./statements.js";
-import { FunctionModifier, SyntaxBuilder, type TreeRows } from "./builder.js";
-import { ParsedFile } from "./tree.js";
+import { SyntaxBuilder } from "./builder.js";
+import type { FileTree } from "./file-tree.js";
+import { FunctionModifier } from "./modifier.js";
+import { ParsedFile } from "./file.js";
 
 function sameLineMember(scanner: mut<Scanner>): boolean {
     const next = scanner.followingWord();
@@ -43,7 +45,7 @@ class Parser {
         this.scanner = new Scanner(key, source, cursor);
     }
 
-    parse(this: owned<Parser>, builder: owned<SyntaxBuilder>, reports: mut<Reports>): TreeRows | null {
+    parse(this: owned<Parser>, builder: owned<SyntaxBuilder>, reports: mut<Reports>): FileTree | null {
         let complete = true;
         if (!this.scanner.scan(reports)) return null;
         while (!this.scanner.kind().same(tokenEnd)) {
@@ -55,7 +57,7 @@ class Parser {
             }
         }
         if (reports.stopped()) return null;
-        return move(builder).finish(complete);
+        return move(builder).finish(complete, reports);
     }
 
     private parameters(this: mut<Parser>, events: mut<Completions>, receiver: boolean, reports: mut<Reports>): boolean {
@@ -105,7 +107,7 @@ class Parser {
         }
         const end = terminated ? this.scanner.end() : events.lastEnd();
         events.close(formTypeAlias, this.scanner.range(start, end), 0);
-        if (!builder.appendItem(exported, events, reports, null)) return false;
+        if (!builder.appendItem(exported, move(events), reports, null)) return false;
         return !terminated || this.scanner.scan(reports);
     }
 
@@ -305,7 +307,7 @@ class Parser {
             } else if (!this.member(events, reports)) return false;
         }
         events.close(contract ? formInterface : formClass, this.scanner.range(start, this.scanner.end()), 0);
-        return builder.appendItem(exported, events, reports, null) && this.scanner.scan(reports);
+        return builder.appendItem(exported, move(events), reports, null) && this.scanner.scan(reports);
     }
 
     private declaration(this: mut<Parser>, builder: mut<SyntaxBuilder>, reports: mut<Reports>): boolean {
@@ -324,7 +326,7 @@ class Parser {
         if (keyword(this.scanner, "const")) {
             let events = new Completions();
             const unmatched = readConstant(this.scanner, events, start, reports);
-            if (unmatched === null) return builder.appendItem(exported, events, reports, null);
+            if (unmatched === null) return builder.appendItem(exported, move(events), reports, null);
             this.depth = unmatched;
             return false;
         }
@@ -340,7 +342,7 @@ class Parser {
         const external = keyword(this.scanner, "declare");
         let modifier: FunctionModifier | null = null;
         if (external || keyword(this.scanner, "async")) {
-            if (!external) modifier = FunctionModifier.asynchronous(this.scanner.span(), exported);
+            if (!external) modifier = FunctionModifier.asynchronous(this.scanner.span());
             if (!this.scanner.scan(reports)) return false;
             if (this.scanner.lineBefore()) return failure(this.scanner, reports, "Function", "Declaration", false);
         }
@@ -349,14 +351,14 @@ class Parser {
         }
         if (!this.scanner.scan(reports)) return false;
         if (!external && this.scanner.kind().same(tokenStar) && modifier === null) {
-            modifier = FunctionModifier.starred(this.scanner.span(), exported);
+            modifier = FunctionModifier.starred(this.scanner.span());
             if (!this.scanner.scan(reports)) return false;
         }
         let events = new Completions();
         const name = this.scanner.span();
         if (!binding(this.scanner, events, reports)) return false;
         if (!this.callable(external ? formExternalFunction : formFunction, start, 0, name, events, reports)) return false;
-        if (!builder.appendItem(exported, events, reports, modifier)) return false;
+        if (!builder.appendItem(exported, move(events), reports, modifier)) return false;
         return (external && !this.scanner.kind().same(tokenSemicolon)) || this.scanner.scan(reports);
     }
 

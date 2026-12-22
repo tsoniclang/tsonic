@@ -7,7 +7,7 @@ import { type NodeId, type Node } from "../syntax/node.js";
 import type { ModuleKey } from "../source/project.js";
 import { readSpan, type Span } from "../source/span.js";
 import { Error, is, type borrow, type origins, type owned, type uint32 } from "../platform/core.js";
-import type { SyntaxFile } from "../syntax/tree.js";
+import type { SyntaxFile } from "../syntax/file.js";
 import type { ProgramData } from "./data.js";
 import { type NodeRef, Read, ReferenceRange, validate, type ReferenceIssue } from "./references.js";
 

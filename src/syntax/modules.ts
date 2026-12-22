@@ -6,7 +6,7 @@ import { tokenComma, tokenEnd, tokenLBrace, tokenRBrace, tokenSemicolon, tokenSt
 import type { Span } from "../source/span.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { move, type mut, type uint32 } from "../platform/core.js";
 import { Completions } from "./events.js";
 import { failure, keyword, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
@@ -106,6 +106,6 @@ export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder
         return failure(scanner, reports, "Semicolon", "ModuleList", false);
     }
     events.close(form, scanner.range(start, semicolon ? scanner.end() : end), 0);
-    if (!builder.appendItem(false, events, reports, null)) return false;
+    if (!builder.appendItem(false, move(events), reports, null)) return false;
     return !semicolon || scanner.scan(reports);
 }

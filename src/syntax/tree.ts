@@ -1,84 +1,29 @@
-import { type Position } from "../source/position.js";
+import { type SyntaxForm, formClass, formDecorator, formFalseArgument, formFloatLiteral,
+    formGroupedExpression, formIntegerArgument, formIntegerLiteral, formInterface, formMethod,
+    formNegativeArgument, formOperatorKey, formPrivate, formPublic, formReadonly, formStatic,
+    formStaticMethod, formTrueArgument, formTypeApplication, formTypeHead } from "./forms.js";
 import { Id } from "../base/id.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Activity } from "../diagnostics/charges.js";
-import { type SyntaxForm, formArrow, formArrowParameter, formBlock, formCall, formCatch, formCatchParameter,
-    formClass, formConst, formConstruct, formConstructor, formDecorator, formExpressionStatement,
-    formExternalFunction, formFalseArgument, formField, formFinally, formFor, formForUpdate, formFunction,
-    formFunctionType, formGroupedExpression, formIf, formImplements, formIntegerArgument, formInterface, formLet,
-    formMethod, formModuleConstant, formModulePath, formNegativeArgument, formOperatorKey, formPrivate, formPublic,
-    formReadonly, formReceiverParameter, formRequirement, formStatic, formStaticMethod, formStringLiteral,
-    formTrueArgument, formTry, formTypeAlias, formTypeApplication, formTypeArguments, formTypeHead,
-    formTypeParameters, formUninitializedLet, formUsing, formWhile } from "./forms.js";
-import type { ExternalRules } from "../source/external.js";
-import type { ExternalSlot } from "./external-slot.js";
-import { type NameId, type NodeId, type Node } from "./node.js";
-import { Location } from "../diagnostics/location.js";
+import type { Location, SourceIndex } from "../diagnostics/location.js";
 import type { Reports } from "../diagnostics/reports.js";
-import type { SourceIndex } from "../diagnostics/location.js";
-import type { UnitSource } from "../source/project.js";
-import type { SourceCursor } from "../source/cursor.js";
-import { Span } from "../source/span.js";
 import { is, move, Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
-import { numericSyntax } from "./operator-forms.js";
-import { type FunctionModifier, firstModifier, type TreeRows } from "./builder.js";
+import type { ExternalRules } from "../source/external.js";
+import type { Span } from "../source/span.js";
+import type { Child, Siblings } from "./children.js";
+import type { Constructor, Contract, Field, ModuleConstant, Parameter, Routine, TypeAlias } from "./declaration.js";
+import type { Arrow, Binary, Call, Construct, Unary } from "./expression.js";
+import type { ExternalSlot } from "./external-slot.js";
+import { type ParsedFile, SyntaxFile } from "./file.js";
+import type { FunctionModifier } from "./modifier.js";
+import type { NameId, Node, NodeId } from "./node.js";
+import type { Identifier, Production } from "./production.js";
+import type { ForLoop, Handler, Local, Protected, Uninitialized, WhileLoop } from "./statement.js";
+import type { FunctionType } from "./type-syntax.js";
 
-export class ParsedFile {
-    readonly rows: TreeRows;
-    private readonly cursor: SourceCursor;
-
-    constructor(rows: owned<TreeRows>, cursor: owned<SourceCursor>) {
-        if (cursor.position() !== rows.source.text().length) throw new Error("Unfinished syntax");
-        this.rows = move(rows);
-        this.cursor = move(cursor);
-    }
-
-    pathCount(): uint32 { return this.rows.paths.count(); }
-
-    pathSpan(position: uint32): Span {
-        const index = this.rows.paths.at(position);
-        return new Span(this.unit().key(), this.rows.starts.at(index), this.rows.ends.at(index));
-    }
-
-    pathText(position: uint32): string {
-        return rowAt(this.rows.strings, this.rows.payloads.at(this.rows.paths.at(position)));
-    }
-
-    unit(): borrow<UnitSource> { return this.rows.source; }
-    count(): uint32 { return rowCount(this.rows.kinds); }
-    complete(): boolean { return this.rows.complete; }
-    location(span: Span): Location {
-        return new Location(span, this.unit(), this.cursor.lineAt(span.start()));
-    }
-
-    lineAt(offset: uint32): uint32 | null {
-        const point = this.cursor.lineAt(offset);
-        return is<Position>(point) ? point.line : null;
-    }
-    columnAt(offset: uint32): uint32 | null { return this.cursor.columnAt(offset); }
-}
-
-export class SyntaxFile {
-    readonly parsed: ParsedFile;
-    readonly position: uint32;
-    readonly start: uint32;
-    readonly nameBase: uint32;
-
-    constructor(parsed: owned<ParsedFile>, position: uint32, start: uint32, nameBase: uint32) {
-        this.parsed = move(parsed);
-        this.position = position;
-        this.start = start;
-        this.nameBase = nameBase;
-    }
-
-    root(): NodeId { return new Id<Node>(this.start); }
-    end(): uint32 { return this.start + this.parsed.count(); }
-
-    findName(text: string): NameId | null {
-        const index = this.parsed.rows.words.lookup(text);
-        return index === null ? null : new Id<string>(this.nameBase + index);
-    }
+function resolve(parent: NodeId, child: Child | null): NodeId | null {
+    return child === null ? null : child.of(parent);
 }
 
 export class Syntax implements SourceIndex {
@@ -119,15 +64,15 @@ export class Syntax implements SourceIndex {
         for (let position: uint32 = 0; position < count; position += 1) {
             const start = rowAt(this.files, position).start;
             const file: borrow<ParsedFile> = rowAt(this.files, position).parsed;
-            const rows: borrow<Uint32Vector> = file.rows.items;
-            for (let index: uint32 = 0; index < rows.count(); index += 1) {
-                const local = rows.at(index);
-                const form = rowAt(file.rows.kinds, local);
+            const items = file.rows.at(0).childCount;
+            for (let index: uint32 = 0; index < items; index += 1) {
+                const local = file.rows.offsets.at(index);
+                const form = file.rows.form(local);
                 if (!form.moduleDeclaration()) continue;
                 const owner = this.definitions.count();
                 this.definitions.append(start + local);
                 this.parents.append(0);
-                const end = start + (index + 1 === rows.count() ? file.count() : rows.at(index + 1));
+                const end = start + local + file.rows.at(local).width;
                 if (form.same(formClass) || form.same(formInterface)) {
                     const root = new Id<Node>(start + local);
                     for (let slot: uint32 = 0; slot < this.childCount(root); slot += 1) {
@@ -192,22 +137,38 @@ export class Syntax implements SourceIndex {
         throw new Error("Unreached source");
     }
 
-    kind(node: NodeId): SyntaxForm {
+    private row(node: NodeId): Node {
         const file = this.fileOf(node);
-        return rowAt(file.parsed.rows.kinds, node.position - file.start);
+        return file.parsed.rows.at(node.position - file.start);
     }
 
-    span(node: NodeId): Span {
+    production(node: NodeId): Production {
         const file = this.fileOf(node);
-        const rows: borrow<TreeRows> = file.parsed.rows;
-        const index = node.position - file.start;
-        return new Span(rows.source.key(), rows.starts.at(index), rows.ends.at(index));
+        return file.parsed.rows.production(node.position - file.start);
+    }
+
+    kind(node: NodeId): SyntaxForm {
+        const file = this.fileOf(node);
+        return file.parsed.rows.form(node.position - file.start);
+    }
+
+    span(node: NodeId): Span { return this.row(node).span; }
+    subtreeEnd(node: NodeId): uint32 { return node.position + this.row(node).width; }
+    childCount(node: NodeId): uint32 { return this.row(node).childCount; }
+
+    child(node: NodeId, position: uint32): NodeId {
+        const file = this.fileOf(node);
+        const row = file.parsed.rows.at(node.position - file.start);
+        if (!isUint32(position) || position >= row.childCount) invalidRange("Invalid child position");
+        return new Id<Node>(node.position + file.parsed.rows.offsets.at(row.firstChild + position));
     }
 
     literalOnly(node: NodeId): boolean {
-        if (!numericSyntax(this.kind(node))) return false;
-        const file = this.fileOf(node);
-        return file.parsed.rows.payloads.at(node.position - file.start) === 1;
+        const data = this.production(node);
+        if (is<Binary>(data)) return data.literalOnly;
+        if (is<Unary>(data)) return data.literalOnly;
+        const form = this.kind(node);
+        return form.same(formIntegerLiteral) || form.same(formFloatLiteral);
     }
 
     staticLiteral(site: NodeId): boolean {
@@ -216,16 +177,17 @@ export class Syntax implements SourceIndex {
     }
 
     typeArguments(call: NodeId): NodeId | null {
-        if (!this.kind(call).same(formCall) || this.childCount(call) < 2) return null;
-        const second = this.child(call, 1);
-        return this.kind(second).same(formTypeArguments) ? second : null;
+        const data = this.production(call);
+        return is<Call>(data) ? resolve(call, data.typeArguments) : null;
     }
 
     firstArgument(call: NodeId): uint32 {
-        if (this.kind(call).same(formConstruct)) return 1;
-        if (this.kind(call).same(formCall)) return this.typeArguments(call) === null ? 1 : 2;
+        const data = this.production(call);
+        if (is<Call>(data)) return data.inputs.first;
+        if (is<Construct>(data)) return data.inputs.first;
         return 0;
     }
+
     argumentCount(call: NodeId): uint32 { return this.childCount(call) - this.firstArgument(call); }
     argument(call: NodeId, slot: uint32): NodeId { return this.child(call, this.firstArgument(call) + slot); }
 
@@ -235,74 +197,42 @@ export class Syntax implements SourceIndex {
         return node;
     }
 
-    childCount(node: NodeId): uint32 {
-        const file = this.fileOf(node);
-        const rows: borrow<TreeRows> = file.parsed.rows;
-        const index = node.position - file.start;
-        if (index === 0) return rows.items.count();
-        const start = rows.childStarts.at(index);
-        const after = index + 1;
-        const end = after === rowCount(rows.kinds) ? rows.children.count() : rows.childStarts.at(after);
-        return end - start;
-    }
-
-    child(node: NodeId, position: uint32): NodeId {
-        const file = this.fileOf(node);
-        const rows: borrow<TreeRows> = file.parsed.rows;
-        const index = node.position - file.start;
-        if (index === 0) return new Id<Node>(file.start + rows.items.at(position));
-        if (!isUint32(position) || position >= this.childCount(node)) invalidRange("Invalid child position");
-        return new Id<Node>(file.start + rows.children.at(rows.childStarts.at(index) + position));
-    }
-
     localType(node: NodeId): NodeId | null {
-        const kind = this.kind(node);
-        if (kind.same(formUsing) || kind.same(formCatchParameter)) return null;
-        if (kind.same(formArrowParameter)) return this.childCount(node) === 2 ? this.child(node, 1) : null;
-        if (!kind.same(formModuleConstant) && !kind.same(formUninitializedLet) && !kind.same(formLet)
-            && !kind.same(formConst)) throw new Error("Expected local binding");
-        return kind.same(formUninitializedLet) || this.childCount(node) === 3 ? this.child(node, 1) : null;
+        const data = this.production(node);
+        if (is<Local>(data)) return resolve(node, data.annotation);
+        if (is<Uninitialized>(data)) return data.annotation.of(node);
+        if (is<Parameter>(data)) return resolve(node, data.annotation);
+        if (is<ModuleConstant>(data)) return resolve(node, data.annotation);
+        throw new Error("Expected local binding");
     }
 
     constantValue(definition: NodeId): NodeId {
-        if (!this.kind(definition).same(formModuleConstant)) throw new Error("Not a module constant");
-        return this.child(definition, this.childCount(definition) - 1);
+        const data = this.production(definition);
+        if (!is<ModuleConstant>(data)) throw new Error("Not a module constant");
+        return data.value.of(definition);
     }
 
     loopBody(loop: NodeId): NodeId {
-        return this.child(loop, this.childCount(loop) - 1);
+        const data = this.production(loop);
+        if (is<WhileLoop>(data)) return data.body.of(loop);
+        if (is<ForLoop>(data)) return data.body.of(loop);
+        throw new Error("Expected loop");
     }
 
     loopInitializer(loop: NodeId): NodeId | null {
-        if (!this.kind(loop).same(formFor) || this.childCount(loop) === 1) return null;
-        const first = this.child(loop, 0);
-        const form = this.kind(first);
-        return form.same(formLet) || form.same(formConst) || form.same(formUninitializedLet) || form.same(formExpressionStatement) ? first : null;
+        const data = this.production(loop);
+        return is<ForLoop>(data) ? resolve(loop, data.initializer) : null;
     }
 
     loopTest(loop: NodeId): NodeId | null {
-        const position: uint32 = this.loopInitializer(loop) === null ? 0 : 1;
-        if (position + 1 >= this.childCount(loop)) return null;
-        const test = this.child(loop, position);
-        return this.kind(test).same(formForUpdate) ? null : test;
+        const data = this.production(loop);
+        if (is<WhileLoop>(data)) return data.test.of(loop);
+        return is<ForLoop>(data) ? resolve(loop, data.test) : null;
     }
 
     loopStep(loop: NodeId): NodeId | null {
-        if (!this.kind(loop).same(formFor) || this.childCount(loop) === 1) return null;
-        const last = this.child(loop, this.childCount(loop) - 2);
-        return this.kind(last).same(formForUpdate) ? last : null;
-    }
-
-    subtreeEnd(node: NodeId): uint32 {
-        const kind = this.kind(node);
-        if (kind.same(formArrow) || kind.same(formBlock) || kind.same(formIf) || kind.same(formWhile) || kind.same(formFor)
-            || kind.same(formTry) || kind.same(formCatch) || kind.same(formFinally)) {
-            const file = this.fileOf(node);
-            return node.position + file.parsed.rows.payloads.at(node.position - file.start);
-        }
-        let last = node;
-        while (this.childCount(last) !== 0) last = this.child(last, this.childCount(last) - 1);
-        return last.position + 1;
+        const data = this.production(loop);
+        return is<ForLoop>(data) ? resolve(loop, data.update) : null;
     }
 
     decorator(definition: NodeId): NodeId | null {
@@ -341,35 +271,28 @@ export class Syntax implements SourceIndex {
     }
 
     readonlyField(field: NodeId): boolean {
-        if (!this.kind(field).same(formField)) throw new Error("Expected a field");
-        const slot = this.namePosition(field);
-        return slot > 0 && this.kind(this.child(field, slot - 1)).same(formReadonly);
+        const data = this.production(field);
+        if (!is<Field>(data)) throw new Error("Expected a field");
+        return data.frozen;
     }
 
     fieldType(field: NodeId): NodeId {
-        if (!this.kind(field).same(formField)) throw new Error("Expected a field");
-        return this.child(field, this.childCount(field) - 1);
+        const data = this.production(field);
+        if (!is<Field>(data)) throw new Error("Expected a field");
+        return data.annotation.of(field);
     }
 
     typeParameters(definition: NodeId): NodeId | null {
-        const index = this.namePosition(definition) + 1;
-        if (index >= this.childCount(definition)) return null;
-        const list = this.child(definition, index);
-        return this.kind(list).same(formTypeParameters) ? list : null;
-    }
-
-    private afterTypeParameters(definition: NodeId): uint32 {
-        const first = this.namePosition(definition) + 1;
-        return first < this.childCount(definition) && this.kind(this.child(definition, first)).same(formTypeParameters)
-            ? first + 1 : first;
+        const data = this.production(definition);
+        if (is<Contract>(data)) return resolve(definition, data.header.parameters);
+        if (is<Routine>(data)) return resolve(definition, data.parameters.typeParameters);
+        if (is<TypeAlias>(data)) return resolve(definition, data.parameters);
+        return null;
     }
 
     implementations(definition: NodeId): NodeId | null {
-        if (!this.kind(definition).same(formClass)) return null;
-        const next = this.afterTypeParameters(definition);
-        if (next >= this.childCount(definition)) return null;
-        const item = this.child(definition, next);
-        return this.kind(item).same(formImplements) ? item : null;
+        const data = this.production(definition);
+        return is<Contract>(data) ? resolve(definition, data.header.implementations) : null;
     }
 
     constraintHead(constraint: NodeId): NodeId {
@@ -384,8 +307,9 @@ export class Syntax implements SourceIndex {
     }
 
     aliasTarget(definition: NodeId): NodeId {
-        if (!this.kind(definition).same(formTypeAlias)) throw new Error("Expected alias");
-        return this.child(definition, this.childCount(definition) - 1);
+        const data = this.production(definition);
+        if (!is<TypeAlias>(data)) throw new Error("Expected alias");
+        return data.target.of(definition);
     }
 
     isTemplate(position: uint32): boolean {
@@ -397,101 +321,91 @@ export class Syntax implements SourceIndex {
     }
 
     receiver(definition: NodeId): NodeId | null {
-        if (!this.kind(definition).same(formMethod) && !this.kind(definition).same(formRequirement)) return null;
-        const index = this.afterTypeParameters(definition);
-        const node = this.child(definition, index);
-        return this.kind(node).same(formReceiverParameter) ? node : null;
+        const data = this.production(definition);
+        return is<Routine>(data) ? resolve(definition, data.parameters.receiver) : null;
     }
 
     arrowBody(node: NodeId): NodeId {
-        if (!this.kind(node).same(formArrow)) throw new Error("Expected arrow");
-        return this.child(node, this.childCount(node) - 1);
+        const data = this.production(node);
+        if (!is<Arrow>(data)) throw new Error("Expected arrow");
+        return data.body.of(node);
     }
 
     arrowResult(node: NodeId): NodeId | null {
-        if (!this.kind(node).same(formArrow)) throw new Error("Expected arrow");
-        const count = this.childCount(node);
-        if (count === 1) return null;
-        const candidate = this.child(node, count - 2);
-        return this.kind(candidate).same(formArrowParameter) ? null : candidate;
+        const data = this.production(node);
+        if (!is<Arrow>(data)) throw new Error("Expected arrow");
+        return resolve(node, data.annotation);
     }
 
-    private firstInput(definition: NodeId): uint32 {
-        const kind = this.kind(definition);
-        if (kind.same(formFunctionType) || kind.same(formArrow)) return 0;
-        if (kind.same(formConstructor)) return this.namePosition(definition) + 1;
-        if (!kind.callable()) throw new Error("Expected callable");
-        const first = this.afterTypeParameters(definition);
-        return this.receiver(definition) === null ? first : first + 1;
+    private inputs(definition: NodeId): Siblings {
+        const data = this.production(definition);
+        if (is<Arrow>(data)) return data.parameters;
+        if (is<Routine>(data)) return data.parameters.inputs;
+        if (is<Constructor>(data)) return data.parameters;
+        if (is<FunctionType>(data)) return data.parameters;
+        throw new Error("Expected callable");
     }
 
-    private outputPosition(definition: NodeId): uint32 {
-        const kind = this.kind(definition);
-        if (kind.same(formArrow)) {
-            const tail: uint32 = this.arrowResult(definition) === null ? 1 : 2;
-            return this.childCount(definition) - tail;
-        }
-        if (kind.same(formFunctionType) || kind.same(formConstructor) || kind.same(formExternalFunction)
-            || kind.same(formRequirement)) return this.childCount(definition) - 1;
-        if (!kind.same(formFunction) && !kind.same(formMethod) && !kind.same(formStaticMethod)) throw new Error("Expected callable");
-        return this.childCount(definition) - 2;
-    }
-
-    parameterCount(definition: NodeId): uint32 {
-        return this.outputPosition(definition) - this.firstInput(definition);
-    }
+    parameterCount(definition: NodeId): uint32 { return this.inputs(definition).count; }
 
     parameter(definition: NodeId, position: uint32): NodeId {
-        const first = this.firstInput(definition);
-        if (!isUint32(position) || position >= this.outputPosition(definition) - first) invalidRange("Invalid parameter");
-        return this.child(definition, first + position);
+        const inputs = this.inputs(definition);
+        if (!isUint32(position) || position >= inputs.count) invalidRange("Invalid parameter");
+        return this.child(definition, inputs.first + position);
     }
 
     result(definition: NodeId): NodeId {
-        if (this.kind(definition).same(formArrow) || this.kind(definition).same(formConstructor)) throw new Error("Expected declared result");
-        return this.child(definition, this.outputPosition(definition));
+        const data = this.production(definition);
+        if (is<Routine>(data)) return data.result.of(definition);
+        if (is<FunctionType>(data)) return data.result.of(definition);
+        throw new Error("Expected declared result");
     }
 
     body(definition: NodeId): NodeId {
-        const kind = this.kind(definition);
-        if (!kind.same(formFunction) && !kind.same(formConstructor) && !kind.same(formMethod) && !kind.same(formStaticMethod)) {
-            throw new Error("Expected function");
-        }
-        return this.child(definition, this.childCount(definition) - 1);
+        const data = this.production(definition);
+        if (is<Constructor>(data)) return data.body.of(definition);
+        if (is<Routine>(data) && data.body !== null) return data.body.of(definition);
+        throw new Error("Expected function");
     }
 
     tryBody(site: NodeId): NodeId {
-        if (!this.kind(site).same(formTry)) throw new Error("Expected protected statement");
-        return this.child(site, 0);
+        const data = this.production(site);
+        if (!is<Protected>(data)) throw new Error("Expected protected statement");
+        return data.body.of(site);
     }
 
     catchClause(site: NodeId): NodeId | null {
-        if (!this.kind(site).same(formTry)) throw new Error("Expected protected statement");
-        const clause = this.child(site, 1);
-        return this.kind(clause).same(formCatch) ? clause : null;
+        const data = this.production(site);
+        if (!is<Protected>(data)) throw new Error("Expected protected statement");
+        return resolve(site, data.handler);
     }
 
     catchBody(site: NodeId): NodeId | null {
         const clause = this.catchClause(site);
-        return clause === null ? null : this.child(clause, this.childCount(clause) - 1);
+        if (clause === null) return null;
+        const data = this.production(clause);
+        if (!is<Handler>(data)) throw new Error("Expected catch");
+        return data.body.of(clause);
     }
 
     catchParameter(site: NodeId): NodeId | null {
         const clause = this.catchClause(site);
-        return clause === null || this.childCount(clause) === 1 ? null : this.child(clause, 0);
+        if (clause === null) return null;
+        const data = this.production(clause);
+        if (!is<Handler>(data)) throw new Error("Expected catch");
+        return resolve(clause, data.parameter);
     }
 
     finallyBody(site: NodeId): NodeId | null {
-        if (!this.kind(site).same(formTry)) throw new Error("Expected protected statement");
-        const clause = this.child(site, this.childCount(site) - 1);
-        return this.kind(clause).same(formFinally) ? this.child(clause, 0) : null;
+        const data = this.production(site);
+        if (!is<Protected>(data)) throw new Error("Expected protected statement");
+        const clause = resolve(site, data.finalizer);
+        return clause === null ? null : this.child(clause, 0);
     }
 
     functionModifier(definition: NodeId): FunctionModifier | null {
-        if (!this.kind(definition).same(formFunction)) return null;
-        const file = this.fileOf(definition);
-        const payload = file.parsed.rows.payloads.at(definition.position - file.start);
-        return payload < firstModifier ? null : rowAt(file.parsed.rows.modifiers, payload - firstModifier);
+        const data = this.production(definition);
+        return is<Routine>(data) ? data.modifiers.suspension : null;
     }
 
     isGenerator(definition: NodeId): boolean {
@@ -505,25 +419,24 @@ export class Syntax implements SourceIndex {
     }
 
     isExported(node: NodeId): boolean {
-        const form = this.kind(node);
-        if (form.memberDeclaration()) return false;
-        if (!form.moduleDeclaration()) throw new Error("Expected declaration");
-        const file = this.fileOf(node);
-        const payload = file.parsed.rows.payloads.at(node.position - file.start);
-        return payload < firstModifier ? payload === 1 : rowAt(file.parsed.rows.modifiers, payload - firstModifier).exported;
+        const data = this.production(node);
+        if (is<Routine>(data)) return data.modifiers.exported;
+        if (is<ModuleConstant>(data)) return data.exported;
+        if (is<Contract>(data)) return data.exported;
+        if (is<TypeAlias>(data)) return data.exported;
+        if (is<Field>(data) || is<Constructor>(data)) return false;
+        throw new Error("Expected declaration");
     }
 
     stringValue(node: NodeId): string {
-        if (!this.kind(node).same(formStringLiteral) && !this.kind(node).same(formModulePath)) throw new Error("Expected string literal");
         const file = this.fileOf(node);
-        const rows: borrow<TreeRows> = file.parsed.rows;
-        return rowAt(rows.strings, rows.payloads.at(node.position - file.start));
+        return file.parsed.rows.text(node.position - file.start);
     }
 
     nameId(node: NodeId): NameId {
-        if (!this.kind(node).name()) throw new Error("Expected name");
-        const file = this.fileOf(node);
-        return new Id<string>(file.nameBase + file.parsed.rows.payloads.at(node.position - file.start));
+        const data = this.production(node);
+        if (!is<Identifier>(data)) throw new Error("Expected name");
+        return new Id<string>(this.fileOf(node).nameBase + data.name.position);
     }
 
     spelling(node: NodeId): string {

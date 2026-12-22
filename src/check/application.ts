@@ -10,7 +10,8 @@ import { type Reports } from "../diagnostics/reports.js";
 import { Span } from "../source/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
-import type { Syntax, SyntaxFile } from "../syntax/tree.js";
+import type { Syntax } from "../syntax/tree.js";
+import type { SyntaxFile } from "../syntax/file.js";
 
 export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bindings, headers: Headers,
     reports: mut<Reports>): DeclarationId | null {
