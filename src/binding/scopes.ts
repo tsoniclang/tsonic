@@ -1,12 +1,12 @@
 import { legacyBody, legacyConstantValue, legacyConstraintHead, legacyIsExported, legacyKind, legacyNameId,
-    legacyParameter, legacySpelling, legacyUngroup, formBlock, formClass, formConstructorName, formField,
-    formFor, formMember, formModuleConstant, formStaticMethod, formTypeHead, formTypeName, formValueName } from "../syntax/legacy.js";
+    legacyParameter, legacySpelling, legacyUngroup, formClass, formConstructorName, formField, formMember,
+    formModuleConstant, formStaticMethod, formTypeHead, formTypeName, formValueName } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
 import { chargeBinding } from "../diagnostics/dimensions.js";
 import { issueBIND04, issueLINK06 } from "../diagnostics/codes.js";
 import { coreModule } from "../names/standard.js";
 import { type CoreDeclaration, type CoreCatalog, valueRole } from "../model/core.js";
-import { type DeclarationId, type ScopeId, type DeclarationDomain, type ScopeDomain } from "../base/ids.js";
+import { type DeclarationId, type ScopeId, type Declaration, type Scope } from "../names/declaration.js";
 import { type NameId, type NodeId, type Node } from "../syntax/node.js";
 import type { SlotOperator } from "../syntax/operators.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -18,8 +18,8 @@ import type { Syntax } from "../syntax/tree.js";
 import type { Closure } from "../names/closure.js";
 import { Family, Links, ValueBinding, type NamedLink, TypeBinding } from "./links.js";
 import type { CaptureUse } from "./locals.js";
-import { StaticInput, extentInput, type InputSource, absentValue, sameOperatorFamily, type OperatorGroup, BindingRows,
-    heads } from "./binding-rows.js";
+import { StaticInput, extentInput, type InputSource, absentValue, sameOperatorFamily, type OperatorGroup,
+    BindingRows, heads } from "./binding-rows.js";
 import { resolveNames } from "./resolve-names.js";
 
 export class Bindings {
@@ -67,26 +67,23 @@ export class Bindings {
     }
 
     moduleScope(id: DeclarationId): ScopeId {
-        return new Id<ScopeDomain>(this.tree.fileOf(this.definition(id)).position);
+        return new Id<Scope>(this.tree.fileOf(this.definition(id)).position);
     }
 
-    scopeCount(): uint32 { return this.rows.owners.count() + this.tree.fileCount(); }
-    count(): uint32 { return this.tree.definitionCount(); }
+    scopeCount(): uint32 { return this.rows.scopes.count(); }
+    count(): uint32 { return this.rows.declarations.count(); }
 
     declarationAt(position: uint32): DeclarationId {
         if (!isUint32(position) || position >= this.count()) invalidRange("Invalid declaration");
-        return new Id<DeclarationDomain>(position);
+        return new Id<Declaration>(position);
     }
 
-    definition(id: DeclarationId): NodeId { return this.tree.definition(id.position); }
-    nameNode(id: DeclarationId): NodeId { return new Id<Node>(this.rows.names.at(id.position)); }
+    declaration(id: DeclarationId): Declaration { return this.rows.declarations.at(id); }
 
-    extent(id: DeclarationId): uint32 { return this.tree.definitionEnd(id.position); }
-
-    parent(id: DeclarationId): DeclarationId | null {
-        const position = this.tree.containingDeclaration(id.position);
-        return position === null ? null : this.declarationAt(position);
-    }
+    definition(id: DeclarationId): NodeId { return this.declaration(id).definition; }
+    nameNode(id: DeclarationId): NodeId { return this.declaration(id).name; }
+    extent(id: DeclarationId): uint32 { return this.declaration(id).end; }
+    parent(id: DeclarationId): DeclarationId | null { return this.declaration(id).parent; }
 
     fieldCount(owner: DeclarationId): uint32 {
         if (!legacyKind(this.tree, this.definition(owner)).same(formClass)) throw new Error("Expected a class layout");
@@ -97,7 +94,7 @@ export class Bindings {
         if (!isUint32(slot) || slot >= this.fieldCount(owner)) invalidRange("Invalid field position");
         const position = this.rows.fields.lookup(owner.position, slot);
         if (position === null) throw new Error("Missing field");
-        return new Id<DeclarationDomain>(position);
+        return new Id<Declaration>(position);
     }
 
     fieldPosition(owner: DeclarationId, field: DeclarationId): uint32 {
@@ -134,21 +131,11 @@ export class Bindings {
         return this.scopeOf(legacyBody(this.tree, this.definition(id)));
     }
 
-    scopeOf(block: NodeId): ScopeId {
-        const kind = legacyKind(this.tree, block);
-        if (!kind.same(formBlock) && !kind.same(formFor)) throw new Error("Expected lexical scope");
-        return new Id<ScopeDomain>(this.rows.resolutions.at(block.position));
-    }
+    scopeOf(node: NodeId): ScopeId { return this.rows.scopes.at(node); }
 
-    ownerOf(scope: ScopeId): DeclarationId | null {
-        if (scope.position < this.tree.fileCount()) return null;
-        return this.declarationAt(this.rows.owners.at(scope.position - this.tree.fileCount()));
-    }
+    ownerOf(scope: ScopeId): DeclarationId | null { return this.rows.scopes.row(scope).owner; }
 
-    blockNode(scope: ScopeId): NodeId {
-        if (scope.position < this.tree.fileCount()) throw new Error("Module scope has no block");
-        return new Id<Node>(this.rows.blocks.at(scope.position - this.tree.fileCount()));
-    }
+    blockNode(scope: ScopeId): NodeId { return this.rows.scopes.row(scope).root; }
 
     wildcardOwner(site: NodeId): NodeId | null {
         const owner = this.rows.wildcards.lookup(site.position, 0);

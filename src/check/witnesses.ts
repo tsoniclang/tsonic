@@ -3,7 +3,8 @@ import { Id } from "../base/id.js";
 import { chargeConformance, chargeSpecialization } from "../diagnostics/dimensions.js";
 import { issueBOUND01 } from "../diagnostics/codes.js";
 import { kindNominal, kindVariable } from "../model/type-kinds.js";
-import { type DeclarationId, type InstanceId, type TypeId, type DeclarationDomain } from "../base/ids.js";
+import { type DeclarationId, type Declaration } from "../names/declaration.js";
+import { type InstanceId, type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { type InterfaceSupply, WitnessSlot } from "./interfaces.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -80,7 +81,7 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
     const first = owner.position + 1 + builder.output.instances.interfaces.table(witness).count();
     for (let next = first; next < limit && syntax.belongsTo(next, owner.position); next += 1) {
         if (!reports.admitWork(chargeConformance, 1, site)) return false;
-        const requirement = new Id<DeclarationDomain>(next);
+        const requirement = new Id<Declaration>(next);
         const declaration = headers.implementation(claim.head, requirement);
         if (declaration === null) {
             builder.preparation.requireWitness(head, requirement, node);

@@ -4,7 +4,8 @@ import { kindApplication, kindCallable, kindFixedArray, kindGuard, kindInterface
     kindSequence, kindShared, kindStaticValue, kindTask, kindTypeConstructor, kindUnion, kindVariable, kindVoid,
     kindWeak, kindWildcard } from "../model/type-kinds.js";
 import { sendable, shareable, type ThreadCapability } from "../model/core.js";
-import { type DeclarationId, type TypeId } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";

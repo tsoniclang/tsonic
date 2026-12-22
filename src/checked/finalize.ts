@@ -15,7 +15,8 @@ import { callableUse, modifierUse, headerArityLiteral, headerBlock, headerClass,
 import { checkOperations } from "./operations.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/body-data.js";
-import { type DeclarationId, sameDeclarationId, sameTypeId, type ContextDomain, type WitnessDomain } from "../base/ids.js";
+import { type DeclarationId, sameDeclarationId } from "../names/declaration.js";
+import { sameTypeId, type ContextDomain, type WitnessDomain } from "../base/ids.js";
 import { type Node } from "../syntax/node.js";
 import { chooseLeft, chooseRight } from "../platform/choice.js";
 import { checkExits } from "./exits.js";

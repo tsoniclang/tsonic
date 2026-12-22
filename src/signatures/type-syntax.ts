@@ -8,7 +8,8 @@ import { kindAbsence, kindBoolean, kindNever, kindSequence, kindString, kindTask
 import { conventionRoot, LoanPositions, resultBinding } from "./origins.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { StaticInput } from "../binding/binding-rows.js";
-import { type DeclarationId, sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";

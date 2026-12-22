@@ -3,7 +3,8 @@ import { attach, attachRecord, inspect, protect, readRecord, storeRecord, type P
 import type { ReferenceCode } from "../platform/vocabulary.js";
 export type { ReferenceCode } from "../platform/vocabulary.js";
 import type { CoreDeclaration } from "../model/core.js";
-import { type ContextId, type DeclarationId, type EntryId, type ScopeId, type TypeId } from "../base/ids.js";
+import { type ContextId, type EntryId, type TypeId } from "../base/ids.js";
+import { type DeclarationId, type ScopeId } from "../names/declaration.js";
 import { type NodeId } from "../syntax/node.js";
 import { chooseLeft, chooseRight, isLeft, leftValue, rightValue, type Choice } from "../platform/choice.js";
 import { move, type borrow, type ImplicitlyCopyable, invalidRange, isUint32, type owned, type uint32 } from "../platform/core.js";

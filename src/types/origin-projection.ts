@@ -1,7 +1,7 @@
+import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
 import { IdList } from "../base/id-list.js";
 import { chargeSubstitution } from "../diagnostics/dimensions.js";
-import { type DeclarationList } from "../base/id-lists.js";
-import { type DeclarationId, type TypeId, type DeclarationDomain } from "../base/ids.js";
+import { type TypeId } from "../base/ids.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { kindAbsence, kindApplication, kindBoolean, kindCallable, kindFixedArray, kindInterface,
@@ -116,7 +116,7 @@ export class OriginLayouts {
         let result = createList<LoanPath>();
         let pending = createList<Projection>();
         appendRow(pending, new Projection(root, null, 0, false));
-        let fields = new IdList<DeclarationDomain>();
+        let fields = new IdList<Declaration>();
         while (rowCount(pending) !== 0) {
             const step = popRow(pending);
             fields.truncate(step.depth);
@@ -177,7 +177,7 @@ export class OriginLayouts {
             }
             if (!reports.admitWork(chargeSubstitution, fields.count(), site)) return null;
             if (step.opaque && rowCount(result) !== 0 && editLast(result).merge(fields, access)) continue;
-            let copy = new IdList<DeclarationDomain>();
+            let copy = new IdList<Declaration>();
             for (let i: uint32 = 0; i < fields.count(); i += 1) copy.append(fields.at(i));
             appendRow(result, new LoanPath(move(copy), access, shape, null));
         }
@@ -222,7 +222,7 @@ export function inputDepth(types: Types, receiver: DeclarationId | null, fields:
 function specialize(types: Types, parameters: ParameterList, result: TypeId, binding: ResultBinding,
     reports: mut<Reports>, site: Span): ResultBinding | null {
     let retained = new ResultBinding(binding.access);
-    let fields = new IdList<DeclarationDomain>();
+    let fields = new IdList<Declaration>();
     let start: uint32 = 0;
     let changed = false;
     if (!reports.admitWork(chargeSubstitution, binding.count(), site)) return null;

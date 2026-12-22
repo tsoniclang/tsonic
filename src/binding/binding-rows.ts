@@ -1,8 +1,9 @@
+import { Arena } from "../base/arena.js";
 import { legacyDefinitionName, legacyKind, legacyNameId, legacyOperatorKey, formClass, formConstructor,
     formField, formInterface, formStaticMethod, formTypeAlias } from "../syntax/legacy.js";
 import { issueBIND01 } from "../diagnostics/codes.js";
 import { Id } from "../base/id.js";
-import { type DeclarationId, type DeclarationDomain } from "../base/ids.js";
+import { type DeclarationId, Declaration, Scopes } from "../names/declaration.js";
 import { type NodeId } from "../syntax/node.js";
 import type { SlotOperator } from "../syntax/operators.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -59,11 +60,10 @@ export class OperatorGroup implements ImplicitlyCopyable {
 }
 
 export class BindingRows {
-    names: Uint32Vector;
+    declarations: Arena<Declaration>;
     fieldSlots: Uint32Vector;
     fields: PairIndex;
-    blocks: Uint32Vector;
-    owners: Uint32Vector;
+    scopes: Scopes;
     heads: Heads;
     resolutions: Uint32Vector;
     variables: PairIndex;
@@ -97,11 +97,10 @@ export class BindingRows {
         this.originTerms = new PairIndex();
         this.captures = new Captures();
         const count = syntax.definitionCount();
-        this.names = new Uint32Vector(count);
+        this.declarations = new Arena<Declaration>();
         this.fieldSlots = new Uint32Vector(count);
         this.fields = new PairIndex();
-        this.blocks = new Uint32Vector(syntax.count());
-        this.owners = new Uint32Vector(syntax.count());
+        this.scopes = new Scopes(syntax);
         this.heads = new Heads(syntax, prelude);
         this.resolutions = new Uint32Vector(syntax.count());
     }
@@ -112,10 +111,10 @@ export function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Repor
     for (let position: uint32 = 0; position < count; position += 1) {
         const definition = syntax.definition(position);
         const name = legacyDefinitionName(syntax, definition);
-        rows.names.append(name.position);
         const kind = legacyKind(syntax, definition);
-        const id = new Id<DeclarationDomain>(position);
         const parent = syntax.containingDeclaration(position);
+        const owner = parent === null ? null : new Id<Declaration>(parent);
+        const id = rows.declarations.add(new Declaration(definition, name, owner, syntax.definitionEnd(position)));
         if (parent !== null && kind.same(formField)) {
             const slot = rows.fieldSlots.at(parent);
             rows.fields.insert(parent, slot, position);

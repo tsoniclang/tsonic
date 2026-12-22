@@ -6,7 +6,8 @@ import { issueIMPL01, issueIMPL02 } from "../diagnostics/codes.js";
 import { kindNominal } from "../model/type-kinds.js";
 import { grantsTransfer, sendable, shareable } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type TypeId, type DeclarationDomain, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId, type Declaration } from "../names/declaration.js";
+import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -48,7 +49,7 @@ export class Conformance {
 
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null {
         const id = this.implementations.lookup(head.position, required.position);
-        return id === null ? null : new Id<DeclarationDomain>(id);
+        return id === null ? null : new Id<Declaration>(id);
     }
 
     requirement(head: NodeId, required: DeclarationId): TypeId | null {

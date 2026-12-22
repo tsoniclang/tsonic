@@ -7,7 +7,7 @@ import type { Bindings } from "../binding/scopes.js";
 import { StaticInput } from "../binding/binding-rows.js";
 import { grantsTransfer, type TransferCapability } from "../model/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
-import { type DeclarationId } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";

@@ -6,7 +6,8 @@ import { issueSIG01, issueSIG02, issueSIG05, issueSIG10 } from "../diagnostics/c
 import { kindApplication, kindAtomic, kindCallable, kindError, kindFin, kindFixedArray, kindGuard, kindInterface,
     kindMutex, kindNominal, kindSelf, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindVoid, kindWeak,
     kindWildcard } from "../model/type-kinds.js";
-import { type DeclarationId, sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";

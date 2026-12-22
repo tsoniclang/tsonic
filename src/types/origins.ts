@@ -1,6 +1,5 @@
+import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
 import { IdList } from "../base/id-list.js";
-import { type DeclarationList } from "../base/id-lists.js";
-import { type DeclarationId, type DeclarationDomain } from "../base/ids.js";
 import { move, Error, invalidRange, isUint32, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -95,7 +94,7 @@ export class ResultBinding {
         let offset: uint32 = 0;
         if (width !== 0) {
             if (first === this.count()) {
-                if (this.fields === null) this.fields = new IdList<DeclarationDomain>();
+                if (this.fields === null) this.fields = new IdList<Declaration>();
                 offset = this.fields.count();
                 for (let step: uint32 = 0; step < width; step += 1) this.fields.append(path.at(step));
             } else offset = this.at(first).offset;

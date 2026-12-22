@@ -4,7 +4,8 @@ import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../pl
 import type { ReleaseKind, ExitKind } from "../platform/vocabulary.js";
 export type { ReleaseKind, ExitKind } from "../platform/vocabulary.js";
 import { actBranch, actTry } from "../check/action-kinds.js";
-import { type ContextId, type InstanceId, sameDeclarationId, type ScopeId } from "../base/ids.js";
+import { type ContextId, type InstanceId } from "../base/ids.js";
+import { sameDeclarationId, type ScopeId } from "../names/declaration.js";
 import { type NodeId } from "../syntax/node.js";
 import { issueCredential } from "../platform/identity.js";
 import type { Bindings } from "../binding/scopes.js";

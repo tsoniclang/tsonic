@@ -9,7 +9,7 @@ import { finish } from "../checked/finalize.js";
 import { Outcome } from "../checked/outcome.js";
 import { type InputIssue } from "../diagnostics/input.js";
 import { Problems } from "../diagnostics/admission.js";
-import { type DeclarationId } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
 import { Reports } from "../diagnostics/reports.js";
 import { admit } from "../project/input.js";
 import type { SourceProject } from "../project/input-data.js";

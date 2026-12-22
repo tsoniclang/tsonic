@@ -14,7 +14,8 @@ import { actAwait, actBindLocal, actClosure, actConditionalFieldWrite, actCondit
 import { installedType } from "./refinement.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type NodeList } from "../syntax/node.js";
-import { type DeclarationId, type TypeId } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";

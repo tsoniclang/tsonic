@@ -19,7 +19,8 @@ import { Cursors, type Expansion, type Initializer, Request, type Witness } from
 import { closureAction } from "./closures.js";
 import { prepareHeader } from "./static-inputs.js";
 import { ModuleValues, settleInitializer } from "./module-constants.js";
-import { type DeclarationId, type DeclarationDomain, type InstanceDomain } from "../base/ids.js";
+import { type DeclarationId, type Declaration } from "../names/declaration.js";
+import { type InstanceDomain } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { applicationInstance, prepareInstance, linkRoots } from "./specialize.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -45,7 +46,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
 
 function buildBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, reports: mut<Reports>): boolean {
     let builder = new BodyBuilder(syntax.count(), bindings, bodies);
-    let constants = new IdList<DeclarationDomain>();
+    let constants = new IdList<Declaration>();
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);

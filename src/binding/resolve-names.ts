@@ -11,7 +11,7 @@ import { issueBIND01, issueBIND02, issueOP01, issueSIG08, issueSIG10 } from "../
 
 import { coreModule } from "../names/standard.js";
 import { typeRole } from "../model/core.js";
-import { type DeclarationId, type DeclarationDomain } from "../base/ids.js";
+import { type DeclarationId, type Declaration } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { operatorKey } from "../syntax/operators.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -114,9 +114,10 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
         const kind = legacyKind(bindings.tree, node);
         if (next < bindings.tree.definitionCount() && bindings.tree.definition(next).position === position) {
             const list = legacyTypeParameters(bindings.tree, node);
-            if (list !== null && !bindParameters(bindings.tree, bindings.rows, new Id<DeclarationDomain>(next), list, reports)) return false;
+            if (list !== null && !bindParameters(bindings.tree, bindings.rows, new Id<Declaration>(next), list, reports)) return false;
             next += 1;
         }
+        bindings.rows.scopes.visit(bindings.tree, node, next);
         locals.leave(position);
         while (arrows.count() !== 0 && bindings.tree.subtreeEnd(arrows.at(arrows.count() - 1)) <= position) arrows.pop();
         const arrow = pendingArrow !== null && legacyArrowBody(bindings.tree, pendingArrow).position === position ? pendingArrow : null;
@@ -139,9 +140,7 @@ export function resolveNames(bindings: mut<Bindings>, reports: mut<Reports>): bo
             if (pendingCatch !== null && !locals.enter(bindings.tree, owner, pendingCatch, bindings, reports, pendingCatch)) return false;
             if (!locals.enter(bindings.tree, owner, node, bindings, reports, arrow ?? pendingCatch ?? node)) return false;
             pendingCatch = null;
-            bindings.rows.resolutions.append(bindings.tree.fileCount() + bindings.rows.blocks.count());
-            bindings.rows.owners.append(next - 1);
-            bindings.rows.blocks.append(position);
+            bindings.rows.resolutions.append(0);
             continue;
         }
         if (kind.same(formOriginMap) && !bindings.originTerm(node)) {

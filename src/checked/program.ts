@@ -4,8 +4,8 @@ import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../pl
 import type { Bindings } from "../binding/scopes.js";
 import { is, move, type borrow, type origins, type owned } from "../platform/core.js";
 import { issueCredential } from "../platform/identity.js";
-import { type ContextId, type DeclarationId, type EntryId, type ContextDomain, type EntryDomain,
-    type ScopeDomain, type TypeDomain } from "../base/ids.js";
+import { type ContextId, type EntryId, type ContextDomain, type EntryDomain, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId, type Scope } from "../names/declaration.js";
 import { type Node } from "../syntax/node.js";
 import type { ProgramData } from "./data.js";
 import { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot } from "./observations.js";
@@ -132,7 +132,7 @@ export class CheckedProgram {
         const key = new Id<ContextDomain>(owner);
         const selected = view.bodies.context(key);
         if (selected.inventory === null) return Read.crossed<ExitRange>();
-        const scopeId = new Id<ScopeDomain>(position);
+        const scopeId = new Id<Scope>(position);
         const slot = view.bodies.scopes(selected.inventory).exitPosition(scopeId);
         if (slot === null) return Read.crossed<ExitRange>();
         return Read.success(new ExitRange(view, selected.inventory, slot, scopeId, key, selected.specialization));

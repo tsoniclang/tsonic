@@ -8,7 +8,8 @@ import { headerAnnotation, headerConstraintApplication, headerImplements, header
     headerTypeHead, headerTypeName } from "../check/header-uses.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/body-data.js";
-import { type ContextId, type DeclarationId, sameDeclarationId, sameTypeId, type TypeId } from "../base/ids.js";
+import { type ContextId, sameTypeId, type TypeId } from "../base/ids.js";
+import { type DeclarationId, sameDeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";

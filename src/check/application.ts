@@ -4,7 +4,7 @@ import { chargeSelection } from "../diagnostics/dimensions.js";
 import { issueENTRY01, issueENTRY02, issueENTRY03, issueENTRY04, issueENTRY05 } from "../diagnostics/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { Span } from "../source/span.js";

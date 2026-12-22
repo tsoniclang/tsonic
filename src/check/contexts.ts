@@ -1,3 +1,4 @@
+import { type DeclarationList, type DeclarationId, type ScopeId, type Declaration } from "../names/declaration.js";
 import { legacyAliasTarget, legacyArgument, legacyArrowBody, legacyArrowResult, legacyConstantValue,
     legacyConstraintHead, legacyDefinitionName, legacyFieldType, legacyImplementations, legacyIsTemplate,
     legacyKind, legacyLocalType, legacyNamePosition, legacyOperatorKey, legacyParameter,
@@ -19,7 +20,6 @@ import { type HeaderUse, callableUse, modifierUse, headerAnnotation, headerArity
     headerReceiverParameter, headerRequirement, headerSignatureInput, headerSignatureName, headerStaticArgument,
     headerStaticBound, headerTypeAlias, headerTypeArguments, headerTypeHead, headerTypeName, headerTypeParameter,
     headerTypeParameterName, headerTypeParameters } from "./header-uses.js";
-import { type DeclarationList } from "../base/id-lists.js";
 import { type NodeList } from "../syntax/node.js";
 import { type ResultMode } from "../types/origins.js";
 import { ownedPassing, readPassing } from "../types/type-rows.js";
@@ -39,8 +39,7 @@ import type { ConstantValue } from "../types/value.js";
 import { FailureChecks } from "./failures.js";
 import { editLast } from "../base/stack.js";
 import { Preparation } from "./preparation.js";
-import { type DeclarationId, type ScopeId, type TypeId, instanceKey, type InstanceId, type DeclarationDomain,
-    type TypeDomain } from "../base/ids.js";
+import { type TypeId, instanceKey, type InstanceId, type TypeDomain } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -530,7 +529,7 @@ export class BodyBuilder {
         const owner = this.output.declarations.at(site.position);
         if (this.checking && !this.preparation.checkingArrow()
             && this.activeScopes().declaration.position + 1 === owner) return currentInventory;
-        return owner === 0 ? null : this.checkedInventory(new Id<DeclarationDomain>(owner - 1));
+        return owner === 0 ? null : this.checkedInventory(new Id<Declaration>(owner - 1));
     }
 
     releaseAt(site: NodeId, instance: InstanceId | null): ReleaseSlot | null {
@@ -575,7 +574,7 @@ export class BodyBuilder {
         if (rowAt(this.definitions, declaration.position) !== null) throw new Error("Already completed body");
         if (body !== null && body.declaration().position !== declaration.position) throw new Error("Crossed body inventory");
         if (scopes.releaseCount() > 0 && !legacyIsTemplate(syntax, declaration.position)) {
-            if (this.releaseRoots === null) this.releaseRoots = new IdList<DeclarationDomain>();
+            if (this.releaseRoots === null) this.releaseRoots = new IdList<Declaration>();
             this.releaseRoots.append(declaration);
         }
         const inventory = new ScopeTableId(rowCount(this.output.inventories));

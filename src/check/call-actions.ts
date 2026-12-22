@@ -4,7 +4,8 @@ import { actDiscard, actExternalTarget, actFunctionTarget, actMethodTarget, actT
 import { type NodeList } from "../syntax/node.js";
 import { type PassingMode, type Partition, type Environment } from "../types/type-rows.js";
 import type { CoreDeclaration, CoreId } from "../model/core.js";
-import { type DeclarationId, type TypeId } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { type ArithmeticPolicy, policy } from "../model/operators.js";
 import { type NumericOperator, type SlotOperator } from "../syntax/operators.js";

@@ -7,9 +7,9 @@ export const host = [
 ];
 export const portable = [
     "index.ts",
-    "base/arena.ts", "base/digits.ts", "base/id-list.ts", "base/id-lists.ts", "base/id.ts", "base/ids.ts",
-    "base/order.ts", "base/pair-index.ts", "base/range.ts", "base/stack.ts", "base/table.ts",
-    "base/text-index.ts", "base/uint32-vector.ts",
+    "base/arena.ts", "base/digits.ts", "base/id-list.ts", "base/id.ts", "base/ids.ts", "base/order.ts",
+    "base/pair-index.ts", "base/range.ts", "base/stack.ts", "base/table.ts", "base/text-index.ts",
+    "base/uint32-vector.ts",
     "binding/binding-rows.ts", "binding/links.ts", "binding/locals.ts", "binding/resolve-names.ts",
     "binding/scopes.ts", "binding/type-order.ts",
     "check/access.ts", "check/action-columns.ts", "check/action-kinds.ts", "check/application.ts",
@@ -44,8 +44,8 @@ export const portable = [
     "evaluate/facts.ts", "evaluate/frame.ts", "evaluate/functions.ts", "evaluate/operands.ts",
     "evaluate/release.ts", "evaluate/slots.ts", "evaluate/storage.ts",
     "model/core.ts", "model/operators.ts", "model/type-kinds.ts", "model/type-names.ts",
-    "names/closure.ts", "names/components.ts", "names/modules.ts", "names/paths.ts", "names/relative.ts",
-    "names/standard.ts",
+    "names/closure.ts", "names/components.ts", "names/declaration.ts", "names/modules.ts", "names/paths.ts",
+    "names/relative.ts", "names/standard.ts",
     "platform/bits.ts", "platform/text.ts",
     "project/contracts.ts", "project/input-data.ts", "project/input.ts",
     "signatures/annotations.ts", "signatures/capabilities.ts", "signatures/contracts.ts",

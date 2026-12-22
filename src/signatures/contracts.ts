@@ -9,7 +9,8 @@ import { explicitCopy, implicitCopy, sendable, shareable, type TransferCapabilit
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type TypeId, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";

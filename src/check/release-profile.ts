@@ -5,7 +5,8 @@ import { issueORIGIN02, issueFINISH02 } from "../diagnostics/codes.js";
 import { kindApplication, kindCallable, kindError, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal,
     kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../model/type-kinds.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type TypeId, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";

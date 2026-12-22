@@ -128,6 +128,8 @@ export async function probes(map) {
             lines.push("export function " + symbol(m) + "(view: ResultBinding, position: uint32): Origin { return new Origin(view, position); }");
         } else if (m.ctor && (m.owner.endsWith("Id") || m.owner === "TypeList")) {
             const type = m.owner === "TypeList" ? "IdList<TypeDomain>"
+                : m.owner === "DeclarationId" ? "Id<Declaration>"
+                : m.owner === "ScopeId" ? "Id<Scope>"
                 : m.owner === "ModuleId" ? "Id<ModuleKey>" : m.owner === "NodeId" ? "Id<Node>" : "Id<" + m.owner.slice(0, -2) + "Domain>";
             lines.push(body(m, new Set()).replace("new " + m.owner + "(", "new " + type + "("));
         } else lines.push(body(m,new Set())

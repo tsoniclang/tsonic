@@ -1,6 +1,7 @@
 import { Id } from "../base/id.js";
 import { copyable, implicitlyCopyable, movable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../model/core.js";
-import { type DeclarationId, type TypeId, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { PairIndex } from "../base/pair-index.js";
 

@@ -16,7 +16,8 @@ import type { ResultMode, ResultBindingId } from "../types/origins.js";
 import { typeOrder } from "../binding/type-order.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { StaticInput } from "../binding/binding-rows.js";
-import { type DeclarationId, type TypeId, type DeclarationDomain, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId, type Declaration } from "../names/declaration.js";
+import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -68,7 +69,7 @@ export class Headers {
 
     dropHook(classId: DeclarationId): DeclarationId | null {
         const hook = this.hooks.lookup(classId.position, 0);
-        return hook === null ? null : new Id<DeclarationDomain>(hook);
+        return hook === null ? null : new Id<Declaration>(hook);
     }
 
     requiresFinish(classId: DeclarationId): boolean { return this.hooks.lookup(classId.position, 1) !== null; }

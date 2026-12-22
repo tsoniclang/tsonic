@@ -3,8 +3,8 @@ import { IdList } from "../base/id-list.js";
 import { chargeOrdering, chargeSpecialization } from "../diagnostics/dimensions.js";
 import { type NodeList } from "../syntax/node.js";
 import { Interfaces } from "./interfaces.js";
-import { type InstanceId, type TypeId, instanceKey, type DeclarationId, type EntryId, type InstanceDomain,
-    type TypeDomain } from "../base/ids.js";
+import { type InstanceId, type TypeId, instanceKey, type EntryId, type InstanceDomain, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { nextMergeWidth, OrderedPositions } from "../base/order.js";

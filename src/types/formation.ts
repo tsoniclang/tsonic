@@ -9,7 +9,8 @@ import { type ResultBinding, type ResultBindingId, ResultBindings } from "./orig
 import { LiteralValues, callable, constantAggregate, constantFin, constantScalar, constantValue, thrownError,
     type ConstantValue, type RuntimeValue, type Scalar, view } from "./value.js";
 import { libraryArity, type TransferCapability } from "../model/core.js";
-import { type DeclarationId, sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { nextMergeWidth, OrderedPositions } from "../base/order.js";
 import type { Span } from "../source/span.js";

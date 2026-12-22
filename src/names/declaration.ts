@@ -1,0 +1,79 @@
+import { Arena } from "../base/arena.js";
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import type { NodeId } from "../syntax/node.js";
+import { Block, ForLoop } from "../syntax/statement.js";
+import type { Syntax } from "../syntax/tree.js";
+
+export class Declaration implements ImplicitlyCopyable {
+    readonly definition: NodeId;
+    readonly name: NodeId;
+    readonly parent: Id<Declaration> | null;
+    readonly end: uint32;
+
+    constructor(definition: NodeId, name: NodeId, parent: Id<Declaration> | null, end: uint32) {
+        this.definition = definition;
+        this.name = name;
+        this.parent = parent;
+        this.end = end;
+    }
+}
+
+export type DeclarationId = Id<Declaration>;
+export type DeclarationList = IdList<Declaration>;
+
+export function sameDeclarationId(left: DeclarationId | null, right: DeclarationId): boolean {
+    return left !== null && left.same(right);
+}
+
+export class Scope implements ImplicitlyCopyable {
+    readonly root: NodeId;
+    readonly owner: DeclarationId | null;
+    readonly parent: Id<Scope> | null;
+
+    constructor(root: NodeId, owner: DeclarationId | null, parent: Id<Scope> | null) {
+        this.root = root;
+        this.owner = owner;
+        this.parent = parent;
+    }
+}
+
+export type ScopeId = Id<Scope>;
+
+export class Scopes {
+    private rows: Arena<Scope>;
+    private active: IdList<Scope>;
+    private locations: IdList<Scope>;
+
+    constructor(syntax: Syntax) {
+        this.rows = new Arena<Scope>();
+        this.active = new IdList<Scope>();
+        this.locations = new IdList<Scope>();
+        // Module scopes occupy the file prefix, including empty files.
+        for (let file: uint32 = 0; file < syntax.fileCount(); file += 1) {
+            this.rows.add(new Scope(syntax.file(file).root(), null, null));
+        }
+    }
+
+    count(): uint32 { return this.rows.count(); }
+    row(id: ScopeId): Scope { return this.rows.at(id); }
+    at(node: NodeId): ScopeId { return this.locations.at(node.position); }
+
+    visit(this: mut<Scopes>, syntax: Syntax, node: NodeId, declarations: uint32): void {
+        while (this.active.count() > 0) {
+            const last = this.active.at(this.active.count() - 1);
+            if (syntax.subtreeEnd(this.rows.at(last).root) > node.position) break;
+            this.active.pop();
+        }
+        const parent = this.active.count() > 0 ? this.active.at(this.active.count() - 1)
+            : new Id<Scope>(syntax.fileOf(node).position);
+        const data = syntax.production(node);
+        if (is<Block>(data) || is<ForLoop>(data)) {
+            const owner = new Id<Declaration>(declarations - 1);
+            const scope = this.rows.add(new Scope(node, owner, parent));
+            this.active.append(scope);
+            this.locations.append(scope);
+        } else this.locations.append(parent);
+    }
+}

@@ -6,7 +6,7 @@ import { Id } from "../base/id.js";
 import { issueBIND01, issueLINK03, issueLINK04, issueLINK05 } from "../diagnostics/codes.js";
 import { type StandardModule } from "../names/standard.js";
 import { CoreCatalog, type CoreDeclaration, typeRole, valueRole } from "../model/core.js";
-import { type DeclarationId, type DeclarationDomain } from "../base/ids.js";
+import { type DeclarationId, type Declaration } from "../names/declaration.js";
 import { type NameId, type NodeId, type Node } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -48,7 +48,7 @@ export class Family implements ImplicitlyCopyable {
     at(tails: List<Uint32Vector> | null, position: uint32): DeclarationId {
         if (position === 0) return this.first;
         if (tails === null || this.tail === null || position >= this.width) invalidRange("Invalid overload");
-        return new Id<DeclarationDomain>(rowAt(tails, this.tail).at(position - 1));
+        return new Id<Declaration>(rowAt(tails, this.tail).at(position - 1));
     }
 
     extend(tails: mut<List<Uint32Vector>>, id: DeclarationId, maximum: uint32): Family {
@@ -81,9 +81,9 @@ export class ValueBinding implements ImplicitlyCopyable {
     static parameter(slot: uint32): ValueBinding { return new ValueBinding(6, slot, null); }
     static staticParameter(site: NodeId): ValueBinding { return new ValueBinding(7, site.position, null); }
 
-    firstSource(): DeclarationId | null { return this.role <= 2 ? new Id<DeclarationDomain>(this.index) : null; }
-    classOwner(): DeclarationId | null { return this.role === 1 ? new Id<DeclarationDomain>(this.index) : null; }
-    constant(): DeclarationId | null { return this.role === 2 ? new Id<DeclarationDomain>(this.index) : null; }
+    firstSource(): DeclarationId | null { return this.role <= 2 ? new Id<Declaration>(this.index) : null; }
+    classOwner(): DeclarationId | null { return this.role === 1 ? new Id<Declaration>(this.index) : null; }
+    constant(): DeclarationId | null { return this.role === 2 ? new Id<Declaration>(this.index) : null; }
     corePosition(): uint32 | null { return this.role === 3 ? this.index : null; }
     absence(): boolean { return this.role === 4; }
     local(): NodeId | null { return this.role === 5 ? new Id<Node>(this.index) : null; }

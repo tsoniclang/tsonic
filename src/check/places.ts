@@ -1,8 +1,8 @@
+import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
 import { IdList } from "../base/id-list.js";
-import { type DeclarationList } from "../base/id-lists.js";
 import type { Types } from "../types/formation.js";
 import type { ResultBinding, ResultBindingId } from "../types/origins.js";
-import { type DeclarationId, type TypeId, type DeclarationDomain } from "../base/ids.js";
+import { type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -68,7 +68,7 @@ class SupportPaths {
     private keys: PairIndex | null;
 
     constructor() {
-        this.fields = new IdList<DeclarationDomain>();
+        this.fields = new IdList<Declaration>();
         this.prefixes = new PairIndex();
         this.keys = null;
     }

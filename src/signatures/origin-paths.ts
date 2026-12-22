@@ -1,11 +1,10 @@
+import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
 import { legacyAliasTarget, legacyFieldType, legacyKind, legacyTypeParameterCount, formClass, formField,
     formFunctionType, formGroupedType, formInterface, formTypeAlias, formTypeApplication, formTypeName,
     formUnionType } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
-import { type DeclarationList } from "../base/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type DeclarationDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -97,7 +96,7 @@ class Traversal {
         const cursor = popRow(this.pending);
         if (this.fields !== null) this.fields.truncate(cursor.depth);
         if (cursor.field !== null) {
-            if (this.fields === null) this.fields = new IdList<DeclarationDomain>();
+            if (this.fields === null) this.fields = new IdList<Declaration>();
             this.fields.append(cursor.field);
         }
         this.close(cursor.scopeCount, syntax, bindings, empty);
@@ -229,7 +228,7 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
         } else if (!kind.same(formFunctionType)) continue;
         if (!reports.admitWork(chargeHeaders, walk.depth(), site)) return null;
         walk.leaves += 1;
-        let fields = new IdList<DeclarationDomain>();
+        let fields = new IdList<Declaration>();
         for (let i: uint32 = 0; i < walk.depth(); i += 1) fields.append(walk.field(i));
         if (cursor.opaque && rowCount(result) !== 0 && editLast(result).merge(fields, access)) continue;
         const shape = cursor.opaque ? commonOrigin : generic ? subtreeOrigin : access.value() ? commonOrigin : leafOrigin;

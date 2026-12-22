@@ -1,3 +1,4 @@
+import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
 import { legacyArgument, legacyArgumentCount, legacyFieldType, legacyKind, legacyParameter,
     formArrowParameter, formExternalFunction } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
@@ -8,10 +9,8 @@ import { actBindLocal, actCoalesce, actConditional, actConditionalLocalWrite, ac
     actFixedArrayElements, actIndexPlace, actIndexRead, actLocalCopy, actLocalPlace, actLocalRead, actMethodCall,
     actOperatorUpdate, actParameterCopy, actParameterPlace, actParameterRead, actReceiver, actReplaceField,
     actReplaceLocal, actReplaceParameter, actSourceCall, actValueCall } from "./action-kinds.js";
-import { type DeclarationList } from "../base/id-lists.js";
 import type { Span } from "../source/span.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, type DeclarationDomain } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -93,7 +92,7 @@ class Backings {
                 continue;
             }
             if (!reports.admitWork(chargeFlow, length, site) || !reports.admitWork(chargeFlow, depth, site)) return false;
-            if (this.fields === null) this.fields = new IdList<DeclarationDomain>();
+            if (this.fields === null) this.fields = new IdList<Declaration>();
             const start = this.fields.count();
             if (path !== null) {
                 for (let step: uint32 = 0; step < length; step += 1) this.fields.append(scope.placeTable().supportField(path, step));

@@ -1,7 +1,7 @@
 import { legacyKind, legacyLoopBody, legacyLoopInitializer, legacyLoopStep, formFor } from "../syntax/legacy.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import { actBranch } from "./action-kinds.js";
-import { type DeclarationId } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
