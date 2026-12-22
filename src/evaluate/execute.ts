@@ -1,3 +1,4 @@
+import { chargeConstant } from "../model/charges.js";
 import { formBlock, formFor, formIf, formReturn, formThrow, formTry, formWhile } from "../syntax/forms.js";
 import { type ExitReason, exitNormal, exitBreak, exitThrow, exitReturn, jumpExit } from "../check/control.js";
 import type { BodyBuilder } from "../check/contexts.js";
@@ -254,7 +255,7 @@ export class Activation {
                 let cursor = editLast(this.control);
                 const source = builder.cleanupSource(site, storage.specialization, cursor.released);
                 if (source === null) break;
-                if (!reports.admitWork("constant", 1, syntax.span(site))) return false;
+                if (!reports.admitWork(chargeConstant, 1, syntax.span(site))) return false;
                 cursor.released += 1;
                 this.withdraw(storage, syntax, builder, source);
                 if (this.release !== null) return false;
@@ -280,7 +281,7 @@ export class Activation {
             const arrow = this.arrow;
             if (arrow === null) throw new Error("Missing expression owner");
             while (this.releasedInput > 0) {
-                if (!reports.admitWork("constant", 1, syntax.span(arrow))) return null;
+                if (!reports.admitWork(chargeConstant, 1, syntax.span(arrow))) return null;
                 this.releasedInput -= 1;
                 const parameter = syntax.parameter(arrow, this.releasedInput);
                 const release = builder.releaseAt(parameter, storage.specialization);
@@ -307,7 +308,7 @@ export class Activation {
                         continue;
                     }
                 } else if (!this.protected()) return null;
-                if (!reports.admitWork("constant", 1, syntax.span(this.jump ?? site))) return null;
+                if (!reports.admitWork(chargeConstant, 1, syntax.span(this.jump ?? site))) return null;
                 if (!this.leave(storage, syntax, builder, reports)) return null;
                 continue;
             }

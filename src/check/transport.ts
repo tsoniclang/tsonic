@@ -1,3 +1,4 @@
+import { chargeAccess, chargeFlow } from "../model/charges.js";
 import { issueCLOSE01, issueFINISH02, issueSEND01, issueSUSPEND03 } from "../model/codes.js";
 import { kindCallable, kindInterface, kindVoid } from "../model/type-kinds.js";
 import { sendable } from "../model/core.js";
@@ -57,7 +58,7 @@ function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: Body
         if (action === null || !action.kind.same(actClosure)) throw new Error("Missing closure action");
         const captures: borrow<CapturePlan | null> = builder.ops.closure.get(action).captures;
         if (captures === null) continue;
-        if (!reports.admitWork("access", captures.count(), site)) return false;
+        if (!reports.admitWork(chargeAccess, captures.count(), site)) return false;
         for (let slot: uint32 = 0; slot < captures.count(); slot += 1) {
             const entry = captures.at(slot);
             const projected = builder.action(entry.site);
@@ -80,7 +81,7 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: mut<H
         const selected = loan.filtered(writes, null, at, reports);
         if (reports.stopped()) return false;
         const retained: borrow<List<Support>> = selected ?? loan.sources;
-        if (!reports.admitWork("access", rowCount(retained), at)) return false;
+        if (!reports.admitWork(chargeAccess, rowCount(retained), at)) return false;
         for (let index: uint32 = 0; index < rowCount(retained); index += 1) {
             // A symbolic owned input still gets the structural transfer
             // check below. A local grant cannot cross the cut.
@@ -115,7 +116,7 @@ export function suspendFinalizers(syntax: Syntax, bindings: Bindings, headers: m
     const site = syntax.span(cut);
     for (let depth = handlers.count(); depth > 0; depth -= 1) {
         const current = handlers.at(depth - 1);
-        if (!reports.admitWork("flow", 1, site)) return false;
+        if (!reports.admitWork(chargeFlow, 1, site)) return false;
         if (!current.finalizing()) continue;
         if (current.onClose()) {
             reports.report(Finding.release(issueCLOSE01, site, syntax.span(current.site)));
@@ -127,7 +128,7 @@ export function suspendFinalizers(syntax: Syntax, bindings: Bindings, headers: m
             return false;
         }
         const count = rowCount(current.transfers);
-        if (!reports.admitWork("flow", count, site)) return false;
+        if (!reports.admitWork(chargeFlow, count, site)) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
             const exit = rowAt(current.transfers, index).exit;
             if (!exit.kind.same(exitReturn) && (!exit.kind.same(exitThrow) || !syntax.kind(exit.source).same(formThrow))) continue;
@@ -144,7 +145,7 @@ function carried(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, buil
     if (crossed === null) return true;
     if (!checkTransfer(syntax, bindings, headers, builder, owner, writes, node, source, storage, reports)) return false;
     while (crossed !== null) {
-        if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
+        if (!reports.admitWork(chargeFlow, 1, syntax.span(node))) return false;
         const row = writes.crossing(crossed);
         builder.continuations.retainBinding(row.cut, source);
         crossed = row.previous;
@@ -191,7 +192,7 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
         const captures: borrow<CapturePlan | null> = builder.ops.closure.get(action).captures;
         if (captures === null) return true;
         const count = captures.count();
-        if (!reports.admitWork("access", count, syntax.span(node))) return false;
+        if (!reports.admitWork(chargeAccess, count, syntax.span(node))) return false;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const root = builder.captureAt(node, slot).root;
             if (writes.crossings(root) === null) continue;
@@ -271,7 +272,7 @@ class Affinity {
             if (closure === null || !closure.kind.same(actClosure)) throw new Error("Missing callable environment");
             const captures: borrow<CapturePlan | null> = builder.ops.closure.get(closure).captures;
             if (captures === null) return true;
-            if (!reports.admitWork("flow", captures.count(), syntax.span(source))) return false;
+            if (!reports.admitWork(chargeFlow, captures.count(), syntax.span(source))) return false;
             if (!builder.ops.closure.get(closure).moving) return true;
             for (let index: uint32 = 0; index < captures.count(); index += 1) {
                 appendRow(this.owned, captures.at(index));
@@ -286,7 +287,7 @@ class Affinity {
         }
         if (this.released.insert(actual.index(), 0, 0) !== null) return true;
         const effects = builder.releases.effects(syntax, bindings, headers, builder.substitutions, actual, source, reports);
-        if (effects === null || !reports.admitWork("flow", effects.count, syntax.span(source))) return false;
+        if (effects === null || !reports.admitWork(chargeFlow, effects.count, syntax.span(source))) return false;
         if (effects.opaquePayload && this.unproven === null) this.unproven = source;
         for (let index: uint32 = 0; index < effects.count; index += 1) {
             const hook = builder.releases.hook(effects, index);
@@ -312,14 +313,14 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
             const cleanup = builder.hasReleases(body, instance);
             if (cleanup) {
                 const count = syntax.parameterCount(source);
-                if (!reports.admitWork("flow", count, root.site)
+                if (!reports.admitWork(chargeFlow, count, root.site)
                     || !graph.cleanup(syntax, bindings, headers, builder, source, instance, reports)) return false;
                 for (let slot: uint32 = 0; slot < count; slot += 1) {
                     if (!graph.cleanup(syntax, bindings, headers, builder, syntax.parameter(source, slot), instance, reports)) return false;
                 }
             }
             const end = syntax.subtreeEnd(body);
-            if (!reports.admitWork("flow", end - body.index(), root.site)) return false;
+            if (!reports.admitWork(chargeFlow, end - body.index(), root.site)) return false;
             for (let position = body.index(); position < end; position += 1) {
                 const node = new NodeId(position);
                 const action = builder.action(node);

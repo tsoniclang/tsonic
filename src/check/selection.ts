@@ -1,3 +1,4 @@
+import { chargeCandidate } from "../model/charges.js";
 import { issueACCESS02, issueCALL03 } from "../model/codes.js";
 import { kindCallable, type Kind } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
@@ -151,7 +152,7 @@ class ArgumentMismatch implements ImplicitlyCopyable {
 export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, signature: TypeId,
     definition: NodeId | null, literals: PendingOperands | null, reports: mut<Reports>, prior: ArgumentMismatch | null): ArgumentMismatch | null {
     const count = headers.types().parameterCount(signature);
-    if (!reports.admitWork("candidate", count, syntax.span(call))) return null;
+    if (!reports.admitWork(chargeCandidate, count, syntax.span(call))) return null;
     const first = syntax.firstArgument(call);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const formal = headers.types().parameterType(signature, slot);
@@ -198,7 +199,7 @@ function dominates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, head
     literals: PendingOperands | null, reports: mut<Reports>): boolean {
     const types = headers.types();
     const count = types.parameterCount(left);
-    if (!reports.admitWork("candidate", count, syntax.span(call))) return false;
+    if (!reports.admitWork(chargeCandidate, count, syntax.span(call))) return false;
     let strict = false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const first = rank(syntax, call, builder, headers, literals, left, slot, reports);
@@ -215,12 +216,12 @@ function dominates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, head
 function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, operands: PendingOperands,
     candidates: mut<List<Candidate>>, family: Candidates, reports: mut<Reports>): boolean {
     const count = syntax.argumentCount(call);
-    if (!reports.admitWork("candidate", count, syntax.span(call))) return false;
+    if (!reports.admitWork(chargeCandidate, count, syntax.span(call))) return false;
     for (let slot: uint32 = 0; slot < count && rowCount(candidates) > 1; slot += 1) {
         const arrow = operands.arrow(syntax.firstArgument(call) + slot);
         if (arrow === null) continue;
         const site = syntax.span(arrow.site);
-        if (!reports.admitWork("candidate", rowCount(candidates), site)) return false;
+        if (!reports.admitWork(chargeCandidate, rowCount(candidates), site)) return false;
         const firstPosition = rowAt(candidates, 0).position;
         const firstSignature = rowAt(candidates, 0).signature;
         let expectations = new TypeList();
@@ -233,7 +234,7 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
             expectations.append(context);
         }
         if (same) continue;
-        if (!reports.admitWork("candidate", rowCount(candidates), site)) return false;
+        if (!reports.admitWork(chargeCandidate, rowCount(candidates), site)) return false;
         let retained: uint32 = 0;
         for (let index: uint32 = 0; index < rowCount(candidates); index += 1) {
             const matches = builder.preparation.checkArrow(arrow.site, expectations.at(index), arrow.movement !== null);
@@ -266,7 +267,7 @@ export function commitSelection(syntax: Syntax, call: NodeId, builder: mut<BodyB
     }
     if (winner.threadUses !== null) {
         const count = rowCount(winner.threadUses);
-        if (!reports.admitWork("candidate", count, syntax.span(call))) return false;
+        if (!reports.admitWork(chargeCandidate, count, syntax.span(call))) return false;
         for (let index: uint32 = 0; index < count; index += 1) appendRow(headers.threadUses, rowAt(winner.threadUses, index));
     }
     if (winner.actuals !== null) {

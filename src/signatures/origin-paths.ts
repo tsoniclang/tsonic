@@ -1,3 +1,4 @@
+import { chargeHeaders } from "../model/charges.js";
 import { formField, formFunctionType, formGroupedType, formInterface, formTypeAlias, formTypeApplication,
     formTypeName, formUnionType } from "../syntax/forms.js";
 import { DeclarationList } from "../model/id-lists.js";
@@ -131,7 +132,7 @@ function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actua
     const first = owner.index() + 1;
     let end = first;
     while (end < limit && syntax.belongsTo(end, owner.index())) {
-        if (!reports.admitWork("headers", 1, syntax.span(root))) return false;
+        if (!reports.admitWork(chargeHeaders.work, 1, syntax.span(root))) return false;
         end += 1;
     }
     while (end > first) {
@@ -152,7 +153,7 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
     else if (!descend(syntax, bindings, constructing, null, false, walk, reports)) return null;
     const site = syntax.span(annotation);
     while (walk.more()) {
-        if (!reports.admitWork("headers", 1, site)) return null;
+        if (!reports.admitWork(chargeHeaders.work, 1, site)) return null;
         const cursor = walk.next();
         const node = cursor.node;
         const kind = syntax.kind(node);
@@ -163,7 +164,7 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
         }
         if (kind.same(formUnionType)) {
             const count = syntax.childCount(node);
-            if (!reports.admitWork("headers", count, site)) return null;
+            if (!reports.admitWork(chargeHeaders.work, count, site)) return null;
             for (let index = count; index > 0; index -= 1) walk.visit(syntax.child(node, index - 1), null, actuals, true);
             continue;
         }
@@ -178,7 +179,7 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
                     generic = true;
                     let scope = walk.scope(actuals);
                     while (scope !== null && scope.owner.index() !== target.owner.index()) {
-                        if (!reports.admitWork("headers", 1, site)) return null;
+                        if (!reports.admitWork(chargeHeaders.work, 1, site)) return null;
                         scope = walk.scope(scope.outer);
                     }
                     if (scope !== null && kind.same(formTypeName) && syntax.childCount(scope.application) > target.position + 1) {
@@ -188,7 +189,7 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
                 } else if (!syntax.kind(target.site).same(formInterface)) {
                     let recursive = false;
                     for (let scope = walk.scope(actuals); scope !== null; scope = walk.scope(scope.outer)) {
-                        if (!reports.admitWork("headers", 1, site)) return null;
+                        if (!reports.admitWork(chargeHeaders.work, 1, site)) return null;
                         if (scope.owner.index() === target.owner.index()) {
                             recursive = true;
                             break;
@@ -211,7 +212,7 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
                 continue;
             } else continue;
         } else if (!kind.same(formFunctionType)) continue;
-        if (!reports.admitWork("headers", walk.depth(), site)) return null;
+        if (!reports.admitWork(chargeHeaders.work, walk.depth(), site)) return null;
         if (cursor.opaque && rowCount(result) !== 0 && editLast(result).merge(walk, access)) continue;
         const shape = cursor.opaque ? commonOrigin : generic ? subtreeOrigin : access.value() ? commonOrigin : leafOrigin;
         appendRow(result, new LoanPath(walk, access, shape));

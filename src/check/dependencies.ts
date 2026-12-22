@@ -1,3 +1,4 @@
+import { chargeFlow } from "../model/charges.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
@@ -134,7 +135,7 @@ export class Dependencies {
             if (read.inputs === null || read.test === null) throw new Error("Unqualified flow dependency");
             appendRow(stack, read.inputs);
             while (rowCount(stack) !== 0) {
-                if (!reports.admitWork("flow", 1, choice.site)) return false;
+                if (!reports.admitWork(chargeFlow, 1, choice.site)) return false;
                 let inputs = editRow(this.inputs, popRow(stack).slot);
                 if (inputs.seen === index) continue;
                 inputs.seen = index;
@@ -167,7 +168,7 @@ export class Dependencies {
         let index: uint32 = 0;
         while (!rowAt(this.waiting, index).entered) {
             let edge = editRow(this.waiting, index);
-            if (!reports.admitWork("flow", 1, edge.site)) return false;
+            if (!reports.admitWork(chargeFlow, 1, edge.site)) return false;
             edge.entered = true;
             if (edge.cause === null) throw new Error("Missing selection dependency");
             index = edge.cause;

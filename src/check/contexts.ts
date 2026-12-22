@@ -1,3 +1,4 @@
+import { chargeConformance, chargeRelation, chargeSpecialization } from "../model/charges.js";
 import { kindInterface, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { actArrowParameter, actArrowParameterName, actAwait, actClosure, actCoalesce, actComptime, actConditional,
     actConditionalParameterWrite, actConstantRead, actExternalCall, actFieldCopy, actFieldRead, actGroup,
@@ -278,13 +279,13 @@ export class CheckedScopes {
 
     projectOrders(instance: mut<Instance>, syntax: Syntax, reports: mut<Reports>): boolean {
         const where = syntax.span(syntax.definition(this.declaration.index()));
-        if (!reports.admitWork("specialization", rowCount(this.ranges), where)) return false;
+        if (!reports.admitWork(chargeSpecialization, rowCount(this.ranges), where)) return false;
         for (let index: uint32 = 0; index < rowCount(this.ranges); index += 1) {
             const exits = rowAt(this.ranges, index);
             if (exits === null) continue;
             const slots = exits.cleanup();
             if (slots === null) continue;
-            if (!reports.admitWork("specialization", slots.count(), syntax.span(exits.block))) return false;
+            if (!reports.admitWork(chargeSpecialization, slots.count(), syntax.span(exits.block))) return false;
             instance.projectOrder(exits.block, slots);
         }
         return true;
@@ -902,7 +903,7 @@ export class BodyBuilder {
         pending.append(root);
         while (pending.count() !== 0) {
             const choice = pending.pop();
-            if (!reports.admitWork("relation", 2, syntax.span(choice))) return false;
+            if (!reports.admitWork(chargeRelation, 2, syntax.span(choice))) return false;
             const action = this.action(choice);
             if (action === null || (!action.kind.same(actConditional) && !action.kind.same(actCoalesce))) throw new Error("Missing choice");
             const result = action.type;
@@ -933,14 +934,14 @@ export class BodyBuilder {
         if (owner !== null && !this.preparation.requireHeader(syntax, headers.inputs, owner, node, reports)) return false;
         const receiver = owner === null ? source : headers.declaredType(syntax, owner);
         const count = union ? headers.types().alternativeCount(destination) : 1;
-        if (!reports.admitWork("conformance", count, site)) return false;
+        if (!reports.admitWork(chargeConformance, count, site)) return false;
         let head: NodeId | null = null;
         let selected: TypeId | null = null;
         for (let index: uint32 = 0; index < count; index += 1) {
             const arm = union ? headers.types().alternative(destination, index) : destination;
             if (!headers.types().kind(arm).same(kindInterface)) continue;
             const width = headers.types().argumentCount(arm);
-            if (!reports.admitWork("conformance", width, site)) return false;
+            if (!reports.admitWork(chargeConformance, width, site)) return false;
             let argumentsList = new TypeList();
             for (let slot: uint32 = 0; slot < width; slot += 1) argumentsList.append(headers.types().argument(arm, slot));
             const contract = headers.types().nominalOwner(arm);

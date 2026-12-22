@@ -1,3 +1,4 @@
+import { chargeConformance } from "../model/charges.js";
 import { issueBOUND01 } from "../model/codes.js";
 import { kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
 import { formInterface, formStaticMethod, formTypeApplication } from "../syntax/forms.js";
@@ -148,7 +149,7 @@ export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, 
     actual: TypeId, required: Contract, enclosing: Environment | null, context: Environment, reports: mut<Reports>, site: Span): NodeId | null {
     const expected = required.environment;
     const count = expected.count;
-    if (!reports.admitWork("conformance", count, site)) return null;
+    if (!reports.admitWork(chargeConformance, count, site)) return null;
     let wanted = new TypeList();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const term = types.substitutionArgument(expected, slot);
@@ -175,11 +176,11 @@ export function matchingClaim(types: mut<Types>, substitutions: mut<Substitution
     if (group === null) return null;
     const offered = claims.group(group);
     for (let index: uint32 = 0; index < offered.count(); index += 1) {
-        if (!reports.admitWork("conformance", 1, site)) return null;
+        if (!reports.admitWork(chargeConformance, 1, site)) return null;
         const claim = claims.inGroup(offered, index);
         const candidate = claim.environment;
         if (candidate.owner.index() !== owner.index()) continue;
-        if (!reports.admitWork("conformance", argumentsList.count(), site)) return null;
+        if (!reports.admitWork(chargeConformance, argumentsList.count(), site)) return null;
         let compatible = true;
         for (let slot: uint32 = 0; slot < argumentsList.count(); slot += 1) {
             const wanted = argumentsList.at(slot);
@@ -225,7 +226,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
         const parameters = syntax.typeParameters(syntax.definition(owner.index()));
         if (parameters === null) throw new Error("Missing constrained binder");
         const count = syntax.childCount(parameters);
-        if (!reports.admitWork("conformance", count, syntax.span(target))) return false;
+        if (!reports.admitWork(chargeConformance, count, syntax.span(target))) return false;
         let actuals = new TypeList();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const actual = formation.annotations.get(syntax.child(target, slot + 1));
@@ -260,7 +261,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
                 ? formation.annotations.get(syntax.definition(types.nominalOwner(actual).index())) : actual;
             if (receiver === null) throw new Error("Missing receiver declaration");
             for (let position: uint32 = 0; position < required.count(); position += 1) {
-                if (!reports.admitWork("conformance", 1, site)) return false;
+                if (!reports.admitWork(chargeConformance, 1, site)) return false;
                 const bound = claims.inGroup(required, position);
                 if (findClaim(types, formation.editWork().substitutions, claims, receiver, actual, bound, null, context, reports, site) === null) {
                     if (reports.stopped() || !reports.report(Finding.member(issueBOUND01, site, syntax.span(bound.head)))) return false;
@@ -280,11 +281,11 @@ export function acceptsRestrictions(types: mut<Types>, claims: Contracts, substi
     const added = claims.group(candidateGroup);
     const offered = claims.group(requiredGroup);
     for (let slot: uint32 = 0; slot < added.count(); slot += 1) {
-        if (!reports.admitWork("conformance", 1, site)) return false;
+        if (!reports.admitWork(chargeConformance, 1, site)) return false;
         const extra = claims.inGroup(added, slot).environment;
         let found = false;
         for (let position: uint32 = 0; position < offered.count(); position += 1) {
-            if (!reports.admitWork("conformance", 1, site)) return false;
+            if (!reports.admitWork(chargeConformance, 1, site)) return false;
             const promise = claims.inGroup(offered, position).environment;
             if (extra.owner.index() !== promise.owner.index()) continue;
             found = true;

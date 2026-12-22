@@ -1,3 +1,4 @@
+import { chargeCandidate } from "../model/charges.js";
 import { issueARROW01 } from "../model/codes.js";
 import { kindCallable, kindUnion } from "../model/type-kinds.js";
 import { actArrowParameter, actArrowParameterName } from "./action-kinds.js";
@@ -32,7 +33,7 @@ function needsContext(syntax: Syntax, site: NodeId): boolean {
 
 function trialSignature(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, site: NodeId, arm: TypeId,
     reports: mut<Reports>): TypeId | null {
-    if (!reports.admitWork("candidate", syntax.parameterCount(site) + 1, syntax.span(site))) return null;
+    if (!reports.admitWork(chargeCandidate, syntax.parameterCount(site) + 1, syntax.span(site))) return null;
     const findings = reports.beginTrial();
     const formed = arrowSignature(syntax, bindings, headers, site, arm, reports);
     const clean = reports.discardTrial(findings);
@@ -46,7 +47,7 @@ function selectContext(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     const count = union ? types.alternativeCount(expected) : 1;
     const parameters = syntax.parameterCount(site);
     const span = syntax.span(site);
-    if (union && !reports.admitWork("candidate", count, span)) return null;
+    if (union && !reports.admitWork(chargeCandidate, count, span)) return null;
     let context: TypeId | null = null;
     for (let index: uint32 = 0; index < count; index += 1) {
         const arm = union ? types.alternative(expected, index) : expected;

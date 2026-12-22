@@ -1,3 +1,4 @@
+import { chargeFlow } from "../model/charges.js";
 import { actBranch } from "./action-kinds.js";
 import { formFor } from "../syntax/forms.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
@@ -146,7 +147,7 @@ export class Repetition {
         if (!locals.writes.endIteration(syntax.loopBody(this.node), status.repeat(), site, reports)) return null;
         if (status.repeat()) {
             const end = syntax.subtreeEnd(this.node);
-            if (!reports.admitWork("flow", end - this.node.index(), site)) return null;
+            if (!reports.admitWork(chargeFlow, end - this.node.index(), site)) return null;
             builder.rewind(this.round.decisions);
             headers.rewind(this.round.obligations);
             locals.forgetConstants();
@@ -160,7 +161,7 @@ export class Repetition {
         }
         this.round = null;
         const terminals = builder.activeScopes().terminalCount(this.exits);
-        if (!reports.admitWork("flow", terminals, site)) return null;
+        if (!reports.admitWork(chargeFlow, terminals, site)) return null;
         const scope = syntax.kind(this.node).same(formFor) && !builder.preparation.trial() ? builder.editScopes().openStream() : null;
         for (let index: uint32 = 0; index < terminals; index += 1) {
             const edge = builder.activeScopes().terminal(this.exits, index);

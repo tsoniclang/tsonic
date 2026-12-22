@@ -1,3 +1,4 @@
+import { chargeRelation } from "../model/charges.js";
 import { issueSIG10 } from "../model/codes.js";
 import { kindAbsence, kindApplication, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindWildcard } from "../model/type-kinds.js";
 import type { TypeId } from "../model/ids.js";
@@ -33,7 +34,7 @@ function validate(types: Types, partials: TypeList, reports: mut<Reports>, site:
             return false;
         }
         const count = types.argumentCount(pattern);
-        if (!reports.admitWork("relation", count, site)) return false;
+        if (!reports.admitWork(chargeRelation, count, site)) return false;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const input = types.argument(pattern, slot);
             if (types.patterned(input) && !types.kind(input).same(kindWildcard)) stack.append(input);
@@ -68,7 +69,7 @@ const differs = new Match(false);
 const unresolved = new Match(null);
 
 export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, reports: mut<Reports>, site: Span): Match | null {
-    if (!reports.admitWork("relation", 1, site)) return null;
+    if (!reports.admitWork(chargeRelation, 1, site)) return null;
     let stack = createList<Pair>();
     let seen = new PairIndex();
     appendRow(stack, new Pair(subject, pattern));
@@ -95,7 +96,7 @@ export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, rep
         if ((types.kind(source).same(kindNominal) || types.kind(source).same(kindInterface)) && types.nominalOwner(source).index() !== types.nominalOwner(target).index()) return differs;
         if (seen.insert(source.index(), target.index(), 0) !== null) continue;
         const count = types.argumentCount(target);
-        if (!reports.admitWork("relation", count, site)) return null;
+        if (!reports.admitWork(chargeRelation, count, site)) return null;
         for (let slot = count; slot > 0; slot -= 1) {
             appendRow(stack, new Pair(types.argument(source, slot - 1), types.argument(target, slot - 1)));
         }
@@ -105,7 +106,7 @@ export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, rep
 
 function absence(types: mut<Types>, source: TypeId, empty: TypeId, reports: mut<Reports>, site: Span): Partition | null {
     const count = width(types, source);
-    if (count > 1 && !reports.admitWork("relation", count, site)) return null;
+    if (count > 1 && !reports.admitWork(chargeRelation, count, site)) return null;
     let kept = new TypeList();
     let possible = false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
@@ -130,7 +131,7 @@ export function partition(types: mut<Types>, source: TypeId, pattern: TypeId, re
     if (types.kind(pattern).same(kindAbsence)) return absence(types, source, empty, reports, site);
     const inputs = width(types, source);
     const count = width(types, pattern);
-    if (!reports.admitWork("relation", inputs, site) || !reports.admitWork("relation", count, site)) return null;
+    if (!reports.admitWork(chargeRelation, inputs, site) || !reports.admitWork(chargeRelation, count, site)) return null;
     let partials = types.patterned(pattern) ? new TypeList() : null;
     let openPattern = types.open(pattern);
     if (partials !== null) {

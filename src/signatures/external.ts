@@ -1,3 +1,4 @@
+import { chargeHeaders } from "../model/charges.js";
 import { issueEXTERNAL01, issueEXTERNAL02 } from "../model/codes.js";
 import { kindCallable, kindInt16, kindInt32, kindInt64, kindInt8 } from "../model/type-kinds.js";
 import { type ExternalRules, ExternalSlot } from "../model/external.js";
@@ -62,7 +63,7 @@ export function checkExternal(syntax: Syntax, node: NodeId, types: Types, signat
     const count = types.parameterCount(signature);
     const site = syntax.span(node);
     if (count !== contract.parameterCount()) return reports.report(Finding.external(issueEXTERNAL02, site, null));
-    if (!reports.admitWork("headers", count, site)) return false;
+    if (!reports.admitWork(chargeHeaders.work, count, site)) return false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const parameter = contract.parameter(slot);
         const access = types.parameterAccess(signature, slot);

@@ -1,3 +1,4 @@
+import { chargeAlternatives, chargeCandidate } from "../model/charges.js";
 import { issueNUM01, issueNUM02 } from "../model/codes.js";
 import { domainFloat64, domainInt32, kindFloat64, kindInt32, kindUInt32, kindUnion, numeric, type NumericDomain } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
@@ -64,7 +65,7 @@ export class PendingLiteral {
         let ambiguous = false;
         if (destination !== null && kind.same(kindUnion)) {
             const count = types.alternativeCount(destination);
-            if (!reports.admitWork("alternatives", count, site)) return null;
+            if (!reports.admitWork(chargeAlternatives, count, site)) return null;
             for (let index: uint32 = 0; index < count; index += 1) {
                 const domain = numeric(types.kind(types.alternative(destination, index)));
                 if (domain === null) continue;
@@ -185,11 +186,11 @@ export class ChoiceArms implements ImplicitlyCopyable {
 
     mismatch(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, formal: TypeId, site: Span,
         reports: mut<Reports>): ChoiceArm | null {
-        if (!reports.admitWork("candidate", 1, site)) return null;
+        if (!reports.admitWork(chargeCandidate, 1, site)) return null;
         let pending = createList<ChoiceArm>();
         this.queue(pending);
         while (rowCount(pending) !== 0) {
-            if (!reports.admitWork("candidate", 1, site)) return null;
+            if (!reports.admitWork(chargeCandidate, 1, site)) return null;
             const arm = popRow(pending);
             if (arm.nested()) {
                 arm.arms(builder).queue(pending);
@@ -199,7 +200,7 @@ export class ChoiceArms implements ImplicitlyCopyable {
             if (reports.stopped() || builder.preparation.pending()) return null;
             const joined = ChoiceArms.joined(syntax, builder, headers.types(), arm.site, arm.type(), formal);
             if (joined === null) return arm;
-            if (!reports.admitWork("candidate", 1, site)) return null;
+            if (!reports.admitWork(chargeCandidate, 1, site)) return null;
             joined.queue(pending);
         }
         return null;

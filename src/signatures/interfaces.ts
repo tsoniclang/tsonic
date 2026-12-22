@@ -1,3 +1,4 @@
+import { chargeConformance } from "../model/charges.js";
 import { issueIMPL01, issueIMPL02 } from "../model/codes.js";
 import { kindNominal } from "../model/type-kinds.js";
 import { formMethod } from "../syntax/forms.js";
@@ -66,7 +67,7 @@ export class Conformance {
             const definition = syntax.definition(pair.required.index());
             const count = syntax.typeParameterCount(definition);
             const site = syntax.span(syntax.definitionName(syntax.definition(pair.candidate.index())));
-            if (!reports.admitWork("conformance", count, site)) return false;
+            if (!reports.admitWork(chargeConformance, count, site)) return false;
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 if (values.get(pair.candidate, slot) === null || values.get(pair.required, slot) !== null
                     || types.transferBound(pair.required, slot) !== null || types.threadConstrained(pair.required, slot)
@@ -92,7 +93,7 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
     if (actual === null) return false;
     if (arity === 0) return signature.index() === actual.index();
     const site = syntax.span(syntax.definitionName(method));
-    if (!reports.admitWork("conformance", arity, site)) return false;
+    if (!reports.admitWork(chargeConformance, arity, site)) return false;
     let argumentsList = new TypeList();
     for (let slot: uint32 = 0; slot < arity; slot += 1) {
         const expected = types.transferBound(required, slot);
@@ -119,7 +120,7 @@ export function checkMember(syntax: Syntax, bindings: Bindings, types: mut<Types
     const head = contract.head;
     const owner = types.kind(contract.receiver).same(kindNominal) ? types.nominalOwner(contract.receiver) : null;
     if (results.answered(head, required, owner !== null)) return true;
-    if (!reports.admitWork("conformance", 1, site)) return false;
+    if (!reports.admitWork(chargeConformance, 1, site)) return false;
     const name = bindings.nameNode(required);
     const expected = formation.annotations.get(bindings.definition(required));
     if (expected === null) return true;

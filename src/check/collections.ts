@@ -1,3 +1,4 @@
+import { chargeCandidate, chargeSubstitution } from "../model/charges.js";
 import { issueCALL03 } from "../model/codes.js";
 import { kindAbsence, kindBoolean, kindFin, kindFixedArray, kindUInt32 } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
@@ -34,7 +35,7 @@ export function arrayTarget(syntax: Syntax, headers: mut<Headers>, builder: mut<
         reports.report(Finding.arity(syntax.span(target), null, collection.arity(), supplied));
         return null;
     }
-    if (!reports.admitWork("substitution", supplied, syntax.span(target))) return null;
+    if (!reports.admitWork(chargeSubstitution, supplied, syntax.span(target))) return null;
     const first = syntax.child(target, 1);
     const element = headers.typeAt(first);
     const extent = headers.typeAt(syntax.child(target, 2));
@@ -63,7 +64,7 @@ export function arrayTarget(syntax: Syntax, headers: mut<Headers>, builder: mut<
 function checkOperands(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
     required: TypeId, literals: PendingOperands | null, reports: mut<Reports>): boolean {
     const count = syntax.argumentCount(node);
-    if (!reports.admitWork("candidate", count, syntax.span(node))) return false;
+    if (!reports.admitWork(chargeCandidate, count, syntax.span(node))) return false;
     const first = syntax.firstArgument(node);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const operand = syntax.child(node, first + slot);

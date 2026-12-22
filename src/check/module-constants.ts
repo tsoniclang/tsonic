@@ -1,3 +1,4 @@
+import { chargeConstant } from "../model/charges.js";
 import { issueBODY02, issueLOCAL03 } from "../model/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
@@ -55,7 +56,7 @@ export class ModuleValues {
         const end = bindings.extent(owner);
         while (frame.next < end) {
             const site = new NodeId(frame.next);
-            if (!reports.admitWork("constant", 1, syntax.span(site))) return false;
+            if (!reports.admitWork(chargeConstant, 1, syntax.span(site))) return false;
             frame.next += 1;
             const form = syntax.kind(site);
             if (!form.same(formValueName)) {

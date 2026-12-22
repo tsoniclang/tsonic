@@ -1,3 +1,4 @@
+import { chargeOrdering, chargeSpecialization } from "../model/charges.js";
 import { NodeList } from "../model/id-lists.js";
 import { Interfaces } from "./interfaces.js";
 import { InstanceId, TypeId, instanceKey, type DeclarationId, type EntryId, type NodeId } from "../model/ids.js";
@@ -228,7 +229,7 @@ export class Instances {
         let next = id;
         while (true) {
             const current = this.request(next);
-            if (!reports.admitWork("specialization", 1, current.site)) return false;
+            if (!reports.admitWork(chargeSpecialization, 1, current.site)) return false;
             appendRow(sites, current.site);
             if (current.caller === null) return reports.attachRequests(first, sites);
             next = current.caller;
@@ -268,7 +269,7 @@ export class Instances {
         const site = rowAt(this.requests, 0).site;
         let width: uint32 = 1;
         while (width < count) {
-            if (!reports.admitWork("ordering", count, site) || !reports.admitWork("ordering", this.argumentsCount, site)) return false;
+            if (!reports.admitWork(chargeOrdering, count, site) || !reports.admitWork(chargeOrdering, this.argumentsCount, site)) return false;
             width = nextMergeWidth(width, count);
         }
         this.order = new OrderedPositions(count, (left, right) => {

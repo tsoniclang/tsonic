@@ -1,3 +1,4 @@
+import { chargeFlow } from "../model/charges.js";
 import { issueLOAN02 } from "../model/codes.js";
 import { exitClose, exitThrow } from "./control.js";
 import type { NodeId } from "../model/ids.js";
@@ -73,7 +74,7 @@ export class OperandExit {
         }
         if (this.cleanup === null) return true;
         if (writes.loans === null) throw new Error("Missing operand loans");
-        if (!reports.admitWork("flow", rowCount(this.cleanup), site)) return false;
+        if (!reports.admitWork(chargeFlow, rowCount(this.cleanup), site)) return false;
         for (let index: uint32 = 0; index < rowCount(this.cleanup); index += 1) {
             const slot = rowAt(this.cleanup, index);
             const invalid = writes.loans.invalidOnExit(writes, slot.source, site, reports, slot.cleanupOnly);

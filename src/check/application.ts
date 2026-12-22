@@ -1,3 +1,4 @@
+import { chargeSelection } from "../model/charges.js";
 import { issueENTRY01, issueENTRY03, issueENTRY05 } from "../model/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { formExternalFunction } from "../syntax/forms.js";
@@ -12,7 +13,7 @@ import type { Syntax, SyntaxFile } from "../syntax/tree.js";
 export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bindings, headers: Headers,
     reports: mut<Reports>): DeclarationId | null {
     if (reports.stopped()) return null;
-    if (!reports.admitWork("selection", 1, syntax.span(file.root()))) return null;
+    if (!reports.admitWork(chargeSelection, 1, syntax.span(file.root()))) return null;
     const name = file.findName("main");
     if (name !== null && bindings.broken(name, true)) return null;
     const exported = name === null ? null : bindings.exportedValue(name);
@@ -23,7 +24,7 @@ export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bi
     if (id !== null && candidates !== null && candidates.count() > 1) {
         for (let slot: uint32 = 1; slot < candidates.count(); slot += 1) {
             const other = bindings.overload(candidates, slot);
-            if (!reports.admitWork("selection", 1, syntax.span(bindings.nameNode(other)))) return null;
+            if (!reports.admitWork(chargeSelection, 1, syntax.span(bindings.nameNode(other)))) return null;
             if (!headers.resolved(syntax, other)) return null;
             if (!headers.sameDomain(id, other)) {
                 reports.report(Finding.overloadedEntry(syntax.span(bindings.nameNode(other)), syntax.span(bindings.nameNode(id))));

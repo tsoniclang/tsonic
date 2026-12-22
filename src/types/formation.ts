@@ -1,3 +1,4 @@
+import { chargeAlternatives, chargeOrdering } from "../model/charges.js";
 import { kindApplication, kindBoolean, kindCallable, kindError, kindFin, kindFixedArray,
     kindFloat32, kindFloat64, kindInterface, kindNever, kindNominal, kindSelf, kindStaticValue, kindString,
     kindTypeConstructor, kindUInt32, kindUnion, kindVariable, kindVoid, kindWildcard, type Kind } from "../model/type-kinds.js";
@@ -804,7 +805,7 @@ export class Types {
     union(this: mut<Types>, members: TypeList, reports: mut<Reports>, span: Span): TypeId | null {
         if (reports.stopped()) return null;
         if (members.count() < 2) throw new Error("Expected at least two union members");
-        if (!reports.admitWork("alternatives", members.count(), span)) return null;
+        if (!reports.admitWork(chargeAlternatives, members.count(), span)) return null;
         let flat = new TypeList();
         for (let position: uint32 = 0; position < members.count(); position += 1) {
             const type = members.at(position);
@@ -812,7 +813,7 @@ export class Types {
             if (kind.same(kindVoid)) throw new Error("Void is not a value type");
             if (kind.same(kindUnion)) {
                 const arms = this.alternatives(type);
-                if (!reports.admitWork("alternatives", arms.count, span)) return null;
+                if (!reports.admitWork(chargeAlternatives, arms.count, span)) return null;
                 for (let index: uint32 = 0; index < arms.count; index += 1) {
                     flat.append(this.slots.at(arms.start + index));
                 }
@@ -822,7 +823,7 @@ export class Types {
         const count = flat.count();
         let width: uint32 = 1;
         while (width < count) {
-            if (!reports.admitWork("ordering", count, span)) return null;
+            if (!reports.admitWork(chargeOrdering, count, span)) return null;
             width = nextMergeWidth(width, count);
         }
         const order = new OrderedPositions(flat.count(), (left, right) => {

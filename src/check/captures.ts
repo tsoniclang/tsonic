@@ -1,3 +1,4 @@
+import { chargeAccess } from "../model/charges.js";
 import { issueARROW02, issueLOCAL01 } from "../model/codes.js";
 import { actArrowParameter, actBindLocal, actCatchParameter, actClosure, actDeclareLocal, actExplicitMove,
     actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead, actLocalCopy, actLocalPlace,
@@ -48,7 +49,7 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
     const end = syntax.subtreeEnd(body);
     for (let position = body.index(); position < end; position += 1) {
         const site = new NodeId(position);
-        if (!reports.admitWork("access", 1, syntax.span(site))) return null;
+        if (!reports.admitWork(chargeAccess, 1, syntax.span(site))) return null;
         const action = builder.action(site);
         if (action === null) continue;
         if (action.kind.same(actClosure)) {
@@ -61,7 +62,7 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
         }
         if (action.kind.same(actMethodCall) && builder.ops.methodCall.get(action).target.mutatesReceiver()) mark(uses, syntax, builder.ops.methodCall.get(action).target.base, false);
         if (action.kind.same(actValueCall) && builder.ops.valueCall.get(action).exclusiveCount() !== 0) {
-            if (!reports.admitWork("access", builder.ops.valueCall.get(action).exclusiveCount(), syntax.span(site))) return null;
+            if (!reports.admitWork(chargeAccess, builder.ops.valueCall.get(action).exclusiveCount(), syntax.span(site))) return null;
             for (let slot: uint32 = 0; slot < builder.ops.valueCall.get(action).exclusiveCount(); slot += 1) mark(uses, syntax, builder.ops.valueCall.get(action).exclusiveAt(slot), false);
         }
         if (action.kind.same(actBindLocal) && builder.ops.local.get(action).access.mutable()) {
@@ -70,7 +71,7 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
         const signature = selectedSignature(builder.ops, action);
         if (signature === null || !types.hasMutableInput(signature)) continue;
         const count = types.parameterCount(signature);
-        if (!reports.admitWork("access", count, syntax.span(site))) return null;
+        if (!reports.admitWork(chargeAccess, count, syntax.span(site))) return null;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             if (types.parameterAccess(signature, slot).mutable()) mark(uses, syntax, syntax.argument(site, slot), false);
         }
@@ -94,7 +95,7 @@ export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<P
     let cursor = site;
     let steps = new NodeList();
     while (true) {
-        if (!reports.admitWork("access", 1, syntax.span(cursor))) return null;
+        if (!reports.admitWork(chargeAccess, 1, syntax.span(cursor))) return null;
         const action = builder.action(cursor);
         if (action === null) throw new Error("Missing selected capture");
         if (!action.kind.same(actFieldRead) && !action.kind.same(actFieldCopy) && !action.kind.same(actFieldPlace)
@@ -144,7 +145,7 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
         let cursor = site;
         let fixed = true;
         while (cursor.index() > arrow.index()) {
-            if (!reports.admitWork("access", 1, syntax.span(cursor))) return null;
+            if (!reports.admitWork(chargeAccess, 1, syntax.span(cursor))) return null;
             const action = builder.action(cursor);
             if (action === null) throw new Error("Unchecked capture");
             if (action.kind.same(actLocalPlace) || action.kind.same(actParameterPlace)
@@ -184,7 +185,7 @@ export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: H
     const closure = builder.action(arrow);
     if (closure === null || !closure.kind.same(actClosure) || builder.preparation.trial()) throw new Error("Expected committed closure");
     const count = bindings.captureCount(arrow);
-    if (!reports.admitWork("access", count, syntax.span(arrow))) return false;
+    if (!reports.admitWork(chargeAccess, count, syntax.span(arrow))) return false;
     const uses = count === 0 ? new PairIndex() : writeUses(syntax, headers, builder, arrow, reports);
     if (uses === null) return false;
     let demands = createList<Demand>();
@@ -206,7 +207,7 @@ export function summarizeCaptures(syntax: Syntax, bindings: Bindings, headers: H
     let writes = false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const item = rowAt(demands, slot);
-        if (!reports.admitWork("access", item.place.depth + 1, syntax.span(item.site))) return false;
+        if (!reports.admitWork(chargeAccess, item.place.depth + 1, syntax.span(item.site))) return false;
         let chosen = slot;
         for (let cursor = places.parent(item.place); cursor !== null; cursor = places.parent(cursor)) {
             const prefix = selected.lookup(cursor.id.index(), 0);
@@ -270,7 +271,7 @@ export function applyCaptures(syntax: Syntax, bindings: Bindings, headers: mut<H
     const count = builder.capturePlan(arrow).count();
     const moving = builder.ops.closure.get(closure).moving;
     const site = syntax.span(arrow);
-    if (!reports.admitWork("access", count, site)) return false;
+    if (!reports.admitWork(chargeAccess, count, site)) return false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const capture = builder.captureAt(arrow, slot);
         const place = capturePlace(syntax, builder, locals.writes.places(), capture.root, capture.site, reports);

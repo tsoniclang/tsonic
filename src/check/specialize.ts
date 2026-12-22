@@ -1,3 +1,4 @@
+import { chargeConformance, chargeSpecialization } from "../model/charges.js";
 import { issueBOUND01, issueFINISH02 } from "../model/codes.js";
 import { kindInterface, kindNominal, kindVariable } from "../model/type-kinds.js";
 import { actArithmetic, actCoalesce, actCompound, actComptime, actConstruct, actExternalCall, actFieldCopy,
@@ -73,7 +74,7 @@ function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, 
     const bound = action.kind.same(actMethodCall) ? builder.ops.methodCall.get(action).target.bound : null;
     if (bound === null && !syntax.isTemplate(selected.index())) return true;
     const site = syntax.span(node);
-    if (!reports.admitWork("specialization", 1, site)) return false;
+    if (!reports.admitWork(chargeSpecialization, 1, site)) return false;
     const signature = selectedSignature(builder.ops, action);
     if (signature === null) throw new Error("No instance signature");
     const method = action.kind.same(actMethodCall);
@@ -108,7 +109,7 @@ function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, 
     if (syntax.isTemplate(declaration.index())) {
         let inputs = provided;
         if (provided !== null) {
-            if (!reports.admitWork("specialization", provided.count, site)) return false;
+            if (!reports.admitWork(chargeSpecialization, provided.count, site)) return false;
             if (specialization !== null) {
                 let caller = builder.instances.edit(specialization);
                 let projected = new TypeList();
@@ -148,7 +149,7 @@ function linkHooks(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
     actual: TypeId, node: NodeId, caller: InstanceId | null, reports: mut<Reports>): boolean {
     const site = syntax.span(node);
     const effects = builder.releases.effects(syntax, bindings, headers, builder.substitutions, actual, node, reports);
-    if (effects === null || !reports.admitWork("specialization", effects.count, site)) return false;
+    if (effects === null || !reports.admitWork(chargeSpecialization, effects.count, site)) return false;
     for (let hook: uint32 = 0; hook < effects.count; hook += 1) {
         const drop = builder.releases.hook(effects, hook);
         if (!syntax.isTemplate(drop.hook.index())) continue;
@@ -164,7 +165,7 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
     const site = syntax.span(node);
     const existing = builder.instances.interfaces.witness(specialization, node);
     if (existing !== null && builder.instances.interfaces.table(existing).ready) return true;
-    if (!reports.admitWork("specialization", 1, site)) return false;
+    if (!reports.admitWork(chargeSpecialization, 1, site)) return false;
     let caller = specialization === null ? null : builder.instances.edit(specialization);
     if (caller !== null && (!caller.prepare(headers.editTypes(), builder.substitutions, supply.source, reports, site)
         || !caller.prepare(headers.editTypes(), builder.substitutions, supply.destination, reports, site))) return false;
@@ -193,7 +194,7 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
     const limit = syntax.definitionCount();
     const first = owner.index() + 1 + builder.instances.interfaces.table(witness).count();
     for (let next = first; next < limit && syntax.belongsTo(next, owner.index()); next += 1) {
-        if (!reports.admitWork("conformance", 1, site)) return false;
+        if (!reports.admitWork(chargeConformance, 1, site)) return false;
         const requirement = new DeclarationId(next);
         const declaration = headers.implementation(claim.head, requirement);
         if (declaration === null) {
@@ -242,7 +243,7 @@ function linkReleases(syntax: Syntax, bindings: Bindings, headers: mut<Headers>,
     for (let index: uint32 = 0; index < count; index += 1) {
         const slot = builder.scopes(inventory).releaseAt(index);
         const site = syntax.span(slot.source);
-        if (!reports.admitWork("specialization", 1, site)) return false;
+        if (!reports.admitWork(chargeSpecialization, 1, site)) return false;
         let instance = specialization === null ? null : builder.instances.edit(specialization);
         if (instance !== null && !instance.prepare(headers.editTypes(), builder.substitutions, slot.storage, reports, site)) return false;
         const actual = instance === null ? slot.storage : instance.type(headers.types(), slot.storage);
@@ -276,7 +277,7 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
     const end = bindings.extent(declaration);
     if (expansion.cursor === null) {
         const first = bindings.definition(declaration).index();
-        if (!reports.admitWork("specialization", end - first, builder.instances.request(id).site)) return false;
+        if (!reports.admitWork(chargeSpecialization, end - first, builder.instances.request(id).site)) return false;
         expansion.cursor = first;
     }
     while (expansion.cursor < end) {

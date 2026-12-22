@@ -1,3 +1,4 @@
+import { chargeBodies, chargeCandidate, chargeDependency } from "../model/charges.js";
 import { kindNominal } from "../model/type-kinds.js";
 import { actArithmetic, actCompound, actExternalCall } from "./action-kinds.js";
 import { formClass, formConstructor, formConstructorName, formExternalFunction, formField, formInterface,
@@ -30,7 +31,7 @@ import { type Bodies, BodyBuilder, type BodyMark, CheckedBody } from "./contexts
 
 export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): Bodies | null {
     if (reports.stopped()) return null;
-    if (!syntax.admitPass("bodies", reports)) return null;
+    if (!syntax.admitPass(chargeBodies, reports)) return null;
     let builder = new BodyBuilder(syntax.count(), bindings);
     let constants = new DeclarationList();
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
@@ -256,7 +257,7 @@ class TrialFrame {
 function independentArrow(syntax: Syntax, bindings: Bindings, owner: DeclarationId, site: NodeId, reports: mut<Reports>): boolean {
     if (bindings.captureCount(site) !== 0) return false;
     const end = syntax.subtreeEnd(site);
-    if (!reports.admitWork("dependency", end - site.index(), syntax.span(site))) return false;
+    if (!reports.admitWork(chargeDependency, end - site.index(), syntax.span(site))) return false;
     for (let index = site.index(); index < end; index += 1) {
         const node = new NodeId(index);
         const kind = syntax.kind(node);
@@ -268,7 +269,7 @@ function independentArrow(syntax: Syntax, bindings: Bindings, owner: Declaration
         if (binding.binder() !== null || binding.constant() !== null) return false;
         const family = binding.family;
         if (family !== null) {
-            if (!reports.admitWork("dependency", family.count(), syntax.span(node))) return false;
+            if (!reports.admitWork(chargeDependency, family.count(), syntax.span(node))) return false;
             for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
                 if (syntax.isTemplate(bindings.overload(family, slot).index())) return false;
             }
@@ -286,7 +287,7 @@ function checkTrials(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         retry = false;
         const site = context.site;
         const end = syntax.subtreeEnd(site);
-        if (!reports.admitWork("candidate", end - site.index(), syntax.span(site))) return false;
+        if (!reports.admitWork(chargeCandidate, end - site.index(), syntax.span(site))) return false;
         appendRow(frames, new TrialFrame(builder, headers, reports));
         const closure = closureAction(syntax, builder, headers.types(), site, context.signature, context.moving);
         builder.decide(site, closure);
@@ -339,7 +340,7 @@ function prepareBody(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         }
         if (builder.preparation.waitingArrow() && !checkTrials(syntax, bindings, headers, builder, id, reports)) return false;
         const end = syntax.subtreeEnd(root);
-        if (!reports.admitWork("bodies", end - root.index(), syntax.span(root))) return false;
+        if (!reports.admitWork(chargeBodies.work, end - root.index(), syntax.span(root))) return false;
         builder.rewind(mark);
         headers.rewind(requirements);
         reports.abandonBody(findings);

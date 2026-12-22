@@ -1,3 +1,4 @@
+import { chargeAccess } from "../model/charges.js";
 import { issueACCESS01, issueACCESS02, issueACCESS03, issueARROW02, issueBODY04, issueSUSPEND03 } from "../model/codes.js";
 import { kindAbsence, kindApplication, kindCallable, kindNever, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
@@ -162,7 +163,7 @@ class Grants {
     forward(this: mut<Grants>, from: Delivery, first: uint32, guard: Delivery, site: Span, reports: mut<Reports>): boolean {
         if (from.position === guard.position) throw new Error("Invalid grant forwarding");
         const end = this.count(from);
-        if (!reports.admitWork("access", end - first, site)) return false;
+        if (!reports.admitWork(chargeAccess, end - first, site)) return false;
         for (let index = first; index < end; index += 1) {
             const grant = this.at(from, index);
             this.hold(guard, grant);
@@ -178,7 +179,7 @@ class Grants {
     suspend(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
         owner: DeclarationId, writes: Initialization, node: NodeId, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
-            if (!reports.admitWork("access", 1, syntax.span(node))) return false;
+            if (!reports.admitWork(chargeAccess, 1, syntax.span(node))) return false;
             const grant = rowAt(this.active, index);
             // Prepared owners are checked below as values, independently of their old slots.
             if (grant.region !== null || grant.access.transferred()) continue;
@@ -186,7 +187,7 @@ class Grants {
             return false;
         }
         if (this.prepared === null) return true;
-        if (!reports.admitWork("access", this.prepared.count(), syntax.span(node))) return false;
+        if (!reports.admitWork(chargeAccess, this.prepared.count(), syntax.span(node))) return false;
         for (let index: uint32 = 0; index < this.prepared.count(); index += 1) {
             if (!retainPrepared(syntax, bindings, headers, builder, owner, writes, node, this.prepared.at(index), reports)) return false;
         }
@@ -205,7 +206,7 @@ class Grants {
     selects(places: Places, result: Result, source: Support, syntax: Syntax, reports: mut<Reports>): boolean {
         const path = source.path;
         if (!result.access.value() || path === null || result.suffix === null) return true;
-        if (!reports.admitWork("access", path.fieldCount(), syntax.span(result.node))) return false;
+        if (!reports.admitWork(chargeAccess, path.fieldCount(), syntax.span(result.node))) return false;
         let index: uint32 = 0;
         let suffix: ProjectionId | null = result.suffix;
         while (suffix !== null && index < path.fieldCount()) {
@@ -244,7 +245,7 @@ class Grants {
             && !Loans.touch(syntax, writes, place, operand.access, site, reports, null)) return false;
         const start = exclusive ? 0 : this.firstExclusive ?? rowCount(this.active);
         for (let index = start; index < rowCount(this.active); index += 1) {
-            if (!reports.admitWork("access", 1, site)) return false;
+            if (!reports.admitWork(chargeAccess, 1, site)) return false;
             const prior = rowAt(this.active, index);
             if (prior.access.transferred() || (!exclusive && !prior.access.same(mutAccess))) continue;
             if (prior.region !== region || prior.place.root.index() !== place.root.index()) continue;
@@ -252,7 +253,7 @@ class Grants {
             const earlier = paths.prefix(prior.place).depth;
             const later = paths.prefix(place).depth;
             const distance = earlier < later ? later - earlier : earlier - later;
-            if (!reports.admitWork("access", distance, site)) return false;
+            if (!reports.admitWork(chargeAccess, distance, site)) return false;
             if (prior.overlaps(paths, place)) {
                 reports.report(Finding.access(issueACCESS03, site, syntax.span(prior.site)));
                 return false;
@@ -316,7 +317,7 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: mut<Hea
         reports.report(Finding.access(issueARROW02, site, task.origin === null ? null : syntax.span(task.origin)));
         return false;
     }
-    if (!reports.admitWork("access", count, site)) return false;
+    if (!reports.admitWork(chargeAccess, count, site)) return false;
     let sources = createList<Support>();
     for (let index: uint32 = 0; index < count; index += 1) {
         const capture = builder.captureAt(arrow, index);
@@ -336,7 +337,7 @@ function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: mut<Hea
                 const selected = loan.filtered(writes, place, site, reports);
                 if (reports.stopped()) return false;
                 const retained: borrow<List<Support>> = selected ?? loan.sources;
-                if (!reports.admitWork("access", rowCount(retained), site)) return false;
+                if (!reports.admitWork(chargeAccess, rowCount(retained), site)) return false;
                 for (let position: uint32 = 0; position < rowCount(retained); position += 1) {
                     const support = rowAt(retained, position);
                     if (syntax.kind(support.place.root).same(formArrow)) continue;
@@ -435,7 +436,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             // operands together, then protect them through each pending index.
             const result = task.delivery ?? held.begin(task.node);
             const first = held.count(result);
-            if (!reports.admitWork("access", rowCount(sources), syntax.span(task.node))) return false;
+            if (!reports.admitWork(chargeAccess, rowCount(sources), syntax.span(task.node))) return false;
             for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
                 const source = rowAt(sources, index);
                 if (source.carried || !held.selects(writes.placeTable(), task, source, syntax, reports)) {
@@ -449,7 +450,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             }
             let suffix = task.suffix;
             while (suffix !== null) {
-                if (!reports.admitWork("access", 1, syntax.span(task.node))) return false;
+                if (!reports.admitWork(chargeAccess, 1, syntax.span(task.node))) return false;
                 const step = held.projection(suffix);
                 suffix = step.outer;
                 if (step.guards !== null && !held.forward(result, first, step.guards, syntax.span(task.node), reports)) return false;
@@ -465,13 +466,13 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         }
         if (point.same(deliverGrants)) {
             const delivery = pending.takeDelivery();
-            if (!reports.admitWork("access", held.count(delivery), syntax.span(delivery.site))) return false;
+            if (!reports.admitWork(chargeAccess, held.count(delivery), syntax.span(delivery.site))) return false;
             held.deliver(delivery);
             continue;
         }
         let task = pending.takeOperand();
         const site = syntax.span(task.site);
-        if (!reports.admitWork("access", 1, site)) return false;
+        if (!reports.admitWork(chargeAccess, 1, site)) return false;
         const supplied = builder.delivered(syntax, task.site);
         const original = builder.action(supplied);
         if (original === null) return false;
@@ -545,7 +546,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         if (reports.stopped()) return false;
         if (task.access.same(mutAccess)) {
             const related = task.origin === null ? null : syntax.span(task.origin);
-            if (place !== null && !reports.admitWork("access", place.depth, site)) return false;
+            if (place !== null && !reports.admitWork(chargeAccess, place.depth, site)) return false;
             if (!writable(syntax, bindings, headers, owner, builder, node)) {
                 reports.report(Finding.access(issueACCESS01, site, related));
                 return false;
@@ -572,7 +573,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const region = inactive === null ? null : inactive.lookup(node.index(), 0);
             const indexed = place.indexed;
             while (suffix !== null) {
-                if (!reports.admitWork("access", 1, site)) return false;
+                if (!reports.admitWork(chargeAccess, 1, site)) return false;
                 const step = held.projection(suffix);
                 if (step.indexed) place = writes.places().element(place, step.index, step.storage);
                 else if (step.field !== null) place = writes.places().project(place, step.field, step.storage);
@@ -601,7 +602,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             if (!step.kind.same(actPayloadRead) && !step.kind.same(actPayloadPlace) && !step.kind.same(actPayloadCopy)
                 && !step.kind.same(actFieldRead) && !step.kind.same(actFieldPlace) && !step.kind.same(actFieldCopy)
                 && !step.kind.same(actIndexRead) && !step.kind.same(actIndexPlace) && !step.kind.same(actIndexCopy)) break;
-            if (!reports.admitWork("access", 1, site)) return false;
+            if (!reports.admitWork(chargeAccess, 1, site)) return false;
             let protect: Delivery | null = null;
             if (syntax.kind(node).same(formIndex)) {
                 const fault = exits === null ? null : exits.take(node, false);
@@ -624,13 +625,13 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         if (action.kind.same(actBranch)) {
             const test = syntax.kind(node).same(formIf) ? syntax.child(node, 0) : syntax.loopTest(node);
             if (test !== null) {
-                if (!reports.admitWork("access", 1, site)) return false;
+                if (!reports.admitWork(chargeAccess, 1, site)) return false;
                 pending.operand(Operand.direct(test, evaluateAccess));
             }
             continue;
         }
         const count = syntax.childCount(node);
-        if (!reports.admitWork("access", count, site)) return false;
+        if (!reports.admitWork(chargeAccess, count, site)) return false;
         const signature = action.kind.same(actOperatorUpdate) ? null : selectedSignature(builder.ops, action);
         const fault = exits === null ? null : exits.take(node, false);
         if (fault !== null && signature === null) pending.exit(fault);

@@ -1,3 +1,4 @@
+import { chargeDependency, chargeHeaders } from "../model/charges.js";
 import { issueLOCAL01 } from "../model/codes.js";
 import { constantScalar } from "../types/value.js";
 import { actBindLocal, actLocalCopy, actLocalRead, actModuleConstant, actStaticRead } from "./action-kinds.js";
@@ -42,7 +43,7 @@ export function prepareHeader(syntax: Syntax, bindings: Bindings, headers: mut<H
         const input = headers.inputs.current(key);
         if (input === null) return headers.resume(bindings, key, reports);
         const site = input.site;
-        if (!reports.admitWork("dependency", 1, syntax.span(site))) return false;
+        if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) return false;
         if (input.header !== null) {
             const target = headers.inputs.task(input.header);
             if (target.failed || !builder.preparation.requireTask(syntax, target, site, reports)) return false;
@@ -73,7 +74,7 @@ export function namedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<B
     if (input.local === null) return invalidTerm;
     let local = input.local;
     while (true) {
-        if (!reports.admitWork("dependency", 1, syntax.span(site))) return null;
+        if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) return null;
         const binding = builder.action(local);
         if (binding === null || !binding.kind.same(actBindLocal) || binding.type.index() !== domain.index()
             || !scalarOwner(syntax, headers.types(), builder.ops.local.get(binding), builder.instances, null)) return invalidTerm;
@@ -94,7 +95,7 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
     root: NodeId, reports: mut<Reports>): boolean {
     const range = headers.formation().deferred(root);
     if (range === null) return true;
-    if (!reports.admitWork("headers", range.end - root.index(), syntax.span(root))) return false;
+    if (!reports.admitWork(chargeHeaders.work, range.end - root.index(), syntax.span(root))) return false;
     headers.editFormation().open(range);
     for (let slot: uint32 = 0; slot < range.count; slot += 1) {
         const input = headers.formation().input(range, slot);

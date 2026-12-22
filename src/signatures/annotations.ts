@@ -1,3 +1,4 @@
+import { chargeHeaders, chargeSubstitution } from "../model/charges.js";
 import { issueCAP01, issueORIGIN01, issueRESOURCE01, issueSIG07, issueSIG08, issueSIG09, issueSUSPEND01 } from "../model/codes.js";
 import { kindAbsence, kindBoolean, kindInterface, kindNever, kindNominal, kindSequence, kindString, kindTask,
     kindUInt32, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
@@ -341,7 +342,7 @@ export class SignatureFormation {
         if (contract) {
             this.annotations.assign(definition, types.declareSelf(id));
             const end = syntax.subtreeEnd(definition);
-            if (!reports.admitWork("headers", end - definition.index(), syntax.span(definition))) return false;
+            if (!reports.admitWork(chargeHeaders.work, end - definition.index(), syntax.span(definition))) return false;
             for (let index = id.index() + 1; index < bindings.count() && syntax.belongsTo(index, id.index()); index += 1) {
                 const method = syntax.definition(index);
                 if (syntax.typeParameterCount(method) !== 0) return true;
@@ -493,7 +494,7 @@ export class SignatureFormation {
             this.pending.items.append(actual);
         }
         if (target.position !== null) {
-            if (!reports.admitWork("substitution", supplied, syntax.span(node))) return null;
+            if (!reports.admitWork(chargeSubstitution, supplied, syntax.span(node))) return null;
             for (let index: uint32 = 0; index < supplied; index += 1) {
                 const site = syntax.span(syntax.child(node, index + 1));
                 if (!this.pending.substitutions.requirements().value(types, this.pending.items.at(index), inputPosition, reports, site)) return null;

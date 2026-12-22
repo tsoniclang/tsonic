@@ -1,3 +1,4 @@
+import { chargeResolution } from "../model/charges.js";
 import { standardModule, type StandardModule } from "../model/core.js";
 import { ModuleId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
@@ -121,7 +122,7 @@ export function discover(input: owned<AdmittedProject>, roots: Uint32Vector, pat
         let row = createList<ModuleTarget>();
         for (let slot: uint32 = 0; slot < file.pathCount(); slot += 1) {
             const site = file.pathSpan(slot);
-            if (!reports.admitWork("resolution", 1, site)) return null;
+            if (!reports.admitWork(chargeResolution, 1, site)) return null;
             const text = file.pathText(slot);
             const standard = standardModule(text);
             if (standard !== null) {

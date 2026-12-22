@@ -1,3 +1,4 @@
+import { chargeAlias, chargeClass, chargeFunction, chargeInterface, type PassCharge } from "../model/charges.js";
 import { type SyntaxForm, formArrow, formArrowParameter, formAwait, formBlock, formCall, formCatch,
     formCatchParameter, formClass, formConst, formConstruct, formConstructor, formDecorator, formExportList,
     formExpressionStatement, formExternalFunction, formFalseArgument, formField, formFinally, formFor,
@@ -17,7 +18,6 @@ import { move, Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyab
 import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { TextIndex } from "../platform/text-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
-import type { PassCharge } from "../model/limits.js";
 import { type Completions, numericSyntax } from "./events.js";
 
 export class FunctionModifier implements ImplicitlyCopyable {
@@ -123,13 +123,13 @@ export class SyntaxBuilder {
         const root = events.at(last);
         if (root.width !== events.count()) throw new Error("Incomplete declaration");
         if (root.form.same(formFunction)) {
-            if (!reports.admitNodes("function", 4, root.span)) return false;
+            if (!reports.admitNodes(chargeFunction, 4, root.span)) return false;
         } else if (root.form.same(formExternalFunction)) {
-            if (!reports.admitNodes("function", 3, root.span)) return false;
+            if (!reports.admitNodes(chargeFunction, 3, root.span)) return false;
         } else if (root.form.same(formClass) || root.form.same(formInterface)) {
-            if (!reports.admitNodes(root.form.same(formClass) ? "class" : "interface", 2, root.span)) return false;
+            if (!reports.admitNodes(root.form.same(formClass) ? chargeClass : chargeInterface, 2, root.span)) return false;
         } else if (root.form.same(formTypeAlias)) {
-            if (!reports.admitNodes("alias", 3, root.span)) return false;
+            if (!reports.admitNodes(chargeAlias, 3, root.span)) return false;
         } else if (!root.form.same(formModuleConstant) && !root.form.same(formImport)
             && !root.form.same(formTypeImport) && !root.form.same(formExportList)
             && !root.form.same(formTypeExport)) throw new Error("Unexpected module item");
@@ -324,7 +324,7 @@ export class Syntax implements SourceIndex {
     admitPass(phase: PassCharge, reports: mut<Reports>): boolean {
         for (let position: uint32 = 0; position < this.fileCount(); position += 1) {
             const file = this.file(position);
-            if (!reports.admitWork(phase, file.parsed.count(), this.span(file.root()))) return false;
+            if (!reports.admitWork(phase.work, file.parsed.count(), this.span(file.root()))) return false;
         }
         return true;
     }

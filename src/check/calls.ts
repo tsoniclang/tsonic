@@ -1,3 +1,4 @@
+import { chargeCandidate, chargeSubstitution } from "../model/charges.js";
 import { issueCALL01, issueCALL03, issueCAP04, issueFIELD02, issueFINISH03, issueMOVE01, issueNUM03, issueSIG01,
     issueUNSAFE01, issueUNSAFE02 } from "../model/codes.js";
 import { kindBoolean, kindCallable, kindNominal, kindUInt32, kindVoid, numeric } from "../model/type-kinds.js";
@@ -77,7 +78,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     }
     let type = headers.declaredType(syntax, classOwner);
     if (supplied !== 0) {
-        if (!reports.admitWork("substitution", supplied, syntax.span(target))) return null;
+        if (!reports.admitWork(chargeSubstitution, supplied, syntax.span(target))) return null;
         let argumentsList = new TypeList();
         for (let index: uint32 = 0; index < supplied; index += 1) {
             const argument = headers.typeAt(syntax.child(target, index + 1));
@@ -193,7 +194,7 @@ function checkValue(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, hea
 function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: mut<Types>, operation: CoreDeclaration,
     literals: PendingOperands | null, reports: mut<Reports>): Action | null {
     const count = syntax.argumentCount(call);
-    if (!reports.admitWork("candidate", 1, syntax.span(call))) return null;
+    if (!reports.admitWork(chargeCandidate, 1, syntax.span(call))) return null;
     if (count !== 1) {
         reports.report(Finding.callArity(syntax.span(call), syntax.span(syntax.child(call, 0)), 1, count));
         return null;
@@ -229,7 +230,7 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
 
 function typeTest(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, call: NodeId,
     operation: CoreDeclaration, literals: PendingOperands | null, reports: mut<Reports>): Action | null {
-    if (!reports.admitWork("candidate", 1, syntax.span(call))) return null;
+    if (!reports.admitWork(chargeCandidate, 1, syntax.span(call))) return null;
     const count = syntax.argumentCount(call);
     const callee = syntax.span(syntax.child(call, 0));
     if (count !== 1) {
@@ -378,7 +379,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     }
     if (named.isOverflowScope() || named.isComptimeOperation() || named.isMoveOperation()) {
         const count = syntax.argumentCount(call);
-        if (!reports.admitWork("candidate", 1, syntax.span(call))) return null;
+        if (!reports.admitWork(chargeCandidate, 1, syntax.span(call))) return null;
         if (count !== 1) {
             reports.report(Finding.callArity(syntax.span(call), syntax.span(syntax.child(call, 0)), 1, count));
             return null;

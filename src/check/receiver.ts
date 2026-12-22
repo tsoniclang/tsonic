@@ -1,3 +1,4 @@
+import { chargeFlow } from "../model/charges.js";
 import { issueDROP03, issueFINISH03 } from "../model/codes.js";
 import { actBindLocal, actCoalesce, actConditional, actConditionalLocalWrite, actConditionalParameterWrite,
     actConstruct, actExplicitCopy, actExplicitMove, actExternalCall, actFieldPlace, actFieldRead,
@@ -74,7 +75,7 @@ class Backings {
 
     record(this: mut<Backings>, scope: Initialization, sources: List<Support>, site: Span, reports: mut<Reports>): boolean {
         const count = rowCount(sources);
-        if (!reports.admitWork("flow", count, site)) return false;
+        if (!reports.admitWork(chargeFlow, count, site)) return false;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const source = rowAt(sources, slot);
             const path = source.path;
@@ -85,7 +86,7 @@ class Backings {
                 appendRow(this.rows, new Backing(source, 0, 0, 0));
                 continue;
             }
-            if (!reports.admitWork("flow", length, site) || !reports.admitWork("flow", depth, site)) return false;
+            if (!reports.admitWork(chargeFlow, length, site) || !reports.admitWork(chargeFlow, depth, site)) return false;
             if (this.fields === null) this.fields = new DeclarationList();
             const start = this.fields.count();
             if (path !== null) {
@@ -198,7 +199,7 @@ class ReplacementGraph {
         const slot = this.positions.lookup(formal.index(), 0);
         if (slot === null) return true;
         const sources = rowAt(this.actuals, slot);
-        if (!reports.admitWork("flow", rowCount(sources), syntax.span(formal))) return false;
+        if (!reports.admitWork(chargeFlow, rowCount(sources), syntax.span(formal))) return false;
         for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
             appendRow(this.pending, new Demand(rowAt(sources, index), path));
         }
@@ -229,7 +230,7 @@ class ReplacementGraph {
         const target = selected.definition;
         const types = headers.types();
         const count = types.parameterCount(signature);
-        if (!reports.admitWork("flow", count, syntax.span(node))) return false;
+        if (!reports.admitWork(chargeFlow, count, syntax.span(node))) return false;
         if (action.kind.same(actMethodCall) && (builder.ops.methodCall.get(action).target.mutatesReceiver() || builder.ops.methodCall.get(action).target.takesReceiver())) {
             if (target !== null) this.connect(target, new Source(owner, builder.ops.methodCall.get(action).target.base));
             else if (builder.ops.methodCall.get(action).target.mutatesReceiver()) this.demand(owner, builder.ops.methodCall.get(action).target.base, whole);
@@ -260,10 +261,10 @@ class ReplacementGraph {
         path: Path, reports: mut<Reports>): boolean {
         const site = syntax.span(node);
         const count = rowCount(use.rows);
-        if (!reports.admitWork("flow", count, site)) return false;
+        if (!reports.admitWork(chargeFlow, count, site)) return false;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const source = rowAt(use.rows, slot);
-            if (!reports.admitWork("flow", source.input - source.start + source.depth, site)) return false;
+            if (!reports.admitWork(chargeFlow, source.input - source.start + source.depth, site)) return false;
             let key: uint32 | null = path.key;
             for (let index = source.start; index < source.input; index += 1) {
                 if (key === null || key === carried.key) break;
@@ -294,7 +295,7 @@ class ReplacementGraph {
             const demand = popRow(this.pending);
             const owner = demand.source.owner;
             const site = builder.delivered(syntax, demand.source.site);
-            if (!reports.admitWork("flow", 1, syntax.span(site))) return false;
+            if (!reports.admitWork(chargeFlow, 1, syntax.span(site))) return false;
             const path = demand.path;
             if (this.reached.insert(site.index(), path.key, 0) !== null) continue;
             const holding = path.whole() ? null : this.uses.lookup(site.index(), 0);
@@ -357,7 +358,7 @@ class ReplacementGraph {
             }
             if (action.kind.same(actFixedArrayElements)) {
                 const count = syntax.argumentCount(site);
-                if (!reports.admitWork("flow", count, syntax.span(site))) return false;
+                if (!reports.admitWork(chargeFlow, count, syntax.span(site))) return false;
                 for (let slot: uint32 = 0; slot < count; slot += 1) this.demand(owner, syntax.argument(site, slot), path);
                 continue;
             }
@@ -365,10 +366,10 @@ class ReplacementGraph {
             if (signature === null) continue;
             const result = types.resultBinding(signature);
             if (path.whole() && !result.access.mutable()) continue;
-            if (!reports.admitWork("flow", result.count(), syntax.span(site))) return false;
+            if (!reports.admitWork(chargeFlow, result.count(), syntax.span(site))) return false;
             for (let slot: uint32 = 0; slot < result.count(); slot += 1) {
                 const origin = result.at(slot);
-                if (!reports.admitWork("flow", origin.fieldCount(), syntax.span(site))) return false;
+                if (!reports.admitWork(chargeFlow, origin.fieldCount(), syntax.span(site))) return false;
                 const selected = this.remaining(path, result, slot);
                 if (selected === null) continue;
                 let rest: Path = origin.shape.common() ? carried : selected;
@@ -424,13 +425,13 @@ export class Replacements {
         if (revision !== null && this.stable !== null) {
             const prior = this.stable.lookup(root.index(), revision);
             if (prior !== null) {
-                if (!reports.admitWork("flow", 1, site)) return false;
+                if (!reports.admitWork(chargeFlow, 1, site)) return false;
                 appendRow(this.operations, new Observation(owner, node, null, prior));
                 return true;
             }
         }
         const selected = loan.filtered(scope, null, site, reports);
-        if (reports.stopped() || !reports.admitWork("flow", 1, site)) return false;
+        if (reports.stopped() || !reports.admitWork(chargeFlow, 1, site)) return false;
         const sources: borrow<List<Support>> = selected ?? loan.sources;
         let saved = new Backings(revision !== null);
         if (!saved.record(scope, sources, site, reports)) return false;
@@ -458,7 +459,7 @@ export class Replacements {
                 && (access === null || access.read()))) return true;
         } else if (!action.kind.same(actReplaceLocal) && !action.kind.same(actConditionalLocalWrite) && !action.kind.same(actReplaceParameter)
             && !action.kind.same(actConditionalParameterWrite) && !action.kind.same(actReplaceField) && !action.kind.same(actOperatorUpdate)) return true;
-        if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
+        if (!reports.admitWork(chargeFlow, 1, syntax.span(node))) return false;
         appendRow(this.operations, new Observation(owner, node, null, null));
         return true;
     }

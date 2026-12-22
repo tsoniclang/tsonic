@@ -1,3 +1,4 @@
+import { chargeDependency } from "../model/charges.js";
 import { formConstructor, formFunction, formMethod, formModuleConstant, formStaticMethod, formTypeAlias,
     formTypeHead, formTypeName, formTypeParameter } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -105,7 +106,7 @@ export class HeaderInputs {
 
     private collect(this: mut<HeaderInputs>, syntax: Syntax, bindings: Bindings, id: DeclarationId,
         domain: boolean, first: uint32, end: uint32, reports: mut<Reports>): boolean {
-        if (!reports.admitWork("dependency", end - first, syntax.span(bindings.nameNode(id)))) return false;
+        if (!reports.admitWork(chargeDependency, end - first, syntax.span(bindings.nameNode(id)))) return false;
         const definition = bindings.definition(id);
         const kind = syntax.kind(definition);
         const body = kind.same(formModuleConstant) ? syntax.constantValue(definition).index()

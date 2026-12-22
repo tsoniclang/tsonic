@@ -1,3 +1,4 @@
+import { chargeAccess } from "../model/charges.js";
 import { issueLOCK01, issueLOCK02 } from "../model/codes.js";
 import { actResourceCall } from "./action-kinds.js";
 import { resourceLock } from "./operations.js";
@@ -39,7 +40,7 @@ export class Guards {
     acquire(this: mut<Guards>, syntax: Syntax, binding: NodeId, target: Place | null, reports: mut<Reports>): boolean {
         if (target !== null && target.uncertain === null) {
             const site = syntax.span(binding);
-            if (!reports.admitWork("access", rowCount(this.active), site)) return false;
+            if (!reports.admitWork(chargeAccess, rowCount(this.active), site)) return false;
             for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
                 const held = rowAt(this.active, index);
                 if (held.definite === target) {

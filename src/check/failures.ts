@@ -1,3 +1,4 @@
+import { chargeFlow } from "../model/charges.js";
 import { issueARROW02, issueDROP03, issueFINISH02, issueLOAN02, issueMOVE02 } from "../model/codes.js";
 import { numeric } from "../model/type-kinds.js";
 import { convertTruncateOrFault } from "../model/core.js";
@@ -99,7 +100,7 @@ export function callableSource(syntax: Syntax, builder: BodyBuilder, expression:
     reports: mut<Reports>): InvocationTarget | null {
     let node = syntax.ungroup(expression);
     while (true) {
-        if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
+        if (!reports.admitWork(chargeFlow, 1, syntax.span(node))) return null;
         const action = builder.action(node);
         if (action !== null && (action.kind.same(actExternalValue) || action.kind.same(actFunctionValue))) {
             return new InvocationTarget(syntax.definition(builder.ops.named.get(action).declaration.index()));
@@ -297,7 +298,7 @@ class FailureGraph {
         for (let index: uint32 = 0; index < rowCount(this.reached); index += 1) {
             const block = rowAt(this.reached, index).body;
             const end = syntax.subtreeEnd(block);
-            if (!reports.admitWork("flow", end - block.index(), syntax.span(block))) return false;
+            if (!reports.admitWork(chargeFlow, end - block.index(), syntax.span(block))) return false;
             for (let position = block.index(); position < end; position += 1) {
                 const node = new NodeId(position);
                 const action = builder.action(node);
@@ -327,7 +328,7 @@ class FailureGraph {
             const failed = this.failures.at(index);
             const summary = rowAt(this.reached, failed);
             const count = summary.count();
-            if (!reports.admitWork("flow", count, syntax.span(summary.body))) return false;
+            if (!reports.admitWork(chargeFlow, count, syntax.span(summary.body))) return false;
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 const caller = rowAt(this.reached, failed).caller(slot);
                 this.fail(caller);
@@ -359,7 +360,7 @@ export class FailureChecks {
     first(): NodeId | null { return this.count() === 0 ? null : rowAt(this.obligations, 0).node; }
 
     inactive(site: Span, reports: mut<Reports>): PairIndex | null {
-        if (!reports.admitWork("flow", this.excluded.count(), site)) return null;
+        if (!reports.admitWork(chargeFlow, this.excluded.count(), site)) return null;
         let result = new PairIndex();
         for (let index: uint32 = 0; index < this.excluded.count(); index += 1) {
             result.insert(this.excluded.at(index).index(), 0, 0);
@@ -377,7 +378,7 @@ export class FailureChecks {
 
     protect(this: mut<FailureChecks>, syntax: Syntax, node: NodeId, origin: Span, reason: Risk,
         reports: mut<Reports>): boolean {
-        if (!reports.admitWork("flow", 1, syntax.span(node))) return false;
+        if (!reports.admitWork(chargeFlow, 1, syntax.span(node))) return false;
         appendRow(this.obligations, new Boundary(node, origin, reason));
         return true;
     }

@@ -1,3 +1,4 @@
+import { chargeBinding } from "../model/charges.js";
 import { issueLINK06, issueOP01, issueSIG08, issueSIG10 } from "../model/codes.js";
 import { formArrow, formBlock, formCall, formCatch, formClass, formConstructor, formConstructorName,
     formDecoratorName, formField, formFor, formFunctionType, formGroupedType, formInterface, formMember, formMethod,
@@ -568,7 +569,7 @@ export class Bindings {
             if (kind.same(formOriginMap) && !this.originTerm(node)) {
                 if (!reports.report(Finding.simple(issueSIG08, this.tree.span(node)))) return false;
                 const end = this.tree.subtreeEnd(node);
-                if (!reports.admitWork("binding", end - position, this.tree.span(node))) return false;
+                if (!reports.admitWork(chargeBinding.work, end - position, this.tree.span(node))) return false;
                 for (let term = position; term < end; term += 1) this.rows.originTerms.insert(term, 0, position);
             }
             if (this.originTerm(node)) {
@@ -665,7 +666,7 @@ export class Bindings {
                         || role.isOriginContract()) && this.tree.childCount(application) >= 3) {
                         const first = this.tree.child(application, 2).index();
                         const end = this.tree.subtreeEnd(application);
-                        if (!reports.admitWork("binding", end - first, this.tree.span(application))) return false;
+                        if (!reports.admitWork(chargeBinding.work, end - first, this.tree.span(application))) return false;
                         for (let term = first; term < end; term += 1) this.rows.originTerms.insert(term, 0, application.index());
                     }
                     const source = this.rows.heads.sourceAt(target);
@@ -794,7 +795,7 @@ function bindParameters(syntax: Syntax, rows: mut<BindingRows>, declaration: Dec
 
 export function bindProject(closure: owned<Closure>, prelude: boolean, reports: mut<Reports>): Bindings | null {
     if (reports.stopped()) return null;
-    if (!closure.syntax.admitPass("binding", reports)) return null;
+    if (!closure.syntax.admitPass(chargeBinding, reports)) return null;
     let rows = new BindingRows(closure.syntax, prelude);
     if (!heads(closure.syntax, rows, reports)) return null;
     const symbols = Links.bind(closure, rows.heads, reports);

@@ -1,3 +1,4 @@
+import { chargeAccess } from "../model/charges.js";
 import { kindNominal } from "../model/type-kinds.js";
 import { formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -26,11 +27,11 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     appendRow(pending, places.root(source, storage));
     while (rowCount(pending) !== 0) {
         const place = popRow(pending);
-        if (!reports.admitWork("access", 1, site)) return false;
+        if (!reports.admitWork(chargeAccess, 1, site)) return false;
         const field = place.field;
         const loan = field !== null && !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))).value();
         if (loan || !headers.types().kind(place.storage).same(kindNominal)) {
-            if (!reports.admitWork("access", place.depth, site)) return false;
+            if (!reports.admitWork(chargeAccess, place.depth, site)) return false;
             appendRow(origins, new Support(place, source, true, false, incomingPath(places, place), false));
             continue;
         }
@@ -38,7 +39,7 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         if (bindings.hasReferenceDecorator(owner)) continue;
         const limit = bindings.count();
         for (let next = owner.index() + 1; next < limit && syntax.belongsTo(next, owner.index()); next += 1) {
-            if (!reports.admitWork("access", 1, site)) return false;
+            if (!reports.admitWork(chargeAccess, 1, site)) return false;
             const member = syntax.definition(next);
             if (!syntax.kind(member).same(formField)) continue;
             const declared = headers.typeAt(member);

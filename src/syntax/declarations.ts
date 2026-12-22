@@ -1,3 +1,4 @@
+import { chargeClass, chargeDecorator, chargeInterface, chargeModule, chargeParameter, chargeType } from "../model/charges.js";
 import { type SyntaxForm, formClass, formConstructor, formDecorator, formDecoratorName, formExportList,
     formExternalFunction, formField, formFunction, formImplements, formImport, formInterface, formMethod,
     formOperatorBase, formOperatorKey, formParameter, formPrivate, formPublic, formReadonly, formReceiverName,
@@ -58,7 +59,7 @@ class Parser {
             }
             const first = events.count();
             const name = this.scanner.span();
-            if (!reports.admitNodes("parameter", 3, name)) return false;
+            if (!reports.admitNodes(chargeParameter, 3, name)) return false;
             const self = firstSlot && receiver && keyword(this.scanner, "this");
             if (self) {
                 events.text(formReceiverName, name, null);
@@ -154,7 +155,7 @@ class Parser {
             return null;
         }
         const name = this.scanner.span();
-        if (!reports.admitNodes("decorator", 2, name)) return null;
+        if (!reports.admitNodes(chargeDecorator, 2, name)) return null;
         events.text(formDecoratorName, name, this.scanner.decodedName());
         events.close(formDecorator, this.scanner.range(start, name.end()), first);
         return this.scanner.scan(reports) ? name : null;
@@ -174,7 +175,7 @@ class Parser {
         }
         const restricted = keyword(this.scanner, "private") && memberFollows(this.scanner, false);
         if (restricted || (keyword(this.scanner, "public") && memberFollows(this.scanner, false))) {
-            if (!reports.admitNodes("class", 1, this.scanner.span())) return false;
+            if (!reports.admitNodes(chargeClass, 1, this.scanner.span())) return false;
             events.leaf(restricted ? formPrivate : formPublic, this.scanner.span());
             if (!this.scanner.scan(reports)) return false;
         }
@@ -184,14 +185,14 @@ class Parser {
             return failure(this.scanner, reports, "BindingName", "Decorator", true);
         }
         if (frozen || shared) {
-            if (!reports.admitNodes("class", 1, this.scanner.span())) return false;
+            if (!reports.admitNodes(chargeClass, 1, this.scanner.span())) return false;
             events.leaf(frozen ? formReadonly : formStatic, this.scanner.span());
             if (!this.scanner.scan(reports)) return false;
         }
         if (shared && this.scanner.kind().same(tokenLBracket)) {
             const open = this.scanner.start();
             const key = events.count();
-            if (!reports.admitNodes("class", 6, this.scanner.span()) || !this.scanner.scan(reports)) return false;
+            if (!reports.admitNodes(chargeClass, 6, this.scanner.span()) || !this.scanner.scan(reports)) return false;
             if (!word(this.scanner.kind()) || reserved(this.scanner)) {
                 return failure(this.scanner, reports, "BindingName", "Class", false);
             }
@@ -209,7 +210,7 @@ class Parser {
         const initializing = !shared && word(this.scanner.kind()) && this.scanner.wordIs("constructor");
         if (initializing && frozen) return failure(this.scanner, reports, "BindingName", "Class", true);
         const name = this.scanner.span();
-        if (!reports.admitNodes("class", 3, this.scanner.span())) return false;
+        if (!reports.admitNodes(chargeClass, 3, this.scanner.span())) return false;
         if (!memberBinding(this.scanner, events, reports)) return false;
         if (decorated && (initializing || (!this.scanner.kind().same(tokenLParen) && !this.scanner.kind().same(tokenLess)))) {
             return failure(this.scanner, reports, "LParen", "Decorator", true);
@@ -223,7 +224,7 @@ class Parser {
             return this.scanner.scan(reports);
         }
         if (!frozen && (shared || this.scanner.kind().same(tokenLParen) || this.scanner.kind().same(tokenLess))) {
-            if (!reports.admitNodes("class", 1, name)) return false;
+            if (!reports.admitNodes(chargeClass, 1, name)) return false;
             if (!this.callable(shared ? formStaticMethod : formMethod, start, first, name, events, reports)) return false;
             return this.scanner.scan(reports);
         }
@@ -241,13 +242,13 @@ class Parser {
     private implementations(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
         const first = events.count();
         const start = this.scanner.start();
-        if (!reports.admitNodes("class", 1, this.scanner.span())) return false;
+        if (!reports.admitNodes(chargeClass, 1, this.scanner.span())) return false;
         while (true) {
             if (!this.scanner.scan(reports)) return false;
             if (!this.scanner.kind().same(tokenWord) || reserved(this.scanner) || builtin(this.scanner) !== null) {
                 return failure(this.scanner, reports, "Type", "Class", false);
             }
-            if (!reports.admitNodes("type", 1, this.scanner.span())) return false;
+            if (!reports.admitNodes(chargeType, 1, this.scanner.span())) return false;
             if (!readType(this.scanner, events, reports, "Constraint", 0)) return false;
             if (!this.scanner.kind().same(tokenComma)) break;
         }
@@ -259,7 +260,7 @@ class Parser {
     private requirement(this: mut<Parser>, events: mut<Completions>, reports: mut<Reports>): boolean {
         const first = events.count();
         const name = this.scanner.span();
-        if (!reports.admitNodes("interface", 3, name) || !memberBinding(this.scanner, events, reports)) return false;
+        if (!reports.admitNodes(chargeInterface, 3, name) || !memberBinding(this.scanner, events, reports)) return false;
         return this.callable(formRequirement, name.start(), first, name, events, reports);
     }
 
@@ -373,6 +374,6 @@ class Parser {
 }
 
 export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): ParsedFile | null {
-    if (!reports.admitNodes("module", 1, new Span(unit.key(), 0, 0))) return null;
+    if (!reports.admitNodes(chargeModule, 1, new Span(unit.key(), 0, 0))) return null;
     return new Parser(unit).parse(reports);
 }

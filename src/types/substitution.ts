@@ -1,3 +1,4 @@
+import { chargeSubstitution } from "../model/charges.js";
 import { issueSIG01, issueSIG02, issueSIG05, issueSIG10 } from "../model/codes.js";
 import { kindApplication, kindAtomic, kindCallable, kindError, kindFin, kindFixedArray, kindGuard, kindInterface,
     kindMutex, kindNominal, kindSelf, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindVoid, kindWeak,
@@ -112,7 +113,7 @@ export class ValueRequirements {
             const edge: Forward = rowAt(this.pending, index);
             const reason = this.get(edge.owner, edge.slot);
             if (reason !== null) {
-                if (!reports.admitWork("substitution", 1, edge.site)) return false;
+                if (!reports.admitWork(chargeSubstitution, 1, edge.site)) return false;
                 this.value(types, edge.actual, reason, reports, edge.site);
                 if (reports.stopped()) return false;
                 continue;
@@ -133,7 +134,7 @@ export class ValueRequirements {
             const count = rowCount(rowAt(this.waiting, row));
             for (let position: uint32 = 0; position < count; position += 1) {
                 const edge: Forward = rowAt(rowAt(this.waiting, row), position);
-                if (!reports.admitWork("substitution", 1, edge.site)) return false;
+                if (!reports.admitWork(chargeSubstitution, 1, edge.site)) return false;
                 this.value(types, edge.actual, reason, reports, edge.site);
                 if (reports.stopped()) return false;
             }
@@ -283,7 +284,7 @@ export class Substitutions {
     receiver(this: mut<Substitutions>, types: mut<Types>, receiver: TypeId,
         reports: mut<Reports>, site: Span): Environment | null {
         const count = types.argumentCount(receiver);
-        if (!reports.admitWork("substitution", count, site)) return null;
+        if (!reports.admitWork(chargeSubstitution, count, site)) return null;
         return types.receiverEnvironment(receiver);
     }
 
@@ -291,7 +292,7 @@ export class Substitutions {
         representative: DeclarationId, arity: uint32, reports: mut<Reports>, site: Span): uint32 | null {
         const count = types.parameterCount(signature);
         if (arity === 0 || owner.index() === representative.index() || count === 0) return types.domain(signature);
-        if (!reports.admitWork("substitution", arity, site)) return null;
+        if (!reports.admitWork(chargeSubstitution, arity, site)) return null;
         let variables = new TypeList();
         for (let position: uint32 = 0; position < arity; position += 1) {
             variables.append(types.parameter(representative, position));
@@ -321,7 +322,7 @@ export class Substitutions {
 
     private validate(this: mut<Substitutions>, types: Types, owner: DeclarationId, actuals: TypeList,
         reports: mut<Reports>, site: Span): boolean {
-        if (!reports.admitWork("substitution", actuals.count(), site)) return false;
+        if (!reports.admitWork(chargeSubstitution, actuals.count(), site)) return false;
         for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
             if (!this.accepts(types, owner, slot, actuals.at(slot), reports, site)) return false;
         }
@@ -330,7 +331,7 @@ export class Substitutions {
 
     validateInstance(this: mut<Substitutions>, types: Types, actuals: Environment,
         reports: mut<Reports>, site: Span): boolean {
-        if (!reports.admitWork("substitution", actuals.count, site)) return false;
+        if (!reports.admitWork(chargeSubstitution, actuals.count, site)) return false;
         for (let slot: uint32 = 0; slot < actuals.count; slot += 1) {
             if (!this.accepts(types, actuals.owner, slot, types.substitutionArgument(actuals, slot), reports, site)) return false;
         }
@@ -374,7 +375,7 @@ export class Substitutions {
         }
         const target = types.constructorInfo(head);
         if (!this.validate(types, target.declaration, argumentsList, reports, site)) return false;
-        if (!reports.admitWork("substitution", 1, site)) return false;
+        if (!reports.admitWork(chargeSubstitution, 1, site)) return false;
         const environment = types.environment(target.declaration, argumentsList, null);
         const scope = environment.scope;
         const prior = this.cache.lookup(scope, target.template.index());
@@ -390,7 +391,7 @@ export class Substitutions {
     project(this: mut<Substitutions>, types: mut<Types>, environment: Environment, template: TypeId,
         reports: mut<Reports>, site: Span): TypeId | null {
         const key = environment.scope;
-        if (!reports.admitWork("substitution", 1, site)) return null;
+        if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
         const previous = this.cache.lookup(key, template.index());
         if (previous !== null) return new TypeId(previous);
         let pending = createList<Step>();
@@ -417,10 +418,10 @@ export class Substitutions {
                 this.cache.insert(scope, type.index(), result.index());
             } else if (kind.same(kindCallable) || kind.same(kindUnion) || kind.same(kindNominal) || kind.same(kindInterface) || kind.same(kindApplication) || kind.library()) {
                 const width = children(types, type);
-                if (!reports.admitWork("substitution", width, site)) return null;
+                if (!reports.admitWork(chargeSubstitution, width, site)) return null;
                 appendRow(pending, Step.rebuild(context, type));
                 if (kind.same(kindCallable) || kind.same(kindApplication)) {
-                    if (!reports.admitWork("substitution", 1, site)) return null;
+                    if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
                     const extra = kind.same(kindCallable) ? types.resultType(type) : types.applicationHead(type);
                     appendRow(pending, Step.visit(context, extra));
                 }

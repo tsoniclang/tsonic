@@ -1,3 +1,5 @@
+import { budgetBytes, budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames,
+    budgetEvaluationSteps, budgetInstances, budgetModules, budgetNodes, budgetWork } from "../model/charges.js";
 import { admitContracts } from "./contracts.js";
 import { type DescriptorField, InputIssue, type Problems } from "../model/admission.js";
 import { ModuleId } from "../model/ids.js";
@@ -93,18 +95,18 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
     if (!validFlag(prelude)) return problems.invalid(InputIssue.envelope("prelude"));
     const limits = project.limits();
     if (!ProjectLimits.present(limits)) return problems.invalid(InputIssue.envelope("limits"));
-    if (!isUint32(limits.modules())) return problems.invalid(InputIssue.limit("modules"));
-    if (!isUint32(limits.bytes())) return problems.invalid(InputIssue.limit("bytes"));
-    if (!isUint32(limits.nodes())) return problems.invalid(InputIssue.limit("nodes"));
-    if (!isUint32(limits.diagnostics())) return problems.invalid(InputIssue.limit("diagnostics"));
-    if (!isUint32(limits.depth())) return problems.invalid(InputIssue.limit("depth"));
-    if (!isUint32(limits.work())) return problems.invalid(InputIssue.limit("work"));
-    if (!isUint32(limits.instances())) return problems.invalid(InputIssue.limit("instances"));
+    if (!isUint32(limits.modules())) return problems.invalid(InputIssue.limit(budgetModules));
+    if (!isUint32(limits.bytes())) return problems.invalid(InputIssue.limit(budgetBytes));
+    if (!isUint32(limits.nodes())) return problems.invalid(InputIssue.limit(budgetNodes));
+    if (!isUint32(limits.diagnostics())) return problems.invalid(InputIssue.limit(budgetDiagnostics));
+    if (!isUint32(limits.depth())) return problems.invalid(InputIssue.limit(budgetDepth));
+    if (!isUint32(limits.work())) return problems.invalid(InputIssue.limit(budgetWork));
+    if (!isUint32(limits.instances())) return problems.invalid(InputIssue.limit(budgetInstances));
     const evaluation = limits.evaluation();
     if (!EvaluationLimits.present(evaluation)) return problems.invalid(InputIssue.envelope("evaluation"));
-    if (!isUint32(evaluation.steps())) return problems.invalid(InputIssue.limit("evaluationSteps"));
-    if (!isUint32(evaluation.frames())) return problems.invalid(InputIssue.limit("evaluationFrames"));
-    if (!isUint32(evaluation.bytes())) return problems.invalid(InputIssue.limit("evaluationBytes"));
+    if (!isUint32(evaluation.steps())) return problems.invalid(InputIssue.limit(budgetEvaluationSteps));
+    if (!isUint32(evaluation.frames())) return problems.invalid(InputIssue.limit(budgetEvaluationFrames));
+    if (!isUint32(evaluation.bytes())) return problems.invalid(InputIssue.limit(budgetEvaluationBytes));
     const count = inputCount(inputs);
     if (!problems.admitModules(limits, count)) return null;
     if (size > 1) {

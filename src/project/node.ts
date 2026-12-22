@@ -368,7 +368,7 @@ const frontendSources: readonly string[] = [
     "checked/references.ts", "checked/source.ts", "checked/use.ts",
     "evaluate/collections.ts", "evaluate/constants.ts", "evaluate/continuations.ts", "evaluate/execute.ts",
     "evaluate/frame.ts", "evaluate/functions.ts", "evaluate/release.ts", "evaluate/slots.ts", "evaluate/storage.ts",
-    "model/admission.ts", "model/codes.ts", "model/core.ts", "model/digits.ts", "model/external.ts", "model/id-lists.ts",
+    "model/admission.ts", "model/charges.ts", "model/codes.ts", "model/core.ts", "model/digits.ts", "model/external.ts", "model/id-lists.ts",
     "model/ids.ts", "model/issues.ts", "model/limits.ts", "model/operators.ts", "model/order.ts",
     "model/project.ts", "model/range.ts", "model/source.ts", "model/span.ts", "model/token.ts",
     "model/type-kinds.ts", "model/type-names.ts",

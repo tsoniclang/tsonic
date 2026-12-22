@@ -1,3 +1,4 @@
+import { chargeFlow, chargeStorage } from "../model/charges.js";
 import { issueARROW02, issueFINISH02, issueORIGIN02 } from "../model/codes.js";
 import { kindApplication, kindCallable, kindError, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNever,
     kindNominal, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../model/type-kinds.js";
@@ -213,7 +214,7 @@ export class Releases {
                 conditional = null;
                 contingent = true;
             }
-            if (!reports.admitWork("storage", 1, site)) return null;
+            if (!reports.admitWork(chargeStorage, 1, site)) return null;
             const detached = work.inline.count() === 0;
             const type = detached ? work.persistent.pop() : work.inline.pop();
             if (seen.insert(type.index(), contingent ? 1 : 0, 0) !== null) continue;
@@ -230,7 +231,7 @@ export class Releases {
                 } else work.append(element, detached);
             } else if (kind.same(kindUnion)) {
                 const width = headers.types().alternativeCount(type);
-                if (!reports.admitWork("storage", width, site)) return null;
+                if (!reports.admitWork(chargeStorage, width, site)) return null;
                 for (let index: uint32 = 0; index < width; index += 1) work.append(headers.types().alternative(type, index), detached);
             } else if (kind.same(kindNominal)) {
                 const owner = headers.types().nominalOwner(type);
@@ -247,7 +248,7 @@ export class Releases {
                 }
                 const end = bindings.count();
                 for (let index = owner.index() + 1; index < end && syntax.belongsTo(index, owner.index()); index += 1) {
-                    if (!reports.admitWork("storage", 1, site)) return null;
+                    if (!reports.admitWork(chargeStorage, 1, site)) return null;
                     const field = syntax.definition(index);
                     if (!syntax.kind(field).same(formField)) continue;
                     if (!headers.loanAccess(bindings, syntax.fieldType(field)).value()) {
@@ -378,7 +379,7 @@ export class PreparedInputs {
     handoff(this: mut<PreparedInputs>, ops: Actions, syntax: Syntax, headers: Headers, site: NodeId, action: Action, reports: mut<Reports>): boolean {
         while (rowCount(this.held) !== 0) {
             if (rowAt(this.held, rowCount(this.held) - 1).call.index() !== site.index()) break;
-            if (!reports.admitWork("flow", 1, syntax.span(site))) return false;
+            if (!reports.admitWork(chargeFlow, 1, syntax.span(site))) return false;
             const input = popRow(this.held);
             const first = syntax.firstArgument(site);
             const signature = selectedSignature(ops, action);
@@ -444,7 +445,7 @@ export class Resources {
         if (this.cases === null) this.cases = new PairIndex();
         if (this.cases.insert(storage.index(), 0, 0) === null) {
             const count = headers.types().alternativeCount(storage);
-            if (!reports.admitWork("storage", count, syntax.span(place.root))) return false;
+            if (!reports.admitWork(chargeStorage, count, syntax.span(place.root))) return false;
             for (let index: uint32 = 0; index < count; index += 1) {
                 const arm = headers.types().alternative(storage, index);
                 const profile = builder.releases.profile(syntax, builder.bindings, headers, builder.substitutions, arm, place.root, reports);
@@ -461,7 +462,7 @@ export class Resources {
         if (types.kind(actual).same(kindNever)) return false;
         if (!types.kind(actual).same(kindUnion)) return this.cases.lookup(actual.index(), 1) !== 0;
         const count = types.alternativeCount(actual);
-        if (!reports.admitWork("flow", count, site)) return false;
+        if (!reports.admitWork(chargeFlow, count, site)) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
             if (this.cases.lookup(types.alternative(actual, index).index(), 1) !== 0) return true;
         }
@@ -482,7 +483,7 @@ export class Resources {
         const duty = profile === null ? guardRelease : profile.duty;
         const usesLoans = profile !== null && profile.usesLoans;
         if (duty === null) return true;
-        if (!reports.admitWork("flow", 1, syntax.span(source))) return false;
+        if (!reports.admitWork(chargeFlow, 1, syntax.span(source))) return false;
         const slot = new ReleaseSlot(source, storage, role, duty, region);
         builder.editScopes().recordRelease(slot);
         if (role.binding()) {
@@ -508,14 +509,14 @@ export class Resources {
             if (kind.same(formConstructor)) {
                 this.constructorOwner = headers.requiresFinish(parent);
             } else if (bindings.hasFinishDecorator(owner)) {
-                if (!reports.admitWork("flow", 1, syntax.span(scope))) return false;
+                if (!reports.admitWork(chargeFlow, 1, syntax.span(scope))) return false;
                 const slot = new ReleaseSlot(scope, receiver, bindingRelease, automaticRelease, scope);
                 builder.editScopes().recordRelease(slot);
                 appendRow(this.slots, slot);
                 const root = writes.places().root(scope, receiver);
                 const end = bindings.count();
                 for (let index = parent.index() + 1; index < end && syntax.belongsTo(index, parent.index()); index += 1) {
-                    if (!reports.admitWork("storage", 1, syntax.span(scope))) return false;
+                    if (!reports.admitWork(chargeStorage, 1, syntax.span(scope))) return false;
                     const field = syntax.definition(index);
                     if (!syntax.kind(field).same(formField) || !headers.loanAccess(bindings, syntax.fieldType(field)).value()) continue;
                     const storage = headers.typeAt(field);
@@ -649,7 +650,7 @@ export class Resources {
             if (this.constructorOwner && writes.readableReceiver()) {
                 return failures.protect(syntax, site, syntax.span(this.root), disposalRisk, reports);
             }
-            if (!reports.admitWork("flow", rowCount(this.fields), span)) return false;
+            if (!reports.admitWork(chargeFlow, rowCount(this.fields), span)) return false;
             for (let index: uint32 = 0; index < rowCount(this.fields); index += 1) {
                 const field = rowAt(this.fields, index);
                 if (field.field === null) throw new Error("Missing constructed field");
@@ -660,7 +661,7 @@ export class Resources {
             }
         }
         if (leaving || failing) {
-            if (!reports.admitWork("flow", rowCount(this.children), span)) return false;
+            if (!reports.admitWork(chargeFlow, rowCount(this.children), span)) return false;
             for (let index: uint32 = 0; index < rowCount(this.children); index += 1) {
                 const child = rowAt(this.children, index);
                 if (writes.spent(child) || !this.owes(types, child.storage, writes.installedCases(child), span, reports)) {
@@ -674,7 +675,7 @@ export class Resources {
         for (let index = rowCount(this.slots); index !== 0; index -= 1) {
             const slot = rowAt(this.slots, index - 1);
             if (slot.source.index() < boundary.index()) break;
-            if (!reports.admitWork("flow", 1, span)) return false;
+            if (!reports.admitWork(chargeFlow, 1, span)) return false;
             if (!unspent(syntax, writes, slot)) continue;
             if (slot.duty.completion() && this.owes(types, slot.storage, writes.installedRoot(slot.source, slot.storage), span, reports)) {
                 if (!failing) return abandon(span, syntax.span(slot.source), reports);
@@ -699,7 +700,7 @@ export class Resources {
 
     suspend(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, owner: DeclarationId,
         writes: Initialization, site: NodeId, reports: mut<Reports>): boolean {
-        if (!reports.admitWork("flow", rowCount(this.slots), syntax.span(site))) return false;
+        if (!reports.admitWork(chargeFlow, rowCount(this.slots), syntax.span(site))) return false;
         for (let index: uint32 = 0; index < rowCount(this.slots); index += 1) {
             const slot = rowAt(this.slots, index);
             if (!unspent(syntax, writes, slot)) continue;

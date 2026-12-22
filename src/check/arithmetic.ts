@@ -1,3 +1,4 @@
+import { chargeCandidate } from "../model/charges.js";
 import { issueBODY02, issueBODY03, issueFIELD06, issueNUM04 } from "../model/codes.js";
 import { kindBoolean, kindNever, kindNominal, kindUInt32, kindVoid, numeric, type NumericDomain } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
@@ -54,7 +55,7 @@ export function candidatesFor(syntax: Syntax, bindings: Bindings, types: Types, 
     if (first === null) return null;
     const second = left === null || right === null || sameOperatorFamily(left, right) ? null : right;
     const family = Candidates.declarations(first, second);
-    return reports.admitWork("candidate", family.count(), syntax.span(node)) ? family : null;
+    return reports.admitWork(chargeCandidate, family.count(), syntax.span(node)) ? family : null;
 }
 
 function callSlot(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId, operator: SlotOperator,

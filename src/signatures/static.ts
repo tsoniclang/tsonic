@@ -1,3 +1,4 @@
+import { chargeLiteral } from "../model/charges.js";
 import { domainFloat32, domainFloat64, kindBoolean, numeric } from "../model/type-kinds.js";
 import { formFalseArgument, formNegativeArgument, formTrueArgument } from "../syntax/forms.js";
 import type { NodeId, TypeId } from "../model/ids.js";
@@ -20,7 +21,7 @@ export function staticLiteral(syntax: Syntax, types: mut<Types>, node: NodeId, d
     const negative = form.same(formNegativeArgument);
     const text = negative ? syntax.child(node, 0) : node;
     const span = syntax.span(text);
-    if (!reports.admitWork("literal", span.end() - span.start(), span)) return null;
+    if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) return null;
     let literal = new Literal(false);
     if (!readLiteral(literal, syntax.fileOf(text).parsed.unit().text(), span)) return null;
     const bits = encodeLiteral(literal, negative, kind);

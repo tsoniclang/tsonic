@@ -1,7 +1,8 @@
+import { budgetBytes, budgetModules, budgetWork, chargeDecode, chargeInventory, type Budget } from "./charges.js";
 import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
 import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type ByteWidth, narrowWidth } from "../platform/input.js";
-import { Charge, Counter, type Dimension, LimitIssue } from "./limits.js";
+import { Charge, Counter, type Dimension, dimensionName, LimitIssue } from "./limits.js";
 import type { ModuleKey, ProjectLimits } from "./project.js";
 
 export type DescriptorField = "key" | "logicalPath" | "diagnosticPath" | "utf8";
@@ -27,8 +28,8 @@ export class InputIssue {
         return new InputIssue("IN01", field, null, null);
     }
 
-    static limit(field: Dimension): InputIssue {
-        return new InputIssue("IN02", field, null, null);
+    static limit(field: Budget): InputIssue {
+        return new InputIssue("IN02", dimensionName(field), null, null);
     }
 
     static row(field: RowField): InputIssue {
@@ -86,20 +87,20 @@ export class Problems {
     admitModules(this: mut<Problems>, limits: ProjectLimits, count: uint32): boolean {
         if (this.stopped()) return false;
         if (this.bytes !== null) throw new Error("Inventory already admitted");
-        let modules = new Counter("modules", limits.modules());
-        if (!modules.admit(count, new Charge(null, null, "inventory", null, 0))) {
+        let modules = new Counter(budgetModules, limits.modules());
+        if (!modules.admit(count, Charge.at(null, null, chargeInventory, null, 0))) {
             this.failure = chooseRight<InputIssue, LimitIssue>(modules.issue());
             return false;
         }
-        this.work = new Counter("work", limits.work());
-        this.bytes = new Counter("bytes", limits.bytes());
+        this.work = new Counter(budgetWork, limits.work());
+        this.bytes = new Counter(budgetBytes, limits.bytes());
         return true;
     }
 
     admitRows(this: mut<Problems>, count: uint32): boolean {
         if (this.stopped()) return false;
         if (this.work === null) throw new Error("No inventory");
-        if (this.work.admit(count, new Charge(null, null, "inventory", null, 0))) return true;
+        if (this.work.admit(count, Charge.at(null, null, chargeInventory, null, 0))) return true;
         const work = this.work;
         this.work = null;
         this.failure = chooseRight<InputIssue, LimitIssue>(work.issue());
@@ -128,10 +129,10 @@ export class Problems {
     admitBytes(this: mut<Problems>, key: ModuleKey, count: ByteWidth): uint32 | null {
         if (this.stopped()) return null;
         if (this.bytes === null) throw new Error("No inventory");
-        const site = new Charge(key, null, "decode", null, 0);
+        const site = Charge.at(key, null, chargeDecode, null, 0);
         const size = narrowWidth(count);
         if (size === null) {
-            this.failure = chooseRight<InputIssue, LimitIssue>(new LimitIssue("capacity", "bytes", this.bytes.used(), count,
+            this.failure = chooseRight<InputIssue, LimitIssue>(new LimitIssue(true, budgetBytes, this.bytes.used(), count,
                 this.bytes.used() + this.bytes.remaining(), site));
             return null;
         }
@@ -143,7 +144,7 @@ export class Problems {
     capacity(this: mut<Problems>, key: ModuleKey, count: uint32): null {
         if (!this.stopped()) {
             if (this.bytes === null) throw new Error("No inventory");
-            this.bytes.capacity(count, new Charge(key, null, "decode", null, 0));
+            this.bytes.capacity(count, Charge.at(key, null, chargeDecode, null, 0));
             this.byteRefusal();
         }
         return null;

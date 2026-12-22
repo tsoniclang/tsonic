@@ -1,3 +1,4 @@
+import { chargeParameter, chargeType } from "../model/charges.js";
 import { type SyntaxForm, formBindingName, formBooleanType, formFalseArgument, formFunctionType, formGroupedType,
     formIntegerArgument, formMagnitude, formNegativeArgument, formNeverType, formNullType, formOriginField,
     formOriginMap, formSelfType, formSignatureInput, formStringType, formTrueArgument, formTypeApplication,
@@ -86,7 +87,7 @@ function input(frame: mut<TypeFrame>, scanner: mut<Scanner>, events: Completions
 }
 
 function field(frame: mut<TypeFrame>, scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
-    if (!reports.admitNodes("type", 3, scanner.span()) || !memberBinding(scanner, events, reports)) return false;
+    if (!reports.admitNodes(chargeType, 3, scanner.span()) || !memberBinding(scanner, events, reports)) return false;
     if (!scanner.kind().same(tokenColon)) return failure(scanner, reports, "Colon", "BindingName", false);
     if (!scanner.scan(reports)) return false;
     frame.begin(fieldType, events, scanner);
@@ -96,14 +97,14 @@ function field(frame: mut<TypeFrame>, scanner: mut<Scanner>, events: mut<Complet
 export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
     const start = scanner.start();
     const first = events.count();
-    if (!reports.enter("type", 0, scanner.span()) || !scanner.scan(reports)) return false;
+    if (!reports.enter(chargeType, 0, scanner.span()) || !scanner.scan(reports)) return false;
     while (true) {
         const name = scanner.span();
         if (builtin(scanner) !== null) {
             if (reports.report(Finding.reserved(name, scanner.spelling()))) scanner.scan(reports);
             return false;
         }
-        if (!reports.admitNodes("type", 2, name) || !binding(scanner, events, reports)) return false;
+        if (!reports.admitNodes(chargeType, 2, name) || !binding(scanner, events, reports)) return false;
         const parameter = events.count() - 1;
         if (keyword(scanner, "extends")) {
             if (!scanner.scan(reports)) return false;
@@ -112,7 +113,7 @@ export function typeParameters(scanner: mut<Scanner>, events: mut<Completions>, 
                 if (!scanner.kind().same(tokenWord) || reserved(scanner) || builtin(scanner) !== null) {
                     return failure(scanner, reports, "Type", "Constraint", false);
                 }
-                if (!reports.admitNodes("type", 1, scanner.span()) || !readType(scanner, events, reports, "Bound", 1)) return false;
+                if (!reports.admitNodes(chargeType, 1, scanner.span()) || !readType(scanner, events, reports, "Bound", 1)) return false;
                 if (!scanner.kind().same(tokenAmp)) break;
                 if (!scanner.scan(reports)) return false;
             }
@@ -138,11 +139,11 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
         let frame = editLast(frames);
         if (needAtom) {
             if (!frame.union && scanner.kind().same(tokenPipe)) {
-                if (!reports.admitNodes("type", 1, scanner.span()) || !scanner.scan(reports)) return false;
+                if (!reports.admitNodes(chargeType, 1, scanner.span()) || !scanner.scan(reports)) return false;
                 frame.union = true;
             }
             if (scanner.kind().same(tokenLBrace)) {
-                if (!reports.enter("type", depth + level, scanner.span())) return false;
+                if (!reports.enter(chargeType, depth + level, scanner.span())) return false;
                 const start = scanner.start();
                 const first = events.count();
                 if (!scanner.scan(reports)) return false;
@@ -157,7 +158,7 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 continue;
             }
             if (scanner.kind().same(tokenLParen)) {
-                if (!reports.enter("type", depth + level, scanner.span())) return false;
+                if (!reports.enter(chargeType, depth + level, scanner.span())) return false;
                 appendRow(frames, new TypeFrame(groupedType, events.count(), scanner.start()));
                 if (!scanner.scan(reports)) return false;
                 let group = editLast(frames);
@@ -177,7 +178,7 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 const kind = scanner.kind();
                 if (!scanner.scan(reports)) return false;
                 if (scanner.kind().same(tokenColon)) {
-                    if (!reports.admitNodes("parameter", 3, span)) return false;
+                    if (!reports.admitNodes(chargeParameter, 3, span)) return false;
                     if (illegal !== null) {
                         reports.report(Finding.reserved(span, illegal));
                         return false;
@@ -194,7 +195,7 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 if (form === null && (!scanner.kind().same(tokenWord) || reserved(scanner))) {
                     return failure(scanner, reports, production === "Result" ? "Result" : "Type", production, word(scanner.kind()));
                 }
-                if (form !== null && form.same(formNegativeArgument) && !reports.admitNodes("type", 1, span)) return false;
+                if (form !== null && form.same(formNegativeArgument) && !reports.admitNodes(chargeType, 1, span)) return false;
                 if (!scanner.scan(reports)) return false;
             }
             if (form !== null && form.same(formNegativeArgument)) {
@@ -205,17 +206,17 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
                 if (!scanner.scan(reports)) return false;
             } else if (form !== null) events.leaf(form, span);
             else if (scanner.kind().same(tokenLess) && !scanner.lineBefore()) {
-                if (!reports.enter("type", depth + level, scanner.span())) return false;
+                if (!reports.enter(chargeType, depth + level, scanner.span())) return false;
                 appendRow(frames, new TypeFrame(argumentType, events.count(), span.start()));
                 events.text(formTypeHead, span, decoded);
-                if (!scanner.scan(reports) || !reports.admitNodes("type", 1, scanner.span())) return false;
+                if (!scanner.scan(reports) || !reports.admitNodes(chargeType, 1, scanner.span())) return false;
                 editLast(frames).begin(argumentType, events, scanner);
                 continue;
             } else events.text((production === "Bound" || production === "Constraint") && frame.container.same(outerType) ? formTypeHead : formTypeName, span, decoded);
         }
         if ((production === "Bound" || production === "Constraint") && frame.container.same(outerType)) return true;
         if (scanner.kind().same(tokenPipe)) {
-            if (!reports.admitNodes("type", frame.union ? 1 : 2, scanner.span())) return false;
+            if (!reports.admitNodes(chargeType, frame.union ? 1 : 2, scanner.span())) return false;
             frame.union = true;
             if (!scanner.scan(reports)) return false;
             needAtom = true;
@@ -231,7 +232,7 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
             if (scanner.kind().same(tokenComma)) {
                 if (!scanner.scan(reports)) return false;
                 if (!scanner.kind().same(tokenRParen)) {
-                    if (!reports.admitNodes("parameter", 3, scanner.span())) return false;
+                    if (!reports.admitNodes(chargeParameter, 3, scanner.span())) return false;
                     if (!binding(scanner, events, reports) || !input(frame, scanner, events, reports)) return false;
                     needAtom = true;
                     continue;
@@ -261,7 +262,7 @@ export function readType(scanner: mut<Scanner>, events: mut<Completions>, report
             if (scanner.kind().same(tokenComma)) {
                 if (!scanner.scan(reports)) return false;
                 if (!scanner.kind().same(tokenGreater)) {
-                    if (!reports.admitNodes("type", 1, scanner.span())) return false;
+                    if (!reports.admitNodes(chargeType, 1, scanner.span())) return false;
                     frame.begin(argumentType, events, scanner);
                     needAtom = true;
                     continue;

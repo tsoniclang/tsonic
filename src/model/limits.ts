@@ -1,3 +1,11 @@
+import { budgetBytes, budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames,
+    budgetEvaluationSteps, budgetInstances, budgetModules, budgetNodes, budgetWork, chargeAccess, chargeAlias,
+    chargeAlternatives, chargeBinding, chargeBodies, chargeCandidate, chargeClass, chargeConformance, chargeConstant,
+    chargeDecode, chargeDecorator, chargeDependency, chargeExpression, chargeFlow, chargeFunction, chargeHeaders,
+    chargeInterface, chargeInventory, chargeLink, chargeLiteral, chargeModule, chargeOrdering, chargeParameter,
+    chargePublication, chargeRelation, chargeResolution, chargeSelection, chargeSpecialization, chargeStatement,
+    chargeStorage, chargeSubstitution, chargeType, type Activity, type Budget } from "./charges.js";
+import { projectLeft, projectRight, variantLeft, variantRight, type Variant } from "../platform/choice.js";
 import type { DiagnosticCode } from "./codes.js";
 import { move, Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type ByteWidth, requestWidth } from "../platform/input.js";
@@ -137,12 +145,61 @@ export function codeName(code: DiagnosticCode): SourceCode {
     throw new Error("Unknown diagnostic code");
 }
 
-export type SyntaxCharge = "interface" | "class" | "decorator" | "link" | "module" | "function" | "parameter" | "type" | "alias" | "expression" | "statement";
-export type PassCharge = "binding" | "headers" | "bodies" | "publication";
-export type SemanticCharge = PassCharge | "specialization" | "conformance" | "flow" | "access" | "storage" | "constant"
-    | "literal" | "candidate" | "resolution" | "dependency" | "alternatives" | "ordering"
-    | "selection" | "substitution" | "relation";
-type Operation = "inventory" | "decode" | SyntaxCharge | SemanticCharge | SourceCode;
+type Operation = SourceCode | "inventory" | "decode" | "interface" | "class" | "decorator" | "link" | "module"
+    | "function" | "parameter" | "type" | "alias" | "expression" | "statement" | "binding" | "headers" | "bodies"
+    | "publication" | "specialization" | "conformance" | "flow" | "access" | "storage" | "constant" | "literal"
+    | "candidate" | "resolution" | "dependency" | "alternatives" | "ordering" | "selection" | "substitution"
+    | "relation";
+
+export function dimensionName(key: Budget): Dimension {
+    if (key.same(budgetModules)) return "modules";
+    if (key.same(budgetBytes)) return "bytes";
+    if (key.same(budgetNodes)) return "nodes";
+    if (key.same(budgetDiagnostics)) return "diagnostics";
+    if (key.same(budgetDepth)) return "depth";
+    if (key.same(budgetWork)) return "work";
+    if (key.same(budgetInstances)) return "instances";
+    if (key.same(budgetEvaluationSteps)) return "evaluationSteps";
+    if (key.same(budgetEvaluationFrames)) return "evaluationFrames";
+    if (key.same(budgetEvaluationBytes)) return "evaluationBytes";
+    throw new Error("Unknown budget");
+}
+
+function activityName(key: Activity): Operation {
+    if (key.same(chargeInventory)) return "inventory";
+    if (key.same(chargeDecode)) return "decode";
+    if (key.same(chargeInterface.syntax)) return "interface";
+    if (key.same(chargeClass.syntax)) return "class";
+    if (key.same(chargeDecorator.syntax)) return "decorator";
+    if (key.same(chargeLink.syntax)) return "link";
+    if (key.same(chargeModule.syntax)) return "module";
+    if (key.same(chargeFunction.syntax)) return "function";
+    if (key.same(chargeParameter.syntax)) return "parameter";
+    if (key.same(chargeType.syntax)) return "type";
+    if (key.same(chargeAlias.syntax)) return "alias";
+    if (key.same(chargeExpression.syntax)) return "expression";
+    if (key.same(chargeStatement.syntax)) return "statement";
+    if (key.same(chargeBinding.work.semantic)) return "binding";
+    if (key.same(chargeHeaders.work.semantic)) return "headers";
+    if (key.same(chargeBodies.work.semantic)) return "bodies";
+    if (key.same(chargePublication.work.semantic)) return "publication";
+    if (key.same(chargeSpecialization.semantic)) return "specialization";
+    if (key.same(chargeConformance.semantic)) return "conformance";
+    if (key.same(chargeFlow.semantic)) return "flow";
+    if (key.same(chargeAccess.semantic)) return "access";
+    if (key.same(chargeStorage.semantic)) return "storage";
+    if (key.same(chargeConstant.semantic)) return "constant";
+    if (key.same(chargeLiteral.semantic)) return "literal";
+    if (key.same(chargeCandidate.semantic)) return "candidate";
+    if (key.same(chargeResolution.semantic)) return "resolution";
+    if (key.same(chargeDependency.semantic)) return "dependency";
+    if (key.same(chargeAlternatives.semantic)) return "alternatives";
+    if (key.same(chargeOrdering.semantic)) return "ordering";
+    if (key.same(chargeSelection.semantic)) return "selection";
+    if (key.same(chargeSubstitution.semantic)) return "substitution";
+    if (key.same(chargeRelation.semantic)) return "relation";
+    throw new Error("Unknown activity");
+}
 
 export class EvaluationSite implements ImplicitlyCopyable {
     readonly span: Span;
@@ -191,37 +248,46 @@ export class EvaluationTrail {
     }
 
     refuse(this: mut<EvaluationTrail>, site: EvaluationSite): Charge {
-        if (site.depth === 0) return new Charge(site.span.key(), site.span, "constant", null, 0);
+        if (site.depth === 0) return Charge.at(site.span.key(), site.span, chargeConstant.semantic, null, 0);
         const active = rowCount(this.frames) - 1;
         const rows = exchangeRow<List<Span> | null>(this.frames, active, null);
-        return new Charge(site.span.key(), site.span, "constant", move(rows), site.depth);
+        return Charge.at(site.span.key(), site.span, chargeConstant.semantic, move(rows), site.depth);
     }
 }
 
 export class Charge {
     readonly key: ModuleKey | null;
     readonly span: Span | null;
-    readonly operation: Operation;
+    readonly operation: Variant<Activity, DiagnosticCode>;
     readonly requests: List<Span> | null;
     readonly depth: uint32;
 
-    constructor(key: ModuleKey | null, span: Span | null, operation: Operation,
+    private constructor(key: ModuleKey | null, span: Span | null, operation: Variant<Activity, DiagnosticCode>,
         requests: owned<List<Span> | null>, depth: uint32) {
-        if (operation === "inventory") {
-            if (key !== null || span !== null) invalidRange("Inventory charge site requires no key or span");
-        } else if (operation === "decode") {
-            if (key === null || span !== null) invalidRange("Decode charge site requires a key and no span");
-        } else if (key === null || span === null || key.compare(span.key()) !== 0) {
-            invalidRange("Charge site requires a key and span");
-        }
-        if (depth !== 0 && (operation !== "constant" || requests === null || depth > rowCount(requests))) {
-            invalidRange("Invalid evaluation request depth");
-        }
         this.key = key;
         this.span = span;
         this.operation = operation;
         this.requests = move(requests);
         this.depth = depth;
+    }
+
+    static diagnostic(code: DiagnosticCode, span: Span): Charge {
+        return new Charge(span.key(), span, variantRight<Activity, DiagnosticCode>(code), null, 0);
+    }
+
+    static at(key: ModuleKey | null, span: Span | null, operation: Activity,
+        requests: owned<List<Span> | null>, depth: uint32): Charge {
+        if (operation.same(chargeInventory)) {
+            if (key !== null || span !== null) invalidRange("Inventory charge site requires no key or span");
+        } else if (operation.same(chargeDecode)) {
+            if (key === null || span !== null) invalidRange("Decode charge site requires a key and no span");
+        } else if (key === null || span === null || key.compare(span.key()) !== 0) {
+            invalidRange("Charge site requires a key and span");
+        }
+        if (depth !== 0 && (!operation.same(chargeConstant.semantic) || requests === null || depth > rowCount(requests))) {
+            invalidRange("Invalid evaluation request depth");
+        }
+        return new Charge(key, span, variantLeft<Activity, DiagnosticCode>(operation), move(requests), depth);
     }
 }
 
@@ -255,39 +321,46 @@ export class ChargeSite {
         return this.#position === 0 ? null : new ChargeSite(this.#charge, this.#position - 1);
     }
 
-    operation(): Operation { return this.#charge.operation; }
+    operation(): Operation {
+        const operation = this.#charge.operation;
+        const activity = projectLeft(operation);
+        if (activity !== null) return activityName(activity);
+        const code = projectRight(operation);
+        if (code === null) throw new Error("Missing diagnostic");
+        return codeName(code);
+    }
 }
 
 export class LimitIssue {
-    readonly #kind: "budget" | "capacity";
-    readonly #dimension: Dimension;
+    readonly #capacity: boolean;
+    readonly #dimension: Budget;
     readonly #used: uint32;
     readonly #requested: ByteWidth;
     readonly #ceiling: uint32;
     readonly #site: Charge;
 
     constructor(
-        kind: "budget" | "capacity",
-        dimension: Dimension,
+        capacity: boolean,
+        dimension: Budget,
         used: uint32,
         requested: ByteWidth,
         ceiling: uint32,
         site: owned<Charge>,
     ) {
-        this.#kind = kind;
+        this.#capacity = capacity;
         this.#dimension = dimension;
         this.#used = used;
         this.#requested = requested;
         this.#ceiling = ceiling;
-        this.#site = site;
+        this.#site = move(site);
     }
 
     kind(): "budget" | "capacity" {
-        return this.#kind;
+        return this.#capacity ? "capacity" : "budget";
     }
 
     dimension(): Dimension {
-        return this.#dimension;
+        return dimensionName(this.#dimension);
     }
 
     used(): uint32 {
@@ -308,12 +381,12 @@ export class LimitIssue {
 }
 
 export class Counter {
-    private readonly dimension: Dimension;
+    private readonly dimension: Budget;
     private readonly ceiling: uint32;
     private consumed: uint32;
     private refusal: LimitIssue | null;
 
-    constructor(dimension: Dimension, ceiling: uint32) {
+    constructor(dimension: Budget, ceiling: uint32) {
         if (!isUint32(ceiling)) invalidRange("Invalid counter ceiling");
         this.dimension = dimension;
         this.ceiling = ceiling;
@@ -330,7 +403,7 @@ export class Counter {
     }
 
     rewind(this: mut<Counter>, count: uint32): void {
-        if ((this.dimension !== "nodes" && this.dimension !== "diagnostics")
+        if ((!this.dimension.same(budgetNodes) && !this.dimension.same(budgetDiagnostics))
             || this.stopped() || !isUint32(count) || count > this.consumed) throw new Error("Invalid trial prefix");
         this.consumed = count;
     }
@@ -340,9 +413,9 @@ export class Counter {
     }
 
     issue(this: owned<Counter>): LimitIssue {
-        const issue = this.refusal;
+        const issue = move(this.refusal);
         if (issue === null) invalidRange("No limit issue recorded");
-        return issue;
+        return move(issue);
     }
 
     private debit(this: mut<Counter>, request: uint32): boolean {
@@ -353,13 +426,13 @@ export class Counter {
     }
 
     private refuse(this: mut<Counter>, request: uint32, site: owned<Charge>): boolean {
-        this.refusal = new LimitIssue("budget", this.dimension, this.consumed, requestWidth(request), this.ceiling, site);
+        this.refusal = new LimitIssue(false, this.dimension, this.consumed, requestWidth(request), this.ceiling, move(site));
         return false;
     }
 
     admit(this: mut<Counter>, request: uint32, site: owned<Charge>): boolean {
         if (this.refusal !== null) return false;
-        return this.debit(request) || this.refuse(request, site);
+        return this.debit(request) || this.refuse(request, move(site));
     }
 
     admitEvaluation(this: mut<Counter>, request: uint32, site: EvaluationSite, trail: mut<EvaluationTrail>): boolean {
@@ -369,18 +442,18 @@ export class Counter {
 
     admitDiagnostic(this: mut<Counter>, code: DiagnosticCode, span: Span): boolean {
         if (this.refusal !== null) return false;
-        return this.debit(1) || this.refuse(1, new Charge(span.key(), span, codeName(code), null, 0));
+        return this.debit(1) || this.refuse(1, Charge.diagnostic(code, span));
     }
 
-    admitAt(this: mut<Counter>, request: uint32, operation: SyntaxCharge | SemanticCharge, span: Span): boolean {
+    admitAt(this: mut<Counter>, request: uint32, operation: Activity, span: Span): boolean {
         if (this.refusal !== null) return false;
-        return this.debit(request) || this.refuse(request, new Charge(span.key(), span, operation, null, 0));
+        return this.debit(request) || this.refuse(request, Charge.at(span.key(), span, operation, null, 0));
     }
 
     capacity(this: mut<Counter>, request: uint32, site: owned<Charge>): boolean {
         if (this.refusal !== null) return false;
         if (!isUint32(request)) invalidRange("Invalid counter request");
-        this.refusal = new LimitIssue("capacity", this.dimension, this.consumed, requestWidth(request), this.ceiling, site);
+        this.refusal = new LimitIssue(true, this.dimension, this.consumed, requestWidth(request), this.ceiling, move(site));
         return false;
     }
 }

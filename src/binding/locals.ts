@@ -1,3 +1,4 @@
+import { chargeBinding } from "../model/charges.js";
 import { formArrowParameter, formCatchParameter, formConst, formLet, formModuleConstant, formUninitializedLet,
     formUsing } from "../syntax/forms.js";
 import { type NodeList } from "../model/id-lists.js";
@@ -48,7 +49,7 @@ export class Captures {
         for (let depth = arrows.count(); depth > 0; depth -= 1) {
             const arrow = arrows.at(depth - 1);
             if (root.index() >= arrow.index() && root.index() < syntax.subtreeEnd(arrow)) break;
-            if (!reports.admitWork("binding", 1, syntax.span(occurrence))) return false;
+            if (!reports.admitWork(chargeBinding.work, 1, syntax.span(occurrence))) return false;
             const next = rowCount(this.rows);
             const slot = this.slots.insert(arrow.index(), 0, next);
             if (slot === null) appendRow(this.rows, createList<CaptureUse>());

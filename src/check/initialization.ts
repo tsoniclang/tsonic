@@ -1,3 +1,4 @@
+import { chargeAccess, chargeCandidate, chargeFlow } from "../model/charges.js";
 import { issueFIELD01 } from "../model/codes.js";
 import { kindNever } from "../model/type-kinds.js";
 import { actBindLocal, actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead,
@@ -373,7 +374,7 @@ export class Initialization {
 
     suspend(this: mut<Initialization>, cut: NodeId, site: Span, reports: mut<Reports>): boolean {
         if (this.continuation === null) return true;
-        if (!reports.admitWork("flow", this.continuation.count(), site)) return false;
+        if (!reports.admitWork(chargeFlow, this.continuation.count(), site)) return false;
         if (this.history === null) this.history = new Crossings();
         for (let index: uint32 = 0; index < this.continuation.count(); index += 1) {
             const slot = this.continuation.at(index);
@@ -481,12 +482,12 @@ export class Initialization {
     }
 
     locateLoan(root: NodeId, site: Span, reports: mut<Reports>): LoanLocation | null {
-        if (!reports.admitWork("access", 1, site)) return null;
+        if (!reports.admitWork(chargeAccess, 1, site)) return null;
         const local = this.loans === null ? null : this.loans.position(root);
         if (local !== null) return new LoanLocation(null, local);
         if (this.creators === null || !this.captured(root)) return null;
         for (let depth = rowCount(this.creators); depth > 0; depth -= 1) {
-            if (!reports.admitWork("access", 1, site)) return null;
+            if (!reports.admitWork(chargeAccess, 1, site)) return null;
             const scope: borrow<Initialization> = rowAt(this.creators, depth - 1).locals.writes;
             const binding = scope.loans === null ? null : scope.loans.position(root);
             if (binding !== null) return new LoanLocation(depth - 1, binding);
@@ -576,7 +577,7 @@ export class Initialization {
 
     static preview(frame: owned<Invocation>, flow: mut<Initialization>, site: Span, reports: mut<Reports>): Invocation {
         if (flow.paths !== null || rowCount(flow.refined) !== 0) throw new Error("Reused preview journal");
-        if (!reports.admitWork("candidate", rowCount(frame.locals.writes.refined), site)) return move(frame);
+        if (!reports.admitWork(chargeCandidate, rowCount(frame.locals.writes.refined), site)) return move(frame);
         flow.paths = move(frame.locals.writes.paths);
         frame.locals.writes.paths = null;
         frame.locals.writes.previewRefinements(flow, site);
@@ -636,7 +637,7 @@ export class Initialization {
         }
         if ((action.kind.same(actLocalRead) || action.kind.same(actLocalCopy)) && action.type.index() === ops.local.get(action).storage.index()) {
             for (let depth = count; depth > 0; depth -= 1) {
-                if (!reports.admitWork("flow", 1, syntax.span(node))) return;
+                if (!reports.admitWork(chargeFlow, 1, syntax.span(node))) return;
                 const enclosing = rowAt(this.iterations, depth - 1);
                 if (enclosing.boundary > ops.local.get(action).local.index()) continue;
                 const value = enclosing.read(ops.local.get(action).local);
@@ -751,7 +752,7 @@ export class Initialization {
         while (pending.count() !== 0) {
             const group = pending.pop();
             const count = this.placeTable().childCount(group);
-            if (!reports.admitWork("flow", count, site)) return false;
+            if (!reports.admitWork(chargeFlow, count, site)) return false;
             for (let index: uint32 = 0; index < count; index += 1) {
                 const child = this.placeTable().trackedChild(group, index);
                 this.restoreType(child, effect);
@@ -774,7 +775,7 @@ export class Initialization {
 
     extract(this: mut<Initialization>, place: Place, site: Span, origin: Span, reports: mut<Reports>, terminal: boolean): boolean {
         if (!this.reachable) return true;
-        if (!reports.admitWork("flow", 1, site) || !this.invalidate(place, true, site, reports, null)) return false;
+        if (!reports.admitWork(chargeFlow, 1, site) || !this.invalidate(place, true, site, reports, null)) return false;
         const next = rowCount(this.cells);
         const prior = this.indices.insert(place.id.index(), 4, next);
         if (prior === null) {
@@ -800,7 +801,7 @@ export class Initialization {
 
     consumeRoot(this: mut<Initialization>, local: NodeId, storage: TypeId, site: Span, reports: mut<Reports>): boolean {
         if (!this.reachable) return true;
-        if (!reports.admitWork("flow", 1, site) || !this.invalidateBinding(local, storage, site, reports)) return false;
+        if (!reports.admitWork(chargeFlow, 1, site) || !this.invalidateBinding(local, storage, site, reports)) return false;
         const vacant = this.vacant;
         if (vacant !== null) {
             const place = this.paths === null ? null : this.paths.lookup(local, storage);
@@ -822,7 +823,7 @@ export class Initialization {
 
     missingCapture(site: Span, reports: mut<Reports>): NodeId | null {
         const roots: borrow<NodeList | null> = this.movedCaptures;
-        if (roots === null || !reports.admitWork("flow", roots.count(), site)) return null;
+        if (roots === null || !reports.admitWork(chargeFlow, roots.count(), site)) return null;
         for (let index: uint32 = 0; index < roots.count(); index += 1) {
             const root = roots.at(index);
             if (!this.ownerState(root, true).ready()) return root;
@@ -847,7 +848,7 @@ export class Initialization {
 
     leaveScope(this: mut<Initialization>, syntax: Syntax, block: NodeId, reports: mut<Reports>): boolean {
         if (this.scoped !== null) {
-            if (!reports.admitWork("flow", this.scoped.count(), syntax.span(block))) return false;
+            if (!reports.admitWork(chargeFlow, this.scoped.count(), syntax.span(block))) return false;
             for (let index: uint32 = 0; index < this.scoped.count(); index += 1) {
                 const slot = this.scoped.at(index);
                 const cell = rowAt(this.cells, slot);
@@ -859,7 +860,7 @@ export class Initialization {
         const end = syntax.span(block);
         const site = new Span(end.key(), end.end() - 1, end.end());
         if (this.gaps.complete(block, site, reports)) return true;
-        if (reports.stopped() || !reports.admitWork("flow", this.gaps.count(), site)) return false;
+        if (reports.stopped() || !reports.admitWork(chargeFlow, this.gaps.count(), site)) return false;
         for (let index = this.gaps.count(); index > 0; index -= 1) {
             const place = this.gaps.leaving(index - 1, block);
             if (place === null) continue;
@@ -906,7 +907,7 @@ export class Initialization {
 
     private restore(this: mut<Initialization>, mark: uint32, saved: mut<List<Change>>, normal: boolean,
         site: Span, reports: mut<Reports>): boolean {
-        if (!reports.admitWork("flow", rowCount(this.changes) - mark, site)) return false;
+        if (!reports.admitWork(chargeFlow, rowCount(this.changes) - mark, site)) return false;
         while (rowCount(this.changes) > mark) {
             const change = popRow(this.changes);
             this.undo(change);
@@ -964,7 +965,7 @@ export class Initialization {
     }
 
     beginIteration(this: mut<Initialization>, body: NodeId, site: Span, reports: mut<Reports>): boolean {
-        if (!reports.admitWork("flow", rowCount(this.refined), site)) return false;
+        if (!reports.admitWork(chargeFlow, rowCount(this.refined), site)) return false;
         if (this.dependencies === null) this.dependencies = new Dependencies();
         const loop = new Iteration(rowCount(this.changes), body.index(), this.boundary, this.dependencies, this.reach);
         appendRow(this.iterations, loop);
@@ -1006,7 +1007,7 @@ export class Initialization {
 
     collect(this: mut<Initialization>, mark: uint32, boundary: uint32, incoming: mut<Incoming>,
         types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
-        if (!reports.admitWork("flow", rowCount(this.changes) - mark, site)) return false;
+        if (!reports.admitWork(chargeFlow, rowCount(this.changes) - mark, site)) return false;
         incoming.reach = incoming.paths === 0 ? this.reach : either(this.dependencies, incoming.reach, this.reach);
         incoming.paths += 1;
         for (let index = mark; index < rowCount(this.changes); index += 1) {
@@ -1026,7 +1027,7 @@ export class Initialization {
 
     collectSupports(mark: uint32, boundary: NodeId, incoming: mut<Incoming>, site: Span, reports: mut<Reports>): boolean {
         if (incoming.paths !== 1) throw new Error("Expected a single operand exit");
-        if (!reports.admitWork("flow", rowCount(this.changes) - mark, site)) return false;
+        if (!reports.admitWork(chargeFlow, rowCount(this.changes) - mark, site)) return false;
         for (let index = mark; index < rowCount(this.changes); index += 1) {
             const change = rowAt(this.changes, index);
             const cell = rowAt(this.cells, change.slot);
@@ -1041,7 +1042,7 @@ export class Initialization {
     include(this: mut<Initialization>, incoming: mut<Incoming>, path: Incoming, types: mut<Types>, site: Span,
         reports: mut<Reports>): boolean {
         if (path.paths !== 1) throw new Error("Expected one handler continuation");
-        if (!reports.admitWork("flow", rowCount(path.rows), site)) return false;
+        if (!reports.admitWork(chargeFlow, rowCount(path.rows), site)) return false;
         incoming.reach = incoming.paths === 0 ? path.reach : either(this.dependencies, incoming.reach, path.reach);
         incoming.paths += 1;
         for (let index: uint32 = 0; index < rowCount(path.rows); index += 1) {
@@ -1066,7 +1067,7 @@ export class Initialization {
     mark(): uint32 { return rowCount(this.changes); }
 
     rewind(this: mut<Initialization>, mark: uint32, site: Span, reports: mut<Reports>): boolean {
-        if (!reports.admitWork("flow", rowCount(this.changes) - mark, site)) return false;
+        if (!reports.admitWork(chargeFlow, rowCount(this.changes) - mark, site)) return false;
         while (rowCount(this.changes) > mark) {
             const change = popRow(this.changes);
             this.undo(change);
@@ -1075,7 +1076,7 @@ export class Initialization {
     }
 
     resume(this: mut<Initialization>, incoming: Incoming, types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
-        if (!reports.admitWork("flow", rowCount(incoming.rows), site)) return false;
+        if (!reports.admitWork(chargeFlow, rowCount(incoming.rows), site)) return false;
         this.reach = incoming.reach;
         for (let index: uint32 = 0; index < rowCount(incoming.rows); index += 1) {
             const row = rowAt(incoming.rows, index);
@@ -1090,7 +1091,7 @@ export class Initialization {
     feedback(this: mut<Initialization>, back: Incoming, types: mut<Types>, site: Span,
         reports: mut<Reports>): Feedback | null {
         if (this.dependencies === null) throw new Error("Missing loop dependencies");
-        if (!reports.admitWork("flow", rowCount(back.rows), site)) return null;
+        if (!reports.admitWork(chargeFlow, rowCount(back.rows), site)) return null;
         let widened = createList<Change>();
         for (let index: uint32 = 0; index < rowCount(back.rows); index += 1) {
             const row = rowAt(back.rows, index);
@@ -1133,7 +1134,7 @@ export class Initialization {
         const loop = popRow(this.iterations);
         if (this.boundary !== loop.boundary || loop.boundary !== body.index()) throw new Error("Unclosed iteration");
         if (!repeat && rowCount(this.iterations) === 0) {
-            if (!reports.admitWork("flow", rowCount(this.refined), site)) return false;
+            if (!reports.admitWork(chargeFlow, rowCount(this.refined), site)) return false;
             for (let index: uint32 = 0; index < rowCount(this.refined); index += 1) {
                 const slot = this.refinedSlot(index);
                 const state = rowAt(this.cells, slot).state.view;
@@ -1154,7 +1155,7 @@ export class Initialization {
     complete(syntax: Syntax, bindings: Bindings, exit: NodeId, reports: mut<Reports>): boolean {
         if (this.owner === null || this.readyFields === this.fields) return true;
         const start = this.owner.index() + 1;
-        if (!reports.admitWork("flow", this.end - start, syntax.span(exit))) return false;
+        if (!reports.admitWork(chargeFlow, this.end - start, syntax.span(exit))) return false;
         for (let index = start; index < this.end; index += 1) {
             const field = bindings.declarationAt(index);
             if (!syntax.kind(bindings.definition(field)).same(formField) || this.field(field).ready()) continue;

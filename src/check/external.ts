@@ -1,3 +1,4 @@
+import { chargeCandidate } from "../model/charges.js";
 import { issueUNSAFE03 } from "../model/codes.js";
 import { numeric } from "../model/type-kinds.js";
 import { formArrow, formCall } from "../syntax/forms.js";
@@ -25,7 +26,7 @@ export function checkConditions(syntax: Syntax, builder: mut<BodyBuilder>, heade
     const contract = syntax.external(headers.external.selected(syntax, target.declaration));
     if (!contract.unsafe()) return true;
     const count = contract.parameterCount();
-    if (!reports.admitWork("candidate", count, syntax.span(site))) return false;
+    if (!reports.admitWork(chargeCandidate, count, syntax.span(site))) return false;
     for (let index: uint32 = 0; index < count; index += 1) {
         if (contract.parameter(index).condition() !== "ExcludeSignedMinimum") continue;
         const input = syntax.argument(site, index);

@@ -1,3 +1,4 @@
+import { chargeFlow } from "../model/charges.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { actCatch, actCatchParameter, actFinally, actLocalName } from "./action-kinds.js";
 import { valueMode } from "../types/origins.js";
@@ -66,7 +67,7 @@ class Handler {
     route(this: mut<Handler>, syntax: Syntax, headers: mut<Headers>, writes: mut<Initialization>, exit: Completion,
         reports: mut<Reports>, exits: mut<OperandExits | null>, operand: uint32 | null): boolean {
         if (this.finalizing()) throw new Error("Superseded handler");
-        if (!reports.admitWork("flow", 1, syntax.span(exit.source))) return false;
+        if (!reports.admitWork(chargeFlow, 1, syntax.span(exit.source))) return false;
         const slot = rowCount(this.transfers);
         appendRow(this.transfers, new Transfer(exit));
         if (operand !== null) {
@@ -103,7 +104,7 @@ class Handler {
         if (this.finalizing()) {
             if (control.live() && !writes.collect(this.finalMark, this.site.index(), this.changed, headers.editTypes(), span, reports)) return null;
             if (writes.loans !== null) {
-                if (!reports.admitWork("flow", rowCount(this.transfers), span)) return null;
+                if (!reports.admitWork(chargeFlow, rowCount(this.transfers), span)) return null;
                 for (let index: uint32 = 0; index < rowCount(this.transfers); index += 1) {
                     const exit = rowAt(this.transfers, index).exit;
                     if (exit.kind.same(exitReturn)) writes.loans.pendingReturn(exit.source, false);
@@ -122,7 +123,7 @@ class Handler {
             this.section = body;
             let failures = new Incoming();
             const count = rowCount(this.transfers);
-            if (!reports.admitWork("flow", count, span)) return null;
+            if (!reports.admitWork(chargeFlow, count, span)) return null;
             let kept: uint32 = 0;
             for (let index: uint32 = 0; index < count; index += 1) {
                 const transfer = rowAt(this.transfers, index);
@@ -149,7 +150,7 @@ class Handler {
         const finalizer = this.finalizer;
         if (finalizer === null) return false;
         this.section = finalizer;
-        if (!reports.admitWork("flow", rowCount(this.transfers), span)) return null;
+        if (!reports.admitWork(chargeFlow, rowCount(this.transfers), span)) return null;
         for (let index: uint32 = 0; index < rowCount(this.transfers); index += 1) {
             const transfer = rowAt(this.transfers, index);
             if (transfer.exit.kind.same(exitClose)) this.closing = true;

@@ -1,3 +1,5 @@
+import { budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames, budgetEvaluationSteps,
+    budgetInstances, budgetNodes, chargeFunction, chargeSpecialization, type SemanticCharge, type SyntaxCharge } from "./charges.js";
 import { issueBIND01, issueBIND02, issueBIND03, issueBIND04, issueBIND05, issueBODY01, issueBODY05, issueCALL02,
     issueCALL04, issueCALL05, issueENTRY02, issueENTRY04, issueKIND01, issueKIND02, issueKIND03, issueLOOP02,
     issueSIG03, issueSIG04, issueSYN03, issueSYN04, issueSYN05, issueSYN06, type AccessCode, type BoundCode,
@@ -10,7 +12,7 @@ import { typeName, type TypeKind } from "./type-names.js";
 import { Error, invalidRange, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Charge, codeName, Counter, type EvaluationSite, EvaluationTrail, type TrailMark, LimitIssue,
-    type SemanticCharge, type SourceCode, type SyntaxCharge } from "./limits.js";
+    type SourceCode } from "./limits.js";
 import { OrderedPositions } from "./order.js";
 import type { ModuleKey, ProjectLimits, UnitSource } from "./project.js";
 import type { LineLookup } from "./source.js";
@@ -420,15 +422,15 @@ export class Reports {
         this.findings = createList<Finding>();
         this.requests = null;
         this.flowDepth = 0;
-        this.nodes = new Counter("nodes", limits.nodes());
-        this.diagnostics = new Counter("diagnostics", limits.diagnostics());
+        this.nodes = new Counter(budgetNodes, limits.nodes());
+        this.diagnostics = new Counter(budgetDiagnostics, limits.diagnostics());
         this.work = work;
-        this.instances = new Counter("instances", limits.instances());
+        this.instances = new Counter(budgetInstances, limits.instances());
         this.depth = limits.depth();
         const evaluation = limits.evaluation();
         this.frames = evaluation.frames();
-        this.steps = new Counter("evaluationSteps", evaluation.steps());
-        this.allocated = new Counter("evaluationBytes", evaluation.bytes());
+        this.steps = new Counter(budgetEvaluationSteps, evaluation.steps());
+        this.allocated = new Counter(budgetEvaluationBytes, evaluation.bytes());
     }
 
     stopped(): boolean {
@@ -446,7 +448,7 @@ export class Reports {
         for (let position = first; position < end; position += 1) {
             const span = rowAt(this.findings, position).span;
             const previous = rowAt(this.findings, position).trailCount();
-            if (!this.admitWork("specialization", count, span) || !this.admitWork("specialization", previous, span)) return false;
+            if (!this.admitWork(chargeSpecialization, count, span) || !this.admitWork(chargeSpecialization, previous, span)) return false;
         }
         if (this.requests === null) this.requests = createList<List<Span>>();
         const slot = rowCount(this.requests);
@@ -501,7 +503,7 @@ export class Reports {
         if (this.stopped()) return false;
         if (enabled && !this.steps.admitEvaluation(1, site, this.trail)) return false;
         if (active >= this.frames - this.suspended) {
-            this.nestingFailure = new LimitIssue("budget", "evaluationFrames", this.suspended + active, 1, this.frames,
+            this.nestingFailure = new LimitIssue(false, budgetEvaluationFrames, this.suspended + active, 1, this.frames,
                 this.trail.refuse(site));
             return false;
         }
@@ -510,7 +512,7 @@ export class Reports {
 
     admitInstance(this: mut<Reports>, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.instances.admitAt(1, "specialization", span);
+        return this.instances.admitAt(1, chargeSpecialization.semantic, span);
     }
 
     admitOperation(this: mut<Reports>, site: EvaluationSite): boolean {
@@ -519,27 +521,27 @@ export class Reports {
 
     admitWork(this: mut<Reports>, site: SemanticCharge, count: uint32, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.work.admitAt(count, site, span);
+        return this.work.admitAt(count, site.semantic, span);
     }
 
     enter(this: mut<Reports>, operation: SyntaxCharge, active: uint32, span: Span): boolean {
         if (this.stopped()) return false;
         if (active >= this.depth) {
-            const site = new Charge(span.key(), span, operation, null, 0);
-            this.nestingFailure = new LimitIssue("budget", "depth", active, 1, this.depth, site);
+            const site = Charge.at(span.key(), span, operation.syntax, null, 0);
+            this.nestingFailure = new LimitIssue(false, budgetDepth, active, 1, this.depth, site);
             return false;
         }
-        return this.nodes.admitAt(1, operation, span);
+        return this.nodes.admitAt(1, operation.syntax, span);
     }
 
     admitNodes(this: mut<Reports>, site: SyntaxCharge, count: uint32, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.nodes.admitAt(count, site, span);
+        return this.nodes.admitAt(count, site.syntax, span);
     }
 
     capacity(this: mut<Reports>, span: Span): boolean {
         if (this.stopped()) return false;
-        return this.nodes.capacity(1, new Charge(span.key(), span, "function", null, 0));
+        return this.nodes.capacity(1, Charge.at(span.key(), span, chargeFunction.syntax, null, 0));
     }
 
     lexical(this: mut<Reports>, code: LexicalCode, span: Span): boolean {

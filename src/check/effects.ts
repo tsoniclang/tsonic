@@ -1,3 +1,4 @@
+import { chargeFlow } from "../model/charges.js";
 import { kindNever } from "../model/type-kinds.js";
 import { actExternalCall, actMethodCall, actOperatorUpdate } from "./action-kinds.js";
 import type { ExternalWrite } from "../model/external.js";
@@ -90,7 +91,7 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
         if (!writes.invalidate(receiver, false, syntax.span(node), reports, null)) return false;
     }
     if (signature === null || !types.hasMutableInput(signature)) return true;
-    if (!reports.admitWork("flow", types.parameterCount(signature), syntax.span(node))) return false;
+    if (!reports.admitWork(chargeFlow, types.parameterCount(signature), syntax.span(node))) return false;
     const external = action.kind.same(actExternalCall) ? headers.external.selected(syntax, builder.ops.externalCall.get(action).target.declaration) : null;
     for (let slot: uint32 = 0; slot < types.parameterCount(signature); slot += 1) {
         if (!types.parameterAccess(signature, slot).mutable()) continue;
@@ -116,7 +117,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
     const site = syntax.span(node);
     let inputs = createList<View>();
     let effects = createList<Effects>();
-    if (!reports.admitWork("flow", candidates.count(), site)) return null;
+    if (!reports.admitWork(chargeFlow, candidates.count(), site)) return null;
     let stops = false;
     let continues = false;
     for (let index: uint32 = 0; index < candidates.count(); index += 1) {
@@ -129,7 +130,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
         const receiver = writes.locate(builder.ops, syntax, owner, builder.action(syntax.ungroup(builder.ops.methodCall.get(action).target.base)));
         if (receiver !== null) {
             let effect = new Effects(receiver.id);
-            if (!reports.admitWork("flow", candidates.count(), site)) return null;
+            if (!reports.admitWork(chargeFlow, candidates.count(), site)) return null;
             for (let index: uint32 = 0; index < candidates.count(); index += 1) {
                 if (types.kind(types.resultType(candidates.signature(index))).same(kindNever)) continue;
                 const method = family.method(candidates.position(index));
@@ -140,7 +141,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
         }
     }
     for (let slot: uint32 = 0; slot < syntax.argumentCount(node); slot += 1) {
-        if (!reports.admitWork("flow", candidates.count(), site)) return null;
+        if (!reports.admitWork(chargeFlow, candidates.count(), site)) return null;
         const argument = syntax.ungroup(syntax.argument(node, slot));
         const place = writes.locate(builder.ops, syntax, owner, builder.action(argument));
         if (place === null) continue;

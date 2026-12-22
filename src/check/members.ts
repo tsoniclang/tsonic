@@ -1,3 +1,4 @@
+import { chargeCandidate } from "../model/charges.js";
 import { issueBODY02, issueBODY04, issueDROP02, issueFIELD02, issueFIELD03, issueFIELD04, issueFIELD05, issueFIELD06,
     issueLOAN01, issueLOCAL01 } from "../model/codes.js";
 import { kindAtomic, kindGuard, kindInterface, kindMutex, kindNominal, kindShared, kindVariable, kindVoid, kindWeak } from "../model/type-kinds.js";
@@ -87,7 +88,7 @@ function requirements(syntax: Syntax, bindings: Bindings, headers: Headers, node
     const group = headers.contracts.group(position);
     const name = syntax.child(node, 1);
     const site = syntax.span(name);
-    if (!reports.admitWork("candidate", group.count(), site)) return null;
+    if (!reports.admitWork(chargeCandidate, group.count(), site)) return null;
     let fixed: PairIndex | null = null;
     let methods: Candidates | null = null;
     for (let index: uint32 = 0; index < group.count(); index += 1) {

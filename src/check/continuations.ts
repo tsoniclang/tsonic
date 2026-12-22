@@ -1,3 +1,4 @@
+import { chargeFlow } from "../model/charges.js";
 import type { NodeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
@@ -46,7 +47,7 @@ export class Crossings {
         let seen = new PairIndex();
         let left: CrossingId | null = first;
         while (left !== null) {
-            if (!reports.admitWork("flow", 1, site)) return null;
+            if (!reports.admitWork(chargeFlow, 1, site)) return null;
             const row = this.at(left);
             seen.insert(row.cut.index(), 0, 0);
             left = row.previous;
@@ -54,7 +55,7 @@ export class Crossings {
         let result = first;
         let right: CrossingId | null = second;
         while (right !== null) {
-            if (!reports.admitWork("flow", 1, site)) return null;
+            if (!reports.admitWork(chargeFlow, 1, site)) return null;
             const row = this.at(right);
             right = row.previous;
             if (seen.insert(row.cut.index(), 0, 0) === null) result = this.extend(row.cut, result);

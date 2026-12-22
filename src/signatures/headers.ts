@@ -1,3 +1,4 @@
+import { chargeHeaders } from "../model/charges.js";
 import { issueDROP01, issueFINISH01, issueOP02, issueOP03 } from "../model/codes.js";
 import { kindNominal, kindVoid } from "../model/type-kinds.js";
 import { formClass, formConstructor, formExternalFunction, formField, formFunction, formInterface, formMethod,
@@ -374,7 +375,7 @@ function validSlot(syntax: Syntax, bindings: Bindings, types: Types, method: Dec
 export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): Headers | null {
     if (reports.stopped()) return null;
     const syntax = bindings.syntax();
-    if (!syntax.admitPass("headers", reports)) return null;
+    if (!syntax.admitPass(chargeHeaders, reports)) return null;
     const order = typeOrder(syntax, bindings, reports);
     if (order === null) return null;
     let headers = new Headers(syntax);

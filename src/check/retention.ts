@@ -1,3 +1,4 @@
+import { chargeAccess } from "../model/charges.js";
 import { issueORIGIN02 } from "../model/codes.js";
 import { kindCallable, kindMutex, kindShared } from "../model/type-kinds.js";
 import { actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite, actFieldPlace,
@@ -53,7 +54,7 @@ export class Retention {
         syntax: Syntax, reports: mut<Reports>): boolean {
         const count = sources.count();
         if (count === 0) return true;
-        if (!reports.admitWork("access", count, syntax.span(argument))) return false;
+        if (!reports.admitWork(chargeAccess, count, syntax.span(argument))) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
             appendRow(this.edges, new Edge(formal, sources.at(index), argument));
         }
@@ -87,7 +88,7 @@ export class Retention {
             const slot = positions.lookup(source.index(), 0);
             if (slot === null) continue;
             const callers = rowAt(actuals, slot);
-            if (!reports.admitWork("access", rowCount(callers), syntax.span(source))) return false;
+            if (!reports.admitWork(chargeAccess, rowCount(callers), syntax.span(source))) return false;
             for (let next: uint32 = 0; next < rowCount(callers); next += 1) appendRow(pending, rowAt(callers, next));
         }
         this.rewind(0);
@@ -187,7 +188,7 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
     reports: mut<Reports>): WriteLifetime | null {
     let site = builder.delivered(syntax, syntax.child(node, 0));
     while (true) {
-        if (!reports.admitWork("access", 1, syntax.span(site))) return null;
+        if (!reports.admitWork(chargeAccess, 1, syntax.span(site))) return null;
         const current = builder.action(site);
         if (current === null) throw new Error("Missing storage owner");
         if (current.kind.same(actPayloadPlace) || current.kind.same(actPayloadRead)) return persistentStorage;
@@ -220,7 +221,7 @@ function sameBacking(writes: Initialization, syntax: Syntax, bindings: Bindings,
     if (source.carried && place.id.index() === target.id.index()) return true;
     const path = source.path;
     if (path === null || path.fieldCount() === 0 || place.depth !== target.depth + path.fieldCount()) return false;
-    if (!reports.admitWork("access", path.fieldCount(), syntax.span(source.site))) return false;
+    if (!reports.admitWork(chargeAccess, path.fieldCount(), syntax.span(source.site))) return false;
     for (let end = path.fieldCount(); end > 0; end -= 1) {
         if (place.parent === null || (place.field === null || place.field.index() !== writes.placeTable().supportField(path, end - 1).index())) return false;
         if (end === path.fieldCount() && !source.carried
@@ -280,7 +281,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     }
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, value, storage, reports, Requirements.replace(place.root));
     if (sources === null || !readCallable(syntax, sources, syntax.span(value), reports)
-        || !reports.admitWork("access", rowCount(sources), syntax.span(value))) return false;
+        || !reports.admitWork(chargeAccess, rowCount(sources), syntax.span(value))) return false;
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
         const source = rowAt(sources, index);
         if (sameBacking(writes, syntax, bindings, headers, place, source, reports)) continue;

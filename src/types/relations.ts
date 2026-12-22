@@ -1,3 +1,4 @@
+import { chargeRelation } from "../model/charges.js";
 import { kindAbsence, kindBoolean, kindFin, kindNever, kindNominal, kindShared, kindString, kindUnion, kindVariable,
     kindVoid, kindWeak } from "../model/type-kinds.js";
 import { grantsTransfer, type CopyRequirement } from "../model/core.js";
@@ -14,7 +15,7 @@ export function accepts(types: Types, expected: TypeId, actual: TypeId, reports:
     const union = types.kind(actual).same(kindUnion);
     const count = union ? types.alternativeCount(actual) : 1;
     if (count >= total) return false;
-    if (!reports.admitWork("relation", total, site) || !reports.admitWork("relation", count, site)) return false;
+    if (!reports.admitWork(chargeRelation, total, site) || !reports.admitWork(chargeRelation, count, site)) return false;
     let next: uint32 = 0;
     for (let index: uint32 = 0; index < count; index += 1) {
         const arm = union ? types.alternative(actual, index) : actual;
@@ -50,7 +51,7 @@ function copyArm(types: Types, type: TypeId, requirement: CopyRequirement): bool
 export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean {
     if (!types.kind(type).same(kindUnion)) return copyArm(types, type, requirement);
     const count = types.alternativeCount(type);
-    if (!reports.admitWork("relation", count, site)) return false;
+    if (!reports.admitWork(chargeRelation, count, site)) return false;
     for (let index: uint32 = 0; index < count; index += 1) {
         if (!copyArm(types, types.alternative(type, index), requirement)) return false;
     }

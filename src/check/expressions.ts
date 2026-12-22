@@ -1,3 +1,4 @@
+import { chargeCandidate } from "../model/charges.js";
 import { issueACCESS01, issueBODY02, issueBODY03, issueBODY04, issueLOCAL01, issueLOCAL02, issueSUSPEND02,
     issueUNSAFE01 } from "../model/codes.js";
 import { kindAbsence, kindBoolean, kindInterface, kindNever, kindNominal, kindString, kindTask, kindUInt32, kindUnion,
@@ -105,7 +106,7 @@ export class Visit {
         this.resultPosition = resultPosition;
         const named = form.same(formCall) ? bindings.callTarget(owner, node) : null;
         const family = named === null ? null : named.family;
-        if (family !== null && reports.admitWork("candidate", family.count(), syntax.span(node))) {
+        if (family !== null && reports.admitWork(chargeCandidate, family.count(), syntax.span(node))) {
             this.candidates = Candidates.declarations(family, null);
         }
         this.intrinsic = !form.same(formCall) ? null : named === null ? bindings.finFactory(owner, node)

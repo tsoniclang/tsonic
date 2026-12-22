@@ -1,3 +1,4 @@
+import { chargePublication } from "../model/charges.js";
 import type { owned } from "../platform/core.js";
 import { isLeft, takeLeft, takeRight } from "../platform/choice.js";
 import { discover } from "../binding/closure.js";
@@ -47,6 +48,6 @@ export function checkSource(project: SourceProject): Outcome {
         if (selected === null) return Outcome.rejected(reports.rejection(syntax));
     }
     if (reports.hasErrors()) return Outcome.rejected(reports.rejection(syntax));
-    if (!syntax.admitPass("publication", reports)) return Outcome.limited(reports.limit());
+    if (!syntax.admitPass(chargePublication, reports)) return Outcome.limited(reports.limit());
     return Outcome.accepted(finish(discovered.roots, bindings, headers, bodies, selected));
 }

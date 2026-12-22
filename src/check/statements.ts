@@ -1,3 +1,4 @@
+import { chargeCandidate, chargeFlow, chargeLiteral } from "../model/charges.js";
 import { issueFINISH02, issueLOCK01, issueUNSAFE02 } from "../model/codes.js";
 import { kindNever } from "../model/type-kinds.js";
 import { actArithmetic, actAwait, actBindLocal, actClosure, actCompound, actComptime, actConvert, actDiscard,
@@ -92,7 +93,7 @@ export function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mu
     const root = call.node;
     const site = syntax.span(root);
     // A deferred range can span gaps in the saved operand prefix.
-    if (!reports.admitWork("candidate", call.next, site)) return move(frame);
+    if (!reports.admitWork(chargeCandidate, call.next, site)) return move(frame);
     const next = call.next;
     const blocked = call.blocked;
     const protectedOperation = call.protectedOperation;
@@ -112,7 +113,7 @@ export function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mu
     if (established) frame.locals.writes.restorePlaces(move(trial));
     builder.preparation.endArguments();
     if (reports.stopped() || builder.preparation.pending()) return move(frame);
-    if (!reports.admitWork("candidate", builder.since(mark), site)) return move(frame);
+    if (!reports.admitWork(chargeCandidate, builder.since(mark), site)) return move(frame);
     builder.rewind(mark);
     headers.rewind(obligations);
     if (!reports.settleFlow(findings, result === null) || result === null) return move(frame);
@@ -196,7 +197,7 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
         return true;
     }
     if (kind.same(formCall) || kind.same(formConstruct)) {
-        if (!reports.admitWork("flow", 1, syntax.span(source))) return false;
+        if (!reports.admitWork(chargeFlow, 1, syntax.span(source))) return false;
         if (cursor.prepared === null) cursor.prepared = new PreparedInputs();
         cursor.prepared.acquire(source, parent.node, parent.slot(parent.next - 1));
         return true;
@@ -221,7 +222,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
         const depth = rowCount(cursor.pending);
         let current = editLast(cursor.pending);
         const node = current.node;
-        if (inspecting && !reports.admitWork("candidate", 1, syntax.span(node))) return null;
+        if (inspecting && !reports.admitWork(chargeCandidate, 1, syntax.span(node))) return null;
         const kind = syntax.kind(node);
         if (kind.same(formCall) && current.next === 1) {
             if (current.intrinsic !== null && current.intrinsic.isUnsafeOperation() && inlineOperand(syntax, node) === null) {
@@ -232,7 +233,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             const list = locals.writes.hasTransfers() ? syntax.typeArguments(node) : null;
             if (list !== null) {
                 const count = syntax.childCount(list);
-                if (!reports.admitWork("flow", count, syntax.span(list))) return null;
+                if (!reports.admitWork(chargeFlow, count, syntax.span(list))) return null;
                 for (let slot: uint32 = 0; slot < count; slot += 1) {
                     const term = syntax.child(list, slot);
                     const source = builder.inputSource(term);
@@ -319,7 +320,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
         if (builder.preparation.pending()) return null;
         if (kind.same(formIntegerLiteral) || kind.same(formFloatLiteral)) {
             const span = syntax.span(node);
-            if (!reports.admitWork("literal", span.end() - span.start(), span)) return null;
+            if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) return null;
             let literal = new PendingLiteral(kind.same(formFloatLiteral));
             if (!literal.read(syntax, node, reports)) {
                 if (reports.stopped() || rowCount(cursor.pending) === 0) return null;
@@ -335,7 +336,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                     signed = true;
                     literal.negative = operation.same(formUnaryMinus);
                 }
-                if (inspecting && !reports.admitWork("candidate", 1, syntax.span(wrapper))) return null;
+                if (inspecting && !reports.admitWork(chargeCandidate, 1, syntax.span(wrapper))) return null;
                 outer = wrapper;
                 popRow(cursor.pending);
             }
@@ -446,7 +447,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 if (!locals.resources.suspend(syntax, bindings, headers, builder, owner, locals.writes, node, reports)) return null;
                 const target = locals.handlers.intercept(null);
                 const boundary = target === null ? definition : locals.handlers.at(target).site;
-                if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
+                if (!reports.admitWork(chargeFlow, 1, syntax.span(node))) return null;
                 builder.reachSuspension(node);
                 const close = locals.recordExit(node, boundary, true);
                 if (!locals.writes.holes().complete(boundary, syntax.span(node), reports)

@@ -1,3 +1,4 @@
+import { chargeCandidate, chargeConformance } from "../model/charges.js";
 import { issueBOUND01, issueCALL06, issueLOCAL01 } from "../model/codes.js";
 import { kindApplication, kindCallable, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindVoid } from "../model/type-kinds.js";
 import type { ThreadUse } from "../signatures/threads.js";
@@ -104,7 +105,7 @@ class Arm {
     compatible(headers: mut<Headers>, builder: mut<BodyBuilder>, solution: Solutions, reports: mut<Reports>, site: Span): boolean {
         if (this.unions === null) return true;
         const count = solution.count();
-        if (!reports.admitWork("candidate", count + rowCount(this.unions), site)) return false;
+        if (!reports.admitWork(chargeCandidate, count + rowCount(this.unions), site)) return false;
         let actuals = new TypeList();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const row = this.assigned.lookup(slot, 0);
@@ -123,7 +124,7 @@ class Arm {
     }
 
     commit(solution: mut<Solutions>, reports: mut<Reports>, site: Span): boolean {
-        if (!reports.admitWork("candidate", rowCount(this.inferred), site)) return false;
+        if (!reports.admitWork(chargeCandidate, rowCount(this.inferred), site)) return false;
         for (let index: uint32 = 0; index < rowCount(this.inferred); index += 1) {
             solution.assign(rowAt(this.inferred, index));
         }
@@ -178,7 +179,7 @@ class Solutions {
         if (!headers.types().kind(formal).same(kindCallable) || (scan.proposal === null && !headers.types().open(formal))) return true;
         const count = syntax.parameterCount(arrow);
         if (count !== headers.types().parameterCount(formal)) return true;
-        if (!reports.admitWork("candidate", count + 1, syntax.span(arrow))) return false;
+        if (!reports.admitWork(chargeCandidate, count + 1, syntax.span(arrow))) return false;
         if (scan.proposal !== null) {
             const shape = argument.shape(syntax, builder.bindings, headers, formal, reports);
             if (shape === null || headers.types().resultBindingId(formal).index() !== headers.types().resultBindingId(shape).index()) return false;
@@ -244,7 +245,7 @@ class Solutions {
                     continue;
                 }
                 const count = types.argumentCount(input);
-                if (!reports.admitWork("candidate", count, site)) return false;
+                if (!reports.admitWork(chargeCandidate, count, site)) return false;
                 for (let next = count; next > 0; next -= 1) {
                     appendRow(scan.pending, new Equation(types.argument(input, next - 1), types.argument(value, next - 1)));
                 }
@@ -255,7 +256,7 @@ class Solutions {
                     continue;
                 }
                 if (scan.proposal !== null && types.resultBindingId(input).index() !== types.resultBindingId(value).index()) return false;
-                if (!reports.admitWork("candidate", count + 1, site)) return false;
+                if (!reports.admitWork(chargeCandidate, count + 1, site)) return false;
                 appendRow(scan.pending, new Equation(types.resultType(input), types.resultType(value)));
                 for (let next = count; next > 0; next -= 1) {
                     if (scan.proposal !== null && !types.parameterAccess(input, next - 1).same(types.parameterAccess(value, next - 1))) return false;
@@ -311,7 +312,7 @@ class CallableEquation {
         arity: uint32, reports: mut<Reports>): boolean {
         const union = headers.types().kind(fixed).same(kindUnion);
         const count = union ? headers.types().alternativeCount(fixed) : 1;
-        if (!reports.admitWork("candidate", count, this.site)) return false;
+        if (!reports.admitWork(chargeCandidate, count, this.site)) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
             const arm = union ? headers.types().alternative(fixed, index) : fixed;
             if (!headers.types().kind(arm).same(kindCallable) || headers.types().parameterCount(arm) !== arity) continue;
@@ -326,7 +327,7 @@ class CallableEquation {
         reports: mut<Reports>): Arm | null {
         const arity = this.arrow === null ? headers.types().parameterCount(this.checkedType()) : syntax.parameterCount(this.arrow.site);
         const count = headers.types().alternativeCount(this.formal);
-        if (!reports.admitWork("candidate", count, this.site)) return null;
+        if (!reports.admitWork(chargeCandidate, count, this.site)) return null;
         let found: Arm | null = null;
         for (let index: uint32 = 0; index < count; index += 1) {
             const arm = headers.types().alternative(this.formal, index);
@@ -368,7 +369,7 @@ function settleCallables(syntax: Syntax, headers: mut<Headers>, builder: mut<Bod
     pending: mut<List<CallableEquation>>, reports: mut<Reports>, site: Span): boolean {
     while (rowCount(pending) !== 0 && !solution.complete()) {
         const count = rowCount(pending);
-        if (!reports.admitWork("candidate", count, site)) return false;
+        if (!reports.admitWork(chargeCandidate, count, site)) return false;
         const previous = solution.progress();
         let keep: uint32 = 0;
         for (let index: uint32 = 0; index < count; index += 1) {
@@ -409,7 +410,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         return chooseRight<Candidate, Finding>(Finding.arity(syntax.span(supplied), syntax.span(syntax.definitionName(definition)), count, explicit));
     }
     if (list === null) return chooseLeft<Candidate, Finding>(new Candidate(position, signature, null, null));
-    if (!reports.admitWork("candidate", count, site)) return null;
+    if (!reports.admitWork(chargeCandidate, count, site)) return null;
     let solution = new Solutions(declaration, explicit, count);
     let parameters = new TypeList();
     let hasConstructor = false;
@@ -456,7 +457,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         const domain = hasConstructor ? builder.substitutions.apply(headers.editTypes(), declaration, signature, parameters, reports, site) : signature;
         if (domain === null) return null;
         const inputs = headers.types().parameterCount(domain);
-        if (!reports.admitWork("candidate", inputs, site)) return null;
+        if (!reports.admitWork(chargeCandidate, inputs, site)) return null;
         const first = syntax.firstArgument(call);
         let direct = new Match(false);
         let deferred: List<CallableEquation> | null = null;
@@ -546,7 +547,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         const width = headers.contracts.group(group).count();
         for (let index: uint32 = 0; index < width; index += 1) {
             const required = headers.contracts.inGroup(headers.contracts.group(group), index);
-            if (!reports.admitWork("conformance", 1, origin)) return null;
+            if (!reports.admitWork(chargeConformance, 1, origin)) return null;
             if (headers.resolveClaim(builder.substitutions, receiver, actual, required, enclosing, context, reports, origin) === null) {
                 if (reports.stopped()) return null;
                 return chooseRight<Candidate, Finding>(Finding.member(issueBOUND01, origin, syntax.span(required.head)));

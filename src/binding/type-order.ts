@@ -1,3 +1,4 @@
+import { chargeDependency } from "../model/charges.js";
 import { formTypeAlias, formTypeHead, formTypeName } from "../syntax/forms.js";
 import { type DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -76,7 +77,7 @@ export function typeOrder(syntax: Syntax, bindings: Bindings, reports: mut<Repor
                 state.replace(frame.id.index(), finished);
                 continue;
             }
-            if (!reports.admitWork("dependency", 1, syntax.span(site))) return null;
+            if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) return null;
             appendRow(path, frame);
             if (bindings.staticInput(site) !== null) continue;
             const binding = bindings.sourceType(site);

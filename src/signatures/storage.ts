@@ -1,3 +1,4 @@
+import { chargePublication, chargeStorage } from "../model/charges.js";
 import { issueSIG06 } from "../model/codes.js";
 import { kindFixedArray, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { formClass, formField } from "../syntax/forms.js";
@@ -101,7 +102,7 @@ export class Storage {
             const previous = this.known.lookup(owner.index(), type.index());
             if (previous !== null) return new SchemaId(previous);
             const width = types.argumentCount(type);
-            if (!reports.admitWork("storage", width, syntax.span(definition))) return null;
+            if (!reports.admitWork(chargeStorage, width, syntax.span(definition))) return null;
             let argumentsList = new TypeList();
             for (let index: uint32 = 0; index < width; index += 1) {
                 const argument = types.argument(type, index);
@@ -113,7 +114,7 @@ export class Storage {
         const prior = this.known.insert(owner.index(), instance.index(), next);
         if (fixed && instance.index() !== type.index()) this.known.insert(owner.index(), type.index(), prior ?? next);
         if (prior !== null) return new SchemaId(prior);
-        if (fixed && !reports.admitWork("storage", syntax.childCount(definition), syntax.span(definition))) return null;
+        if (fixed && !reports.admitWork(chargeStorage, syntax.childCount(definition), syntax.span(definition))) return null;
         appendRow(this.schemas, new Schema(owner, instance, fixed));
         return new SchemaId(next);
     }
@@ -138,7 +139,7 @@ export class Storage {
         const count = types.count();
         if (bindings.count() === 0) return true;
         const origin = syntax.span(syntax.definition(0));
-        if (!reports.admitWork("publication", count, origin)) return false;
+        if (!reports.admitWork(chargePublication.work, count, origin)) return false;
         let pending = new TypeList();
         let seen = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) {
@@ -153,12 +154,12 @@ export class Storage {
                 if (types.size(types.extent(type)) !== 0) pending.append(types.argument(type, 0));
             } else if (kind.same(kindUnion)) {
                 const width = types.alternativeCount(type);
-                if (!reports.admitWork("publication", width, origin)) return false;
+                if (!reports.admitWork(chargePublication.work, width, origin)) return false;
                 for (let slot: uint32 = 0; slot < width; slot += 1) pending.append(types.alternative(type, slot));
             } else if (kind.same(kindNominal) && types.argumentCount(type) !== 0) {
                 const owner = types.nominalOwner(type);
                 const width = bindings.fieldCount(owner);
-                if (!reports.admitWork("publication", width, syntax.span(bindings.definition(owner)))) return false;
+                if (!reports.admitWork(chargePublication.work, width, syntax.span(bindings.definition(owner)))) return false;
                 for (let slot: uint32 = 0; slot < width; slot += 1) {
                     const field = bindings.fieldAt(owner, slot);
                     const node = bindings.definition(field);
@@ -210,7 +211,7 @@ export class Storage {
                 continue;
             }
             const origin = syntax.span(syntax.fieldType(bindings.definition(item.field)));
-            if (!reports.admitWork("storage", 1, origin)) return false;
+            if (!reports.admitWork(chargeStorage, 1, origin)) return false;
             if (item.type === null) continue;
             const current = schema.instance;
             let type = item.type;
@@ -241,7 +242,7 @@ export class Storage {
                 }
                 if (this.visited.insert(current.index(), type.index(), 0) !== null) continue;
                 const count = target.stored.count();
-                if (!reports.admitWork("storage", count, origin)) return false;
+                if (!reports.admitWork(chargeStorage, count, origin)) return false;
                 for (let end = count; end > 0; end -= 1) {
                     appendRow(frame.pending, new Projection(item.field, types.argument(type, target.stored.at(end - 1)), false));
                 }
@@ -251,7 +252,7 @@ export class Storage {
             } else if (kind.same(kindUnion)) {
                 if (this.visited.insert(current.index(), type.index(), 0) !== null) continue;
                 const count = types.alternativeCount(type);
-                if (!reports.admitWork("storage", count, origin)) return false;
+                if (!reports.admitWork(chargeStorage, count, origin)) return false;
                 for (let end = count; end > 0; end -= 1) {
                     appendRow(frame.pending, new Projection(item.field, types.alternative(type, end - 1), false));
                 }

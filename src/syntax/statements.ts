@@ -1,3 +1,4 @@
+import { chargeExpression, chargeStatement, chargeType } from "../model/charges.js";
 import { type SyntaxForm, formArrow, formBlock, formBreak, formCatch, formCatchParameter, formConst, formContinue,
     formExpressionStatement, formFinally, formFor, formForUpdate, formIf, formLet, formModuleConstant, formReturn,
     formThrow, formTry, formUninitializedLet, formUsing, formWhile, formYield } from "./forms.js";
@@ -60,11 +61,11 @@ const handlerStep = new Point(12);
 function declaration(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32, constant: boolean,
     reports: mut<Reports>): SyntaxForm | null {
     const site = scanner.span();
-    if (!reports.admitNodes("statement", 2, site) || !scanner.scan(reports)) return null;
+    if (!reports.admitNodes(chargeStatement, 2, site) || !scanner.scan(reports)) return null;
     if (!binding(scanner, events, reports)) return null;
     const annotated = scanner.kind().same(tokenColon);
     if (annotated) {
-        if (!reports.admitNodes("type", 1, scanner.span()) || !scanner.scan(reports)) return null;
+        if (!reports.admitNodes(chargeType, 1, scanner.span()) || !scanner.scan(reports)) return null;
         if (!readType(scanner, events, reports, "Local", depth)) return null;
     }
     if (scanner.kind().same(tokenAssign)) {
@@ -185,7 +186,7 @@ class Body {
         let form: SyntaxForm;
         let expression = false;
         if (ordinary && usingDeclaration(scanner)) {
-            if (!reports.admitNodes("statement", 2, site) || !scanner.scan(reports)
+            if (!reports.admitNodes(chargeStatement, 2, site) || !scanner.scan(reports)
                 || !binding(scanner, events, reports)) return false;
             if (!scanner.kind().same(tokenAssign)) return failure(scanner, reports, "Assign", "Using", false);
             if (!scanner.scan(reports)) return false;
@@ -193,7 +194,7 @@ class Body {
             expression = true;
         } else if (ordinary && (keyword(scanner, "throw") || keyword(scanner, "yield"))) {
             form = keyword(scanner, "throw") ? formThrow : formYield;
-            if (!reports.admitNodes("statement", 1, site) || !scanner.scan(reports)) return false;
+            if (!reports.admitNodes(chargeStatement, 1, site) || !scanner.scan(reports)) return false;
             if (scanner.lineBefore() || !startsExpression(scanner)) return failure(scanner, reports, "Expression", statementProduction(form), false);
             expression = true;
         } else if (!resume.same(afterUpdate) && (constant || keyword(scanner, "let"))) {
@@ -203,14 +204,14 @@ class Body {
             expression = !local.same(formUninitializedLet);
         } else if (ordinary && (keyword(scanner, "break") || keyword(scanner, "continue"))) {
             form = keyword(scanner, "break") ? formBreak : formContinue;
-            if (!reports.admitNodes("statement", 1, site) || !scanner.scan(reports)) return false;
+            if (!reports.admitNodes(chargeStatement, 1, site) || !scanner.scan(reports)) return false;
         } else {
             const returned = ordinary && keyword(scanner, "return");
             if (!returned && !startsExpression(scanner)) {
                 if (!ordinary) return failure(scanner, reports, "Expression", "For", false);
                 return failure(scanner, reports, "RBrace", "Block", !scanner.kind().same(tokenEnd));
             }
-            if (!reports.admitNodes("statement", 1, site)) return false;
+            if (!reports.admitNodes(chargeStatement, 1, site)) return false;
             if (returned && !scanner.scan(reports)) return false;
             expression = !returned || (!scanner.lineBefore() && !scanner.kind().same(tokenSemicolon)
                 && !scanner.kind().same(tokenRBrace) && !scanner.kind().same(tokenEnd));
@@ -232,7 +233,7 @@ class Body {
         } else if (form.same(formExpressionStatement) || form.same(formForUpdate)) {
             const update = assignment(token);
             if (update !== null) {
-                if (!reports.admitNodes("expression", 1, scanner.span()) || !scanner.scan(reports)) return false;
+                if (!reports.admitNodes(chargeExpression, 1, scanner.span()) || !scanner.scan(reports)) return false;
                 current.update = update;
                 const depth = current.depth;
                 this.expression(depth, statementEnd);
@@ -263,7 +264,7 @@ class Body {
     private protectedBlock(this: mut<Body>, scanner: mut<Scanner>, events: Completions, depth: uint32,
         form: SyntaxForm, reports: mut<Reports>): boolean {
         if (!scanner.kind().same(tokenLBrace)) return failure(scanner, reports, "LBrace", statementProduction(form), false);
-        return reports.enter("statement", depth, scanner.span()) && this.block(scanner, events, depth + 1, handlerStep, reports);
+        return reports.enter(chargeStatement, depth, scanner.span()) && this.block(scanner, events, depth + 1, handlerStep, reports);
     }
 
     private handler(this: mut<Body>, scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
@@ -282,11 +283,11 @@ class Body {
         frame.clause = clause;
         frame.clauseStart = scanner.start();
         frame.clauseFirst = events.count();
-        if (!reports.enter("statement", frame.depth, scanner.span()) || !scanner.scan(reports)) return false;
+        if (!reports.enter(chargeStatement, frame.depth, scanner.span()) || !scanner.scan(reports)) return false;
         if (clause.same(formCatch) && scanner.kind().same(tokenLParen)) {
             if (!scanner.scan(reports)) return false;
             const parameter = scanner.span();
-            if (!reports.admitNodes("statement", 2, parameter) || !binding(scanner, events, reports)) return false;
+            if (!reports.admitNodes(chargeStatement, 2, parameter) || !binding(scanner, events, reports)) return false;
             if (!scanner.kind().same(tokenRParen)) return failure(scanner, reports, "RParen", "Catch", false);
             events.close(formCatchParameter, parameter, frame.clauseFirst);
             if (!scanner.scan(reports)) return false;
@@ -315,7 +316,7 @@ class Body {
                         throw new Error("Expected suspended arrow");
                     }
                     const active = frame.depth + pending;
-                    if (!reports.enter("statement", active, scanner.span())
+                    if (!reports.enter(chargeStatement, active, scanner.span())
                         || !this.block(scanner, events, active + 1, expressionStep, reports)) return false;
                 }
             } else if (this.point.same(statementEnd)) {
@@ -388,18 +389,18 @@ class Body {
             resume = frame.kind.same(formIf) && this.point.same(controlChild) ? afterThen : closeControl;
         }
         if (scanner.kind().same(tokenLBrace)) {
-            if (!reports.enter("statement", depth, scanner.span())) return false;
+            if (!reports.enter(chargeStatement, depth, scanner.span())) return false;
             return this.block(scanner, events, depth + 1, resume, reports);
         }
         if (keyword(scanner, "try")) {
-            if (!reports.enter("statement", depth, scanner.span())) return false;
+            if (!reports.enter(chargeStatement, depth, scanner.span())) return false;
             if (this.protectedStatements === null) this.protectedStatements = createList<Protected>();
             appendRow(this.protectedStatements, new Protected(depth + 1, events.count(), scanner.start(), resume));
             return scanner.scan(reports) && this.protectedBlock(scanner, events, depth + 1, formTry, reports);
         }
         if (keyword(scanner, "if") || keyword(scanner, "while") || keyword(scanner, "for")) {
             const kind = keyword(scanner, "if") ? formIf : keyword(scanner, "while") ? formWhile : formFor;
-            if (!reports.enter("statement", depth, scanner.span())) return false;
+            if (!reports.enter(chargeStatement, depth, scanner.span())) return false;
             appendRow(this.enclosing, new Enclosing(kind, depth + 1, events.count(), scanner.start(), resume));
             this.point = kind.same(formFor) ? forInitializer : readTest;
             if (!scanner.scan(reports)) return false;

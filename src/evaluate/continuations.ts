@@ -1,3 +1,4 @@
+import { chargeConstant } from "../model/charges.js";
 import { issueCONST04, type EvaluationFailureCode } from "../model/codes.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { actComptime, actConditionalLocalWrite, actConditionalParameterWrite, actConstantRead, actFieldCopy,
@@ -17,14 +18,14 @@ import type { Steps } from "./release.js";
 import type { Calls } from "./slots.js";
 
 export function executionTrail(syntax: Syntax, stack: Steps, site: NodeId, reports: mut<Reports>): List<Span> | null {
-    if (!reports.admitWork("constant", stack.count(), syntax.span(site))) return null;
+    if (!reports.admitWork(chargeConstant, stack.count(), syntax.span(site))) return null;
     let execution = createList<Span>();
     stack.collect(syntax, site, execution, false);
     return execution;
 }
 
 function origin(syntax: Syntax, primary: Span, site: NodeId, stack: Steps, reports: mut<Reports>): FailureOrigin | null {
-    if (!reports.admitWork("constant", stack.count(), primary)) return null;
+    if (!reports.admitWork(chargeConstant, stack.count(), primary)) return null;
     let trail = createList<Span>();
     const first = stack.collect(syntax, site, trail, true);
     if (first !== null) appendRow(trail, syntax.span(site));

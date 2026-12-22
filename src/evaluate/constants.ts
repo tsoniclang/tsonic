@@ -1,3 +1,4 @@
+import { chargeSpecialization } from "../model/charges.js";
 import { issueCONST02, issueCONST03 } from "../model/codes.js";
 import { actArithmetic, actBindLocal, actClosure, actCompound, actComptime, actConstantRead, actConstruct, actConvert,
     actDeclareLocal, actFieldPlace, actFixedArrayElements, actFixedArrayZero, actFunctionValue, actInitializeField,
@@ -225,7 +226,7 @@ export class ScalarFacts {
                     if (frame.invocation === null) {
                         let instance: InstanceId | null = null;
                         if (syntax.isTemplate(hook.index())) {
-                            if (!reports.admitWork("specialization", 1, syntax.span(frame.node))) return null;
+                            if (!reports.admitWork(chargeSpecialization, 1, syntax.span(frame.node))) return null;
                             const receiver = frame.receiverType();
                             const key = headers.types().sequence(null, receiver);
                             instance = key === null ? null : builder.instances.find(hook, key);
@@ -407,7 +408,7 @@ export class ScalarFacts {
                             : action.kind.same(actConstruct) ? null : selectedTypeArguments(builder.ops, action);
                         const receiver = action.kind.same(actConstruct) ? action.type
                             : action.kind.same(actMethodCall) && builder.ops.methodCall.get(action).target.access !== null ? builder.decision(builder.ops.methodCall.get(action).target.base).type : null;
-                        if (!reports.admitWork("specialization", (actuals === null ? 0 : actuals.count) + 1, syntax.span(frame.node))) return null;
+                        if (!reports.admitWork(chargeSpecialization, (actuals === null ? 0 : actuals.count) + 1, syntax.span(frame.node))) return null;
                         let instance: InstanceId | null;
                         if (linked !== null) instance = linked.specialization;
                         else {

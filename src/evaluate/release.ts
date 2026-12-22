@@ -1,3 +1,4 @@
+import { chargeConstant } from "../model/charges.js";
 import { actConstantRead } from "../check/action-kinds.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { projectLeft, projectRight, variantLeft, variantRight, type Variant } from "../platform/choice.js";
@@ -272,7 +273,7 @@ export function release(syntax: Syntax, calls: Calls, input: RuntimeValue, node:
         const count = array.stored();
         if (!reports.admitEvaluationBytes(site, 8 * count)) return null;
         for (let width: uint32 = 1; width < count; width = nextMergeWidth(width, count)) {
-            if (!reports.admitWork("constant", count, syntax.span(node))) return null;
+            if (!reports.admitWork(chargeConstant, count, syntax.span(node))) return null;
         }
         order = new OrderedPositions(count, (first, second) => {
             const left = array.key(first);

@@ -1,3 +1,4 @@
+import { chargeExpression, chargeParameter, chargeType } from "../model/charges.js";
 import { type SyntaxForm, formAdd, formArrow, formArrowParameter, formAwait, formBindingName, formBitAnd, formBitOr,
     formBitXor, formCall, formCoalesce, formComplement, formConditional, formConstruct, formConstructorName,
     formConstructorTarget, formDivide, formFalseLiteral, formFloatLiteral, formGreater, formGreaterEqual,
@@ -99,7 +100,7 @@ function operand(scanner: mut<Scanner>, events: mut<Completions>, arrow: boolean
     const span = scanner.span();
     const kind = scanner.kind();
     if (!literal(kind) && !word(kind)) return failure(scanner, reports, "Expression", "Expression", false);
-    if (!reports.admitNodes("expression", 1, span)) return false;
+    if (!reports.admitNodes(chargeExpression, 1, span)) return false;
     if (kind.same(tokenInteger)) events.leaf(formIntegerLiteral, span);
     else if (kind.same(tokenFloat)) events.leaf(formFloatLiteral, span);
     else if (kind.same(tokenString)) events.text(formStringLiteral, span, scanner.stringValue());
@@ -123,13 +124,13 @@ function operand(scanner: mut<Scanner>, events: mut<Completions>, arrow: boolean
 
 function typeArguments(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32,
     reports: mut<Reports>): uint32 | null {
-    if (!reports.enter("type", depth, scanner.span()) || !scanner.scan(reports)) return null;
+    if (!reports.enter(chargeType, depth, scanner.span()) || !scanner.scan(reports)) return null;
     while (true) {
         if (!readType(scanner, events, reports, "Expression", depth + 1)) return null;
         if (!scanner.kind().same(tokenComma)) break;
         if (!scanner.scan(reports)) return null;
         if (scanner.kind().same(tokenGreater)) break;
-        if (!reports.admitNodes("type", 1, scanner.span())) return null;
+        if (!reports.admitNodes(chargeType, 1, scanner.span())) return null;
     }
     if (!scanner.kind().same(tokenGreater)) {
         failure(scanner, reports, "Greater", "Expression", false);
@@ -145,7 +146,7 @@ function callAngles(scanner: mut<Scanner>, events: mut<Completions>, depth: uint
     const first = events.count();
     const text = events.textCount();
     reports.beginSyntaxTrial();
-    const closer = reports.admitNodes("type", 1, scanner.span()) ? typeArguments(scanner, events, depth, reports) : null;
+    const closer = reports.admitNodes(chargeType, 1, scanner.span()) ? typeArguments(scanner, events, depth, reports) : null;
     const commit = closer !== null && scanner.kind().same(tokenLParen);
     reports.settleSyntaxTrial(commit);
     scanner.settleAngle(commit);
@@ -158,10 +159,10 @@ function construction(scanner: mut<Scanner>, events: mut<Completions>, pending: 
     reports: mut<Reports>): boolean {
     const start = scanner.start();
     const first = events.count();
-    if (!reports.enter("expression", outer + rowCount(pending), scanner.span()) || !scanner.scan(reports)) return false;
+    if (!reports.enter(chargeExpression, outer + rowCount(pending), scanner.span()) || !scanner.scan(reports)) return false;
     if (!word(scanner.kind()) || reserved(scanner)) return failure(scanner, reports, "BindingName", "Expression", false);
     const name = scanner.span();
-    if (!reports.admitNodes("expression", 2, name)) return false;
+    if (!reports.admitNodes(chargeExpression, 2, name)) return false;
     events.text(formConstructorName, name, scanner.decodedName());
     if (!scanner.scan(reports)) return false;
     let end = name.end();
@@ -181,9 +182,9 @@ function arrowInputs(scanner: mut<Scanner>, events: mut<Completions>, depth: uin
     while (!scanner.kind().same(tokenRParen)) {
         const first = events.count();
         const name = scanner.span();
-        if (!reports.admitNodes("parameter", 2, name) || !binding(scanner, events, reports)) return false;
+        if (!reports.admitNodes(chargeParameter, 2, name) || !binding(scanner, events, reports)) return false;
         if (scanner.kind().same(tokenColon)) {
-            if (!reports.admitNodes("type", 1, scanner.span()) || !scanner.scan(reports)
+            if (!reports.admitNodes(chargeType, 1, scanner.span()) || !scanner.scan(reports)
                 || !readType(scanner, events, reports, "Parameters", depth)) return false;
         }
         const end = events.lastEnd();
@@ -194,7 +195,7 @@ function arrowInputs(scanner: mut<Scanner>, events: mut<Completions>, depth: uin
     if (!scanner.kind().same(tokenRParen)) return failure(scanner, reports, "RParen", "Parameters", false);
     if (!scanner.scan(reports)) return false;
     if (scanner.kind().same(tokenColon)) {
-        if (!reports.admitNodes("type", 1, scanner.span()) || !scanner.scan(reports)
+        if (!reports.admitNodes(chargeType, 1, scanner.span()) || !scanner.scan(reports)
             || !readType(scanner, events, reports, "Result", depth)) return false;
     }
     const arrow = scanner.kind().same(tokenArrow);
@@ -230,7 +231,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             const allowsArrow = open === null || priority(open) <= 1;
             const form = prefix(scanner);
             if (form !== null) {
-                if (!reports.enter("expression", outer + rowCount(pending), scanner.span())) return false;
+                if (!reports.enter(chargeExpression, outer + rowCount(pending), scanner.span())) return false;
                 const arrow = kind.same(tokenLParen) && allowsArrow;
                 const nested = arrow && underQuestion(pending);
                 if (arrow && scanner.beginsArrow(nested)) {
@@ -247,8 +248,8 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             if (scanner.kind().same(tokenArrow) && events.at(events.count() - 1).form.same(formBindingName)) {
                 const first = events.count() - 1;
                 const name = events.at(first).span;
-                if (!reports.enter("expression", outer + rowCount(pending), name)
-                    || !reports.admitNodes("parameter", 1, name)) return false;
+                if (!reports.enter(chargeExpression, outer + rowCount(pending), name)
+                    || !reports.admitNodes(chargeParameter, 1, name)) return false;
                 const nested = underQuestion(pending);
                 appendRow(pending, new Operator(formArrow, first, name.start(), nested));
                 events.close(formArrowParameter, name, first);
@@ -263,7 +264,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
         if (!blockEnd && token.same(tokenDot)) {
             const receiver = events.at(events.count() - 1);
             const first = events.count() - receiver.width;
-            if (!reports.admitNodes("expression", 2, scanner.span()) || !scanner.scan(reports)) return false;
+            if (!reports.admitNodes(chargeExpression, 2, scanner.span()) || !scanner.scan(reports)) return false;
             const finish = scanner.end();
             if (!memberName(scanner, events, reports)) return false;
             events.close(formMember, scanner.range(receiver.span.start(), finish), first);
@@ -273,7 +274,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
         const applied = !blockEnd && token.same(tokenLess) && callAngles(scanner, events, outer + rowCount(pending), reports);
         if (reports.stopped()) return false;
         if (!blockEnd && (token.same(tokenLParen) || token.same(tokenLBracket) || applied)) {
-            if (!reports.enter("expression", outer + rowCount(pending), scanner.span())) return false;
+            if (!reports.enter(chargeExpression, outer + rowCount(pending), scanner.span())) return false;
             const base = events.at(end - 1);
             appendRow(pending, new Operator(token.same(tokenLBracket) ? formIndex : formCall, end - base.width, base.span.start(),
                 false));
@@ -304,7 +305,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             }
         }
         if (!blockEnd && (infix !== null || token.same(tokenQuestion))) {
-            if (!reports.enter("expression", outer + rowCount(pending), scanner.span())) return false;
+            if (!reports.enter(chargeExpression, outer + rowCount(pending), scanner.span())) return false;
             const left = events.at(events.count() - 1);
             appendRow(pending, new Operator(infix, events.count() - left.width, left.span.start(), false));
             if (!scanner.scan(reports)) return false;

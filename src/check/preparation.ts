@@ -1,3 +1,4 @@
+import { chargeConstant } from "../model/charges.js";
 import { issueCONST01, issueCONST02 } from "../model/codes.js";
 import { NodeList } from "../model/id-lists.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
@@ -403,7 +404,7 @@ export class Preparation {
         let typeCycle = typeEdge && head.initializing;
         const root = syntax.span(head.initializing && head.declaration !== null
             ? syntax.definitionName(syntax.definition(head.declaration.index())) : head.source);
-        if (!reports.admitWork("constant", rowCount(this.stack) - first, root)) return;
+        if (!reports.admitWork(chargeConstant, rowCount(this.stack) - first, root)) return;
         let trail = createList<Span>();
         let edge: Span | null = null;
         for (let index: uint32 = first + 1; index < rowCount(this.stack); index += 1) {

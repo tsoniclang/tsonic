@@ -1,3 +1,4 @@
+import { chargeFlow } from "../model/charges.js";
 import { issueFINISH02, issueLOOP01 } from "../model/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { actBranch, actClosure } from "./action-kinds.js";
@@ -73,7 +74,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: mut
     const definition = bindings.definition(owner);
     if (site === null && syntax.functionModifier(definition) !== null) {
         const count = syntax.parameterCount(definition);
-        if (!reports.admitWork("flow", count, syntax.span(definition))) return false;
+        if (!reports.admitWork(chargeFlow, count, syntax.span(definition))) return false;
         for (let slot: uint32 = 0; slot < count; slot += 1) frame.locals.writes.establish(syntax.parameter(definition, slot));
     }
     while (true) {
@@ -175,7 +176,7 @@ function handle(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, build
     const inner = scan.exits;
     scan.exits = handler.outer;
     if (handler.resumes()) {
-        if (!reports.admitWork("flow", rowCount(handler.transfers), syntax.span(handler.site))) return false;
+        if (!reports.admitWork(chargeFlow, rowCount(handler.transfers), syntax.span(handler.site))) return false;
         for (let index: uint32 = 0; index < rowCount(handler.transfers); index += 1) {
             const transfer = rowAt(handler.transfers, index);
             if (!handler.resume(syntax, headers, locals.writes, transfer.state, reports)) return false;
@@ -186,7 +187,7 @@ function handle(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, build
     const protectedExit = syntax.catchBody(handler.site) === null ? null : syntax.tryBody(handler.site);
     const finalizer = syntax.finallyBody(handler.site);
     const terminals = builder.activeScopes().terminalCount(inner);
-    if (!reports.admitWork("flow", terminals, syntax.span(handler.site))) return false;
+    if (!reports.admitWork(chargeFlow, terminals, syntax.span(handler.site))) return false;
     for (let index: uint32 = 0; index < terminals; index += 1) {
         const exit = builder.activeScopes().terminal(inner, index);
         if (exit.kind.same(exitThrow) && protectedExit !== null && exit.source.index() < syntax.subtreeEnd(protectedExit)) continue;

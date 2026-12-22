@@ -1,3 +1,4 @@
+import { chargeFlow } from "../model/charges.js";
 import { kindBoolean, kindNever, kindUnion } from "../model/type-kinds.js";
 import { actAbsence, actEqual, actFalse, actFieldPlace, actNotEqual, actPayloadPlace, actTrue, actTypeTest } from "./action-kinds.js";
 import { type BranchOutcome, thenOnly, elseOnly, eitherArm, branchOutcome } from "./control.js";
@@ -35,7 +36,7 @@ export function assignedCase(syntax: Syntax, builder: BodyBuilder, owner: NodeId
     const place = writes.locate(builder.ops, syntax, owner, target);
     if (place === null || place.uncertain !== null || place.storage.index() !== target.type.index()) return true;
     const site = syntax.span(assignment);
-    if (!reports.admitWork("flow", 1, site)) return false;
+    if (!reports.admitWork(chargeFlow, 1, site)) return false;
     writes.refine(place, actual, site, site);
     return true;
 }
@@ -76,7 +77,7 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
         const facts: borrow<Refinements | null> = composed.refinement;
         for (let i: uint32 = 0; facts !== null && i < facts.count(); i += 1) {
             const fact = facts.at(i);
-            if (!reports.admitWork("flow", 1, syntax.span(node))) return null;
+            if (!reports.admitWork(chargeFlow, 1, syntax.span(node))) return null;
             const opposite = new Refinement(fact.place, fact.whenFalse, fact.whenTrue, fact.falseProof, fact.trueProof);
             if (reversed === null) reversed = new Refinements(opposite);
             else reversed.prepend(opposite);
@@ -119,7 +120,7 @@ export function applyEdge(writes: mut<Initialization>, types: Types, refinement:
     site: Span, reports: mut<Reports>): boolean {
     for (let i: uint32 = 0; refinement !== null && i < refinement.count(); i += 1) {
         const fact = refinement.at(i);
-        if (!reports.admitWork("flow", 1, site)) return false;
+        if (!reports.admitWork(chargeFlow, 1, site)) return false;
         const type = first ? fact.whenTrue : fact.whenFalse;
         if (!types.kind(type).same(kindNever)) writes.refine(fact.place, type, first ? fact.trueProof : fact.falseProof, site);
     }
@@ -160,13 +161,13 @@ function evaluatedLeft(left: Refinements | null, right: Refinements | null, writ
     for (let i: uint32 = 0; right !== null && i < right.count(); i += 1) {
         const fact = right.at(i);
         if (known === null) known = new PairIndex();
-        if (!reports.admitWork("flow", 1, site)) return null;
+        if (!reports.admitWork(chargeFlow, 1, site)) return null;
         known.insert(fact.place.id.index(), 0, 0);
     }
     let result: Refinements | null = null;
     for (let i: uint32 = 0; i < left.count(); i += 1) {
         const fact = left.at(i);
-        if (!reports.admitWork("flow", 1, site)) return null;
+        if (!reports.admitWork(chargeFlow, 1, site)) return null;
         if (known !== null && known.lookup(fact.place.id.index(), 0) !== null) continue;
         const current = writes.view(fact.place);
         const addition = new Refinement(fact.place, current, current, fact.trueProof, fact.falseProof);
@@ -187,7 +188,7 @@ function logicalResult(types: mut<Types>, writes: Initialization, and: boolean, 
         if (facts === null) continue;
         for (let i: uint32 = 0; i < facts.count(); i += 1) {
             const fact = facts.at(i);
-            if (!reports.admitWork("flow", 1, site)) return null;
+            if (!reports.admitWork(chargeFlow, 1, site)) return null;
             const conditional = and ? fact.whenTrue : fact.whenFalse;
             const negative = and ? fact.whenFalse : fact.whenTrue;
             const skipped = writes.view(fact.place);

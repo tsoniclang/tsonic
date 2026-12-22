@@ -1,3 +1,4 @@
+import { chargeRelation } from "../model/charges.js";
 import { kindApplication, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf,
     kindSequence, kindShared, kindStaticValue, kindTask, kindTypeConstructor, kindUnion, kindVariable, kindVoid,
     kindWeak, kindWildcard } from "../model/type-kinds.js";
@@ -103,7 +104,7 @@ class Derivation {
             appendRow(this.classes, new Requirements(target));
             for (let member = target.index() + 1; member < syntax.definitionCount()
                 && syntax.belongsTo(member, target.index()); member += 1) {
-                if (!reports.admitWork("relation", 1, site)) return false;
+                if (!reports.admitWork(chargeRelation, 1, site)) return false;
                 const field = syntax.definition(member);
                 if (syntax.kind(field).same(formMethod) && (demand.capability.send
                     || annotations.receiverAccess(syntax, field).read())) {
@@ -118,7 +119,7 @@ class Derivation {
         const position = previous ?? slot;
         let schema = editRow(this.classes, position);
         const count = rowCount(schema.inputs);
-        if (!reports.admitWork("relation", count, site)) return false;
+        if (!reports.admitWork(chargeRelation, count, site)) return false;
         appendRow(schema.callers, demand);
         for (let index: uint32 = 0; index < count; index += 1) {
             const input: Input = rowAt(rowAt(this.classes, position).inputs, index);
@@ -135,7 +136,7 @@ class Derivation {
         }
         if (owner.required.insert(variable.position, key(demand.capability), 0) !== null) return true;
         const count = rowCount(owner.callers);
-        if (!reports.admitWork("relation", count, site)) return false;
+        if (!reports.admitWork(chargeRelation, count, site)) return false;
         const input = new Input(variable.position, demand.capability);
         appendRow(owner.inputs, input);
         for (let index: uint32 = 0; index < count; index += 1) {
@@ -150,7 +151,7 @@ class Derivation {
         appendRow(this.classes, new Requirements(null));
         this.demand(new ReceiverId(0), root, requirement);
         while (rowCount(this.pending) !== 0) {
-            if (!reports.admitWork("relation", 1, site)) return false;
+            if (!reports.admitWork(chargeRelation, 1, site)) return false;
             const demand = popRow(this.pending);
             const type = demand.type;
             const receiver = demand.receiver;
@@ -162,7 +163,7 @@ class Derivation {
                 if (!this.need(types, demand, reports, site)) return false;
             } else if (kind.same(kindUnion)) {
                 const count = types.alternativeCount(type);
-                if (!reports.admitWork("relation", count, site)) return false;
+                if (!reports.admitWork(chargeRelation, count, site)) return false;
                 for (let index: uint32 = 0; index < count; index += 1) {
                     this.demand(receiver, types.alternative(type, index), capability);
                 }

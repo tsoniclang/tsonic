@@ -1,3 +1,4 @@
+import { chargeAccess, chargeFlow } from "../model/charges.js";
 import { issueMOVE02 } from "../model/codes.js";
 import { actArrowParameter, actFieldRead, actLocalRead, actParameterRead, actReceiver } from "./action-kinds.js";
 import { formConst, formMethod } from "../syntax/forms.js";
@@ -33,7 +34,7 @@ export function extractable(syntax: Syntax, bindings: Bindings, headers: Headers
     const leaf = syntax.ungroup(input);
     let current = leaf;
     while (true) {
-        if (!reports.admitWork("access", 1, site)) return false;
+        if (!reports.admitWork(chargeAccess, 1, site)) return false;
         const action = builder.action(current);
         if (action === null) return false;
         if (!action.kind.same(actFieldRead)) {
@@ -118,7 +119,7 @@ export class Holes {
 
     outstanding(boundary: NodeId, site: Span, reports: mut<Reports>): Span | null {
         for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
-            if (!reports.admitWork("flow", 1, site)) return null;
+            if (!reports.admitWork(chargeFlow, 1, site)) return null;
             if (this.leaving(index, boundary) !== null) return this.at(index).origin;
         }
         return null;
@@ -127,19 +128,19 @@ export class Holes {
     complete(boundary: NodeId, site: Span, reports: mut<Reports>): boolean {
         const origin = this.outstanding(boundary, site, reports);
         if (origin === null) return !reports.stopped();
-        if (reports.admitWork("flow", 1, site)) reports.report(Finding.access(issueMOVE02, site, origin));
+        if (reports.admitWork(chargeFlow, 1, site)) reports.report(Finding.access(issueMOVE02, site, origin));
         return false;
     }
 
     available(paths: Places, place: Place, installing: boolean, site: Span, reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
-            if (!reports.admitWork("flow", 1, site)) return false;
+            if (!reports.admitWork(chargeFlow, 1, site)) return false;
             const hole = this.at(index);
             const path = hole.place;
             if (place.root.index() !== path.root.index() || (installing && !hole.terminal && path.id.index() === place.id.index())) continue;
             const shorter = place.depth < path.depth ? place : path;
             const longer = place.depth < path.depth ? path : place;
-            if (!reports.admitWork("flow", longer.depth - shorter.depth, site)) return false;
+            if (!reports.admitWork(chargeFlow, longer.depth - shorter.depth, site)) return false;
             if (paths.contains(shorter, longer)) {
                 reports.report(Finding.access(issueMOVE02, site, hole.origin));
                 return false;

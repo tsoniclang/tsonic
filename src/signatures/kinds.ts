@@ -1,3 +1,4 @@
+import { chargeLiteral } from "../model/charges.js";
 import { formGroupedType, formIntegerArgument, formInterface, formTypeName } from "../syntax/forms.js";
 import { type Bindings, StaticInput } from "../binding/scopes.js";
 import { grantsTransfer, type TransferCapability } from "../model/core.js";
@@ -18,7 +19,7 @@ function readArity(syntax: Syntax, bindings: Bindings, bound: NodeId, reports: m
         const argument = syntax.child(bound, 1);
         if (syntax.kind(argument).same(formIntegerArgument)) {
             const span = syntax.span(argument);
-            if (!reports.admitWork("literal", span.end() - span.start(), span)) return 0;
+            if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) return 0;
             let value = new Literal(false);
             if (readLiteral(value, syntax.fileOf(argument).parsed.unit().text(), span)) {
                 const arity = positiveWord(value);
