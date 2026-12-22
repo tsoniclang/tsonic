@@ -2,7 +2,17 @@
 
 [Compiler guide](../README.md) / Engineering / 22 December 2026
 
-**All 18 production files above 600 lines were split by responsibility.** The review covered the frontend and the independent JavaScript target. Their largest production files are now 599 and 582 lines. This answers a size question. The [module contract](../../spec/current/MODULES.md#1-divide-questions-not-line-counts) also asks who makes each decision and who can mutate its state.
+**All 18 production files above 600 lines were split by responsibility.** The review covered the frontend and the independent JavaScript target. The split brought their largest files to 599 and 582 lines. This answers a size question. The [module contract](../../spec/current/MODULES.md#1-divide-questions-not-line-counts) also asks who makes each decision and who can mutate its state.
+
+## Current inventory
+
+The [JavaScript verification](../guide/verification.md) uses the same
+counting rule as the original split. No production file exceeds 600 lines.
+
+| Revision | Files | Physical lines | Largest file |
+| --- | ---: | ---: | --- |
+| Frontend `6d8543d72` | 206 | 41,962 | [Type formation](../../src/types/formation.ts), 598 |
+| JavaScript `ef5b8df` | 46 | 5,135 | [Body emission](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/src/body.ts), 587 |
 
 ## Inventory
 
@@ -56,7 +66,7 @@ The largest frontend test file has 361 lines. Four existing reference documents 
 
 ## Evidence and open work
 
-Both strict production builds passed. The emitted compiler admitted the combined inventory. A fresh provider check and three successive output comparisons reproduced all 224 files. See the [rebuild record](../guide/rebuild.md).
+Both strict production builds passed. The emitted compiler admitted the combined inventory. A fresh provider check and three successive output comparisons reproduced all 224 files at the time of the split. The current build reproduces 226. See the [rebuild record](../guide/rebuild.md).
 
 The later [frontend verification](../../spec/current/PLAN.md#frontend-verification-on-2026-12-22)
 restored the test clients. The [architecture fixture](../../test/architecture/seed.test.ts)

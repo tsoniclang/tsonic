@@ -39,7 +39,7 @@ Classes are values by default. Both declarations use `new`. Copying an eligible 
 | `Copyable` | `copy(x)` constructs another value. A copy of a shared handle retains the same payload. |
 | `ImplicitlyCopyable` | A binding or argument may copy without an explicit operation. Scalars qualify. Value classes opt in and must have eligible components. |
 
-A value with an exclusive loan, custom cleanup or mandatory completion cannot gain implicit structural copying. Generic fields propagate restrictions. In [Points](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/points.ts), `Pair<T>` requires an implicitly copyable `T`. Changing the two copied coordinates leaves the input intact.
+A value with an exclusive loan, custom cleanup or mandatory completion cannot gain implicit structural copying. Generic fields propagate restrictions. In [Points](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/points.ts), `Pair<T>` requires an implicitly copyable `T`. Changing the two copied coordinates leaves the input intact.
 
 ## Returned locations
 
@@ -54,7 +54,7 @@ function balance(levels: mut<Levels>, step: int32): void {
 }
 ```
 
-For `left = 3`, `right = 8` and `step = 2`, expect `left = 5` and `right = 8`. On a tie the conditional selects the right channel. The compiler can infer the only eligible source, `levels`. The chosen field is known at runtime. [Source](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/levels.ts) · [Calling convention](javascript.md#passing-and-returning-locations)
+For `left = 3`, `right = 8` and `step = 2`, expect `left = 5` and `right = 8`. On a tie the conditional selects the right channel. The compiler can infer the only eligible source, `levels`. The chosen field is known at runtime. [Source](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/levels.ts) · [Calling convention](javascript.md#passing-and-returning-locations)
 
 When a result can refer to either of two inputs, spell out the set.
 
@@ -120,7 +120,12 @@ function pair(a: Camera, b: Camera): origins<StereoView, { left: a; right: b }> 
 }
 ```
 
-Origins are compile-time facts. They survive nesting, generic applications and movement of the view. [Column source](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/column.ts) · [Storage rules](../../spec/current/OWNERSHIP.md#views-and-generic-storage)
+Origins are compile-time facts. They survive nesting, generic applications and movement of the view. [Column source](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/column.ts) · [Storage rules](../../spec/current/OWNERSHIP.md#views-and-generic-storage)
+
+When a generic `Pair<A, B>` could borrow from either constructor input,
+declare the field origins explicitly, for example `origins<A, a>` and
+`origins<B, b>`. Transferring a value into a field still preserves the
+actual backing of its loans.
 
 ## Closures
 
@@ -136,4 +141,4 @@ function snapshot(value: owned<int32>): () => int32 {
 
 `reader` carries a loan of its input. `snapshot` transfers its capture when the closure is created. A moved closure consumes captured owners in first lexical use order, once per capture. Moving a captured view preserves its origin restrictions. A closure that owns cleanup needs a final release at a JavaScript boundary.
 
-[Callback and scale](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/transform.ts) · [Owned capture](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/reader.ts) · [Next · Resources and suspension →](resources.md)
+[Callback and scale](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/transform.ts) · [Owned capture](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/reader.ts) · [Next · Resources and suspension →](resources.md)

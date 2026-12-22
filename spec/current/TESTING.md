@@ -1,5 +1,7 @@
 # Verification contract
 
+See the [JavaScript verification record](../../docs/guide/verification.md) for measured results and limits on 22 December 2026.
+
 These are required tests, **not** results of an implementation. Each row
 specifies a distinguishing pair or an observable trace. A green suite
 without the stated observations does not close the row. The IDs cross-link

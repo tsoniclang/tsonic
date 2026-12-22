@@ -30,7 +30,7 @@ The hook runs on a complete value before its remaining fields are released. It r
 
 ### When the next argument fails
 
-In [Session](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/session.ts) the caller creates an owner, then evaluates this call.
+In [Session](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/session.ts) the caller creates an owner, then evaluates this call.
 
 ```ts
 if (enabled) finish(move(session), frames / channels);
@@ -72,7 +72,7 @@ function reserve(current: owned<Shared<Atomic<int32>>>, reset: boolean): Shared<
 }
 ```
 
-With `reset` true, a fresh handle wins and the pending handle must be released. Otherwise the original handle reaches the caller. [Reservation source](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/reservation.ts)
+With `reset` true, a fresh handle wins and the pending handle must be released. Otherwise the original handle reaches the caller. [Reservation source](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/reservation.ts)
 
 ## Shared ownership
 
@@ -97,7 +97,12 @@ function read(source: Weak<Atomic<int32>>): int32 | null {
 }
 ```
 
-The last strong release ends upgrades and cleans up the payload once. Weak links can break ownership cycles. A lock cannot be reacquired by the same owner while held. A guard cannot escape its scope. See [Meter](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/meter.ts) and [Account](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/account.ts).
+The last strong release ends upgrades and cleans up the payload once. Weak links can break ownership cycles. A lock cannot be reacquired by the same owner while held. A guard cannot escape its scope. See [Meter](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/meter.ts) and [Account](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/account.ts).
+
+A worker build uses one shared 64-bit count for transferable handles.
+The last release reaches zero before cleanup. An upgrade racing with
+that release either obtains a live owner or returns `null`. Use the
+[worker guide](javascript.md#dedicated-workers) before posting any handle.
 
 ### Thread capabilities
 
@@ -128,4 +133,4 @@ export function* range(limit: owned<uint32>): Sequence<uint32> {
 
 An async body starts immediately and can complete or reach an `await`. A generator begins on first advance. Each `yield` transfers an item and records where to resume. Deferred storage must be safe for abandonment. Generator inputs must be owned and independently storable. A task may borrow synchronously in its prefix. Live loans and guards cannot cross a suspension. Results and items must be owned.
 
-[Series source](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/series.ts) · [Consuming deferred work from Node](javascript.md#closures-tasks-and-sequences) · [Next · Frontend API →](frontend.md)
+[Series source](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/series.ts) · [Consuming deferred work from Node](javascript.md#closures-tasks-and-sequences) · [Next · Frontend API →](frontend.md)

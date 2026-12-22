@@ -2,7 +2,7 @@
 
 [Compiler guide](../README.md) / Use the JavaScript target
 
-The [JavaScript package](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/README.md) consumes an accepted program and produces ESM files, export descriptions, required bindings and an optional launcher. Its driver publishes these with a `manifest.json`. Running the generated program does not require a compiler installation.
+The [JavaScript package](https://github.com/tsoniclang/tsonic-javascript/blob/6e2a89df37472f38ff72c0decb48736b9d7fc44a/README.md) consumes an accepted program and produces ESM files, export descriptions, required bindings and an optional launcher. Its driver publishes these with a `manifest.json`. Running the generated program does not require a compiler installation.
 
 ## Compile from the command line
 
@@ -29,6 +29,11 @@ node dist/driver.js --diagnostics 50 --out out/audio \
 
 Put profile, diagnostic and external options before `--out`. Put all exports before the final source list. The driver checks source before reading provider bindings. To supply multiple library roots or custom package mappings, use the frontend and target APIs.
 
+The driver prints a [one-line explanation](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/src/messages.ts)
+for each of the 120 frontend input and source codes. Check the primary
+and related sites before changing the source. For example, `DROP03`
+can mean that a drop body damages its receiver or lets an error escape.
+
 ## Read the manifest
 
 ```json
@@ -44,7 +49,7 @@ Put profile, diagnostic and external options before `--out`. Put all exports bef
 
 Use `entry.module` relative to the manifest and call the exported `entry.name`. Read `parameters` and `result` for its physical convention. A library has a null launcher. An application names `start.mjs`. The bindings array lists the providers used by this output. Avoid guessing module numbers or private helper names.
 
-[Manifest-driven caller](../examples/call.mjs) · [Publisher](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/src/publish.ts)
+[Manifest-driven caller](../examples/call.mjs) · [Publisher](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/src/publish.ts)
 
 ## Passing and returning locations
 
@@ -73,18 +78,18 @@ base[key] += 1;
 
 Use the second pattern only for a writable numeric result with a valid in-range update. Retain the base and respect the loan until its final use. Source `mut` alone cannot tell a JavaScript caller which physical convention was selected.
 
-**Why the selector matters.** In [Levels](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/levels.ts), the private `quieter` helper compares two fields and returns the selected one. The earlier emitted helper writes `"left"` or `"right"` into an output array and returns the original record. `balance` saves that key before writing. Recomputing the comparison during the write could select a different location.
+**Why the selector matters.** In [Levels](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/levels.ts), the private `quieter` helper compares two fields and returns the selected one. The earlier emitted helper writes `"left"` or `"right"` into an output array and returns the original record. `balance` saves that key before writing. Recomputing the comparison during the write could select a different location.
 
 ## Representations
 
 - Smaller fixed-width integers use JS numbers with explicit width operations. Signed and unsigned 64-bit integers use BigInt. At an `int64` boundary pass `42n`. Floating operations use the selected precision, including `Math.fround` when binary32 rounding is needed.
-- Numeric fixed storage can use typed arrays. Union alternatives that share a JS carrier may need a tag. In [Measurement](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/measurement.ts) the emitted integer and float cases use different tags. Updating the integer payload preserves that distinction.
+- Numeric fixed storage can use typed arrays. Union alternatives that share a JS carrier may need a tag. In [Measurement](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/measurement.ts) the emitted integer and float cases use different tags. Updating the integer payload preserves that distinction.
 - A mutable view retains the selected storage. Closures can carry captures. Interfaces use the selected delivery slots. Treat private object shapes, union tags, helper names and dispatch storage as implementation details.
-- Keep resource handles opaque. In [Mix](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/mix.ts), initialize a shared cell with `[silence()]`. Each `addTrack` may replace the strong handle. Retain an earlier mix with `snapshot`, read with `samples` and `close` each retained handle and the last current handle once.
+- Keep resource handles opaque. In [Mix](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/mix.ts), initialize a shared cell with `[silence()]`. Each `addTrack` may replace the strong handle. Retain an earlier mix with `snapshot`, read with `samples` and `close` each retained handle and the last current handle once.
 
 ### A bound checked once
 
-This earlier output for [Ramp](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/ramp.ts) shows how the static extent and a finite index work together. The renderer allocates `new Float32Array(128)`. The reader turns the unsigned index into a bounded value or absence.
+This earlier output for [Ramp](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/ramp.ts) shows how the static extent and a finite index work together. The renderer allocates `new Float32Array(128)`. The reader turns the unsigned index into a bounded value or absence.
 
 ```js
 function sampleAt(block, index) {
@@ -120,7 +125,7 @@ task.take(({ ok, value }) => {
 });
 ```
 
-Keep handle ownership and deferred work on one Node agent. The task protocol is specific to this target. [Series](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/series.ts) · [Task implementation](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/src/deferred.ts)
+Keep task and sequence state on the Node agent that created it. The task protocol is specific to this target. [Series](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/series.ts) · [Task implementation](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/src/deferred.ts)
 
 ## Dedicated workers
 
@@ -131,7 +136,18 @@ node dist/driver.js --worker --out out/account --library examples/account.ts \
 
 A worker application starts its own worker. In a library, call lock-acquiring functions from a dedicated worker. Pass the same mutex by structured clone. Hold its owning handle until all users have joined. The owner word and payload share a buffer. On guard release the worker packs the payload back and wakes a waiter. Main-thread acquisition and same-thread reentry fail.
 
-Supported payloads are fixed numeric and boolean storage, finite indices, fixed arrays, finite records and closed unions of these components, including absence. Other layouts can produce a target diagnostic. [Worker implementation](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/src/mutex.ts)
+Supported worker mutex payloads are fixed numeric and boolean storage, finite indices, fixed arrays, finite records and closed unions of these components, including absence. Other layouts can produce a target diagnostic. [Worker implementation](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/src/mutex.ts)
+
+The [worker ownership rules](https://github.com/tsoniclang/tsonic-javascript/blob/6e2a89df37472f38ff72c0decb48736b9d7fc44a/README.md#worker-ownership) also
+allow shared handles with transferable payloads, including shared atomic
+cells and nested handles. Both agents must load the same build. Posting
+an owner transfers its release obligation. Retain first to keep a local
+owner. If posting throws, the sender still owns it. A receiver that dies
+without releasing leaks the owner.
+
+**Only post documented worker handles.** A successful structured clone
+can discard an interface value's methods and cleanup because the method
+table lives on its prototype. An interface value must stay local.
 
 ## Embed the target
 
@@ -164,4 +180,4 @@ The in-memory `project` has `files` with path, text and optional source key, `ex
 | `JS_OPERATION` | The checked operation and target-supported representation |
 | `JS_LIMIT` | Target limits such as nesting depth |
 
-[Target API](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/src/index.ts) · [Next · External contracts →](providers.md)
+[Target API](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/src/index.ts) · [Next · External contracts →](providers.md)

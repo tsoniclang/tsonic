@@ -37,12 +37,13 @@ roots and limits ───┘         │                │                  �
 | Bind an external operation | [External contracts](guide/providers.md) | Exact declaration text, effects, unsafe obligations and provider evidence |
 | Explore a specific feature | [Example catalog](guide/examples.md) | Nineteen source projects with entry points and reading notes |
 | Reproduce the compiler | [Rebuild and verification](guide/rebuild.md) | Commands, measured outputs and remaining checks |
+| Check a specific result | [All 52 JavaScript cases](guide/verification.md) | Examples, controls, performance and known limits |
 | Change the compiler | [Source organization review](architecture/source-review.md) | File sizes, responsibility boundaries and import analysis |
 
 ## Scope
 
-The current endpoint is **JavaScript on Node**. The emitted compiler reproduced **224 files** across four generations on the documented inputs. That is evidence for the compiler build. The [verification record](guide/rebuild.md) separates this from application behavior, negative cases, performance and release gates.
+The current endpoint is **JavaScript on Node**. The emitted compiler reproduced **226 files** across four generations on the documented inputs. That is evidence for the compiler build. The [verification record](guide/rebuild.md) separates this from application behavior, negative cases, performance and release gates.
 
 The examples use Tsonic semantics with familiar TypeScript spelling. Code marked **expected** describes the contract. The separate [decision index](../spec/current/README.md#decision-index) is the normative map of 56 language decisions and their interaction cases. Dynamic `dyn` dispatch is outside this guide's implementation scope. CIL and Mojo are later targets.
 
-[Repository home](../README.md) · [Implementation plan](../spec/current/PLAN.md) · [Engineering policy](architecture/workspace-agent-policy.md) · [JavaScript repository](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/README.md)
+[Repository home](../README.md) · [Implementation plan](../spec/current/PLAN.md) · [Engineering policy](architecture/workspace-agent-policy.md) · [JavaScript repository](https://github.com/tsoniclang/tsonic-javascript/blob/6e2a89df37472f38ff72c0decb48736b9d7fc44a/README.md)

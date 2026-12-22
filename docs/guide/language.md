@@ -19,7 +19,7 @@ A module can declare classes, interfaces, aliases, functions, compile-time const
 - Importing a module establishes bindings. There is no module startup code, mutable global state or dynamic import. Helpers in reached modules are checked even when private.
 - The default prelude supplies core vocabulary. With the prelude disabled, write imports such as `import { int32 as Word, mut } from "tsonic/core"`. A similarly named local declaration has its own identity.
 
-[Application source](../examples/main.ts) · [Re-exported library](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/audio.ts) · [Project contracts](../../spec/current/LANGUAGE.md#project-and-names)
+[Application source](../examples/main.ts) · [Re-exported library](https://github.com/tsoniclang/tsonic-javascript/blob/ef5b8df65345deaf6440e1c672035b8addc502e4/examples/audio.ts) · [Project contracts](../../spec/current/LANGUAGE.md#project-and-names)
 
 ## The value vocabulary
 
