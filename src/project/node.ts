@@ -52,6 +52,8 @@ export function inputBinding(packageInstance: string): SourceInput {
         + 'import { reference } from "tsonic/core";\n'
         + 'export type ByteWidth = uint64;\n'
         + 'export @reference class InputList<Value> { private constructor() {} }\n'
+        + 'export class InputWindow<Value> { private readonly items: borrow<InputList<Value>>;\n'
+        + '    private constructor(items: InputList<Value>) { this.items = items; } }\n'
         + 'export @reference class InputBytes { private constructor() {} }\n');
     const take = new ExternalParameter("None", "None", true, "Never", "None", null);
     library.operation("export declare function singleInput<Value>(item: owned<Value>): InputList<Value>;", [take], "MayFail");
@@ -59,11 +61,14 @@ export function inputBinding(packageInstance: string): SourceInput {
     library.operation("export declare function inputCount<Value>(items: InputList<Value>): uint32;", [read], "Never");
     library.operation("export declare function inputAt<Value>(items: InputList<Value>, index: uint32): borrow<Value | null, items>;",
         [read, read], "Never");
-    library.operation("export declare function validBytes(bytes: InputBytes): boolean;", [read], "Never");
+    library.operation("export declare function inputWindow<Value>(items: InputList<Value>): InputWindow<Value>;", [read], "MayFail");
+    library.operation("export declare function observedAt<Value>(rows: InputWindow<Value>, index: uint32): borrow<Value | null, rows>;",
+        [read, read], "MayFail");
+    library.operation("export declare function holdBytes(bytes: InputBytes): InputBytes | null;", [read], "Never");
     library.operation("export declare function requestWidth(count: uint32): ByteWidth;", [read], "Never");
     library.operation("export declare function narrowWidth(width: ByteWidth): uint32 | null;", [read], "Never");
     library.operation("export declare function byteWidth(bytes: InputBytes): ByteWidth;", [read], "Never");
-    return library.input(packageInstance, "platform/input.ts", "platform-input-1");
+    return library.input(packageInstance, "platform/input.ts", "platform-input-2");
 }
 
 export function utf8Binding(packageInstance: string): SourceInput {

@@ -280,8 +280,18 @@ operation relies on an ambient seed constructor or an enabled prelude.
 Supply `inputBinding(packageInstance)` and `utf8Binding(packageInstance)`
 for the input and decoding modules. Input lists and byte views are opaque
 host inputs. A singleton retains its owned item. An indexed read lends
-the nullable slot from the list for a short observation. Shape checks
-and counts retain no input. Preserve an external byte width as uint64
+the nullable slot from the list for a short observation. For two-pass
+source admission, an input window carries a loan of that list. Observe
+each row in ascending order before revisiting it in sorted order. The
+seed keeps the observed references so a caller's indexed accessor runs
+only once. Stable immutable host lists may use the original positions
+directly. Shape checks and counts retain no input.
+
+A validated byte handle owns a read reference to the exact managed
+view until decoding. A host must keep its backing alive independently
+of any loan of the input row. Do not copy or read the bytes to acquire
+the handle. Neither the window nor the handle enters the result.
+Preserve an external byte width as uint64
 until the counter can admit a uint32. The seed reads the exact safe
 integer length of the supplied view and preserves it on refusal.
 Widen ordinary uint32 requests explicitly when publishing a limit.

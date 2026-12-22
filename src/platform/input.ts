@@ -20,8 +20,32 @@ export function inputAt<Value>(items: InputList<Value>, index: uint32): Value | 
     return items[index] ?? null;
 }
 
-export function validBytes(bytes: InputBytes): boolean {
-    return bytes instanceof Uint8Array && bytes.buffer instanceof ArrayBuffer && !bytes.buffer.detached;
+// Keep the caller's first row observation while admission sorts its indices.
+export class InputWindow<Value> {
+    readonly #observed: (Value | null)[] = [];
+    readonly #items: InputList<Value>;
+
+    constructor(items: InputList<Value>) {
+        this.#items = items;
+    }
+
+    at(index: uint32): Value | null {
+        if (index === this.#observed.length) this.#observed.push(inputAt(this.#items, index));
+        return this.#observed[index] ?? null;
+    }
+}
+
+export function inputWindow<Value>(items: InputList<Value>): InputWindow<Value> {
+    return new InputWindow(items);
+}
+
+export function observedAt<Value>(rows: InputWindow<Value>, index: uint32): Value | null {
+    return rows.at(index);
+}
+
+// An exact managed view keeps its backing alive. This operation reads no bytes.
+export function holdBytes(bytes: InputBytes): InputBytes | null {
+    return bytes instanceof Uint8Array && bytes.buffer instanceof ArrayBuffer && !bytes.buffer.detached ? bytes : null;
 }
 
 export function requestWidth(count: uint32): ByteWidth {

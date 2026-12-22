@@ -64,10 +64,12 @@ their representation in the storage binding: indexed count and checked
 read, view length and strict decode. No direct array operations or
 `Uint8Array` in the portable algorithms. Use one synchronous read of
 each input field at admission. Input records own their opaque input lists
-and byte views. A descriptor copies the validated key and paths and
-borrows its input and byte view only through canonical decoding. Read
-the optional external module from that input when validating the decoded
-text. Only decoded units and validated rules enter `AdmittedProject`. Require ordinary, non-shared,
+and byte views. One input window borrows the inventory through canonical
+decoding. Observe the rows in order and keep their original positions.
+A descriptor copies the validated key and paths and owns an opaque
+read handle for the exact byte view. Revisit the original input by
+position in the window when validating the decoded text, then read its
+optional external module. Only decoded units and validated rules enter `AdmittedProject`. Require ordinary, non-shared,
 non-detached byte views. Never retain an address across mutation. Unsupported
 external representations are invalid data, not an opportunity for
 duck typing. Safety against arbitrary hostile JS execution is not a

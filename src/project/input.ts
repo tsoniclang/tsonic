@@ -7,7 +7,7 @@ import { OrderedPositions } from "../model/order.js";
 import { EvaluationLimits, ModuleKey, ProjectLimits, UnitSource, validFlag } from "../model/project.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { move, Error, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
-import { byteWidth, inputAt, inputCount, validBytes, validInputs, type InputBytes } from "../platform/input.js";
+import { byteWidth, holdBytes, inputAt, inputCount, inputWindow, observedAt, validInputs, type InputBytes } from "../platform/input.js";
 import { appendRow, createList, exchangeRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { validLabel } from "../platform/text.js";
 import { decodeSource } from "../platform/utf8.js";
@@ -58,15 +58,13 @@ class SourceDescriptor {
     readonly key: ModuleKey;
     readonly path: string;
     readonly display: string;
-    readonly bytes: borrow<InputBytes>;
-    readonly input: borrow<SourceInput>;
+    readonly bytes: InputBytes;
 
-    constructor(input: SourceInput, key: owned<ModuleKey>, path: owned<string>, display: owned<string>) {
+    constructor(key: ModuleKey, path: string, display: string, bytes: owned<InputBytes>) {
         this.key = key;
         this.path = path;
         this.display = display;
-        this.bytes = input.utf8();
-        this.input = input;
+        this.bytes = move(bytes);
     }
 }
 
@@ -131,10 +129,11 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         }
         appendRow(routes, new ModuleMapping(owner, specifier, destination));
     }
+    const inventory = inputWindow(inputs);
     let rows = createList<SourceDescriptor>();
     let invalid: DescriptorField | null = null;
     for (let index: uint32 = 0; index < count; index += 1) {
-        const input = inputAt(inputs, index);
+        const input = observedAt(inventory, index);
         if (input === null || !SourceInput.present(input)) return problems.invalid(InputIssue.row("row"));
         if (invalid !== null && invalid === "key") continue;
         const key = input.key();
@@ -155,12 +154,12 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
             continue;
         }
         if (invalid !== null && invalid === "utf8") continue;
-        const descriptor = new SourceDescriptor(input, key, path, display);
-        if (!validBytes(descriptor.bytes)) {
+        const bytes = holdBytes(input.utf8());
+        if (bytes === null) {
             invalid = "utf8";
             continue;
         }
-        appendRow(rows, move(descriptor));
+        appendRow(rows, new SourceDescriptor(key, path, display, move(bytes)));
     }
     if (invalid !== null) return problems.invalid(InputIssue.row(invalid));
     const order = new OrderedPositions(count, (left, right) => rowAt(rows, left).key.compare(rowAt(rows, right).key));
@@ -171,7 +170,8 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
     }
     let units = createList<UnitSource | null>();
     for (let index: uint32 = 0; index < count; index += 1) {
-        const descriptor = rowAt(rows, order.at(index));
+        const position = order.at(index);
+        const descriptor = rowAt(rows, position);
         const key = descriptor.key;
         const remaining = problems.remainingBytes();
         const size = problems.admitBytes(key, byteWidth(descriptor.bytes));
@@ -183,7 +183,9 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
             return problems.invalid(InputIssue.encoding(key, descriptor.display));
         }
         const text = leftValue(decoded);
-        const external = descriptor.input.external();
+        const input = observedAt(inventory, position);
+        if (input === null) throw new Error("Missing admitted source");
+        const external = input.external();
         const contracts = external === null ? null : admitContracts(external, key, text, problems);
         if (external !== null && contracts === null) return null;
         appendRow<UnitSource | null>(units, new UnitSource(new ModuleId(index), key, descriptor.path, descriptor.display, text, move(contracts)));
