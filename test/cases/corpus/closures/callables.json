@@ -1,0 +1,624 @@
+{
+  "rules": [
+    {
+      "rule": "a function that changes a capture stays where a caller knows it",
+      "cases": [
+        {
+          "name": "function-changes-capture-stays-where-1",
+          "source": [
+            "function f(): void { let n = 1; const k = (): void => { n = 2; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => { n = 2; }","start":42,"end":64,"related":[{"at":"(): void => { n = 2; }","start":42,"end":64}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-2",
+          "source": [
+            "function run(k: () => void): void { k(); }",
+            "function f(): void { let n = 1; let k = (): void => { n = 2; }; run(k); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"k","start":111,"end":112,"related":[{"at":"let k = (): void => { n = 2; };","start":75,"end":106}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-3",
+          "source": [
+            "function change(k: mut<() => void>): void { k(); }",
+            "function f(): void { let n = 1; change((): void => { n = 2; }); n = 3; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-changes-capture-stays-where-4",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class K { k: () => int32; constructor(k: owned<() => int32>) { this.k = move(k); } }",
+            "function f(): void { let n = 1; const h = new K((): int32 => { n = 2; return 1; }); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): int32 => { n = 2; return 1; }","start":169,"end":202,"related":[{"at":"(): int32 => { n = 2; return 1; }","start":169,"end":202}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-5",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class K { k: () => int32; constructor(k: owned<() => int32>) { this.k = move(k); } }",
+            "function f(h: mut<K>): void { let n = 1; h.k = (): int32 => { n = 2; return 1; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): int32 => { n = 2; return 1; }","start":168,"end":201,"related":[{"at":"(): int32 => { n = 2; return 1; }","start":168,"end":201}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-6",
+          "source": [
+            "function f(): void { let n = 1; let k: (() => void) | null = (): void => { n = 2; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => { n = 2; }","start":61,"end":83,"related":[{"at":"(): void => { n = 2; }","start":61,"end":83}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-7",
+          "source": [
+            "function f(k: mut<() => void>): void { let n = 1; k = (): void => { n = 2; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => { n = 2; }","start":54,"end":76,"related":[{"at":"(): void => { n = 2; }","start":54,"end":76}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-8",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function f(k: mut<() => void>): void { let r = new R(1); k = move((): void => { r = new R(2); }); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"move((): void => { r = new R(2); })","start":191,"end":226,"related":[{"at":"(): void => { r = new R(2); }","start":196,"end":225}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-9",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(p: mut<P>): () => void { return () => { p.n = 1; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"() => { p.n = 1; }","start":125,"end":143,"related":[{"at":"() => { p.n = 1; }","start":125,"end":143}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-10",
+          "source": [
+            "function g(k: owned<() => void>): void { }",
+            "function f(): void { let n = 1; g((): void => { n = 2; }); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => { n = 2; }","start":77,"end":99,"related":[{"at":"(): void => { n = 2; }","start":77,"end":99}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-11",
+          "source": [
+            "function f(): void { let n = 1; let k = (): void => { n = 2; }; const j: borrow<() => void> = k; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"k","start":94,"end":95,"related":[{"at":"let k = (): void => { n = 2; };","start":32,"end":63}]}
+          ]
+        },
+        {
+          "name": "function-changes-capture-stays-where-12",
+          "source": [
+            "function f(): void { let n = 1; let k = (): void => { n = 2; }; k; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-changes-capture-stays-where-13",
+          "source": [
+            "function see(n: int32): void {}",
+            "function f(): void { let n = 1; ((): void => { n = 2; })(); see(n); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "the current value of a local decides",
+      "cases": [
+        {
+          "name": "current-value-local-decides-1",
+          "source": [
+            "function run(k: () => void): void { k(); }",
+            "function f(): void { let n = 1; let k = (): void => { n = 2; }; k = (): void => {}; run(k); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "current-value-local-decides-2",
+          "source": [
+            "function run(k: () => void): void { k(); }",
+            "function f(b: boolean): void { let n = 1; let k = (): void => {}; if (b) { k = (): void => { n = 2; }; } run(k); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"k","start":152,"end":153,"related":[{"at":"let k = (): void => {};","start":85,"end":108}]}
+          ]
+        },
+        {
+          "name": "current-value-local-decides-3",
+          "source": [
+            "function run(k: () => void): void { k(); }",
+            "function f(b: boolean): void { let n = 1; let k = (): void => {}; while (b) { run(k); k = (): void => { n = 2; }; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"k","start":125,"end":126,"related":[{"at":"let k = (): void => {};","start":85,"end":108}]}
+          ]
+        },
+        {
+          "name": "current-value-local-decides-4",
+          "source": [
+            "function run(k: () => void): void { k(); }",
+            "function change(k: mut<() => void>): void { k(); }",
+            "function f(): void { let k = (): void => {}; change(k); run(k); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "current-value-local-decides-5",
+          "source": [
+            "function see(n: int32): void {}",
+            "function run(k: () => void): void { k(); }",
+            "function f(b: boolean): void { let n = 1; let k = (): void => {}; try { k = (): void => { n = 2; }; see(1); } finally { k = (): void => {}; } run(k); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "current-value-local-decides-6",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function f(): void { let n = 1; let k = (): void => { n = 2; }; k = move(k); k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "current-value-local-decides-7",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function f(): void { let n = 1; let j = (): void => { n = 2; }; let k = move(j); k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "current-value-local-decides-8",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function f(): void { let n = 1; let j = (): void => { n = 2; }; const k = move(j); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"move(j)","start":110,"end":117,"related":[{"at":"(): void => { n = 2; }","start":76,"end":98}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a function that calls a changing function changes too",
+      "cases": [
+        {
+          "name": "function-calls-changing-function-changes-1",
+          "source": [
+            "function f(): void { let n = 1; let j = (): void => { n = 2; }; const k = (): void => { j(); }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => { j(); }","start":74,"end":94,"related":[{"at":"(): void => { j(); }","start":74,"end":94}]}
+          ]
+        },
+        {
+          "name": "function-calls-changing-function-changes-2",
+          "source": [
+            "function f(): void { let n = 1; let j = (): void => { n = 2; }; let k = (): void => { j(); }; k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-calls-changing-function-changes-3",
+          "source": [
+            "function f(): void { let j = (): void => {}; const k = (): void => { j(); }; k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-calls-changing-function-changes-4",
+          "source": [
+            "function f(k: mut<() => void>): void { const j = (): void => k(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => k()","start":49,"end":64,"related":[{"at":"(): void => k()","start":49,"end":64}]}
+          ]
+        },
+        {
+          "name": "function-calls-changing-function-changes-5",
+          "source": [
+            "function f(k: mut<() => void>): void { let j = (): void => k(); j(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-calls-changing-function-changes-6",
+          "source": [
+            "function run(k: () => void): void { k(); }",
+            "function f(k: mut<() => void>): void { run(k); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"k","start":86,"end":87,"related":[{"at":"k","start":86,"end":87}]}
+          ]
+        },
+        {
+          "name": "function-calls-changing-function-changes-7",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function f(): void { let r = new R(1); let k = move((): void => { r = new R(2); }); const j = move((): void => { k(); }); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"move((): void => { k(); })","start":224,"end":250,"related":[{"at":"(): void => { k(); }","start":229,"end":249}]}
+          ]
+        },
+        {
+          "name": "function-calls-changing-function-changes-8",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function f(): void { let r = new R(1); let k = move((): void => { r = new R(2); }); let j = move((): void => { k(); }); j(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a choice of functions changes if one of them does",
+      "cases": [
+        {
+          "name": "choice-functions-changes-if-one-1",
+          "source": [
+            "function f(b: boolean): void { let n = 1; let k = b ? (): void => { n = 2; } : (): void => {}; k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "choice-functions-changes-if-one-2",
+          "source": [
+            "function f(b: boolean): void { let n = 1; const k = b ? (): void => { n = 2; } : (): void => {}; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"b ? (): void => { n = 2; } : (): void =>…","start":52,"end":95,"related":[{"at":"(): void => { n = 2; }","start":56,"end":78}]}
+          ]
+        },
+        {
+          "name": "choice-functions-changes-if-one-3",
+          "source": [
+            "function f(b: boolean): void { let n = 1; let j = (): void => { n = 2; }; let i = (): void => {}; (b ? j : i)(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "choice-functions-changes-if-one-4",
+          "source": [
+            "function f(g: (() => void) | null): void { let n = 1; (g ?? ((): void => { n = 2; }))(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a new value of a captured function is not stored in it",
+      "cases": [
+        {
+          "name": "new-value-captured-function-not-1",
+          "source": [
+            "function f(): void { let k = (): int32 => 1; const j = (): int32 => { k = (): int32 => 2; return 1; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): int32 => { k = (): int32 => 2; retur…","start":55,"end":101,"related":[{"at":"(): int32 => { k = (): int32 => 2; retur…","start":55,"end":101}]}
+          ]
+        },
+        {
+          "name": "new-value-captured-function-not-2",
+          "source": [
+            "function f(): void { let n = 1; let k = (): void => {}; let j = (): void => { k = (): void => { n = 2; }; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"(): void => { n = 2; }","start":82,"end":104,"related":[{"at":"(): void => { n = 2; }","start":82,"end":104}]}
+          ]
+        },
+        {
+          "name": "new-value-captured-function-not-3",
+          "source": [
+            "function f(): void { let k = (): int32 => 1; k = (): int32 => k(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ORIGIN02","at":"(): int32 => k()","start":49,"end":65,"related":[{"at":"let k = (): int32 => 1;","start":21,"end":44}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a function is not copied or compared",
+      "cases": [
+        {
+          "name": "function-not-copied-or-compared-1",
+          "source": [
+            "function f(k: owned<() => int32>): () => int32 { return k; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY04","at":"k","start":56,"end":57,"related":[{"at":"k: owned<() => int32>","start":11,"end":32}]}
+          ]
+        },
+        {
+          "name": "function-not-copied-or-compared-2",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function f(k: owned<() => int32>): () => int32 { return move(k); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "function-not-copied-or-compared-3",
+          "source": [
+            "function f(): void { let k = (): void => {}; k = k; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY04","at":"k","start":49,"end":50,"related":[{"at":"k","start":25,"end":26}]}
+          ]
+        },
+        {
+          "name": "function-not-copied-or-compared-4",
+          "source": [
+            "import { copy } from \"tsonic/core\";",
+            "function f(): void { const k = (): int32 => 1; const j = copy(k); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CAP04","at":"k","start":98,"end":99,"related":[{"at":"copy","start":93,"end":97}]}
+          ]
+        },
+        {
+          "name": "function-not-copied-or-compared-5",
+          "source": [
+            "function f(k: () => int32): boolean { return k === k; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY03","at":"k","start":45,"end":46,"related":[]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a declared function is a value",
+      "cases": [
+        {
+          "name": "declared-function-value-1",
+          "source": [
+            "function see(n: int32): void {}",
+            "function h(n: int32): int32 { return n; }",
+            "function f(): void { const k: (n: int32) => int32 = h; see(k(1)); const j = h; see(j(2)); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "declared-function-value-2",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void { } }",
+            "function h<T>(n: owned<T>): T { return move(n); }",
+            "function f(): void { const j = h; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY05","at":"h","start":215,"end":216,"related":[{"at":"h","start":143,"end":144}]}
+          ]
+        },
+        {
+          "name": "declared-function-value-3",
+          "source": [
+            "function h(n: int32): int32 { return n; }",
+            "function g(k: mut<(n: int32) => int32>): void { }",
+            "function f(): void { g(h); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ACCESS01","at":"h","start":115,"end":116,"related":[{"at":"k: mut<(n: int32) => int32>","start":53,"end":80}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a call through a value is checked like any other",
+      "cases": [
+        {
+          "name": "call-through-value-checked-like-1",
+          "source": [
+            "function f(): void { const k = (n: int32, m: int32): int32 => n; k(1); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CALL02","at":"k(1)","start":65,"end":69,"related":[{"at":"k","start":65,"end":66}]}
+          ]
+        },
+        {
+          "name": "call-through-value-checked-like-2",
+          "source": [
+            "function f(): void { const k = (n: int32): int32 => n; k(\"a\"); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CALL03","at":"\"a\"","start":57,"end":60,"related":[]}
+          ]
+        },
+        {
+          "name": "call-through-value-checked-like-3",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(p: P): void { p.n(1); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CALL01","at":"p.n","start":107,"end":110,"related":[]}
+          ]
+        },
+        {
+          "name": "call-through-value-checked-like-4",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class K { k: () => int32; constructor(k: owned<() => int32>) { this.k = move(k); } }",
+            "function f(h: K): int32 { return h.k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "call-through-value-checked-like-5",
+          "source": [
+            "function f(n: mut<int32>): void { const k: (a: mut<int32>) => void = (a) => { a = 2; }; k(n); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "call-through-value-checked-like-6",
+          "source": [
+            "function f(n: int32): void { const k: (a: mut<int32>) => void = (a) => { a = 2; }; k(n); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ACCESS01","at":"n","start":85,"end":86,"related":[]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a call through a value can fail",
+      "cases": [
+        {
+          "name": "call-through-value-can-fail-1",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void { } }",
+            "function f(k: () => void): void { const t = new T(1); k(); move(t).end(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"FINISH02","at":"k()","start":188,"end":191,"related":[{"at":"const t = new T(1);","start":168,"end":187}]}
+          ]
+        },
+        {
+          "name": "call-through-value-can-fail-2",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void { } }",
+            "function f(): void { const t = new T(1); const k = (): void => {}; k(); move(t).end(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "call-through-value-can-fail-3",
+          "source": [
+            "class X { n: int32; constructor() { this.n = 1; } @drop end(this: mut<X>): void { const k = (): void => {}; k(); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a jump stays in its arrow",
+      "cases": [
+        {
+          "name": "jump-stays-in-arrow-1",
+          "source": [
+            "function ask(): boolean { return true; }",
+            "function f(): void { while (ask()) { const k = (): void => { break; }; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOOP01","at":"break;","start":102,"end":108,"related":[]}
+          ]
+        },
+        {
+          "name": "jump-stays-in-arrow-2",
+          "source": [
+            "function ask(): boolean { return true; }",
+            "function f(): void { while (ask()) { const k = (): void => { while (ask()) { continue; } }; } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "jump-stays-in-arrow-3",
+          "source": [
+            "function f(): int32 { const k = (): int32 => { return 1; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY01","at":"}","start":60,"end":61,"related":[{"at":"int32","start":14,"end":19}]}
+          ]
+        },
+        {
+          "name": "jump-stays-in-arrow-4",
+          "source": [
+            "function f(): void { const k = (): int32 => { }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY01","at":"}","start":46,"end":47,"related":[{"at":"int32","start":35,"end":40}]}
+          ]
+        }
+      ]
+    }
+  ]
+}

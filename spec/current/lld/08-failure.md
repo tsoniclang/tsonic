@@ -27,7 +27,8 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | --- | --- |
 | `Leave` with `ThrowExit` | always |
 | `Call` of an instance | if its body can let an error out |
-| `Call` of a function value, an interface or an open target | always |
+| `Call` of a function value whose body is known (part 6) | if this body can let an error out |
+| `Call` of another function value, an interface or an open target | always |
 | `Call` of a built-in operation | `lock` |
 | `Bound`, `Await` | always. An index that is known to be inside has no `Bound`. |
 | `Arithmetic`, `Unary`, `Convert` | what `types/faults` says |

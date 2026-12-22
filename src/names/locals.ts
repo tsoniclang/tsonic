@@ -41,6 +41,11 @@ function localName(syntax: Syntax, item: NodeId): NodeId | null {
     return null;
 }
 
+// A name of an outer block can be declared after the inner block.
+function within(syntax: Syntax, root: NodeId, item: NodeId): boolean {
+    return item.position >= root.position && item.position < syntax.subtreeEnd(root);
+}
+
 // A block shares its declaration region with the parameters of its arrow or handler.
 export class Region implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
@@ -85,7 +90,7 @@ export class LexicalNames {
             const key = nameId(syntax, name);
             const previous = this.resolve(key);
             const parameter = outer ? inputs.valueParameter(syntax, owner, key) : null;
-            const prior = parameter ?? (previous !== null && previous.position >= region.root.position ? previous : null);
+            const prior = parameter ?? (previous !== null && within(syntax, region.root, previous) ? previous : null);
             if (prior !== null) {
                 const original = syntax.child(prior, 0);
                 if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(original)))) return false;
