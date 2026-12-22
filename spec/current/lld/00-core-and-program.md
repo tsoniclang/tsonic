@@ -193,7 +193,7 @@ The `released` edge describes this. An operation has one if control continues no
 | Releases | State at the edge |
 | --- | --- |
 | at the end of a scope, on its `completed` edge | the scope is gone. The scopes around it have an exit for `(operation, released)`. |
-| of a `Leave` | all scopes that it leaves are gone. The scopes around its destination have an exit. |
+| of a `Leave` | all scopes that it leaves are gone. The scopes around its destination have an exit. For a return, the root scope has one that releases only the result, because nobody gets it. It runs after the list of the `left` edge. |
 | of the previous value of a `Write` | the new value is stored. The scope of the operation and those around it have an exit. |
 
 If the last operation of a scope is a `Write` whose own releases can fail as well, the exit of that scope is for the first of the two points. For the scopes around it the lists are equal. A failure that is already on its way needs no edge: the lists of its `failed` edge stay valid, and the new error takes the place of the old one.
