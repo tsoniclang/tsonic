@@ -296,7 +296,7 @@ generation. Keep any differing artifacts when investigating a mismatch.
 
 ## Rebuild without the seed
 
-Follow the target's [clean directory inventory](https://github.com/tsoniclang/tsonic-javascript/blob/main/README.md#clean-rebuild) to copy `input`, the first self-build as `emitted`, the portable target source, the runtime manifest and the small set of Node file and project scripts. The only required `dist` file there is the filesystem publisher. The compiler reads the `.ts` inputs as data.
+Follow the target's [clean directory inventory](https://github.com/tsoniclang/tsonic-javascript/blob/main/docs/rebuild.md#without-a-checkout) to copy `input`, the first self-build as `emitted`, the portable target source, the runtime manifest and the small set of Node file and project scripts. The only required `dist` file there is the filesystem publisher. The compiler reads the `.ts` inputs as data.
 
 In that directory, use the same Node version and platform. The following Linux commands remove the command search path and disable global module lookup and TypeScript stripping for each compiler process.
 
@@ -320,4 +320,4 @@ for the conversion workload, all fourteen loops, spread and code size.
 The historical pair remains available for recovery and independent comparison. See the [known limits](verification.md#known-limits)
 and [delivery plan](../../spec/current/PLAN.md#javascript-build-status).
 
-[← Example catalog](examples.md) · [Verification and limits →](verification.md)
+[← Example catalog](../examples/README.md) · [Verification and limits →](verification.md)

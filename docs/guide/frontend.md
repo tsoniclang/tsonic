@@ -1,7 +1,5 @@
 # Frontend API
 
-[Compiler guide](../README.md) / Embed the compiler
-
 Use [`@tsonic/host`](../../bootstrap/host.d.ts) for direct JavaScript calls.
 The [Tsonic API](../../src/index.ts) exposes the complete checked graph to
 compiled readers. Both accept an explicit inventory of bytes. Each package
@@ -30,7 +28,7 @@ two files and all four outcomes.
 | Input | How to choose it |
 | --- | --- |
 | `moduleKey(instance, module)` | Stable identity within the graph. Two package instances can contain the same path. |
-| `projectSource(key, logical, display, utf8, external)` | Resolution path, diagnostic path, bytes and a [contract](providers.md) or `null`. `source(key, path, bytes, external)` uses one path for both. |
+| `projectSource(key, logical, display, utf8, external)` | Resolution path, diagnostic path, bytes and a [contract](../handbook/external.md) or `null`. `source(key, path, bytes, external)` uses one path for both. |
 | `application(key, inputs, mappings, limits, prelude)` | One root with an exported concrete `main(): void`. |
 | `library([key], inputs, mappings, limits, prelude)` | One or more explicit roots. Select concrete exports when emitting. |
 | `mapModule("demo", "geometry", key)` | Add this mapping for a bare specifier imported by package instance `demo`. |
@@ -67,13 +65,13 @@ columns start at zero. Add one for conventional editor positions.
 | --- | --- |
 | A named input appears twice or a mapping points at the wrong module | Start with `inputIssues()` and compare package identities, paths and the requested root. |
 | `SYN03` or `SYN06` | Use the token span and production to distinguish an expected token from syntax outside the implementation. |
-| `SYN11` | The range covers the backslash and [unknown character](language.md#writing-backslashes). Use the character directly or write `\\` for the backslash. |
-| `SYN12` | The range covers the first token of a [split return value](language.md#returning-a-value-across-lines). Start the value on the return line, or end a bare return with `return;`. |
+| `SYN11` | The range covers the backslash and [unknown character](../handbook/text.md). Use the character directly or write `\\` for the backslash. |
+| `SYN12` | The range covers the first token of a [split return value](../handbook/functions.md). Start the value on the return line, or end a bare return with `return;`. |
 | `BIND01` | Inspect the later duplicate binding and its related site at the first definition. |
 | `ENTRY01` | Confirm the application root exports `main`. A library root has a different entry contract. |
 | `CONST01` or `CONST02` | Trace the closing dependency. A cycle in type inference differs from a cycle while requesting a value. |
 | `CONST03` or `CONST04` | Follow the required computation to an ineligible operation or result, or to the specific evaluation fault. |
-| `UNSAFE03` | Check for a statically excluded argument, such as the minimum signed integer passed to the [external magnitude example](providers.md). |
+| `UNSAFE03` | Check for a statically excluded argument, such as the minimum signed integer passed to the [external magnitude example](../handbook/external.md). |
 
 The [published vocabulary](../../test/reader/vocabulary.d.ts) lists the input, source and reference codes. The [constant rules](../../spec/current/implementation/P02/MODULES.md) describe how a request reaches the offending operation.
 
@@ -152,4 +150,4 @@ An `ExitRange` distinguishes normal completion, return, throw, break, continue, 
 | `REF03` | Does the owning table admit its position? |
 | `REF04` | Do the valid references belong together, for example this scope and this context? |
 
-[Publication contract](../../spec/current/implementation/P01/PUBLICATION.md) · [Next · Node ESM →](javascript.md)
+[Publication contract](../../spec/current/implementation/P01/PUBLICATION.md)

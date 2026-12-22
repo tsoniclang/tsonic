@@ -1,0 +1,93 @@
+# Control flow
+
+## if
+
+The condition is a `boolean`. The compiler follows what a test proves in each branch.
+
+```ts run [size(null), size(3), size(100)] = [0, 1, 2]
+export function size(n: int32 | null): int32 {
+    if (n === null) return 0;
+    else if (n < 10) return 1;
+    else return 2;
+}
+```
+
+`a ? b : c` chooses between two values. Both must have the type that is expected, and only the chosen one is evaluated.
+
+There is no `switch`. A chain of `if` with a `return` in each branch does the same, and for a union the compiler knows at the end which case is left. See [Unions and narrowing](unions.md).
+
+## while and for
+
+```ts run example(10) = 55
+export function example(limit: int32): int32 {
+    let sum = 0;
+    let n = limit;
+    while (n > 0) {
+        sum += n;
+        n -= 1;
+    }
+    return sum;
+}
+```
+
+```ts run example(10) = 25
+export function example(limit: int32): int32 {
+    let sum = 0;
+    for (let n = 0; n < limit; n += 1) {
+        if (n % 2 === 0) continue;
+        sum += n;
+    }
+    return sum;
+}
+```
+
+`break` leaves the loop and `continue` goes on with the next round. Both belong to the innermost loop; there are no labels.
+
+There is no `++`, no `do`, and no `for...of` yet.
+
+## Loops and the compiler
+
+What the compiler knows at the start of a loop must be true in every round, not only in the first. In this example `item` is empty in the second round.
+
+```ts fails LOCAL01
+class Item {
+    n: int32;
+    constructor(n: int32) { this.n = n; }
+}
+
+function store(item: owned<Item>): void {}
+
+export function example(): void {
+    const item = new Item(1);
+    for (let i = 0; i < 2; i += 1) store(move(item));
+}
+```
+
+```errors
+for (let i = 0; i < 2; i += 1) store(move(item));
+                                          ^ LOCAL01 This binding may be uninitialized or already consumed.
+```
+
+The same holds for a test before a loop. If the loop changes the variable, test it inside the loop.
+
+## Statements that cannot be reached
+
+A statement after a `return` or a `throw` is still checked, but never runs. A function whose last statement is a loop without an end does not need a `return`.
+
+```ts run example(4) = 8
+export function example(start: int32): int32 {
+    let n = start;
+    while (true) {
+        n += 1;
+        if (n % 8 === 0) return n;
+    }
+}
+```
+
+## Expressions as statements
+
+A call, an assignment and an `await` can stand alone. The result of a call is dropped, and [cleaned up](cleanup.md) if necessary. A value that [must be finished](finish.md) cannot be dropped.
+
+## Errors
+
+`throw`, `try`, `catch` and `finally` are described in [Errors](failure.md).
