@@ -1,18 +1,22 @@
-import { chargeAccess } from "../model/charges.js";
-import { issueACCESS03, issueARROW02, issueSUSPEND03 } from "../model/codes.js";
+import { legacyKind, formArrow, formArrowParameter, formMethod, formParameter } from "../syntax/legacy.js";
+import { IdList } from "../base/id-list.js";
+import { chargeAccess } from "../diagnostics/dimensions.js";
+import { issueACCESS03, issueARROW02, issueSUSPEND03 } from "../diagnostics/codes.js";
 import { actClosure, actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead } from "./action-kinds.js";
 import type { CapturePlan } from "./environment.js";
-import { formArrow, formArrowParameter, formMethod, formParameter } from "../syntax/forms.js";
-import type { Span } from "../model/span.js";
-import { editLast } from "../platform/stack.js";
-import { NodeList } from "../model/id-lists.js";
+import type { Span } from "../source/span.js";
+import { editLast } from "../base/stack.js";
+import { type NodeList } from "../syntax/node.js";
 import { retainPrepared } from "./transport.js";
 import { capturePlace } from "./captures.js";
 import { Loans, Support } from "./loans.js";
 import type { Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
@@ -81,7 +85,7 @@ export class Grants {
         this.projections = null;
         this.active = createList<Grant>();
         this.firstExclusive = null;
-        this.prepared = suspension ? new NodeList() : null;
+        this.prepared = suspension ? new IdList<Node>() : null;
     }
 
     start(this: mut<Grants>, writes: mut<Initialization>, node: NodeId): void {
@@ -165,7 +169,7 @@ export class Grants {
             const grant = rowAt(this.active, index);
             // Prepared owners are checked below as values, independently of their old slots.
             if (grant.region !== null || grant.access.transferred()) continue;
-            reports.report(Finding.suspension(issueSUSPEND03, syntax.span(node), syntax.span(grant.site)));
+            reports.report(Finding.plain(issueSUSPEND03, syntax.span(node), syntax.span(grant.site)));
             return false;
         }
         if (this.prepared === null) return true;
@@ -194,7 +198,7 @@ export class Grants {
         while (suffix !== null && index < path.fieldCount()) {
             const step = this.projection(suffix);
             if (step.field === null) break;
-            if (step.field.index() !== places.supportField(path, index).index()) return false;
+            if (step.field.position !== places.supportField(path, index).position) return false;
             suffix = step.outer;
             index += 1;
         }
@@ -230,7 +234,7 @@ export class Grants {
             if (!reports.admitWork(chargeAccess, 1, site)) return false;
             const prior = rowAt(this.active, index);
             if (prior.access.transferred() || (!exclusive && !prior.access.same(mutAccess))) continue;
-            if (prior.place.root.index() !== place.root.index()) continue;
+            if (prior.place.root.position !== place.root.position) continue;
             if (prior.region === null ? region !== null : region === null || prior.region !== region) continue;
             const paths = writes.placeTable();
             const earlier = paths.prefix(prior.place).depth;
@@ -238,7 +242,7 @@ export class Grants {
             const distance = earlier < later ? later - earlier : earlier - later;
             if (!reports.admitWork(chargeAccess, distance, site)) return false;
             if (prior.overlaps(paths, place)) {
-                reports.report(Finding.access(issueACCESS03, site, syntax.span(prior.site)));
+                reports.report(Finding.plain(issueACCESS03, site, syntax.span(prior.site)));
                 return false;
             }
         }
@@ -268,7 +272,7 @@ export function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: 
     const type = closure.type;
     const site = syntax.span(arrow);
     if (writing && (task.access.same(readAccess) || task.access.same(ownedAccess))) {
-        reports.report(Finding.access(issueARROW02, site, task.origin === null ? null : syntax.span(task.origin)));
+        reports.report(Finding.plain(issueARROW02, site, task.origin === null ? null : syntax.span(task.origin)));
         return false;
     }
     if (!reports.admitWork(chargeAccess, count, site)) return false;
@@ -294,12 +298,12 @@ export function acquireEnvironment(syntax: Syntax, bindings: Bindings, headers: 
                 if (!reports.admitWork(chargeAccess, rowCount(retained), site)) return false;
                 for (let position: uint32 = 0; position < rowCount(retained); position += 1) {
                     const support = rowAt(retained, position);
-                    if (syntax.kind(support.place.root).same(formArrow)) continue;
+                    if (legacyKind(syntax, support.place.root).same(formArrow)) continue;
                     appendRow(sources, new Support(support.place, support.site, support.carried, support.exclusive,
                         null, profile.usesLoans || support.cleanup));
                 }
             } else {
-                const kind = syntax.kind(place.root);
+                const kind = legacyKind(syntax, place.root);
                 if (writes.captured(place.root) || kind.same(formParameter) || kind.same(formArrowParameter) || kind.same(formMethod)) {
                     appendRow(sources, new Support(place, capture.site, true, capture.writes, null, profile.usesLoans));
                 }

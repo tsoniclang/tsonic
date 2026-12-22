@@ -1,12 +1,16 @@
+import { legacyConstraintHead, legacyKind, legacyNameId, legacyParameter, legacyParameterCount,
+    legacyRestricted, formInterface, formMethod } from "../syntax/legacy.js";
+import { Id } from "../base/id.js";
 import { kindStaticValue, kindWildcard } from "../model/type-kinds.js";
 import { actStaticArgument, actTypeName, actTypeTest } from "../check/action-kinds.js";
-import { formInterface, formMethod } from "../syntax/forms.js";
 import { headerAnnotation, headerConstraintApplication, headerImplements, headerMagnitude, headerOriginTerm,
     headerParameter, headerParameterName, headerSignatureInput, headerSignatureName, headerStaticArgument,
     headerTypeHead, headerTypeName } from "../check/header-uses.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/body-data.js";
-import { type ContextId, type DeclarationId, NodeId, sameDeclarationId, sameTypeId, type TypeId } from "../model/ids.js";
+import { type ContextId, sameTypeId, type TypeId } from "../base/ids.js";
+import { type DeclarationId, sameDeclarationId } from "../names/declaration.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -18,8 +22,8 @@ function sameSlot(left: uint32 | null, right: uint32 | null): boolean {
 export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bodies, root: NodeId, end: uint32, context: ContextId,
     slot: uint32 | null, type: TypeId): void {
     if (!sameTypeId(headers.typeAt(root), type)) throw new Error("Wrong annotation type");
-    for (let position = root.index(); position < end; position += 1) {
-        const site = new NodeId(position);
+    for (let position = root.position; position < end; position += 1) {
+        const site = new Id<Node>(position);
         let role = bodies.headerAt(site, context);
         if (role === null) {
             const action = bodies.actionIn(site, context);
@@ -51,7 +55,7 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
             continue;
         }
         if (role.same(headerMagnitude)) {
-            const parent = headers.typeAt(new NodeId(position - 1));
+            const parent = headers.typeAt(new Id<Node>(position - 1));
             if (parent === null || !headers.types().kind(parent).same(kindStaticValue)) throw new Error("Unbound literal magnitude");
             continue;
         }
@@ -83,18 +87,18 @@ export function checkSignature(syntax: Syntax, bindings: Bindings, headers: Head
     declaration: DeclarationId, context: ContextId, annotation: NodeId | null, limit: uint32): void {
     const definition = bindings.definition(declaration);
     const signature = headers.callableType(syntax, declaration);
-    if (headers.types().parameterCount(signature) !== syntax.parameterCount(definition)) throw new Error("Wrong arity");
-    for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
-        const parameter = syntax.parameter(definition, slot);
+    if (headers.types().parameterCount(signature) !== legacyParameterCount(syntax, definition)) throw new Error("Wrong arity");
+    for (let slot: uint32 = 0; slot < legacyParameterCount(syntax, definition); slot += 1) {
+        const parameter = legacyParameter(syntax, definition, slot);
         const binding = syntax.child(parameter, 0);
         const type = headers.types().parameterType(signature, slot);
         if (!sameTypeId(headers.typeAt(binding), type) || !sameTypeId(headers.typeAt(parameter), type)
-            || !sameSlot(bindings.signaturePosition(declaration, syntax.nameId(binding)), slot)
+            || !sameSlot(bindings.signaturePosition(declaration, legacyNameId(syntax, binding)), slot)
             || !bodies.hasHeader(parameter, context, headerParameter) || !sameSlot(bodies.parameterAt(parameter), slot)
             || !bodies.hasHeader(binding, context, headerParameterName) || !sameSlot(bodies.parameterAt(binding), slot)) {
             throw new Error("Inconsistent parameter binding");
         }
-        const end = slot + 1 === syntax.parameterCount(definition) ? annotation === null ? limit : annotation.index() : syntax.parameter(definition, slot + 1).index();
+        const end = slot + 1 === legacyParameterCount(syntax, definition) ? annotation === null ? limit : annotation.position : legacyParameter(syntax, definition, slot + 1).position;
         checkAnnotation(bindings, headers, bodies, syntax.child(parameter, 1), end, context, slot, type);
     }
     if (annotation !== null) checkAnnotation(bindings, headers, bodies, annotation, limit, context, null, headers.resultType(syntax, declaration));
@@ -102,13 +106,13 @@ export function checkSignature(syntax: Syntax, bindings: Bindings, headers: Head
 
 export function checkContract(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
     context: ContextId, claim: NodeId): DeclarationId | null {
-    const head = syntax.constraintHead(claim);
+    const head = legacyConstraintHead(syntax, claim);
     if (!bodies.hasHeader(head, context, headerTypeHead)) throw new Error("Missing constraint head");
     const role = bindings.coreType(head);
-    if (role !== null && role.isCapability() && head.index() === claim.index()) return null;
+    if (role !== null && role.isCapability() && head.position === claim.position) return null;
     const binding = bindings.sourceType(head);
-    if (binding === null || !syntax.kind(binding.site).same(formInterface)) throw new Error("Invalid constraint");
-    if (claim.index() !== head.index()) {
+    if (binding === null || !legacyKind(syntax, binding.site).same(formInterface)) throw new Error("Invalid constraint");
+    if (claim.position !== head.position) {
         if (!bodies.hasHeader(claim, context, headerConstraintApplication)) throw new Error("Invalid application");
         for (let index: uint32 = 1; index < syntax.childCount(claim); index += 1) {
             const argument = syntax.child(claim, index);
@@ -127,15 +131,15 @@ export function checkClaims(syntax: Syntax, bindings: Bindings, headers: Headers
         const claim = syntax.child(claims, slot);
         const contract = checkContract(syntax, bindings, headers, bodies, context, claim);
         if (contract === null) continue;
-        const owner = contract.index();
-        const head = syntax.constraintHead(claim);
+        const owner = contract.position;
+        const head = legacyConstraintHead(syntax, claim);
         for (let index = owner + 1; index < bindings.count() && syntax.belongsTo(index, owner); index += 1) {
             const requirement = bindings.declarationAt(index);
             const method = headers.implementation(head, requirement);
             const name = bindings.nameNode(requirement);
             const member = method === null ? null : bindings.instanceMember(declaration, name);
             if (method === null || !sameDeclarationId(member, method)
-                || !syntax.kind(bindings.definition(method)).same(formMethod) || syntax.restricted(bindings.definition(method))) {
+                || !legacyKind(syntax, bindings.definition(method)).same(formMethod) || legacyRestricted(syntax, bindings.definition(method))) {
                 throw new Error("Crossed implementation");
             }
         }

@@ -1,11 +1,11 @@
 import type { Bindings } from "../binding/scopes.js";
-import type { TypeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
-import type { EvaluationSite } from "../model/limits.js";
+import { type TypeId } from "../base/ids.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { EvaluationSite } from "../diagnostics/trail.js";
 import { move, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { editLast } from "../platform/stack.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { editLast } from "../base/stack.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import { Aggregate, Fields, aggregateConstant, composite, constantAggregate, constantValue, direct, isLocation,
     readDirect, type AggregateId, type AggregateTable, type ConstantValue, type RuntimeValue, type Slot } from "../types/value.js";
@@ -24,7 +24,7 @@ export class Layouts {
     create(this: mut<Layouts>, bindings: Bindings, headers: Headers, type: TypeId,
         site: EvaluationSite, reports: mut<Reports>): Aggregate | null {
         const declaration = headers.types().nominalOwner(type);
-        const owner = declaration.index();
+        const owner = declaration.position;
         const known = this.owners.lookup(owner, 0);
         let layout: Fields;
         if (known === null) {
@@ -62,7 +62,7 @@ class Traversal {
 
     static open(working: mut<AggregateTable>, constants: AggregateTable, id: AggregateId, duplicate: boolean,
         site: EvaluationSite, active: uint32, reports: mut<Reports>): Traversal | null {
-        if (!reports.admitEvaluation(site, active, true, duplicate ? 48 : 32)) return null;
+        if (!reports.admitEvaluation(site, active, duplicate ? 48 : 32)) return null;
         const source: borrow<Aggregate> = id.published ? constants.at(id) : working.at(id);
         if (!source.complete() || (source.fields !== null && !source.fields.materializable)
             || (source.fill === null && source.stored() !== source.count)) return null;

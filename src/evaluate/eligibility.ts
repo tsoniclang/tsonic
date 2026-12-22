@@ -1,3 +1,4 @@
+import { legacyFunctionModifier, legacyKind, formConst } from "../syntax/legacy.js";
 import { kindAbsence, kindBoolean, kindError, kindString } from "../model/type-kinds.js";
 import { actAbsence, actAndThen, actArithmetic, actBindLocal, actCheckOverflow, actClosure, actCoalesce, actCompound,
     actComptime, actConditional, actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite,
@@ -9,17 +10,16 @@ import { actAbsence, actAndThen, actArithmetic, actBindLocal, actCheckOverflow, 
     actParameterCopy, actParameterPlace, actParameterRead, actReceiver, actReceiverCopy, actReplaceField,
     actReplaceIndex, actReplaceLocal, actReplaceParameter, actResourceBuild, actSourceCall, actStaticRead, actString,
     actTrue, actTypeTest, actValueCall } from "../check/action-kinds.js";
-import { formConst } from "../syntax/forms.js";
 import type { Instances } from "../check/instances.js";
 import type { Action } from "../check/action-columns.js";
 import type { Actions } from "../check/operations.js";
 import type { LocalAction } from "../check/storage-actions.js";
-import type { InstanceId } from "../model/ids.js";
+import { type InstanceId } from "../base/ids.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Types } from "../types/formation.js";
 
 export function scalarOwner(syntax: Syntax, types: Types, action: LocalAction, instances: Instances, instance: InstanceId | null): boolean {
-    if (!syntax.kind(action.local).same(formConst) || !action.access.value()) return false;
+    if (!legacyKind(syntax, action.local).same(formConst) || !action.access.value()) return false;
     const kind = types.kind(instance === null ? action.storage : instances.request(instance).type(types, action.storage));
     return kind.numeric() || kind.same(kindString) || kind.same(kindBoolean) || kind.same(kindAbsence);
 }
@@ -32,7 +32,7 @@ export function eligible(ops: Actions, syntax: Syntax, types: Types, action: Act
     }
     if (action.kind.same(actSourceCall) || action.kind.same(actFunctionValue)) {
         const target = action.kind.same(actSourceCall) ? ops.sourceCall.get(action).target : ops.named.get(action);
-        return required && syntax.functionModifier(syntax.definition(target.declaration.index())) === null;
+        return required && legacyFunctionModifier(syntax, syntax.definition(target.declaration.position)) === null;
     }
     if (action.kind.same(actClosure) || action.kind.same(actMoveClosure) || action.kind.same(actValueCall)
         || action.kind.same(actMethodCall) || action.kind.same(actOperatorCall)

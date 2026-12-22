@@ -1,10 +1,13 @@
-import { chargeHeaders } from "../model/charges.js";
-import { issueDROP01, issueFINISH01, issueOP02, issueOP03 } from "../model/codes.js";
+import { legacyDecorator, legacyDefinitionName, legacyFieldType, legacyFunctionModifier, legacyKind,
+    legacyLocalType, legacyNameId, legacyParameterCount, legacyRestricted, legacyResult,
+    legacyTypeParameterCount, formClass, formConstructor, formExternalFunction, formField, formFunction,
+    formInterface, formMethod, formModuleConstant, formStaticMethod, formTypeAlias } from "../syntax/legacy.js";
+import { Id } from "../base/id.js";
+import { chargeHeaders } from "../diagnostics/dimensions.js";
+import { issueBIND01, issueDROP01, issueFINISH01, issueOP02, issueOP03 } from "../diagnostics/codes.js";
 import { kindNominal, kindVoid } from "../model/type-kinds.js";
-import { formClass, formConstructor, formExternalFunction, formField, formFunction, formInterface, formMethod,
-    formModuleConstant, formStaticMethod, formTypeAlias } from "../syntax/forms.js";
 import type { ThreadCapability } from "../model/core.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { checkExternal, ExternalBindings } from "./external.js";
 import { declareLayouts } from "./origin-paths.js";
@@ -13,14 +16,18 @@ import type { ResultMode, ResultBindingId } from "../types/origins.js";
 import { typeOrder } from "../binding/type-order.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { StaticInput } from "../binding/binding-rows.js";
-import { DeclarationId, type NodeId, TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { type DeclarationId, type Declaration } from "../names/declaration.js";
+import { type TypeId, type TypeDomain } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { createList, popRow, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type PassingMode, type Environment, type ParameterList, mutablePassing, ownedPassing, type TypeList } from "../types/type-rows.js";
+import { type PassingMode, type Environment, type ParameterList, mutablePassing, ownedPassing,
+    type TypeList } from "../types/type-rows.js";
 import { Types } from "../types/formation.js";
 import { inputPosition, type SubstitutionMark, type Substitutions, type ValuePosition } from "../types/substitution.js";
 import { type HeaderId, HeaderInputs } from "./inputs.js";
@@ -61,11 +68,11 @@ export class Headers {
     protectsReceivers(): boolean { return this.hasHooks; }
 
     dropHook(classId: DeclarationId): DeclarationId | null {
-        const hook = this.hooks.lookup(classId.index(), 0);
-        return hook === null ? null : new DeclarationId(hook);
+        const hook = this.hooks.lookup(classId.position, 0);
+        return hook === null ? null : new Id<Declaration>(hook);
     }
 
-    requiresFinish(classId: DeclarationId): boolean { return this.hooks.lookup(classId.index(), 1) !== null; }
+    requiresFinish(classId: DeclarationId): boolean { return this.hooks.lookup(classId.position, 1) !== null; }
 
     private hook(this: mut<Headers>, bindings: Bindings, method: DeclarationId, reports: mut<Reports>): boolean {
         const role = bindings.decorator(method);
@@ -73,18 +80,19 @@ export class Headers {
         const parent = bindings.parent(method);
         const syntax = bindings.syntax();
         const definition = bindings.definition(method);
-        const decorator = syntax.decorator(definition);
+        const decorator = legacyDecorator(syntax, definition);
         if (parent === null || decorator === null || role.isReferenceDecorator()) throw new Error("Invalid resource method");
         const drop = role.isDropDecorator();
-        const index = parent.index();
+        const index = parent.position;
         const existing = this.hooks.lookup(index, drop ? 1 : 0);
-        const duplicate = this.hooks.insert(index, drop ? 0 : 1, method.index());
+        const duplicate = this.hooks.insert(index, drop ? 0 : 1, method.position);
         const conflict = existing ?? (drop ? duplicate : null);
         if (conflict !== null || bindings.decorator(parent) !== null
-            || syntax.typeParameterCount(definition) !== 0 || syntax.parameterCount(definition) !== 0
+            || legacyTypeParameterCount(syntax, definition) !== 0 || legacyParameterCount(syntax, definition) !== 0
             || !this.receiverAccess(syntax, method).same(drop ? mutablePassing : ownedPassing) || !this.table.kind(this.resultType(syntax, method)).same(kindVoid)) {
             const related = conflict === null ? bindings.nameNode(parent) : syntax.definition(conflict);
-            return reports.report(Finding.release(drop ? issueDROP01 : issueFINISH01, syntax.span(decorator), syntax.span(related)));
+            return reports.report(Finding.plain(drop ? issueDROP01 : issueFINISH01,
+                syntax.span(decorator), syntax.span(related)));
         }
         return true;
     }
@@ -157,12 +165,12 @@ export class Headers {
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
             const definition = bindings.definition(id);
-            if (syntax.kind(definition).same(formExternalFunction) && !this.external.bind(syntax, definition, reports)) return false;
-            if (syntax.kind(definition).same(formField)) {
-                this.signatures.annotations.loans.authorize(syntax, bindings, syntax.fieldType(definition), true);
+            if (legacyKind(syntax, definition).same(formExternalFunction) && !this.external.bind(syntax, definition, reports)) return false;
+            if (legacyKind(syntax, definition).same(formField)) {
+                this.signatures.annotations.loans.authorize(syntax, bindings, legacyFieldType(syntax, definition), true);
             }
             this.signatures.binders(syntax, definition, id, this.table);
-            if (syntax.kind(definition).same(formClass) || syntax.kind(definition).same(formInterface)) {
+            if (legacyKind(syntax, definition).same(formClass) || legacyKind(syntax, definition).same(formInterface)) {
                 if (!this.signatures.declareAggregate(syntax, bindings, definition, id, this.table, reports)) return false;
             }
         }
@@ -172,13 +180,13 @@ export class Headers {
             const id = bindings.declarationAt(order.at(position));
             if (!this.inputs.domains(syntax, bindings, id, reports)) return false;
             if (!this.inputs.waitsForDomain(id) && !this.signatures.declareKinds(syntax, bindings, id, this.table, reports)) return false;
-            if (!syntax.kind(bindings.definition(id)).same(formTypeAlias)) continue;
+            if (!legacyKind(syntax, bindings.definition(id)).same(formTypeAlias)) continue;
             if (!this.inputs.declaration(syntax, bindings, id, reports)) return false;
             if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) return false;
         }
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
-            if (syntax.kind(bindings.definition(id)).same(formTypeAlias)) continue;
+            if (legacyKind(syntax, bindings.definition(id)).same(formTypeAlias)) continue;
             if (!this.inputs.declaration(syntax, bindings, id, reports)) return false;
             if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) return false;
         }
@@ -189,7 +197,7 @@ export class Headers {
 
     private form(this: mut<Headers>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
-        const kind = syntax.kind(bindings.definition(id));
+        const kind = legacyKind(syntax, bindings.definition(id));
         if (!kind.same(formClass) && !kind.same(formInterface)) {
             const signature = this.signatures.header(syntax, bindings, id, this.table, reports);
             if (signature !== null && kind.same(formMethod) && !this.hook(bindings, id, reports)) return false;
@@ -206,7 +214,7 @@ export class Headers {
     }
 
     private collectContracts(this: mut<Headers>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
-        return this.contracts.collect(bindings.syntax(), bindings, this.table, this.signatures, id.index(), reports);
+        return this.contracts.collect(bindings.syntax(), bindings, this.table, this.signatures, id.position, reports);
     }
 
     resume(this: mut<Headers>, bindings: Bindings, key: HeaderId, reports: mut<Reports>): boolean {
@@ -222,7 +230,7 @@ export class Headers {
         if (this.claims === null) return false;
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
-            if (syntax.kind(bindings.definition(id)).same(formMethod) && bindings.decorator(id) !== null) this.hasHooks = true;
+            if (legacyKind(syntax, bindings.definition(id)).same(formMethod) && bindings.decorator(id) !== null) this.hasHooks = true;
             if (!this.inputs.pending(id) && !this.collectContracts(bindings, id, reports)) return false;
         }
         return true;
@@ -261,14 +269,14 @@ export class Headers {
 
     component(bindings: Bindings, type: TypeId, field: DeclarationId): TypeId | null {
         if (this.table.argumentCount(type) === 0) return this.typeAt(bindings.definition(field));
-        const index = this.components.lookup(type.index(), field.index());
-        return index === null ? null : new TypeId(index);
+        const index = this.components.lookup(type.position, field.position);
+        return index === null ? null : new Id<TypeDomain>(index);
     }
 
     count(): uint32 { return this.domains.count(); }
     types(): borrow<Types> { return this.table; }
     editTypes(this: mut<Headers>): mut<Types> { return this.table; }
-    resolved(syntax: Syntax, id: DeclarationId): boolean { return this.signatures.annotations.get(syntax.definition(id.index())) !== null; }
+    resolved(syntax: Syntax, id: DeclarationId): boolean { return this.signatures.annotations.get(syntax.definition(id.position)) !== null; }
 
     implementation(head: NodeId, requirement: DeclarationId): DeclarationId | null {
         return this.conformance.implementation(head, requirement);
@@ -279,30 +287,30 @@ export class Headers {
     }
 
     declaredType(syntax: Syntax, id: DeclarationId): TypeId {
-        const definition = syntax.definition(id.index());
-        const type = syntax.kind(definition).same(formInterface)
+        const definition = syntax.definition(id.position);
+        const type = legacyKind(syntax, definition).same(formInterface)
             ? this.signatures.annotations.interfaceType(id) : this.signatures.annotations.get(definition);
         if (type === null) throw new Error("No declared value type");
         return type;
     }
 
     inferConstant(this: mut<Headers>, syntax: Syntax, id: DeclarationId, type: TypeId): void {
-        const node = syntax.definition(id.index());
-        if (!syntax.kind(node).same(formModuleConstant) || syntax.localType(node) !== null
+        const node = syntax.definition(id.position);
+        if (!legacyKind(syntax, node).same(formModuleConstant) || legacyLocalType(syntax, node) !== null
             || this.resolved(syntax, id)) throw new Error("Not an inferred constant header");
         let formation = this.editFormation();
         formation.annotations.assign(node, type);
-        formation.annotations.assign(syntax.definitionName(node), type);
+        formation.annotations.assign(legacyDefinitionName(syntax, node), type);
     }
 
     callableType(syntax: Syntax, id: DeclarationId): TypeId {
-        const kind = syntax.kind(syntax.definition(id.index()));
+        const kind = legacyKind(syntax, syntax.definition(id.position));
         if (!kind.callable() && !kind.same(formConstructor)) throw new Error("Not a function");
         return this.declaredType(syntax, id);
     }
 
     receiverAccess(syntax: Syntax, id: DeclarationId): PassingMode {
-        return this.signatures.annotations.receiverAccess(syntax, syntax.definition(id.index()));
+        return this.signatures.annotations.receiverAccess(syntax, syntax.definition(id.position));
     }
 
     resultType(syntax: Syntax, id: DeclarationId): TypeId { return this.table.resultType(this.callableType(syntax, id)); }
@@ -313,7 +321,7 @@ export class Headers {
 
     private signatureResult(syntax: Syntax, id: DeclarationId, signature: TypeId): TypeId | null {
         const result = this.table.resultType(signature);
-        const modifier = syntax.functionModifier(syntax.definition(id.index()));
+        const modifier = legacyFunctionModifier(syntax, syntax.definition(id.position));
         if (modifier === null) return result;
         return modifier.generator ? null : this.table.argument(result, 0);
     }
@@ -329,13 +337,13 @@ export class Headers {
 
     matchesBodyResult(syntax: Syntax, id: DeclarationId, signature: TypeId, actual: TypeId): boolean {
         const result = this.signatureResult(syntax, id, signature);
-        return result === null ? this.table.kind(actual).same(kindVoid) : result.index() === actual.index();
+        return result === null ? this.table.kind(actual).same(kindVoid) : result.position === actual.position;
     }
 
-    annotation(syntax: Syntax, id: DeclarationId): NodeId { return syntax.result(syntax.definition(id.index())); }
+    annotation(syntax: Syntax, id: DeclarationId): NodeId { return legacyResult(syntax, syntax.definition(id.position)); }
 
     sameDomain(left: DeclarationId, right: DeclarationId): boolean {
-        return this.domains.at(left.index()) === this.domains.at(right.index());
+        return this.domains.at(left.position) === this.domains.at(right.position);
     }
 
     inputDomain(this: mut<Headers>, input: StaticInput): TypeId | null {
@@ -366,14 +374,14 @@ function validSlot(syntax: Syntax, bindings: Bindings, types: Types, method: Dec
     if (owner === null) throw new Error("Operator outside a class");
     const name = syntax.span(bindings.nameNode(method));
     const containing = syntax.span(bindings.nameNode(owner));
-    if (syntax.restricted(definition) || types.parameterCount(signature) !== 2 || types.hasNonReadInput(signature)) {
-        return reports.report(Finding.operator(issueOP02, name, containing));
+    if (legacyRestricted(syntax, definition) || types.parameterCount(signature) !== 2 || types.hasNonReadInput(signature)) {
+        return reports.report(Finding.plain(issueOP02, name, containing));
     }
     for (let slot: uint32 = 0; slot < 2; slot += 1) {
         const type = types.parameterType(signature, slot);
-        if (types.kind(type).same(kindNominal) && types.nominalOwner(type).index() === owner.index()) return true;
+        if (types.kind(type).same(kindNominal) && types.nominalOwner(type).position === owner.position) return true;
     }
-    return reports.report(Finding.operator(issueOP03, name, containing));
+    return reports.report(Finding.plain(issueOP03, name, containing));
 }
 
 export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): Headers | null {
@@ -395,17 +403,17 @@ function checkOverloads(syntax: Syntax, bindings: Bindings, types: mut<Types>, f
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
-        const kind = syntax.kind(definition);
+        const kind = legacyKind(syntax, definition);
         const operator = kind.same(formStaticMethod) ? bindings.operatorMethod(id) : null;
         if (!kind.same(formFunction) && !kind.same(formExternalFunction) && operator === null) continue;
         const callable = formation.annotations.get(definition);
         if (callable === null) continue;
         const name = bindings.nameNode(id);
-        const arity = syntax.typeParameterCount(definition);
+        const arity = legacyTypeParameterCount(syntax, definition);
         if (operator !== null && !validSlot(syntax, bindings, types, id, callable, reports)) return false;
         const shape = formation.work().kinds.shape(id);
-        const prior = operator === null ? families.insert(syntax.nameId(name).index(), shape, position)
-            : operators.insert(operator.family.first.index(), shape, position);
+        const prior = operator === null ? families.insert(legacyNameId(syntax, name).position, shape, position)
+            : operators.insert(operator.family.first.position, shape, position);
         const group = prior ?? position;
         const domain = formation.editWork().substitutions.renamedDomain(types, id, callable, bindings.declarationAt(group),
             arity, reports, syntax.span(name));
@@ -414,7 +422,7 @@ function checkOverloads(syntax: Syntax, bindings: Bindings, types: mut<Types>, f
         if (previous !== null) {
             domains.replace(position, previous);
             const first = bindings.nameNode(bindings.declarationAt(previous));
-            if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
+            if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
         }
     }
     return true;

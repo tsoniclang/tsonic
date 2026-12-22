@@ -1,5 +1,8 @@
-import { chargeAccess } from "../model/charges.js";
-import { issueARROW02, issueLOAN01 } from "../model/codes.js";
+import { legacyArgument, legacyArgumentCount, legacyKind, legacyUngroup, formArrowParameter, formLet,
+    formMethod, formParameter, formUsing } from "../syntax/legacy.js";
+import { IdList } from "../base/id-list.js";
+import { chargeAccess } from "../diagnostics/dimensions.js";
+import { issueARROW02, issueLOAN01 } from "../diagnostics/codes.js";
 import { kindAbsence, kindApplication, kindCallable, kindInterface, kindNever, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { implicitCopy } from "../model/core.js";
 import { actBindLocal, actClosure, actCoalesce, actConditional, actConstantRead, actConstruct, actExplicitCopy,
@@ -7,15 +10,17 @@ import { actBindLocal, actClosure, actCoalesce, actConditional, actConstantRead,
     actFunctionValue, actIndexCopy, actIndexRead, actLocalCopy, actMethodCall, actMoveClosure, actOperatorUpdate,
     actParameterCopy, actPayloadCopy, actPayloadRead, actReceiverCopy, actReturn } from "./action-kinds.js";
 import type { CapturePlan } from "./environment.js";
-import { formArrowParameter, formLet, formMethod, formParameter, formUsing } from "../syntax/forms.js";
-import { NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { supportsCopy } from "../types/relations.js";
@@ -37,7 +42,7 @@ function selects(outer: ResultBinding, selected: uint32, inner: ResultBinding, s
     if (depth === null) return true;
     const start = target.fieldCount() - depth;
     for (let index: uint32 = 0; index < depth && index < path.fieldCount(); index += 1) {
-        if (outer.field(selected, start + index).index() !== inner.field(slot, index).index()) return false;
+        if (outer.field(selected, start + index).position !== inner.field(slot, index).position) return false;
     }
     return true;
 }
@@ -153,7 +158,7 @@ export class Requirements {
             const exclusive = origin.access.mutable() && !origin.carried;
             if (parameter !== null) {
                 const carrier = origin.carried ? types.parameterType(signature, parameter) : null;
-                appendRow(this.pending, new Requirement(syntax.argument(node, parameter), exclusive, carrier, transfer));
+                appendRow(this.pending, new Requirement(legacyArgument(syntax, node, parameter), exclusive, carrier, transfer));
             } else if (action.kind.same(actMethodCall)) {
                 appendRow(this.pending, new Requirement(ops.methodCall.get(action).target.base, exclusive, origin.carried ? action.type : null, transfer));
             } else throw new Error("Missing origin receiver");
@@ -211,7 +216,7 @@ export class Requirements {
 }
 
 function refuse(syntax: Syntax, node: NodeId, reports: mut<Reports>): null {
-    reports.report(Finding.access(issueLOAN01, syntax.span(node), null));
+    reports.report(Finding.plain(issueLOAN01, syntax.span(node), null));
     return null;
 }
 
@@ -221,7 +226,7 @@ function contents(syntax: Syntax, builder: BodyBuilder, writes: mut<Initializati
     source: Place, target: NodeId | null, site: Span, reports: mut<Reports>): Place | null {
     let place = source;
     let suffix: List<Place> | null = null;
-    while ((target === null || place.root.index() !== target.index()) && !writes.captured(place.root)) {
+    while ((target === null || place.root.position !== target.position) && !writes.captured(place.root)) {
         const binding = builder.action(place.root);
         if (binding === null || !binding.kind.same(actBindLocal) || builder.output.ops.local.get(binding).access.value()) break;
         if (!reports.admitWork(chargeAccess, 1 + place.depth, site)) return null;
@@ -279,7 +284,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             if (profile === null || reports.stopped()) return null;
             if (!profile.canCarry()) continue;
             if (action.kind.same(actMoveClosure) || action.kind.same(actExplicitMove) || action.kind.same(actExplicitCopy)) {
-                pending.add(new Requirement(syntax.argument(node, 0), demand.exclusive, demand.required, demand.transfer));
+                pending.add(new Requirement(legacyArgument(syntax, node, 0), demand.exclusive, demand.required, demand.transfer));
                 continue;
             }
             if (action.kind.same(actClosure)) {
@@ -299,11 +304,11 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             if (action.kind.same(actFunctionValue) || action.kind.same(actExternalValue) || action.kind.same(actConstantRead)
                 || action.kind.same(actFixedArrayZero) || (action.kind.same(actConstruct) && builder.output.ops.construction.get(action).initializer === null)) continue;
             if (action.kind.same(actFixedArrayElements)) {
-                const count = syntax.argumentCount(node);
+                const count = legacyArgumentCount(syntax, node);
                 if (!reports.admitWork(chargeAccess, count, site)) return null;
                 const elements = pending.group(demand.transfer);
                 for (let slot = count; slot > 0; slot -= 1) {
-                    pending.add(new Requirement(syntax.argument(node, slot - 1), demand.exclusive, demand.required, elements));
+                    pending.add(new Requirement(legacyArgument(syntax, node, slot - 1), demand.exclusive, demand.required, elements));
                 }
                 continue;
             }
@@ -313,15 +318,15 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             const exclusiveCall = exclusiveInvocation(builder.output.ops, syntax, bindings, headers, writes, definition, action, site, reports);
             if (reports.stopped()) return null;
             if (exclusiveCall) {
-                reports.report(Finding.access(issueARROW02, site, syntax.span(place === null ? node : place.root)));
+                reports.report(Finding.plain(issueARROW02, site, syntax.span(place === null ? node : place.root)));
                 return null;
             }
         }
         if (demand.exclusive) {
             if (!writable(syntax, bindings, headers, owner, builder, node)) return refuse(syntax, node, reports);
-            if (demand.required !== null && demand.required.index() !== (place === null ? action.type : place.storage).index()) {
+            if (demand.required !== null && demand.required.position !== (place === null ? action.type : place.storage).position) {
                 const kind = headers.types().kind(action.type);
-                if (place === null || action.type.index() !== demand.required.index() || kind.same(kindAbsence) || kind.same(kindUnion)
+                if (place === null || action.type.position !== demand.required.position || kind.same(kindAbsence) || kind.same(kindUnion)
                     || kind.same(kindVariable) || kind.same(kindApplication)) return refuse(syntax, node, reports);
                 builder.takePayload(demand.node);
             }
@@ -336,7 +341,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
             if (carrying) {
                 place = contents(syntax, builder, writes, definition, place, replacement, site, reports);
                 if (place === null) return null;
-                if (replacement !== null && place.root.index() === replacement.index()) {
+                if (replacement !== null && place.root.position === replacement.position) {
                     if (!pending.forward(headers.types(), writes.places(), sources, new Support(place, node, true, false, null, false), demand.transfer, site, reports)) return null;
                     continue;
                 }
@@ -345,7 +350,7 @@ export function dependencies(syntax: Syntax, bindings: Bindings, owner: Declarat
                     if (!pending.forwardBinding(headers.types(), writes, sources, binding, place, demand.transfer, site, reports)) return null;
                     continue;
                 }
-                const kind = syntax.kind(place.root);
+                const kind = legacyKind(syntax, place.root);
                 if (!writes.captured(place.root) && !kind.same(formParameter) && !kind.same(formArrowParameter)
                     && !kind.same(formMethod) && !kind.same(formUsing)) continue;
             } else if (action.kind.same(actLocalCopy) || action.kind.same(actParameterCopy) || action.kind.same(actFieldCopy)
@@ -383,14 +388,14 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
     if (type === null) return null;
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, source, type, reports, Requirements.operand(valueMode));
     if (sources === null || !readCallable(syntax, sources, syntax.span(source), reports)) return null;
-    let roots = new NodeList();
+    let roots = new IdList<Node>();
     if (rowCount(sources) === 0) return move(roots);
     let seen = new PairIndex();
     if (!reports.admitWork(chargeAccess, rowCount(sources), syntax.span(source))) return null;
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
         const current = rowAt(sources, index);
         const root = current.place.root;
-        if (seen.insert(root.index(), current.carried ? 1 : 0, 0) !== null) continue;
+        if (seen.insert(root.position, current.carried ? 1 : 0, 0) !== null) continue;
         // Delivery has already resolved every carried input. Following
         // the slot again would read a later installation in that slot.
         roots.append(current.carried ? root : current.site);
@@ -406,7 +411,7 @@ export function resultNeedsCopy(ops: Actions, syntax: Syntax, headers: Headers, 
     const access = types.resultBinding(signature).access;
     if (access.value()) return false;
     if (access.read() && supportsCopy(types, types.resultType(signature), implicitCopy, reports, syntax.span(node))) return true;
-    if (!reports.stopped()) reports.report(Finding.access(issueLOAN01, syntax.span(node), null));
+    if (!reports.stopped()) reports.report(Finding.plain(issueLOAN01, syntax.span(node), null));
     return null;
 }
 
@@ -431,7 +436,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     if (reports.stopped()) return false;
     const environment = access.value();
     if (environment) {
-        const type = builder.actionType(syntax.ungroup(operand));
+        const type = builder.actionType(legacyUngroup(syntax, operand));
         if (type === null) return true;
         const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, type, operand, reports);
         if (profile === null) return false;
@@ -449,7 +454,7 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
             sources, syntax.span(operand), reports, result)) return false;
         protection = move(result).takeProtection();
     }
-    const mutableCallback = local && syntax.kind(node).same(formLet) && headers.types().kind(storage).same(kindCallable);
+    const mutableCallback = local && legacyKind(syntax, node).same(formLet) && headers.types().kind(storage).same(kindCallable);
     if (environment && !mutableCallback && !readCallable(syntax, sources, syntax.span(operand), reports)) return false;
     if (!writes.live()) return true;
     if (!Loans.acquire(syntax, writes, sources, syntax.span(operand), reports, null)) return false;

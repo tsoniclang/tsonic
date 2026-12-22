@@ -1,10 +1,13 @@
-import { chargeFlow } from "../model/charges.js";
-import type { NodeId, TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import { issueLOOP02 } from "../diagnostics/codes.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
+import { type NodeId } from "../syntax/node.js";
+import { type TypeId } from "../base/ids.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 
 class Feedback implements ImplicitlyCopyable {
     private readonly code: uint32;
@@ -41,7 +44,7 @@ export class View implements ImplicitlyCopyable {
     }
 
     sameInputs(other: View): boolean {
-        if (this.type.index() !== other.type.index()) return false;
+        if (this.type.position !== other.type.position) return false;
         if (this.inputs === null) return other.inputs === null;
         return other.inputs !== null && this.inputs.slot === other.inputs.slot;
     }
@@ -119,7 +122,7 @@ export class Dependencies {
         return this.append(new Inputs(null, left, right));
     }
 
-    open(node: NodeId): boolean { return this.settled.lookup(node.index(), 0) === null; }
+    open(node: NodeId): boolean { return this.settled.lookup(node.position, 0) === null; }
 
     defer(this: mut<Dependencies>, node: NodeId, site: Span, reads: owned<List<View>>): InputId {
         const ordinal = rowCount(this.waiting);
@@ -158,7 +161,7 @@ export class Dependencies {
             if (!this.resolve(index, reports)) return null;
             const choice = rowAt(this.waiting, index);
             if (choice.cause !== null) continue;
-            this.settled.insert(choice.node.index(), 0, 0);
+            this.settled.insert(choice.node.position, 0, 0);
             released = true;
         }
         return released ? repeatRound : choiceCycle;
@@ -177,7 +180,9 @@ export class Dependencies {
         while (true) {
             const edge = rowAt(this.waiting, index);
             if (edge.test === null || edge.cause === null) throw new Error("Broken selection cycle");
-            if (!reports.report(Finding.selectionCycle(edge.site, rowAt(this.waiting, edge.cause).site, edge.test))) return false;
+            let trail = createList<Span>();
+            appendRow(trail, edge.test);
+            if (!reports.report(Finding.traced(issueLOOP02, edge.site, rowAt(this.waiting, edge.cause).site, move(trail)))) return false;
             index = edge.cause;
             if (index === first) return true;
         }

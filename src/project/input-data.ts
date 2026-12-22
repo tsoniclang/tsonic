@@ -1,7 +1,8 @@
 import { attachRecord, attachedRecord, present, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import { move, type borrow, type owned } from "../platform/core.js";
 import type { ExternalModule } from "./contracts.js";
-import type { ModuleKey, ProjectLimits } from "../model/project.js";
+import type { ProjectLimits } from "../source/limits.js";
+import type { ModuleKey } from "../source/project.js";
 import { type InputBytes, type InputList, singleInput } from "../platform/input.js";
 
 class SourceInputFields {

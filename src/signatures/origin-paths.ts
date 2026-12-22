@@ -1,15 +1,17 @@
-import { chargeHeaders } from "../model/charges.js";
-import { formClass, formField, formFunctionType, formGroupedType, formInterface, formTypeAlias, formTypeApplication,
-    formTypeName, formUnionType } from "../syntax/forms.js";
-import { DeclarationList } from "../model/id-lists.js";
+import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
+import { legacyAliasTarget, legacyFieldType, legacyKind, legacyTypeParameterCount, formClass, formField,
+    formFunctionType, formGroupedType, formInterface, formTypeAlias, formTypeApplication, formTypeName,
+    formUnionType } from "../syntax/legacy.js";
+import { IdList } from "../base/id-list.js";
+import { chargeHeaders } from "../diagnostics/dimensions.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
+import { type NodeId } from "../syntax/node.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { LoanPath, type OriginLayouts } from "../types/origin-projection.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { editLast } from "../platform/stack.js";
+import { PairIndex } from "../base/pair-index.js";
+import { editLast } from "../base/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 import { mutableMode, readMode, valueMode, commonOrigin, leafOrigin, subtreeOrigin, type ResultMode } from "../types/origins.js";
 
@@ -84,8 +86,8 @@ class Traversal {
             const scope = rowAt(this.scopes, this.scopeCount);
             if (scope.start !== this.leaves) continue;
             const definition = bindings.definition(scope.owner);
-            if (syntax.kind(definition).same(formClass) && syntax.typeParameterCount(definition) === 0) {
-                empty.insert(scope.owner.index(), 0, 0);
+            if (legacyKind(syntax, definition).same(formClass) && legacyTypeParameterCount(syntax, definition) === 0) {
+                empty.insert(scope.owner.position, 0, 0);
             }
         }
     }
@@ -94,7 +96,7 @@ class Traversal {
         const cursor = popRow(this.pending);
         if (this.fields !== null) this.fields.truncate(cursor.depth);
         if (cursor.field !== null) {
-            if (this.fields === null) this.fields = new DeclarationList();
+            if (this.fields === null) this.fields = new IdList<Declaration>();
             this.fields.append(cursor.field);
         }
         this.close(cursor.scopeCount, syntax, bindings, empty);
@@ -125,18 +127,18 @@ function descend(syntax: Syntax, bindings: Bindings, owner: DeclarationId, actua
     if (bindings.hasReferenceDecorator(owner)) return true;
     const root = bindings.definition(owner);
     const limit = bindings.count();
-    const first = owner.index() + 1;
+    const first = owner.position + 1;
     let end = first;
-    while (end < limit && syntax.belongsTo(end, owner.index())) {
-        if (!reports.admitWork(chargeHeaders.work, 1, syntax.span(root))) return false;
+    while (end < limit && syntax.belongsTo(end, owner.position)) {
+        if (!reports.admitWork(chargeHeaders, 1, syntax.span(root))) return false;
         end += 1;
     }
     while (end > first) {
         end -= 1;
         const field = bindings.declarationAt(end);
         const definition = bindings.definition(field);
-        if (!syntax.kind(definition).same(formField)) continue;
-        walk.visit(syntax.fieldType(definition), field, actuals, opaque);
+        if (!legacyKind(syntax, definition).same(formField)) continue;
+        walk.visit(legacyFieldType(syntax, definition), field, actuals, opaque);
     }
     return true;
 }
@@ -157,10 +159,10 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
     else if (!descend(syntax, bindings, constructing, null, false, walk, reports)) return null;
     const site = syntax.span(annotation);
     while (walk.more()) {
-        if (!reports.admitWork(chargeHeaders.work, 1, site)) return null;
+        if (!reports.admitWork(chargeHeaders, 1, site)) return null;
         const cursor = walk.next(syntax, bindings, empty);
         const node = cursor.node;
-        const kind = syntax.kind(node);
+        const kind = legacyKind(syntax, node);
         const actuals = cursor.actuals;
         if (kind.same(formGroupedType)) {
             walk.visit(syntax.child(node, 0), null, actuals, cursor.opaque);
@@ -168,7 +170,7 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
         }
         if (kind.same(formUnionType)) {
             const count = syntax.childCount(node);
-            if (!reports.admitWork(chargeHeaders.work, count, site)) return null;
+            if (!reports.admitWork(chargeHeaders, count, site)) return null;
             for (let index = count; index > 0; index -= 1) walk.visit(syntax.child(node, index - 1), null, actuals, true);
             continue;
         }
@@ -182,24 +184,24 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
             if (target !== null) {
                 if (target.position !== null) {
                     generic = true;
-                    if (constructing !== null && target.owner.index() === constructing.index() && kind.same(formTypeName)) {
+                    if (constructing !== null && target.owner.position === constructing.position && kind.same(formTypeName)) {
                         slot = target.position;
                     }
                     let scope = walk.scope(actuals);
-                    while (scope !== null && scope.owner.index() !== target.owner.index()) {
-                        if (!reports.admitWork(chargeHeaders.work, 1, site)) return null;
+                    while (scope !== null && scope.owner.position !== target.owner.position) {
+                        if (!reports.admitWork(chargeHeaders, 1, site)) return null;
                         scope = walk.scope(scope.outer);
                     }
                     if (scope !== null && kind.same(formTypeName) && syntax.childCount(scope.application) > target.position + 1) {
                         walk.visit(syntax.child(scope.application, target.position + 1), null, scope.outer, cursor.opaque);
                         continue;
                     }
-                } else if (!syntax.kind(target.site).same(formInterface)) {
-                    if (layouts.empty(target.owner) || (empty !== null && empty.lookup(target.owner.index(), 0) !== null)) continue;
+                } else if (!legacyKind(syntax, target.site).same(formInterface)) {
+                    if (layouts.empty(target.owner) || (empty !== null && empty.lookup(target.owner.position, 0) !== null)) continue;
                     let recursive = false;
                     for (let scope = walk.scope(actuals); scope !== null; scope = walk.scope(scope.outer)) {
-                        if (!reports.admitWork(chargeHeaders.work, 1, site)) return null;
-                        if (scope.owner.index() === target.owner.index()) {
+                        if (!reports.admitWork(chargeHeaders, 1, site)) return null;
+                        if (scope.owner.position === target.owner.position) {
                             recursive = true;
                             break;
                         }
@@ -209,8 +211,8 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
                         continue;
                     }
                     const scope = walk.enter(target.owner, node, actuals);
-                    if (syntax.kind(target.site).same(formTypeAlias)) {
-                        walk.visit(syntax.aliasTarget(target.site), null, scope, cursor.opaque);
+                    if (legacyKind(syntax, target.site).same(formTypeAlias)) {
+                        walk.visit(legacyAliasTarget(syntax, target.site), null, scope, cursor.opaque);
                     } else if (!descend(syntax, bindings, target.owner, scope, cursor.opaque, walk, reports)) return null;
                     continue;
                 }
@@ -224,9 +226,9 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
                 continue;
             } else continue;
         } else if (!kind.same(formFunctionType)) continue;
-        if (!reports.admitWork(chargeHeaders.work, walk.depth(), site)) return null;
+        if (!reports.admitWork(chargeHeaders, walk.depth(), site)) return null;
         walk.leaves += 1;
-        let fields = new DeclarationList();
+        let fields = new IdList<Declaration>();
         for (let i: uint32 = 0; i < walk.depth(); i += 1) fields.append(walk.field(i));
         if (cursor.opaque && rowCount(result) !== 0 && editLast(result).merge(fields, access)) continue;
         const shape = cursor.opaque ? commonOrigin : generic ? subtreeOrigin : access.value() ? commonOrigin : leafOrigin;
@@ -244,12 +246,12 @@ export function declareLayouts(bindings: Bindings, layouts: mut<OriginLayouts>, 
     for (let end = bindings.count(); end > 0; end -= 1) {
         const owner = bindings.declarationAt(end - 1);
         const definition = bindings.definition(owner);
-        if (syntax.kind(definition).same(formField)) {
+        if (legacyKind(syntax, definition).same(formField)) {
             const parent = bindings.parent(owner);
             if (parent !== null) layouts.field(owner, parent);
         }
-        if (!syntax.kind(definition).same(formClass)) continue;
-        if (bindings.fieldCount(owner) === 0 || bindings.hasReferenceDecorator(owner) || (empty !== null && empty.lookup(owner.index(), 0) !== null)) {
+        if (!legacyKind(syntax, definition).same(formClass)) continue;
+        if (bindings.fieldCount(owner) === 0 || bindings.hasReferenceDecorator(owner) || (empty !== null && empty.lookup(owner.position, 0) !== null)) {
             layouts.markEmpty(owner);
             continue;
         }

@@ -19,7 +19,7 @@ test("a file constant has a complete syntax range and no fabricated storage bloc
     assert.equal(syntax.childCount(second), 2);
     assert.equal(syntax.isExported(first), true);
     assert.equal(syntax.isExported(second), false);
-    assert.equal(syntax.definitionEnd(0), second.index());
+    assert.equal(syntax.definitionEnd(0), second.position);
 });
 
 test("module constants bind before inference; only an annotation issues their initial type", () => {
@@ -30,7 +30,7 @@ test("module constants bind before inference; only an annotation issues their in
     const second = bindings.declarationAt(1);
     const site = syntax.constantValue(bindings.definition(first));
     const target = bindings.expressionValue(first, site);
-    assert.equal(target?.constant()?.index(), second.index());
+    assert.equal(target?.constant()?.position, second.position);
     assert.equal(typeName(headers.types().kind(headers.declaredType(syntax, first))), "Boolean");
     assert.equal(headers.resolved(syntax, second), false);
     assert.throws(() => headers.callableType(syntax, first));

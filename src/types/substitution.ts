@@ -1,16 +1,20 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { projectedBinding } from "./origin-projection.js";
-import { chargeSubstitution } from "../model/charges.js";
-import { issueSIG01, issueSIG02, issueSIG05, issueSIG10 } from "../model/codes.js";
+import { chargeSubstitution } from "../diagnostics/dimensions.js";
+import { issueSIG01, issueSIG02, issueSIG05, issueSIG10 } from "../diagnostics/codes.js";
 import { kindApplication, kindAtomic, kindCallable, kindError, kindFin, kindFixedArray, kindGuard, kindInterface,
     kindMutex, kindNominal, kindSelf, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindVoid, kindWeak,
     kindWildcard } from "../model/type-kinds.js";
-import { type DeclarationId, sameTypeId, TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { ParameterList, TypeList, type Environment } from "./type-rows.js";
+import { PairIndex } from "../base/pair-index.js";
+import { ParameterList, type TypeList, type Environment } from "./type-rows.js";
 import type { Types } from "./formation.js";
 
 class ValuePosition implements ImplicitlyCopyable {
@@ -22,9 +26,9 @@ class ValuePosition implements ImplicitlyCopyable {
     }
 
     missing(site: Span): Finding {
-        if (this.role === 0) return Finding.simple(issueSIG01, site);
-        if (this.role === 1) return Finding.simple(issueSIG02, site);
-        return Finding.simple(issueSIG05, site);
+        if (this.role === 0) return Finding.plain(issueSIG01, site, null);
+        if (this.role === 1) return Finding.plain(issueSIG02, site, null);
+        return Finding.plain(issueSIG05, site, null);
     }
 }
 
@@ -61,17 +65,17 @@ export class ValueRequirements {
         this.reasons = createList<ValuePosition>();
         this.dependencies = new PairIndex();
         this.waiting = createList<List<Forward>>();
-        this.ready = new TypeList();
+        this.ready = new IdList<TypeDomain>();
         this.pending = createList<Forward>();
     }
 
     get(owner: DeclarationId, slot: uint32): ValuePosition | null {
-        const row = this.required.lookup(owner.index(), slot);
+        const row = this.required.lookup(owner.position, slot);
         return row === null ? null : rowAt(this.reasons, row);
     }
 
     private require(this: mut<ValueRequirements>, owner: DeclarationId, slot: uint32, reason: ValuePosition): boolean {
-        if (this.required.insert(owner.index(), slot, rowCount(this.reasons)) !== null) return false;
+        if (this.required.insert(owner.position, slot, rowCount(this.reasons)) !== null) return false;
         appendRow(this.reasons, reason);
         return true;
     }
@@ -86,7 +90,7 @@ export class ValueRequirements {
         if (kind.same(kindVariable)) {
             const variable = types.variable(type);
             if (this.require(variable.declaration, variable.position, reason)
-                && this.dependencies.lookup(variable.declaration.index(), variable.position) !== null) this.ready.append(type);
+                && this.dependencies.lookup(variable.declaration.position, variable.position) !== null) this.ready.append(type);
         }
         return true;
     }
@@ -121,7 +125,7 @@ export class ValueRequirements {
                 continue;
             }
             const position = rowCount(this.waiting);
-            const previous = this.dependencies.insert(edge.owner.index(), edge.slot, position);
+            const previous = this.dependencies.insert(edge.owner.position, edge.slot, position);
             if (previous === null) appendRow(this.waiting, createList<Forward>());
             appendRow(editRow(this.waiting, previous ?? position), edge);
         }
@@ -130,7 +134,7 @@ export class ValueRequirements {
             const variable = types.variable(this.ready.at(index));
             const owner = variable.declaration;
             const slot = variable.position;
-            const row = this.dependencies.lookup(owner.index(), slot);
+            const row = this.dependencies.lookup(owner.position, slot);
             const reason = this.get(owner, slot);
             if (row === null || reason === null) throw new Error("Missing type obligation");
             const count = rowCount(rowAt(this.waiting, row));
@@ -189,9 +193,9 @@ class Step implements ImplicitlyCopyable {
 }
 
 function mapped(cache: PairIndex, scope: uint32, type: TypeId): TypeId {
-    const row = cache.lookup(scope, type.index());
+    const row = cache.lookup(scope, type.position);
     if (row === null) throw new Error("Unresolved substitution child");
-    return new TypeId(row);
+    return new Id<TypeDomain>(row);
 }
 
 function children(types: Types, type: TypeId): uint32 {
@@ -252,7 +256,7 @@ export class Substitutions {
 
     constructor(obligations: owned<ValueRequirements | null>) {
         this.cache = new PairIndex();
-        this.items = new TypeList();
+        this.items = new IdList<TypeDomain>();
         this.obligations = move(obligations);
     }
 
@@ -293,14 +297,14 @@ export class Substitutions {
     renamedDomain(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, signature: TypeId,
         representative: DeclarationId, arity: uint32, reports: mut<Reports>, site: Span): uint32 | null {
         const count = types.parameterCount(signature);
-        if (arity === 0 || owner.index() === representative.index() || count === 0) return types.domain(signature);
+        if (arity === 0 || owner.position === representative.position || count === 0) return types.domain(signature);
         if (!reports.admitWork(chargeSubstitution, arity, site)) return null;
-        let variables = new TypeList();
+        let variables = new IdList<TypeDomain>();
         for (let position: uint32 = 0; position < arity; position += 1) {
             variables.append(types.parameter(representative, position));
         }
         const environment = types.environment(owner, variables, null);
-        let parameters = new TypeList();
+        let parameters = new IdList<TypeDomain>();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const template = types.parameterType(signature, slot);
             const type = this.project(types, environment, template, reports, site);
@@ -362,17 +366,17 @@ export class Substitutions {
     private expand(this: mut<Substitutions>, types: mut<Types>, context: Environment, type: TypeId,
         pending: mut<List<Step>>, reports: mut<Reports>, site: Span): boolean {
         const head = mapped(this.cache, context.scope, types.applicationHead(type));
-        let argumentsList = new TypeList();
+        let argumentsList = new IdList<TypeDomain>();
         for (let index: uint32 = 0; index < types.argumentCount(type); index += 1) {
             argumentsList.append(mapped(this.cache, context.scope, types.argument(type, index)));
         }
         if (types.kind(head).same(kindVariable)) {
             const application = types.application(head, argumentsList);
-            this.cache.insert(context.scope, type.index(), application.index());
+            this.cache.insert(context.scope, type.position, application.position);
             return true;
         }
         if (types.kind(head).same(kindWildcard)) {
-            reports.report(Finding.simple(issueSIG10, site));
+            reports.report(Finding.plain(issueSIG10, site, null));
             return false;
         }
         const target = types.constructorInfo(head);
@@ -380,9 +384,9 @@ export class Substitutions {
         if (!reports.admitWork(chargeSubstitution, 1, site)) return false;
         const environment = types.environment(target.declaration, argumentsList, null);
         const scope = environment.scope;
-        const prior = this.cache.lookup(scope, target.template.index());
+        const prior = this.cache.lookup(scope, target.template.position);
         if (prior !== null) {
-            this.cache.insert(context.scope, type.index(), prior);
+            this.cache.insert(context.scope, type.position, prior);
         } else {
             appendRow(pending, Step.resume(context, type, scope, target.template));
             appendRow(pending, Step.visit(environment, target.template));
@@ -394,8 +398,8 @@ export class Substitutions {
         reports: mut<Reports>, site: Span): TypeId | null {
         const key = environment.scope;
         if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
-        const previous = this.cache.lookup(key, template.index());
-        if (previous !== null) return new TypeId(previous);
+        const previous = this.cache.lookup(key, template.position);
+        if (previous !== null) return new Id<TypeDomain>(previous);
         let pending = createList<Step>();
         appendRow(pending, Step.visit(environment, template));
         while (rowCount(pending) !== 0) {
@@ -403,10 +407,10 @@ export class Substitutions {
             const type = step.type;
             const context = step.context;
             const scope = context.scope;
-            if (this.cache.lookup(scope, type.index()) !== null) continue;
+            if (this.cache.lookup(scope, type.position) !== null) continue;
             if (step.sourceTemplate !== null) {
                 const result = mapped(this.cache, step.sourceScope, step.sourceTemplate);
-                this.cache.insert(scope, type.index(), result.index());
+                this.cache.insert(scope, type.position, result.position);
                 continue;
             }
             const kind = types.kind(type);
@@ -417,7 +421,7 @@ export class Substitutions {
                 }
                 const result = rebuild(types, type, step.sourceScope, this.cache, this.items, reports, site);
                 if (result === null) return null;
-                this.cache.insert(scope, type.index(), result.index());
+                this.cache.insert(scope, type.position, result.position);
             } else if (kind.same(kindCallable) || kind.same(kindUnion) || kind.same(kindNominal) || kind.same(kindInterface) || kind.same(kindApplication) || kind.library()) {
                 const width = children(types, type);
                 if (!reports.admitWork(chargeSubstitution, width, site)) return null;
@@ -431,14 +435,14 @@ export class Substitutions {
                     const child = childAt(types, type, end - 1);
                     appendRow(pending, Step.visit(context, child));
                 }
-            } else if (kind.same(kindSelf) && context.self !== null && types.selfOwner(type).index() === context.owner.index()) {
-                this.cache.insert(scope, type.index(), context.self.index());
+            } else if (kind.same(kindSelf) && context.self !== null && types.selfOwner(type).position === context.owner.position) {
+                this.cache.insert(scope, type.position, context.self.position);
             } else if (kind.same(kindVariable)) {
                 const variable = types.variable(type);
-                const image = variable.declaration.index() === context.owner.index() ? types.substitutionArgument(context, variable.position) : type;
-                this.cache.insert(scope, type.index(), image.index());
+                const image = variable.declaration.position === context.owner.position ? types.substitutionArgument(context, variable.position) : type;
+                this.cache.insert(scope, type.position, image.position);
             } else {
-                this.cache.insert(scope, type.index(), type.index());
+                this.cache.insert(scope, type.position, type.position);
             }
         }
         return mapped(this.cache, key, template);

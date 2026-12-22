@@ -1,17 +1,19 @@
-import { chargeFlow } from "../model/charges.js";
+import { legacyArgument, legacyKind, legacyUngroup, type SyntaxForm, formCoalesce, formConditional,
+    formLogicalAnd, formLogicalNot, formLogicalOr } from "../syntax/legacy.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
 import { kindBoolean, kindNever, kindUnion } from "../model/type-kinds.js";
 import { actAbsence, actEqual, actFalse, actFieldPlace, actNotEqual, actPayloadPlace, actTrue, actTypeTest } from "./action-kinds.js";
 import { type BranchOutcome, thenOnly, elseOnly, eitherArm, branchOutcome } from "./control.js";
-import { type SyntaxForm, formCoalesce, formConditional, formLogicalAnd, formLogicalNot, formLogicalOr } from "../syntax/forms.js";
 import type { Headers } from "../signatures/headers.js";
 import { partitionAbsence } from "../types/patterns.js";
-import type { NodeId, TypeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { type NodeId } from "../syntax/node.js";
+import { type TypeId } from "../base/ids.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
+import { PairIndex } from "../base/pair-index.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Partition } from "../types/type-rows.js";
+import { type Partition } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
@@ -30,13 +32,13 @@ export function installedType(syntax: Syntax, builder: BodyBuilder, assignment: 
 // Run on the normal edge, after the old occupant's release decision.
 export function assignedCase(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types, assignment: NodeId,
     writes: mut<Initialization>, reports: mut<Reports>): boolean {
-    const target = builder.decision(syntax.ungroup(syntax.child(assignment, 0)));
+    const target = builder.decision(legacyUngroup(syntax, syntax.child(assignment, 0)));
     if (!types.kind(target.type).same(kindUnion)) return true;
     if (target.kind.same(actPayloadPlace) || (target.kind.same(actFieldPlace) && !builder.output.ops.field.get(target).installation.value())) return true;
     const actual = installedType(syntax, builder, assignment);
-    if (actual.index() === target.type.index() || types.kind(actual).same(kindNever)) return true;
+    if (actual.position === target.type.position || types.kind(actual).same(kindNever)) return true;
     const place = writes.locate(builder.output.ops, syntax, owner, target);
-    if (place === null || place.uncertain !== null || place.storage.index() !== target.type.index()) return true;
+    if (place === null || place.uncertain !== null || place.storage.position !== target.type.position) return true;
     const site = syntax.span(assignment);
     if (!reports.admitWork(chargeFlow, 1, site)) return false;
     writes.refine(place, actual, site, site);
@@ -48,7 +50,7 @@ function edges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types
     const whenTrue = positive ? partition.matched : partition.remaining;
     const whenFalse = positive ? partition.remaining : partition.matched;
     const outcome = types.kind(whenTrue).same(kindNever) ? elseOnly : types.kind(whenFalse).same(kindNever) ? thenOnly : eitherArm;
-    const place = writes.locate(builder.output.ops, syntax, owner, builder.action(syntax.ungroup(subject)));
+    const place = writes.locate(builder.output.ops, syntax, owner, builder.action(legacyUngroup(syntax, subject)));
     if (place === null || place.uncertain !== null) return new Branch(outcome, null);
     const proof = syntax.span(subject);
     return new Branch(outcome, new Refinements(new Refinement(place, whenTrue, whenFalse, proof, proof)));
@@ -56,11 +58,11 @@ function edges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types
 
 function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>, test: NodeId,
     composed: owned<Branch | null>, writes: mut<Initialization>, reports: mut<Reports>): Branch | null {
-    let node = syntax.ungroup(test);
+    let node = legacyUngroup(syntax, test);
     let positive = true;
-    while (syntax.kind(node).same(formLogicalNot)) {
+    while (legacyKind(syntax, node).same(formLogicalNot)) {
         positive = !positive;
-        node = syntax.ungroup(syntax.child(node, 0));
+        node = legacyUngroup(syntax, syntax.child(node, 0));
     }
     const action = builder.action(node);
     if (composed !== null) {
@@ -81,11 +83,11 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
         return new Branch((action.kind.same(actTrue)) === positive ? thenOnly : elseOnly, null);
     }
     if (action !== null && action.kind.same(actTypeTest)) {
-        return edges(syntax, builder, owner, types, syntax.argument(node, 0), builder.output.ops.test.get(action).partition, positive, writes);
+        return edges(syntax, builder, owner, types, legacyArgument(syntax, node, 0), builder.output.ops.test.get(action).partition, positive, writes);
     }
     if (action === null || (!action.kind.same(actEqual) && !action.kind.same(actNotEqual))) return null;
-    const first = syntax.ungroup(syntax.child(node, 0));
-    const second = syntax.ungroup(syntax.child(node, 1));
+    const first = legacyUngroup(syntax, syntax.child(node, 0));
+    const second = legacyUngroup(syntax, syntax.child(node, 1));
     const left = builder.action(first);
     const right = builder.action(second);
     const testLeft = left !== null && left.kind.same(actAbsence);

@@ -1,10 +1,13 @@
-import { chargeAccess } from "../model/charges.js";
-import { issueLOCK01, issueLOCK02 } from "../model/codes.js";
+import { legacyUngroup } from "../syntax/legacy.js";
+import { chargeAccess } from "../diagnostics/dimensions.js";
+import { issueLOCK01, issueLOCK02 } from "../diagnostics/codes.js";
 import { actResourceCall } from "./action-kinds.js";
 import { resourceLock } from "./storage-actions.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type NodeId } from "../syntax/node.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
@@ -45,7 +48,7 @@ export class Guards {
             for (let index: uint32 = 0; index < rowCount(this.active); index += 1) {
                 const held = rowAt(this.active, index);
                 if (held.definite !== null && held.definite.id.index() === target.id.index()) {
-                    reports.report(Finding.resource(issueLOCK02, site, syntax.span(held.binding)));
+                    reports.report(Finding.plain(issueLOCK02, site, syntax.span(held.binding)));
                     return false;
                 }
             }
@@ -55,20 +58,20 @@ export class Guards {
     }
 
     release(this: mut<Guards>, binding: NodeId): void {
-        if (popRow(this.active).binding.index() !== binding.index()) throw new Error("Guard release out of order");
+        if (popRow(this.active).binding.position !== binding.position) throw new Error("Guard release out of order");
     }
 }
 
 export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, reports: mut<Reports>): boolean {
-    const call = syntax.ungroup(syntax.child(node, 1));
+    const call = legacyUngroup(syntax, syntax.child(node, 1));
     const action = builder.action(call);
     if (action === null || !action.kind.same(actResourceCall) || !builder.output.ops.resourceCall.get(action).target.operation.same(resourceLock)) {
-        if (action !== null) reports.report(Finding.resource(issueLOCK01, syntax.span(call), syntax.span(node)));
+        if (action !== null) reports.report(Finding.plain(issueLOCK01, syntax.span(call), syntax.span(node)));
         return false;
     }
     if (!writes.live()) return true;
-    const receiver = syntax.ungroup(builder.output.ops.resourceCall.get(action).target.base);
+    const receiver = legacyUngroup(syntax, builder.output.ops.resourceCall.get(action).target.base);
     const type = builder.actionType(receiver);
     if (type === null) throw new Error("Missing lock receiver");
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, receiver, type, reports, Requirements.lock());

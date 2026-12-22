@@ -21,8 +21,8 @@ test("parses two functions with spans and roles", () => {
     assert.equal(tree.childCount(root), 2);
     const helper = tree.child(root, 0);
     const main = tree.child(root, 1);
-    assert.equal(helper.index(), 1);
-    assert.equal(main.index(), 5);
+    assert.equal(helper.position, 1);
+    assert.equal(main.position, 5);
     assert.deepEqual(tree.kind(helper), formFunction);
     assert.deepEqual(tree.kind(main), formFunction);
     assert.deepEqual([tree.span(helper).start(), tree.span(helper).end()], [0, 26]);
@@ -35,7 +35,7 @@ test("parses two functions with spans and roles", () => {
     const mainBlock = tree.child(main, 2);
     const checkNode = (node: typeof helperName, kind: SyntaxForm, position: number, start: number, end: number): void => {
         assert.ok(tree.kind(node).same(kind));
-        assert.equal(node.index(), position);
+        assert.equal(node.position, position);
         assert.equal(tree.childCount(node), 0);
         assert.deepEqual([tree.span(node).start(), tree.span(node).end()], [start, end]);
     };
@@ -53,11 +53,11 @@ test("parses two functions with spans and roles", () => {
     assert.equal(tree.isExported(main), true);
     const helperId = tree.file(0).findName("helper");
     if (helperId === null) assert.fail("helper lookup");
-    assert.equal(helperId.index(), 0);
+    assert.equal(helperId.position, 0);
     const mainId = tree.file(0).findName("main");
     if (mainId === null) assert.fail("main lookup");
-    assert.notEqual(mainId.index(), helperId.index());
-    assert.equal(mainId.index(), tree.nameId(mainName).index());
+    assert.notEqual(mainId.position, helperId.position);
+    assert.equal(mainId.position, tree.nameId(mainName).position);
     assert.equal(tree.file(0).findName("missing"), null);
     assert.throws(() => tree.child(root, 2));
     assert.throws(() => tree.child(helperName, 0));
@@ -89,6 +89,6 @@ test("grows lookup tables for many functions", () => {
         assert.equal(tree.spelling(binding), name);
         const id = tree.file(0).findName(name);
         if (id === null) assert.fail(name);
-        assert.equal(id.index(), tree.nameId(binding).index());
+        assert.equal(id.position, tree.nameId(binding).position);
     }
 });

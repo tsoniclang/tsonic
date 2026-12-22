@@ -1,11 +1,13 @@
-import { issueBODY03 } from "../model/codes.js";
+import { legacyKind, formLogicalAnd, formLogicalNot, formStrictEqual } from "../syntax/legacy.js";
+import { issueBODY03 } from "../diagnostics/codes.js";
 import { kindAbsence, kindBoolean, kindInterface, kindNever, kindNominal, kindString, kindUnion, kindVoid } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actAndThen, actConditional, actEqual, actNot, actNotEqual, actOrElse } from "./action-kinds.js";
-import { formLogicalAnd, formLogicalNot, formStrictEqual } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { NodeId, TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { type NodeId } from "../syntax/node.js";
+import { type TypeId } from "../base/ids.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import type { mut } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -21,13 +23,13 @@ export function condition(syntax: Syntax, builder: BodyBuilder, types: Types, no
     if (operand === null) return false;
     const kind = types.kind(operand.type);
     if (kind.same(kindBoolean) || kind.same(kindNever)) return true;
-    reports.report(Finding.mismatch(issueBODY03, syntax.span(node), null, "Boolean", typeName(kind)));
+    reports.report(Finding.difference(issueBODY03, syntax.span(node), null, "Boolean", typeName(kind)));
     return false;
 }
 
 export function logical(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, visit: Visit, reports: mut<Reports>): Action | null {
     const node = visit.node;
-    const kind = syntax.kind(node);
+    const kind = legacyKind(syntax, node);
     const left = condition(syntax, builder, types, syntax.child(node, 0), reports);
     if (reports.stopped()) return null;
     if (kind.same(formLogicalNot)) return left ? evaluation(actNot, types.primitive(kindBoolean)) : null;
@@ -45,21 +47,23 @@ export function equality(syntax: Syntax, bindings: Bindings, builder: BodyBuilde
     const kind = types.kind(left.type);
     const other = types.kind(right.type);
     if (kind.same(kindVoid) || other.same(kindVoid)) {
-        reports.report(Finding.mismatch(issueBODY03, syntax.span(kind.same(kindVoid) ? first : second), null, "Scalar", "Void"));
+        reports.report(Finding.difference(issueBODY03, syntax.span(kind.same(kindVoid) ? first : second),
+            null, "Scalar", "Void"));
         return null;
     }
     if (!kind.same(kindAbsence) && !other.same(kindAbsence) && !kind.same(kindNever) && !other.same(kindNever)) {
         const identity = kind.same(kindNominal) && bindings.hasReferenceDecorator(types.nominalOwner(left.type));
         if (!identity && !kind.same(kindString) && !kind.same(kindBoolean) && !kind.numeric()) {
-            reports.report(Finding.mismatch(issueBODY03, syntax.span(first), null, "Scalar", typeName(kind)));
+            reports.report(Finding.difference(issueBODY03, syntax.span(first), null, "Scalar", typeName(kind)));
             return null;
         }
-        if (left.type.index() !== right.type.index()) {
-            reports.report(Finding.mismatch(issueBODY03, syntax.span(second), syntax.span(first), typeName(kind), typeName(other)));
+        if (left.type.position !== right.type.position) {
+            reports.report(Finding.difference(issueBODY03, syntax.span(second),
+                syntax.span(first), typeName(kind), typeName(other)));
             return null;
         }
     }
-    const operation = syntax.kind(node).same(formStrictEqual) ? actEqual : actNotEqual;
+    const operation = legacyKind(syntax, node).same(formStrictEqual) ? actEqual : actNotEqual;
     return evaluation(operation, types.primitive(kindBoolean));
 }
 
@@ -88,15 +92,16 @@ export function coalesce(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut
     const kind = headers.types().kind(left);
     const other = headers.types().kind(right);
     if (kind.same(kindVoid) || other.same(kindVoid)) {
-        reports.report(Finding.mismatch(issueBODY03, syntax.span(kind.same(kindVoid) ? first : second), null, "Value", "Void"));
+        reports.report(Finding.difference(issueBODY03, syntax.span(kind.same(kindVoid) ? first : second),
+            null, "Value", "Void"));
         return null;
     }
     const present = visit.present ?? left;
     const result = kind.same(kindNever) ? left : joinChoice(syntax, builder, headers, node, first, present, second, right, visit.expected, reports);
     if (result === null) {
         if (visit.deferJoin && !reports.stopped()) return visit.retainJoin(syntax, builder);
-        if (!reports.stopped()) reports.report(Finding.mismatch(issueBODY03, syntax.span(second), syntax.span(first),
-            typeName(headers.types().kind(present)), typeName(other)));
+        if (!reports.stopped()) reports.report(Finding.difference(issueBODY03, syntax.span(second),
+            syntax.span(first), typeName(headers.types().kind(present)), typeName(other)));
         return null;
     }
     return builder.output.ops.addCoalesce(result, present, visit.delivery());
@@ -117,8 +122,8 @@ export function conditional(syntax: Syntax, builder: mut<BodyBuilder>, headers: 
     if (type === null) {
         if (valid && visit.deferJoin && !reports.stopped()) return visit.retainJoin(syntax, builder);
         if (!reports.stopped()) {
-            reports.report(Finding.mismatch(issueBODY03, syntax.span(second), syntax.span(first),
-                typeName(headers.types().kind(left)), typeName(headers.types().kind(right))));
+            reports.report(Finding.difference(issueBODY03, syntax.span(second),
+                syntax.span(first), typeName(headers.types().kind(left)), typeName(headers.types().kind(right))));
         }
         return null;
     }

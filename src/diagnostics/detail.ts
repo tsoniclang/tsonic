@@ -1,0 +1,143 @@
+import type { ActualText, EvaluationFault, SourceCode, ExpectedText, Production, TokenKind } from "../platform/vocabulary.js";
+import { is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+// Priority is the public tie-breaker for findings with the same primary span.
+// It is independent of spelling and never decides which data a finding carries.
+export class DiagnosticCode implements ImplicitlyCopyable {
+    readonly name: SourceCode;
+    readonly priority: uint32;
+
+    constructor(name: SourceCode, priority: uint32) {
+        this.name = name;
+        this.priority = priority;
+    }
+}
+
+// Only findings that need additional data use a parameterized code.
+export class Code<Data> implements ImplicitlyCopyable {
+    readonly diagnostic: DiagnosticCode;
+
+    constructor(name: SourceCode, priority: uint32) {
+        this.diagnostic = new DiagnosticCode(name, priority);
+    }
+}
+
+export type Actual = ActualText | uint32;
+export type Expected = ExpectedText | uint32;
+
+export class Reference implements ImplicitlyCopyable {
+    readonly code: DiagnosticCode;
+    readonly spelling: string;
+
+    constructor(code: DiagnosticCode, spelling: string) {
+        this.code = code;
+        this.spelling = spelling;
+    }
+}
+
+export class ExpectedName implements ImplicitlyCopyable {
+    readonly code: DiagnosticCode;
+    readonly expected: Expected;
+    readonly spelling: string;
+
+    constructor(code: DiagnosticCode, expected: Expected, spelling: string) {
+        this.code = code;
+        this.expected = expected;
+        this.spelling = spelling;
+    }
+}
+
+export class Wanted implements ImplicitlyCopyable {
+    readonly code: DiagnosticCode;
+    readonly expected: Expected;
+
+    constructor(code: DiagnosticCode, expected: Expected) {
+        this.code = code;
+        this.expected = expected;
+    }
+}
+
+export class Difference implements ImplicitlyCopyable {
+    readonly code: DiagnosticCode;
+    readonly expected: Expected;
+    readonly actual: Actual;
+
+    constructor(code: DiagnosticCode, expected: Expected, actual: Actual) {
+        this.code = code;
+        this.expected = expected;
+        this.actual = actual;
+    }
+}
+
+export class FaultReport implements ImplicitlyCopyable {
+    readonly code: DiagnosticCode;
+    readonly fault: EvaluationFault;
+
+    constructor(code: DiagnosticCode, fault: EvaluationFault) {
+        this.code = code;
+        this.fault = fault;
+    }
+}
+
+export class Decorator implements ImplicitlyCopyable {
+    readonly code: DiagnosticCode;
+    readonly spelling: string;
+
+    constructor(code: DiagnosticCode, spelling: string) {
+        this.code = code;
+        this.spelling = spelling;
+    }
+}
+
+export class Unsupported implements ImplicitlyCopyable {
+    readonly code: DiagnosticCode;
+    readonly production: Production;
+    readonly actual: TokenKind;
+
+    constructor(code: DiagnosticCode, production: Production, actual: TokenKind) {
+        this.code = code;
+        this.production = production;
+        this.actual = actual;
+    }
+}
+
+export type Detail = DiagnosticCode | Reference | ExpectedName | Wanted | Difference | FaultReport | Decorator | Unsupported;
+
+function unsupportedCode(failure: Unsupported): DiagnosticCode { return failure.code; }
+
+export function diagnosticCode(detail: Detail): DiagnosticCode {
+    if (is<DiagnosticCode>(detail)) return detail;
+    if (is<Reference>(detail)) return detail.code;
+    if (is<ExpectedName>(detail)) return detail.code;
+    if (is<Wanted>(detail)) return detail.code;
+    if (is<Difference>(detail)) return detail.code;
+    if (is<FaultReport>(detail)) return detail.code;
+    if (is<Decorator>(detail)) return detail.code;
+    return unsupportedCode(detail);
+}
+
+export function expectedValue(detail: Detail): Expected | null {
+    if (is<Wanted>(detail)) return detail.expected;
+    if (is<ExpectedName>(detail)) return detail.expected;
+    if (is<Difference>(detail)) return detail.expected;
+    return null;
+}
+
+export function actualValue(detail: Detail): Actual | null {
+    if (is<Difference>(detail)) return detail.actual;
+    if (is<Unsupported>(detail)) return detail.actual;
+    if (is<FaultReport>(detail)) return detail.fault;
+    return null;
+}
+
+export function productionName(detail: Detail): Production | null {
+    if (is<Decorator>(detail)) return "Decorator";
+    if (is<Unsupported>(detail)) return detail.production;
+    return null;
+}
+
+export function writtenName(detail: Detail): string | null {
+    if (is<Reference>(detail)) return detail.spelling;
+    if (is<ExpectedName>(detail)) return detail.spelling;
+    if (is<Decorator>(detail)) return detail.spelling;
+    return null;
+}

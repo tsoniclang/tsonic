@@ -1,11 +1,14 @@
-import { chargeAccess, chargeFlow } from "../model/charges.js";
-import { issueMOVE02 } from "../model/codes.js";
+import { legacyFieldType, legacyKind, legacyParameter, legacyReadonlyField, legacyUngroup, formConst,
+    formMethod } from "../syntax/legacy.js";
+import { chargeAccess, chargeFlow } from "../diagnostics/dimensions.js";
+import { issueMOVE02 } from "../diagnostics/codes.js";
 import { actArrowParameter, actFieldRead, actLocalRead, actParameterRead, actReceiver } from "./action-kinds.js";
-import { formConst, formMethod } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type NodeId } from "../syntax/node.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
 import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
@@ -21,9 +24,9 @@ export function ownedRoot(syntax: Syntax, bindings: Bindings, headers: Headers, 
         return binding !== null && binding.kind.same(actArrowParameter) && !builder.output.ops.arrow.get(binding).access.owned() ? null : builder.output.ops.local.get(action).local;
     }
     if (action.kind.same(actParameterRead) && headers.types().parameterAccess(headers.callableType(syntax, owner), builder.output.ops.parameter.get(action).parameter).owned()) {
-        return syntax.parameter(bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
+        return legacyParameter(syntax, bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
     }
-    if (action.kind.same(actReceiver) && syntax.kind(bindings.definition(owner)).same(formMethod)
+    if (action.kind.same(actReceiver) && legacyKind(syntax, bindings.definition(owner)).same(formMethod)
         && headers.receiverAccess(syntax, owner).owned()) return bindings.definition(owner);
     return null;
 }
@@ -31,7 +34,7 @@ export function ownedRoot(syntax: Syntax, bindings: Bindings, headers: Headers, 
 export function extractable(syntax: Syntax, bindings: Bindings, headers: Headers, owner: DeclarationId, builder: BodyBuilder, input: NodeId,
     reports: mut<Reports>): boolean {
     const site = syntax.span(input);
-    const leaf = syntax.ungroup(input);
+    const leaf = legacyUngroup(syntax, input);
     let current = leaf;
     while (true) {
         if (!reports.admitWork(chargeAccess, 1, site)) return false;
@@ -39,13 +42,13 @@ export function extractable(syntax: Syntax, bindings: Bindings, headers: Headers
         if (action === null) return false;
         if (!action.kind.same(actFieldRead)) {
             const root = ownedRoot(syntax, bindings, headers, owner, builder, action);
-            return root !== null && !syntax.kind(root).same(formConst) && (action.kind.same(actReceiver)
-                || ((action.kind.same(actLocalRead) || action.kind.same(actParameterRead)) && action.type.index() === builder.output.ops.storageOf(action).index()));
+            return root !== null && !legacyKind(syntax, root).same(formConst) && (action.kind.same(actReceiver)
+                || ((action.kind.same(actLocalRead) || action.kind.same(actParameterRead)) && action.type.position === builder.output.ops.storageOf(action).position));
         }
-        if ((current.index() !== leaf.index() && action.type.index() !== builder.output.ops.field.get(action).storage.index())
-            || syntax.readonlyField(bindings.definition(builder.output.ops.field.get(action).field))
-            || !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.output.ops.field.get(action).field))).value()) return false;
-        current = syntax.ungroup(syntax.child(current, 0));
+        if ((current.position !== leaf.position && action.type.position !== builder.output.ops.field.get(action).storage.position)
+            || legacyReadonlyField(syntax, bindings.definition(builder.output.ops.field.get(action).field))
+            || !headers.loanAccess(bindings, legacyFieldType(syntax, bindings.definition(builder.output.ops.field.get(action).field))).value()) return false;
+        current = legacyUngroup(syntax, syntax.child(current, 0));
     }
 }
 
@@ -112,7 +115,7 @@ export class Holes {
 
     leaving(index: uint32, boundary: NodeId): PlaceId | null {
         const fragment = this.at(index);
-        return !fragment.terminal && fragment.boundary.index() >= boundary.index() ? fragment.place.id : null;
+        return !fragment.terminal && fragment.boundary.position >= boundary.position ? fragment.place.id : null;
     }
 
     first(): Span | null { return rowCount(this.active) === 0 ? null : this.at(0).origin; }
@@ -128,7 +131,7 @@ export class Holes {
     complete(boundary: NodeId, site: Span, reports: mut<Reports>): boolean {
         const origin = this.outstanding(boundary, site, reports);
         if (origin === null) return !reports.stopped();
-        if (reports.admitWork(chargeFlow, 1, site)) reports.report(Finding.access(issueMOVE02, site, origin));
+        if (reports.admitWork(chargeFlow, 1, site)) reports.report(Finding.plain(issueMOVE02, site, origin));
         return false;
     }
 
@@ -137,12 +140,12 @@ export class Holes {
             if (!reports.admitWork(chargeFlow, 1, site)) return false;
             const hole = this.at(index);
             const path = hole.place;
-            if (place.root.index() !== path.root.index() || (installing && !hole.terminal && path.id.index() === place.id.index())) continue;
+            if (place.root.position !== path.root.position || (installing && !hole.terminal && path.id.index() === place.id.index())) continue;
             const shorter = place.depth < path.depth ? place : path;
             const longer = place.depth < path.depth ? path : place;
             if (!reports.admitWork(chargeFlow, longer.depth - shorter.depth, site)) return false;
             if (paths.contains(shorter, longer)) {
-                reports.report(Finding.access(issueMOVE02, site, hole.origin));
+                reports.report(Finding.plain(issueMOVE02, site, hole.origin));
                 return false;
             }
         }

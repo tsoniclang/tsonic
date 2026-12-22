@@ -1,21 +1,27 @@
-import { chargeCandidate, chargeConformance } from "../model/charges.js";
-import { issueBOUND01, issueCALL06, issueLOCAL01 } from "../model/codes.js";
+import { legacyArrowResult, legacyDefinitionName, legacyFirstArgument, legacyLocalType, legacyParameter,
+    legacyParameterCount, legacyStaticLiteral, legacyTypeArguments, legacyTypeParameters } from "../syntax/legacy.js";
+import { IdList } from "../base/id-list.js";
+import { chargeCandidate, chargeConformance } from "../diagnostics/dimensions.js";
+import { issueBOUND01, issueCALL06, issueKIND02, issueKIND03, issueLOCAL01, issueSIG03 } from "../diagnostics/codes.js";
 import { kindApplication, kindCallable, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindVoid } from "../model/type-kinds.js";
 import type { ThreadUse } from "../signatures/threads.js";
 import { namedInput } from "./static-inputs.js";
 import type { LocalFlow } from "./locals.js";
 import { staticLiteral } from "../signatures/static.js";
-import { type DeclarationId, type NodeId, sameTypeId, type TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
 import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import { permitsThread, permitsTransfer } from "../signatures/contracts.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Environment, TypeList } from "../types/type-rows.js";
+import { type Environment } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
@@ -93,7 +99,7 @@ class Arm {
 
     propose(this: mut<Arm>, slot: uint32, type: TypeId, site: Span): boolean {
         const previous = this.assigned.insert(slot, 0, rowCount(this.inferred));
-        if (previous !== null) return rowAt(this.inferred, previous).type.index() === type.index();
+        if (previous !== null) return rowAt(this.inferred, previous).type.position === type.position;
         appendRow(this.inferred, new Solution(slot, type, site, false));
         return true;
     }
@@ -118,7 +124,7 @@ class Arm {
         if (this.deferred === null) return true;
         const count = solution.count();
         if (!reports.admitWork(chargeCandidate, count + rowCount(this.deferred), site)) return false;
-        let actuals = new TypeList();
+        let actuals = new IdList<TypeDomain>();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const row = this.assigned.lookup(slot, 0);
             const fixed = row === null ? solution.at(slot) : rowAt(this.inferred, row).type;
@@ -133,7 +139,7 @@ class Arm {
             if (image === null) return false;
             const actual = headers.types().open(pair.actual)
                 ? builder.substitutions.project(headers.editTypes(), context, pair.actual, reports, site) : pair.actual;
-            if (actual === null || (!headers.types().open(image) && image.index() !== actual.index())) return false;
+            if (actual === null || (!headers.types().open(image) && image.position !== actual.position)) return false;
         }
         return true;
     }
@@ -179,7 +185,7 @@ class Solutions {
 
     fixed(types: Types, arm: TypeId): TypeId | null {
         const variable = types.variable(arm);
-        return variable.declaration.index() === this.owner.index() ? this.at(variable.position) : arm;
+        return variable.declaration.position === this.owner.position ? this.at(variable.position) : arm;
     }
 
     count(): uint32 { return rowCount(this.values); }
@@ -192,7 +198,7 @@ class Solutions {
         argument: PendingArrow, reports: mut<Reports>, scan: mut<Match>): boolean {
         const arrow = argument.site;
         if (!headers.types().kind(formal).same(kindCallable) || (scan.proposal === null && !headers.types().open(formal))) return true;
-        const count = syntax.parameterCount(arrow);
+        const count = legacyParameterCount(syntax, arrow);
         if (count !== headers.types().parameterCount(formal)) return true;
         if (!reports.admitWork(chargeCandidate, count + 1, syntax.span(arrow))) return false;
         if (scan.proposal !== null) {
@@ -203,12 +209,12 @@ class Solutions {
             }
         }
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            const parameter = syntax.parameter(arrow, slot);
-            if (syntax.localType(parameter) === null) continue;
+            const parameter = legacyParameter(syntax, arrow, slot);
+            if (legacyLocalType(syntax, parameter) === null) continue;
             const actual = headers.typeAt(parameter);
             if (actual === null || !this.match(headers.types(), headers.types().parameterType(formal, slot), actual, syntax.span(parameter), reports, scan)) return false;
         }
-        const result = syntax.arrowResult(arrow);
+        const result = legacyArrowResult(syntax, arrow);
         if (result === null) return true;
         const actual = headers.typeAt(result);
         return actual !== null && this.match(headers.types(), headers.types().resultType(formal), actual, syntax.span(result), reports, scan);
@@ -223,21 +229,21 @@ class Solutions {
             const input = pair.formal;
             const value = pair.actual;
             if (!types.open(input)) {
-                if (scan.proposal !== null && input.index() !== value.index()) return false;
+                if (scan.proposal !== null && input.position !== value.position) return false;
                 continue;
             }
             const kind = types.kind(input);
             if (kind.same(kindVariable)) {
                 const variable = types.variable(input);
                 const position = variable.position;
-                if (variable.declaration.index() !== this.owner.index()) {
-                    if (scan.proposal !== null && input.index() !== value.index()) return false;
+                if (variable.declaration.position !== this.owner.position) {
+                    if (scan.proposal !== null && input.position !== value.position) return false;
                     continue;
                 }
                 if (scan.proposal === null && position < this.explicit) continue;
                 const known = this.at(position);
                 if (known !== null) {
-                    if (known.index() !== value.index()) return false;
+                    if (known.position !== value.position) return false;
                 } else if (scan.proposal === null) this.assign(new Solution(position, value, site, false));
                 else if (!scan.proposal.propose(position, value, site)) return false;
                 continue;
@@ -250,11 +256,11 @@ class Solutions {
                 if (scan.proposal !== null) return false;
                 continue;
             }
-            if (scan.seen.insert(input.index(), value.index(), 0) !== null) continue;
+            if (scan.seen.insert(input.position, value.position, 0) !== null) continue;
             if (kind.same(kindNominal) || kind.same(kindInterface) || kind.same(kindApplication) || kind.library()) {
                 const equal = kind.same(kindNominal) || kind.same(kindInterface)
-                    ? types.nominalOwner(input).index() === types.nominalOwner(value).index()
-                    : !kind.same(kindApplication) || types.applicationHead(input).index() === types.applicationHead(value).index();
+                    ? types.nominalOwner(input).position === types.nominalOwner(value).position
+                    : !kind.same(kindApplication) || types.applicationHead(input).position === types.applicationHead(value).position;
                 if (!equal) {
                     if (scan.proposal !== null) return false;
                     continue;
@@ -285,13 +291,13 @@ class Solutions {
     defaultLiteral(this: mut<Solutions>, types: mut<Types>, input: TypeId, literals: PendingOperands, position: uint32, site: Span): boolean {
         if (!types.kind(input).same(kindVariable)) return true;
         const variable = types.variable(input);
-        if (variable.declaration.index() !== this.owner.index()) return true;
+        if (variable.declaration.position !== this.owner.position) return true;
         const slot = variable.position;
         const known = rowAt(this.values, slot);
         if (known !== null && !known.defaulted) return true;
         if (!literals.hasLiteral(position)) return true;
         const inferred = types.primitive(literals.literal(position).defaultDomain().kind);
-        if (known !== null) return known.type.index() === inferred.index();
+        if (known !== null) return known.type.position === inferred.position;
         this.assign(new Solution(slot, inferred, site, true));
         return true;
     }
@@ -333,14 +339,14 @@ class CallableEquation {
             if (!headers.types().kind(arm).same(kindCallable) || headers.types().parameterCount(arm) !== arity) continue;
             const shape = this.arrow === null ? this.checkedType() : this.arrow.shape(syntax, builder.bindings, headers, arm, reports);
             if (reports.stopped()) return false;
-            if (shape !== null && shape.index() === arm.index()) return true;
+            if (shape !== null && shape.position === arm.position) return true;
         }
         return false;
     }
 
     private uniqueArm(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, solution: mut<Solutions>,
         reports: mut<Reports>): Arm | null {
-        const arity = this.arrow === null ? headers.types().parameterCount(this.checkedType()) : syntax.parameterCount(this.arrow.site);
+        const arity = this.arrow === null ? headers.types().parameterCount(this.checkedType()) : legacyParameterCount(syntax, this.arrow.site);
         const count = headers.types().alternativeCount(this.formal);
         if (!reports.admitWork(chargeCandidate, count, this.site)) return null;
         let found: Arm | null = null;
@@ -415,31 +421,33 @@ type Trial = Choice<Candidate, Finding>;
 export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, call: NodeId, position: uint32,
     declaration: DeclarationId, signature: TypeId, method: MethodSelection | null,
     literals: PendingOperands | null, locals: mut<LocalFlow>, reports: mut<Reports>): Trial | null {
-    const definition = syntax.definition(declaration.index());
-    const list = syntax.typeParameters(definition);
-    const supplied = syntax.typeArguments(call);
+    const definition = syntax.definition(declaration.position);
+    const list = legacyTypeParameters(syntax, definition);
+    const supplied = legacyTypeArguments(syntax, call);
     const explicit: uint32 = supplied === null ? 0 : syntax.childCount(supplied);
     const count: uint32 = list === null ? 0 : syntax.childCount(list);
     const site = syntax.span(call);
     if (supplied !== null && explicit > count) {
-        return chooseRight<Candidate, Finding>(Finding.arity(syntax.span(supplied), syntax.span(syntax.definitionName(definition)), count, explicit));
+        return chooseRight<Candidate, Finding>(Finding.difference(issueSIG03, syntax.span(supplied),
+            syntax.span(legacyDefinitionName(syntax, definition)), count, explicit));
     }
     if (list === null) return chooseLeft<Candidate, Finding>(new Candidate(position, signature, null, null));
     if (!reports.admitWork(chargeCandidate, count, site)) return null;
     let solution = new Solutions(declaration, explicit, count);
-    let parameters = new TypeList();
+    let parameters = new IdList<TypeDomain>();
     let hasConstructor = false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         if (supplied !== null && slot < explicit) {
             const node = syntax.child(supplied, slot);
             const domain = headers.types().bounds.binderDomain(declaration, slot);
-            const literal = syntax.staticLiteral(node);
+            const literal = legacyStaticLiteral(syntax, node);
             const source = builder.inputSource(node);
             let actual: TypeId | null;
             if (literal) actual = domain === null ? null : staticLiteral(syntax, headers.editTypes(), node, domain, reports);
             else if (source !== null && domain !== null) {
                 if (!builder.preparation.trial() && source.local !== null && !locals.writes.readableInput(node)) {
-                    return chooseRight<Candidate, Finding>(Finding.local(issueLOCAL01, syntax.span(node), syntax.span(syntax.child(source.local, 0))));
+                    return chooseRight<Candidate, Finding>(Finding.plain(issueLOCAL01,
+                        syntax.span(node), syntax.span(syntax.child(source.local, 0))));
                 }
                 const input = namedInput(syntax, headers, builder, locals, node, domain, reports);
                 if (input === null) return null;
@@ -448,12 +456,14 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             if (reports.stopped() || builder.preparation.pending()) return null;
             if (actual === null && !literal && source === null) return null;
             if (actual === null || !sameTypeId(headers.types().staticDomain(actual), domain)) {
-                return chooseRight<Candidate, Finding>(Finding.staticArgument(syntax.span(node), syntax.span(syntax.child(list, slot))));
+                return chooseRight<Candidate, Finding>(Finding.plain(issueKIND03,
+                    syntax.span(node), syntax.span(syntax.child(list, slot))));
             }
             const expected = headers.types().bounds.binderArity(declaration, slot);
             const arity = headers.types().constructorArity(actual);
             if (arity !== expected) {
-                return chooseRight<Candidate, Finding>(Finding.kindArgument(syntax.span(node), syntax.span(syntax.child(list, slot)), expected, arity));
+                return chooseRight<Candidate, Finding>(Finding.difference(issueKIND02, syntax.span(node),
+                    syntax.span(syntax.child(list, slot)), expected, arity));
             }
             const reason = headers.requirement(declaration, slot);
             if (reason !== null && headers.types().kind(actual).same(kindVoid)) return chooseRight<Candidate, Finding>(reason.missing(syntax.span(node)));
@@ -462,7 +472,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             parameters.append(arity > 0 ? actual : headers.editTypes().parameter(declaration, slot));
         } else {
             if (headers.types().bounds.binderArity(declaration, slot) !== 0) {
-                return chooseRight<Candidate, Finding>(Finding.member(issueCALL06, site, syntax.span(syntax.child(list, slot))));
+                return chooseRight<Candidate, Finding>(Finding.plain(issueCALL06, site, syntax.span(syntax.child(list, slot))));
             }
             parameters.append(headers.editTypes().parameter(declaration, slot));
         }
@@ -472,7 +482,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         if (domain === null) return null;
         const inputs = headers.types().parameterCount(domain);
         if (!reports.admitWork(chargeCandidate, inputs, site)) return null;
-        const first = syntax.firstArgument(call);
+        const first = legacyFirstArgument(syntax, call);
         let direct = new Match(false);
         let deferred: List<CallableEquation> | null = null;
         for (let slot: uint32 = 0; slot < inputs; slot += 1) {
@@ -502,7 +512,8 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             }
             if (!matches) {
                 if (reports.stopped()) return null;
-                return chooseRight<Candidate, Finding>(Finding.member(issueCALL06, syntax.span(node), syntax.span(syntax.parameter(definition, slot))));
+                return chooseRight<Candidate, Finding>(Finding.plain(issueCALL06,
+                    syntax.span(node), syntax.span(legacyParameter(syntax, definition, slot))));
             }
         }
         if (deferred !== null && !settleCallables(syntax, headers, builder, solution, deferred, reports, site)) return null;
@@ -512,20 +523,21 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
                 const origin = syntax.span(syntax.child(call, first + slot));
                 const formal = headers.types().parameterType(domain, slot);
                 if (!solution.defaultLiteral(headers.editTypes(), formal, literals, first + slot, origin)) {
-                    return chooseRight<Candidate, Finding>(Finding.member(issueCALL06, origin, syntax.span(syntax.parameter(definition, slot))));
+                    return chooseRight<Candidate, Finding>(Finding.plain(issueCALL06,
+                        origin, syntax.span(legacyParameter(syntax, definition, slot))));
                 }
             }
             if (deferred !== null && before !== solution.progress()
                 && !settleCallables(syntax, headers, builder, solution, deferred, reports, site)) return null;
         }
     }
-    let argumentsList = new TypeList();
+    let argumentsList = new IdList<TypeDomain>();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const actual = solution.at(slot);
         const binder = syntax.span(syntax.child(list, slot));
-        if (actual === null) return chooseRight<Candidate, Finding>(Finding.member(issueCALL06, site, binder));
+        if (actual === null) return chooseRight<Candidate, Finding>(Finding.plain(issueCALL06, site, binder));
         if (!sameTypeId(headers.types().staticDomain(actual), headers.types().bounds.binderDomain(declaration, slot))) {
-            return chooseRight<Candidate, Finding>(Finding.staticArgument(solution.site(slot), binder));
+            return chooseRight<Candidate, Finding>(Finding.plain(issueKIND03, solution.site(slot), binder));
         }
         const reason = headers.requirement(declaration, slot);
         if (headers.types().kind(actual).same(kindVoid) && reason !== null) return chooseRight<Candidate, Finding>(reason.missing(solution.site(slot)));
@@ -548,7 +560,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         if (!thread || !permitsTransfer(headers.types(), headers.types().bounds.transferBound(declaration, slot), actual, reports, origin)
             || (group !== null && headers.types().kind(actual).same(kindVoid))) {
             if (reports.stopped()) return null;
-            return chooseRight<Candidate, Finding>(Finding.member(issueBOUND01, origin, syntax.span(syntax.child(list, slot))));
+            return chooseRight<Candidate, Finding>(Finding.plain(issueBOUND01, origin, syntax.span(syntax.child(list, slot))));
         }
         if (group === null) continue;
         if (method !== null && method.access !== null && enclosing === null) {
@@ -564,7 +576,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
             if (!reports.admitWork(chargeConformance, 1, origin)) return null;
             if (headers.resolveClaim(builder.substitutions, receiver, actual, required, enclosing, context, reports, origin) === null) {
                 if (reports.stopped()) return null;
-                return chooseRight<Candidate, Finding>(Finding.member(issueBOUND01, origin, syntax.span(required.head)));
+                return chooseRight<Candidate, Finding>(Finding.plain(issueBOUND01, origin, syntax.span(required.head)));
             }
         }
     }

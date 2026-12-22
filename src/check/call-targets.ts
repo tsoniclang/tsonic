@@ -1,8 +1,9 @@
 import { actConstruct, actConvert, actExplicitCopy, actExternalCall, actExternalTarget, actFinFrom, actFunctionTarget,
     actMethodCall, actMethodName, actMethodTarget, actOperatorCall, actOperatorUpdate, actResourceBuild,
     actResourceCall, actSourceCall, actTypeTest, actValueCall } from "./action-kinds.js";
-import type { Environment } from "../types/type-rows.js";
-import type { DeclarationId, TypeId } from "../model/ids.js";
+import { type Environment } from "../types/type-rows.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId } from "../base/ids.js";
 import { Error } from "../platform/core.js";
 import type { Action } from "./action-columns.js";
 import type { Actions } from "./operations.js";

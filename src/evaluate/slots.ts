@@ -1,17 +1,18 @@
+import { legacyKind, legacyParameter, formMethod, formParameter } from "../syntax/legacy.js";
 import { actConditionalLocalWrite, actConditionalParameterWrite, actLocalCopy, actLocalPlace, actLocalRead,
     actParameterCopy, actParameterPlace, actParameterRead, actReceiver, actReceiverCopy, actReplaceLocal,
     actReplaceParameter } from "../check/action-kinds.js";
-import { formMethod, formParameter } from "../syntax/forms.js";
 import type { CaptureStore } from "./functions.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Action } from "../check/action-columns.js";
 import type { Actions } from "../check/operations.js";
-import type { CaptureId, InstanceId, NodeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
-import type { EvaluationSite } from "../model/limits.js";
+import { type CaptureId, type InstanceId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { EvaluationSite } from "../diagnostics/trail.js";
 import { move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import { AggregateTable, CallId, FailureId, Location, aggregate, direct, interfaceValue, isLocation, readDirect,
     storedLocation, takeStored, type Aggregate, type AggregateId, type FailureOrigin, type RuntimeValue, type Slot,
@@ -201,13 +202,13 @@ export class CallStorage {
         this.locals = new PairIndex();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             if (!reports.admitOperation(site) || !reports.admitEvaluationBytes(site, 16)) return false;
-            this.locals.insert(syntax.parameter(arrow, slot).index(), 0, slot);
+            this.locals.insert(legacyParameter(syntax, arrow, slot).position, 0, slot);
         }
         return true;
     }
 
     localSlot(node: NodeId): uint32 {
-        const slot = this.locals === null ? null : this.locals.lookup(node.index(), 0);
+        const slot = this.locals === null ? null : this.locals.lookup(node.position, 0);
         if (slot === null) throw new Error("Missing local storage");
         return slot;
     }
@@ -247,14 +248,14 @@ export class CallStorage {
 
     bind(this: mut<CallStorage>, node: NodeId, value: owned<Stored>): void {
         if (this.locals === null) this.locals = new PairIndex();
-        const previous = this.locals.insert(node.index(), 0, rowCount(this.slots));
+        const previous = this.locals.insert(node.position, 0, rowCount(this.slots));
         if (previous === null) appendRow(this.slots, value);
         else replaceRow(this.slots, previous, value);
     }
 
     priorSlot(ops: Actions, action: Action): uint32 | null {
         if (action.kind.same(actReplaceLocal) || action.kind.same(actConditionalLocalWrite)) {
-            return this.locals === null ? null : this.locals.lookup(ops.local.get(action).local.index(), 0);
+            return this.locals === null ? null : this.locals.lookup(ops.local.get(action).local.position, 0);
         }
         if (action.kind.same(actParameterPlace) || action.kind.same(actLocalPlace)) return this.direct(ops, action);
         if (action.kind.same(actReplaceParameter) || action.kind.same(actConditionalParameterWrite)) return this.parameterSlot(ops.parameter.get(action).parameter);
@@ -262,7 +263,7 @@ export class CallStorage {
     }
 
     withdraw(this: mut<CallStorage>, syntax: Syntax, builder: BodyBuilder, source: NodeId): RuntimeValue | null {
-        const kind = syntax.kind(source);
+        const kind = legacyKind(syntax, source);
         let slot: uint32;
         if (kind.same(formMethod)) slot = 0;
         else if (kind.same(formParameter)) {
@@ -270,7 +271,7 @@ export class CallStorage {
             if (parameter === null) throw new Error("Missing cleanup parameter");
             slot = this.firstParameter + parameter;
         } else {
-            const index = this.locals === null ? null : this.locals.lookup(source.index(), 0);
+            const index = this.locals === null ? null : this.locals.lookup(source.position, 0);
             if (index === null) return null;
             slot = index;
         }

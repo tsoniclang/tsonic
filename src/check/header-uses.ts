@@ -1,5 +1,5 @@
 import { type SyntaxForm, formConstructor, formDecorator, formFunction, formMethod, formPrivate, formPublic,
-    formReadonly, formStatic, formStaticMethod } from "../syntax/forms.js";
+    formReadonly, formStatic, formStaticMethod } from "../syntax/legacy.js";
 import { Error, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 
 export class HeaderUse implements ImplicitlyCopyable {

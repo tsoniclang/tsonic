@@ -1,24 +1,15 @@
+import { IdList } from "../base/id-list.js";
 import type { Kind } from "../model/type-kinds.js";
 import { mutableMode, readMode, type ResultBindingId, type ResultMode, valueMode } from "./origins.js";
 import type { Scalar } from "./value.js";
-import { type DeclarationId, TypeId } from "../model/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { Error, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { createList, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 
-export class TypeList {
-    private slots: Uint32Vector;
-
-    constructor() { this.slots = new Uint32Vector(0xffff_ffff); }
-
-    pop(this: mut<TypeList>): TypeId { return new TypeId(this.slots.pop()); }
-
-    clear(this: mut<TypeList>): void { this.slots.clear(); }
-    append(this: mut<TypeList>, type: TypeId): void { this.slots.append(type.index()); }
-    count(): uint32 { return this.slots.count(); }
-    at(position: uint32): TypeId { return new TypeId(this.slots.at(position)); }
-}
+export type TypeList = IdList<TypeDomain>;
 
 export class PassingMode implements ImplicitlyCopyable {
     private readonly code: uint32;
@@ -52,7 +43,7 @@ export class ParameterList {
     private modes: Uint32Vector;
 
     constructor() {
-        this.inputs = new TypeList();
+        this.inputs = new IdList<TypeDomain>();
         this.modes = new Uint32Vector(0xffff_ffff);
     }
 

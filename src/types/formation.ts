@@ -1,5 +1,7 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { OriginLayouts } from "./origin-projection.js";
-import { chargeAlternatives, chargeOrdering } from "../model/charges.js";
+import { chargeAlternatives, chargeOrdering } from "../diagnostics/dimensions.js";
 import { primitiveCount, primitiveSlot, kindApplication, kindBoolean, kindCallable, kindError, kindFin, kindFixedArray,
     kindInterface, kindNever, kindNominal, kindSelf, kindStaticValue, kindString,
     kindTypeConstructor, kindUInt32, kindUnion, kindVariable, kindVoid, kindWildcard, type Kind } from "../model/type-kinds.js";
@@ -7,17 +9,19 @@ import { type ResultBinding, type ResultBindingId, ResultBindings } from "./orig
 import { LiteralValues, callable, constantAggregate, constantFin, constantScalar, constantValue, thrownError,
     type ConstantValue, type RuntimeValue, type Scalar, view } from "./value.js";
 import { libraryArity, type TransferCapability } from "../model/core.js";
-import { type DeclarationId, sameTypeId, TypeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
-import { nextMergeWidth, OrderedPositions } from "../model/order.js";
-import type { Span } from "../model/span.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { nextMergeWidth, OrderedPositions } from "../base/order.js";
+import type { Span } from "../source/span.js";
 import { move, Error, Fin, FixedArray, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import { TypeBounds } from "./bounds.js";
-import { TypeList, type PassingMode, mutablePassing, decodeMode, type ParameterList, TypeRange, Signature, Variable,
-    TypeRow, Nominal, ConstructorType, Application, StaticValue, Environment, Environments } from "./type-rows.js";
+import { type TypeList, type PassingMode, mutablePassing, decodeMode, type ParameterList, TypeRange,
+    Signature, Variable, TypeRow, Nominal, ConstructorType, Application, StaticValue, Environment,
+    Environments } from "./type-rows.js";
 
 export class Types {
     bounds: TypeBounds;
@@ -88,28 +92,28 @@ export class Types {
         this.storageInstances = null;
         this.storageHead = 0;
         this.unions = new PairIndex();
-        this.slots = new TypeList();
+        this.slots = new IdList<TypeDomain>();
         this.primitives = new FixedArray<uint32, primitiveCount>();
     }
 
     count(): uint32 { return rowCount(this.rows); }
-    kind(id: TypeId): Kind { return rowAt(this.rows, id.index()).kind; }
+    kind(id: TypeId): Kind { return rowAt(this.rows, id.position).kind; }
 
     declareSelf(this: mut<Types>, contract: DeclarationId): TypeId {
-        const type = new TypeId(rowCount(this.rows));
+        const type = new Id<TypeDomain>(rowCount(this.rows));
         appendRow(this.rows, new TypeRow(kindSelf, rowCount(this.selfOwners)));
         appendRow(this.selfOwners, contract);
         return type;
     }
 
     selfOwner(id: TypeId): DeclarationId {
-        const self = rowAt(this.rows, id.index());
+        const self = rowAt(this.rows, id.position);
         if (!self.kind.same(kindSelf)) throw new Error("Expected interface self");
         return rowAt(this.selfOwners, self.position);
     }
 
     private signature(id: owned<TypeId>): borrow<Signature> {
-        const row = rowAt(this.rows, id.index());
+        const row = rowAt(this.rows, id.position);
         if (!row.kind.same(kindCallable)) throw new Error("Expected callable type");
         return rowAt(this.callables, row.position);
     }
@@ -144,7 +148,7 @@ export class Types {
 
     private knownPrimitive(slot: Fin<primitiveCount>): TypeId | null {
         const end = this.primitives[slot];
-        return end === 0 ? null : new TypeId(end - 1);
+        return end === 0 ? null : new Id<TypeDomain>(end - 1);
     }
 
     valueType(value: RuntimeValue): TypeId {
@@ -173,14 +177,14 @@ export class Types {
         const slot = primitiveSlot(ordinal);
         const known = this.knownPrimitive(slot);
         if (known !== null) return known;
-        const id = new TypeId(this.count());
+        const id = new Id<TypeDomain>(this.count());
         appendRow(this.rows, new TypeRow(kind, ordinal));
         this.primitives[slot] = rowCount(this.rows);
         return id;
     }
 
     staticDomain(term: TypeId): TypeId | null {
-        const row = rowAt(this.rows, term.index());
+        const row = rowAt(this.rows, term.position);
         if (row.kind.same(kindVariable)) {
             const variable = rowAt(this.parameters, row.position);
             return this.bounds.binderDomain(variable.declaration, variable.position);
@@ -189,7 +193,7 @@ export class Types {
     }
 
     staticValue(term: TypeId): Scalar {
-        const row = rowAt(this.rows, term.index());
+        const row = rowAt(this.rows, term.position);
         if (!row.kind.same(kindStaticValue)) throw new Error("Not a closed static argument");
         return rowAt(this.values, row.position).value;
     }
@@ -201,16 +205,16 @@ export class Types {
         const key = value.kind.same(kindBoolean) ? value.bits.low
             : this.bitPatterns.insert(value.bits.low, value.bits.high, next) ?? next;
         const index = this.count();
-        const prior = this.constants.insert(domain.index(), key, index);
-        if (prior !== null) return new TypeId(prior);
+        const prior = this.constants.insert(domain.position, key, index);
+        if (prior !== null) return new Id<TypeDomain>(prior);
         appendRow(this.rows, new TypeRow(kindStaticValue, rowCount(this.values)));
         appendRow(this.values, new StaticValue(domain, value));
-        return new TypeId(index);
+        return new Id<TypeDomain>(index);
     }
 
     wildcard(this: mut<Types>): TypeId {
         if (this.hole === null) {
-            this.hole = new TypeId(this.count());
+            this.hole = new Id<TypeDomain>(this.count());
             appendRow(this.rows, new TypeRow(kindWildcard, 0));
         }
         return this.hole;
@@ -218,7 +222,7 @@ export class Types {
 
     patterned(type: TypeId): boolean {
         if (this.hole === null) return false;
-        const row = rowAt(this.rows, type.index());
+        const row = rowAt(this.rows, type.position);
         if (row.kind.same(kindWildcard)) return true;
         if (row.kind.same(kindCallable)) return rowAt(this.callables, row.position).patterned;
         if (row.kind.same(kindUnion)) return rowAt(this.ranges, row.position).patterned;
@@ -227,7 +231,7 @@ export class Types {
     }
 
     open(type: TypeId): boolean {
-        const row = rowAt(this.rows, type.index());
+        const row = rowAt(this.rows, type.position);
         if (row.kind.same(kindVariable) || row.kind.same(kindApplication) || row.kind.same(kindSelf)) return true;
         if (row.kind.same(kindCallable)) return rowAt(this.callables, row.position).open;
         if (row.kind.same(kindUnion)) return rowAt(this.ranges, row.position).open;
@@ -236,7 +240,7 @@ export class Types {
     }
 
     constructorArity(type: TypeId): uint32 {
-        const row = rowAt(this.rows, type.index());
+        const row = rowAt(this.rows, type.position);
         if (row.kind.same(kindVariable)) {
             const variable = rowAt(this.parameters, row.position);
             return this.bounds.binderArity(variable.declaration, variable.position);
@@ -246,15 +250,15 @@ export class Types {
 
     constructorType(this: mut<Types>, owner: DeclarationId, arity: uint32, template: TypeId): TypeId {
         const next = this.count();
-        const known = this.constructors.insert(owner.index(), 0, next);
-        if (known !== null) return new TypeId(known);
+        const known = this.constructors.insert(owner.position, 0, next);
+        if (known !== null) return new Id<TypeDomain>(known);
         appendRow(this.rows, new TypeRow(kindTypeConstructor, rowCount(this.heads)));
         appendRow(this.heads, new ConstructorType(owner, arity, template));
-        return new TypeId(next);
+        return new Id<TypeDomain>(next);
     }
 
     constructorInfo(type: TypeId): ConstructorType {
-        const row = rowAt(this.rows, type.index());
+        const row = rowAt(this.rows, type.position);
         if (!row.kind.same(kindTypeConstructor)) throw new Error("Expected a type constructor");
         return rowAt(this.heads, row.position);
     }
@@ -264,31 +268,31 @@ export class Types {
             || this.constructorArity(head) !== argumentsList.count()) throw new Error("Invalid abstract application");
         const domain = this.internSequence(argumentsList);
         const next = this.count();
-        const known = this.applications.insert(head.index(), domain, next);
-        if (known !== null) return new TypeId(known);
+        const known = this.applications.insert(head.position, domain, next);
+        if (known !== null) return new Id<TypeDomain>(known);
         const range = this.retain(domain, argumentsList);
         appendRow(this.rows, new TypeRow(kindApplication, rowCount(this.applied)));
         appendRow(this.applied, new Application(head, range));
-        return new TypeId(next);
+        return new Id<TypeDomain>(next);
     }
 
     applicationHead(type: TypeId): TypeId {
-        const row = rowAt(this.rows, type.index());
+        const row = rowAt(this.rows, type.position);
         if (!row.kind.same(kindApplication)) throw new Error("Expected an abstract application");
         return rowAt(this.applied, row.position).head;
     }
 
     parameter(this: mut<Types>, declaration: DeclarationId, position: uint32): TypeId {
         const index = this.count();
-        const known = this.variables.insert(declaration.index(), position, index);
-        if (known !== null) return new TypeId(known);
+        const known = this.variables.insert(declaration.position, position, index);
+        if (known !== null) return new Id<TypeDomain>(known);
         appendRow(this.rows, new TypeRow(kindVariable, rowCount(this.parameters)));
         appendRow(this.parameters, new Variable(declaration, position));
-        return new TypeId(index);
+        return new Id<TypeDomain>(index);
     }
 
     variable(id: TypeId): Variable {
-        const variable = rowAt(this.rows, id.index());
+        const variable = rowAt(this.rows, id.position);
         if (!variable.kind.same(kindVariable)) throw new Error("Expected a type variable");
         return rowAt(this.parameters, variable.position);
     }
@@ -303,13 +307,13 @@ export class Types {
 
     sequence(items: Environment | null, receiver: TypeId | null): uint32 | null {
         const prefix: uint32 = items === null ? 0 : items.domain;
-        return receiver === null ? prefix : this.prefixes.lookup(prefix, receiver.index());
+        return receiver === null ? prefix : this.prefixes.lookup(prefix, receiver.position);
     }
 
     extendSequence(this: mut<Types>, prefix: uint32, type: TypeId): uint32 {
         this.kind(type);
         const next = this.prefixes.count() + 1;
-        return this.prefixes.insert(prefix, type.index(), next) ?? next;
+        return this.prefixes.insert(prefix, type.position, next) ?? next;
     }
 
     receiverEnvironment(this: mut<Types>, receiver: TypeId): Environment {
@@ -317,7 +321,7 @@ export class Types {
         const owner = this.nominalOwner(receiver);
         const range = this.actuals(receiver);
         const next = rowCount(this.environments.rows);
-        const prior = this.environments.ordinary.insert(owner.index(), range.domain, next);
+        const prior = this.environments.ordinary.insert(owner.position, range.domain, next);
         if (prior !== null) return rowAt(this.environments.rows, prior);
         const environment = new Environment(next, range.domain, owner, null, range.start, range.count);
         appendRow(this.environments.rows, environment);
@@ -329,8 +333,8 @@ export class Types {
         const key = self === null ? domain : this.extendSequence(domain, self);
         if (this.environments === null) throw new Error("Closed substitutions");
         const next = rowCount(this.environments.rows);
-        const prior = self === null ? this.environments.ordinary.insert(owner.index(), key, next)
-            : this.environments.claims.insert(owner.index(), key, next);
+        const prior = self === null ? this.environments.ordinary.insert(owner.position, key, next)
+            : this.environments.claims.insert(owner.position, key, next);
         if (prior !== null) return rowAt(this.environments.rows, prior);
         const start = this.slots.count();
         for (let slot: uint32 = 0; slot < argumentsList.count(); slot += 1) this.slots.append(argumentsList.at(slot));
@@ -378,9 +382,9 @@ export class Types {
         const inputs = this.callInputs.insert(domain, prefix, next) ?? next;
         const index = this.count();
         const position = this.results.count();
-        const output = this.results.insert(result.index(), binding.index(), position) ?? position;
+        const output = this.results.insert(result.position, binding.index(), position) ?? position;
         const known = this.signatures.insert(inputs, output, index);
-        if (known !== null) return new TypeId(known);
+        if (known !== null) return new Id<TypeDomain>(known);
         const start = this.modes.count();
         for (let slot: uint32 = 0; slot < referents.count(); slot += 1) {
             this.modes.append(parameters.access(slot).index());
@@ -390,12 +394,12 @@ export class Types {
         const patterned = this.patterned(result);
         appendRow(this.rows, new TypeRow(kindCallable, rowCount(this.callables)));
         appendRow(this.callables, new Signature(range, start, mask, result, binding, open, patterned));
-        return new TypeId(index);
+        return new Id<TypeDomain>(index);
     }
 
     errorType(this: mut<Types>): TypeId {
         if (this.error !== null) return this.error;
-        const type = this.library(kindError, new TypeList());
+        const type = this.library(kindError, new IdList<TypeDomain>());
         this.error = type;
         return type;
     }
@@ -412,11 +416,11 @@ export class Types {
         const domain = this.internSequence(actuals);
         const index = this.count();
         const prior = this.libraries.insert(kind.librarySlot(), domain, index);
-        if (prior !== null) return new TypeId(prior);
+        if (prior !== null) return new Id<TypeDomain>(prior);
         const range = this.retain(domain, actuals);
         appendRow(this.rows, new TypeRow(kind, rowCount(this.ranges)));
         appendRow(this.ranges, range);
-        return new TypeId(index);
+        return new Id<TypeDomain>(index);
     }
 
     extent(type: TypeId): TypeId {
@@ -438,7 +442,7 @@ export class Types {
     }
 
     projectsStorage(type: TypeId): boolean {
-        const row = rowAt(this.rows, type.index());
+        const row = rowAt(this.rows, type.position);
         if (row.kind.same(kindTypeConstructor)) return true;
         if (!row.kind.same(kindStaticValue)) return false;
         const value = rowAt(this.values, row.position).value;
@@ -449,16 +453,16 @@ export class Types {
         if (!kind.same(kindNominal) && !kind.same(kindInterface)) throw new Error("Expected nominal type");
         const domain = this.internSequence(actuals);
         const index = this.count();
-        const known = this.nominals.insert(declaration.index(), domain, index);
-        if (known !== null) return new TypeId(known);
-        const type = new TypeId(index);
+        const known = this.nominals.insert(declaration.position, domain, index);
+        if (known !== null) return new Id<TypeDomain>(known);
+        const type = new Id<TypeDomain>(index);
         const range = this.retain(domain, actuals);
         let fixed = false;
         if (kind.same(kindNominal) && !range.patterned && (this.constructors.count() !== 0 || this.bounds.hasStaticParameters())) {
             for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
                 if (this.projectsStorage(actuals.at(slot))) {
                     fixed = true;
-                    if (this.storageInstances === null) this.storageInstances = new TypeList();
+                    if (this.storageInstances === null) this.storageInstances = new IdList<TypeDomain>();
                     this.storageInstances.append(type);
                     break;
                 }
@@ -488,7 +492,7 @@ export class Types {
     }
 
     private instance(id: owned<TypeId>): borrow<Nominal> {
-        const row = rowAt(this.rows, id.index());
+        const row = rowAt(this.rows, id.position);
         if (!row.kind.same(kindNominal) && !row.kind.same(kindInterface)) throw new Error("Expected nominal type");
         return rowAt(this.instances, row.position);
     }
@@ -507,7 +511,7 @@ export class Types {
     }
 
     private actuals(id: TypeId): TypeRange {
-        const range = this.argumentsOf(rowAt(this.rows, id.index()));
+        const range = this.argumentsOf(rowAt(this.rows, id.position));
         if (range === null) throw new Error("Expected an application");
         return range;
     }
@@ -521,7 +525,7 @@ export class Types {
     }
 
     private alternatives(id: TypeId): TypeRange {
-        const row = rowAt(this.rows, id.index());
+        const row = rowAt(this.rows, id.position);
         if (!row.kind.same(kindUnion)) throw new Error("Expected union type");
         return rowAt(this.ranges, row.position);
     }
@@ -538,7 +542,7 @@ export class Types {
         if (reports.stopped()) return null;
         if (members.count() < 2) throw new Error("Expected at least two union members");
         if (!reports.admitWork(chargeAlternatives, members.count(), span)) return null;
-        let flat = new TypeList();
+        let flat = new IdList<TypeDomain>();
         for (let position: uint32 = 0; position < members.count(); position += 1) {
             const type = members.at(position);
             const kind = this.kind(type);
@@ -559,23 +563,23 @@ export class Types {
             width = nextMergeWidth(width, count);
         }
         const order = new OrderedPositions(flat.count(), (left, right) => {
-            const first = flat.at(left).index();
-            const second = flat.at(right).index();
+            const first = flat.at(left).position;
+            const second = flat.at(right).position;
             if (first === second) return 0;
             return first < second ? -1 : 1;
         });
-        let unique = new TypeList();
+        let unique = new IdList<TypeDomain>();
         for (let index: uint32 = 0; index < order.count(); index += 1) {
             const type = flat.at(order.at(index));
-            if (index === 0 || type.index() !== unique.at(unique.count() - 1).index()) unique.append(type);
+            if (index === 0 || type.position !== unique.at(unique.count() - 1).position) unique.append(type);
         }
         return this.sortedUnion(unique);
     }
 
     joinCases(this: mut<Types>, storage: TypeId, first: TypeId, second: TypeId, reports: mut<Reports>, site: Span): TypeId | null {
-        if (first.index() === storage.index() || second.index() === storage.index()) return storage;
-        if (first.index() === second.index()) return first;
-        let inputs = new TypeList();
+        if (first.position === storage.position || second.position === storage.position) return storage;
+        if (first.position === second.position) return first;
+        let inputs = new IdList<TypeDomain>();
         inputs.append(first);
         inputs.append(second);
         return this.union(inputs, reports, site);
@@ -587,11 +591,11 @@ export class Types {
         const domain = this.internSequence(unique);
         const index = this.count();
         const known = this.unions.insert(domain, unique.count(), index);
-        if (known !== null) return new TypeId(known);
+        if (known !== null) return new Id<TypeDomain>(known);
         const range = this.retain(domain, unique);
         appendRow(this.rows, new TypeRow(kindUnion, rowCount(this.ranges)));
         appendRow(this.ranges, range);
-        return new TypeId(index);
+        return new Id<TypeDomain>(index);
     }
 }
 

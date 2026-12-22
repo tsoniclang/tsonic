@@ -1,10 +1,12 @@
-import { DeclarationList } from "../model/id-lists.js";
+import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
+import { IdList } from "../base/id-list.js";
 import type { Types } from "../types/formation.js";
 import type { ResultBinding, ResultBindingId } from "../types/origins.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type TypeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 
 export class PlaceId implements ImplicitlyCopyable {
     private readonly position: uint32;
@@ -66,7 +68,7 @@ class SupportPaths {
     private keys: PairIndex | null;
 
     constructor() {
-        this.fields = new DeclarationList();
+        this.fields = new IdList<Declaration>();
         this.prefixes = new PairIndex();
         this.keys = null;
     }
@@ -77,7 +79,7 @@ class SupportPaths {
         for (let index: uint32 = 0; index < path.fieldCount(); index += 1) {
             const field = this.field(path, index);
             const next = this.keys.count() + 16;
-            key = this.keys.insert(key, field.index(), next) ?? next;
+            key = this.keys.insert(key, field.position, next) ?? next;
         }
         return key;
     }
@@ -93,7 +95,7 @@ class SupportPaths {
         const end = this.fields.count();
         for (let index = first; index < end; index += 1) {
             const next = this.prefixes.count() + 2;
-            prefix = this.prefixes.insert(prefix, this.fields.at(index).index(), next) ?? next;
+            prefix = this.prefixes.insert(prefix, this.fields.at(index).position, next) ?? next;
         }
         const previous = this.prefixes.insert(0, prefix, first);
         if (previous !== null) this.fields.truncate(first);
@@ -198,20 +200,20 @@ export class Places {
     }
 
     contains(outer: Place, inner: Place): boolean {
-        if (outer.root.index() !== inner.root.index()) return false;
+        if (outer.root.position !== inner.root.position) return false;
         let current = inner;
         while (current.depth > outer.depth && current.parent !== null) current = this.at(current.parent);
         return current.id.index() === outer.id.index();
     }
 
     lookup(binding: NodeId, storage: TypeId): Place | null {
-        const slot = this.roots.lookup(binding.index(), storage.index());
+        const slot = this.roots.lookup(binding.position, storage.position);
         return slot === null ? null : rowAt(this.records, slot);
     }
 
     root(this: mut<Places>, binding: NodeId, storage: TypeId): Place {
         const position = rowCount(this.records);
-        const previous = this.roots.insert(binding.index(), storage.index(), position);
+        const previous = this.roots.insert(binding.position, storage.position, position);
         if (previous !== null) return rowAt(this.records, previous);
         const place = new Place(position, binding, storage, null, null, false, null, null);
         appendRow(this.records, place);
@@ -221,7 +223,7 @@ export class Places {
     returned(this: mut<Places>, node: NodeId, types: Types, signature: TypeId): Place {
         if (this.returns === null) this.returns = new PairIndex();
         const position = rowCount(this.records);
-        const previous = this.returns.insert(node.index(), signature.index(), position);
+        const previous = this.returns.insert(node.position, signature.position, position);
         if (previous !== null) return rowAt(this.records, previous);
         const place = new Place(position, node, types.resultType(signature), null, null, false, null, types.resultBindingId(signature));
         appendRow(this.records, place);
@@ -229,13 +231,13 @@ export class Places {
     }
 
     project(this: mut<Places>, parent: Place, field: DeclarationId, storage: TypeId): Place {
-        const step = this.fields.insert(field.index(), storage.index(), this.steps);
+        const step = this.fields.insert(field.position, storage.position, this.steps);
         return this.projected(parent, step, storage, null, field);
     }
 
     payload(this: mut<Places>, parent: Place, storage: TypeId): Place {
         if (this.payloads === null) this.payloads = new PairIndex();
-        const step = this.payloads.insert(0, storage.index(), this.steps);
+        const step = this.payloads.insert(0, storage.position, this.steps);
         return this.projected(parent, step, storage, null, null);
     }
 
@@ -246,7 +248,7 @@ export class Places {
             return place;
         }
         if (this.elements === null) this.elements = new PairIndex();
-        const step = this.elements.insert(index, storage.index(), this.steps);
+        const step = this.elements.insert(index, storage.position, this.steps);
         return this.projected(parent, step, storage, index, null);
     }
 

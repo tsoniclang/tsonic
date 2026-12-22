@@ -1,23 +1,25 @@
-import { chargeSpecialization } from "../model/charges.js";
-import { issueCONST02, issueCONST03 } from "../model/codes.js";
+import { legacyArrowBody, legacyConstantValue, legacyDefinitionName, legacyFirstArgument, legacyIsTemplate,
+    legacyKind, legacyUngroup, formArrow } from "../syntax/legacy.js";
+import { chargeSpecialization } from "../diagnostics/dimensions.js";
+import { issueCONST02, issueCONST03 } from "../diagnostics/codes.js";
 import { actArithmetic, actBindLocal, actClosure, actCompound, actComptime, actConstantRead, actConstruct, actConvert,
     actDeclareLocal, actFieldPlace, actFixedArrayElements, actFixedArrayZero, actFunctionValue, actInitializeField,
     actLocalCopy, actLocalRead, actMethodCall, actParameterRead, actReceiver } from "../check/action-kinds.js";
 import { type BranchOutcome, thenOnly, elseOnly, eitherArm } from "../check/control.js";
-import { formArrow } from "../syntax/forms.js";
 import { linkInterface } from "../check/witnesses.js";
 import { activeExpansion, failedExpansion, queuedExpansion } from "../check/instances.js";
 import { Application } from "../check/preparation.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { selectedSignature, selectedTypeArguments, sourceDeclaration } from "../check/call-targets.js";
-import { instanceKey, type InstanceId, type NodeId } from "../model/ids.js";
-import { EvaluationSite } from "../model/limits.js";
-import type { Reports } from "../model/issues.js";
+import { instanceKey, type InstanceId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
+import { EvaluationSite } from "../diagnostics/trail.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { faultBounds, faultShiftRange } from "../model/operators.js";
 import { Calculation } from "../types/arithmetic.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { InterfaceValue, Location, absent, aggregate, composite, direct, indirect, interfaceValue, runtime,
@@ -69,10 +71,10 @@ export class ScalarFacts {
 
     remember(this: mut<ScalarFacts>, node: NodeId, fact: Fact | null): void {
         if (fact === null) {
-            this.index.insert(node.index(), eligibleOnly, 0);
+            this.index.insert(node.position, eligibleOnly, 0);
             return;
         }
-        if (this.index.insert(node.index(), answer, rowCount(this.values)) === null) appendRow(this.values, fact);
+        if (this.index.insert(node.position, answer, rowCount(this.values)) === null) appendRow(this.values, fact);
     }
 
     private dynamic(this: mut<ScalarFacts>, stack: mut<Steps>, calls: mut<Calls>, trial: boolean, deferredInput: boolean): Fact {
@@ -84,20 +86,20 @@ export class ScalarFacts {
             if (trial && input.role.same(actComptime)) pending = true;
             if (consumer.same(actLocalRead) || consumer.same(actLocalCopy)) {
                 this.remember(input.node, dynamicFact);
-                if (pending) this.index.insert(input.node.index(), deferred, 0);
+                if (pending) this.index.insert(input.node.position, deferred, 0);
             }
         }
         const root = stack.pop(calls);
         if (trial && (pending || root.role.same(actComptime))) {
             this.pendingTest = true;
-            this.index.insert(root.node.index(), deferred, 0);
+            this.index.insert(root.node.position, deferred, 0);
         }
         return dynamicFact;
     }
 
     private resuming(root: NodeId): boolean {
         const count = rowCount(this.suspended);
-        return count !== 0 && rowAt(this.suspended, count - 1).stack.root().index() === root.index();
+        return count !== 0 && rowAt(this.suspended, count - 1).stack.root().position === root.position;
     }
 
     private read(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, root: NodeId,
@@ -113,13 +115,13 @@ export class ScalarFacts {
             run = new Evaluation();
             const initial = builder.decision(root);
             if (request !== null) {
-                this.index.insert(root.index(), requester, request.index());
-                if (initial.kind.same(actComptime)) this.index.insert(root.index(), attempted, request.index());
+                this.index.insert(root.position, requester, request.position);
+                if (initial.kind.same(actComptime)) this.index.insert(root.position, attempted, request.position);
             }
             if (!eligible(builder.output.ops, syntax, headers.types(), initial, request !== null, false, builder.output.instances, this.owner)) {
                 return request === null ? dynamicFact : failure(syntax, request, root, run.stack, issueCONST03, reports);
             }
-            if (!reports.admitEvaluation(site, 0, true, frameBytes)) return null;
+            if (!reports.admitEvaluation(site, 0, frameBytes)) return null;
             run.stack.push(new Frame(builder.output.ops, run.calls, root, initial, true, site, false, 1, null, this.owner, valueInput, 0));
         }
         const result = this.execute(syntax, builder, headers, run, reports, request, truth);
@@ -188,7 +190,7 @@ export class ScalarFacts {
                 if (child !== null && !reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
             }
             if (action.kind.same(actInitializeField) && child !== null && frame.next === 1) {
-                const target = builder.decision(syntax.ungroup(syntax.child(frame.node, 0)));
+                const target = builder.decision(legacyUngroup(syntax, syntax.child(frame.node, 0)));
                 if (!target.kind.same(actFieldPlace)) throw new Error("Missing initialized field");
                 if (!builder.output.ops.field.get(target).installation.value()) selected = bindingInput;
             }
@@ -216,19 +218,19 @@ export class ScalarFacts {
                 const binding = headers.types().resultBinding(signature);
                 frame.invocation.loan = !action.kind.same(actConstruct) && !binding.access.value();
                 if (child !== null) {
-                    const first = syntax.firstArgument(frame.node);
+                    const first = legacyFirstArgument(syntax, frame.node);
                     const passing = frame.next < first ? null : headers.types().parameterAccess(signature, frame.next - first);
                     if ((passing !== null && passing.owned())
                         || (passing === null && action.kind.same(actMethodCall) && builder.output.ops.methodCall.get(action).target.takesReceiver())) {
                         selected = ownerInput;
                     } else if (passing !== null && passing.mutable()) {
-                        const actual = syntax.ungroup(child);
+                        const actual = legacyUngroup(syntax, child);
                         const place = builder.decision(actual);
                         if (frame.environment !== null && run.calls.at(frame.environment).captures === null
                             && (place.kind.same(actLocalRead) || place.kind.same(actParameterRead)
                             || place.kind.same(actReceiver))) {
                             const input = reports.induced(syntax.span(child), frame.site);
-                            if (!reports.admitOperation(input) || !reports.admitEvaluation(input, frame.active, true, scalarBytes)) return null;
+                            if (!reports.admitOperation(input) || !reports.admitEvaluation(input, frame.active, scalarBytes)) return null;
                             const address = run.calls.at(frame.environment).address(builder.output.ops, place);
                             run.calls.edit(frame.invocation.id).argument(indirect(address));
                             frame.next += 1;
@@ -239,7 +241,7 @@ export class ScalarFacts {
                     else if (passing === null && action.kind.same(actMethodCall) && !builder.output.ops.methodCall.get(action).target.takesReceiver()
                         && (builder.output.ops.methodCall.get(action).target.mutatesReceiver() || binding.count() !== 0)) selected = readInput;
                     if (!reports.admitEvaluationBytes(frame.site, scalarBytes)) return null;
-                } else if (frame.callable !== null && syntax.kind(frame.callable.site).same(formArrow)) {
+                } else if (frame.callable !== null && legacyKind(syntax, frame.callable.site).same(formArrow)) {
                     const arrow = frame.callable.site;
                     if (!frame.running) {
                         run.calls.edit(frame.invocation.id).specialization = frame.callable.creator;
@@ -248,7 +250,7 @@ export class ScalarFacts {
                         frame.running = true;
                     }
                     if (frame.invocation === null) throw new Error("Missing running invocation");
-                    child = frame.invocation.next(run.calls, syntax, builder, syntax.arrowBody(arrow), frame.site, frame.active, reports);
+                    child = frame.invocation.next(run.calls, syntax, builder, legacyArrowBody(syntax, arrow), frame.site, frame.active, reports);
                     if (reports.stopped()) return null;
                 } else {
                     const linked = frame.witness !== null && action.kind.same(actMethodCall)
@@ -263,7 +265,7 @@ export class ScalarFacts {
                         builder.preparation.need(syntax, target, frame.node, reports, null);
                         return run.suspend(this.initializers || this.owner !== null, builder, reports);
                     }
-                    if (!frame.running && syntax.isTemplate(target.index())) {
+                    if (!frame.running && legacyIsTemplate(syntax, target.position)) {
                         const actuals = indirect !== null && indirect.kind.same(actFunctionValue) ? builder.output.ops.named.get(indirect).actuals
                             : action.kind.same(actConstruct) ? null : selectedTypeArguments(builder.output.ops, action);
                         const receiver = action.kind.same(actConstruct) ? action.type
@@ -326,26 +328,26 @@ export class ScalarFacts {
                     && (action.kind.same(actLocalRead) || action.kind.same(actLocalCopy)));
                 if (request !== null && !enabled && !staticInput) continue;
                 const mode = selected ?? frame.delivery(builder.output.ops, action);
-                const slot = environment === null ? this.index.lookup(child.index(), answer) : null;
+                const slot = environment === null ? this.index.lookup(child.position, answer) : null;
                 if (slot !== null) {
                     const fact = rowAt(this.values, slot);
                     if (request !== null && (fact.dynamic() || (enabled && fact.failed))) {
                         return failure(syntax, request, child, run.stack, issueCONST03, reports);
                     }
                     if (fact.dynamic()) {
-                        const delayed = this.index.lookup(child.index(), deferred) !== null;
+                        const delayed = this.index.lookup(child.position, deferred) !== null;
                         return this.dynamic(run.stack, run.calls, builder.preparation.trial(), delayed);
                     }
                     if (enabled && fact.failed) frame.failInput();
                     else frame.take(run.calls, enabled && fact.value !== null ? runtime(fact.value) : null, null, mode);
                     continue;
                 }
-                if (!enabled && this.index.lookup(child.index(), eligibleOnly) !== null) continue;
+                if (!enabled && this.index.lookup(child.position, eligibleOnly) !== null) continue;
                 if (request !== null && action.kind.same(actConstantRead)) {
                     const declaration = builder.output.ops.constantRead.get(action).declaration;
-                    const pending = this.index.insert(child.index(), requester, request.index());
+                    const pending = this.index.insert(child.position, requester, request.position);
                     if (pending !== null) {
-                        if (pending === request.index()) return failure(syntax, request, frameNode, run.stack, issueCONST02, reports);
+                        if (pending === request.position) return failure(syntax, request, frameNode, run.stack, issueCONST02, reports);
                         if (builder.preparation.active(declaration)) {
                             const execution = executionTrail(syntax, run.stack, frameNode, reports);
                             if (execution === null) return null;
@@ -358,13 +360,15 @@ export class ScalarFacts {
                 const inputAction = builder.decision(child);
                 const specialization = environment === null ? this.owner : run.calls.at(environment).specialization;
                 if (request !== null && inputAction.kind.same(actComptime) && builder.output.ops.comptime.get(inputAction).ready(instanceKey(specialization)) === null) {
-                    if (this.index.insert(child.index(), attempted, request.index()) !== null) return null;
+                    if (this.index.insert(child.position, attempted, request.position) !== null) return null;
                 }
                 if (!eligible(builder.output.ops, syntax, headers.types(), inputAction, request !== null && !staticInput, environment !== null, builder.output.instances, specialization)) {
                     return request === null ? this.dynamic(run.stack, run.calls, builder.preparation.trial(), false) : failure(syntax, request, child, run.stack, issueCONST03, reports);
                 }
                 const active = liveDepth(frame);
-                if (!reports.admitEvaluation(input, active, enabled, frameBytes)) return null;
+                if (enabled) {
+                    if (!reports.admitEvaluation(input, active, frameBytes)) return null;
+                } else if (!reports.admitFrame(input, active, frameBytes)) return null;
                 const start = frame.running || frame.role.same(actConstantRead) || frame.role.same(actComptime)
                     ? temporaryCount(run.temporaries) : null;
                 const next = new Frame(builder.output.ops, run.calls, child, inputAction, enabled, input, staticInput, active + 1, environment,
@@ -391,8 +395,8 @@ export class ScalarFacts {
             let failed = frame.faulted();
             if (fault === null && value === null && frame.needsValue()) {
                 if (action.kind.same(actConstantRead) && this.initializers) {
-                    const initializer = syntax.constantValue(builder.output.ops.constantRead.get(action).definition);
-                    const slot = this.index.lookup(initializer.index(), answer);
+                    const initializer = legacyConstantValue(syntax, builder.output.ops.constantRead.get(action).definition);
+                    const slot = this.index.lookup(initializer.position, answer);
                     if (slot !== null) {
                         const fact = rowAt(this.values, slot);
                         value = fact.value === null ? null : runtime(fact.value);
@@ -455,7 +459,7 @@ export class ScalarFacts {
             if (id !== null && value !== null && !absent(value)) {
                 const witness = builder.output.instances.interfaces.table(id);
                 const payload = aggregate(value);
-                if (payload === null || payload.type.index() !== witness.source.index()) throw new Error("Crossed interface delivery");
+                if (payload === null || payload.type.position !== witness.source.position) throw new Error("Crossed interface delivery");
                 if (!reports.admitEvaluationBytes(frame.site, frame.cell === null ? 16 : 32)) return null;
                 const delivery = new InterfaceValue(witness.destination, payload, id);
                 value = interfaceValue(delivery);
@@ -494,7 +498,7 @@ export class ScalarFacts {
     }
 
     unavailable(this: mut<ScalarFacts>, node: NodeId): void {
-        this.index.insert(node.index(), requester, node.index());
+        this.index.insert(node.position, requester, node.position);
     }
 
     request(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, node: NodeId,
@@ -504,18 +508,18 @@ export class ScalarFacts {
         const action = builder.action(node);
         if (action === null || !action.kind.same(actComptime)) throw new Error("Expected explicit request");
         if (builder.output.ops.comptime.get(action).ready(instanceKey(this.owner)) !== null) return true;
-        if (this.index.lookup(node.index(), attempted) !== null && !this.resuming(node)) return false;
+        if (this.index.lookup(node.position, attempted) !== null && !this.resuming(node)) return false;
         return this.read(syntax, builder, headers, node, reports, node, site, false) !== null;
     }
 
     require(this: mut<ScalarFacts>, syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, definition: NodeId,
         reports: mut<Reports>): ConstantValue | null {
-        const node = syntax.constantValue(definition);
-        const request = syntax.definitionName(definition);
+        const node = legacyConstantValue(syntax, definition);
+        const request = legacyDefinitionName(syntax, definition);
         const site = reports.induced(syntax.span(node), new EvaluationSite(syntax.span(request), 0));
         if (!reports.admitOperation(site)) return null;
-        const prior = this.index.lookup(node.index(), answer);
-        if (prior === null && this.index.lookup(node.index(), requester) !== null && !this.resuming(node)) return null;
+        const prior = this.index.lookup(node.position, answer);
+        if (prior === null && this.index.lookup(node.position, requester) !== null && !this.resuming(node)) return null;
         const fact = prior === null ? this.read(syntax, builder, headers, node, reports, request, site, false)
             : rowAt(this.values, prior);
         if (fact === null) return null;
@@ -542,9 +546,9 @@ export class ScalarFacts {
         reports: mut<Reports>, truth: boolean): Operand | null {
         const site = new EvaluationSite(syntax.span(node), 0);
         if (!reports.admitOperation(site)) return null;
-        const prior = this.index.lookup(node.index(), answer);
+        const prior = this.index.lookup(node.position, answer);
         if (prior !== null) {
-            if (builder.preparation.trial() && this.index.lookup(node.index(), deferred) !== null) this.pendingTest = true;
+            if (builder.preparation.trial() && this.index.lookup(node.position, deferred) !== null) this.pendingTest = true;
             return operandOf(rowAt(this.values, prior));
         }
         const fact = this.read(syntax, builder, headers, node, reports, null, site, truth);

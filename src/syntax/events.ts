@@ -1,120 +1,109 @@
-import { type SyntaxForm, formAdd, formAmpAssign, formAssign, formBitAnd, formBitOr, formBitXor, formBlock,
-    formBreak, formComplement, formContinue, formDivide, formFloatLiteral, formGreater, formGreaterEqual,
-    formGroupedExpression, formIntegerLiteral, formLess, formLessEqual, formMinusAssign, formMultiply,
-    formOriginMap, formPercentAssign, formPipeAssign, formPlusAssign, formRemainder, formReturn, formShiftLeft,
-    formShiftLeftAssign, formShiftRight, formShiftRightAssign, formSlashAssign, formStarAssign, formSubtract,
-    formUnaryMinus, formUnaryPlus, formXorAssign } from "./forms.js";
-import { type Token, tokenAssign, tokenPlusAssign, tokenMinusAssign, tokenStarAssign, tokenSlashAssign,
-    tokenPercentAssign, tokenXorAssign, tokenAmpAssign, tokenPipeAssign, tokenShiftLeftAssign,
-    tokenShiftRightAssign } from "../model/token.js";
-import { comparison, type NumericOperator, opAdd, opSubtract, opMultiply, opDivide, opRemainder, opBitAnd, opBitOr,
-    opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual, opGreater, opGreaterEqual, opPositive, opNegate,
-    opComplement } from "../model/operators.js";
-import type { Span } from "../model/span.js";
-import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import type { Span } from "../source/span.js";
+import { Child, Siblings } from "./children.js";
+import type { NameRole } from "./leaves.js";
+import type { Production } from "./production.js";
 
-export function assignment(token: Token): SyntaxForm | null {
-    if (token.same(tokenAssign)) return formAssign;
-    if (token.same(tokenPlusAssign)) return formPlusAssign;
-    if (token.same(tokenMinusAssign)) return formMinusAssign;
-    if (token.same(tokenStarAssign)) return formStarAssign;
-    if (token.same(tokenSlashAssign)) return formSlashAssign;
-    if (token.same(tokenPercentAssign)) return formPercentAssign;
-    if (token.same(tokenXorAssign)) return formXorAssign;
-    if (token.same(tokenAmpAssign)) return formAmpAssign;
-    if (token.same(tokenPipeAssign)) return formPipeAssign;
-    if (token.same(tokenShiftLeftAssign)) return formShiftLeftAssign;
-    if (token.same(tokenShiftRightAssign)) return formShiftRightAssign;
-    return null;
+// Intern names only after speculative type arguments and recovered items are discarded.
+export class Spelling implements ImplicitlyCopyable {
+    readonly role: NameRole;
+    readonly decoded: string | null;
+
+    constructor(role: NameRole, decoded: string | null) {
+        this.role = role;
+        this.decoded = decoded;
+    }
 }
 
-export function numericOperator(kind: SyntaxForm): NumericOperator | null {
-    if (kind.same(formUnaryPlus)) return opPositive;
-    if (kind.same(formUnaryMinus)) return opNegate;
-    if (kind.same(formComplement)) return opComplement;
-    if (kind.same(formAdd)) return opAdd;
-    if (kind.same(formSubtract)) return opSubtract;
-    if (kind.same(formMultiply)) return opMultiply;
-    if (kind.same(formDivide)) return opDivide;
-    if (kind.same(formRemainder)) return opRemainder;
-    if (kind.same(formBitAnd)) return opBitAnd;
-    if (kind.same(formBitOr)) return opBitOr;
-    if (kind.same(formBitXor)) return opBitXor;
-    if (kind.same(formShiftLeft)) return opShiftLeft;
-    if (kind.same(formShiftRight)) return opShiftRight;
-    if (kind.same(formLess)) return opLess;
-    if (kind.same(formLessEqual)) return opLessEqual;
-    if (kind.same(formGreater)) return opGreater;
-    if (kind.same(formGreaterEqual)) return opGreaterEqual;
-    return null;
-}
-
-export function numericSyntax(kind: SyntaxForm): boolean {
-    if (kind.same(formIntegerLiteral) || kind.same(formFloatLiteral) || kind.same(formGroupedExpression)) return true;
-    const operation = numericOperator(kind);
-    return operation !== null && !comparison(operation);
-}
+type Content = Production | Spelling;
 
 export class Completion implements ImplicitlyCopyable {
-    readonly form: SyntaxForm;
+    readonly data: Content;
     readonly span: Span;
     readonly width: uint32;
-    readonly literalOnly: boolean;
 
-    constructor(form: SyntaxForm, span: Span, width: uint32, literalOnly: boolean) {
-        this.literalOnly = literalOnly;
-        this.form = form;
+    constructor(data: Content, span: Span, width: uint32) {
+        this.data = data;
         this.span = span;
         this.width = width;
     }
 }
 
+// The roots of the current forest are in source order. Closing a production
+// replaces the roots of its children with their parent, keeping the postorder.
 export class Completions {
     private events: List<Completion>;
-    private decoded: List<string | null>;
+    private roots: List<uint32>;
 
     constructor() {
         this.events = createList<Completion>();
-        this.decoded = createList<string | null>();
+        this.roots = createList<uint32>();
     }
 
     count(): uint32 { return rowCount(this.events); }
     at(position: uint32): Completion { return rowAt(this.events, position); }
     lastEnd(): uint32 { return this.at(this.count() - 1).span.end(); }
+    nextChild(first: uint32): Child { return new Child(this.count() - first + 1); }
+    rootCount(): uint32 { return rowCount(this.roots); }
+    root(slot: uint32): uint32 { return rowAt(this.roots, slot); }
 
-    text(this: mut<Completions>, form: SyntaxForm, span: Span, decoded: string | null): void {
-        if (!form.text()) throw new Error("Expected a text event");
-        appendRow(this.decoded, decoded);
-        appendRow(this.events, new Completion(form, span, 1, false));
-    }
-
-    decodedText(position: uint32): string | null { return rowAt(this.decoded, position); }
-
-    textCount(): uint32 { return rowCount(this.decoded); }
-
-    discard(this: mut<Completions>, first: uint32, text: uint32): void {
-        while (rowCount(this.events) > first) popRow(this.events);
-        while (rowCount(this.decoded) > text) popRow(this.decoded);
-    }
-
-    leaf(this: mut<Completions>, form: SyntaxForm, span: Span): void {
-        if (!form.leaf()) throw new Error("Expected a leaf event");
-        appendRow(this.events, new Completion(form, span, 1, numericSyntax(form)));
-    }
-
-    close(this: mut<Completions>, form: SyntaxForm, span: Span, first: uint32): void {
-        if (!form.enclosing()) throw new Error("Expected an enclosing event");
-        const end = this.count();
-        if (first > end || (first === end && !form.same(formReturn) && !form.same(formBreak) && !form.same(formContinue)
-            && !form.same(formBlock) && !form.same(formOriginMap))) throw new Error("Missing child");
-        let literalOnly = numericSyntax(form);
-        let cursor = end;
-        while (literalOnly && cursor > first) {
-            const child = rowAt(this.events, cursor - 1);
-            literalOnly = child.literalOnly;
-            cursor -= child.width;
+    private forget(this: mut<Completions>, first: uint32): void {
+        while (rowCount(this.roots) > 0 && rowAt(this.roots, rowCount(this.roots) - 1) >= first) {
+            popRow(this.roots);
         }
-        appendRow(this.events, new Completion(form, span, end - first + 1, literalOnly));
+    }
+
+    discard(this: mut<Completions>, first: uint32): void {
+        this.forget(first);
+        while (rowCount(this.events) > first) popRow(this.events);
+    }
+
+    text(this: mut<Completions>, role: NameRole, span: Span, decoded: string | null): void {
+        this.leaf(new Spelling(role, decoded), span);
+    }
+
+    leaf(this: mut<Completions>, data: Content, span: Span): void {
+        const index = this.count();
+        appendRow(this.roots, index);
+        appendRow(this.events, new Completion(data, span, 1));
+    }
+
+    close(this: mut<Completions>, data: Production, span: Span, first: uint32): void {
+        this.forget(first);
+        const index = this.count();
+        appendRow(this.roots, index);
+        appendRow(this.events, new Completion(data, span, index - first + 1));
+    }
+}
+
+export class Children {
+    private readonly events: borrow<Completions, events>;
+    private readonly first: uint32;
+    private readonly start: uint32;
+    readonly count: uint32;
+
+    constructor(events: Completions, first: uint32) {
+        let start = events.rootCount();
+        while (start > 0 && events.root(start - 1) >= first) start -= 1;
+        this.events = events;
+        this.first = first;
+        this.start = start;
+        this.count = events.rootCount() - start;
+    }
+
+    at(slot: uint32): Child {
+        const end = this.events.root(this.start + slot);
+        const start = end + 1 - this.events.at(end).width;
+        return new Child(start - this.first + 1);
+    }
+
+    last(): Child { return this.at(this.count - 1); }
+    optional(slot: uint32): Child | null { return slot < this.count ? this.at(slot) : null; }
+    from(first: uint32): Siblings { return new Siblings(first, this.count - first); }
+
+    data(slot: uint32): Content | null {
+        if (slot >= this.count) return null;
+        return this.events.at(this.events.root(this.start + slot)).data;
     }
 }

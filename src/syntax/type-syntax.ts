@@ -1,0 +1,70 @@
+import { SequenceRole } from "./declaration-roles.js";
+import type { ImplicitlyCopyable } from "../platform/core.js";
+import type { Child, Siblings } from "./children.js";
+
+export class TypeApplication implements ImplicitlyCopyable {
+    readonly head: Child;
+    readonly inputs: Siblings;
+
+    constructor(head: Child, inputs: Siblings) {
+        this.head = head;
+        this.inputs = inputs;
+    }
+}
+
+export class FunctionType implements ImplicitlyCopyable {
+    readonly parameters: Siblings;
+    readonly result: Child;
+
+    constructor(parameters: Siblings, result: Child) {
+        this.parameters = parameters;
+        this.result = result;
+    }
+}
+
+export class UnionType implements ImplicitlyCopyable {
+    readonly members: Siblings;
+
+    constructor(members: Siblings) {
+        this.members = members;
+    }
+}
+
+export class GroupedType implements ImplicitlyCopyable {
+    readonly inner: Child;
+
+    constructor(inner: Child) {
+        this.inner = inner;
+    }
+}
+
+export class TypeSequence implements ImplicitlyCopyable {
+    readonly role: SequenceRole;
+    readonly elements: Siblings;
+
+    constructor(role: SequenceRole, elements: Siblings) {
+        this.role = role;
+        this.elements = elements;
+    }
+}
+
+export class TypeParameter implements ImplicitlyCopyable {
+    readonly name: Child;
+    readonly bounds: Siblings;
+
+    constructor(name: Child, bounds: Siblings) {
+        this.name = name;
+        this.bounds = bounds;
+    }
+}
+
+export class NegativeArgument implements ImplicitlyCopyable {
+    readonly magnitude: Child;
+
+    constructor(magnitude: Child) {
+        this.magnitude = magnitude;
+    }
+}
+
+export type TypeSyntax = TypeApplication | FunctionType | UnionType | GroupedType | TypeSequence
+    | TypeParameter | NegativeArgument;

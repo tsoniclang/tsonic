@@ -1,3 +1,5 @@
+import { legacyArgument, legacyKind, legacyLoopBody, legacyLoopInitializer, legacyLoopStep, legacyLoopTest,
+    formFor } from "../syntax/legacy.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { ConversionRule, ResourceOperation, UseKind, BranchOutcome, NumericOperator, ArithmeticPolicy,
     ReceiverAccess, InvocationEndpoint, ReleaseRole, IndexMode, CallableAccess, CallReceiver, PlacePart, LiveRole, CallArgument } from "../platform/vocabulary.js";
@@ -5,7 +7,6 @@ import { numericName, type NumericKind } from "../model/type-names.js";
 import { actArithmetic, actBreak, actCoalesce, actCompound, actContinue, actConvert, actExplicitMove, actFieldPlace,
     actFixedArrayElements, actMethodCall, actMoveClosure, actNumeric, actPatternTarget, actPayloadCopy,
     actPayloadPlace, actPayloadRead, actStaticRead, actTypeTest } from "../check/action-kinds.js";
-import { formFor } from "../syntax/forms.js";
 import { issueCredential } from "../platform/identity.js";
 import { captureStorage } from "../check/captures.js";
 import { argumentAccess, resultAccess } from "./type-observations.js";
@@ -14,7 +15,8 @@ import { CheckedConstant } from "./constant.js";
 import type { CapturePlan } from "../check/environment.js";
 import { type ReleaseKind, releaseName } from "./exits.js";
 import { selectedSignature } from "../check/call-targets.js";
-import type { ContextId, NodeId } from "../model/ids.js";
+import { type ContextId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
@@ -43,11 +45,11 @@ export class CheckedUse {
     kind(): UseKind { return readRecord(this, this.slot, "CheckedUse").role; }
     node(): NodeRef {
         const view = readRecord(this, this.slot, "CheckedUse");
-        return issueCredential(view.data.refs.node, view.node.index());
+        return issueCredential(view.data.refs.node, view.node.position);
     }
     context(): ContextRef {
         const view = readRecord(this, this.slot, "CheckedUse");
-        return issueCredential(view.data.refs.context, view.context.index());
+        return issueCredential(view.data.refs.context, view.context.position);
     }
 
     core(): CoreRef | null {
@@ -67,7 +69,7 @@ export class CheckedUse {
         if (action === null || !action.kind.same(actTypeTest)) throw new Error("Not a type test");
         const key = view.owner.specialization;
         const partition = key === null ? view.data.bodies.ops.test.get(action).partition : view.data.bodies.instance(key).partition(view.node);
-        return issueCredential(view.data.refs.type, partition.matched.index());
+        return issueCredential(view.data.refs.type, partition.matched.position);
     }
 
     remainingType(): TypeRef {
@@ -76,7 +78,7 @@ export class CheckedUse {
         if (action === null || !action.kind.same(actTypeTest)) throw new Error("Not a type test");
         const key = view.owner.specialization;
         const partition = key === null ? view.data.bodies.ops.test.get(action).partition : view.data.bodies.instance(key).partition(view.node);
-        return issueCredential(view.data.refs.type, partition.remaining.index());
+        return issueCredential(view.data.refs.type, partition.remaining.position);
     }
 
     patternType(): TypeRef {
@@ -109,7 +111,7 @@ export class CheckedUse {
         const view = readRecord(this, this.slot, "CheckedUse");
         const action = view.data.bodies.actionAt(view.node);
         if (action === null || !action.kind.same(actStaticRead)) throw new Error("Not a static read");
-        return issueCredential(view.data.refs.type, view.data.bodies.ops.staticRead.get(action).variable.index());
+        return issueCredential(view.data.refs.type, view.data.bodies.ops.staticRead.get(action).variable.position);
     }
 
     constant(): CheckedConstant {
@@ -165,38 +167,38 @@ export class CheckedUse {
         const view = readRecord(this, this.slot, "CheckedUse");
         const syntax = view.data.bindings.syntax();
         requireLoop(syntax, view.node);
-        const init = syntax.loopInitializer(view.node);
-        return init === null ? null : issueCredential(view.data.refs.node, init.index());
+        const init = legacyLoopInitializer(syntax, view.node);
+        return init === null ? null : issueCredential(view.data.refs.node, init.position);
     }
 
     loopTest(): NodeRef | null {
         const view = readRecord(this, this.slot, "CheckedUse");
         const syntax = view.data.bindings.syntax();
         requireLoop(syntax, view.node);
-        const test = syntax.loopTest(view.node);
-        return test === null ? null : issueCredential(view.data.refs.node, test.index());
+        const test = legacyLoopTest(syntax, view.node);
+        return test === null ? null : issueCredential(view.data.refs.node, test.position);
     }
 
     loopStep(): NodeRef | null {
         const view = readRecord(this, this.slot, "CheckedUse");
         const syntax = view.data.bindings.syntax();
         requireLoop(syntax, view.node);
-        const step = syntax.loopStep(view.node);
-        return step === null ? null : issueCredential(view.data.refs.node, step.index());
+        const step = legacyLoopStep(syntax, view.node);
+        return step === null ? null : issueCredential(view.data.refs.node, step.position);
     }
 
     loopBody(): NodeRef {
         const view = readRecord(this, this.slot, "CheckedUse");
         const syntax = view.data.bindings.syntax();
         requireLoop(syntax, view.node);
-        return issueCredential(view.data.refs.node, syntax.loopBody(view.node).index());
+        return issueCredential(view.data.refs.node, legacyLoopBody(syntax, view.node).position);
     }
 
     jumpTarget(): NodeRef {
         const view = readRecord(this, this.slot, "CheckedUse");
         const action = view.data.bodies.actionAt(view.node);
         if (action === null || (!action.kind.same(actBreak) && !action.kind.same(actContinue))) throw new Error("Not a loop transfer");
-        return issueCredential(view.data.refs.node, view.data.bodies.ops.jump.get(action).target.index());
+        return issueCredential(view.data.refs.node, view.data.bodies.ops.jump.get(action).target.position);
     }
 
     branchOutcome(): BranchOutcome {
@@ -241,7 +243,7 @@ export class CheckedUse {
     requirementHead(): NodeRef | null {
         const view = readRecord(this, this.slot, "CheckedUse");
         const method = selectedMethod(view.data.bodies, view.node, "Not a method");
-        return method.bound === null ? null : issueCredential(view.data.refs.node, method.bound.index());
+        return method.bound === null ? null : issueCredential(view.data.refs.node, method.bound.position);
     }
 
     callableAccess(): CallableAccess { return this.exclusiveCallableCount() === 0 ? "Read" : "Mut"; }
@@ -253,7 +255,7 @@ export class CheckedUse {
 
     exclusiveCallableAt(index: owned<uint32>): NodeRef {
         const view = readRecord(this, this.slot, "CheckedUse");
-        return issueCredential(view.data.refs.node, valueCall(view.data.bodies, view.node).exclusiveAt(index).index());
+        return issueCredential(view.data.refs.node, valueCall(view.data.bodies, view.node).exclusiveAt(index).position);
     }
 
     receiverAccess(): CallReceiver {
@@ -291,7 +293,7 @@ export class CheckedUse {
             throw new Error("Not a payload projection");
         }
         const guard = view.data.bodies.ops.payload.get(action).guard;
-        return guard === null ? null : issueCredential(view.data.refs.node, guard.index());
+        return guard === null ? null : issueCredential(view.data.refs.node, guard.position);
     }
 
     acknowledgement(): NodeRef | null {
@@ -318,12 +320,12 @@ export class CheckedUse {
 
     captureRoot(position: owned<uint32>): NodeRef {
         const view = readRecord(this, this.slot, "CheckedUse");
-        return issueCredential(view.data.refs.node, captureAt(view.data.bodies, view.node, position).root.index());
+        return issueCredential(view.data.refs.node, captureAt(view.data.bodies, view.node, position).root.position);
     }
 
     captureSite(position: owned<uint32>): NodeRef {
         const view = readRecord(this, this.slot, "CheckedUse");
-        return issueCredential(view.data.refs.node, captureAt(view.data.bodies, view.node, position).site.index());
+        return issueCredential(view.data.refs.node, captureAt(view.data.bodies, view.node, position).site.position);
     }
 
     captureStorage(position: owned<uint32>): TypeRef {
@@ -362,7 +364,7 @@ export class CheckedUse {
         const view = readRecord(this, this.slot, "CheckedUse");
         selectedClosure(view.data.bodies, view.node);
         const use = view.data.bindings.capture(view.node, position);
-        return issueCredential(view.data.refs.node, use.occurrence.index());
+        return issueCredential(view.data.refs.node, use.occurrence.position);
     }
 
     captureSlot(position: uint32): uint32 {
@@ -404,7 +406,7 @@ export class CheckedUse {
     argumentAt(slot: owned<uint32>): NodeRef {
         const view = readRecord(this, this.slot, "CheckedUse");
         if (!isUint32(slot) || slot >= this.argumentCount()) invalidRange("Invalid argument");
-        return issueCredential(view.data.refs.node, view.data.bindings.syntax().argument(view.node, slot).index());
+        return issueCredential(view.data.refs.node, legacyArgument(view.data.bindings.syntax(), view.node, slot).position);
     }
 
     receiverPlace(): PlacePart {
@@ -424,7 +426,7 @@ export class CheckedUse {
     argumentPlace(slot: uint32): PlacePart {
         const view = readRecord(this, this.slot, "CheckedUse");
         if (this.argumentAccess(slot) !== "MutArgument") throw new Error("Not an exclusive argument");
-        const actual = view.data.bindings.syntax().argument(view.node, slot);
+        const actual = legacyArgument(view.data.bindings.syntax(), view.node, slot);
         return view.data.bodies.takesPayload(actual) ? "Payload" : "Whole";
     }
 
@@ -440,7 +442,7 @@ export class CheckedUse {
 
     liveSource(position: owned<uint32>): NodeRef {
         const view = readRecord(this, this.slot, "CheckedUse");
-        return issueCredential(view.data.refs.node, suspension(view.data.bodies, view.node).at(position).source.index());
+        return issueCredential(view.data.refs.node, suspension(view.data.bodies, view.node).at(position).source.position);
     }
 
     liveRole(position: uint32): LiveRole {
@@ -461,13 +463,13 @@ export class CheckedUse {
     releaseStorage(): TypeRef {
         const view = readRecord(this, this.slot, "CheckedUse");
         const slot = requireRelease(view.data, view.owner, view.node);
-        return issueCredential(view.data.refs.type, slot.storage.index());
+        return issueCredential(view.data.refs.type, slot.storage.position);
     }
 
     releaseRegion(): NodeRef {
         const view = readRecord(this, this.slot, "CheckedUse");
         const slot = requireRelease(view.data, view.owner, view.node);
-        return issueCredential(view.data.refs.node, slot.region.index());
+        return issueCredential(view.data.refs.node, slot.region.position);
     }
 
     requiresIndependentStorage(): boolean {
@@ -501,9 +503,9 @@ export class CheckedUse {
 
     scope(): ScopeRef {
         const view = readRecord(this, this.slot, "CheckedUse");
-        if ((view.role !== "Block" && !view.data.bindings.syntax().kind(view.node).same(formFor)) || view.owner.inventory === null) {
+        if ((view.role !== "Block" && !legacyKind(view.data.bindings.syntax(), view.node).same(formFor)) || view.owner.inventory === null) {
             throw new Error("Not a lexical scope");
         }
-        return issueCredential(view.data.refs.scope, view.data.bindings.scopeOf(view.node).index());
+        return issueCredential(view.data.refs.scope, view.data.bindings.scopeOf(view.node).position);
     }
 }

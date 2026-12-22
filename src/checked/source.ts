@@ -1,12 +1,14 @@
+import { legacyFunctionModifier, legacyIsExported, legacyKind, legacySpelling, legacyStringValue } from "../syntax/legacy.js";
+import { Id } from "../base/id.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { NodeKind } from "../platform/vocabulary.js";
 export type { NodeKind } from "../platform/vocabulary.js";
 import { issueCredential } from "../platform/identity.js";
-import { NodeId } from "../model/ids.js";
-import type { ModuleKey } from "../model/project.js";
-import { readSpan, type Span } from "../model/span.js";
+import { type NodeId, type Node } from "../syntax/node.js";
+import type { ModuleKey } from "../source/project.js";
+import { readSpan, type Span } from "../source/span.js";
 import { Error, is, type borrow, type origins, type owned, type uint32 } from "../platform/core.js";
-import type { SyntaxFile } from "../syntax/tree.js";
+import type { SyntaxFile } from "../syntax/file.js";
 import type { ProgramData } from "./data.js";
 import { type NodeRef, Read, ReferenceRange, validate, type ReferenceIssue } from "./references.js";
 
@@ -40,7 +42,7 @@ export class ChildRange {
     at(position: owned<uint32>): NodeRef {
         const view = readRecord(this, this.slot, "ChildRange");
         const child = view.data.bindings.syntax().child(view.node, position);
-        return issueCredential(view.data.refs.node, child.index());
+        return issueCredential(view.data.refs.node, child.position);
     }
 }
 
@@ -66,7 +68,7 @@ export class CheckedNode {
 
     kind(): NodeKind {
         const view = readRecord(this, this.slot, "CheckedNode");
-        return view.data.names.node(view.data.bindings.syntax().kind(view.node));
+        return view.data.names.node(legacyKind(view.data.bindings.syntax(), view.node));
     }
     span(): Span {
         const view = readRecord(this, this.slot, "CheckedNode");
@@ -74,7 +76,7 @@ export class CheckedNode {
     }
     functionModifier(): Span | null {
         const view = readRecord(this, this.slot, "CheckedNode");
-        const modifier = view.data.bindings.syntax().functionModifier(view.node);
+        const modifier = legacyFunctionModifier(view.data.bindings.syntax(), view.node);
         return modifier === null ? null : readSpan(modifier.span);
     }
     children(): ChildRange {
@@ -83,15 +85,15 @@ export class CheckedNode {
     }
     exported(): boolean {
         const view = readRecord(this, this.slot, "CheckedNode");
-        return view.data.bindings.syntax().isExported(view.node);
+        return legacyIsExported(view.data.bindings.syntax(), view.node);
     }
     stringValue(): string {
         const view = readRecord(this, this.slot, "CheckedNode");
-        return view.data.bindings.syntax().stringValue(view.node);
+        return legacyStringValue(view.data.bindings.syntax(), view.node);
     }
     name(): string {
         const view = readRecord(this, this.slot, "CheckedNode");
-        return view.data.bindings.syntax().spelling(view.node);
+        return legacySpelling(view.data.bindings.syntax(), view.node);
     }
 }
 
@@ -125,7 +127,7 @@ export class SourceUnit {
     }
     root(): NodeRef {
         const view = readRecord(this, this.slot, "SourceUnit");
-        return issueCredential(view.data.refs.node, view.file.root().index());
+        return issueCredential(view.data.refs.node, view.file.root().position);
     }
 
     nodes(): NodeRange {
@@ -137,7 +139,7 @@ export class SourceUnit {
         const view = readRecord(this, this.slot, "SourceUnit");
         const position = validate(view.data.refs.node, reference, view.data.bindings.syntax().count());
         if (is<ReferenceIssue>(position)) return Read.failure<CheckedNode>(position);
-        const node = new NodeId(position);
+        const node = new Id<Node>(position);
         if (view.data.bindings.syntax().fileOf(node).position !== view.file.position) return Read.crossed<CheckedNode>();
         return Read.success(new CheckedNode(view.data, node));
     }

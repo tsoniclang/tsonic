@@ -1,15 +1,20 @@
-import { issueBODY04, issueFIELD04, issueFIELD06, issueLOCK01, issueRESOURCE01 } from "../model/codes.js";
+import { legacyArgumentCount, legacySpelling } from "../syntax/legacy.js";
+import { IdList } from "../base/id-list.js";
+import { issueBODY04, issueBODY05, issueCALL02, issueFIELD04, issueFIELD06, issueLOCK01, issueRESOURCE01,
+    issueSIG03 } from "../diagnostics/codes.js";
 import { atomicDomain, kindAbsence, kindAtomic, kindGuard, kindMutex, kindShared, kindString, kindVoid, kindWeak } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actLocalRead, actPayloadCopy, actPayloadPlace, actPayloadRead, actResourceConstructor, actResourceName } from "./action-kinds.js";
 import type { ExpressionPosition } from "./position.js";
 import { implicitCopy, type CoreDeclaration } from "../model/core.js";
-import type { NodeId, TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { type NodeId } from "../syntax/node.js";
+import { type TypeId, type TypeDomain } from "../base/ids.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import type { mut } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { ownedPassing, readPassing, ParameterList, TypeList } from "../types/type-rows.js";
+import { ownedPassing, readPassing, ParameterList } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -25,14 +30,14 @@ export function constructResource(syntax: Syntax, headers: mut<Headers>, builder
     const name = syntax.child(target, 0);
     const supplied = syntax.childCount(target) - 1;
     if (resource.arity() !== supplied) {
-        reports.report(Finding.arity(syntax.span(target), null, resource.arity(), supplied));
+        reports.report(Finding.difference(issueSIG03, syntax.span(target), null, resource.arity(), supplied));
         return null;
     }
-    if (syntax.argumentCount(node) !== 1) {
-        reports.report(Finding.callArity(syntax.span(node), syntax.span(target), 1, syntax.argumentCount(node)));
+    if (legacyArgumentCount(syntax, node) !== 1) {
+        reports.report(Finding.difference(issueCALL02, syntax.span(node), syntax.span(target), 1, legacyArgumentCount(syntax, node)));
         return null;
     }
-    let inputs = new TypeList();
+    let inputs = new IdList<TypeDomain>();
     let parameters = new ParameterList();
     if (resource.name === "Error") {
         parameters.append(headers.editTypes().primitive(kindString), ownedPassing);
@@ -41,7 +46,7 @@ export function constructResource(syntax: Syntax, headers: mut<Headers>, builder
         const payload = headers.typeAt(argument);
         if (payload === null || !headers.requireInput(payload, reports, syntax.span(argument))) return null;
         if (resource.name === "Atomic" && !atomicDomain(headers.types().kind(payload))) {
-            reports.report(Finding.resource(issueRESOURCE01, syntax.span(argument), syntax.span(name)));
+            reports.report(Finding.plain(issueRESOURCE01, syntax.span(argument), syntax.span(name)));
             return null;
         }
         inputs.append(payload);
@@ -61,19 +66,19 @@ function payloadValue(builder: mut<BodyBuilder>, syntax: Syntax, types: Types, o
     const guard = guarded && base.kind.same(actLocalRead) ? builder.output.ops.local.get(base).local : null;
     const root = writes.projectionBase(builder.output.ops, syntax, owner, types, subject, base);
     if (guarded && (root === null || guard === null)) {
-        reports.report(Finding.resource(issueLOCK01, syntax.span(node), null));
+        reports.report(Finding.plain(issueLOCK01, syntax.span(node), null));
         return null;
     }
     if (position.destination() && !guarded && !trial) {
-        reports.report(Finding.member(issueFIELD06, syntax.span(name), syntax.span(syntax.child(node, 0))));
+        reports.report(Finding.plain(issueFIELD06, syntax.span(name), syntax.span(syntax.child(node, 0))));
         return null;
     }
     const storage = types.argument(base.type, 0);
     const place = root === null ? null : writes.places().payload(root, storage);
     const type = place === null || position.write() ? storage : writes.view(place);
     if (!trial && owned && !supportsCopy(types, type, implicitCopy, reports, syntax.span(node))) {
-        if (!reports.stopped()) reports.report(Finding.mismatch(issueBODY04, syntax.span(node), syntax.span(name),
-            "ImplicitlyCopyable", typeName(types.kind(type))));
+        if (!reports.stopped()) reports.report(Finding.difference(issueBODY04, syntax.span(node),
+            syntax.span(name), "ImplicitlyCopyable", typeName(types.kind(type))));
         return null;
     }
     return builder.output.ops.addPayloadSelection(position.destination() ? actPayloadPlace : owned ? actPayloadCopy : actPayloadRead, type, storage, place, guard);
@@ -83,7 +88,7 @@ export function resourceMember(builder: mut<BodyBuilder>, syntax: Syntax, types:
     subject: NodeId, trial: boolean, writes: mut<Initialization>, position: ExpressionPosition,
     owned: boolean, reports: mut<Reports>): Action | null {
     const name = syntax.child(node, 1);
-    const key = syntax.spelling(name);
+    const key = legacySpelling(syntax, name);
     const family = types.kind(base.type);
     if (key === "value" && (family.same(kindGuard) || family.same(kindShared))) {
         return payloadValue(builder, syntax, types, owner, node, base, subject, trial, writes, position, owned, reports);
@@ -95,7 +100,8 @@ export function resourceMember(builder: mut<BodyBuilder>, syntax: Syntax, types:
         : family.same(kindAtomic) && key === "load" ? resourceLoad
         : family.same(kindAtomic) && key === "store" ? resourceStore : null;
     if (operation === null || !position.callee()) {
-        reports.report(operation === null ? Finding.member(issueFIELD04, syntax.span(name), null) : Finding.unselected(syntax.span(name), null));
+        reports.report(operation === null ? Finding.plain(issueFIELD04, syntax.span(name), null) : Finding.expected(issueBODY05, syntax.span(name),
+            null, "Callable"));
         return null;
     }
     const input = types.argument(base.type, 0);
@@ -106,7 +112,7 @@ export function resourceMember(builder: mut<BodyBuilder>, syntax: Syntax, types:
         parameters.append(input, readPassing);
         result = types.primitive(kindVoid);
     } else {
-        let inputs = new TypeList();
+        let inputs = new IdList<TypeDomain>();
         inputs.append(input);
         result = types.library(operation.same(resourceWeaken) ? kindWeak : operation.same(resourceLock) ? kindGuard : kindShared, inputs);
         if (operation.same(resourceUpgrade)) {

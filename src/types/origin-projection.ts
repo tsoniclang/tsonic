@@ -1,17 +1,18 @@
-import { chargeSubstitution } from "../model/charges.js";
-import { DeclarationList } from "../model/id-lists.js";
-import type { DeclarationId, TypeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
+import { IdList } from "../base/id-list.js";
+import { chargeSubstitution } from "../diagnostics/dimensions.js";
+import { type TypeId } from "../base/ids.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
 import { kindAbsence, kindApplication, kindBoolean, kindCallable, kindFixedArray, kindInterface,
     kindNever, kindNominal, kindString, kindUnion, kindVariable, kindVoid } from "../model/type-kinds.js";
 import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { editLast } from "../platform/stack.js";
+import { PairIndex } from "../base/pair-index.js";
+import { editLast } from "../base/stack.js";
 import type { Types } from "./formation.js";
 import { commonOrigin, valueMode, ResultBinding, type ResultBindingId, type OriginExtent, type ResultMode } from "./origins.js";
-import type { ParameterList } from "./type-rows.js";
+import { type ParameterList } from "./type-rows.js";
 
 // The signature pass records declaration paths, never trial-local type IDs.
 // A slot is a class parameter whose eventual type supplies the suffix.
@@ -31,7 +32,7 @@ export class LoanPath {
     merge(this: mut<LoanPath>, fields: DeclarationList, access: ResultMode): boolean {
         if (this.fields.count() !== fields.count()) return false;
         for (let i: uint32 = 0; i < fields.count(); i += 1) {
-            if (this.fields.at(i).index() !== fields.at(i).index()) return false;
+            if (this.fields.at(i).position !== fields.at(i).position) return false;
         }
         if (access.mutable() || (access.read() && this.access.value())) {
             this.access = access;
@@ -58,19 +59,19 @@ export class OriginLayouts {
         this.targets = new PairIndex();
     }
 
-    empty(owner: DeclarationId): boolean { return this.emptyClasses.lookup(owner.index(), 0) !== null; }
+    empty(owner: DeclarationId): boolean { return this.emptyClasses.lookup(owner.position, 0) !== null; }
 
     markEmpty(this: mut<OriginLayouts>, owner: DeclarationId): void {
-        this.emptyClasses.insert(owner.index(), 0, 0);
+        this.emptyClasses.insert(owner.position, 0, 0);
     }
 
     field(this: mut<OriginLayouts>, field: DeclarationId, owner: DeclarationId): void {
-        this.parents.insert(field.index(), 0, owner.index());
+        this.parents.insert(field.position, 0, owner.position);
     }
 
     belongs(field: DeclarationId, owner: DeclarationId): boolean {
-        const parent = this.parents.lookup(field.index(), 0);
-        return parent !== null && parent === owner.index();
+        const parent = this.parents.lookup(field.position, 0);
+        return parent !== null && parent === owner.position;
     }
 
     record(this: mut<OriginLayouts>, owner: DeclarationId, paths: owned<List<LoanPath>>): void {
@@ -81,11 +82,11 @@ export class OriginLayouts {
             let prefix: uint32 = 0;
             for (let depth: uint32 = 0; depth < path.fields.count(); depth += 1) {
                 const next = this.prefixes.count() + 1;
-                prefix = this.prefixes.insert(prefix, path.fields.at(depth).index(), next) ?? next;
+                prefix = this.prefixes.insert(prefix, path.fields.at(depth).position, next) ?? next;
             }
-            this.targets.insert(owner.index(), prefix, slot);
+            this.targets.insert(owner.position, prefix, slot);
         }
-        this.classes.insert(owner.index(), 0, rowCount(this.paths));
+        this.classes.insert(owner.position, 0, rowCount(this.paths));
         appendRow(this.paths, move(paths));
     }
 
@@ -95,10 +96,10 @@ export class OriginLayouts {
         let prefix: uint32 = 0;
         for (let depth: uint32 = 0; depth < binding.at(row).fieldCount(); depth += 1) {
             if (!types.kind(type).same(kindNominal)) return null;
-            const next = this.prefixes.lookup(prefix, binding.field(row, depth).index());
+            const next = this.prefixes.lookup(prefix, binding.field(row, depth).position);
             if (next === null) return null;
             prefix = next;
-            const slot = this.targets.lookup(types.nominalOwner(type).index(), prefix);
+            const slot = this.targets.lookup(types.nominalOwner(type).position, prefix);
             if (slot === null) continue;
             if (slot >= types.argumentCount(type)) return null;
             type = types.argument(type, slot);
@@ -115,7 +116,7 @@ export class OriginLayouts {
         let result = createList<LoanPath>();
         let pending = createList<Projection>();
         appendRow(pending, new Projection(root, null, 0, false));
-        let fields = new DeclarationList();
+        let fields = new IdList<Declaration>();
         while (rowCount(pending) !== 0) {
             const step = popRow(pending);
             fields.truncate(step.depth);
@@ -125,7 +126,7 @@ export class OriginLayouts {
             let shape = commonOrigin;
             let leaf = false;
             if (row !== null) {
-                const table = this.classes.lookup(types.nominalOwner(type).index(), 0);
+                const table = this.classes.lookup(types.nominalOwner(type).position, 0);
                 if (table === null) return null;
                 const path = rowAt(rowAt(this.paths, table), row);
                 if (!step.opaque) {
@@ -159,7 +160,7 @@ export class OriginLayouts {
                     else {
                         const owner = types.nominalOwner(type);
                         if (this.empty(owner)) continue;
-                        const table = this.classes.lookup(owner.index(), 0);
+                        const table = this.classes.lookup(owner.position, 0);
                         if (table === null) return null;
                         count = rowCount(rowAt(this.paths, table));
                     }
@@ -176,7 +177,7 @@ export class OriginLayouts {
             }
             if (!reports.admitWork(chargeSubstitution, fields.count(), site)) return null;
             if (step.opaque && rowCount(result) !== 0 && editLast(result).merge(fields, access)) continue;
-            let copy = new DeclarationList();
+            let copy = new IdList<Declaration>();
             for (let i: uint32 = 0; i < fields.count(); i += 1) copy.append(fields.at(i));
             appendRow(result, new LoanPath(move(copy), access, shape, null));
         }
@@ -221,7 +222,7 @@ export function inputDepth(types: Types, receiver: DeclarationId | null, fields:
 function specialize(types: Types, parameters: ParameterList, result: TypeId, binding: ResultBinding,
     reports: mut<Reports>, site: Span): ResultBinding | null {
     let retained = new ResultBinding(binding.access);
-    let fields = new DeclarationList();
+    let fields = new IdList<Declaration>();
     let start: uint32 = 0;
     let changed = false;
     if (!reports.admitWork(chargeSubstitution, binding.count(), site)) return null;
@@ -271,7 +272,7 @@ function specialize(types: Types, parameters: ParameterList, result: TypeId, bin
 export function projectedBinding(types: mut<Types>, signature: TypeId, parameters: ParameterList, result: TypeId,
     reports: mut<Reports>, site: Span): ResultBindingId | null {
     const id = types.resultBindingId(signature);
-    if (id.index() === 0 || types.resultType(signature).index() === result.index() || !types.binding(id).access.value()) return id;
+    if (id.index() === 0 || types.resultType(signature).position === result.position || !types.binding(id).access.value()) return id;
     const projected = specialize(types, parameters, result, types.binding(id), reports, site);
     if (reports.stopped()) return null;
     return projected === null ? id : types.internBinding(move(projected));

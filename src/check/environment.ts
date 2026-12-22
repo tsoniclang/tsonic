@@ -1,7 +1,7 @@
-import type { NodeId } from "../model/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { move, type borrow, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 
 export class Capture implements ImplicitlyCopyable {
     readonly root: NodeId;
@@ -32,6 +32,6 @@ export class CapturePlan {
     at(position: owned<uint32>): borrow<Capture> { return rowAt(this.entries, position); }
 
     position(occurrence: NodeId): uint32 | null {
-        return this.uses.lookup(occurrence.index(), 0);
+        return this.uses.lookup(occurrence.position, 0);
     }
 }

@@ -1,12 +1,13 @@
-import { chargeFlow } from "../model/charges.js";
-import { issueLOAN02 } from "../model/codes.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
+import { issueLOAN02 } from "../diagnostics/codes.js";
 import { exitClose, exitThrow } from "./control.js";
-import type { NodeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { type NodeId } from "../syntax/node.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { type FailureChecks, loanRisk } from "./failures.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Handlers } from "./handlers.js";
@@ -15,7 +16,7 @@ import type { Initialization } from "./initialization.js";
 export function cleanupConflict(syntax: Syntax, site: NodeId, invalid: NodeId, failures: mut<FailureChecks>,
     failing: boolean, reports: mut<Reports>): boolean {
     if (failing) return failures.protect(syntax, site, syntax.span(invalid), loanRisk, reports);
-    reports.report(Finding.access(issueLOAN02, syntax.span(site), syntax.span(invalid)));
+    reports.report(Finding.plain(issueLOAN02, syntax.span(site), syntax.span(invalid)));
     return false;
 }
 
@@ -65,9 +66,9 @@ export class OperandExit {
         const site = syntax.span(this.node);
         if (this.handler !== null) {
             let handler = handlers.edit(this.handler);
-            if (handler.site.index() !== this.boundary.index()) throw new Error("Mismatched operand handler");
+            if (handler.site.position !== this.boundary.position) throw new Error("Mismatched operand handler");
             let transfer = editRow(handler.transfers, this.transfer);
-            if (transfer.exit.source.index() !== this.node.index() || !transfer.exit.kind.same(this.close ? exitClose : exitThrow)) {
+            if (transfer.exit.source.position !== this.node.position || !transfer.exit.kind.same(this.close ? exitClose : exitThrow)) {
                 throw new Error("Mismatched operand transfer");
             }
             if (!writes.journal.collectSupports(mark, this.boundary, transfer.state, site, reports)) return false;
@@ -101,7 +102,7 @@ export class OperandExits {
 
     record(this: mut<OperandExits>, node: NodeId, boundary: NodeId, close: boolean): uint32 {
         const position = rowCount(this.entries);
-        if (this.positions.insert(node.index(), close ? 1 : 0, position) !== null) {
+        if (this.positions.insert(node.position, close ? 1 : 0, position) !== null) {
             throw new Error("Duplicate operand exit");
         }
         if (close) this.cuts = true;
@@ -111,14 +112,14 @@ export class OperandExits {
 
     edit(this: mut<OperandExits>, position: uint32, node: NodeId, close: boolean): mut<OperandExit> {
         let entry = editRow(this.entries, position);
-        if (entry === null || entry.node.index() !== node.index() || entry.close !== close) {
+        if (entry === null || entry.node.position !== node.position || entry.close !== close) {
             throw new Error("Crossed operand exit");
         }
         return entry;
     }
 
     take(this: mut<OperandExits>, node: NodeId, close: boolean): OperandExit | null {
-        const slot = this.positions.lookup(node.index(), close ? 1 : 0);
+        const slot = this.positions.lookup(node.position, close ? 1 : 0);
         if (slot === null) return null;
         const exit = exchangeRow<OperandExit | null>(this.entries, slot, null);
         if (exit === null) throw new Error("Operand exit already taken");

@@ -1,5 +1,5 @@
-import { base, digit } from "../model/digits.js";
-import type { SourceCursor } from "../model/source.js";
+import { base, digit } from "../base/digits.js";
+import type { SourceCursor } from "../source/cursor.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { decimal, identifierPart } from "./characters.js";

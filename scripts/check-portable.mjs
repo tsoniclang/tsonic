@@ -13,7 +13,7 @@ for (const file of input.files) {
     const {path, bytes, external} = file;
     inventory.update(JSON.stringify([path,bytes.length])).update(bytes);
     if (external) operations += external.operations.length;
-    if (!changed || path !== "model/range.ts") continue;
+    if (!changed || path !== "base/range.ts") continue;
     assert.equal(modified, false);
     assert.equal(external, undefined);
     const line = "return start <= length && width <= length - start;";
@@ -35,7 +35,7 @@ if (changed) {
     const start = api.diagnosticStart(result,0);
     const code = api.diagnosticCode(result,0);
     assert.deepEqual([source, start, code, api.diagnosticLine(result,0), api.diagnosticColumn(result,0)],
-        ["model/range.ts", 141, "BODY02", 3, 11]);
+        ["base/range.ts", 141, "BODY02", 3, 11]);
     console.log(JSON.stringify({...receipt, source, start, code}));
 } else {
     assert.equal(kind, "Accepted", describe(api, result));

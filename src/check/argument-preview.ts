@@ -1,7 +1,7 @@
-import { chargeCandidate } from "../model/charges.js";
+import { chargeCandidate } from "../diagnostics/dimensions.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
+import { type DeclarationId } from "../names/declaration.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type owned } from "../platform/core.js";
 import { appendRow, popRow, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
@@ -48,11 +48,15 @@ export function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mu
     if (!reports.admitWork(chargeCandidate, builder.since(mark), site)) return move(frame);
     builder.rewind(mark);
     headers.rewind(obligations);
-    if (!reports.settleFlow(findings, result === null) || result === null) return move(frame);
+    if (result === null) {
+        reports.commitFlow(findings);
+        return move(frame);
+    }
+    reports.discardFlow(findings);
     if (inquiry.preview === null || inquiry.preview.selected === null) throw new Error("Missing contextual signature");
     if (!frame.locals.writes.live() || !frame.locals.writes.journal.openChoice(root)) inquiry.preview.viable = null;
     let completed = popRow(inquiry.pending);
-    if (completed.node.index() !== root.index() || rowCount(inquiry.pending) !== 0) throw new Error("Wrong preview root");
+    if (completed.node.position !== root.position || rowCount(inquiry.pending) !== 0) throw new Error("Wrong preview root");
     completed.next = next;
     completed.blocked = blocked;
     completed.protectedOperation = protectedOperation;

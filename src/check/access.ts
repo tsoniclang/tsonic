@@ -1,5 +1,7 @@
-import { chargeAccess } from "../model/charges.js";
-import { issueACCESS01, issueACCESS02, issueARROW02, issueBODY04 } from "../model/codes.js";
+import { legacyArgument, legacyKind, legacyLoopTest, legacyParameter, legacyReceiver, legacyUngroup,
+    formAssign, formIf, formIndex } from "../syntax/legacy.js";
+import { chargeAccess } from "../diagnostics/dimensions.js";
+import { issueACCESS01, issueACCESS02, issueARROW02, issueBODY04 } from "../diagnostics/codes.js";
 import { kindAbsence, kindApplication, kindCallable, kindNever, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { implicitCopy } from "../model/core.js";
@@ -12,17 +14,19 @@ import { actAndThen, actArithmetic, actAwait, actBindLocal, actBranch, actCheckO
     actOperatorUpdate, actOrElse, actParameterRead, actPayloadCopy, actPayloadPlace, actPayloadRead, actReceiver,
     actReplaceField, actReplaceIndex, actReplaceLocal, actReplaceParameter, actReplacePayload, actResourceCall,
     actValueCall, actYield } from "./action-kinds.js";
-import { formAssign, formIf, formIndex } from "../syntax/forms.js";
 import { valueMode } from "../types/origins.js";
 import { recordHandoff } from "./retention.js";
 import { exclusiveInvocation } from "./loans.js";
 import { resultNeedsCopy, dependencies, Requirements } from "./loan-sources.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
-import type { PairIndex } from "../platform/pair-index.js";
+import type { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { supportsCopy } from "../types/relations.js";
@@ -49,16 +53,16 @@ function scheduleCall(ops: Actions, syntax: Syntax, bindings: Bindings, headers:
         const slot = count - 1;
         const mode = types.parameterAccess(signature, slot);
         const exclusive = mode.mutable();
-        if (suspension && !exclusive && count < types.parameterCount(signature)) pending.prepare(syntax.argument(node, slot));
-        pending.operand(new Operand(syntax.argument(node, slot), exclusive ? mutAccess : mode.owned() ? ownedAccess : readAccess,
+        if (suspension && !exclusive && count < types.parameterCount(signature)) pending.prepare(legacyArgument(syntax, node, slot));
+        pending.operand(new Operand(legacyArgument(syntax, node, slot), exclusive ? mutAccess : mode.owned() ? ownedAccess : readAccess,
             exclusive ? types.parameterType(signature, slot) : null,
-            exclusive && definition !== null ? syntax.parameter(definition, slot) : null, null, null, false));
+            exclusive && definition !== null ? legacyParameter(syntax, definition, slot) : null, null, null, false));
     }
     if (action.kind.same(actMethodCall) && ops.methodCall.get(action).target.access !== null) {
         if (suspension && types.parameterCount(signature) !== 0) pending.prepare(ops.methodCall.get(action).target.base);
         pending.operand(new Operand(ops.methodCall.get(action).target.base,
             ops.methodCall.get(action).target.mutatesReceiver() ? mutAccess : ops.methodCall.get(action).target.takesReceiver() ? ownedAccess : readAccess, null,
-            syntax.receiver(bindings.definition(ops.methodCall.get(action).target.declaration)), null, null, false));
+            legacyReceiver(syntax, bindings.definition(ops.methodCall.get(action).target.declaration)), null, null, false));
     } else if (action.kind.same(actResourceCall)) {
         if (suspension && types.parameterCount(signature) !== 0) pending.prepare(ops.resourceCall.get(action).target.base);
         pending.operand(Operand.direct(ops.resourceCall.get(action).target.base, readAccess));
@@ -118,7 +122,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         }
         if (point.same(retainOperand)) {
             const node = pending.takePrepared();
-            if ((inactive === null || inactive.lookup(node.index(), 0) === null) && held.prepared !== null) held.prepared.append(node);
+            if ((inactive === null || inactive.lookup(node.position, 0) === null) && held.prepared !== null) held.prepared.append(node);
             continue;
         }
         if (point.same(recordTransfer)) {
@@ -135,7 +139,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const sources = dependencies(syntax, bindings, owner, headers, builder, writes,
                 task.node, task.type, reports, Requirements.operand(task.access));
             if (sources === null) return false;
-            const region = inactive === null ? null : inactive.lookup(task.node.index(), 0);
+            const region = inactive === null ? null : inactive.lookup(task.node.position, 0);
             // The formal origins are alternatives. Validate them against preceding
             // operands together, then protect them through each pending index.
             const result = task.delivery ?? held.begin(task.node);
@@ -184,14 +188,14 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             task = Operand.direct(task.site, evaluateAccess);
         }
         const movedLiteral = original.kind.same(actMoveClosure);
-        let node = movedLiteral ? syntax.ungroup(syntax.argument(supplied, 0)) : supplied;
+        let node = movedLiteral ? legacyUngroup(syntax, legacyArgument(syntax, supplied, 0)) : supplied;
         const selected: Action | null = movedLiteral ? builder.action(node) : original;
         if (selected === null || (movedLiteral && !selected.kind.same(actClosure))) throw new Error("Expected moved literal");
         const literal = selected.kind.same(actClosure);
         if ((task.access.same(invokeAccess) && !selected.kind.same(actConditional) && !selected.kind.same(actCoalesce))
             || ((task.access.same(readAccess) || task.access.same(ownedAccess))
             && headers.types().kind(selected.type).same(kindCallable))) {
-            const moved = selected.kind.same(actExplicitMove) ? syntax.argument(node, 0) : null;
+            const moved = selected.kind.same(actExplicitMove) ? legacyArgument(syntax, node, 0) : null;
             const input: Action | null = moved === null ? selected : builder.action(builder.delivered(syntax, moved));
             if (input === null) throw new Error("Missing moved callable");
             const exclusive = exclusiveInvocation(builder.output.ops, syntax, bindings, headers, writes, definition, input, site, reports);
@@ -202,13 +206,14 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 task = new Operand(task.site, moved !== null ? transferAccess : exclusive ? mutAccess : readAccess, null, null, task.delivery,
                     null, false);
             } else if (exclusive) {
-                reports.report(Finding.access(issueARROW02, site, syntax.span(input.kind.same(actLocalRead) ? builder.output.ops.local.get(input).local : node)));
+                reports.report(Finding.plain(issueARROW02,
+                    site, syntax.span(input.kind.same(actLocalRead) ? builder.output.ops.local.get(input).local : node)));
                 return false;
             }
         }
         if (literal) {
             if (!acquireEnvironment(syntax, bindings, headers, builder, writes, held, task, node,
-                inactive === null ? null : inactive.lookup(node.index(), 0), reports)) return false;
+                inactive === null ? null : inactive.lookup(node.position, 0), reports)) return false;
             continue;
         }
         const operand = builder.action(node);
@@ -228,13 +233,13 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 if (!supportsCopy(headers.types(), type, implicitCopy, reports, site)) {
                     if (reports.stopped()) return false;
                     const source = operand.kind.same(actLocalRead) ? syntax.child(builder.output.ops.local.get(operand).local, 0)
-                        : operand.kind.same(actParameterRead) ? syntax.parameter(definition, builder.output.ops.parameter.get(operand).parameter)
+                        : operand.kind.same(actParameterRead) ? legacyParameter(syntax, definition, builder.output.ops.parameter.get(operand).parameter)
                         : operand.kind.same(actFieldRead) ? bindings.nameNode(builder.output.ops.field.get(operand).field)
                         : operand.kind.same(actConstantRead) ? bindings.nameNode(builder.output.ops.constantRead.get(operand).declaration)
                         : operand.kind.same(actIndexRead) || operand.kind.same(actPayloadRead) ? syntax.child(node, 0)
-                        : syntax.receiver(definition) ?? definition;
-                    reports.report(Finding.mismatch(issueBODY04, site, syntax.span(source), "ImplicitlyCopyable",
-                        typeName(headers.types().kind(type))));
+                        : legacyReceiver(syntax, definition) ?? definition;
+                    reports.report(Finding.difference(issueBODY04, site,
+                        syntax.span(source), "ImplicitlyCopyable", typeName(headers.types().kind(type))));
                     return false;
                 }
                 builder.copyInput(node);
@@ -252,15 +257,15 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const related = task.origin === null ? null : syntax.span(task.origin);
             if (place !== null && !reports.admitWork(chargeAccess, place.depth, site)) return false;
             if (!writable(syntax, bindings, headers, owner, builder, node)) {
-                reports.report(Finding.access(issueACCESS01, site, related));
+                reports.report(Finding.plain(issueACCESS01, site, related));
                 return false;
             }
             const required = task.required ?? type;
-            if (required.index() !== (place === null ? type : place.storage).index()) {
+            if (required.position !== (place === null ? type : place.storage).position) {
                 const kind = headers.types().kind(type);
-                if (required.index() !== type.index() || kind.same(kindAbsence) || kind.same(kindUnion)
+                if (required.position !== type.position || kind.same(kindAbsence) || kind.same(kindUnion)
                     || kind.same(kindVariable) || kind.same(kindApplication) || kind.same(kindNever)) {
-                    reports.report(Finding.access(issueACCESS02, site, related));
+                    reports.report(Finding.plain(issueACCESS02, site, related));
                     return false;
                 }
                 builder.takePayload(task.site);
@@ -274,7 +279,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             place = null;
         }
         if (place !== null) {
-            const region = inactive === null ? null : inactive.lookup(node.index(), 0);
+            const region = inactive === null ? null : inactive.lookup(node.position, 0);
             const indexed = place.indexed;
             while (suffix !== null) {
                 if (!reports.admitWork(chargeAccess, 1, site)) return false;
@@ -308,7 +313,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 && !step.kind.same(actIndexRead) && !step.kind.same(actIndexPlace) && !step.kind.same(actIndexCopy)) break;
             if (!reports.admitWork(chargeAccess, 1, site)) return false;
             let protect: Delivery | null = null;
-            if (syntax.kind(node).same(formIndex)) {
+            if (legacyKind(syntax, node).same(formIndex)) {
                 const fault = exits === null ? null : exits.take(node, false);
                 if (fault !== null) pending.exit(move(fault));
                 if (place === null && guards === null) {
@@ -327,7 +332,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
         if (action === null) throw new Error("Missing projection base");
         if (guards !== null) pending.deliver(guards);
         if (action.kind.same(actBranch)) {
-            const test = syntax.kind(node).same(formIf) ? syntax.child(node, 0) : syntax.loopTest(node);
+            const test = legacyKind(syntax, node).same(formIf) ? syntax.child(node, 0) : legacyLoopTest(syntax, node);
             if (test !== null) {
                 if (!reports.admitWork(chargeAccess, 1, site)) return false;
                 pending.operand(Operand.direct(test, evaluateAccess));
@@ -381,13 +386,13 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
             const right = builder.action(second);
             if (left === null || right === null) throw new Error("Missing binary operand");
             const identity = !action.kind.same(actArithmetic) && headers.types().kind(left.type).same(kindNominal)
-                && left.type.index() === right.type.index();
+                && left.type.position === right.type.position;
             if (suspension || identity) pending.release(held.untilReturn());
             pending.operand(Operand.direct(second, evaluateAccess));
             if (suspension) pending.prepare(first);
             pending.operand(Operand.direct(first, identity ? readAccess : evaluateAccess));
         } else if (action.kind.same(actExplicitMove)) {
-            if (builder.output.ops.explicitMove.get(action).live) pending.operand(new Operand(syntax.argument(node, 0),
+            if (builder.output.ops.explicitMove.get(action).live) pending.operand(new Operand(legacyArgument(syntax, node, 0),
                 task.access.same(evaluateAccess) ? moveAccess : transferAccess, null, null, delivery, suffix, false));
         } else if (signature !== null || action.kind.same(actFixedArrayElements)) {
             let access = valueMode;
@@ -424,7 +429,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 const fault = exits.take(node, false);
                 if (fault !== null) pending.exit(move(fault));
             }
-            if (writes.live() && (inactive === null || inactive.lookup(node.index(), 0) === null)
+            if (writes.live() && (inactive === null || inactive.lookup(node.position, 0) === null)
                 && (headers.types().hasNonReadInput(signature) || (action.kind.same(actMethodCall) && builder.output.ops.methodCall.get(action).target.takesReceiver()))) {
                 pending.handoff(new Handoff(node, signature));
             }
@@ -441,7 +446,7 @@ function orderedAccess(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
                 : action.kind.same(actConditionalLocalWrite) || action.kind.same(actReplaceLocal) || action.kind.same(actInitializeLocal)
                     || action.kind.same(actReplaceParameter) || action.kind.same(actInitializeParameter) || action.kind.same(actConditionalParameterWrite)
                     || action.kind.same(actCheckOverflow) ? 1 : 0;
-            if (writes.loans !== null && start === 1 && syntax.kind(node).same(formAssign)) {
+            if (writes.loans !== null && start === 1 && legacyKind(syntax, node).same(formAssign)) {
                 pending.operand(Operand.direct(syntax.child(node, 0), storeAccess));
             }
             for (let index = count; index > start; index -= 1) {

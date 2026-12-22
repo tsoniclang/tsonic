@@ -1,8 +1,12 @@
 import { attachRecord, attachedRecord, present, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
-import { InputIssue, type Problems } from "../model/admission.js";
-import { duringCall, ExternalRules, ExternalParameter, noCallback, ParameterRule, payload, read, retainedCall, whole,
-    type ExternalAffinity, type ExternalFailure, type ExternalWrite, type Write } from "../model/external.js";
-import { ModuleKey, validFlag } from "../model/project.js";
+import { InputIssue } from "../diagnostics/input.js";
+import { type Problems } from "../diagnostics/admission.js";
+import { ExternalRules } from "../source/external.js";
+import { ExcludeSignedMinimum, ExternalParameter, ParameterRule, Residual } from "../source/parameter.js";
+import { duringCall, noCallback, OperationEffects, payload, read, retainedCall, whole,
+    type Write } from "../source/provider-effects.js";
+import type { ExternalAffinity, ExternalFailure, ExternalWrite } from "../platform/vocabulary.js";
+import { ModuleKey, validFlag } from "../source/project.js";
 import { move, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type InputList, inputAt, inputCount, validInputs } from "../platform/input.js";
 import { appendRow, createList, rowAt, type List } from "../platform/list.js";
@@ -106,7 +110,11 @@ function readParameter(input: ExternalParameter): ParameterRule | null {
         || (condition !== "None" && condition !== "Residual" && condition !== "ExcludeSignedMinimum")
         || (condition === "Residual" ? obligation === null || !validLabel(obligation) : obligation !== null)) return null;
     const calls = callback === "Never" ? noCallback : callback === "Retained" ? retainedCall : duringCall;
-    return new ParameterRule(normal, failure, retained, calls, condition === "ExcludeSignedMinimum", obligation);
+    if (obligation !== null) return new ParameterRule(normal, failure, retained, calls, new Residual(obligation));
+    if (condition === "ExcludeSignedMinimum") {
+        return new ParameterRule(normal, failure, retained, calls, new ExcludeSignedMinimum());
+    }
+    return new ParameterRule(normal, failure, retained, calls, null);
 }
 
 export function admitContracts(module: ExternalModule, key: ModuleKey, source: SourceText,
@@ -136,16 +144,17 @@ export function admitContracts(module: ExternalModule, key: ModuleKey, source: S
         const arity = inputCount(parameters);
         if (!problems.admitRows(arity)) return null;
         let admitted = createList<ParameterRule>();
-        let unsafe = obligation !== null;
+        let unsafeParameter = false;
         for (let slot: uint32 = 0; slot < arity; slot += 1) {
             const input = inputAt(parameters, slot);
             const parameter = input === null ? null : readParameter(input);
             if (parameter === null) return problems.invalid(InputIssue.external(key));
-            if (parameter.unsafe()) unsafe = true;
+            if (parameter.unsafe()) unsafeParameter = true;
             appendRow(admitted, parameter);
         }
-        appendRow(contracts, new ExternalRules(revision, start, move(admitted), failure === "MayFail",
-            affinity === "Independent", reentrant, obligation, unsafe));
+        const effects = new OperationEffects(failure === "MayFail", affinity === "Independent", reentrant,
+            obligation, unsafeParameter);
+        appendRow(contracts, new ExternalRules(revision, start, move(admitted), effects));
     }
     return move(contracts);
 }

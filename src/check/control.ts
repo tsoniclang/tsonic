@@ -1,8 +1,10 @@
-import { type SyntaxForm, formBlock, formBreak, formContinue, formFor, formTry, formWhile } from "../syntax/forms.js";
-import { NodeId } from "../model/ids.js";
+import { legacyKind, legacyLoopBody, legacyTryBody, type SyntaxForm, formBlock, formBreak, formContinue,
+    formFor, formTry, formWhile } from "../syntax/legacy.js";
+import { Id } from "../base/id.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { type borrow, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { editLast } from "../platform/stack.js";
+import { editLast } from "../base/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 
 export class BranchOutcome implements ImplicitlyCopyable {
@@ -182,7 +184,7 @@ export class Control {
         this.proof = nextStatement | nextOrBreak;
         this.limit = syntax.subtreeEnd(block);
         this.edge = endBody;
-        this.index = block.index();
+        this.index = block.position;
     }
 
     live(): boolean { return this.reachable; }
@@ -191,7 +193,7 @@ export class Control {
     point(syntax: Syntax): ControlPoint {
         if (this.index > this.limit) throw new Error("Skipped control edge");
         if (this.index === this.limit) return this.edge;
-        const kind = syntax.kind(this.statement());
+        const kind = legacyKind(syntax, this.statement());
         if (kind.same(formTry)) return startTry;
         if (kind.same(formWhile) || kind.same(formFor)) return openLoop;
         return kind.same(formBlock) ? enterBlock : nextSource;
@@ -199,10 +201,10 @@ export class Control {
 
     protect(this: mut<Control>, syntax: Syntax): void {
         const node = this.statement();
-        const body = syntax.tryBody(node);
+        const body = legacyTryBody(syntax, node);
         if (this.regions === null) this.regions = createList<Protection>();
         appendRow(this.regions, new Protection(node, body, this.proof, this.edge, this.limit));
-        this.index = body.index();
+        this.index = body.position;
         this.edge = handleSection;
         this.limit = syntax.subtreeEnd(body);
     }
@@ -225,7 +227,7 @@ export class Control {
         } else {
             editLast(this.regions).body = body;
             this.limit = syntax.subtreeEnd(body);
-            this.index = body.index();
+            this.index = body.position;
         }
     }
 
@@ -243,7 +245,7 @@ export class Control {
         this.limit = syntax.subtreeEnd(node);
         this.reachable = reached && outcome.first;
         this.proof = this.reachable ? nextStatement | nextOrBreak : 0;
-        this.index = syntax.loopBody(node).index();
+        this.index = legacyLoopBody(syntax, node).position;
     }
 
     jump(this: mut<Control>, kind: ExitReason): void {
@@ -274,7 +276,7 @@ export class Control {
         this.reachable = repeat ? loop.entered : loop.skips || loop.exits;
         const exits = (loop.skips && !loop.pending) || (this.proof & loopBreak) !== 0;
         this.proof = repeat || exits ? loop.priorProof : terminalProof(loop.priorProof);
-        this.index = repeat ? loop.node.index() : this.limit;
+        this.index = repeat ? loop.node.position : this.limit;
         this.edge = loop.outer;
         this.limit = loop.limit;
     }
@@ -295,7 +297,7 @@ export class Control {
         return block;
     }
 
-    statement(): NodeId { return new NodeId(this.index); }
+    statement(): NodeId { return new Id<Node>(this.index); }
 
     private branch(): borrow<Fork> {
         if (this.branches === null || (!this.edge.same(alternateBranch) && !this.edge.same(joinBranch))) {
@@ -320,10 +322,10 @@ export class Control {
         appendRow(this.branches, new Fork(node, this.reachable && outcome.second,
             pending && outcome.both(), this.proof, this.edge, this.limit));
         this.edge = alternateBranch;
-        this.limit = syntax.childCount(node) === 3 ? syntax.child(node, 2).index() : syntax.subtreeEnd(node);
+        this.limit = syntax.childCount(node) === 3 ? syntax.child(node, 2).position : syntax.subtreeEnd(node);
         this.reachable = this.reachable && outcome.first;
         if (!this.reachable) this.proof = terminalProof(this.proof);
-        this.index = syntax.child(node, 1).index();
+        this.index = syntax.child(node, 1).position;
     }
 
     alternate(this: mut<Control>, syntax: Syntax): void {

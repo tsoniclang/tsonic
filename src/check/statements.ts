@@ -1,13 +1,16 @@
-import { chargeCandidate, chargeFlow, chargeLiteral } from "../model/charges.js";
-import { issueFINISH02, issueLOCK01, issueUNSAFE02 } from "../model/codes.js";
+import { legacyArgument, legacyArrowBody, legacyArrowResult, legacyFirstArgument, legacyFunctionModifier,
+    legacyIsGenerator, legacyIsTemplate, legacyKind, legacyLocalType, legacyLoopInitializer, legacyLoopTest,
+    legacyTypeArguments, legacyUngroup, formAssign, formAwait, formCall, formCoalesce, formConditional,
+    formConst, formConstruct, formConstructor, formExpressionStatement, formFloatLiteral, formFor,
+    formForUpdate, formGroupedExpression, formIf, formIntegerLiteral, formLet, formLogicalAnd,
+    formLogicalNot, formLogicalOr, formMember, formReturn, formThrow, formUnaryMinus, formUnaryPlus,
+    formUninitializedLet, formUsing, formWhile, formYield } from "../syntax/legacy.js";
+import { chargeCandidate, chargeFlow, chargeLiteral } from "../diagnostics/dimensions.js";
+import { issueFINISH02, issueLOCK01, issueUNSAFE02 } from "../diagnostics/codes.js";
 import { kindNever } from "../model/type-kinds.js";
 import { actArithmetic, actAwait, actBindLocal, actClosure, actCompound, actComptime, actConvert, actDiscard,
     actExternalCall, actFieldPlace, actFixedArrayElements, actIndexPlace, actLocalPlace, actOperatorUpdate,
     actParameterPlace, actResourceCall, actThrow, actYield } from "./action-kinds.js";
-import { formAssign, formAwait, formCall, formCoalesce, formConditional, formConst, formConstruct, formConstructor,
-    formExpressionStatement, formFloatLiteral, formFor, formForUpdate, formGroupedExpression, formIf, formIntegerLiteral, formLet, formLogicalAnd,
-    formLogicalNot, formLogicalOr, formMember, formReturn, formThrow, formUnaryMinus, formUnaryPlus,
-    formUninitializedLet, formUsing, formWhile, formYield } from "../syntax/forms.js";
 import { type ExitReason, exitThrow, exitClose, exitNormal, exitReturn, exitNoReturn } from "./control.js";
 import { calleePosition, receiverPosition, updatePosition, valuePosition, writePosition } from "./position.js";
 import { recordConversion, recordWrite } from "./retention.js";
@@ -18,14 +21,18 @@ import { checkConditions, inlineOperand } from "./external.js";
 import { bindLoan, resultNeedsCopy } from "./loan-sources.js";
 import type { ResultBindingId } from "../types/origins.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
-import { shift, modeChecked } from "../model/operators.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
+import { shift } from "../syntax/operators.js";
+import { modeChecked } from "../model/operators.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { OperandExits } from "./operand-exits.js";
-import { editLast } from "../platform/stack.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { editLast } from "../base/stack.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { checkAccess, needsAccessCheck } from "./access.js";
@@ -105,16 +112,16 @@ export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<
         cursor.inactive = null;
         if (builder.preparation.trial()) locals.beginTest();
         if (!prepareInputs(syntax, bindings, headers, builder, locals, root, reports)) return null;
-        const form = syntax.kind(root);
-        const annotation = cursor.initializer ? syntax.localType(bindings.definition(owner))
-            : form.same(formLet) || form.same(formConst) ? syntax.localType(root) : null;
-        const expressionBody = locals.arrow !== null && syntax.arrowBody(locals.arrow.site).index() === root.index();
+        const form = legacyKind(syntax, root);
+        const annotation = cursor.initializer ? legacyLocalType(syntax, bindings.definition(owner))
+            : form.same(formLet) || form.same(formConst) ? legacyLocalType(syntax, root) : null;
+        const expressionBody = locals.arrow !== null && legacyArrowBody(syntax, locals.arrow.site).position === root.position;
         const callable = locals.arrow === null ? null : builder.action(locals.arrow.site);
         cursor.contract = !form.same(formReturn) && !expressionBody ? null : headers.types().resultBindingId(
             callable !== null && callable.kind.same(actClosure) ? callable.type : headers.callableType(syntax, owner));
         const destination = form.same(formThrow) ? headers.editTypes().errorType()
             : form.same(formReturn) || expressionBody ? locals.arrow === null ? headers.declaredBodyResult(syntax, owner) : locals.arrow.result
-            : form.same(formYield) && locals.arrow === null && syntax.isGenerator(bindings.definition(owner))
+            : form.same(formYield) && locals.arrow === null && legacyIsGenerator(syntax, bindings.definition(owner))
                 ? headers.types().argument(headers.resultType(syntax, owner), 0)
             : annotation === null ? null : headers.typeAt(annotation);
         const value = cursor.initializer || (expressionBody && cursor.returnsValue(headers));
@@ -133,11 +140,11 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
     const returnsValue = cursor.returnsValue(headers);
     if (rowCount(cursor.pending) === 0) {
         if (returnsValue) return true;
-        reports.report(Finding.release(issueFINISH02, syntax.span(source), syntax.span(source)));
+        reports.report(Finding.plain(issueFINISH02, syntax.span(source), syntax.span(source)));
         return false;
     }
     let parent = editLast(cursor.pending);
-    const kind = syntax.kind(parent.node);
+    const kind = legacyKind(syntax, parent.node);
     if (kind.same(formGroupedExpression) || kind.same(formConditional) || kind.same(formCoalesce) || kind.same(formMember)
         || parent.intrinsic !== null && parent.intrinsic.isUnsafeOperation()) {
         parent.obligation = source;
@@ -154,7 +161,7 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
         return true;
     }
     if ((kind.same(formLet) || kind.same(formConst) || kind.same(formAssign)) && parent.next === syntax.childCount(parent.node)) return true;
-    reports.report(Finding.release(issueFINISH02, syntax.span(parent.node), syntax.span(source)));
+    reports.report(Finding.plain(issueFINISH02, syntax.span(parent.node), syntax.span(source)));
     return false;
 }
 
@@ -162,11 +169,11 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
     root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, reports: mut<Reports>): ExitReason | null {
     const definition = bindings.definition(owner);
     const initializer = cursor.initializer;
-    const suspending = !builder.preparation.trial() && locals.arrow === null && syntax.functionModifier(definition) !== null;
+    const suspending = !builder.preparation.trial() && locals.arrow === null && legacyFunctionModifier(syntax, definition) !== null;
     const trial = builder.preparation.trial();
     const inspecting = cursor.preview !== null;
-    const form = syntax.kind(root);
-    const annotation = form.same(formLet) || form.same(formConst) ? syntax.localType(root) : null;
+    const form = legacyKind(syntax, root);
+    const annotation = form.same(formLet) || form.same(formConst) ? legacyLocalType(syntax, root) : null;
     const destination = rowAt(cursor.pending, 0).expected;
     const returnsValue = form.same(formReturn) && cursor.returnsValue(headers);
     let composed: Branch | null = null;
@@ -175,21 +182,21 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         let current = editLast(cursor.pending);
         const node = current.node;
         if (inspecting && !reports.admitWork(chargeCandidate, 1, syntax.span(node))) return null;
-        const kind = syntax.kind(node);
+        const kind = legacyKind(syntax, node);
         if (kind.same(formCall) && current.next === 1) {
             if (current.intrinsic !== null && current.intrinsic.isUnsafeOperation() && inlineOperand(syntax, node) === null) {
-                reports.report(Finding.external(issueUNSAFE02, syntax.span(node), null));
+                reports.report(Finding.plain(issueUNSAFE02, syntax.span(node), null));
                 return null;
             }
-            current.next = syntax.firstArgument(node);
-            const list = locals.writes.hasTransfers() ? syntax.typeArguments(node) : null;
+            current.next = legacyFirstArgument(syntax, node);
+            const list = locals.writes.hasTransfers() ? legacyTypeArguments(syntax, node) : null;
             if (list !== null) {
                 const count = syntax.childCount(list);
                 if (!reports.admitWork(chargeFlow, count, syntax.span(list))) return null;
                 for (let slot: uint32 = 0; slot < count; slot += 1) {
                     const term = syntax.child(list, slot);
                     const source = builder.inputSource(term);
-                    if (source !== null && source.local !== null && syntax.kind(source.local).same(formConst)) {
+                    if (source !== null && source.local !== null && legacyKind(syntax, source.local).same(formConst)) {
                         locals.writes.observeInput(term, source.local);
                     }
                 }
@@ -197,8 +204,8 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         }
         let end: uint32;
         if (kind.same(formFor)) {
-            const first: uint32 = syntax.loopInitializer(node) === null ? 0 : 1;
-            end = syntax.loopTest(node) === null ? first : first + 1;
+            const first: uint32 = legacyLoopInitializer(syntax, node) === null ? 0 : 1;
+            end = legacyLoopTest(syntax, node) === null ? first : first + 1;
         } else end = kind.same(formMember) || kind.same(formIf) || kind.same(formWhile) ? 1 : syntax.childCount(node);
         if (current.next < end) {
             if (current.next === 1 || current.next === 2) {
@@ -207,14 +214,14 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             }
             composed = null;
             const child = current.intrinsic !== null && current.intrinsic.isUnsafeOperation()
-                ? syntax.arrowBody(syntax.ungroup(syntax.argument(node, 0))) : syntax.child(node, current.slot(current.next));
+                ? legacyArrowBody(syntax, legacyUngroup(syntax, legacyArgument(syntax, node, 0))) : syntax.child(node, current.slot(current.next));
             const position = kind.same(formMember) ? receiverPosition
                 : kind.same(formAssign) && current.next === 0 ? writePosition
                 : current.update && current.next === 0 ? updatePosition
                 : kind.same(formGroupedExpression) ? current.position
                 : kind.same(formCall) && current.next === 0 ? calleePosition : valuePosition;
             const left = kind.same(formAssign) && current.next === 1 && locals.writes.owner !== null
-                ? builder.action(syntax.ungroup(syntax.child(node, 0))) : null;
+                ? builder.action(legacyUngroup(syntax, syntax.child(node, 0))) : null;
             const loanField = left !== null && left.kind.same(actFieldPlace) && !builder.output.ops.field.get(left).installation.value();
             const result = current.construction !== null && current.construction.kind.same(actFixedArrayElements)
                 || kind.same(formAwait) || kind.same(formYield)
@@ -230,12 +237,12 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
                 || ((kind.same(formConditional) || kind.same(formCoalesce)) && current.next > 1));
             if (expected === null && kind.same(formCall) && current.candidates !== null) {
                 const arrow = contextualArrow(syntax, bindings, owner, child);
-                const expression = syntax.kind(syntax.ungroup(child));
+                const expression = legacyKind(syntax, legacyUngroup(syntax, child));
                 const choice = expression.same(formConditional) || expression.same(formCoalesce);
                 if (arrow !== null || choice) {
                     if (current.alternatives !== null && current.alternatives.selected !== null) {
                         expected = headers.types().parameterType(current.alternatives.selected.signature,
-                            current.next - 1 - syntax.firstArgument(node));
+                            current.next - 1 - legacyFirstArgument(syntax, node));
                     } else if (!inspecting) {
                         current.next -= 1;
                         cursor.inspect = true;
@@ -285,7 +292,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             let signed = false;
             while (rowCount(cursor.pending) !== 0) {
                 const wrapper = rowAt(cursor.pending, rowCount(cursor.pending) - 1).node;
-                const operation = syntax.kind(wrapper);
+                const operation = legacyKind(syntax, wrapper);
                 if (!operation.same(formGroupedExpression)) {
                     if (signed || (!operation.same(formUnaryMinus) && !operation.same(formUnaryPlus))) break;
                     signed = true;
@@ -307,7 +314,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             }
         }
         if (trial && kind.same(formAssign)) {
-            const target = builder.action(syntax.ungroup(syntax.child(node, 0)));
+            const target = builder.action(legacyUngroup(syntax, syntax.child(node, 0)));
             if (target !== null && !target.kind.same(actLocalPlace) && !target.kind.same(actParameterPlace)
                 && !target.kind.same(actFieldPlace) && !target.kind.same(actIndexPlace)) {
                 const right = syntax.child(node, 1);
@@ -317,7 +324,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
                 // A trial checks the assigned type only. Finish its statement
                 // wrapper now so it cannot consume the next statement.
                 if (rowCount(cursor.pending) !== 0) {
-                    const wrapper = syntax.kind(root);
+                    const wrapper = legacyKind(syntax, root);
                     if (rowCount(cursor.pending) !== 1 || (!wrapper.same(formExpressionStatement)
                         && !wrapper.same(formForUpdate))) return null;
                     popRow(cursor.pending);
@@ -340,7 +347,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         const resumed = cursor.suspended !== null;
         let fresh: Action | null = null;
         if (cursor.suspended !== null) {
-            if (cursor.suspended.index() !== node.index()) throw new Error("Wrong suspended closure");
+            if (cursor.suspended.position !== node.position) throw new Error("Wrong suspended closure");
             cursor.suspended = null;
         } else {
             fresh = decide(syntax, bindings, headers, owner, builder, visit, locals, move(branch), reports);
@@ -353,14 +360,14 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             }
         }
         if (!trial && fresh !== null && fresh.kind.same(actResourceCall) && builder.output.ops.resourceCall.get(fresh).target.operation.same(resourceLock)
-            && (!form.same(formUsing) || syntax.ungroup(syntax.child(root, 1)).index() !== node.index())) {
-            reports.report(Finding.resource(issueLOCK01, syntax.span(node), null));
+            && (!form.same(formUsing) || legacyUngroup(syntax, syntax.child(root, 1)).position !== node.position)) {
+            reports.report(Finding.plain(issueLOCK01, syntax.span(node), null));
             return null;
         }
         if (fresh !== null && fresh.kind.same(actComptime) && cursor.checkPlaces) {
             let exits: OperandExits | null = null;
             if (!checkAccess(syntax, bindings, headers, owner, builder, locals.writes, locals.handlers,
-                syntax.argument(node, 0), cursor.inactive, reports, exits)) fresh = null;
+                legacyArgument(syntax, node, 0), cursor.inactive, reports, exits)) fresh = null;
         }
         if (!trial && !initializer && fresh !== null && fresh.kind.same(actExternalCall)) {
             const target = builder.output.ops.externalCall.get(fresh).target;
@@ -379,7 +386,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             let copy = false;
             if (!trial && (visit.resultPosition || fresh.kind.same(actOperatorUpdate))) {
                 const inferred = !fresh.kind.same(actOperatorUpdate) && annotation === null && (form.same(formLet) || form.same(formConst))
-                    && syntax.ungroup(syntax.child(root, syntax.childCount(root) - 1)).index() === (visit.acknowledgement ?? node).index();
+                    && legacyUngroup(syntax, syntax.child(root, syntax.childCount(root) - 1)).position === (visit.acknowledgement ?? node).position;
                 if (!inferred) {
                     const needed = resultNeedsCopy(builder.output.ops, syntax, headers, node, fresh, reports);
                     if (needed === null) return null;
@@ -409,7 +416,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
                 && (role.same(actYield) || role.same(actAwait)) && locals.resources !== null) {
                 const held = cursor.prepared === null ? null : cursor.prepared.first();
                 if (held !== null) {
-                    reports.report(Finding.release(issueFINISH02, syntax.span(node), syntax.span(held)));
+                    reports.report(Finding.plain(issueFINISH02, syntax.span(node), syntax.span(held)));
                     return null;
                 }
                 if (!suspendFinalizers(syntax, bindings, headers, builder, owner, locals.writes, node, locals.handlers, reports)) return null;
@@ -431,7 +438,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
                 if (role.same(actClosure) || role.same(actAwait) || role.same(actYield) || selectedSignature(builder.output.ops, inactive) !== null
                     || locals.writes.locate(builder.output.ops, syntax, definition, inactive) !== null) {
                     if (cursor.inactive === null) cursor.inactive = new PairIndex();
-                    cursor.inactive.insert(node.index(), 0, visit.inactiveRoot.index());
+                    cursor.inactive.insert(node.position, 0, visit.inactiveRoot.position);
                 }
             }
             const active = visit.runtime && !visit.blocked && visit.inactiveRoot === null && locals.writes.live();
@@ -450,7 +457,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             if (!trial && !builder.recordExecution(syntax, headers, owner, locals.writes, node, active, reports)) return null;
             if (!trial && role.same(actComptime)) {
                 if (initializer) builder.moduleRequests.append(node);
-                else if (!syntax.isTemplate(owner.index()) && !locals.constants().request(syntax, builder, headers, node, reports)) return null;
+                else if (!legacyIsTemplate(syntax, owner.position) && !locals.constants().request(syntax, builder, headers, node, reports)) return null;
             }
             const action = builder.decision(node);
             locals.writes.observe(builder.output.ops, syntax, definition, node, action, reports);
@@ -497,7 +504,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         if (!trial && !blocked && visit.inactiveRoot === null && locals.writes.live() && locals.resources !== null) {
             const obligation = producesObligation(builder.activeScopes(), node) ? node : visit.obligation;
             if (obligation !== null && kind.same(formMember) && visit.candidates === null) {
-                reports.report(Finding.release(issueFINISH02, syntax.span(node), syntax.span(obligation)));
+                reports.report(Finding.plain(issueFINISH02, syntax.span(node), syntax.span(obligation)));
                 return null;
             }
             if (obligation !== null && !deliver(syntax, headers, cursor, obligation, reports)) return null;
@@ -507,8 +514,8 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             if (cursor.contract !== null) {
                 if (destination === null) throw new Error("Missing result destination");
                 const arrow = locals.arrow;
-                const result = arrow !== null ? syntax.arrowResult(arrow.site) ?? arrow.site
-                    : syntax.kind(definition).same(formConstructor) ? bindings.nameNode(owner) : headers.annotation(syntax, owner);
+                const result = arrow !== null ? legacyArrowResult(syntax, arrow.site) ?? arrow.site
+                    : legacyKind(syntax, definition).same(formConstructor) ? bindings.nameNode(owner) : headers.annotation(syntax, owner);
                 const access = headers.types().binding(cursor.contract).access;
                 if (!checkResult(syntax, builder, headers, result, root, destination, reports, access)) return null;
             }
@@ -551,7 +558,7 @@ export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
         if ((visit.intrinsic === null || !visit.intrinsic.isOverflowScope()) && (visit.protectedOperation || checked)) {
             parent.protectedOperation = true;
         }
-        if (visit.conditionalExit && syntax.kind(parent.node).same(formGroupedExpression)) parent.conditionalExit = true;
+        if (visit.conditionalExit && legacyKind(syntax, parent.node).same(formGroupedExpression)) parent.conditionalExit = true;
         parent.completeChild(blocked);
     }
     throw new Error("Missing statement");

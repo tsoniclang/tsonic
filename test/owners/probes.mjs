@@ -36,6 +36,12 @@ class Origin {
 }
 `;
 
+function legacyMethod(method) {
+    if (method.owner !== "Syntax") return null;
+    const name = "legacy" + method.name[0].toUpperCase() + method.name.slice(1);
+    return modules["syntax/legacy.ts"].split(" ").includes(name) ? name : null;
+}
+
 function call(m) {
     switch (m.name) {
         case "useKind": return "new KindNames().use(bodies, site, context)";
@@ -47,14 +53,14 @@ function call(m) {
 
 function free(m) {
     const args = m.args.map(p => p.id + ": " + p.type);
-    const expression = m.constant ? m.name : call(m);
+    const expression = m.name === "issueSYN03" ? "issueSYN03.diagnostic" : m.constant ? m.name : call(m);
     return "export function " + symbol(m) + "(" + args.join(", ") + "): " + m.result + " { return " + expression + "; }";
 }
 
 export async function probes(map) {
     const methods = [], fields = {};
-    const lines = ['import { move, type int32, type uint32, type owned, type mut, type borrow } from "tsonic/core";'];
-    const values = new Set(["Span", "Location", "KindNames"]);
+    const lines = ['import { is, move, type int32, type uint32, type owned, type mut, type borrow } from "tsonic/core";'];
+    const values = new Set(["issueBODY01", "issueENTRY02", "issueBIND01", "chooseLeft", "chooseRight", "SourcePaths", "Id", "IdList", "Span", "Location", "KindNames"]);
     for (const file of ["client.d.mts", "constants.d.mts"]) {
         const text = await readFile(new URL(file,import.meta.url), "utf8");
         const tree = ts.createSourceFile(file,text,ts.ScriptTarget.Latest);
@@ -68,7 +74,7 @@ export async function probes(map) {
                         fields[owner][m.name.text] = m.type.getText(tree).replace(/ \| null$/, "");
                     } else {
                         const op = operation(owner,m,tree);
-                        if (op.factory) values.add(owner);
+                        if (op.factory && !owner.endsWith("Id") && owner !== "TypeList") values.add(owner);
                         methods.push(op);
                     }
                 }
@@ -84,6 +90,10 @@ export async function probes(map) {
             }
         }
     }
+    for (const method of methods) {
+        const name = legacyMethod(method);
+        if (name) values.add(name);
+    }
     for (const [path, list] of Object.entries(modules)) {
         const specifier = "@owners/" + path.slice(0,-3);
         map(specifier,path);
@@ -93,9 +103,35 @@ export async function probes(map) {
     lines.push(helpers);
     for (const m of methods) {
         if (!m.owner) lines.push(free(m));
-        else if (m.owner === "ResultBinding" && m.name === "at") {
+        else if (legacyMethod(m)) {
+            lines.push(body(m, new Set()).replace("view." + m.name + "(", legacyMethod(m) + "(view, "));
+        } else if (m.owner === "Problems" && m.name === "issue") {
+            lines.push("export function " + symbol(m) + "(view: owned<Problems>): Choice<InputIssue, LimitIssue> {"
+                + " const failure = move(view).issue();"
+                + " if (is<InputIssue>(failure)) return chooseLeft<InputIssue, LimitIssue>(move(failure));"
+                + " return chooseRight<InputIssue, LimitIssue>(move(failure)); }");
+        } else if (m.owner === "Finding") {
+            lines.push(body(m, new Set())
+                .replace("Finding.duplicate(span, first)", "Finding.plain(issueBIND01, span, first)")
+                .replace("Finding.fallthrough(span, result, expected)",
+                    'Finding.difference(issueBODY01, span, result, typeName(expected), "Fallthrough")')
+                .replace("Finding.entryResult(span, actual)",
+                    'Finding.difference(issueENTRY02, span, null, "Void", typeName(actual))'));
+        } else if (m.owner === "LineLookup") {
+            const read = m.name === "ordinal" ? "is<Position>(view) ? view.line" : "is<BeyondScan>(view) ? view.limit";
+            lines.push("export function " + symbol(m) + "(view: LineLookup): uint32 | null { return " + read + " : null; }");
+        } else if (m.owner === "UnitSource" && m.ctor) {
+            lines.push(body(m, new Set()).replace("key, logicalPath, diagnosticPath, text,",
+                "key, new SourcePaths(logicalPath, diagnosticPath), text,"));
+        } else if (m.owner === "ResultBinding" && m.name === "at") {
             m.result = "Origin";
             lines.push("export function " + symbol(m) + "(view: ResultBinding, position: uint32): Origin { return new Origin(view, position); }");
+        } else if (m.ctor && (m.owner.endsWith("Id") || m.owner === "TypeList")) {
+            const type = m.owner === "TypeList" ? "IdList<TypeDomain>"
+                : m.owner === "DeclarationId" ? "Id<Declaration>"
+                : m.owner === "ScopeId" ? "Id<Scope>"
+                : m.owner === "ModuleId" ? "Id<ModuleKey>" : m.owner === "NodeId" ? "Id<Node>" : "Id<" + m.owner.slice(0, -2) + "Domain>";
+            lines.push(body(m, new Set()).replace("new " + m.owner + "(", "new " + type + "("));
         } else lines.push(body(m,new Set())
             .replace("view: Column,", "view: NumericColumn,"));
     }

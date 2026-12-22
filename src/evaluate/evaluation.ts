@@ -1,6 +1,6 @@
 import type { BodyBuilder } from "../check/contexts.js";
-import type { TrailMark } from "../model/limits.js";
-import type { Reports } from "../model/issues.js";
+import type { TrailMark } from "../diagnostics/trail.js";
+import type { Reports } from "../diagnostics/reports.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { List } from "../platform/list.js";
 import { Temporary } from "./operands.js";

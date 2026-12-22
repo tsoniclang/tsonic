@@ -1,18 +1,21 @@
+import { legacyDecorator, legacyFieldType, legacyFunctionModifier, legacyKind, legacyReadonlyField,
+    legacyRestricted, legacySpelling, legacyTypeParameterCount, legacyTypeParameters, formField,
+    formStaticMethod } from "../syntax/legacy.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { ResultAccess, StandardModule,
     CoreKind, RootKind, FunctionKind } from "../platform/vocabulary.js";
 import { numericName, type NumericKind } from "../model/type-names.js";
-import { formField, formStaticMethod } from "../syntax/forms.js";
 import { issueCredential } from "../platform/identity.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
-import { ExternalContract } from "../model/external.js";
+import { ExternalContract } from "../source/external.js";
 import type { NamedLink } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { CheckedBody } from "../check/body-data.js";
-import { collectionsModule, coreModule, definingModule, resourcesModule, type CoreDeclaration,
-    type StandardModule as Library } from "../model/core.js";
-import type { DeclarationId, EntryId } from "../model/ids.js";
-import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
+import { collectionsModule, coreModule, resourcesModule, type StandardModule as Library } from "../names/standard.js";
+import { definingModule, type CoreDeclaration } from "../model/core.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type EntryId } from "../base/ids.js";
+import { is, Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
 import { resultAccess } from "./type-observations.js";
@@ -48,7 +51,7 @@ export class CheckedRoot {
 
     entry(): EntryRef {
         const view = readRecord(this, this.slot, "CheckedRoot");
-        return issueCredential(view.data.refs.entry, leftValue(view.data.selected).entry.index());
+        return issueCredential(view.data.refs.entry, leftValue(view.data.selected).entry.position);
     }
     libraryCount(): uint32 { return rightValue(readRecord(this, this.slot, "CheckedRoot").data.selected).count(); }
 
@@ -124,15 +127,15 @@ export class CheckedLink {
     private attach(): void { attachRecord(this, this.slot); }
 
     standardModule(): StandardModule | null {
-        const library = readRecord(this, this.slot, "CheckedLink").binding.module.library;
-        return library === null ? null : standardName(library);
+        const library = readRecord(this, this.slot, "CheckedLink").binding.module;
+        return is<Library>(library) ? standardName(library) : null;
     }
 
     source(): ModuleRef {
         const view = readRecord(this, this.slot, "CheckedLink");
-        const file = view.binding.module.file;
-        if (file === null) throw new Error("Not a source module");
-        return issueCredential(view.data.refs.module, file);
+        const file = view.binding.module;
+        if (is<Library>(file)) throw new Error("Not a source module");
+        return issueCredential(view.data.refs.module, file.position);
     }
 
     typeCore(): CoreRef | null {
@@ -151,7 +154,7 @@ export class CheckedLink {
     typeDeclaration(): DeclarationRef | null {
         const view = readRecord(this, this.slot, "CheckedLink");
         const target = view.data.bindings.linkSource(view.binding);
-        return target === null ? null : issueCredential(view.data.refs.declaration, target.owner.index());
+        return target === null ? null : issueCredential(view.data.refs.declaration, target.owner.position);
     }
 
     valueCount(): uint32 {
@@ -166,11 +169,11 @@ export class CheckedLink {
         const binding = view.binding.value;
         if (binding === null) invalidRange("Missing source value");
         if (binding.family !== null) {
-            return issueCredential(view.data.refs.declaration, view.data.bindings.overload(binding.family, position).index());
+            return issueCredential(view.data.refs.declaration, view.data.bindings.overload(binding.family, position).position);
         }
         const first = binding.firstSource();
         if (first === null || position !== 0) invalidRange("Not a source declaration");
-        return issueCredential(view.data.refs.declaration, first.index());
+        return issueCredential(view.data.refs.declaration, first.position);
     }
 }
 
@@ -201,11 +204,11 @@ export class CheckedDeclaration {
     }
     definition(): NodeRef {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return issueCredential(view.data.refs.node, view.data.bindings.definition(view.id).index());
+        return issueCredential(view.data.refs.node, view.data.bindings.definition(view.id).position);
     }
     functionKind(): FunctionKind {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        const modifier = view.data.bindings.syntax().functionModifier(view.data.bindings.definition(view.id));
+        const modifier = legacyFunctionModifier(view.data.bindings.syntax(), view.data.bindings.definition(view.id));
         return modifier === null ? "Ordinary" : modifier.generator ? "Generator" : "Async";
     }
     external(): ExternalContract | null {
@@ -217,57 +220,57 @@ export class CheckedDeclaration {
     }
     declaredType(): TypeRef {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return issueCredential(view.data.refs.type, view.data.headers.declaredType(view.data.bindings.syntax(), view.id).index());
+        return issueCredential(view.data.refs.type, view.data.headers.declaredType(view.data.bindings.syntax(), view.id).position);
     }
     fieldAccess(): ResultAccess {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
         const bindings: borrow<Bindings> = view.data.bindings;
         const syntax = bindings.syntax();
         const field = bindings.definition(view.id);
-        if (!syntax.kind(field).same(formField)) throw new Error("Not a field declaration");
-        return resultAccess(view.data.headers.loanAccess(bindings, syntax.fieldType(field)));
+        if (!legacyKind(syntax, field).same(formField)) throw new Error("Not a field declaration");
+        return resultAccess(view.data.headers.loanAccess(bindings, legacyFieldType(syntax, field)));
     }
     typeParameterCount(): uint32 {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return view.data.bindings.syntax().typeParameterCount(view.data.bindings.definition(view.id));
+        return legacyTypeParameterCount(view.data.bindings.syntax(), view.data.bindings.definition(view.id));
     }
 
     typeParameter(position: owned<uint32>): NodeRef {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        const list = view.data.bindings.syntax().typeParameters(view.data.bindings.definition(view.id));
+        const list = legacyTypeParameters(view.data.bindings.syntax(), view.data.bindings.definition(view.id));
         if (list === null) invalidRange("No type parameters");
-        return issueCredential(view.data.refs.node, view.data.bindings.syntax().child(list, position).index());
+        return issueCredential(view.data.refs.node, view.data.bindings.syntax().child(list, position).position);
     }
 
     containingDeclaration(): DeclarationRef | null {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
         const parent = view.data.bindings.parent(view.id);
-        return parent === null ? null : issueCredential(view.data.refs.declaration, parent.index());
+        return parent === null ? null : issueCredential(view.data.refs.declaration, parent.position);
     }
 
     isPrivate(): boolean {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return view.data.bindings.syntax().restricted(view.data.bindings.definition(view.id));
+        return legacyRestricted(view.data.bindings.syntax(), view.data.bindings.definition(view.id));
     }
 
     isReadonlyField(): boolean {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return view.data.bindings.syntax().readonlyField(view.data.bindings.definition(view.id));
+        return legacyReadonlyField(view.data.bindings.syntax(), view.data.bindings.definition(view.id));
     }
 
     decorator(): NodeRef | null {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        const site = view.data.bindings.syntax().decorator(view.data.bindings.definition(view.id));
-        return site === null ? null : issueCredential(view.data.refs.node, site.index());
+        const site = legacyDecorator(view.data.bindings.syntax(), view.data.bindings.definition(view.id));
+        return site === null ? null : issueCredential(view.data.refs.node, site.position);
     }
 
     nameNode(): NodeRef {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return issueCredential(view.data.refs.node, view.data.bindings.nameNode(view.id).index());
+        return issueCredential(view.data.refs.node, view.data.bindings.nameNode(view.id).position);
     }
     name(): string {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return view.data.bindings.syntax().spelling(view.data.bindings.nameNode(view.id));
+        return legacySpelling(view.data.bindings.syntax(), view.data.bindings.nameNode(view.id));
     }
     exported(): boolean {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
@@ -275,7 +278,7 @@ export class CheckedDeclaration {
     }
     resultType(): TypeRef {
         const view = readRecord(this, this.slot, "CheckedDeclaration");
-        return issueCredential(view.data.refs.type, view.data.headers.resultType(view.data.bindings.syntax(), view.id).index());
+        return issueCredential(view.data.refs.type, view.data.headers.resultType(view.data.bindings.syntax(), view.id).position);
     }
 }
 
@@ -304,36 +307,36 @@ export class CheckedEntry {
     name(): string {
         const view = readRecord(this, this.slot, "CheckedEntry");
         const name = view.data.bindings.nameNode(view.record.declaration());
-        return view.data.bindings.syntax().spelling(name);
+        return legacySpelling(view.data.bindings.syntax(), name);
     }
 
     declaration(): DeclarationRef {
         const view = readRecord(this, this.slot, "CheckedEntry");
-        return issueCredential(view.data.refs.declaration, view.record.declaration().index());
+        return issueCredential(view.data.refs.declaration, view.record.declaration().position);
     }
     functionNode(): NodeRef {
         const view = readRecord(this, this.slot, "CheckedEntry");
-        return issueCredential(view.data.refs.node, view.record.functionNode().index());
+        return issueCredential(view.data.refs.node, view.record.functionNode().position);
     }
     body(): NodeRef {
         const view = readRecord(this, this.slot, "CheckedEntry");
-        return issueCredential(view.data.refs.node, view.record.body().index());
+        return issueCredential(view.data.refs.node, view.record.body().position);
     }
     scope(): ScopeRef {
         const view = readRecord(this, this.slot, "CheckedEntry");
-        return issueCredential(view.data.refs.scope, view.data.bindings.blockScope(view.record.declaration()).index());
+        return issueCredential(view.data.refs.scope, view.data.bindings.blockScope(view.record.declaration()).position);
     }
     context(): ContextRef {
         const view = readRecord(this, this.slot, "CheckedEntry");
-        return issueCredential(view.data.refs.context, view.data.bodies.contextOf(view.id).index());
+        return issueCredential(view.data.refs.context, view.data.bodies.contextOf(view.id).position);
     }
     callableType(): TypeRef {
         const view = readRecord(this, this.slot, "CheckedEntry");
-        return issueCredential(view.data.refs.type, view.record.callableType().index());
+        return issueCredential(view.data.refs.type, view.record.callableType().position);
     }
     resultType(): TypeRef {
         const view = readRecord(this, this.slot, "CheckedEntry");
-        return issueCredential(view.data.refs.type, view.record.resultType().index());
+        return issueCredential(view.data.refs.type, view.record.resultType().position);
     }
 
     typeArgumentCount(): uint32 {
@@ -348,18 +351,18 @@ export class CheckedEntry {
         const context = view.data.bodies.context(view.data.bodies.contextOf(view.id));
         const key = context.specialization;
         if (key === null) invalidRange("No entry arguments");
-        return issueCredential(view.data.refs.type, view.data.bodies.instance(key).argument(view.data.headers.types(), position).index());
+        return issueCredential(view.data.refs.type, view.data.bodies.instance(key).argument(view.data.headers.types(), position).position);
     }
 
     containingType(): TypeRef | null {
         const view = readRecord(this, this.slot, "CheckedEntry");
         const declaration = view.record.declaration();
         const parent = view.data.bindings.parent(declaration);
-        if (parent === null || view.data.bindings.syntax().kind(view.record.functionNode()).same(formStaticMethod)) return null;
+        if (parent === null || legacyKind(view.data.bindings.syntax(), view.record.functionNode()).same(formStaticMethod)) return null;
         const context = view.data.bodies.context(view.data.bodies.contextOf(view.id));
         const key = context.specialization;
         const receiver = key === null ? view.data.headers.declaredType(view.data.bindings.syntax(), parent) : view.data.bodies.instance(key).receiver;
         if (receiver === null) throw new Error("Missing instance receiver");
-        return issueCredential(view.data.refs.type, receiver.index());
+        return issueCredential(view.data.refs.type, receiver.position);
     }
 }

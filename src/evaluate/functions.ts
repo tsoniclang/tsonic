@@ -1,14 +1,18 @@
+import { legacyUngroup } from "../syntax/legacy.js";
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { actClosure, actFieldCopy, actFieldPlace, actFieldRead, actFunctionValue, actIndexCopy, actIndexPlace,
     actIndexRead, actLocalCopy, actLocalRead } from "../check/action-kinds.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Capture, CapturePlan } from "../check/environment.js";
-import { CaptureId, type NodeId } from "../model/ids.js";
-import { NodeList } from "../model/id-lists.js";
-import type { Reports } from "../model/issues.js";
-import type { EvaluationSite } from "../model/limits.js";
+import { type CaptureId, type CaptureDomain } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
+import { type NodeList } from "../syntax/node.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { EvaluationSite } from "../diagnostics/trail.js";
 import { type borrow, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { Callable, Location, aggregate, direct, indirect, isLocation, readDirect, storedLocation, takeStored,
@@ -48,29 +52,29 @@ export class CaptureStore {
     }
 
     create(this: mut<CaptureStore>, site: NodeId, count: uint32): CaptureId {
-        const id = new CaptureId(rowCount(this.creations));
+        const id = new Id<CaptureDomain>(rowCount(this.creations));
         appendRow(this.creations, new Creation(site, count));
         return id;
     }
 
-    site(id: CaptureId): NodeId { return rowAt(this.creations, id.index()).site; }
+    site(id: CaptureId): NodeId { return rowAt(this.creations, id.position).site; }
 
-    count(id: CaptureId): uint32 { return rowAt(this.creations, id.index()).positions.count(); }
+    count(id: CaptureId): uint32 { return rowAt(this.creations, id.position).positions.count(); }
 
     acquire(this: mut<CaptureStore>, id: CaptureId, moving: boolean, value: owned<Slot>): void {
         const position = rowCount(this.cells);
         appendRow(this.cells, new Cell(moving, value));
-        editRow(this.creations, id.index()).positions.append(position);
+        editRow(this.creations, id.position).positions.append(position);
     }
 
     address(id: CaptureId, slot: uint32): Location {
-        const position = rowAt(this.creations, id.index()).positions.at(slot);
+        const position = rowAt(this.creations, id.position).positions.at(slot);
         const value = rowAt(this.cells, position).value;
         return storedLocation(value) ?? Location.capture(position);
     }
 
     withdraw(this: mut<CaptureStore>, id: CaptureId, slot: uint32): RuntimeValue | null {
-        const position = rowAt(this.creations, id.index()).positions.at(slot);
+        const position = rowAt(this.creations, id.position).positions.at(slot);
         return this.take(position);
     }
 
@@ -98,9 +102,9 @@ export class CaptureStore {
         if (this.path !== null) this.path.truncate(0);
         for (let index: uint32 = 0; index < capture.depth; index += 1) {
             if (!reports.admitOperation(site) || !reports.admitEvaluationBytes(site, 16)) return null;
-            if (this.path === null) this.path = new NodeList();
+            if (this.path === null) this.path = new IdList<Node>();
             this.path.append(node);
-            node = syntax.ungroup(syntax.child(node, 0));
+            node = legacyUngroup(syntax, syntax.child(node, 0));
         }
         return node;
     }

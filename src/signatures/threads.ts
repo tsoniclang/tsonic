@@ -1,15 +1,17 @@
-import { chargeRelation } from "../model/charges.js";
+import { legacyFieldType, legacyKind, formField, formMethod } from "../syntax/legacy.js";
+import { chargeRelation } from "../diagnostics/dimensions.js";
 import { kindApplication, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf,
     kindSequence, kindShared, kindStaticValue, kindTask, kindTypeConstructor, kindUnion, kindVariable, kindVoid,
     kindWeak, kindWildcard } from "../model/type-kinds.js";
-import { formField, formMethod } from "../syntax/forms.js";
 import { sendable, shareable, type ThreadCapability } from "../model/core.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import type { Annotations } from "./type-syntax.js";
@@ -85,7 +87,7 @@ class Derivation {
 
     private demand(this: mut<Derivation>, receiver: ReceiverId, type: TypeId, capability: ThreadCapability): void {
         let owner = editRow(this.classes, receiver.position);
-        if (owner.visited.insert(type.index(), key(capability), 0) === null) {
+        if (owner.visited.insert(type.position, key(capability), 0) === null) {
             appendRow(this.pending, new Demand(receiver, type, capability));
         }
     }
@@ -98,21 +100,21 @@ class Derivation {
         uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
         const target = types.nominalOwner(demand.type);
         const slot = rowCount(this.classes);
-        const previous = this.known.insert(target.index(), key(demand.capability), slot);
+        const previous = this.known.insert(target.position, key(demand.capability), slot);
         if (previous === null) {
             const next = new ReceiverId(slot);
             appendRow(this.classes, new Requirements(target));
-            for (let member = target.index() + 1; member < syntax.definitionCount()
-                && syntax.belongsTo(member, target.index()); member += 1) {
+            for (let member = target.position + 1; member < syntax.definitionCount()
+                && syntax.belongsTo(member, target.position); member += 1) {
                 if (!reports.admitWork(chargeRelation, 1, site)) return false;
                 const field = syntax.definition(member);
-                if (syntax.kind(field).same(formMethod) && (demand.capability.send
+                if (legacyKind(syntax, field).same(formMethod) && (demand.capability.send
                     || annotations.receiverAccess(syntax, field).read())) {
                     appendRow(uses, new ThreadUse(site, field));
                 }
-                if (!syntax.kind(field).same(formField)) continue;
+                if (!legacyKind(syntax, field).same(formField)) continue;
                 const type = annotations.get(field);
-                if (type === null || annotations.loans.permits(syntax, conventionRoot(syntax, syntax.fieldType(field)))) return false;
+                if (type === null || annotations.loans.permits(syntax, conventionRoot(syntax, legacyFieldType(syntax, field)))) return false;
                 this.demand(next, type, demand.capability);
             }
         }
@@ -131,7 +133,7 @@ class Derivation {
     private need(this: mut<Derivation>, types: Types, demand: Demand, reports: mut<Reports>, site: Span): boolean {
         let owner = editRow(this.classes, demand.receiver.position);
         const variable = types.variable(demand.type);
-        if (owner.declaration === null || owner.declaration.index() !== variable.declaration.index()) {
+        if (owner.declaration === null || owner.declaration.position !== variable.declaration.position) {
             return types.bounds.threadBound(variable.declaration, variable.position, demand.capability);
         }
         if (owner.required.insert(variable.position, key(demand.capability), 0) !== null) return true;

@@ -1,14 +1,16 @@
 import { type Kind, type NumericDomain } from "../model/type-kinds.js";
 import { actArrayName, actArrayTarget, type ActionKind } from "./action-kinds.js";
 import type { CapturePlan } from "./environment.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { ResultMode } from "../types/origins.js";
 import { type ConstantValue, publishedConstant } from "../types/value.js";
 import type { Place } from "./places.js";
-import type { PassingMode } from "../types/type-rows.js";
+import { type PassingMode } from "../types/type-rows.js";
 import { convertIntegerModulo, convertPreserve, type CoreDeclaration, type CoreId, type ConversionRule } from "../model/core.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { type ArithmeticPolicy, modeExact, modeWrapping, modeChecked, modeIEEE } from "../model/operators.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 

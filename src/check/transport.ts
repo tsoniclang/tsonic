@@ -1,20 +1,26 @@
-import { chargeAccess, chargeFlow } from "../model/charges.js";
-import { issueCLOSE01, issueFINISH02, issueSEND01, issueSUSPEND03 } from "../model/codes.js";
+import { legacyArrowBody, legacyBody, legacyIsAsync, legacyKind, legacyParameter, legacyParameterCount,
+    formArrow, formConst, formExternalFunction, formParameter, formThrow } from "../syntax/legacy.js";
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { chargeAccess, chargeFlow } from "../diagnostics/dimensions.js";
+import { issueCLOSE01, issueFINISH02, issueSEND01, issueSUSPEND03 } from "../diagnostics/codes.js";
 import { kindCallable, kindInterface, kindVoid } from "../model/type-kinds.js";
 import { sendable } from "../model/core.js";
 import { actAwait, actBindLocal, actClosure, actConditionalLocalWrite, actConditionalParameterWrite, actConstruct,
     actDeclareLocal, actInitializeLocal, actInitializeParameter, actLocalCopy, actLocalPlace, actLocalRead,
     actMethodCall, actOperatorCall, actOperatorUpdate, actParameterCopy, actParameterPlace, actParameterRead,
     actReplaceLocal, actReplaceParameter, actSourceCall, actYield } from "./action-kinds.js";
-import { formArrow, formConst, formExternalFunction, formParameter, formThrow } from "../syntax/forms.js";
 import { exitThrow, exitReturn } from "./control.js";
-import { NodeList } from "../model/id-lists.js";
+
 import type { Bindings } from "../binding/scopes.js";
-import { NodeId, instanceKey, type DeclarationId, type InstanceId, type TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { type NodeId, type Node } from "../syntax/node.js";
+import { instanceKey, type InstanceId, type TypeId } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import { ThreadUse } from "../signatures/threads.js";
 import { captureStorage } from "./captures.js";
 import type { Support } from "./loans.js";
@@ -27,7 +33,7 @@ import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 
 function provider(syntax: Syntax, builder: BodyBuilder, source: NodeId, reports: mut<Reports>): InvocationTarget | null {
-    const value = syntax.kind(source).same(formConst) ? syntax.child(source, syntax.childCount(source) - 1) : source;
+    const value = legacyKind(syntax, source).same(formConst) ? syntax.child(source, syntax.childCount(source) - 1) : source;
     return callableSource(syntax, builder, value, reports);
 }
 
@@ -38,18 +44,18 @@ function captureSource(capture: Capture): NodeId {
 function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: BodyBuilder,
     source: NodeId, reports: mut<Reports>): boolean {
     const site = syntax.span(source);
-    let pending = new NodeList();
+    let pending = new IdList<Node>();
     let seen = new PairIndex();
     pending.append(source);
     while (pending.count() !== 0) {
         const selected = provider(syntax, builder, pending.pop(), reports);
         if (selected === null || selected.definition === null) return false;
         const initializer = selected.definition;
-        if (seen.insert(initializer.index(), 0, 0) !== null) continue;
-        const kind = syntax.kind(initializer);
+        if (seen.insert(initializer.position, 0, 0) !== null) continue;
+        const kind = legacyKind(syntax, initializer);
         if (kind.same(formExternalFunction)) {
             const position = headers.external.lookup(initializer);
-            if (position === null || !syntax.external(position).independent) return false;
+            if (position === null || !syntax.external(position).effects.independent) return false;
             continue;
         }
         appendRow(headers.threadUses, new ThreadUse(site, initializer));
@@ -86,18 +92,18 @@ export function checkTransfer(syntax: Syntax, bindings: Bindings, headers: mut<H
             // A symbolic owned input still gets the structural transfer
             // check below. A local grant cannot cross the cut.
             if (rowAt(retained, index).carried) continue;
-            reports.report(Finding.suspension(issueSUSPEND03, at, origin));
+            reports.report(Finding.plain(issueSUSPEND03, at, origin));
             return false;
         }
     }
-    if (syntax.kind(source).same(formParameter) && syntax.isAsync(bindings.definition(owner))
+    if (legacyKind(syntax, source).same(formParameter) && legacyIsAsync(syntax, bindings.definition(owner))
         && !headers.parameterAccess(syntax, source).owned()) {
-        reports.report(Finding.suspension(issueSUSPEND03, at, origin));
+        reports.report(Finding.plain(issueSUSPEND03, at, origin));
         return false;
     }
     if (headers.types().kind(storage).same(kindCallable) ? independentClosure(syntax, headers, builder, source, reports)
         : headers.permitsThread(syntax, storage, sendable, reports, at)) return true;
-    if (!reports.stopped()) reports.report(Finding.suspension(issueSEND01, at, origin));
+    if (!reports.stopped()) reports.report(Finding.plain(issueSEND01, at, origin));
     return false;
 }
 
@@ -119,19 +125,19 @@ export function suspendFinalizers(syntax: Syntax, bindings: Bindings, headers: m
         if (!reports.admitWork(chargeFlow, 1, site)) return false;
         if (!current.finalizing()) continue;
         if (current.onClose()) {
-            reports.report(Finding.release(issueCLOSE01, site, syntax.span(current.site)));
+            reports.report(Finding.plain(issueCLOSE01, site, syntax.span(current.site)));
             return false;
         }
         const held = current.protectedOwner();
         if (held !== null) {
-            reports.report(Finding.release(issueFINISH02, site, syntax.span(held)));
+            reports.report(Finding.plain(issueFINISH02, site, syntax.span(held)));
             return false;
         }
         const count = rowCount(current.transfers);
         if (!reports.admitWork(chargeFlow, count, site)) return false;
         for (let index: uint32 = 0; index < count; index += 1) {
             const exit = rowAt(current.transfers, index).exit;
-            if (!exit.kind.same(exitReturn) && (!exit.kind.same(exitThrow) || !syntax.kind(exit.source).same(formThrow))) continue;
+            if (!exit.kind.same(exitReturn) && (!exit.kind.same(exitThrow) || !legacyKind(syntax, exit.source).same(formThrow))) continue;
             if (syntax.childCount(exit.source) !== 0 && !retainPrepared(syntax, bindings, headers, builder, owner,
                 writes, cut, syntax.child(exit.source, 0), reports)) return false;
         }
@@ -160,7 +166,7 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
     if (action.kind.same(actAwait) || action.kind.same(actYield)) {
         const guard = writes.lastGuard();
         if (guard !== null) {
-            reports.report(Finding.suspension(issueSUSPEND03, syntax.span(node), syntax.span(guard)));
+            reports.report(Finding.plain(issueSUSPEND03, syntax.span(node), syntax.span(guard)));
             return false;
         }
         return writes.journal.suspend(node, syntax.span(node), reports);
@@ -172,12 +178,12 @@ export function continuation(syntax: Syntax, bindings: Bindings, headers: mut<He
     }
     if (action.kind.same(actReplaceParameter) || action.kind.same(actInitializeParameter)
         || action.kind.same(actConditionalParameterWrite)) {
-        const source = syntax.parameter(bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
+        const source = legacyParameter(syntax, bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
         if (headers.parameterAccess(syntax, source).owned()) writes.journal.establish(source);
         return true;
     }
     if (action.kind.same(actParameterRead) || action.kind.same(actParameterCopy) || action.kind.same(actParameterPlace)) {
-        const source = syntax.parameter(bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
+        const source = legacyParameter(syntax, bindings.definition(owner), builder.output.ops.parameter.get(action).parameter);
         if (action.kind.same(actParameterPlace) && headers.parameterAccess(syntax, source).owned()) return true;
         const storage = builder.output.ops.parameter.get(action).storage;
         return carried(syntax, bindings, headers, builder, owner, writes, node, source, storage, reports);
@@ -235,7 +241,7 @@ class Affinity {
     }
 
     call(this: mut<Affinity>, definition: NodeId, instance: InstanceId | null): void {
-        if (this.visited.insert(definition.index(), instanceKey(instance), 0) === null) {
+        if (this.visited.insert(definition.position, instanceKey(instance), 0) === null) {
             appendRow(this.pending, new Invocation(definition, instance));
         }
     }
@@ -267,7 +273,7 @@ class Affinity {
                 if (this.unproven === null) this.unproven = source;
                 return true;
             }
-            if (!syntax.kind(target).same(formArrow) || this.environments.insert(target.index(), instanceKey(instance), 0) !== null) return true;
+            if (!legacyKind(syntax, target).same(formArrow) || this.environments.insert(target.position, instanceKey(instance), 0) !== null) return true;
             const closure = builder.action(target);
             if (closure === null || !closure.kind.same(actClosure)) throw new Error("Missing callable environment");
             const captures: borrow<CapturePlan | null> = builder.output.ops.closure.get(closure).captures;
@@ -280,12 +286,12 @@ class Affinity {
             return true;
         }
         let actual = storage;
-        if (syntax.kind(source).same(formConst) && headers.types().kind(storage).same(kindInterface)) {
+        if (legacyKind(syntax, source).same(formConst) && headers.types().kind(storage).same(kindInterface)) {
             const value = syntax.child(source, syntax.childCount(source) - 1);
             const witness = builder.output.instances.interfaces.witness(instance, value);
             if (witness !== null) actual = builder.output.instances.interfaces.table(witness).source;
         }
-        if (this.released.insert(actual.index(), 0, 0) !== null) return true;
+        if (this.released.insert(actual.position, 0, 0) !== null) return true;
         const effects = builder.releases.effects(syntax, bindings, headers, builder.substitutions, actual, source, reports);
         if (effects === null || !reports.admitWork(chargeFlow, effects.count, syntax.span(source))) return false;
         if (effects.opaquePayload && this.unproven === null) this.unproven = source;
@@ -309,20 +315,20 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
             const invocation = popRow(graph.pending);
             const source = invocation.definition;
             const instance = invocation.specialization;
-            const body = syntax.kind(source).same(formArrow) ? syntax.arrowBody(source) : syntax.body(source);
+            const body = legacyKind(syntax, source).same(formArrow) ? legacyArrowBody(syntax, source) : legacyBody(syntax, source);
             const cleanup = builder.hasReleases(body, instance);
             if (cleanup) {
-                const count = syntax.parameterCount(source);
+                const count = legacyParameterCount(syntax, source);
                 if (!reports.admitWork(chargeFlow, count, root.site)
                     || !graph.cleanup(syntax, bindings, headers, builder, source, instance, reports)) return false;
                 for (let slot: uint32 = 0; slot < count; slot += 1) {
-                    if (!graph.cleanup(syntax, bindings, headers, builder, syntax.parameter(source, slot), instance, reports)) return false;
+                    if (!graph.cleanup(syntax, bindings, headers, builder, legacyParameter(syntax, source, slot), instance, reports)) return false;
                 }
             }
             const end = syntax.subtreeEnd(body);
-            if (!reports.admitWork(chargeFlow, end - body.index(), root.site)) return false;
-            for (let position = body.index(); position < end; position += 1) {
-                const node = new NodeId(position);
+            if (!reports.admitWork(chargeFlow, end - body.position, root.site)) return false;
+            for (let position = body.position; position < end; position += 1) {
+                const node = new Id<Node>(position);
                 const action = builder.action(node);
                 if (action === null) continue;
                 if (action.kind.same(actClosure)) {
@@ -343,17 +349,18 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
                 if (reports.stopped()) return false;
                 if (selected === null) continue;
                 const target = selected.definition;
-                if (target !== null && !syntax.kind(target).same(formExternalFunction)) {
-                    graph.call(target, syntax.kind(target).same(formArrow) ? invocation.specialization : null);
+                if (target !== null && !legacyKind(syntax, target).same(formExternalFunction)) {
+                    graph.call(target, legacyKind(syntax, target).same(formArrow) ? invocation.specialization : null);
                     continue;
                 }
                 if (target !== null) {
                     const position = headers.external.lookup(target);
-                    if (position !== null && syntax.external(position).independent) continue;
+                    if (position !== null && syntax.external(position).effects.independent) continue;
                 }
-                return reports.report(Finding.suspension(issueSEND01, root.site, syntax.span(node)));
+                return reports.report(Finding.plain(issueSEND01, root.site, syntax.span(node)));
             }
-            if (graph.unproven !== null) return reports.report(Finding.suspension(issueSEND01, root.site, syntax.span(graph.unproven)));
+            if (graph.unproven !== null) return reports.report(Finding.plain(issueSEND01,
+                root.site, syntax.span(graph.unproven)));
         }
     }
     while (rowCount(headers.threadUses) > 0) popRow(headers.threadUses);

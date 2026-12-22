@@ -1,0 +1,98 @@
+// A finding records one primary span, its detail, and related spans in reporting order.
+import { is, move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { rowAt, rowCount, type List } from "../platform/list.js";
+import type { EvaluationFault, Production, TokenKind } from "../platform/vocabulary.js";
+import type { Span } from "../source/span.js";
+import { issueBIND05, issueCONST04, issueSYN06 } from "./codes.js";
+import { Decorator, Difference, Wanted, ExpectedName, FaultReport, Reference, Unsupported, diagnosticCode,
+    type Actual, type Code, type Detail, type DiagnosticCode, type Expected } from "./detail.js";
+
+class RelatedTrail {
+    readonly first: Span;
+    readonly trail: List<Span>;
+
+    constructor(first: Span, trail: owned<List<Span>>) {
+        this.first = first;
+        this.trail = move(trail);
+    }
+}
+
+type Related = Span | RelatedTrail | null;
+
+function relatedSpan(evidence: Related): Span | null {
+    if (is<RelatedTrail>(evidence)) return evidence.first;
+    return evidence;
+}
+
+export class Finding {
+    readonly span: Span;
+    readonly detail: Detail;
+    private readonly evidence: Related;
+    private requests: uint32 | null;
+
+    private constructor(span: Span, detail: Detail, evidence: owned<Related>) {
+        this.span = span;
+        this.detail = detail;
+        this.evidence = move(evidence);
+        this.requests = null;
+    }
+
+    code(): DiagnosticCode { return diagnosticCode(this.detail); }
+    related(): Span | null { return relatedSpan(this.evidence); }
+
+    trailCount(): uint32 {
+        const evidence: borrow<Related> = this.evidence;
+        return is<RelatedTrail>(evidence) ? rowCount(evidence.trail) : 0;
+    }
+
+    trailAt(index: uint32): Span {
+        const evidence: borrow<Related> = this.evidence;
+        if (!is<RelatedTrail>(evidence)) throw new Error("Missing related site");
+        return rowAt(evidence.trail, index);
+    }
+
+    static plain(code: DiagnosticCode, span: Span, related: Span | null): Finding {
+        return new Finding(span, code, related);
+    }
+
+    static named(code: Code<Reference>, span: Span, spelling: string, related: Span | null): Finding {
+        return new Finding(span, new Reference(code.diagnostic, spelling), related);
+    }
+
+    static expectedName(code: Code<ExpectedName>, span: Span, related: Span | null,
+        expected: Expected, spelling: string): Finding {
+        return new Finding(span, new ExpectedName(code.diagnostic, expected, spelling), related);
+    }
+
+    static expected(code: Code<Wanted>, span: Span, related: Span | null, expected: Expected): Finding {
+        return new Finding(span, new Wanted(code.diagnostic, expected), related);
+    }
+
+    static difference(code: Code<Difference>, span: Span, related: Span | null,
+        expected: Expected, actual: Actual): Finding {
+        return new Finding(span, new Difference(code.diagnostic, expected, actual), related);
+    }
+
+    static invalidDecorator(span: Span, spelling: string, related: Span | null): Finding {
+        return new Finding(span, new Decorator(issueBIND05.diagnostic, spelling), related);
+    }
+
+    static unsupported(span: Span, production: Production, actual: TokenKind): Finding {
+        return new Finding(span, new Unsupported(issueSYN06.diagnostic, production, actual), null);
+    }
+
+    static traced(code: DiagnosticCode, span: Span, first: Span, trail: owned<List<Span>>): Finding {
+        return new Finding(span, code, new RelatedTrail(first, move(trail)));
+    }
+
+    static fault(span: Span, first: Span, trail: owned<List<Span>>, fault: EvaluationFault): Finding {
+        return new Finding(span, new FaultReport(issueCONST04.diagnostic, fault), new RelatedTrail(first, move(trail)));
+    }
+
+    requestPosition(): uint32 | null { return this.requests; }
+
+    attach(this: mut<Finding>, position: uint32): void {
+        if (this.requests !== null) throw new Error("Repeated specialization chain");
+        this.requests = position;
+    }
+}

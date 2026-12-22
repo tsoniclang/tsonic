@@ -1,11 +1,17 @@
-import { formClass, formConstructor, formField, formInterface, formStaticMethod, formTypeAlias } from "../syntax/forms.js";
-import { DeclarationId, NodeId } from "../model/ids.js";
-import type { SlotOperator } from "../model/operators.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { Arena } from "../base/arena.js";
+import { legacyDefinitionName, legacyKind, legacyNameId, legacyOperatorKey, formClass, formConstructor,
+    formField, formInterface, formStaticMethod, formTypeAlias } from "../syntax/legacy.js";
+import { issueBIND01 } from "../diagnostics/codes.js";
+import { Id } from "../base/id.js";
+import { type DeclarationId, Declaration, Scopes } from "../names/declaration.js";
+import { type NodeId } from "../syntax/node.js";
+import type { SlotOperator } from "../syntax/operators.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { createList, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Family, Heads, ValueBinding, TypeBinding } from "./links.js";
 import { Captures } from "./locals.js";
@@ -38,7 +44,7 @@ export const parameterInput = InputSource.parameter();
 export const absentValue = ValueBinding.absent();
 
 export function sameOperatorFamily(left: Family, right: Family): boolean {
-    return left.first.index() === right.first.index();
+    return left.first.position === right.first.position;
 }
 
 export class OperatorGroup implements ImplicitlyCopyable {
@@ -54,11 +60,10 @@ export class OperatorGroup implements ImplicitlyCopyable {
 }
 
 export class BindingRows {
-    names: Uint32Vector;
+    declarations: Arena<Declaration>;
     fieldSlots: Uint32Vector;
     fields: PairIndex;
-    blocks: Uint32Vector;
-    owners: Uint32Vector;
+    scopes: Scopes;
     heads: Heads;
     resolutions: Uint32Vector;
     variables: PairIndex;
@@ -92,11 +97,10 @@ export class BindingRows {
         this.originTerms = new PairIndex();
         this.captures = new Captures();
         const count = syntax.definitionCount();
-        this.names = new Uint32Vector(count);
+        this.declarations = new Arena<Declaration>();
         this.fieldSlots = new Uint32Vector(count);
         this.fields = new PairIndex();
-        this.blocks = new Uint32Vector(syntax.count());
-        this.owners = new Uint32Vector(syntax.count());
+        this.scopes = new Scopes(syntax);
         this.heads = new Heads(syntax, prelude);
         this.resolutions = new Uint32Vector(syntax.count());
     }
@@ -106,11 +110,11 @@ export function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Repor
     const count = syntax.definitionCount();
     for (let position: uint32 = 0; position < count; position += 1) {
         const definition = syntax.definition(position);
-        const name = syntax.definitionName(definition);
-        rows.names.append(name.index());
-        const kind = syntax.kind(definition);
-        const id = new DeclarationId(position);
+        const name = legacyDefinitionName(syntax, definition);
+        const kind = legacyKind(syntax, definition);
         const parent = syntax.containingDeclaration(position);
+        const owner = parent === null ? null : new Id<Declaration>(parent);
+        const id = rows.declarations.add(new Declaration(definition, name, owner, syntax.definitionEnd(position)));
         if (parent !== null && kind.same(formField)) {
             const slot = rows.fieldSlots.at(parent);
             rows.fields.insert(parent, slot, position);
@@ -118,30 +122,30 @@ export function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Repor
             rows.fieldSlots.replace(parent, slot + 1);
         } else rows.fieldSlots.append(0);
         if (parent !== null) {
-            if (syntax.operatorKey(definition) !== null) continue;
-            const slot: uint32 = kind.same(formConstructor) ? 0 : syntax.nameId(name).index() + 1;
+            if (legacyOperatorKey(syntax, definition) !== null) continue;
+            const slot: uint32 = kind.same(formConstructor) ? 0 : legacyNameId(syntax, name).position + 1;
             const previous = kind.same(formStaticMethod) ? rows.staticMembers.insert(parent, slot, position)
                 : rows.members.insert(parent, slot, position);
             if (previous !== null) {
-                const first = syntax.definitionName(syntax.definition(previous));
-                if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
+                const first = legacyDefinitionName(syntax, syntax.definition(previous));
+                if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
             }
             if (kind.same(formField)) continue;
         }
         if (kind.same(formTypeAlias) || kind.same(formInterface) || kind.same(formClass)) {
-            const previous = rows.heads.declareNamedType(syntax.nameId(name), new TypeBinding(id, definition, null));
+            const previous = rows.heads.declareNamedType(legacyNameId(syntax, name), new TypeBinding(id, definition, null));
             if (previous !== null) {
-                const first = syntax.definitionName(previous.site);
-                if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
+                const first = legacyDefinitionName(syntax, previous.site);
+                if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
                 continue;
             }
             if (!kind.same(formClass)) continue;
         }
         if (parent !== null) continue;
-        const conflict = rows.heads.declare(syntax, syntax.nameId(name), id);
+        const conflict = rows.heads.declare(syntax, legacyNameId(syntax, name), id);
         if (conflict !== null) {
-            const first = syntax.definitionName(syntax.definition(conflict.index()));
-            if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
+            const first = legacyDefinitionName(syntax, syntax.definition(conflict.position));
+            if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
         }
     }
     rows.heads.close(syntax);
@@ -153,15 +157,15 @@ export function bindParameters(syntax: Syntax, rows: mut<BindingRows>, declarati
     for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
         const site = syntax.child(list, slot);
         const name = syntax.child(site, 0);
-        const key = syntax.nameId(name).index();
-        const prior = rows.variables.lookup(declaration.index(), key);
+        const key = legacyNameId(syntax, name).position;
+        const prior = rows.variables.lookup(declaration.position, key);
         if (prior !== null) {
             const first = syntax.child(rows.heads.sourceType(prior).site, 0);
-            if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(first)))) return false;
+            if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
             continue;
         }
         const code = rows.heads.declareType(new TypeBinding(declaration, site, slot));
-        rows.variables.insert(declaration.index(), key, code);
+        rows.variables.insert(declaration.position, key, code);
     }
     return true;
 }

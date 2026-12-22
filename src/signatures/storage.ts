@@ -1,18 +1,22 @@
-import { chargePublication, chargeStorage } from "../model/charges.js";
-import { issueSIG06 } from "../model/codes.js";
+import { legacyFieldType, legacyKind, formClass, formField } from "../syntax/legacy.js";
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { chargePublication, chargeStorage } from "../diagnostics/dimensions.js";
+import { issueSIG06 } from "../diagnostics/codes.js";
 import { kindFixedArray, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
-import { formClass, formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId, type TypeDomain } from "../base/ids.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { editLast } from "../platform/stack.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { editLast } from "../base/stack.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Substitutions } from "../types/substitution.js";
-import { TypeList } from "../types/type-rows.js";
+
 import type { Types } from "../types/formation.js";
 import type { Annotations } from "./type-syntax.js";
 
@@ -59,19 +63,19 @@ class Frame {
     constructor(schema: SchemaId, owner: DeclarationId) {
         this.pending = createList<Projection>();
         this.schema = schema;
-        this.next = owner.index() + 1;
+        this.next = owner.position + 1;
     }
 
     take(this: mut<Frame>, syntax: Syntax, bindings: Bindings, annotations: Annotations, schema: Schema): Projection | null {
         if (rowCount(this.pending) !== 0) return popRow(this.pending);
-        while (this.next < bindings.count() && syntax.belongsTo(this.next, schema.owner.index())) {
+        while (this.next < bindings.count() && syntax.belongsTo(this.next, schema.owner.position)) {
             const field = bindings.declarationAt(this.next);
             this.next += 1;
             const node = bindings.definition(field);
-            if (!syntax.kind(node).same(formField)) continue;
+            if (!legacyKind(syntax, node).same(formField)) continue;
             const type = annotations.get(node);
             if (type === null) continue;
-            const access = annotations.loans.access(syntax, bindings, syntax.fieldType(node));
+            const access = annotations.loans.access(syntax, bindings, legacyFieldType(syntax, node));
             return new Projection(field, access.value() ? type : null, schema.specialized);
         }
         return null;
@@ -100,11 +104,11 @@ export class Storage {
         let instance = template;
         const fixed = types.specializedStorage(type);
         if (fixed) {
-            const previous = this.known.lookup(owner.index(), type.index());
+            const previous = this.known.lookup(owner.position, type.position);
             if (previous !== null) return new SchemaId(previous);
             const width = types.argumentCount(type);
             if (!reports.admitWork(chargeStorage, width, syntax.span(definition))) return null;
-            let argumentsList = new TypeList();
+            let argumentsList = new IdList<TypeDomain>();
             for (let index: uint32 = 0; index < width; index += 1) {
                 const argument = types.argument(type, index);
                 argumentsList.append(types.projectsStorage(argument) ? argument : types.argument(template, index));
@@ -112,8 +116,8 @@ export class Storage {
             instance = types.nominal(owner, argumentsList, kindNominal);
         }
         const next = rowCount(this.schemas);
-        const prior = this.known.insert(owner.index(), instance.index(), next);
-        if (fixed && instance.index() !== type.index()) this.known.insert(owner.index(), type.index(), prior ?? next);
+        const prior = this.known.insert(owner.position, instance.position, next);
+        if (fixed && instance.position !== type.position) this.known.insert(owner.position, type.position, prior ?? next);
         if (prior !== null) return new SchemaId(prior);
         if (fixed && !reports.admitWork(chargeStorage, syntax.childCount(definition), syntax.span(definition))) return null;
         appendRow(this.schemas, new Schema(owner, instance, fixed));
@@ -124,7 +128,7 @@ export class Storage {
         reports: mut<Reports>): boolean {
         for (let index: uint32 = 0; index < bindings.count(); index += 1) {
             const definition = syntax.definition(index);
-            if (!syntax.kind(definition).same(formClass)) continue;
+            if (!legacyKind(syntax, definition).same(formClass)) continue;
             const instance = annotations.get(definition);
             if (instance === null) throw new Error("Missing class type");
             if (!this.check(syntax, bindings, types, annotations, instance, reports)) return false;
@@ -140,27 +144,27 @@ export class Storage {
         const count = types.count();
         if (bindings.count() === 0) return true;
         const origin = syntax.span(syntax.definition(0));
-        if (!reports.admitWork(chargePublication.work, count, origin)) return false;
-        let pending = new TypeList();
+        if (!reports.admitWork(chargePublication, count, origin)) return false;
+        let pending = new IdList<TypeDomain>();
         let seen = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) {
-            const type = new TypeId(index);
+            const type = new Id<TypeDomain>(index);
             if (types.kind(type).same(kindNominal) && types.argumentCount(type) !== 0 && !types.open(type)) pending.append(type);
         }
         while (pending.count() !== 0) {
             const type = pending.pop();
-            if (seen.insert(type.index(), 0, 0) !== null) continue;
+            if (seen.insert(type.position, 0, 0) !== null) continue;
             const kind = types.kind(type);
             if (kind.same(kindFixedArray)) {
                 if (!types.emptyExtent(types.extent(type))) pending.append(types.argument(type, 0));
             } else if (kind.same(kindUnion)) {
                 const width = types.alternativeCount(type);
-                if (!reports.admitWork(chargePublication.work, width, origin)) return false;
+                if (!reports.admitWork(chargePublication, width, origin)) return false;
                 for (let slot: uint32 = 0; slot < width; slot += 1) pending.append(types.alternative(type, slot));
             } else if (kind.same(kindNominal) && types.argumentCount(type) !== 0) {
                 const owner = types.nominalOwner(type);
                 const width = bindings.fieldCount(owner);
-                if (!reports.admitWork(chargePublication.work, width, syntax.span(bindings.definition(owner)))) return false;
+                if (!reports.admitWork(chargePublication, width, syntax.span(bindings.definition(owner)))) return false;
                 for (let slot: uint32 = 0; slot < width; slot += 1) {
                     const field = bindings.fieldAt(owner, slot);
                     const node = bindings.definition(field);
@@ -172,10 +176,10 @@ export class Storage {
                         if (!reports.hasErrors()) throw new Error("Missing storage projection");
                         continue;
                     }
-                    output.insert(type.index(), field.index(), actual.index());
-                    if (!annotations.loans.access(syntax, bindings, syntax.fieldType(node)).value()) continue;
+                    output.insert(type.position, field.position, actual.position);
+                    if (!annotations.loans.access(syntax, bindings, legacyFieldType(syntax, node)).value()) continue;
                     if (types.kind(actual).same(kindNominal) && bindings.hasReferenceDecorator(types.nominalOwner(actual))) continue;
-                    if (actual.index() >= count) pending.append(actual);
+                    if (actual.position >= count) pending.append(actual);
                 }
             }
         }
@@ -211,7 +215,7 @@ export class Storage {
                 popRow(pending);
                 continue;
             }
-            const origin = syntax.span(syntax.fieldType(bindings.definition(item.field)));
+            const origin = syntax.span(legacyFieldType(syntax, bindings.definition(item.field)));
             if (!reports.admitWork(chargeStorage, 1, origin)) return false;
             if (item.type === null) continue;
             const current = schema.instance;
@@ -238,20 +242,20 @@ export class Storage {
                     continue;
                 }
                 if (!target.finished) {
-                    if (!reports.report(Finding.member(issueSIG06, origin, syntax.span(bindings.nameNode(next))))) return false;
+                    if (!reports.report(Finding.plain(issueSIG06, origin, syntax.span(bindings.nameNode(next))))) return false;
                     continue;
                 }
-                if (this.visited.insert(current.index(), type.index(), 0) !== null) continue;
+                if (this.visited.insert(current.position, type.position, 0) !== null) continue;
                 const count = target.stored.count();
                 if (!reports.admitWork(chargeStorage, count, origin)) return false;
                 for (let end = count; end > 0; end -= 1) {
                     appendRow(frame.pending, new Projection(item.field, types.argument(type, target.stored.at(end - 1)), false));
                 }
             } else if (kind.same(kindFixedArray)) {
-                if (types.emptyExtent(types.extent(type)) || this.visited.insert(current.index(), type.index(), 0) !== null) continue;
+                if (types.emptyExtent(types.extent(type)) || this.visited.insert(current.position, type.position, 0) !== null) continue;
                 appendRow(frame.pending, new Projection(item.field, types.argument(type, 0), false));
             } else if (kind.same(kindUnion)) {
-                if (this.visited.insert(current.index(), type.index(), 0) !== null) continue;
+                if (this.visited.insert(current.position, type.position, 0) !== null) continue;
                 const count = types.alternativeCount(type);
                 if (!reports.admitWork(chargeStorage, count, origin)) return false;
                 for (let end = count; end > 0; end -= 1) {
@@ -259,8 +263,8 @@ export class Storage {
                 }
             } else if (kind.same(kindVariable)) {
                 const variable = types.variable(type);
-                if (variable.declaration.index() !== schema.owner.index()) throw new Error("Foreign field variable");
-                if (this.visited.insert(current.index(), type.index(), 0) === null) {
+                if (variable.declaration.position !== schema.owner.position) throw new Error("Foreign field variable");
+                if (this.visited.insert(current.position, type.position, 0) === null) {
                     editRow(this.schemas, position).stored.append(variable.position);
                 }
             }

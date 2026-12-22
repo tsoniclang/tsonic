@@ -1,17 +1,22 @@
-import { chargeConstant } from "../model/charges.js";
-import { issueCONST01, issueCONST02 } from "../model/codes.js";
-import { NodeList } from "../model/id-lists.js";
+import { legacyConstantValue, legacyDefinitionName } from "../syntax/legacy.js";
+import { IdList } from "../base/id-list.js";
+import { chargeConstant } from "../diagnostics/dimensions.js";
+import { issueCONST01, issueCONST02 } from "../diagnostics/codes.js";
+import { type NodeList } from "../syntax/node.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import type { ChoiceArms } from "./literals.js";
 import type { Instances } from "./instances.js";
-import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
-import type { Environment } from "../types/type-rows.js";
-import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type InstanceId, type TypeId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
+import { type Environment } from "../types/type-rows.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { editLast } from "../platform/stack.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { editLast } from "../base/stack.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { HeaderId, HeaderInputs, HeaderTask } from "../signatures/inputs.js";
 import type { Syntax } from "../syntax/tree.js";
 
@@ -74,7 +79,7 @@ export class Initializer {
         this.firstBlock = null;
         this.arrowEnd = 0;
         this.declaration = declaration;
-        this.next = syntax.constantValue(syntax.definition(declaration.index())).index();
+        this.next = legacyConstantValue(syntax, syntax.definition(declaration.position)).position;
     }
 }
 
@@ -96,8 +101,8 @@ export class Expansion {
         this.cursor = null;
         this.prepared = false;
         this.valid = true;
-        this.requests = new NodeList();
-        this.counts = new NodeList();
+        this.requests = new IdList<Node>();
+        this.counts = new IdList<Node>();
         this.specialization = specialization;
     }
 }
@@ -125,25 +130,25 @@ export class Cursors {
     initializer(this: mut<Cursors>, id: owned<DeclarationId>): mut<Initializer> {
         if (this.initializers === null) throw new Error("Missing initializer");
         let frame = editLast(this.initializers);
-        if (frame.declaration.index() !== id.index()) throw new Error("Crossed initializer");
+        if (frame.declaration.position !== id.position) throw new Error("Crossed initializer");
         return frame;
     }
 
     expansion(this: mut<Cursors>, id: owned<InstanceId>): mut<Expansion> {
         if (this.expansions === null) throw new Error("Missing expansion");
         let frame = editLast(this.expansions);
-        if (frame.specialization.index() !== id.index()) throw new Error("Crossed expansion");
+        if (frame.specialization.position !== id.position) throw new Error("Crossed expansion");
         return frame;
     }
 
     leave(this: mut<Cursors>, request: Request, instances: mut<Instances>): void {
         if (request.initializing) {
             if (this.initializers === null || request.declaration === null
-                || popRow(this.initializers).declaration.index() !== request.declaration.index()) throw new Error("Unclosed initializer");
+                || popRow(this.initializers).declaration.position !== request.declaration.position) throw new Error("Unclosed initializer");
         } else if (request.specialization !== null) {
             if (this.expansions === null) throw new Error("Missing expansion");
             const frame = popRow(this.expansions);
-            if (frame.specialization.index() !== request.specialization.index()) throw new Error("Unclosed expansion");
+            if (frame.specialization.position !== request.specialization.position) throw new Error("Unclosed expansion");
             instances.edit(frame.specialization).finish(frame.valid);
         }
     }
@@ -198,8 +203,8 @@ class ArrowTrials {
     }
 
     check(this: mut<ArrowTrials>, independent: PairIndex | null, site: NodeId, signature: TypeId, moving: boolean): boolean | null {
-        const answer = (this.answers === null ? null : this.answers.lookup(site.index(), signature.index()))
-            ?? (independent === null ? null : independent.lookup(site.index(), signature.index()));
+        const answer = (this.answers === null ? null : this.answers.lookup(site.position, signature.position))
+            ?? (independent === null ? null : independent.lookup(site.position, signature.position));
         if (answer !== null) return answer !== 0;
         this.waiting = new ArrowExpectation(site, signature, moving);
         return null;
@@ -211,7 +216,7 @@ class ArrowTrials {
         this.waiting = null;
         if (independent) return expectation;
         if (this.answers === null) this.answers = new PairIndex();
-        this.answers.insert(expectation.site.index(), expectation.signature.index(), valid ? 1 : 0);
+        this.answers.insert(expectation.site.position, expectation.signature.position, valid ? 1 : 0);
         return null;
     }
 }
@@ -238,20 +243,20 @@ export class Preparation {
     }
 
     settled(declaration: DeclarationId): boolean {
-        return this.states.lookup(declaration.index(), settled) !== null;
+        return this.states.lookup(declaration.position, settled) !== null;
     }
 
     follow(this: mut<Preparation>, declaration: DeclarationId): void {
         const root = this.current();
-        if (root !== null && !root.initializing && root.declaration !== null) this.states.insert(declaration.index(), followedBy, root.declaration.index());
+        if (root !== null && !root.initializing && root.declaration !== null) this.states.insert(declaration.position, followedBy, root.declaration.position);
     }
 
     answered(this: mut<Preparation>, declaration: DeclarationId): void {
-        this.states.insert(declaration.index(), answered, 0);
+        this.states.insert(declaration.position, answered, 0);
     }
 
     private origin(target: DeclarationId): uint32 | null {
-        const id = target.index();
+        const id = target.position;
         const root = this.states.lookup(id, answered) === null ? this.states.lookup(id, followedBy) ?? id : id;
         return this.states.lookup(root, settled) === null ? this.states.lookup(root, entered) : null;
     }
@@ -315,7 +320,7 @@ export class Preparation {
         const shared = editLast(this.arrows).answer(valid, independent);
         if (shared === null) return;
         if (this.independent === null) this.independent = new PairIndex();
-        this.independent.insert(shared.site.index(), shared.signature.index(), valid ? 1 : 0);
+        this.independent.insert(shared.site.position, shared.signature.position, valid ? 1 : 0);
     }
 
     clearArrows(this: mut<Preparation>): void {
@@ -363,7 +368,7 @@ export class Preparation {
     begin(this: mut<Preparation>, syntax: Syntax, inputs: mut<HeaderInputs>, cursors: mut<Cursors>, request: Request): void {
         const depth = rowCount(this.stack);
         if (request.header !== null) inputs.edit(request.header).depth = depth;
-        else if (request.declaration !== null && this.states.insert(request.declaration.index(),
+        else if (request.declaration !== null && this.states.insert(request.declaration.position,
             request.initializing ? typing : entered, depth) !== null) {
             throw new Error("Duplicate declaration request");
         }
@@ -372,17 +377,17 @@ export class Preparation {
     }
 
     typed(declaration: DeclarationId): boolean {
-        return this.states.lookup(declaration.index(), typed) !== null;
+        return this.states.lookup(declaration.position, typed) !== null;
     }
 
     typing(target: DeclarationId): boolean {
-        return !this.typed(target) && this.states.lookup(target.index(), typing) !== null;
+        return !this.typed(target) && this.states.lookup(target.position, typing) !== null;
     }
 
     needType(this: mut<Preparation>, syntax: Syntax, target: DeclarationId, site: NodeId,
         reports: mut<Reports>, execution: List<Span> | null): void {
         if (this.pending() || this.typed(target)) return;
-        const first = this.states.lookup(target.index(), typing);
+        const first = this.states.lookup(target.position, typing);
         if (first === null) this.waiting = Request.initializer(target, site);
         else this.cycle(syntax, first, site, execution === null, reports, execution);
     }
@@ -390,7 +395,7 @@ export class Preparation {
     need(this: mut<Preparation>, syntax: Syntax, target: DeclarationId, site: NodeId,
         reports: mut<Reports>, execution: List<Span> | null): void {
         if (this.waiting !== null || this.settled(target)) return;
-        const first = this.origin(target) ?? (this.typed(target) ? null : this.states.lookup(target.index(), typing));
+        const first = this.origin(target) ?? (this.typed(target) ? null : this.states.lookup(target.position, typing));
         if (first === null) {
             this.waiting = Request.demand(target, site);
             return;
@@ -403,7 +408,7 @@ export class Preparation {
         const head = rowAt(this.stack, first);
         let typeCycle = typeEdge && head.initializing;
         const root = syntax.span(head.initializing && head.declaration !== null
-            ? syntax.definitionName(syntax.definition(head.declaration.index())) : head.source);
+            ? legacyDefinitionName(syntax, syntax.definition(head.declaration.position)) : head.source);
         if (!reports.admitWork(chargeConstant, rowCount(this.stack) - first, root)) return;
         let trail = createList<Span>();
         let edge: Span | null = null;
@@ -411,7 +416,7 @@ export class Preparation {
             const step = rowAt(this.stack, index);
             const caller = rowAt(this.stack, index - 1);
             if (step.initializing && step.declaration !== null && !caller.initializing && caller.declaration !== null
-                && step.declaration.index() === caller.declaration.index()) continue;
+                && step.declaration.position === caller.declaration.position) continue;
             if (!step.initializing) typeCycle = false;
             if (edge === null) edge = syntax.span(step.source);
             else appendRow(trail, syntax.span(step.source));
@@ -424,7 +429,7 @@ export class Preparation {
         }
         if (edge === null) edge = syntax.span(site);
         else appendRow(trail, syntax.span(site));
-        reports.report(Finding.constant(typeCycle ? issueCONST01 : issueCONST02.evaluationFailure, root, edge, move(trail), null));
+        reports.report(Finding.traced(typeCycle ? issueCONST01 : issueCONST02, root, edge, move(trail)));
     }
 
     advance(this: mut<Preparation>, syntax: Syntax, inputs: mut<HeaderInputs>, cursors: mut<Cursors>, instances: mut<Instances>): void {
@@ -437,7 +442,7 @@ export class Preparation {
         }
         const finished = popRow(this.stack);
         if (finished.declaration !== null) {
-            this.states.insert(finished.declaration.index(), finished.initializing ? typed : settled, 0);
+            this.states.insert(finished.declaration.position, finished.initializing ? typed : settled, 0);
         } else if (finished.header !== null) {
             let task = inputs.edit(finished.header);
             task.done = true;

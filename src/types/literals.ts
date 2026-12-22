@@ -1,5 +1,5 @@
-import { base, digit } from "../model/digits.js";
-import type { Span } from "../model/span.js";
+import { base, digit } from "../base/digits.js";
+import type { Span } from "../source/span.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { addWide, appendDigit, compareWide, lowWord, multiplyWide, shiftLeftWide, subtractWide,

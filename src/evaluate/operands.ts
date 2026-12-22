@@ -1,9 +1,10 @@
 import { kindUnion, numeric } from "../model/type-kinds.js";
 import type { Calls } from "./slots.js";
 import type { Action } from "../check/action-columns.js";
-import type { NodeId, TypeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
-import { EvaluationSite } from "../model/limits.js";
+import { type NodeId } from "../syntax/node.js";
+import { type TypeId } from "../base/ids.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { EvaluationSite } from "../diagnostics/trail.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { rowCount, type List } from "../platform/list.js";
 import type { Calculation } from "../types/arithmetic.js";
@@ -68,10 +69,10 @@ export function equal(calls: Calls, types: Types, first: Action, left: RuntimeVa
 
 export function matches(types: Types, matched: TypeId, value: RuntimeValue, site: EvaluationSite, reports: mut<Reports>): boolean | null {
     const actual = types.valueType(value);
-    if (!types.kind(matched).same(kindUnion)) return matched.index() === actual.index();
+    if (!types.kind(matched).same(kindUnion)) return matched.position === actual.position;
     for (let index: uint32 = 0; index < types.alternativeCount(matched); index += 1) {
         if (!reports.admitOperation(site)) return null;
-        if (types.alternative(matched, index).index() === actual.index()) return true;
+        if (types.alternative(matched, index).position === actual.position) return true;
     }
     return false;
 }

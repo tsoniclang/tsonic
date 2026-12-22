@@ -1,11 +1,11 @@
-import { type Token, tokenAmp, tokenAmpAssign, tokenAnd, tokenArrow, tokenAssign, tokenAt, tokenBang, tokenCoalesce,
+import { type Terminal, tokenAmp, tokenAmpAssign, tokenAnd, tokenArrow, tokenAssign, tokenAt, tokenBang, tokenCoalesce,
     tokenColon, tokenComma, tokenDot, tokenEqual, tokenGreater, tokenLBrace, tokenLBracket, tokenLParen, tokenLess,
     tokenMinus, tokenMinusAssign, tokenNotEqual, tokenOr, tokenOther, tokenPercent, tokenPercentAssign, tokenPipe,
     tokenPipeAssign, tokenPlus, tokenPlusAssign, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon,
     tokenSlash, tokenSlashAssign, tokenStar, tokenStarAssign, tokenTilde, tokenXor,
     tokenXorAssign, tokenGreaterEqual, tokenLessEqual, tokenShiftLeft, tokenShiftLeftAssign, tokenShiftRight,
-    tokenShiftRightAssign } from "../model/token.js";
-import type { SourceCursor } from "../model/source.js";
+    tokenShiftRightAssign } from "./terminals.js";
+import type { SourceCursor } from "../source/cursor.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 
@@ -16,18 +16,22 @@ function take(source: SourceText, cursor: mut<SourceCursor>, scalar: uint32): bo
 }
 
 // Only an infix use combines an angle with the following punctuation.
-export function angleOperator(source: SourceText, cursor: mut<SourceCursor>, left: boolean): Token {
-    if (take(source, cursor, 0x3d)) return left ? tokenLessEqual : tokenGreaterEqual;
-    if (!take(source, cursor, left ? 0x3c : 0x3e)) return left ? tokenLess : tokenGreater;
-    if (take(source, cursor, 0x3d)) return left ? tokenShiftLeftAssign : tokenShiftRightAssign;
-    if (!left && take(source, cursor, 0x3e)) {
-        take(source, cursor, 0x3d);
-        return tokenOther;
-    }
-    return left ? tokenShiftLeft : tokenShiftRight;
+export function lessOperator(source: SourceText, cursor: mut<SourceCursor>): Terminal {
+    if (take(source, cursor, 0x3d)) return tokenLessEqual;
+    if (!take(source, cursor, 0x3c)) return tokenLess;
+    return take(source, cursor, 0x3d) ? tokenShiftLeftAssign : tokenShiftLeft;
 }
 
-export function punctuation(source: SourceText, cursor: mut<SourceCursor>, scalar: uint32): Token {
+export function greaterOperator(source: SourceText, cursor: mut<SourceCursor>): Terminal {
+    if (take(source, cursor, 0x3d)) return tokenGreaterEqual;
+    if (!take(source, cursor, 0x3e)) return tokenGreater;
+    if (take(source, cursor, 0x3d)) return tokenShiftRightAssign;
+    if (!take(source, cursor, 0x3e)) return tokenShiftRight;
+    take(source, cursor, 0x3d);
+    return tokenOther;
+}
+
+export function punctuation(source: SourceText, cursor: mut<SourceCursor>, scalar: uint32): Terminal {
     if (scalar === 0x28) return tokenLParen;
     if (scalar === 0x29) return tokenRParen;
     if (scalar === 0x7b) return tokenLBrace;

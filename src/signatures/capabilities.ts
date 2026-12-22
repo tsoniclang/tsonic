@@ -1,12 +1,14 @@
-import { issueCAP01, issueCAP02, issueCAP03 } from "../model/codes.js";
-import { formField, formInterface } from "../syntax/forms.js";
+import { legacyConstraintHead, legacyDecorator, legacyFieldType, legacyImplementations, legacyKind,
+    formField, formInterface } from "../syntax/legacy.js";
+import { issueBIND01, issueCAP01, issueCAP02, issueCAP03, issueSIG04 } from "../diagnostics/codes.js";
 import { explicitCopy, grantsTransfer, implicitCopy, type CopyRequirement } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { NodeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { type NodeId } from "../syntax/node.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
@@ -30,38 +32,38 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
     for (let index: uint32 = 0; index < bindings.count(); index += 1) {
         const owner = bindings.declarationAt(index);
         const definition = bindings.definition(owner);
-        const list = syntax.implementations(definition);
+        const list = legacyImplementations(syntax, definition);
         if (list === null) continue;
         let claim: Claim | null = null;
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const claimSite = syntax.child(list, slot);
-            const name = syntax.constraintHead(claimSite);
+            const name = legacyConstraintHead(syntax, claimSite);
             const role = bindings.coreType(name);
             const requirement = role === null ? null : role.transferRequirement();
             if (role === null || requirement === null) {
                 const source = bindings.sourceType(name);
-                if (role === null && (source === null || syntax.kind(source.site).same(formInterface))) continue;
+                if (role === null && (source === null || legacyKind(syntax, source.site).same(formInterface))) continue;
                 const origin = source === null ? null : syntax.span(source.site);
-                if (!reports.report(Finding.capability(issueCAP01, syntax.span(name), origin))) return null;
+                if (!reports.report(Finding.plain(issueCAP01, syntax.span(name), origin))) return null;
                 continue;
             }
-            if (name.index() !== claimSite.index()) {
-                if (!reports.report(Finding.notConstructor(syntax.span(name), null))) return null;
+            if (name.position !== claimSite.position) {
+                if (!reports.report(Finding.difference(issueSIG04, syntax.span(name), null, "TypeConstructor", "Type"))) return null;
                 continue;
             }
             const previous = first.insert(index, role.id.position, slot);
             if (previous !== null) {
-                if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(list, previous))))) return null;
+                if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(syntax.child(list, previous))))) return null;
                 continue;
             }
             if (requirement.moveOnly()) continue;
-            let decorator = syntax.decorator(definition);
+            let decorator = legacyDecorator(syntax, definition);
             for (let member = index + 1; decorator === null && member < bindings.count()
                 && syntax.belongsTo(member, index); member += 1) {
-                decorator = syntax.decorator(syntax.definition(member));
+                decorator = legacyDecorator(syntax, syntax.definition(member));
             }
             if (decorator !== null) {
-                if (!reports.report(Finding.capability(issueCAP02, syntax.span(name), syntax.span(decorator)))) return null;
+                if (!reports.report(Finding.plain(issueCAP02, syntax.span(name), syntax.span(decorator)))) return null;
                 continue;
             }
             if (claim === null || !grantsTransfer(claim.requirement.grant, requirement)) {
@@ -82,13 +84,13 @@ export function checkCapabilities(syntax: Syntax, bindings: Bindings, types: mut
         const claim = rowAt(claims, index);
         for (let member = claim.owner + 1; member < bindings.count() && syntax.belongsTo(member, claim.owner); member += 1) {
             const field = syntax.definition(member);
-            if (!syntax.kind(field).same(formField)) continue;
+            if (!legacyKind(syntax, field).same(formField)) continue;
             const type = annotations.get(field);
             if (type === null) continue;
-            const site = syntax.span(syntax.fieldType(field));
-            const mode = annotations.loans.access(syntax, bindings, syntax.fieldType(field));
+            const site = syntax.span(legacyFieldType(syntax, field));
+            const mode = annotations.loans.access(syntax, bindings, legacyFieldType(syntax, field));
             if (mode.mutable() || (mode.value() && !supportsCopy(types, type, claim.requirement, reports, site))) {
-                if (reports.stopped() || !reports.report(Finding.capability(issueCAP03, site, syntax.span(claim.name)))) return false;
+                if (reports.stopped() || !reports.report(Finding.plain(issueCAP03, site, syntax.span(claim.name)))) return false;
             }
         }
     }

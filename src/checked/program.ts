@@ -1,8 +1,12 @@
+import type { ModuleId } from "../source/project.js";
+import { Id } from "../base/id.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { Bindings } from "../binding/scopes.js";
 import { is, move, type borrow, type origins, type owned } from "../platform/core.js";
 import { issueCredential } from "../platform/identity.js";
-import { ContextId, type DeclarationId, EntryId, type ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
+import { type ContextId, type EntryId, type ContextDomain, type EntryDomain, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId, type Scope } from "../names/declaration.js";
+import { type Node } from "../syntax/node.js";
 import type { ProgramData } from "./data.js";
 import { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot } from "./observations.js";
 import { CheckedType } from "./type-observations.js";
@@ -39,7 +43,7 @@ export class CheckedProgram {
         const view = readRecord(this, this.slot, "CheckedProgram");
         const position = validate(view.refs.node, reference, view.bindings.syntax().count());
         if (is<ReferenceIssue>(position)) return Read.failure<CheckedLink>(position);
-        const node = new NodeId(position);
+        const node = new Id<Node>(position);
         const binding = view.bindings.link(node);
         if (binding === null) return Read.crossed<CheckedLink>();
         return Read.success(new CheckedLink(view, binding));
@@ -73,16 +77,16 @@ export class CheckedProgram {
         const bindings: borrow<Bindings> = view.bindings;
         const member = validate(view.refs.declaration, requirement, bindings.count());
         if (is<ReferenceIssue>(member)) return Read.failure<DeclarationRef>(member);
-        const method = view.headers.implementation(new NodeId(site), bindings.declarationAt(member));
+        const method = view.headers.implementation(new Id<Node>(site), bindings.declarationAt(member));
         if (method === null) return Read.crossed<DeclarationRef>();
-        return Read.success(issueCredential(view.refs.declaration, method.index()));
+        return Read.success(issueCredential(view.refs.declaration, method.position));
     }
 
     type(reference: TypeRef): origins<Read<CheckedType>, this> {
         const view = readRecord(this, this.slot, "CheckedProgram");
         const result = validate(view.refs.type, reference, view.headers.types().count());
         if (is<ReferenceIssue>(result)) return Read.failure<CheckedType>(result);
-        return Read.success(new CheckedType(view, new TypeId(result)));
+        return Read.success(new CheckedType(view, new Id<TypeDomain>(result)));
     }
 
     entries(): EntryRange {
@@ -94,16 +98,16 @@ export class CheckedProgram {
         const view = readRecord(this, this.slot, "CheckedProgram");
         const result = validate(view.refs.entry, reference, view.bodies.count());
         if (is<ReferenceIssue>(result)) return Read.failure<CheckedEntry>(result);
-        return Read.success(new CheckedEntry(view, new EntryId(result)));
+        return Read.success(new CheckedEntry(view, new Id<EntryDomain>(result)));
     }
 
     contexts(reference: NodeRef): origins<Read<ContextRange>, this> {
         const view = readRecord(this, this.slot, "CheckedProgram");
         const result = validate(view.refs.node, reference, view.bindings.syntax().count());
         if (is<ReferenceIssue>(result)) return Read.failure<ContextRange>(result);
-        const context = view.bodies.contextFor(new NodeId(result));
+        const context = view.bodies.contextFor(new Id<Node>(result));
         if (context === null) return Read.success(new ReferenceRange<ContextId>(view.refs.context, 0, 0));
-        return Read.success(new ReferenceRange<ContextId>(view.refs.context, context.index(), view.bodies.width(context)));
+        return Read.success(new ReferenceRange<ContextId>(view.refs.context, context.position, view.bodies.width(context)));
     }
 
     use(node: NodeRef, context: ContextRef): origins<Read<CheckedUse>, this> {
@@ -112,8 +116,8 @@ export class CheckedProgram {
         if (is<ReferenceIssue>(position)) return Read.failure<CheckedUse>(position);
         const owner = validate(view.refs.context, context, view.bodies.contextCount());
         if (is<ReferenceIssue>(owner)) return Read.failure<CheckedUse>(owner);
-        const site = new NodeId(position);
-        const key = new ContextId(owner);
+        const site = new Id<Node>(position);
+        const key = new Id<ContextDomain>(owner);
         const role = view.names.use(view.bodies, site, key);
         if (role === null) return Read.crossed<CheckedUse>();
         return Read.success(new CheckedUse(view, role, site, key));
@@ -125,10 +129,10 @@ export class CheckedProgram {
         if (is<ReferenceIssue>(position)) return Read.failure<ExitRange>(position);
         const owner = validate(view.refs.context, context, view.bodies.contextCount());
         if (is<ReferenceIssue>(owner)) return Read.failure<ExitRange>(owner);
-        const key = new ContextId(owner);
+        const key = new Id<ContextDomain>(owner);
         const selected = view.bodies.context(key);
         if (selected.inventory === null) return Read.crossed<ExitRange>();
-        const scopeId = new ScopeId(position);
+        const scopeId = new Id<Scope>(position);
         const slot = view.bodies.scopes(selected.inventory).exitPosition(scopeId);
         if (slot === null) return Read.crossed<ExitRange>();
         return Read.success(new ExitRange(view, selected.inventory, slot, scopeId, key, selected.specialization));

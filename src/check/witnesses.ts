@@ -1,27 +1,32 @@
-import { chargeConformance, chargeSpecialization } from "../model/charges.js";
-import { issueBOUND01 } from "../model/codes.js";
+import { legacyIsTemplate } from "../syntax/legacy.js";
+import { Id } from "../base/id.js";
+import { chargeConformance, chargeSpecialization } from "../diagnostics/dimensions.js";
+import { issueBOUND01 } from "../diagnostics/codes.js";
 import { kindNominal, kindVariable } from "../model/type-kinds.js";
-import { DeclarationId, type InstanceId, NodeId, type TypeId } from "../model/ids.js";
+import { type DeclarationId, type Declaration } from "../names/declaration.js";
+import { type InstanceId, type TypeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
 import { type InterfaceSupply, WitnessSlot } from "./interfaces.js";
-import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Environment } from "../types/type-rows.js";
+import { type Environment } from "../types/type-rows.js";
 import type { BodyBuilder } from "./contexts.js";
 import { Destination } from "./instances.js";
 
 export function requestInstance(headers: mut<Headers>, builder: mut<BodyBuilder>, declaration: DeclarationId, receiver: TypeId | null,
     actuals: Environment | null, signature: TypeId, reports: mut<Reports>, site: Span, caller: InstanceId | null): Destination | null {
-    if (actuals !== null && (actuals.owner.index() !== declaration.index() || actuals.self !== null)) {
+    if (actuals !== null && (actuals.owner.position !== declaration.position || actuals.self !== null)) {
         throw new Error("Crossed instance arguments");
     }
     const domain: uint32 = actuals === null ? 0 : actuals.domain;
     const key = receiver === null ? domain : headers.editTypes().extendSequence(domain, receiver);
     const known = builder.output.instances.find(declaration, key);
     if (known !== null) {
-        if (builder.output.instances.request(known).signature.index() !== signature.index()) throw new Error("Crossed instance signature");
+        if (builder.output.instances.request(known).signature.position !== signature.position) throw new Error("Crossed instance signature");
         return new Destination(declaration, known);
     }
     if (!reports.admitInstance(site)) return null;
@@ -51,7 +56,7 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
         source = caller.type(headers.types(), source);
         destination = caller.type(headers.types(), destination);
     }
-    if (source.index() === destination.index()) return true;
+    if (source.position === destination.position) return true;
     if (!headers.types().kind(source).same(kindNominal) || headers.types().open(source) || headers.types().open(destination)) throw new Error("Invalid interface source");
     const owner = headers.types().nominalOwner(destination);
     const concrete = headers.types().nominalOwner(source);
@@ -64,19 +69,19 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
         head = headers.resolveClaim(builder.substitutions, template, source, required, caller.enclosing, caller.environment, reports, site);
     }
     if (head === null) {
-        if (!reports.stopped()) reports.report(Finding.member(issueBOUND01, site, syntax.span(supply.head)));
+        if (!reports.stopped()) reports.report(Finding.plain(issueBOUND01, site, syntax.span(supply.head)));
         return false;
     }
     const claim = headers.contracts.atHead(head);
-    if (claim.environment.owner.index() !== owner.index() || headers.types().nominalOwner(claim.receiver).index() !== concrete.index()) {
+    if (claim.environment.owner.position !== owner.position || headers.types().nominalOwner(claim.receiver).position !== concrete.position) {
         throw new Error("Crossed witness claim");
     }
     const witness = builder.output.instances.interfaces.link(specialization, node, source, destination, claim.head, owner);
     const limit = syntax.definitionCount();
-    const first = owner.index() + 1 + builder.output.instances.interfaces.table(witness).count();
-    for (let next = first; next < limit && syntax.belongsTo(next, owner.index()); next += 1) {
+    const first = owner.position + 1 + builder.output.instances.interfaces.table(witness).count();
+    for (let next = first; next < limit && syntax.belongsTo(next, owner.position); next += 1) {
         if (!reports.admitWork(chargeConformance, 1, site)) return false;
-        const requirement = new DeclarationId(next);
+        const requirement = new Id<Declaration>(next);
         const declaration = headers.implementation(claim.head, requirement);
         if (declaration === null) {
             builder.preparation.requireWitness(head, requirement, node);
@@ -85,7 +90,7 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
         const declared = headers.callableType(syntax, requirement);
         const signature = builder.substitutions.member(headers.editTypes(), destination, declared, reports, site);
         if (signature === null) return false;
-        const target = syntax.isTemplate(declaration.index())
+        const target = legacyIsTemplate(syntax, declaration.position)
             ? requestInstance(headers, builder, declaration, source, null, signature, reports, site, specialization)
             : new Destination(declaration, null);
         if (target === null) return false;

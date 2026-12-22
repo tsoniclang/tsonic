@@ -1,12 +1,15 @@
-import { chargeDependency } from "../model/charges.js";
-import { formConstructor, formFunction, formMethod, formModuleConstant, formStaticMethod, formTypeAlias,
-    formTypeHead, formTypeName, formTypeParameter } from "../syntax/forms.js";
+import { legacyBody, legacyConstantValue, legacyKind, legacyTypeParameters, formConstructor, formFunction,
+    formMethod, formModuleConstant, formStaticMethod, formTypeAlias, formTypeHead, formTypeName,
+    formTypeParameter } from "../syntax/legacy.js";
+import { Id } from "../base/id.js";
+import { chargeDependency } from "../diagnostics/dimensions.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, NodeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type NodeId, type Node } from "../syntax/node.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 
 export class HeaderId implements ImplicitlyCopyable {
@@ -73,7 +76,7 @@ export class HeaderInputs {
     }
 
     private lookup(id: DeclarationId, domain: boolean): HeaderId | null {
-        const index = this.byOwner.lookup(id.index(), domain ? 1 : 0);
+        const index = this.byOwner.lookup(id.position, domain ? 1 : 0);
         return index === null ? null : rowAt(this.tasks, index).id;
     }
 
@@ -99,7 +102,7 @@ export class HeaderInputs {
 
     private add(this: mut<HeaderInputs>, id: DeclarationId, domain: boolean, input: Prerequisite): void {
         const next = rowCount(this.tasks);
-        const prior = this.byOwner.insert(id.index(), domain ? 1 : 0, next);
+        const prior = this.byOwner.insert(id.position, domain ? 1 : 0, next);
         if (prior === null) appendRow(this.tasks, new HeaderTask(new HeaderId(next), id, domain));
         appendRow(editRow(this.tasks, prior ?? next).inputs, input);
     }
@@ -108,13 +111,13 @@ export class HeaderInputs {
         domain: boolean, first: uint32, end: uint32, reports: mut<Reports>): boolean {
         if (!reports.admitWork(chargeDependency, end - first, syntax.span(bindings.nameNode(id)))) return false;
         const definition = bindings.definition(id);
-        const kind = syntax.kind(definition);
-        const body = kind.same(formModuleConstant) ? syntax.constantValue(definition).index()
+        const kind = legacyKind(syntax, definition);
+        const body = kind.same(formModuleConstant) ? legacyConstantValue(syntax, definition).position
             : kind.same(formFunction) || kind.same(formMethod) || kind.same(formStaticMethod) || kind.same(formConstructor)
-                ? syntax.body(definition).index() : end;
+                ? legacyBody(syntax, definition).position : end;
         for (let position = first; position < end; position += 1) {
-            const site = new NodeId(position);
-            const form = syntax.kind(site);
+            const site = new Id<Node>(position);
+            const form = legacyKind(syntax, site);
             if (!domain && form.same(formTypeParameter) && bindings.staticBound(site) !== null) {
                 position = syntax.subtreeEnd(site) - 1;
                 continue;
@@ -127,7 +130,7 @@ export class HeaderInputs {
             }
             const target = bindings.sourceType(site);
             if (target === null || target.position !== null) continue;
-            const dependency = syntax.kind(target.site).same(formTypeAlias) ? this.lookup(target.owner, false)
+            const dependency = legacyKind(syntax, target.site).same(formTypeAlias) ? this.lookup(target.owner, false)
                 : this.lookup(target.owner, true);
             if (dependency !== null) this.add(id, domain, new Prerequisite(site, null, dependency));
         }
@@ -136,12 +139,12 @@ export class HeaderInputs {
 
     domains(this: mut<HeaderInputs>, syntax: Syntax, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         if (!bindings.hasInputCandidates()) return true;
-        const list = syntax.typeParameters(bindings.definition(id));
+        const list = legacyTypeParameters(syntax, bindings.definition(id));
         if (list === null) return true;
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const bound = bindings.staticBound(syntax.child(list, slot));
             if (bound === null || syntax.childCount(bound) !== 2) continue;
-            if (!this.collect(syntax, bindings, id, true, syntax.child(bound, 1).index(), syntax.subtreeEnd(bound), reports)) return false;
+            if (!this.collect(syntax, bindings, id, true, syntax.child(bound, 1).position, syntax.subtreeEnd(bound), reports)) return false;
         }
         return true;
     }
@@ -152,6 +155,6 @@ export class HeaderInputs {
         if (!bindings.hasInputCandidates()) return true;
         const domain = this.lookup(id, true);
         if (domain !== null) this.add(id, false, new Prerequisite(bindings.nameNode(id), null, domain));
-        return this.collect(syntax, bindings, id, false, bindings.definition(id).index(), bindings.extent(id), reports);
+        return this.collect(syntax, bindings, id, false, bindings.definition(id).position, bindings.extent(id), reports);
     }
 }

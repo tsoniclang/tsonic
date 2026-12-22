@@ -1,10 +1,12 @@
-import { chargeFlow } from "../model/charges.js";
+import { legacyArgument, legacyArgumentCount, legacyUngroup } from "../syntax/legacy.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
 import { kindNever } from "../model/type-kinds.js";
 import { actExternalCall, actMethodCall, actOperatorUpdate } from "./action-kinds.js";
-import { payload, read, whole, type Write } from "../model/external.js";
+import { payload, read, whole, type Write } from "../source/provider-effects.js";
 import type { Headers } from "../signatures/headers.js";
-import type { NodeId, TypeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
+import { type NodeId } from "../syntax/node.js";
+import { type TypeId } from "../base/ids.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -55,7 +57,7 @@ const pendingExit = new ChoiceEffect(2);
 function mutation(types: Types, signature: TypeId, slot: uint32, place: Place,
     writes: Write | null): Write {
     if (writes !== null && !writes.whole()) return writes;
-    return place.storage.index() === types.parameterType(signature, slot).index() ? whole : payload;
+    return place.storage.position === types.parameterType(signature, slot).position ? whole : payload;
 }
 
 export function forgetReplacements(syntax: Syntax, headers: Headers, builder: BodyBuilder, owner: NodeId,
@@ -64,12 +66,12 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
     const types = headers.types();
     const signature = selectedSignature(builder.output.ops, action);
     if (action.kind.same(actOperatorUpdate)) {
-        const left = builder.action(syntax.ungroup(syntax.child(node, 0)));
+        const left = builder.action(legacyUngroup(syntax, syntax.child(node, 0)));
         const place = writes.locate(builder.output.ops, syntax, owner, left);
         return writes.invalidate(place, false, syntax.span(node), reports, null);
     }
     if (action.kind.same(actMethodCall) && builder.output.ops.methodCall.get(action).target.mutatesReceiver()) {
-        const base = builder.action(syntax.ungroup(builder.output.ops.methodCall.get(action).target.base));
+        const base = builder.action(legacyUngroup(syntax, builder.output.ops.methodCall.get(action).target.base));
         const receiver = writes.locate(builder.output.ops, syntax, owner, base);
         if (!writes.invalidate(receiver, false, syntax.span(node), reports, null)) return false;
     }
@@ -78,7 +80,7 @@ export function forgetReplacements(syntax: Syntax, headers: Headers, builder: Bo
     const external = action.kind.same(actExternalCall) ? headers.external.selected(syntax, builder.output.ops.externalCall.get(action).target.declaration) : null;
     for (let slot: uint32 = 0; slot < types.parameterCount(signature); slot += 1) {
         if (!types.parameterAccess(signature, slot).mutable()) continue;
-        const argument = builder.action(syntax.ungroup(syntax.argument(node, slot)));
+        const argument = builder.action(legacyUngroup(syntax, legacyArgument(syntax, node, slot)));
         const place = writes.locate(builder.output.ops, syntax, owner, argument);
         if (place === null) continue;
         let rule: Write | null = null;
@@ -110,7 +112,7 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
     if (!continues) return knownEffects;
     let varies = false;
     if (family.hasMethods() && action.kind.same(actMethodCall)) {
-        const receiver = writes.locate(builder.output.ops, syntax, owner, builder.action(syntax.ungroup(builder.output.ops.methodCall.get(action).target.base)));
+        const receiver = writes.locate(builder.output.ops, syntax, owner, builder.action(legacyUngroup(syntax, builder.output.ops.methodCall.get(action).target.base)));
         if (receiver !== null) {
             let effect = new Effects(receiver.id);
             if (!reports.admitWork(chargeFlow, candidates.count(), site)) return null;
@@ -123,9 +125,9 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
             appendRow(effects, move(effect));
         }
     }
-    for (let slot: uint32 = 0; slot < syntax.argumentCount(node); slot += 1) {
+    for (let slot: uint32 = 0; slot < legacyArgumentCount(syntax, node); slot += 1) {
         if (!reports.admitWork(chargeFlow, candidates.count(), site)) return null;
-        const argument = syntax.ungroup(syntax.argument(node, slot));
+        const argument = legacyUngroup(syntax, legacyArgument(syntax, node, slot));
         const place = writes.locate(builder.output.ops, syntax, owner, builder.action(argument));
         if (place === null) continue;
         let effect = new Effects(place.id);
@@ -134,13 +136,13 @@ export function applyAlternatives(syntax: Syntax, builder: BodyBuilder, owner: N
         for (let index: uint32 = 0; index < candidates.count(); index += 1) {
             const signature = candidates.signature(index);
             const formal = types.parameterType(signature, slot);
-            if (domain.index() !== formal.index()) distinct = true;
+            if (domain.position !== formal.position) distinct = true;
             if (types.kind(types.resultType(signature)).same(kindNever)) continue;
             if (!types.parameterAccess(signature, slot).mutable()) {
                 effect.include(read);
                 continue;
             }
-            const definition = syntax.definition(family.at(builder.bindings, candidates.position(index)).index());
+            const definition = syntax.definition(family.at(builder.bindings, candidates.position(index)).position);
             const position = headers.external.lookup(definition);
             const rule = position === null ? null : syntax.external(position).parameter(slot).normal;
             effect.include(mutation(types, signature, slot, place, rule));

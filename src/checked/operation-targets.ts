@@ -1,8 +1,10 @@
+import { legacyIsTemplate, legacyKind, legacyReadonlyField, legacyTypeParameterCount, legacyUngroup,
+    formConst, formMethod } from "../syntax/legacy.js";
+import { Id } from "../base/id.js";
 import { actArrowParameter, actClosure, actComptime, actComptimeTarget, actConversionTarget, actConvert,
     actCopyTarget, actExplicitCopy, actExplicitMove, actExternalCall, actFieldRead, actFinFactory, actFinFrom,
     actLocalRead, actMethodCall, actMethodTarget, actMoveClosure, actMoveTarget, actParameterRead, actPatternTarget,
     actReceiver, actResourceCall, actResourceTarget, actSourceCall, actTypeTest } from "../check/action-kinds.js";
-import { formConst, formMethod } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedBody } from "../check/body-data.js";
 import type { CapturePlan } from "../check/environment.js";
@@ -10,11 +12,13 @@ import type { Action } from "../check/action-columns.js";
 import type { Actions } from "../check/operations.js";
 import type { MethodSelection } from "../check/call-actions.js";
 import { type CoreDeclaration, type CoreId } from "../model/core.js";
-import { ContextId, type DeclarationId, NodeId, sameTypeId, type TypeId } from "../model/ids.js";
+import { type ContextId, sameTypeId, type TypeId, type ContextDomain } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type NodeId } from "../syntax/node.js";
 import { Error, type borrow, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Environment } from "../types/type-rows.js";
+import { type Environment } from "../types/type-rows.js";
 
 export function captures(bodies: Bodies, arrow: NodeId, occurrence: NodeId, root: NodeId): boolean {
     const closure = bodies.actionAt(arrow);
@@ -22,7 +26,7 @@ export function captures(bodies: Bodies, arrow: NodeId, occurrence: NodeId, root
     const captures: borrow<CapturePlan | null> = bodies.ops.closure.get(closure).captures;
     if (captures === null) return false;
     const slot = captures.position(occurrence);
-    return slot !== null && captures.at(slot).root.index() === root.index();
+    return slot !== null && captures.at(slot).root.position === root.position;
 }
 
 export function sameCore(actual: CoreDeclaration | null, expected: CoreId): boolean {
@@ -34,15 +38,15 @@ function sameArguments(left: Environment | null, right: Environment | null): boo
 }
 
 export function sameMethod(left: MethodSelection, right: MethodSelection): boolean {
-    return left.type.index() === right.type.index() && left.declaration.index() === right.declaration.index()
-        && left.base.index() === right.base.index()
+    return left.type.position === right.type.position && left.declaration.position === right.declaration.position
+        && left.base.position === right.base.position
         && (left.access === null ? right.access === null : right.access !== null && left.access.same(right.access))
-        && (left.bound === null ? right.bound === null : right.bound !== null && left.bound.index() === right.bound.index())
+        && (left.bound === null ? right.bound === null : right.bound !== null && left.bound.position === right.bound.position)
         && sameArguments(left.actuals, right.actuals);
 }
 
 export function sameCallee(ops: Actions, actual: Action | null, call: Action): boolean {
-    if (actual === null || actual.type.index() !== ops.targetType(call).index()) return false;
+    if (actual === null || actual.type.position !== ops.targetType(call).position) return false;
     if (call.kind.same(actMethodCall)) {
         return actual.kind.same(actMethodTarget) && sameMethod(ops.method.get(actual), ops.methodCall.get(call).target);
     }
@@ -50,13 +54,13 @@ export function sameCallee(ops: Actions, actual: Action | null, call: Action): b
         const target = ops.functionTarget(call);
         if (!actual.kind.same(target.kind)) return false;
         const selected = ops.named.get(actual);
-        return selected.declaration.index() === target.declaration.index() && selected.slot === target.slot
+        return selected.declaration.position === target.declaration.position && selected.slot === target.slot
             && sameArguments(selected.actuals, target.actuals);
     }
     if (call.kind.same(actResourceCall)) return actual.kind.same(actResourceTarget) && ops.resourceTarget.get(actual).operation.same(ops.resourceCall.get(call).target.operation)
-        && ops.resourceTarget.get(actual).base.index() === ops.resourceCall.get(call).target.base.index();
+        && ops.resourceTarget.get(actual).base.position === ops.resourceCall.get(call).target.base.position;
     if (call.kind.same(actTypeTest)) return actual.kind.same(actPatternTarget) && ops.patternTarget.get(actual).operation.same(ops.test.get(call).target.operation)
-        && ops.patternTarget.get(actual).pattern.index() === ops.test.get(call).target.pattern.index();
+        && ops.patternTarget.get(actual).pattern.position === ops.test.get(call).target.pattern.position;
     if (call.kind.same(actExplicitCopy)) return actual.kind.same(actCopyTarget) && ops.copyTarget.get(actual).operation.same(ops.explicitCopy.get(call).target.operation);
     if (call.kind.same(actConvert)) return actual.kind.same(actConversionTarget) && ops.conversionTarget.get(actual).scalar.same(ops.conversion.get(call).target.scalar) && ops.conversionTarget.get(actual).domain.same(ops.conversion.get(call).target.domain)
         && ops.conversionTarget.get(actual).rule.same(ops.conversion.get(call).target.rule);
@@ -69,28 +73,28 @@ export function sameCallee(ops: Actions, actual: Action | null, call: Action): b
 }
 
 export function selectedArguments(syntax: Syntax, bindings: Bindings, declaration: DeclarationId, actuals: Environment | null): boolean {
-    const arity = syntax.typeParameterCount(bindings.definition(declaration));
+    const arity = legacyTypeParameterCount(syntax, bindings.definition(declaration));
     if (actuals === null) return arity === 0;
-    return actuals.owner.index() === declaration.index() && actuals.self === null && actuals.count === arity;
+    return actuals.owner.position === declaration.position && actuals.self === null && actuals.count === arity;
 }
 
 export function checkSourceEndpoint(syntax: Syntax, headers: Headers, bodies: Bodies, context: ContextId, site: NodeId,
     declaration: DeclarationId, signature: TypeId, receiver: TypeId | null, inputs: Environment | null): void {
     const types = headers.types();
-    const generic = syntax.isTemplate(declaration.index());
+    const generic = legacyIsTemplate(syntax, declaration.position);
     const width: uint32 = generic ? bodies.width(context) : 1;
     for (let slot: uint32 = 0; slot < width; slot += 1) {
-        const caller = bodies.context(new ContextId(context.index() + slot));
+        const caller = bodies.context(new Id<ContextDomain>(context.position + slot));
         const selected = bodies.selectedEntry(site, caller, declaration);
         const source = caller.specialization;
-        if (generic && source === null && syntax.isTemplate(caller.declaration.index())) {
+        if (generic && source === null && legacyIsTemplate(syntax, caller.declaration.position)) {
             if (selected !== null) throw new Error("Executable entry in symbolic call");
             continue;
         }
         if (selected === null) throw new Error("Missing executable entry");
         const entry = bodies.entry(selected);
         const expected = bodies.projectType(types, source, signature);
-        if (entry.declaration().index() !== declaration.index() || entry.callableType().index() !== expected.index()) {
+        if (entry.declaration().position !== declaration.position || entry.callableType().position !== expected.position) {
             throw new Error("Crossed executable");
         }
         if (!generic) continue;
@@ -105,7 +109,7 @@ export function checkSourceEndpoint(syntax: Syntax, headers: Headers, bodies: Bo
         for (let index: uint32 = 0; index < inputs.count; index += 1) {
             const term = types.substitutionArgument(inputs, index);
             const argument = bodies.projectType(types, source, term);
-            if (argument.index() !== instance.argument(types, index).index()) throw new Error("Crossed executable argument");
+            if (argument.position !== instance.argument(types, index).position) throw new Error("Crossed executable argument");
         }
     }
 }
@@ -115,17 +119,17 @@ export function checkMovedOwner(syntax: Syntax, bindings: Bindings, headers: Hea
     let node = leaf;
     while (true) {
         const selection = bodies.actionAt(node);
-        const projected = node.index() !== leaf.index();
-        if (!projected && (selection === null || selection.type.index() !== type.index())) throw new Error("Wrong move operand");
+        const projected = node.position !== leaf.position;
+        if (!projected && (selection === null || selection.type.position !== type.position)) throw new Error("Wrong move operand");
         if (selection === null) throw new Error("Missing move owner");
         if (selection.kind.same(actFieldRead)) {
-            if (bodies.ops.field.get(selection).place === null || (projected && selection.type.index() !== bodies.ops.field.get(selection).storage.index())
-                || syntax.readonlyField(bindings.definition(bodies.ops.field.get(selection).field))) throw new Error("Invalid field move");
-            node = syntax.ungroup(syntax.child(node, 0));
+            if (bodies.ops.field.get(selection).place === null || (projected && selection.type.position !== bodies.ops.field.get(selection).storage.position)
+                || legacyReadonlyField(syntax, bindings.definition(bodies.ops.field.get(selection).field))) throw new Error("Invalid field move");
+            node = legacyUngroup(syntax, syntax.child(node, 0));
             continue;
         }
         if (selection.kind.same(actReceiver)) {
-            if (!syntax.kind(bindings.definition(declaration)).same(formMethod) || !headers.receiverAccess(syntax, declaration).owned()) {
+            if (!legacyKind(syntax, bindings.definition(declaration)).same(formMethod) || !headers.receiverAccess(syntax, declaration).owned()) {
                 throw new Error("Borrowed receiver move");
             }
             return;
@@ -139,8 +143,8 @@ export function checkMovedOwner(syntax: Syntax, bindings: Bindings, headers: Hea
             const binding = bodies.actionAt(bodies.ops.local.get(selection).local);
             if (binding !== null && binding.kind.same(actArrowParameter) && !bodies.ops.arrow.get(binding).access.owned()) throw new Error("Borrowed arrow input move");
         }
-        if (projected && (selection.type.index() !== bodies.ops.storageOf(selection).index()
-            || (selection.kind.same(actLocalRead) && syntax.kind(bodies.ops.local.get(selection).local).same(formConst)))) throw new Error("Invalid field owner");
+        if (projected && (selection.type.position !== bodies.ops.storageOf(selection).position
+            || (selection.kind.same(actLocalRead) && legacyKind(syntax, bodies.ops.local.get(selection).local).same(formConst)))) throw new Error("Invalid field owner");
         return;
     }
 }

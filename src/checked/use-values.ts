@@ -1,3 +1,4 @@
+import { legacyFieldType } from "../syntax/legacy.js";
 import type { ConversionRule, BranchOutcome, NumericOperator, ReleaseRole } from "../platform/vocabulary.js";
 import { scalarConstant } from "../types/value.js";
 import { actAndThen, actArithmetic, actArrowParameter, actArrowParameterName, actBindLocal, actBranch,
@@ -13,7 +14,7 @@ import { resultAccess } from "./type-observations.js";
 import type { ResultAccess } from "./observations.js";
 import { CheckedConstant } from "./constant.js";
 import { convertPreserve, convertIntegerModulo, convertRoundInteger, convertTruncateOrFault, convertRoundFloat } from "../model/core.js";
-import { instanceKey } from "../model/ids.js";
+import { instanceKey } from "../base/ids.js";
 import { Error } from "../platform/core.js";
 import type { NodeRef, TypeRef } from "./references.js";
 import { operatorName, projectedType, requireRelease, type CheckedUseFields } from "./use-fields.js";
@@ -105,14 +106,14 @@ export function selectedLocalAccess(view: CheckedUseFields): ResultAccess {
 export function selectedLocal(view: CheckedUseFields): NodeRef {
     if (view.role === "StaticArgument") {
         const source = view.data.bindings.inputSource(view.node);
-        if (source !== null && source.local !== null) return issueCredential(view.data.refs.node, source.local.index());
+        if (source !== null && source.local !== null) return issueCredential(view.data.refs.node, source.local.position);
     }
     const action = view.data.bodies.actionAt(view.node);
     if (action === null || (!action.kind.same(actArrowParameter) && !action.kind.same(actArrowParameterName)
         && !action.kind.same(actLocalName) && !action.kind.same(actCatchParameter) && !action.kind.same(actDeclareLocal) && !action.kind.same(actBindLocal)
         && !action.kind.same(actLocalRead) && !action.kind.same(actLocalCopy) && !action.kind.same(actLocalPlace)
         && !action.kind.same(actConditionalLocalWrite) && !action.kind.same(actInitializeLocal) && !action.kind.same(actReplaceLocal))) throw new Error("Not a local binding");
-    return issueCredential(view.data.refs.node, view.data.bodies.ops.localOf(action).index());
+    return issueCredential(view.data.refs.node, view.data.bodies.ops.localOf(action).position);
 }
 
 export function selectedFieldAccess(view: CheckedUseFields): ResultAccess {
@@ -121,7 +122,7 @@ export function selectedFieldAccess(view: CheckedUseFields): ResultAccess {
             && !action.kind.same(actFieldPlace) && !action.kind.same(actConditionalFieldWrite)
             && !action.kind.same(actInitializeField) && !action.kind.same(actReplaceField))) throw new Error("Not a field selection");
     const field = view.data.bindings.definition(view.data.bodies.ops.fieldOf(action));
-    return resultAccess(view.data.headers.loanAccess(view.data.bindings, view.data.bindings.syntax().fieldType(field)));
+    return resultAccess(view.data.headers.loanAccess(view.data.bindings, legacyFieldType(view.data.bindings.syntax(), field)));
 }
 
 export function selectedCopiesResult(view: CheckedUseFields): boolean {

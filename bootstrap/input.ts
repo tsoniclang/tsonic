@@ -1,6 +1,6 @@
 import { move } from "./core.js";
 import type { borrow, owned, uint32, uint64 } from "./core.js";
-import { EvaluationLimits, ExternalModule, ExternalOperation, ExternalParameter, ModuleKey,
+import { AnalysisLimits, SourceLimits, EvaluationLimits, ExternalModule, ExternalOperation, ExternalParameter, ExternalWrites, ModuleKey,
     ModuleMapping, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
 import type { ChargeSite, CheckedProgram, ExternalAffinity, ExternalCallback, ExternalCondition, ExternalFailure, ExternalWrite,
     InputBytes, InputList, Outcome } from "@tsonic/host";
@@ -15,7 +15,7 @@ export function mapModule(instance: string, specifier: string, destination: Modu
 
 export function parameter(normal: ExternalWrite, failure: ExternalWrite, retained: boolean,
     callback: ExternalCallback, condition: ExternalCondition, obligation: string | null): ExternalParameter {
-    return new ExternalParameter(normal, failure, retained, callback, condition, obligation);
+    return new ExternalParameter(new ExternalWrites(normal, failure), retained, callback, condition, obligation);
 }
 
 export function operation(start: uint32, parameters: owned<InputList<ExternalParameter>>, failure: ExternalFailure,
@@ -40,7 +40,9 @@ export function library(roots: owned<InputList<ModuleKey>>, inputs: owned<InputL
 
 export function projectLimits(modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32, depth: uint32,
     work: uint32, instances: uint32, steps: uint32, frames: uint32, allocated: uint32): ProjectLimits {
-    return new ProjectLimits(modules, bytes, nodes, diagnostics, depth, work, instances, new EvaluationLimits(steps, frames, allocated));
+    const admission = new SourceLimits(modules, bytes, nodes, diagnostics);
+    const analysis = new AnalysisLimits(depth, work, instances);
+    return new ProjectLimits(admission, analysis, new EvaluationLimits(steps, frames, allocated));
 }
 
 export function outcomeKind(result: Outcome): string { return result.kind(); }

@@ -1,16 +1,20 @@
+import { legacyIsTemplate } from "../syntax/legacy.js";
+import { Id } from "../base/id.js";
 import type { HeaderUse } from "./header-uses.js";
-import { NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import type { Types } from "../types/formation.js";
 import type { Interfaces } from "./interfaces.js";
 import type { ReleaseSlot } from "./release-profile.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { AggregateTable } from "../types/value.js";
 import { Instances, type Instance, type Destination } from "./instances.js";
-import { ContextId, DeclarationId, EntryId, NodeId, TypeId, type InstanceId } from "../model/ids.js";
+import { type ContextId, type EntryId, type TypeId, type InstanceId, type ContextDomain, type EntryDomain } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type NodeId } from "../syntax/node.js";
 import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Action } from "./action-columns.js";
 import { Actions } from "./operations.js";
@@ -55,7 +59,7 @@ export class Definition implements ImplicitlyCopyable {
         this.declaration = declaration;
         this.body = body;
         this.inventory = inventory;
-        this.executable = body !== null && !syntax.isTemplate(declaration.index());
+        this.executable = body !== null && !legacyIsTemplate(syntax, declaration.position);
     }
 }
 
@@ -116,14 +120,14 @@ export class Bodies {
                 appendRow<CheckedContext | null>(this.contexts, null);
                 continue;
             }
-            const id = row.executable ? new EntryId(this.entries.count()) : null;
+            const id = row.executable ? new Id<EntryDomain>(this.entries.count()) : null;
             if (id !== null) this.entries.append(rowCount(this.contexts));
             appendRow<CheckedContext | null>(this.contexts, new CheckedContext(row, row.body, id, null));
             while (next < this.instances.count()) {
                 let instance = this.instances.ordered(next);
-                if (instance.declaration.index() !== position) break;
+                if (instance.declaration.position !== position) break;
                 if (row.body === null || row.executable) throw new Error("Expected body template");
-                const entry = new EntryId(this.entries.count());
+                const entry = new Id<EntryDomain>(this.entries.count());
                 instance.publish(entry);
                 this.entries.append(rowCount(this.contexts));
                 const body = row.body.specialize(instance);
@@ -173,7 +177,7 @@ export class Bodies {
     contextCount(): uint32 { return rowCount(this.contexts); }
 
     context(id: ContextId): CheckedContext {
-        const row = rowAt(this.contexts, id.index());
+        const row = rowAt(this.contexts, id.position);
         if (row === null) throw new Error("Unresolved context");
         return row;
     }
@@ -183,13 +187,13 @@ export class Bodies {
     }
 
     contextOf(entry: EntryId): ContextId {
-        return new ContextId(this.entries.at(entry.index()));
+        return new Id<ContextDomain>(this.entries.at(entry.position));
     }
 
-    requiresIndependent(node: NodeId): boolean { return this.independent.lookup(node.index(), 0) !== null; }
+    requiresIndependent(node: NodeId): boolean { return this.independent.lookup(node.position, 0) !== null; }
 
     entryFor(declaration: DeclarationId): EntryId | null {
-        const context = rowAt(this.contexts, this.offsets.at(declaration.index()));
+        const context = rowAt(this.contexts, this.offsets.at(declaration.position));
         return context === null ? null : context.entry;
     }
 
@@ -203,7 +207,7 @@ export class Bodies {
     targetEntry(target: Destination): EntryId {
         if (target.specialization !== null) {
             const instance = this.instance(target.specialization);
-            if (instance.declaration.index() !== target.declaration.index()) throw new Error("Crossed destination");
+            if (instance.declaration.position !== target.declaration.position) throw new Error("Crossed destination");
             return instance.entry();
         }
         const entry = this.entryFor(target.declaration);
@@ -218,16 +222,16 @@ export class Bodies {
     }
 
     contextFor(node: NodeId): ContextId | null {
-        const occurrence = this.declarations.at(node.index());
+        const occurrence = this.declarations.at(node.position);
         if (occurrence === 0) return null;
         const offset = this.offsets.at(occurrence - 1);
-        return rowAt(this.contexts, offset) === null ? null : new ContextId(offset);
+        return rowAt(this.contexts, offset) === null ? null : new Id<ContextDomain>(offset);
     }
 
     width(first: ContextId): uint32 {
-        const next = this.context(first).declaration.index() + 1;
+        const next = this.context(first).declaration.position + 1;
         const end = next === this.offsets.count() ? rowCount(this.contexts) : this.offsets.at(next);
-        return end - first.index();
+        return end - first.position;
     }
 
     parameterAt(node: NodeId): uint32 | null { return this.sites.parameterAt(this.ops, node); }
@@ -236,7 +240,7 @@ export class Bodies {
     actionTypeAt(node: NodeId): TypeId | null { return this.sites.actionType(node); }
 
     private owns(node: NodeId, owner: CheckedContext): boolean {
-        return this.declarations.at(node.index()) === owner.declaration.index() + 1;
+        return this.declarations.at(node.position) === owner.declaration.position + 1;
     }
 
     actionIn(node: owned<NodeId>, context: owned<ContextId>): Action | null {

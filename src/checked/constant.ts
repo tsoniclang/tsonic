@@ -57,7 +57,7 @@ export class CheckedConstant {
     type(): TypeRef {
         const view = readRecord(this, this.slot, "CheckedConstant");
         const type = view.data.headers.types().constantType(view.value);
-        return issueCredential(view.data.refs.type, type.index());
+        return issueCredential(view.data.refs.type, type.position);
     }
 
     text(): string {

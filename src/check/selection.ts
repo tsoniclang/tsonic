@@ -1,22 +1,28 @@
-import { chargeCandidate } from "../model/charges.js";
-import { issueACCESS02, issueCALL03 } from "../model/codes.js";
+import { legacyArgument, legacyArgumentCount, legacyDefinitionName, legacyFirstArgument, legacyParameter,
+    legacyParameterCount, legacyTypeArguments, legacyTypeParameterCount } from "../syntax/legacy.js";
+import { IdList } from "../base/id-list.js";
+import { chargeCandidate } from "../diagnostics/dimensions.js";
+import { issueACCESS02, issueCALL02, issueCALL03, issueCALL04 } from "../diagnostics/codes.js";
 import { kindCallable, type Kind } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { isLeft, takeLeft, takeRight } from "../platform/choice.js";
 import type { LocalFlow } from "./locals.js";
 import { Candidate, infer } from "./inference.js";
 import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { MethodSelection } from "./call-actions.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Family } from "../binding/links.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId, type TypeDomain } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { TypeList } from "../types/type-rows.js";
+import { type TypeList } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import { ChoiceArms, type PendingOperands } from "./literals.js";
@@ -27,7 +33,7 @@ export class ViableCandidates {
 
     constructor(count: uint32) {
         this.positions = new Uint32Vector(count);
-        this.signatures = new TypeList();
+        this.signatures = new IdList<TypeDomain>();
     }
 
     append(this: mut<ViableCandidates>, candidate: Candidate): void {
@@ -112,20 +118,20 @@ export function argumentType(builder: BodyBuilder, node: NodeId): TypeId {
 
 function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: mut<Headers>, literals: PendingOperands | null,
     signature: TypeId, slot: uint32, reports: mut<Reports>): uint32 | null {
-    const node = syntax.argument(call, slot);
+    const node = legacyArgument(syntax, call, slot);
     const formal = headers.types().parameterType(signature, slot);
-    const position = syntax.firstArgument(call) + slot;
+    const position = legacyFirstArgument(syntax, call) + slot;
     const arrow = literals === null ? null : literals.arrow(position);
     if (arrow !== null) {
         const context = arrow.context(syntax, builder.bindings, headers, formal, reports);
-        return context === null ? null : context.index() === formal.index() ? 0 : 1;
+        return context === null ? null : context.position === formal.position ? 0 : 1;
     }
     // Applicability has already checked both arms against this candidate.
     if (literals !== null && literals.choice(position) !== null) return 1;
     if (literals !== null && literals.hasLiteral(position)) {
         return literals.literal(position).rank(headers.types(), formal, reports, syntax.span(node));
     }
-    return formal.index() === argumentType(builder, node).index() ? 0 : 1;
+    return formal.position === argumentType(builder, node).position ? 0 : 1;
 }
 
 class ArgumentMismatch implements ImplicitlyCopyable {
@@ -145,8 +151,8 @@ class ArgumentMismatch implements ImplicitlyCopyable {
 
     finding(syntax: Syntax): Finding {
         const related = this.parameter === null ? null : syntax.span(this.parameter);
-        return Finding.mismatch(issueCALL03, syntax.span(this.site), related, typeName(this.expected),
-            this.actual === null ? this.floatingLiteral ? "Float" : "Integer" : typeName(this.actual));
+        return Finding.difference(issueCALL03, syntax.span(this.site),
+            related, typeName(this.expected), this.actual === null ? this.floatingLiteral ? "Float" : "Integer" : typeName(this.actual));
     }
 }
 
@@ -154,10 +160,10 @@ export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>
     definition: NodeId | null, literals: PendingOperands | null, reports: mut<Reports>, prior: ArgumentMismatch | null): ArgumentMismatch | null {
     const count = headers.types().parameterCount(signature);
     if (!reports.admitWork(chargeCandidate, count, syntax.span(call))) return null;
-    const first = syntax.firstArgument(call);
+    const first = legacyFirstArgument(syntax, call);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const formal = headers.types().parameterType(signature, slot);
-        const node = syntax.argument(call, slot);
+        const node = legacyArgument(syntax, call, slot);
         const pending = literals === null ? null : literals.choice(first + slot);
         let choice = pending === null ? null : pending.arms(builder);
         if (literals === null || !literals.has(first + slot)) {
@@ -172,7 +178,7 @@ export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>
             if (reports.stopped() || builder.preparation.pending()) return null;
             if (failed === null) continue;
             if (prior !== null) return prior;
-            const parameter = definition === null ? null : syntax.parameter(definition, slot);
+            const parameter = definition === null ? null : legacyParameter(syntax, definition, slot);
             return new ArgumentMismatch(failed.site, parameter, headers.types().kind(formal), headers.types().kind(failed.type()), false);
         }
         if (rank(syntax, call, builder, headers, literals, signature, slot, reports) === null) {
@@ -185,9 +191,9 @@ export function mismatch(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>
 
 function wrongArgument(syntax: Syntax, call: NodeId, builder: BodyBuilder, types: Types, signature: TypeId,
     slot: uint32, definition: NodeId | null, literals: PendingOperands | null): ArgumentMismatch {
-    const node = syntax.argument(call, slot);
-    const parameter = definition === null ? null : syntax.parameter(definition, slot);
-    const position = syntax.firstArgument(call) + slot;
+    const node = legacyArgument(syntax, call, slot);
+    const parameter = definition === null ? null : legacyParameter(syntax, definition, slot);
+    const position = legacyFirstArgument(syntax, call) + slot;
     const expected = types.kind(types.parameterType(signature, slot));
     if (literals !== null && literals.arrow(position) !== null) return new ArgumentMismatch(node, parameter, expected, kindCallable, false);
     if (literals !== null && literals.hasLiteral(position)) {
@@ -216,22 +222,22 @@ function dominates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, head
 
 function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, operands: PendingOperands,
     candidates: mut<List<Candidate>>, family: Candidates, reports: mut<Reports>): boolean {
-    const count = syntax.argumentCount(call);
+    const count = legacyArgumentCount(syntax, call);
     if (!reports.admitWork(chargeCandidate, count, syntax.span(call))) return false;
     for (let slot: uint32 = 0; slot < count && rowCount(candidates) > 1; slot += 1) {
-        const arrow = operands.arrow(syntax.firstArgument(call) + slot);
+        const arrow = operands.arrow(legacyFirstArgument(syntax, call) + slot);
         if (arrow === null) continue;
         const site = syntax.span(arrow.site);
         if (!reports.admitWork(chargeCandidate, rowCount(candidates), site)) return false;
         const firstPosition = rowAt(candidates, 0).position;
         const firstSignature = rowAt(candidates, 0).signature;
-        let expectations = new TypeList();
+        let expectations = new IdList<TypeDomain>();
         let same = true;
         for (let index: uint32 = 0; index < rowCount(candidates); index += 1) {
             const formal = headers.types().parameterType(rowAt(candidates, index).signature, slot);
             const context = arrow.selected(syntax, builder.bindings, headers, formal, reports);
             if (context === null) return false;
-            if (index !== 0 && context.index() !== expectations.at(0).index()) same = false;
+            if (index !== 0 && context.position !== expectations.at(0).position) same = false;
             expectations.append(context);
         }
         if (same) continue;
@@ -245,7 +251,7 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
             retained += 1;
         }
         if (retained === 0) {
-            const definition = syntax.definition(family.at(builder.bindings, firstPosition).index());
+            const definition = syntax.definition(family.at(builder.bindings, firstPosition).position);
             reports.report(wrongArgument(syntax, call, builder, headers.types(), firstSignature, slot, definition, operands).finding(syntax));
             return false;
         }
@@ -258,7 +264,7 @@ export function commitSelection(syntax: Syntax, call: NodeId, builder: mut<BodyB
     literals: PendingOperands | null, winner: Candidate, previewed: boolean, reports: mut<Reports>): boolean {
     const owner = family.at(builder.bindings, winner.position);
     if (previewed) {
-        const wrong = mismatch(syntax, call, builder, headers, winner.signature, syntax.definition(owner.index()), literals, reports,
+        const wrong = mismatch(syntax, call, builder, headers, winner.signature, syntax.definition(owner.position), literals, reports,
             null);
         if (reports.stopped() || builder.preparation.pending()) return false;
         if (wrong !== null) {
@@ -272,7 +278,7 @@ export function commitSelection(syntax: Syntax, call: NodeId, builder: mut<BodyB
         for (let index: uint32 = 0; index < count; index += 1) appendRow(headers.threadUses, rowAt(winner.threadUses, index));
     }
     if (winner.actuals !== null) {
-        const supplied = syntax.typeArguments(call);
+        const supplied = legacyTypeArguments(syntax, call);
         for (let slot: uint32 = 0; slot < winner.actuals.count; slot += 1) {
             const where = supplied !== null && slot < syntax.childCount(supplied) ? syntax.span(syntax.child(supplied, slot)) : syntax.span(call);
             const actual = headers.types().substitutionArgument(winner.actuals, slot);
@@ -284,7 +290,7 @@ export function commitSelection(syntax: Syntax, call: NodeId, builder: mut<BodyB
 
 export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, family: Candidates,
     literals: PendingOperands | null, alternatives: mut<Alternatives | null>, locals: mut<LocalFlow>, reports: mut<Reports>): Candidate | null {
-    const count = syntax.argumentCount(call);
+    const count = legacyArgumentCount(syntax, call);
     const site = syntax.span(call);
     let single: Candidate | null = null;
     let applicable: List<Candidate> | null = null;
@@ -293,13 +299,13 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
     let fulfilled: PairIndex | null = null;
     for (let slot: uint32 = 0; slot < family.count(); slot += 1) {
         const declaration = family.at(builder.bindings, slot);
-        const definition = syntax.definition(declaration.index());
-        if (syntax.parameterCount(definition) !== count) continue;
+        const definition = syntax.definition(declaration.position);
+        if (legacyParameterCount(syntax, definition) !== count) continue;
         if (!builder.preparation.requireHeader(syntax, headers.inputs, declaration, call, reports)) return null;
         if (!headers.resolved(syntax, declaration)) return null;
         const template = family.signature(syntax, headers, slot, declaration);
         let candidate: Candidate;
-        if (syntax.typeParameterCount(definition) === 0 && syntax.typeArguments(call) === null) {
+        if (legacyTypeParameterCount(syntax, definition) === 0 && legacyTypeArguments(syntax, call) === null) {
             candidate = new Candidate(slot, template, null, null);
         } else {
             const method = family.hasMethods() ? family.method(slot) : null;
@@ -320,7 +326,7 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
         }
         if (family.hasMethods() && family.count() > 1 && candidate.actuals !== null) {
             if (fulfilled === null) fulfilled = new PairIndex();
-            if (fulfilled.insert(declaration.index(), template.index(), 0) !== null) continue;
+            if (fulfilled.insert(declaration.position, template.position, 0) !== null) continue;
         }
         if (applicable === null) {
             if (single === null) {
@@ -338,8 +344,9 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
         if (rejected !== null) reports.report(rejected.finding(syntax));
         else if (inference !== null) reports.report(move(inference));
         else {
-            const first = syntax.definition(family.at(builder.bindings, 0).index());
-            reports.report(Finding.callArity(site, syntax.span(syntax.definitionName(first)), syntax.parameterCount(first), count));
+            const first = syntax.definition(family.at(builder.bindings, 0).position);
+            reports.report(Finding.difference(issueCALL02, site,
+                syntax.span(legacyDefinitionName(syntax, first)), legacyParameterCount(syntax, first), count));
         }
         return null;
     }
@@ -362,8 +369,8 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
         if (index === best) continue;
         if (dominates(syntax, call, builder, headers, signature, other.signature, literals, reports)) continue;
         if (!reports.stopped()) {
-            const name = syntax.definitionName(syntax.definition(family.at(builder.bindings, other.position).index()));
-            reports.report(Finding.ambiguousCall(site, syntax.span(name)));
+            const name = legacyDefinitionName(syntax, syntax.definition(family.at(builder.bindings, other.position).position));
+            reports.report(Finding.plain(issueCALL04, site, syntax.span(name)));
         }
         return null;
     }
@@ -374,7 +381,7 @@ export function rankCandidates(syntax: Syntax, call: NodeId, builder: mut<BodyBu
 
 export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, headers: mut<Headers>, signature: TypeId,
     literals: PendingOperands | null, reports: mut<Reports>): boolean {
-    const first = syntax.firstArgument(call);
+    const first = legacyFirstArgument(syntax, call);
     for (let slot = first; slot < syntax.childCount(call); slot += 1) {
         const arrow = literals === null ? null : literals.arrow(slot);
         if (arrow !== null) {
@@ -395,8 +402,9 @@ export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyB
         if (!builder.fit(syntax, headers, argument, destination, actual,
             access.local(), reports)) {
             if (!reports.stopped() && !builder.preparation.pending()) {
-                reports.report(access.mutable() ? Finding.access(issueACCESS02, syntax.span(argument), syntax.span(call))
-                    : Finding.mismatch(issueCALL03, syntax.span(argument), null, typeName(headers.types().kind(destination)), typeName(headers.types().kind(actual))));
+                reports.report(access.mutable() ? Finding.plain(issueACCESS02, syntax.span(argument), syntax.span(call))
+                    : Finding.difference(issueCALL03, syntax.span(argument),
+                        null, typeName(headers.types().kind(destination)), typeName(headers.types().kind(actual))));
             }
             return false;
         }
@@ -405,7 +413,7 @@ export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyB
 }
 
 export function argumentsReady(syntax: Syntax, call: NodeId, builder: BodyBuilder, literals: PendingOperands | null): boolean {
-    for (let index = syntax.firstArgument(call); index < syntax.childCount(call); index += 1) {
+    for (let index = legacyFirstArgument(syntax, call); index < syntax.childCount(call); index += 1) {
         if ((literals === null || !literals.has(index)) && builder.action(syntax.child(call, index)) === null) return false;
     }
     return true;

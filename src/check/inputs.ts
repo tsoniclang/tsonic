@@ -1,9 +1,10 @@
-import { chargeAccess } from "../model/charges.js";
+import { legacyFieldType, legacyKind, formField } from "../syntax/legacy.js";
+import { chargeAccess } from "../diagnostics/dimensions.js";
 import { kindNominal } from "../model/type-kinds.js";
-import { formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { NodeId, TypeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
+import { type NodeId } from "../syntax/node.js";
+import { type TypeId } from "../base/ids.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { move, type mut } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
@@ -29,7 +30,7 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         const place = popRow(pending);
         if (!reports.admitWork(chargeAccess, 1, site)) return false;
         const field = place.field;
-        const loan = field !== null && !headers.loanAccess(bindings, syntax.fieldType(bindings.definition(field))).value();
+        const loan = field !== null && !headers.loanAccess(bindings, legacyFieldType(syntax, bindings.definition(field))).value();
         if (loan || !headers.types().kind(place.storage).same(kindNominal)) {
             if (!reports.admitWork(chargeAccess, place.depth, site)) return false;
             appendRow(origins, new Support(place, source, true, false, incomingPath(places, place), false));
@@ -38,15 +39,15 @@ export function bindInput(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         const owner = headers.types().nominalOwner(place.storage);
         if (bindings.hasReferenceDecorator(owner)) continue;
         const limit = bindings.count();
-        for (let next = owner.index() + 1; next < limit && syntax.belongsTo(next, owner.index()); next += 1) {
+        for (let next = owner.position + 1; next < limit && syntax.belongsTo(next, owner.position); next += 1) {
             if (!reports.admitWork(chargeAccess, 1, site)) return false;
             const member = syntax.definition(next);
-            if (!syntax.kind(member).same(formField)) continue;
+            if (!legacyKind(syntax, member).same(formField)) continue;
             const declared = headers.typeAt(member);
             if (declared === null) return false;
             const actual = builder.substitutions.member(headers.editTypes(), place.storage, declared, reports, site);
             if (actual === null) return false;
-            if (headers.loanAccess(bindings, syntax.fieldType(member)).value()) {
+            if (headers.loanAccess(bindings, legacyFieldType(syntax, member)).value()) {
                 const part = builder.releases.profile(syntax, bindings, headers, builder.substitutions, actual, source, reports);
                 if (part === null) return false;
                 if (!part.canCarry()) continue;

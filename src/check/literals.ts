@@ -1,17 +1,20 @@
-import { chargeAlternatives, chargeCandidate } from "../model/charges.js";
-import { issueNUM01, issueNUM02 } from "../model/codes.js";
+import { legacyKind, legacyUngroup, formAssign, formCoalesce, formConditional, formConst,
+    formGroupedExpression, formIndex, formLet, formReturn, formStrictEqual, formStrictNotEqual,
+    formUnaryMinus, formUnaryPlus } from "../syntax/legacy.js";
+import { chargeAlternatives, chargeCandidate } from "../diagnostics/dimensions.js";
+import { issueNUM01, issueNUM02 } from "../diagnostics/codes.js";
 import { domainFloat64, domainInt32, kindFloat64, kindInt32, kindUInt32, kindUnion, numeric, type NumericDomain } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actCoalesce, actConditional, actGroup, actLiteralSign } from "./action-kinds.js";
-import { formAssign, formCoalesce, formConditional, formConst, formGroupedExpression, formIndex, formLet,
-    formReturn, formStrictEqual, formStrictNotEqual, formUnaryMinus, formUnaryPlus } from "../syntax/forms.js";
 import type { Headers } from "../signatures/headers.js";
 import { floating } from "../model/core.js";
-import type { NodeId, TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
-import { comparison, type NumericOperator, shift } from "../model/operators.js";
-import type { NumericToken } from "../model/token.js";
-import type { Span } from "../model/span.js";
+import { type NodeId } from "../syntax/node.js";
+import { type TypeId } from "../base/ids.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
+import { comparison, type NumericOperator, shift } from "../syntax/operators.js";
+import type { NumericToken } from "../platform/vocabulary.js";
+import type { Span } from "../source/span.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -45,7 +48,7 @@ export class PendingLiteral {
     read(this: mut<PendingLiteral>, syntax: Syntax, node: NodeId, reports: mut<Reports>): boolean {
         const span = syntax.span(node);
         if (readLiteral(this.value, syntax.fileOf(node).parsed.unit().text(), span)) return true;
-        reports.report(Finding.mismatch(issueNUM01, span, null, "Numeric", this.form()));
+        reports.report(Finding.difference(issueNUM01, span, null, "Numeric", this.form()));
         return false;
     }
 
@@ -81,7 +84,7 @@ export class PendingLiteral {
         }
         if (!ambiguous && selected !== null) return selected;
         if (diagnose && !reports.stopped()) {
-            reports.report(Finding.mismatch(ambiguous ? issueNUM02 : issueNUM01, site, null, typeName(kind), this.form()));
+            reports.report(Finding.difference(ambiguous ? issueNUM02 : issueNUM01, site, null, typeName(kind), this.form()));
         }
         return null;
     }
@@ -104,9 +107,9 @@ export class PendingLiteral {
         if (selected === null || reports.stopped()) return false;
         const type = types.primitive(selected.domain.kind);
         let cursor = node;
-        while (syntax.kind(cursor).same(formGroupedExpression) || syntax.kind(cursor).same(formUnaryMinus)
-            || syntax.kind(cursor).same(formUnaryPlus)) {
-            const action = syntax.kind(cursor).same(formGroupedExpression) ? actGroup : actLiteralSign;
+        while (legacyKind(syntax, cursor).same(formGroupedExpression) || legacyKind(syntax, cursor).same(formUnaryMinus)
+            || legacyKind(syntax, cursor).same(formUnaryPlus)) {
+            const action = legacyKind(syntax, cursor).same(formGroupedExpression) ? actGroup : actLiteralSign;
             builder.decide(cursor, evaluation(action, type));
             cursor = syntax.child(cursor, 0);
         }
@@ -174,9 +177,9 @@ export class ChoiceArms implements ImplicitlyCopyable {
     static joined(syntax: Syntax, builder: BodyBuilder, types: Types, site: NodeId, actual: TypeId,
         formal: TypeId): ChoiceArms | null {
         if (!builder.preparation.inspectingArguments() || !types.kind(actual).same(kindUnion) || !types.kind(formal).same(kindUnion)) return null;
-        const node = syntax.ungroup(site);
+        const node = legacyUngroup(syntax, site);
         const action = builder.action(node);
-        if ((action === null || (!action.kind.same(actConditional) && !action.kind.same(actCoalesce))) || action.type.index() !== actual.index()) return null;
+        if ((action === null || (!action.kind.same(actConditional) && !action.kind.same(actCoalesce))) || action.type.position !== actual.position) return null;
         return ChoiceArms.from(syntax, builder, node, action.kind.same(actCoalesce) ? builder.output.ops.coalesce.get(action).present : null, null);
     }
 
@@ -322,7 +325,7 @@ export class PendingOperands {
 
 export function resolveOperands(syntax: Syntax, builder: mut<BodyBuilder>, types: mut<Types>, site: NodeId,
     pending: PendingOperands, expected: TypeId | null, operator: NumericOperator | null, reports: mut<Reports>): void {
-    const kind = syntax.kind(site);
+    const kind = legacyKind(syntax, site);
     const count = syntax.childCount(site);
     const equality = kind.same(formStrictEqual) || kind.same(formStrictNotEqual);
     let context = kind.same(formLet) || kind.same(formConst) || kind.same(formAssign) || kind.same(formReturn)

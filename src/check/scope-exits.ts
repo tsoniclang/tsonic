@@ -1,14 +1,17 @@
-import { chargeSpecialization } from "../model/charges.js";
-import { formBlock, formFor } from "../syntax/forms.js";
+import { legacyKind, legacyLoopBody, legacyLoopStep, legacyLoopTest, formBlock, formFor } from "../syntax/legacy.js";
+import { Id } from "../base/id.js";
+import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import { type ExitReason, exitNormal } from "./control.js";
-import { NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import type { ReleaseSlot } from "./release-profile.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { Instances, type Instance } from "./instances.js";
-import { DeclarationId, NodeId, ScopeId, type InstanceId } from "../model/ids.js";
+import { type DeclarationId, type ScopeId } from "../names/declaration.js";
+import { type InstanceId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { move, Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 
@@ -108,12 +111,12 @@ export class CheckedScopes {
     recordRelease(this: mut<CheckedScopes>, slot: ReleaseSlot): void {
         if (this.releases === null) this.releases = createList<ReleaseSlot>();
         if (this.bySite === null) this.bySite = new PairIndex();
-        if (this.bySite.insert(slot.source.index(), 0, rowCount(this.releases)) !== null) throw new Error("Duplicate release site");
+        if (this.bySite.insert(slot.source.position, 0, rowCount(this.releases)) !== null) throw new Error("Duplicate release site");
         appendRow(this.releases, slot);
     }
 
     releaseAtSource(site: NodeId): ReleaseSlot | null {
-        const index = this.bySite === null ? null : this.bySite.lookup(site.index(), 0);
+        const index = this.bySite === null ? null : this.bySite.lookup(site.position, 0);
         return index === null ? null : this.releaseAt(index);
     }
 
@@ -127,7 +130,7 @@ export class CheckedScopes {
     count(): uint32 { return rowCount(this.ranges); }
 
     projectOrders(instance: mut<Instance>, syntax: Syntax, reports: mut<Reports>): boolean {
-        const where = syntax.span(syntax.definition(this.declaration.index()));
+        const where = syntax.span(syntax.definition(this.declaration.position));
         if (!reports.admitWork(chargeSpecialization, rowCount(this.ranges), where)) return false;
         for (let index: uint32 = 0; index < rowCount(this.ranges); index += 1) {
             const exits = rowAt(this.ranges, index);
@@ -172,8 +175,8 @@ export class CheckedScopes {
 
     store(this: mut<CheckedScopes>, scope: ScopeId, block: NodeId, first: uint32, stream: ExitStreamId,
         normal: boolean, cleanups: owned<NodeList | null>): void {
-        if (scope.index() < this.first().index()) throw new Error("Scope before declaration");
-        const slot = scope.index() - this.first().index();
+        if (scope.position < this.first().position) throw new Error("Scope before declaration");
+        const slot = scope.position - this.first().position;
         while (rowCount(this.ranges) <= slot) appendRow<ScopeExits | null>(this.ranges, null);
         if (rowAt(this.ranges, slot) !== null) throw new Error("Repeated scope completion");
         const after = this.terminalCount(stream);
@@ -186,20 +189,20 @@ export class CheckedScopes {
             this.bySite.pop();
             popRow(this.releases);
         }
-        const start = syntax.loopTest(loop) ?? syntax.loopStep(loop) ?? syntax.loopBody(loop);
+        const start = legacyLoopTest(syntax, loop) ?? legacyLoopStep(syntax, loop) ?? legacyLoopBody(syntax, loop);
         const end = syntax.subtreeEnd(loop);
-        for (let position = start.index(); position < end; position += 1) {
-            const node = new NodeId(position);
-            const kind = syntax.kind(node);
+        for (let position = start.position; position < end; position += 1) {
+            const node = new Id<Node>(position);
+            const kind = legacyKind(syntax, node);
             if (!kind.same(formBlock) && !kind.same(formFor)) continue;
-            const slot = bindings.scopeOf(node).index() - this.first().index();
+            const slot = bindings.scopeOf(node).position - this.first().position;
             if (slot < rowCount(this.ranges)) replaceRow<ScopeExits | null>(this.ranges, slot, null);
         }
     }
 
     exitPosition(scope: ScopeId): uint32 | null {
-        if (this.firstScope === null || scope.index() < this.firstScope.index()) return null;
-        const slot = scope.index() - this.firstScope.index();
+        if (this.firstScope === null || scope.position < this.firstScope.position) return null;
+        const slot = scope.position - this.firstScope.position;
         return slot < rowCount(this.ranges) && rowAt(this.ranges, slot) !== null ? slot : null;
     }
 

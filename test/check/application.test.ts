@@ -43,7 +43,7 @@ test("private helper before exported main selects main", () => {
     const { reports, selected } = select("function helper(): void {} export function main(): void {}");
     assert.equal(reports.errorCount(), 0);
     if (selected === null) assert.fail();
-    assert.equal(selected.index(), 1);
+    assert.equal(selected.position, 1);
 });
 
 test("duplicate main keeps binding error and selects none", () => {

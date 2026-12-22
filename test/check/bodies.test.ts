@@ -13,13 +13,13 @@ test("void functions expose distinct checked entries and uses", () => {
     const helperEntry = bodies.entryFor(helper);
     const mainEntry = bodies.entryFor(main);
     if (helperEntry === null || mainEntry === null) assert.fail();
-    assert.notEqual(helperEntry.index(), mainEntry.index());
+    assert.notEqual(helperEntry.position, mainEntry.position);
     const helperBody = bodies.entry(helperEntry);
     const mainBody = bodies.entry(mainEntry);
     const helperContext = bodies.contextFor(helperBody.body());
     const mainContext = bodies.contextFor(mainBody.body());
     if (helperContext === null || mainContext === null) assert.fail();
-    assert.notEqual(helperContext.index(), mainContext.index());
+    assert.notEqual(helperContext.position, mainContext.position);
     assert.equal(bodies.contextFor(syntax.file(0).root()), null);
     const checked = [
         { declaration: helper, body: helperBody, context: helperContext },
@@ -35,8 +35,8 @@ test("void functions expose distinct checked entries and uses", () => {
         assert.equal(useKind(bodies, name, current.context), "DefiningName");
         assert.equal(useKind(bodies, annotation, current.context), "Annotation");
         assert.equal(useKind(bodies, block, current.context), "Block");
-        assert.equal(current.body.callableType().index(), headers.callableType(syntax, current.declaration).index());
-        assert.equal(current.body.resultType().index(), headers.resultType(syntax, current.declaration).index());
+        assert.equal(current.body.callableType().position, headers.callableType(syntax, current.declaration).position);
+        assert.equal(current.body.resultType().position, headers.resultType(syntax, current.declaration).position);
         const scope = bindings.blockScope(current.declaration);
         assert.deepEqual(scopeExits(bodies, current.context, scope)?.[0]?.kind, exitNormal);
     }
@@ -57,7 +57,7 @@ test("boolean body reports fallthrough and keeps main", () => {
     assert.equal(bodies.contextFor(bindings.blockNode(bindings.blockScope(helper))), null);
     const mainEntry = bodies.entryFor(main);
     if (mainEntry === null) assert.fail();
-    assert.equal(bodies.entry(mainEntry).declaration().index(), main.index());
+    assert.equal(bodies.entry(mainEntry).declaration().position, main.position);
     const diagnostics = reports.rejection(syntax);
     assert.equal(diagnostics.count(), 1);
     const failure = diagnostics.at(0);

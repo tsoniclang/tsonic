@@ -1,11 +1,18 @@
-import { chargeConformance, chargeRelation } from "../model/charges.js";
+import { type DeclarationList, type DeclarationId, type ScopeId, type Declaration } from "../names/declaration.js";
+import { legacyAliasTarget, legacyArgument, legacyArrowBody, legacyArrowResult, legacyConstantValue,
+    legacyConstraintHead, legacyDefinitionName, legacyFieldType, legacyImplementations, legacyIsTemplate,
+    legacyKind, legacyLocalType, legacyNamePosition, legacyOperatorKey, legacyParameter,
+    legacyParameterCount, legacyReceiver, legacyResult, legacyStaticLiteral, legacyTypeParameters,
+    legacyUngroup, formArrow, formBindingName, formBlock, formClass, formCoalesce, formConditional,
+    formConst, formConstructorTarget, formDecorator, formExternalFunction, formField, formGroupedExpression,
+    formInterface, formLet, formMagnitude, formNegativeArgument, formRequirement, formSignatureInput,
+    formTypeAlias, formTypeArguments, formTypeHead, formTypeName, formUninitializedLet } from "../syntax/legacy.js";
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { chargeConformance, chargeRelation } from "../diagnostics/dimensions.js";
 import { kindInterface, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { actAwait, actClosure, actCoalesce, actComptime, actConditional, actExternalCall, actGroup, actMethodCall,
     actSourceCall, actUnsafe, actValueCall, actYield } from "./action-kinds.js";
-import { formArrow, formBindingName, formBlock, formClass, formCoalesce, formConditional, formConst,
-    formConstructorTarget, formDecorator, formExternalFunction, formField, formGroupedExpression, formInterface,
-    formLet, formMagnitude, formNegativeArgument, formRequirement, formSignatureInput, formTypeAlias,
-    formTypeArguments, formTypeHead, formTypeName, formUninitializedLet } from "../syntax/forms.js";
 import { type HeaderUse, callableUse, modifierUse, headerAnnotation, headerArityLiteral, headerBlock, headerClass,
     headerConstraintApplication, headerConstructorBound, headerDecoratorName, headerDefiningName,
     headerExternalFunction, headerField, headerImplements, headerInterface, headerMagnitude, headerOperatorBase,
@@ -13,9 +20,9 @@ import { type HeaderUse, callableUse, modifierUse, headerAnnotation, headerArity
     headerReceiverParameter, headerRequirement, headerSignatureInput, headerSignatureName, headerStaticArgument,
     headerStaticBound, headerTypeAlias, headerTypeArguments, headerTypeHead, headerTypeName, headerTypeParameter,
     headerTypeParameterName, headerTypeParameters } from "./header-uses.js";
-import { DeclarationList, NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import { type ResultMode } from "../types/origins.js";
-import { ownedPassing, readPassing, TypeList } from "../types/type-rows.js";
+import { ownedPassing, readPassing } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import { InterfaceSupply } from "./interfaces.js";
@@ -25,17 +32,18 @@ import { Releases, type ReleaseSlot } from "./release-profile.js";
 import type { Capture, CapturePlan } from "./environment.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { InputSource } from "../binding/binding-rows.js";
-import type { Reports } from "../model/issues.js";
+import type { Reports } from "../diagnostics/reports.js";
 import type { Initialization } from "./initialization.js";
 import { Replacements } from "./receiver.js";
 import type { ConstantValue } from "../types/value.js";
 import { FailureChecks } from "./failures.js";
-import { editLast } from "../platform/stack.js";
+import { editLast } from "../base/stack.js";
 import { Preparation } from "./preparation.js";
-import { DeclarationId, NodeId, ScopeId, TypeId, instanceKey, type InstanceId } from "../model/ids.js";
+import { type TypeId, instanceKey, type InstanceId, type TypeDomain } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
 import { move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import { Substitutions } from "../types/substitution.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -76,9 +84,9 @@ export class BodyBuilder {
         this.substitutions = new Substitutions(null);
         this.definitions = createList<Definition | null>();
         this.bindings = Bindings;
-        this.payloads = new NodeList();
-        this.roots = new NodeList();
-        this.moduleRequests = new NodeList();
+        this.payloads = new IdList<Node>();
+        this.roots = new IdList<Node>();
+        this.moduleRequests = new IdList<Node>();
         this.decided = new Uint32Vector(nodes);
     }
 
@@ -93,18 +101,18 @@ export class BodyBuilder {
 
     private associate(this: mut<BodyBuilder>, node: NodeId, role: HeaderUse | null, declaration: DeclarationId,
         slot: uint32 | null): void {
-        if (node.index() !== this.output.declarations.count()) throw new Error("Use outside syntax order");
-        this.output.declarations.append(declaration.index() + 1);
+        if (node.position !== this.output.declarations.count()) throw new Error("Use outside syntax order");
+        this.output.declarations.append(declaration.position + 1);
         this.output.sites.add(role, slot);
     }
 
     private annotation(this: mut<BodyBuilder>, syntax: Syntax, start: NodeId, end: uint32,
         declaration: DeclarationId, slot: uint32 | null): void {
-        for (let index = start.index(); index < end; index += 1) {
-            const type = new NodeId(index);
-            const kind = syntax.kind(type);
+        for (let index = start.position; index < end; index += 1) {
+            const type = new Id<Node>(index);
+            const kind = legacyKind(syntax, type);
             if (this.bindings.originTerm(type)) this.associate(type, headerOriginTerm, declaration, slot);
-            else if (syntax.staticLiteral(type) || this.bindings.staticInput(type) !== null) this.associate(type, headerStaticArgument, declaration, slot);
+            else if (legacyStaticLiteral(syntax, type) || this.bindings.staticInput(type) !== null) this.associate(type, headerStaticArgument, declaration, slot);
             else if (kind.same(formTypeName)) this.associate(type, headerTypeName, declaration, slot);
             else if (kind.same(formTypeHead)) this.associate(type, headerTypeHead, declaration, slot);
             else if (kind.same(formMagnitude)) this.associate(type, headerMagnitude, declaration, slot);
@@ -117,20 +125,20 @@ export class BodyBuilder {
     private head(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
         kind: HeaderUse | null): void {
         this.associate(definition, kind, declaration, null);
-        const count = syntax.namePosition(definition);
+        const count = legacyNamePosition(syntax, definition);
         for (let index: uint32 = 0; index < count; index += 1) {
             const modifier = syntax.child(definition, index);
-            const form = syntax.kind(modifier);
+            const form = legacyKind(syntax, modifier);
             this.associate(modifier, modifierUse(form), declaration, null);
             if (form.same(formDecorator)) this.associate(syntax.child(modifier, 0), headerDecoratorName, declaration, null);
         }
-        const key = syntax.operatorKey(definition);
+        const key = legacyOperatorKey(syntax, definition);
         if (key !== null) {
             this.associate(key, headerOperatorKey, declaration, null);
             this.associate(syntax.child(key, 0), headerOperatorBase, declaration, null);
         }
-        this.associate(syntax.definitionName(definition), headerDefiningName, declaration, null);
-        const list = syntax.typeParameters(definition);
+        this.associate(legacyDefinitionName(syntax, definition), headerDefiningName, declaration, null);
+        const list = legacyTypeParameters(syntax, definition);
         if (list !== null) {
             this.associate(list, headerTypeParameters, declaration, null);
             for (let position: uint32 = 0; position < syntax.childCount(list); position += 1) {
@@ -139,7 +147,7 @@ export class BodyBuilder {
                 this.associate(syntax.child(binder, 0), headerTypeParameterName, declaration, null);
                 for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
                     const bound = syntax.child(binder, slot);
-                    if (syntax.kind(bound).same(formTypeHead)) {
+                    if (legacyKind(syntax, bound).same(formTypeHead)) {
                         this.associate(bound, headerTypeHead, declaration, null);
                         continue;
                     }
@@ -150,7 +158,7 @@ export class BodyBuilder {
                         : headerConstraintApplication, declaration, null);
                     this.associate(syntax.child(bound, 0), headerTypeHead, declaration, null);
                     if (constructor) this.associate(first, headerArityLiteral, declaration, null);
-                    this.annotation(syntax, constructor ? new NodeId(first.index() + 1) : first, syntax.subtreeEnd(bound), declaration, null);
+                    this.annotation(syntax, constructor ? new Id<Node>(first.position + 1) : first, syntax.subtreeEnd(bound), declaration, null);
                 }
             }
         }
@@ -158,17 +166,17 @@ export class BodyBuilder {
 
     private signature(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
         annotation: NodeId | null, limit: uint32): void {
-        const receiver = syntax.receiver(definition);
+        const receiver = legacyReceiver(syntax, definition);
         if (receiver !== null) {
             this.associate(receiver, headerReceiverParameter, declaration, null);
             this.associate(syntax.child(receiver, 0), headerReceiverName, declaration, null);
             this.annotation(syntax, syntax.child(receiver, 1), syntax.subtreeEnd(receiver), declaration, null);
         }
-        for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
-            const parameter = syntax.parameter(definition, slot);
+        for (let slot: uint32 = 0; slot < legacyParameterCount(syntax, definition); slot += 1) {
+            const parameter = legacyParameter(syntax, definition, slot);
             this.associate(parameter, headerParameter, declaration, slot);
             this.associate(syntax.child(parameter, 0), headerParameterName, declaration, slot);
-            const end = slot + 1 === syntax.parameterCount(definition) ? annotation === null ? limit : annotation.index() : syntax.parameter(definition, slot + 1).index();
+            const end = slot + 1 === legacyParameterCount(syntax, definition) ? annotation === null ? limit : annotation.position : legacyParameter(syntax, definition, slot + 1).position;
             this.annotation(syntax, syntax.child(parameter, 1), end, declaration, slot);
         }
         if (annotation !== null) this.annotation(syntax, annotation, limit, declaration, null);
@@ -176,9 +184,9 @@ export class BodyBuilder {
 
     typeDeclaration(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32,
         valid: boolean): void {
-        if (rowCount(this.definitions) !== declaration.index()) throw new Error("Type outside declaration order");
+        if (rowCount(this.definitions) !== declaration.position) throw new Error("Type outside declaration order");
         appendRow(this.definitions, valid ? new Definition(syntax, declaration, null, null) : null);
-        const kind = syntax.kind(definition);
+        const kind = legacyKind(syntax, definition);
         let role: HeaderUse;
         if (kind.same(formInterface)) role = headerInterface;
         else if (kind.same(formExternalFunction)) role = headerExternalFunction;
@@ -188,67 +196,67 @@ export class BodyBuilder {
         else if (kind.same(formClass)) role = headerClass;
         else throw new Error("Expected type declaration");
         this.head(syntax, declaration, definition, role);
-        const implementations = syntax.implementations(definition);
+        const implementations = legacyImplementations(syntax, definition);
         if (implementations !== null) {
             this.associate(implementations, headerImplements, declaration, null);
             for (let index: uint32 = 0; index < syntax.childCount(implementations); index += 1) {
                 const claim = syntax.child(implementations, index);
-                const head = syntax.constraintHead(claim);
-                if (head.index() !== claim.index()) this.associate(claim, headerConstraintApplication, declaration, null);
+                const head = legacyConstraintHead(syntax, claim);
+                if (head.position !== claim.position) this.associate(claim, headerConstraintApplication, declaration, null);
                 this.annotation(syntax, head, syntax.subtreeEnd(claim), declaration, null);
             }
         }
         if (kind.same(formRequirement) || kind.same(formExternalFunction)) {
-            this.signature(syntax, declaration, definition, syntax.result(definition), end);
+            this.signature(syntax, declaration, definition, legacyResult(syntax, definition), end);
         }
-        if (kind.same(formField)) this.annotation(syntax, syntax.fieldType(definition), end, declaration, null);
-        if (kind.same(formTypeAlias)) this.annotation(syntax, syntax.aliasTarget(definition), end, declaration, null);
+        if (kind.same(formField)) this.annotation(syntax, legacyFieldType(syntax, definition), end, declaration, null);
+        if (kind.same(formTypeAlias)) this.annotation(syntax, legacyAliasTarget(syntax, definition), end, declaration, null);
     }
 
     constant(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId, end: uint32): void {
-        if (rowCount(this.definitions) !== declaration.index()) throw new Error("Constant outside declaration order");
+        if (rowCount(this.definitions) !== declaration.position) throw new Error("Constant outside declaration order");
         appendRow<Definition | null>(this.definitions, null);
         this.head(syntax, declaration, definition, null);
-        const start = syntax.constantValue(definition).index();
-        const annotation = syntax.localType(definition);
+        const start = legacyConstantValue(syntax, definition).position;
+        const annotation = legacyLocalType(syntax, definition);
         if (annotation !== null) this.annotation(syntax, annotation, start, declaration, null);
         this.expressions(syntax, declaration, start, end);
     }
 
     begin(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
         annotation: NodeId | null, block: NodeId, extent: uint32): void {
-        if (rowCount(this.definitions) !== declaration.index()) throw new Error("Body outside declaration order");
-        const template = syntax.isTemplate(declaration.index());
+        if (rowCount(this.definitions) !== declaration.position) throw new Error("Body outside declaration order");
+        const template = legacyIsTemplate(syntax, declaration.position);
         appendRow<Definition | null>(this.definitions, null);
-        const form = syntax.kind(definition);
+        const form = legacyKind(syntax, definition);
         this.head(syntax, declaration, definition, callableUse(form, template));
-        this.signature(syntax, declaration, definition, annotation, block.index());
+        this.signature(syntax, declaration, definition, annotation, block.position);
         this.associate(block, headerBlock, declaration, null);
-        this.expressions(syntax, declaration, block.index() + 1, extent);
+        this.expressions(syntax, declaration, block.position + 1, extent);
     }
 
     private expressions(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, start: uint32, extent: uint32): void {
         let position = start;
         while (position < extent) {
-            const node = new NodeId(position);
-            const form = syntax.kind(node);
+            const node = new Id<Node>(position);
+            const form = legacyKind(syntax, node);
             this.associate(node, form.same(formBlock) ? headerBlock : form.same(formTypeArguments) ? headerTypeArguments : null, declaration, null);
             position += 1;
             if (form.same(formArrow)) {
-                for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
-                    const parameter = syntax.parameter(node, slot);
+                for (let slot: uint32 = 0; slot < legacyParameterCount(syntax, node); slot += 1) {
+                    const parameter = legacyParameter(syntax, node, slot);
                     this.associate(parameter, null, declaration, null);
                     this.associate(syntax.child(parameter, 0), null, declaration, null);
-                    const annotation = syntax.localType(parameter);
+                    const annotation = legacyLocalType(syntax, parameter);
                     if (annotation !== null) this.annotation(syntax, annotation, syntax.subtreeEnd(parameter), declaration, slot);
                 }
-                const result = syntax.arrowResult(node);
-                position = syntax.arrowBody(node).index();
+                const result = legacyArrowResult(syntax, node);
+                position = legacyArrowBody(syntax, node).position;
                 if (result !== null) this.annotation(syntax, result, position, declaration, null);
             } else if (form.same(formLet) || form.same(formConst) || form.same(formUninitializedLet)) {
                 this.associate(syntax.child(node, 0), null, declaration, null);
                 position += 1;
-                const annotation = syntax.localType(node);
+                const annotation = legacyLocalType(syntax, node);
                 if (annotation !== null) {
                     position = syntax.subtreeEnd(annotation);
                     this.annotation(syntax, annotation, position, declaration, null);
@@ -257,9 +265,9 @@ export class BodyBuilder {
                 position = syntax.subtreeEnd(node);
                 for (let index: uint32 = 0; index < syntax.childCount(node); index += 1) {
                     const argument = syntax.child(node, index);
-                    if (syntax.staticLiteral(argument) || this.bindings.inputSource(argument) !== null) {
+                    if (legacyStaticLiteral(syntax, argument) || this.bindings.inputSource(argument) !== null) {
                         this.associate(argument, null, declaration, null);
-                        if (syntax.kind(argument).same(formNegativeArgument)) {
+                        if (legacyKind(syntax, argument).same(formNegativeArgument)) {
                             this.associate(syntax.child(argument, 0), headerMagnitude, declaration, null);
                         }
                     } else this.annotation(syntax, argument, syntax.subtreeEnd(argument), declaration, null);
@@ -309,10 +317,10 @@ export class BodyBuilder {
         const kind = headers.types().kind(source);
         if (!kind.same(kindInterface) && !kind.same(kindUnion)) return true;
         const root = this.delivered(syntax, node);
-        const form = syntax.kind(root);
+        const form = legacyKind(syntax, root);
         if (!form.same(formConditional) && !form.same(formCoalesce)) return true;
         // Commit only after the enclosing use has selected its convention.
-        let pending = new NodeList();
+        let pending = new IdList<Node>();
         pending.append(root);
         while (pending.count() !== 0) {
             const choice = pending.pop();
@@ -329,7 +337,7 @@ export class BodyBuilder {
                 const actual = slot === start && present !== null ? present : value;
                 if (!this.fitSource(syntax, headers, operand, result, actual, access, reports)) return false;
                 const child = this.delivered(syntax, operand);
-                if (syntax.kind(child).same(formConditional) || syntax.kind(child).same(formCoalesce)) pending.append(child);
+                if (legacyKind(syntax, child).same(formConditional) || legacyKind(syntax, child).same(formCoalesce)) pending.append(child);
             }
         }
         return true;
@@ -355,7 +363,7 @@ export class BodyBuilder {
             if (!headers.types().kind(arm).same(kindInterface)) continue;
             const width = headers.types().argumentCount(arm);
             if (!reports.admitWork(chargeConformance, width, site)) return false;
-            let argumentsList = new TypeList();
+            let argumentsList = new IdList<TypeDomain>();
             for (let slot: uint32 = 0; slot < width; slot += 1) argumentsList.append(headers.types().argument(arm, slot));
             const contract = headers.types().nominalOwner(arm);
             const claim = headers.directClaim(this.substitutions, receiver, source, contract, argumentsList, reports, site);
@@ -373,9 +381,9 @@ export class BodyBuilder {
     }
 
     templateSite(syntax: Syntax, node: NodeId): boolean {
-        const owner = this.output.declarations.at(node.index());
+        const owner = this.output.declarations.at(node.position);
         if (owner === 0) throw new Error("Demand outside declaration");
-        return syntax.isTemplate(owner - 1);
+        return legacyIsTemplate(syntax, owner - 1);
     }
 
     demand(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId): void {
@@ -385,7 +393,7 @@ export class BodyBuilder {
 
     groups(this: mut<BodyBuilder>, syntax: Syntax, node: NodeId, type: TypeId): NodeId {
         let current = node;
-        while (syntax.kind(current).same(formGroupedExpression)) {
+        while (legacyKind(syntax, current).same(formGroupedExpression)) {
             this.decide(current, evaluation(actGroup, type));
             current = syntax.child(current, 0);
         }
@@ -394,7 +402,7 @@ export class BodyBuilder {
 
     decide(this: mut<BodyBuilder>, node: NodeId, action: owned<Action>): void {
         this.output.sites.decide(node, action);
-        this.decided.append(node.index());
+        this.decided.append(node.position);
     }
 
     action(node: owned<NodeId>): Action | null { return this.output.sites.action(node); }
@@ -428,11 +436,11 @@ export class BodyBuilder {
     }
 
     delivered(syntax: Syntax, source: NodeId): NodeId {
-        const site = syntax.ungroup(source);
+        const site = legacyUngroup(syntax, source);
         const action = this.action(site);
         if (action === null || !action.kind.same(actUnsafe)) return site;
-        const literal = syntax.ungroup(syntax.argument(site, 0));
-        return syntax.ungroup(syntax.arrowBody(literal));
+        const literal = legacyUngroup(syntax, legacyArgument(syntax, site, 0));
+        return legacyUngroup(syntax, legacyArrowBody(syntax, literal));
     }
 
     copyInput(this: mut<BodyBuilder>, node: NodeId): void {
@@ -478,7 +486,7 @@ export class BodyBuilder {
     }
 
     checkedBody(declaration: DeclarationId): CheckedBody | null {
-        const definition = rowAt(this.definitions, declaration.index());
+        const definition = rowAt(this.definitions, declaration.position);
         return definition === null ? null : definition.body;
     }
 
@@ -505,7 +513,7 @@ export class BodyBuilder {
     }
 
     checkedInventory(declaration: DeclarationId): ScopeTableId | null {
-        const definition = rowAt(this.definitions, declaration.index());
+        const definition = rowAt(this.definitions, declaration.position);
         return definition === null ? null : definition.inventory;
     }
 
@@ -518,10 +526,10 @@ export class BodyBuilder {
     }
 
     private inventoryAt(site: NodeId): ScopeTableId | null {
-        const owner = this.output.declarations.at(site.index());
+        const owner = this.output.declarations.at(site.position);
         if (this.checking && !this.preparation.checkingArrow()
-            && this.activeScopes().declaration.index() + 1 === owner) return currentInventory;
-        return owner === 0 ? null : this.checkedInventory(new DeclarationId(owner - 1));
+            && this.activeScopes().declaration.position + 1 === owner) return currentInventory;
+        return owner === 0 ? null : this.checkedInventory(new Id<Declaration>(owner - 1));
     }
 
     releaseAt(site: NodeId, instance: InstanceId | null): ReleaseSlot | null {
@@ -558,20 +566,20 @@ export class BodyBuilder {
     }
 
     needsBody(declaration: DeclarationId): boolean {
-        return rowAt(this.definitions, declaration.index()) === null;
+        return rowAt(this.definitions, declaration.position) === null;
     }
 
     complete(this: mut<BodyBuilder>, syntax: Syntax, scopes: owned<CheckedScopes>, body: CheckedBody | null): void {
         const declaration = scopes.declaration;
-        if (rowAt(this.definitions, declaration.index()) !== null) throw new Error("Already completed body");
-        if (body !== null && body.declaration().index() !== declaration.index()) throw new Error("Crossed body inventory");
-        if (scopes.releaseCount() > 0 && !syntax.isTemplate(declaration.index())) {
-            if (this.releaseRoots === null) this.releaseRoots = new DeclarationList();
+        if (rowAt(this.definitions, declaration.position) !== null) throw new Error("Already completed body");
+        if (body !== null && body.declaration().position !== declaration.position) throw new Error("Crossed body inventory");
+        if (scopes.releaseCount() > 0 && !legacyIsTemplate(syntax, declaration.position)) {
+            if (this.releaseRoots === null) this.releaseRoots = new IdList<Declaration>();
             this.releaseRoots.append(declaration);
         }
         const inventory = new ScopeTableId(rowCount(this.output.inventories));
         appendRow(this.output.inventories, move(scopes));
-        replaceRow<Definition | null>(this.definitions, declaration.index(), new Definition(syntax, declaration, body, inventory));
+        replaceRow<Definition | null>(this.definitions, declaration.position, new Definition(syntax, declaration, body, inventory));
     }
 
     finish(this: owned<BodyBuilder>, types: mut<Types>, reports: mut<Reports>): boolean {

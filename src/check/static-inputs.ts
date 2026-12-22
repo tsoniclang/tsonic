@@ -1,12 +1,17 @@
-import { chargeDependency, chargeHeaders } from "../model/charges.js";
-import { issueLOCAL01 } from "../model/codes.js";
+import { legacyArrowResult, legacyKind, legacyLocalType, legacyParameter, legacyParameterCount,
+    legacyTypeArguments, legacyUngroup, formArrow, formCall, formConst, formConstruct, formLet,
+    formUninitializedLet } from "../syntax/legacy.js";
+import { chargeDependency, chargeHeaders } from "../diagnostics/dimensions.js";
+import { issueKIND03, issueLOCAL01 } from "../diagnostics/codes.js";
 import { constantScalar } from "../types/value.js";
 import { actBindLocal, actLocalCopy, actLocalRead, actModuleConstant, actStaticRead } from "./action-kinds.js";
-import { formArrow, formCall, formConst, formConstruct, formLet, formUninitializedLet } from "../syntax/forms.js";
 import { scalarOwner } from "../evaluate/eligibility.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { HeaderId } from "../signatures/inputs.js";
@@ -25,13 +30,13 @@ const invalidTerm = new InputTerm(null);
 
 function moduleInput(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, owner: DeclarationId,
     site: NodeId, domain: TypeId, reports: mut<Reports>): InputTerm | null {
-    if (headers.resolved(syntax, owner) && headers.declaredType(syntax, owner).index() !== domain.index()) return invalidTerm;
-    const action = builder.action(syntax.definition(owner.index()));
+    if (headers.resolved(syntax, owner) && headers.declaredType(syntax, owner).position !== domain.position) return invalidTerm;
+    const action = builder.action(syntax.definition(owner.position));
     if (action === null) {
         builder.preparation.need(syntax, owner, site, reports, null);
         return null;
     }
-    if (!action.kind.same(actModuleConstant) || action.type.index() !== domain.index()) return invalidTerm;
+    if (!action.kind.same(actModuleConstant) || action.type.position !== domain.position) return invalidTerm;
     const value = constantScalar(builder.output.ops.constant.get(action).value);
     return value !== null && (value.kind.numeric() || value.booleanValue() !== null)
         ? new InputTerm(headers.editTypes().constant(value)) : invalidTerm;
@@ -57,7 +62,8 @@ export function prepareHeader(syntax: Syntax, bindings: Bindings, headers: mut<H
             const term = moduleInput(syntax, headers, builder, owner, site, domain, reports);
             if (term === null) return false;
             if (term.type === null) {
-                reports.report(Finding.staticArgument(syntax.span(site), targetInput.binder === null ? null : syntax.span(targetInput.binder)));
+                reports.report(Finding.plain(issueKIND03,
+                    syntax.span(site), targetInput.binder === null ? null : syntax.span(targetInput.binder)));
                 return false;
             }
             headers.editFormation().annotations.assign(site, term.type);
@@ -76,10 +82,10 @@ export function namedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<B
     while (true) {
         if (!reports.admitWork(chargeDependency, 1, syntax.span(site))) return null;
         const binding = builder.action(local);
-        if (binding === null || !binding.kind.same(actBindLocal) || binding.type.index() !== domain.index()
+        if (binding === null || !binding.kind.same(actBindLocal) || binding.type.position !== domain.position
             || !scalarOwner(syntax, headers.types(), builder.output.ops.local.get(binding), builder.output.instances, null)) return invalidTerm;
         const root = syntax.child(local, syntax.childCount(local) - 1);
-        const action = builder.action(syntax.ungroup(root));
+        const action = builder.action(legacyUngroup(syntax, root));
         if (action !== null && action.kind.same(actStaticRead)) return new InputTerm(builder.output.ops.staticRead.get(action).variable);
         if (action !== null && (action.kind.same(actLocalRead) || action.kind.same(actLocalCopy))) {
             local = builder.output.ops.local.get(action).local;
@@ -95,7 +101,7 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
     root: NodeId, reports: mut<Reports>): boolean {
     const range = headers.formation().deferred(root);
     if (range === null) return true;
-    if (!reports.admitWork(chargeHeaders.work, range.end - root.index(), syntax.span(root))) return false;
+    if (!reports.admitWork(chargeHeaders, range.end - root.position, syntax.span(root))) return false;
     headers.editFormation().open(range);
     for (let slot: uint32 = 0; slot < range.count; slot += 1) {
         const input = headers.formation().input(range, slot);
@@ -104,15 +110,16 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
         const domain = headers.inputDomain(targetInput);
         if (domain === null) return false;
         const source = builder.inputSource(input);
-        if (!builder.preparation.trial() && source !== null && source.local !== null && syntax.kind(source.local).same(formConst)
+        if (!builder.preparation.trial() && source !== null && source.local !== null && legacyKind(syntax, source.local).same(formConst)
             && !locals.writes.readableLocal(source.local, true)) {
-            reports.report(Finding.local(issueLOCAL01, syntax.span(input), syntax.span(syntax.child(source.local, 0))));
+            reports.report(Finding.plain(issueLOCAL01, syntax.span(input), syntax.span(syntax.child(source.local, 0))));
             return false;
         }
         const term = namedInput(syntax, headers, builder, locals, input, domain, reports);
         if (term === null) return false;
         if (term.type === null) {
-            reports.report(Finding.staticArgument(syntax.span(input), targetInput.binder === null ? null : syntax.span(targetInput.binder)));
+            reports.report(Finding.plain(issueKIND03,
+                syntax.span(input), targetInput.binder === null ? null : syntax.span(targetInput.binder)));
             return false;
         }
         headers.editFormation().annotations.assign(input, term.type);
@@ -123,19 +130,19 @@ function formInput(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bu
 export function prepareInputs(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, locals: mut<LocalFlow>,
     node: NodeId, reports: mut<Reports>): boolean {
     if (!headers.formation().hasDeferred()) return true;
-    const kind = syntax.kind(node);
+    const kind = legacyKind(syntax, node);
     if (kind.same(formArrow)) {
-        for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
-            if (!formInput(syntax, bindings, headers, builder, locals, syntax.parameter(node, slot), reports)) return false;
+        for (let slot: uint32 = 0; slot < legacyParameterCount(syntax, node); slot += 1) {
+            if (!formInput(syntax, bindings, headers, builder, locals, legacyParameter(syntax, node, slot), reports)) return false;
         }
-        const result = syntax.arrowResult(node);
+        const result = legacyArrowResult(syntax, node);
         return result === null || formInput(syntax, bindings, headers, builder, locals, result, reports);
     }
     if (kind.same(formLet) || kind.same(formConst) || kind.same(formUninitializedLet)) {
-        const root = syntax.localType(node);
+        const root = legacyLocalType(syntax, node);
         return root === null || formInput(syntax, bindings, headers, builder, locals, root, reports);
     }
-    const list = kind.same(formConstruct) ? syntax.child(node, 0) : kind.same(formCall) ? syntax.typeArguments(node) : null;
+    const list = kind.same(formConstruct) ? syntax.child(node, 0) : kind.same(formCall) ? legacyTypeArguments(syntax, node) : null;
     if (list === null) return true;
     for (let index: uint32 = kind.same(formConstruct) ? 1 : 0; index < syntax.childCount(list); index += 1) {
         if (!formInput(syntax, bindings, headers, builder, locals, syntax.child(list, index), reports)) return false;

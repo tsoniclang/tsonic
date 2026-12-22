@@ -1,14 +1,18 @@
-import { chargeOrdering, chargeSpecialization } from "../model/charges.js";
-import { NodeList } from "../model/id-lists.js";
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { chargeOrdering, chargeSpecialization } from "../diagnostics/dimensions.js";
+import { type NodeList } from "../syntax/node.js";
 import { Interfaces } from "./interfaces.js";
-import { InstanceId, TypeId, instanceKey, type DeclarationId, type EntryId, type NodeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
-import { nextMergeWidth, OrderedPositions } from "../model/order.js";
-import type { Span } from "../model/span.js";
+import { type InstanceId, type TypeId, instanceKey, type EntryId, type InstanceDomain, type TypeDomain } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type NodeId, type Node } from "../syntax/node.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { nextMergeWidth, OrderedPositions } from "../base/order.js";
+import type { Span } from "../source/span.js";
 import { move, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import type { Environment, Partition } from "../types/type-rows.js";
+import { PairIndex } from "../base/pair-index.js";
+import { type Environment, type Partition } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import type { Substitutions } from "../types/substitution.js";
 import type { ReleaseSlot } from "./release-profile.js";
@@ -70,50 +74,50 @@ export class Instance {
     }
 
     argumentCount(): uint32 {
-        return this.environment.owner.index() === this.declaration.index() ? this.environment.count : 0;
+        return this.environment.owner.position === this.declaration.position ? this.environment.count : 0;
     }
 
     argument(types: Types, position: uint32): TypeId {
-        if (this.environment.owner.index() !== this.declaration.index()) invalidRange("No instance arguments");
+        if (this.environment.owner.position !== this.declaration.position) invalidRange("No instance arguments");
         return types.substitutionArgument(this.environment, position);
     }
 
     prepare(this: mut<Instance>, types: mut<Types>, substitutions: mut<Substitutions>, type: TypeId,
         reports: mut<Reports>, site: Span): boolean {
-        if (!types.open(type) || this.images.lookup(type.index(), 0) !== null) return true;
+        if (!types.open(type) || this.images.lookup(type.position, 0) !== null) return true;
         const outer = this.enclosing === null ? type : substitutions.project(types, this.enclosing, type, reports, site);
         if (outer === null) return false;
         const actual = substitutions.project(types, this.environment, outer, reports, site);
         if (actual === null) return false;
         if (types.open(actual)) throw new Error("Unclosed body type");
-        this.images.insert(type.index(), 0, actual.index());
+        this.images.insert(type.position, 0, actual.position);
         return true;
     }
 
     type(types: Types, template: TypeId): TypeId {
         if (!types.open(template)) return template;
-        const resolved = this.images.lookup(template.index(), 0);
+        const resolved = this.images.lookup(template.position, 0);
         if (resolved === null) throw new Error("Unprepared occurrence type");
-        return new TypeId(resolved);
+        return new Id<TypeDomain>(resolved);
     }
 
     recordIndex(this: mut<Instance>, node: NodeId, value: uint32): void {
-        if (this.images.insert(node.index(), 1, value) !== null) throw new Error("Repeated fixed index");
+        if (this.images.insert(node.position, 1, value) !== null) throw new Error("Repeated fixed index");
     }
 
-    constantIndex(node: NodeId): uint32 | null { return this.images.lookup(node.index(), 1); }
+    constantIndex(node: NodeId): uint32 | null { return this.images.lookup(node.position, 1); }
 
     recordRelease(this: mut<Instance>, source: NodeId, slot: ReleaseSlot | null): void {
-        if (slot !== null && slot.source.index() !== source.index()) throw new Error("Crossed release image");
+        if (slot !== null && slot.source.position !== source.position) throw new Error("Crossed release image");
         if (this.releases === null) this.releases = createList<ReleaseSlot | null>();
-        if (this.images.insert(source.index(), 2, rowCount(this.releases)) !== null) throw new Error("Repeated release image");
+        if (this.images.insert(source.position, 2, rowCount(this.releases)) !== null) throw new Error("Repeated release image");
         if (slot === null) this.trivial += 1;
         appendRow(this.releases, slot);
     }
 
     release(slot: ReleaseSlot): ReleaseSlot | null {
         if (this.releases === null) return slot;
-        const row = this.images.lookup(slot.source.index(), 2);
+        const row = this.images.lookup(slot.source.position, 2);
         return row === null ? slot : rowAt(this.releases, row);
     }
 
@@ -124,22 +128,22 @@ export class Instance {
         let closed: NodeList | null = null;
         for (let index: uint32 = 0; index < slots.count(); index += 1) {
             const source = slots.at(index);
-            const row = this.images.lookup(source.index(), 2);
+            const row = this.images.lookup(source.position, 2);
             if (row !== null && rowAt(this.releases, row) === null) {
                 if (closed === null) {
-                    closed = new NodeList();
+                    closed = new IdList<Node>();
                     for (let prior: uint32 = 0; prior < index; prior += 1) closed.append(slots.at(prior));
                 }
             } else if (closed !== null) closed.append(source);
         }
         if (closed === null) return;
         if (this.orders === null) this.orders = createList<NodeList>();
-        if (this.images.insert(block.index(), 3, rowCount(this.orders)) !== null) throw new Error("Repeated cleanup order");
+        if (this.images.insert(block.position, 3, rowCount(this.orders)) !== null) throw new Error("Repeated cleanup order");
         appendRow(this.orders, move(closed));
     }
 
     orderIndex(block: NodeId): uint32 | null {
-        return this.orders === null ? null : this.images.lookup(block.index(), 3);
+        return this.orders === null ? null : this.images.lookup(block.position, 3);
     }
 
     orderAt(row: owned<uint32>): borrow<NodeList> {
@@ -148,12 +152,12 @@ export class Instance {
     }
 
     recordTest(this: mut<Instance>, node: NodeId, partition: Partition): void {
-        if (this.tests.insert(node.index(), 0, rowCount(this.partitions)) !== null) throw new Error("Repeated type test");
+        if (this.tests.insert(node.position, 0, rowCount(this.partitions)) !== null) throw new Error("Repeated type test");
         appendRow(this.partitions, partition);
     }
 
     partition(node: NodeId): Partition {
-        const slot = this.tests.lookup(node.index(), 0);
+        const slot = this.tests.lookup(node.position, 0);
         if (slot === null) throw new Error("Unprepared partition");
         return rowAt(this.partitions, slot);
     }
@@ -216,9 +220,9 @@ export class Instances {
         return id === null ? queuedExpansion : this.request(id).state();
     }
 
-    request(id: owned<InstanceId>): borrow<Instance> { return rowAt(this.requests, id.index()); }
+    request(id: owned<InstanceId>): borrow<Instance> { return rowAt(this.requests, id.position); }
 
-    edit(this: mut<Instances>, id: owned<InstanceId>): mut<Instance> { return editRow(this.requests, id.index()); }
+    edit(this: mut<Instances>, id: owned<InstanceId>): mut<Instance> { return editRow(this.requests, id.position); }
 
     release(id: InstanceId | null, slot: ReleaseSlot | null): ReleaseSlot | null {
         return id === null || slot === null ? slot : this.request(id).release(slot);
@@ -238,16 +242,16 @@ export class Instances {
     }
 
     find(declaration: DeclarationId, key: uint32): InstanceId | null {
-        const position = this.keys.lookup(declaration.index(), key);
+        const position = this.keys.lookup(declaration.position, key);
         return position === null ? null : rowAt(this.requests, position).id;
     }
 
     register(this: mut<Instances>, declaration: DeclarationId, key: uint32, receiver: TypeId | null, signature: TypeId, bodyResult: TypeId,
         enclosing: Environment | null, environment: Environment, site: Span, caller: InstanceId | null): InstanceId {
         const position = rowCount(this.requests);
-        if (this.keys.insert(declaration.index(), key, position) !== null) throw new Error("Duplicate instance key");
-        const id = new InstanceId(position);
-        if (caller !== null && caller.index() >= position) throw new Error("Invalid instance requester");
+        if (this.keys.insert(declaration.position, key, position) !== null) throw new Error("Duplicate instance key");
+        const id = new Id<InstanceDomain>(position);
+        if (caller !== null && caller.position >= position) throw new Error("Invalid instance requester");
         const row = new Instance(id, declaration, receiver, signature, bodyResult, enclosing, environment, site, caller);
         this.argumentsCount += row.argumentCount();
         appendRow(this.requests, move(row));
@@ -255,12 +259,12 @@ export class Instances {
     }
 
     retain(this: mut<Instances>, source: InstanceId | null, node: NodeId, target: Destination): void {
-        if (this.edges.insert(instanceKey(source), node.index(), rowCount(this.targets)) !== null) throw new Error("Repeated call link");
+        if (this.edges.insert(instanceKey(source), node.position, rowCount(this.targets)) !== null) throw new Error("Repeated call link");
         appendRow(this.targets, target);
     }
 
     target(source: InstanceId | null, node: NodeId): Destination | null {
-        const index = this.edges.lookup(instanceKey(source), node.index());
+        const index = this.edges.lookup(instanceKey(source), node.position);
         return index === null ? null : rowAt(this.targets, index);
     }
 
@@ -276,17 +280,17 @@ export class Instances {
         this.order = new OrderedPositions(count, (left, right) => {
             const first = rowAt(this.requests, left);
             const second = rowAt(this.requests, right);
-            if (first.declaration.index() !== second.declaration.index()) {
-                return first.declaration.index() < second.declaration.index() ? -1 : 1;
+            if (first.declaration.position !== second.declaration.position) {
+                return first.declaration.position < second.declaration.position ? -1 : 1;
             }
-            const firstOwner: uint32 = first.receiver === null ? 0 : first.receiver.index();
-            const secondOwner: uint32 = second.receiver === null ? 0 : second.receiver.index();
+            const firstOwner: uint32 = first.receiver === null ? 0 : first.receiver.position;
+            const secondOwner: uint32 = second.receiver === null ? 0 : second.receiver.position;
             if (firstOwner !== secondOwner) return firstOwner < secondOwner ? -1 : 1;
             const arity = first.argumentCount();
             if (arity !== second.argumentCount()) throw new Error("Crossed instance arity");
             for (let index: uint32 = 0; index < arity; index += 1) {
-                const one = first.argument(types, index).index();
-                const two = second.argument(types, index).index();
+                const one = first.argument(types, index).position;
+                const two = second.argument(types, index).position;
                 if (one !== two) return one < two ? -1 : 1;
             }
             return 0;

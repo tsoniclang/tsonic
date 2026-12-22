@@ -1,6 +1,6 @@
 import {
     Charge, Counter, ModuleKey, Problems, ProjectLimits, budgetBytes, budgetDiagnostics, budgetModules,
-    budgetNodes, chargeDecode, chargeFunction, chargeInventory, chargeModule, issueSYN03, newSpan, rightValue,
+    budgetNodes, chargeFunction, chargeModule, issueSYN03, newSpan, rightValue,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -10,10 +10,10 @@ import { reportsFor, unitOf } from "../fixtures/unit.ts";
 const key = new ModuleKey("pkg", "mod");
 const zero = newSpan(key, 0, 0);
 const declaration = newSpan(key, 0, 8);
-const inventory = () => Charge.at(null, null, chargeInventory, null, 0);
-const decode = () => Charge.at(key, null, chargeDecode, null, 0);
-const moduleSite = () => Charge.at(key, zero, chargeModule.syntax, null, 0);
-const functionSite = () => Charge.at(key, declaration, chargeFunction.syntax, null, 0);
+const inventory = () => Charge.inventory();
+const decode = () => Charge.decode(key);
+const moduleSite = () => Charge.at(zero, chargeModule);
+const functionSite = () => Charge.at(declaration, chargeFunction);
 const diagnostic = () => Charge.diagnostic(issueSYN03, declaration);
 
 function admission(bytes: number): Problems {
@@ -24,11 +24,11 @@ function admission(bytes: number): Problems {
 }
 
 test("all four dimensions reach their exact ceiling", () => {
-    for (const { dimension, name, ceiling, site, operation } of [
-        { dimension: budgetModules, name: "modules", ceiling: 2, site: inventory, operation: "inventory" },
-        { dimension: budgetBytes, name: "bytes", ceiling: 5, site: decode, operation: "decode" },
-        { dimension: budgetNodes, name: "nodes", ceiling: 8, site: moduleSite, operation: "module" },
-        { dimension: budgetDiagnostics, name: "diagnostics", ceiling: 3, site: diagnostic, operation: "SYN03" },
+    for (const { dimension, name, ceiling, site, operation, span, source } of [
+        { dimension: budgetModules, name: "modules", ceiling: 2, site: inventory, operation: "inventory", span: null, source: null },
+        { dimension: budgetBytes, name: "bytes", ceiling: 5, site: decode, operation: "decode", span: null, source: key },
+        { dimension: budgetNodes, name: "nodes", ceiling: 8, site: moduleSite, operation: "module", span: zero, source: key },
+        { dimension: budgetDiagnostics, name: "diagnostics", ceiling: 3, site: diagnostic, operation: "SYN03", span: declaration, source: key },
     ]) {
         const counter = new Counter(dimension, ceiling);
         assert.equal(counter.used(), 0);
@@ -46,8 +46,8 @@ test("all four dimensions reach their exact ceiling", () => {
         assert.equal(issue.requested(), 1);
         assert.equal(issue.ceiling(), ceiling);
         assert.equal(issue.site().operation(), operation);
-        assert.deepEqual(issue.site().span(), charge.span);
-        assert.equal(issue.site().key(), charge.key);
+        assert.deepEqual(issue.site().span(), span);
+        assert.equal(issue.site().key(), source);
     }
 });
 

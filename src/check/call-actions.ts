@@ -1,10 +1,14 @@
+import { IdList } from "../base/id-list.js";
 import type { NumericDomain } from "../model/type-kinds.js";
 import { actDiscard, actExternalTarget, actFunctionTarget, actMethodTarget, actThrow, type ActionKind } from "./action-kinds.js";
-import { NodeList } from "../model/id-lists.js";
-import type { PassingMode, Partition, Environment } from "../types/type-rows.js";
+import { type NodeList } from "../syntax/node.js";
+import { type PassingMode, type Partition, type Environment } from "../types/type-rows.js";
 import type { CoreDeclaration, CoreId } from "../model/core.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
-import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type TypeId } from "../base/ids.js";
+import { type NodeId, type Node } from "../syntax/node.js";
+import { type ArithmeticPolicy, policy } from "../model/operators.js";
+import { type NumericOperator, type SlotOperator } from "../syntax/operators.js";
 import { Error, type ImplicitlyCopyable, invalidRange, type mut, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
 import { Action } from "./action-columns.js";
@@ -198,7 +202,7 @@ export class ValueCall {
     }
 
     requireExclusive(this: mut<ValueCall>, site: NodeId): void {
-        if (this.exclusive === null) this.exclusive = new NodeList();
+        if (this.exclusive === null) this.exclusive = new IdList<Node>();
         this.exclusive.append(site);
     }
 

@@ -1,22 +1,26 @@
-import { chargeAccess } from "../model/charges.js";
-import { issueORIGIN02 } from "../model/codes.js";
+import { legacyArgument, legacyFieldType, legacyIsAsync, legacyIsGenerator, legacyKind, legacyParameter,
+    legacyUngroup, formArrowParameter, formConstructor, formExternalFunction, formLet, formMethod,
+    formParameter, formUninitializedLet } from "../syntax/legacy.js";
+import { chargeAccess } from "../diagnostics/dimensions.js";
+import { issueORIGIN02 } from "../diagnostics/codes.js";
 import { kindCallable, kindMutex, kindSequence, kindShared, kindTask, kindVariable } from "../model/type-kinds.js";
 import { actClosure, actExternalValue, actFunctionValue, actValueCall, actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite, actFieldPlace,
     actFieldRead, actIndexPlace, actIndexRead, actInitializeField, actInitializeLocal, actInitializeParameter,
     actLocalPlace, actLocalRead, actMethodCall, actOperatorUpdate, actParameterPlace, actParameterRead,
     actPayloadPlace, actPayloadRead, actReceiver, actReplaceField, actReplaceIndex, actReplaceLocal,
     actReplaceParameter, actReplacePayload, actResourceBuild, type ActionKind } from "./action-kinds.js";
-import { formArrowParameter, formConstructor, formExternalFunction, formLet, formMethod, formParameter,
-    formUninitializedLet } from "../syntax/forms.js";
 import type { Types } from "../types/formation.js";
 import { valueMode } from "../types/origins.js";
-import { type NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type InstanceId, type TypeId } from "../base/ids.js";
+import { type NodeId } from "../syntax/node.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -82,19 +86,19 @@ export class Retention {
                 continue;
             }
             const slot = rowCount(actuals);
-            const prior = positions.insert(edge.formal.index(), 0, slot);
+            const prior = positions.insert(edge.formal.position, 0, slot);
             if (prior === null) appendRow(actuals, createList<Edge>());
             appendRow(editRow(actuals, prior ?? slot), edge);
         }
         for (let index: uint32 = 0; index < rowCount(pending); index += 1) {
             const edge = rowAt(pending, index);
             const source = edge.source;
-            const kind = syntax.kind(source);
+            const kind = legacyKind(syntax, source);
             if (edge.conversion || (!kind.same(formParameter) && !kind.same(formArrowParameter) && !kind.same(formMethod))) {
-                return reports.report(Finding.access(issueORIGIN02, syntax.span(edge.argument), syntax.span(source)));
+                return reports.report(Finding.plain(issueORIGIN02, syntax.span(edge.argument), syntax.span(source)));
             }
-            if (required.insert(source.index(), 0, 0) !== null) continue;
-            const slot = positions.lookup(source.index(), 0);
+            if (required.insert(source.position, 0, 0) !== null) continue;
+            const slot = positions.lookup(source.position, 0);
             if (slot === null) continue;
             const callers = rowAt(actuals, slot);
             if (!reports.admitWork(chargeAccess, rowCount(callers), syntax.span(source))) return false;
@@ -113,12 +117,12 @@ function destination(syntax: Syntax, builder: BodyBuilder, node: NodeId, action:
 
 function detached(syntax: Syntax, headers: Headers, target: NodeId | null, slot: uint32): boolean {
     if (target === null) return true;
-    if (syntax.kind(target).same(formExternalFunction)) {
+    if (legacyKind(syntax, target).same(formExternalFunction)) {
         const position = headers.external.lookup(target);
         if (position === null) throw new Error("Missing external retention contract");
         return syntax.external(position).parameter(slot).retained;
     }
-    return syntax.isGenerator(target);
+    return legacyIsGenerator(syntax, target);
 }
 
 // A function value may forward a dependency only when every input path is
@@ -132,7 +136,7 @@ function scopedInput(types: Types, signature: TypeId, slot: uint32, syntax: Synt
     if (!contract.access.value() || contract.count() === 0) return false;
     const input = types.parameterType(signature, slot);
     if (types.open(input)) {
-        if (!types.kind(input).same(kindVariable) || result.index() !== input.index() || contract.count() !== 1) return false;
+        if (!types.kind(input).same(kindVariable) || result.position !== input.position || contract.count() !== 1) return false;
         const origin = contract.at(0);
         const parameter = origin.parameter;
         const depth = origin.inputDepth;
@@ -156,7 +160,7 @@ function scopedInput(types: Types, signature: TypeId, slot: uint32, syntax: Synt
             const start = origin.fieldCount() - width;
             found = true;
             for (let k: uint32 = 0; k < width; k += 1) {
-                if (contract.field(j, start + k).index() !== path.fields.at(k).index()) {
+                if (contract.field(j, start + k).position !== path.fields.at(k).position) {
                     found = false;
                     break;
                 }
@@ -176,7 +180,7 @@ export function recordConversion(syntax: Syntax, headers: Headers, builder: mut<
     if (!arrow && !action.kind.same(actFunctionValue) && !action.kind.same(actExternalValue)) return true;
     const types = headers.types();
     if (types.open(signature) || !types.hasNonReadInput(signature)) return true;
-    const target = arrow ? site : syntax.definition(builder.output.ops.named.get(action).declaration.index());
+    const target = arrow ? site : syntax.definition(builder.output.ops.named.get(action).declaration.position);
     const count = types.parameterCount(signature);
     if (!reports.admitWork(chargeAccess, count, syntax.span(site))) return false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
@@ -185,9 +189,9 @@ export function recordConversion(syntax: Syntax, headers: Headers, builder: mut<
             if (reports.stopped()) return false;
             continue;
         }
-        const retained = detached(syntax, headers, target, slot) || syntax.isAsync(target);
-        if (!retained && syntax.kind(target).same(formExternalFunction)) continue;
-        builder.retention.conversion(syntax.parameter(target, slot), site, retained);
+        const retained = detached(syntax, headers, target, slot) || legacyIsAsync(syntax, target);
+        if (!retained && legacyKind(syntax, target).same(formExternalFunction)) continue;
+        builder.retention.conversion(legacyParameter(syntax, target, slot), site, retained);
     }
     return true;
 }
@@ -223,10 +227,10 @@ export function recordHandoff(syntax: Syntax, bindings: Bindings, headers: mut<H
             if (reports.stopped()) return false;
         }
         const escape = detached(syntax, headers, target, slot);
-        if (!escape && target !== null && syntax.kind(target).same(formExternalFunction)) continue;
-        const formal = target === null || escape ? null : syntax.parameter(target, slot);
+        if (!escape && target !== null && legacyKind(syntax, target).same(formExternalFunction)) continue;
+        const formal = target === null || escape ? null : legacyParameter(syntax, target, slot);
         const parameter = headers.types().parameterType(signature, slot);
-        if (!store(syntax, bindings, headers, builder, owner, writes, syntax.argument(node, slot), formal, parameter, reports)) return false;
+        if (!store(syntax, bindings, headers, builder, owner, writes, legacyArgument(syntax, node, slot), formal, parameter, reports)) return false;
     }
     return true;
 }
@@ -237,7 +241,7 @@ function writeSite(syntax: Syntax, node: NodeId, kind: ActionKind): NodeId | nul
         && !kind.same(actConditionalLocalWrite) && !kind.same(actInitializeLocal)
         && !kind.same(actInitializeField) && !kind.same(actConditionalFieldWrite) && !kind.same(actReplaceField)
         && !kind.same(actReplaceIndex) && !kind.same(actReplacePayload) && !kind.same(actOperatorUpdate)) return null;
-    return syntax.ungroup(syntax.child(node, 0));
+    return legacyUngroup(syntax, syntax.child(node, 0));
 }
 
 function writeTarget(builder: BodyBuilder, site: owned<NodeId>): Action {
@@ -279,7 +283,7 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
         if (current.kind.same(actFieldPlace) || current.kind.same(actFieldRead)) {
             const parent = bindings.parent(builder.output.ops.field.get(current).field);
             if (parent !== null && bindings.hasReferenceDecorator(parent)) return persistentStorage;
-            if (headers.loanAccess(bindings, syntax.fieldType(bindings.definition(builder.output.ops.field.get(current).field))).mutable()) {
+            if (headers.loanAccess(bindings, legacyFieldType(syntax, bindings.definition(builder.output.ops.field.get(current).field))).mutable()) {
                 return current.kind.same(actFieldPlace) && builder.output.ops.field.get(current).installation.mutable() ? constructorStorage : invariantStorage;
             }
         } else if (current.kind.same(actParameterPlace) || current.kind.same(actParameterRead)) {
@@ -288,7 +292,7 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
         } else if (current.kind.same(actLocalPlace) || current.kind.same(actLocalRead)) {
             return builder.output.ops.local.get(current).access.mutable() ? invariantStorage : localStorage;
         } else if (current.kind.same(actReceiver)) {
-            return syntax.kind(bindings.definition(owner)).same(formConstructor) ? constructorStorage : invariantStorage;
+            return legacyKind(syntax, bindings.definition(owner)).same(formConstructor) ? constructorStorage : invariantStorage;
         } else if (!current.kind.same(actIndexPlace) && !current.kind.same(actIndexRead)) {
             return invariantStorage;
         }
@@ -301,15 +305,15 @@ function writeLifetime(syntax: Syntax, bindings: Bindings, headers: Headers, bui
 function sameBacking(writes: Initialization, syntax: Syntax, bindings: Bindings, headers: Headers, target: Place, source: Support,
     reports: mut<Reports>): boolean {
     let place = source.place;
-    if (place.root.index() !== target.root.index() || place.uncertain !== null) return false;
+    if (place.root.position !== target.root.position || place.uncertain !== null) return false;
     if (source.carried && place.id.index() === target.id.index()) return true;
     const path = source.path;
     if (path === null || path.fieldCount() === 0 || place.depth !== target.depth + path.fieldCount()) return false;
     if (!reports.admitWork(chargeAccess, path.fieldCount(), syntax.span(source.site))) return false;
     for (let end = path.fieldCount(); end > 0; end -= 1) {
-        if (place.parent === null || (place.field === null || place.field.index() !== writes.placeTable().supportField(path, end - 1).index())) return false;
+        if (place.parent === null || (place.field === null || place.field.position !== writes.placeTable().supportField(path, end - 1).position)) return false;
         if (end === path.fieldCount() && !source.carried
-            && headers.loanAccess(bindings, syntax.fieldType(bindings.definition(place.field))).value()) return false;
+            && headers.loanAccess(bindings, legacyFieldType(syntax, bindings.definition(place.field))).value()) return false;
         place = writes.placeTable().at(place.parent);
     }
     return place.id.index() === target.id.index();
@@ -356,7 +360,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Hea
             let result = ResultDestination.installation(place);
             if (!Loans.within(syntax, builder, headers, writes, place.root, contract, incoming, syntax.span(value), reports, result)) return false;
         }
-        const kind = syntax.kind(place.root);
+        const kind = legacyKind(syntax, place.root);
         const mutableCallback = place.depth === 0 && (kind.same(formLet) || kind.same(formUninitializedLet))
             && headers.types().kind(storage).same(kindCallable);
         if (!mutableCallback && !readCallable(syntax, incoming, syntax.span(value), reports)) return false;
@@ -369,7 +373,7 @@ export function recordWrite(syntax: Syntax, bindings: Bindings, headers: mut<Hea
     for (let index: uint32 = 0; index < rowCount(sources); index += 1) {
         const source = rowAt(sources, index);
         if (sameBacking(writes, syntax, bindings, headers, place, source, reports)) continue;
-        if (!reports.stopped()) reports.report(Finding.access(issueORIGIN02, syntax.span(value), syntax.span(source.site)));
+        if (!reports.stopped()) reports.report(Finding.plain(issueORIGIN02, syntax.span(value), syntax.span(source.site)));
         return false;
     }
     return true;
@@ -380,7 +384,8 @@ function closedStorage(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     const profile = builder.releases.profile(syntax, bindings, headers, builder.substitutions, storage, source, reports);
     if (profile === null) return false;
     if (!profile.borrows) return !reports.stopped();
-    if (!reports.stopped()) reports.report(Finding.access(issueORIGIN02, syntax.span(source), builder.output.instances.request(id).site));
+    if (!reports.stopped()) reports.report(Finding.plain(issueORIGIN02,
+        syntax.span(source), builder.output.instances.request(id).site));
     return false;
 }
 
@@ -418,7 +423,7 @@ export function checkDetachedStorage(syntax: Syntax, bindings: Bindings, headers
             if (reports.stopped()) return false;
         }
         const parameter = headers.types().parameterType(closed, slot);
-        if (!closedStorage(syntax, bindings, headers, builder, syntax.argument(node, slot), parameter, id, reports)) return false;
+        if (!closedStorage(syntax, bindings, headers, builder, legacyArgument(syntax, node, slot), parameter, id, reports)) return false;
     }
     return true;
 }

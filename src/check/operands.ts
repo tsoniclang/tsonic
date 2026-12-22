@@ -1,5 +1,7 @@
-import { NodeList } from "../model/id-lists.js";
-import type { NodeId, TypeId } from "../model/ids.js";
+import { IdList } from "../base/id-list.js";
+import { type NodeList } from "../syntax/node.js";
+import { type NodeId, type Node } from "../syntax/node.js";
+import { type TypeId } from "../base/ids.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { ResultMode } from "../types/origins.js";
@@ -274,7 +276,7 @@ export class Schedule {
     }
 
     prepare(this: mut<Schedule>, node: NodeId): void {
-        if (this.prepared === null) this.prepared = new NodeList();
+        if (this.prepared === null) this.prepared = new IdList<Node>();
         appendRow(this.order, retainOperand);
         this.prepared.append(node);
     }

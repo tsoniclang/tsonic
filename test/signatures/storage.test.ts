@@ -31,13 +31,13 @@ test("class member and parameter namespaces are bound before any declaration req
         const field = bindings.declarationAt(position + 1);
         const initializer = bindings.initializer(owner);
         assert.ok(initializer);
-        assert.equal(initializer.index(), position + 2);
-        assert.equal(bindings.parent(initializer)?.index(), owner.index());
-        assert.equal(bindings.parent(field)?.index(), owner.index());
-        assert.equal(bindings.instanceMember(owner, bindings.nameNode(field))?.index(), field.index());
+        assert.equal(initializer.position, position + 2);
+        assert.equal(bindings.parent(initializer)?.position, owner.position);
+        assert.equal(bindings.parent(field)?.position, owner.position);
+        assert.equal(bindings.instanceMember(owner, bindings.nameNode(field))?.position, field.position);
         assert.equal(bindings.family(syntax.nameId(bindings.nameNode(initializer))), null);
         const input = headers.types().parameterType(headers.callableType(syntax, initializer), 0);
-        assert.equal(input.index(), headers.declaredType(syntax, field).index());
+        assert.equal(input.position, headers.declaredType(syntax, field).position);
         assert.equal(syntax.readonlyField(bindings.definition(field)), position === 0);
         assert.equal(typeName(headers.types().kind(input)), position === 0 ? "Variable" : "String");
         assert.throws(() => headers.callableType(syntax, field));

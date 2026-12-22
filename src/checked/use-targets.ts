@@ -1,3 +1,4 @@
+import { legacyArgumentCount } from "../syntax/legacy.js";
 import type { ResourceOperation, InvocationEndpoint, CallReceiver } from "../platform/vocabulary.js";
 import { actArrayName, actArrayTarget, actCheckOverflow, actClassQualifier, actComptime, actComptimeTarget,
     actConditionalFieldWrite, actConstantRead, actConstruct, actConversionTarget, actConvert, actCopyTarget,
@@ -57,39 +58,39 @@ export function selectedCore(view: CheckedUseFields): CoreRef | null {
 export function selectedDeclaration(view: CheckedUseFields): DeclarationRef {
     if (view.role === "StaticArgument") {
         const source = view.data.bindings.inputSource(view.node);
-        if (source !== null && source.constant !== null) return issueCredential(view.data.refs.declaration, source.constant.index());
+        if (source !== null && source.constant !== null) return issueCredential(view.data.refs.declaration, source.constant.position);
     }
     const decision = view.data.bodies.actionAt(view.node);
     if (decision !== null && (decision.kind.same(actConstantRead) || decision.kind.same(actOperatorCall)
             || decision.kind.same(actOperatorUpdate))) {
         const id = decision.kind.same(actConstantRead) ? view.data.bodies.ops.constantRead.get(decision).declaration
             : view.data.bodies.ops.slot.get(decision).declaration;
-        return issueCredential(view.data.refs.declaration, id.index());
+        return issueCredential(view.data.refs.declaration, id.position);
     }
     if (decision !== null && (decision.kind.same(actFieldName) || decision.kind.same(actFieldRead) || decision.kind.same(actFieldCopy)
             || decision.kind.same(actFieldPlace) || decision.kind.same(actConditionalFieldWrite)
             || decision.kind.same(actInitializeField) || decision.kind.same(actReplaceField))) {
-        return issueCredential(view.data.refs.declaration, view.data.bodies.ops.fieldOf(decision).index());
+        return issueCredential(view.data.refs.declaration, view.data.bodies.ops.fieldOf(decision).position);
     }
     if (decision !== null && (decision.kind.same(actMethodCall) || decision.kind.same(actMethodTarget)
             || decision.kind.same(actMethodName))) {
         const selected = decision.kind.same(actMethodCall) ? view.data.bodies.ops.methodCall.get(decision).target : view.data.bodies.ops.method.get(decision);
-        return issueCredential(view.data.refs.declaration, selected.declaration.index());
+        return issueCredential(view.data.refs.declaration, selected.declaration.position);
     }
-    if (decision !== null && decision.kind.same(actClassQualifier)) return issueCredential(view.data.refs.declaration, view.data.bodies.ops.qualifier.get(decision).declaration.index());
+    if (decision !== null && decision.kind.same(actClassQualifier)) return issueCredential(view.data.refs.declaration, view.data.bodies.ops.qualifier.get(decision).declaration.position);
     if (view.role === "Construct" || view.role === "ConstructorTarget" || view.role === "ConstructorName") {
         if (decision === null) throw new Error("Missing construction");
         const owner = view.data.headers.types().nominalOwner(decision.type);
-        return issueCredential(view.data.refs.declaration, owner.index());
+        return issueCredential(view.data.refs.declaration, owner.position);
     }
     if (view.role === "FunctionValue" || view.role === "FunctionTarget" || view.role === "SourceCall"
         || view.role === "ExternalValue" || view.role === "ExternalTarget" || view.role === "ExternalCall") {
-        return issueCredential(view.data.refs.declaration, functionTarget(view.data.bodies, view.node).index());
+        return issueCredential(view.data.refs.declaration, functionTarget(view.data.bodies, view.node).position);
     }
     if (view.role === "TypeName" || view.role === "TypeHead") {
         const type = view.data.bindings.sourceType(view.node);
         if (type === null) throw new Error("Not a source type");
-        return issueCredential(view.data.refs.declaration, type.owner.index());
+        return issueCredential(view.data.refs.declaration, type.owner.position);
     }
     if (view.role !== "ModuleConstant" && view.role !== "ExternalFunction" && view.role !== "Requirement" && view.role !== "Interface"
         && view.role !== "Method" && view.role !== "StaticMethod" && view.role !== "MethodTemplate"
@@ -98,7 +99,7 @@ export function selectedDeclaration(view: CheckedUseFields): DeclarationRef {
         && view.role !== "TypeParameters" && view.role !== "TypeParameter" && view.role !== "TypeParameterName") {
         throw new Error("Not a declaration use");
     }
-    return issueCredential(view.data.refs.declaration, view.owner.declaration.index());
+    return issueCredential(view.data.refs.declaration, view.owner.declaration.position);
 }
 
 export function selectedEntry(view: CheckedUseFields): EntryRef {
@@ -106,13 +107,13 @@ export function selectedEntry(view: CheckedUseFields): EntryRef {
     if (method !== null && (method.kind.same(actOperatorCall) || method.kind.same(actOperatorUpdate))) {
         const entry = view.data.bodies.selectedEntry(view.node, view.owner, view.data.bodies.ops.slot.get(method).declaration);
         if (entry === null) throw new Error("Missing operator entry");
-        return issueCredential(view.data.refs.entry, entry.index());
+        return issueCredential(view.data.refs.entry, entry.position);
     }
     if (method !== null && (method.kind.same(actMethodCall) || method.kind.same(actMethodTarget) || method.kind.same(actMethodName))) {
         const target = method.kind.same(actMethodCall) ? view.data.bodies.ops.methodCall.get(method).target : view.data.bodies.ops.method.get(method);
         const entry = view.data.bodies.selectedEntry(view.node, view.owner, target.declaration);
         if (entry === null) throw new Error("No concrete method entry");
-        return issueCredential(view.data.refs.entry, entry.index());
+        return issueCredential(view.data.refs.entry, entry.position);
     }
     if (view.role === "Construct") {
         const action = view.data.bodies.actionAt(view.node);
@@ -121,16 +122,16 @@ export function selectedEntry(view: CheckedUseFields): EntryRef {
         if (initializer === null) throw new Error("No source initializer");
         const entry = view.data.bodies.selectedEntry(view.node, view.owner, initializer.declaration);
         if (entry === null) throw new Error("No concrete initializer entry");
-        return issueCredential(view.data.refs.entry, entry.index());
+        return issueCredential(view.data.refs.entry, entry.position);
     }
     if (view.role === "FunctionValue" || view.role === "FunctionTarget" || view.role === "SourceCall") {
         const entry = view.data.bodies.selectedEntry(view.node, view.owner, functionTarget(view.data.bodies, view.node));
         if (entry === null) throw new Error("Missing function entry");
-        return issueCredential(view.data.refs.entry, entry.index());
+        return issueCredential(view.data.refs.entry, entry.position);
     }
     if ((view.role !== "Function" && view.role !== "Constructor"
         && view.role !== "Method" && view.role !== "StaticMethod") || view.owner.entry === null) throw new Error("Not an executable function");
-    return issueCredential(view.data.refs.entry, view.owner.entry.index());
+    return issueCredential(view.data.refs.entry, view.owner.entry.position);
 }
 
 export function selectedEndpoint(view: CheckedUseFields): InvocationEndpoint {
@@ -173,7 +174,7 @@ export function selectedReceiverAccess(view: CheckedUseFields): CallReceiver {
 
 export function selectedReceiver(view: CheckedUseFields): NodeRef | null {
     const method = selectedMethod(view.data.bodies, view.node, "Not a selected method");
-    return method.access === null ? null : issueCredential(view.data.refs.node, method.base.index());
+    return method.access === null ? null : issueCredential(view.data.refs.node, method.base.position);
 }
 
 export function selectedInitializer(view: CheckedUseFields): DeclarationRef | null {
@@ -182,7 +183,7 @@ export function selectedInitializer(view: CheckedUseFields): DeclarationRef | nu
             || action.kind.same(actFixedArrayElements))) return null;
     if (action === null || !action.kind.same(actConstruct)) throw new Error("Not a construction");
     const initializer = view.data.bodies.ops.construction.get(action).initializer;
-    return initializer === null ? null : issueCredential(view.data.refs.declaration, initializer.declaration.index());
+    return initializer === null ? null : issueCredential(view.data.refs.declaration, initializer.declaration.position);
 }
 
 export function selectedResourceOperation(view: CheckedUseFields): ResourceOperation {
@@ -203,7 +204,7 @@ export function selectedAcknowledgement(view: CheckedUseFields): NodeRef | null 
     const action = view.data.bodies.actionAt(view.node);
     if (action === null || !action.kind.same(actExternalCall)) throw new Error("Not an external call");
     const acknowledgement = view.data.bodies.ops.externalCall.get(action).acknowledgement;
-    return acknowledgement === null ? null : issueCredential(view.data.refs.node, acknowledgement.index());
+    return acknowledgement === null ? null : issueCredential(view.data.refs.node, acknowledgement.position);
 }
 
 export function selectedArgumentCount(view: CheckedUseFields): uint32 {
@@ -211,7 +212,7 @@ export function selectedArgumentCount(view: CheckedUseFields): uint32 {
         && view.role !== "MethodCall" && view.role !== "SourceCall" && view.role !== "ExternalCall" && view.role !== "ValueCall" && view.role !== "TypeTest" && view.role !== "ExplicitCopy" && view.role !== "Convert"
         && view.role !== "Construct" && view.role !== "FixedArrayZero" && view.role !== "FixedArrayElements"
         && view.role !== "ResourceBuild" && view.role !== "ResourceCall" && view.role !== "FinFrom") throw new Error("Not an invocation");
-    return view.data.bindings.syntax().argumentCount(view.node);
+    return legacyArgumentCount(view.data.bindings.syntax(), view.node);
 }
 
 export function selectedInterfaceType(view: CheckedUseFields): TypeRef {
@@ -219,14 +220,14 @@ export function selectedInterfaceType(view: CheckedUseFields): TypeRef {
     if (action === null || !action.kind.same(actMethodCall)) throw new Error("Not a method invocation");
     const type = interfaceReceiver(view.data, view.owner, view.data.bodies.ops.methodCall.get(action).target.base);
     if (type === null) throw new Error("Not an interface invocation");
-    return issueCredential(view.data.refs.type, type.index());
+    return issueCredential(view.data.refs.type, type.position);
 }
 
 export function selectedCallee(view: CheckedUseFields): NodeRef {
     if (view.role !== "ExplicitMove" && view.role !== "MoveClosure" && view.role !== "MethodCall" && view.role !== "SourceCall" && view.role !== "ExternalCall" && view.role !== "ValueCall" && view.role !== "TypeTest" && view.role !== "ExplicitCopy" && view.role !== "Convert"
         && view.role !== "Construct" && view.role !== "FixedArrayZero" && view.role !== "FixedArrayElements"
         && view.role !== "ResourceBuild" && view.role !== "ResourceCall" && view.role !== "FinFrom") throw new Error("Not an invocation");
-    return issueCredential(view.data.refs.node, view.data.bindings.syntax().child(view.node, 0).index());
+    return issueCredential(view.data.refs.node, view.data.bindings.syntax().child(view.node, 0).position);
 }
 
 export function selectedTypeArgumentCount(view: CheckedUseFields): uint32 {

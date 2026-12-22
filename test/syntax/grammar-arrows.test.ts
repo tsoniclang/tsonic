@@ -34,7 +34,7 @@ test("typed parameter and result sites are distinct from the callable's expressi
     assert.ok(second && result);
     assert.equal(syntax.spelling(second), "int32");
     assert.equal(syntax.spelling(result), "int32");
-    assert.notEqual(second.index(), result.index());
+    assert.notEqual(second.position, result.position);
     assert.throws(() => syntax.parameter(root, 2), RangeError);
     const application = syntax.arrowBody(root);
     assert.deepEqual(syntax.kind(application), formCall);
@@ -71,7 +71,7 @@ test("origin fields, declarations and uses share decoded key identity even for k
     const selection = syntax.child(syntax.child(syntax.body(definition), 0), 0);
     assert.equal(syntax.childCount(map), 2);
     for (const key of [syntax.child(syntax.child(map, 0), 0), syntax.child(syntax.child(map, 1), 0), syntax.child(selection, 1)]) {
-        assert.equal(syntax.nameId(key).index(), syntax.nameId(field).index());
+        assert.equal(syntax.nameId(key).position, syntax.nameId(field).position);
         assert.equal(syntax.spelling(key), "default");
     }
 });

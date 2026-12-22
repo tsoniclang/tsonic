@@ -1,12 +1,11 @@
-import { type ArithmeticPolicy as ArithmeticPolicyKey, type NumericOperator as NumericOperatorKey, opAdd, opSubtract,
-    opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual,
-    opGreater, opGreaterEqual, opPositive, opNegate, opComplement, modeExact, modeWrapping, modeChecked, modeIEEE } from "../model/operators.js";
+import { legacyKind, formFor, formWhile } from "../syntax/legacy.js";
+import { type ArithmeticPolicy as ArithmeticPolicyKey, modeExact, modeWrapping, modeChecked, modeIEEE } from "../model/operators.js";
+import { type NumericOperator as NumericOperatorKey } from "../syntax/operators.js";
 import type { UseKind, NumericOperator, ArithmeticPolicy, ReceiverAccess } from "../platform/vocabulary.js";
 import { kindInterface } from "../model/type-kinds.js";
 import { actAwait, actClosure, actExternalCall, actExternalTarget, actExternalValue, actFunctionTarget,
     actFunctionValue, actIndexCopy, actIndexPlace, actIndexRead, actMethodCall, actMethodName, actMethodTarget,
     actSourceCall, actTry, actValueCall, actYield } from "../check/action-kinds.js";
-import { formFor, formWhile } from "../syntax/forms.js";
 import { issueCredential } from "../platform/identity.js";
 import type { Bodies, CheckedContext } from "../check/body-data.js";
 import type { Capture, CapturePlan } from "../check/environment.js";
@@ -15,32 +14,17 @@ import type { Closure, IndexSelection } from "../check/storage-actions.js";
 import type { MethodSelection, ValueCall } from "../check/call-actions.js";
 import type { Suspension, Protection } from "../check/flow-actions.js";
 import { selectedTypeArguments } from "../check/call-targets.js";
-import type { ContextId, DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type ContextId, type TypeId } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type NodeId } from "../syntax/node.js";
 import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { PassingMode, Environment } from "../types/type-rows.js";
+import { type PassingMode, type Environment } from "../types/type-rows.js";
 import type { ProgramData } from "./data.js";
 import type { TypeRef } from "./references.js";
 
 export function operatorName(key: NumericOperatorKey): NumericOperator {
-    if (key.same(opAdd)) return "Add";
-    if (key.same(opSubtract)) return "Subtract";
-    if (key.same(opMultiply)) return "Multiply";
-    if (key.same(opDivide)) return "Divide";
-    if (key.same(opRemainder)) return "Remainder";
-    if (key.same(opBitAnd)) return "BitAnd";
-    if (key.same(opBitOr)) return "BitOr";
-    if (key.same(opBitXor)) return "BitXor";
-    if (key.same(opShiftLeft)) return "ShiftLeft";
-    if (key.same(opShiftRight)) return "ShiftRight";
-    if (key.same(opLess)) return "Less";
-    if (key.same(opLessEqual)) return "LessEqual";
-    if (key.same(opGreater)) return "Greater";
-    if (key.same(opGreaterEqual)) return "GreaterEqual";
-    if (key.same(opPositive)) return "Positive";
-    if (key.same(opNegate)) return "Negate";
-    if (key.same(opComplement)) return "Complement";
-    throw new Error("Unexpected NumericOperator");
+    return key.label;
 }
 
 export function modeName(key: ArithmeticPolicyKey): ArithmeticPolicy {
@@ -81,7 +65,7 @@ export function elementOrdinal(bodies: Bodies, owner: CheckedContext, node: Node
 }
 
 export function requireLoop(syntax: Syntax, node: NodeId): void {
-    const form = syntax.kind(node);
+    const form = legacyKind(syntax, node);
     if (!form.same(formWhile) && !form.same(formFor)) throw new Error("Not a loop");
 }
 
@@ -131,7 +115,7 @@ export function suspension(bodies: Bodies, node: owned<NodeId>): borrow<Suspensi
 export function projectedType(data: ProgramData, owner: owned<CheckedContext>, template: owned<TypeId>): TypeRef {
     const key = owner.specialization;
     const actual = data.bodies.projectType(data.headers.types(), key, template);
-    return issueCredential(data.refs.type, actual.index());
+    return issueCredential(data.refs.type, actual.position);
 }
 
 export function interfaceReceiver(data: ProgramData, owner: CheckedContext, base: NodeId): TypeId | null {

@@ -1,15 +1,17 @@
-import { chargeConstant } from "../model/charges.js";
+import { chargeConstant } from "../diagnostics/dimensions.js";
 import { actConstantRead } from "../check/action-kinds.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { projectLeft, projectRight, variantLeft, variantRight, type Variant } from "../platform/choice.js";
-import type { CaptureId, DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
-import type { EvaluationSite } from "../model/limits.js";
-import { nextMergeWidth, OrderedPositions } from "../model/order.js";
+import { type CaptureId, type InstanceId, type TypeId } from "../base/ids.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type NodeId } from "../syntax/node.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { EvaluationSite } from "../diagnostics/trail.js";
+import { nextMergeWidth, OrderedPositions } from "../base/order.js";
 import { move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
-import { editLast } from "../platform/stack.js";
+import { editLast } from "../base/stack.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import type { Syntax } from "../syntax/tree.js";
 import { aggregate, callable, composite, direct, type AggregateId, type LanguageError, type RuntimeValue, view } from "../types/value.js";
 import type { Calls } from "./slots.js";
@@ -113,7 +115,7 @@ export class Steps {
         const count = rowCount(this.expressions);
         for (let index: uint32 = 0; index < count; index += 1) {
             const frame = rowAt(this.expressions, index);
-            if (frame.node.index() !== site.index() && (frame.role.same(actConstantRead) || frame.invocation !== null)) {
+            if (frame.node.position !== site.position && (frame.role.same(actConstantRead) || frame.invocation !== null)) {
                 if (splitFirst && first === null) first = syntax.span(frame.node);
                 else appendRow(trail, syntax.span(frame.node));
             }
@@ -121,7 +123,7 @@ export class Steps {
                 const task = rowAt(this.releases, release);
                 if (task.above !== index + 1) break;
                 release += 1;
-                if (task.node.index() === site.index()) continue;
+                if (task.node.position === site.position) continue;
                 if (splitFirst && first === null) first = syntax.span(task.node);
                 else appendRow(trail, syntax.span(task.node));
             }
@@ -200,7 +202,7 @@ export class Release {
         if (this.pendingHook === null || this.invocation !== null || receiver === null || receiver.array) {
             throw new Error("Invalid release invocation");
         }
-        if (!reports.admitEvaluation(this.site, this.active, true, frameBytes)) return false;
+        if (!reports.admitEvaluation(this.site, this.active, frameBytes)) return false;
         this.invocation = new Activation(calls);
         let storage = calls.edit(this.invocation.id);
         storage.specialization = instance;
@@ -267,7 +269,7 @@ export function release(syntax: Syntax, calls: Calls, input: RuntimeValue, node:
         owner = variantRight<AggregateId, CaptureId>(value.environment);
     }
     const site = reports.induced(syntax.span(node), origin);
-    if (!reports.admitOperation(site) || !reports.admitEvaluation(site, active, true, 48)) return null;
+    if (!reports.admitOperation(site) || !reports.admitEvaluation(site, active, 48)) return null;
     let order: OrderedPositions | null = null;
     if (id !== null && id.array) {
         const array = calls.products.at(id);

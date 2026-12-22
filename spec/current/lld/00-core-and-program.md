@@ -50,7 +50,7 @@ A **place** is a root and steps: `Place { root, steps, type }`. The root is a sl
 
 | `Step` | From | To |
 | --- | --- | --- |
-| `FieldStep(declaration)` | object | field |
+| `FieldStep(position)` | object | the field at this position of its class |
 | `ElementStep(index)` | fixed array | element. The index is a constant or a slot, and was checked before. |
 | `ArmStep(arm)` | union whose active arm is known | its payload |
 | `TargetStep` | slot or field that holds a loan | the referent |
@@ -181,12 +181,24 @@ Read only. All lists have a stable order that depends only on the sources.
 | `externals()`, `external(id)` | module, name, revision, signature, and the effects of the contract |
 | `entries()` | exported name, module and instance, for each root |
 | `main()` | instance of the program, or null for a library |
-| `site(origin)` | module and interval in the source |
+| `site(origin)` | package, module path, start and end in the source |
+| `name(id)` | the written name of a slot |
 | `nested(body, temporary)` | see below |
 
 `Signature { inputs, result, resultContent }`, and `Input { type, content }` with the same `Content` as a slot.
 
 A closed instance appears once for each distinct declaration, owner type and arguments. Only what a root can reach is in the program.
+
+**What a client can hold.** A backend sees the types of `core`, the rows of `types` and the queries above. It never needs syntax, bindings, headers or typed bodies.
+
+| Identity | Where a client gets it |
+| --- | --- |
+| instance, constant, external, module | the lists of `Program`, and targets and place roots in a body |
+| closure, delivery | the operations `ClosureBuild` and `InterfaceBuild` |
+| type | slots, places, signatures, layouts. A client never forms a type. |
+| slot, place, operation, flag | the body that contains them. They mean nothing in another body. |
+| field | its position in `ClassLayout`. No declaration identity leaves the frontend. |
+| origin | an operation. `site(origin)` is the only thing to ask about it. |
 
 **Nesting.** A temporary can be written at its use, if
 1. it is written by one operation and taken or read once, in the same block;

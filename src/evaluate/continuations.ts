@@ -1,14 +1,18 @@
-import { chargeConstant } from "../model/charges.js";
-import { issueCONST04, type EvaluationFailureCode } from "../model/codes.js";
+import { legacyUngroup } from "../syntax/legacy.js";
+import { chargeConstant } from "../diagnostics/dimensions.js";
+import type { DiagnosticCode } from "../diagnostics/detail.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { actComptime, actConditionalLocalWrite, actConditionalParameterWrite, actConstantRead, actFieldCopy,
     actFieldPlace, actFieldRead, actGroup, actIndexCopy, actIndexPlace, actIndexRead, actInitializeLocal,
     actInitializeParameter, actReplaceLocal, actReplaceParameter, type ActionKind } from "../check/action-kinds.js";
-import type { NodeId } from "../model/ids.js";
-import type { EvaluationSite } from "../model/limits.js";
-import type { Span } from "../model/span.js";
-import type { Fault } from "../model/operators.js";
-import { Finding, type Reports } from "../model/issues.js";
+import { type NodeId } from "../syntax/node.js";
+import type { EvaluationSite } from "../diagnostics/trail.js";
+import type { Span } from "../source/span.js";
+import type { EvaluationFault } from "../platform/vocabulary.js";
+import { faultBounds, faultConversionRange, faultOverflow, faultShiftRange,
+    faultThrow, faultZeroDivisor, type Fault } from "../model/operators.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
 import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -33,12 +37,12 @@ function origin(syntax: Syntax, primary: Span, site: NodeId, stack: Steps, repor
 }
 
 export function failure(syntax: Syntax, request: NodeId, site: NodeId, stack: Steps,
-    cause: EvaluationFailureCode, reports: mut<Reports>): null {
+    cause: DiagnosticCode, reports: mut<Reports>): null {
     const primary = syntax.span(request);
     const trace = origin(syntax, primary, site, stack, reports);
     if (trace !== null) {
         const first = trace.first;
-        reports.report(Finding.constant(cause.evaluationFailure, primary, first, move(trace).takeTrail(), null));
+        reports.report(Finding.traced(cause, primary, first, move(trace).takeTrail()));
     }
     return null;
 }
@@ -97,9 +101,19 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
     return escaped(primary, move(fresh), reason, reports);
 }
 
+function faultName(fault: Fault): EvaluationFault {
+    if (fault.same(faultOverflow)) return "Overflow";
+    if (fault.same(faultZeroDivisor)) return "ZeroDivisor";
+    if (fault.same(faultShiftRange)) return "ShiftRange";
+    if (fault.same(faultConversionRange)) return "ConversionRange";
+    if (fault.same(faultBounds)) return "Bounds";
+    if (fault.same(faultThrow)) return "Throw";
+    throw new Error("Unknown evaluation fault");
+}
+
 function escaped(primary: Span, trace: owned<FailureOrigin>, reason: Fault, reports: mut<Reports>): boolean {
     const first = trace.first;
-    reports.report(Finding.constant(issueCONST04, primary, first, move(trace).takeTrail(), reason));
+    reports.report(Finding.fault(primary, first, move(trace).takeTrail(), faultName(reason)));
     return false;
 }
 
@@ -115,7 +129,7 @@ export function captured(syntax: Syntax, builder: BodyBuilder, stack: mut<Steps>
     if (key === null) return true;
     if (calls.captures === null) throw new Error("Missing capture storage");
     const plan = builder.capturePlan(calls.captures.site(key));
-    const site = replacement(frame.role) ? syntax.ungroup(syntax.child(frame.node, 0)) : frame.node;
+    const site = replacement(frame.role) ? legacyUngroup(syntax, syntax.child(frame.node, 0)) : frame.node;
     const slot = plan.position(site);
     if (slot === null) return true;
     if (!reports.admitEvaluationBytes(frame.site, 16)) return false;

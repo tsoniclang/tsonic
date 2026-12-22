@@ -1,17 +1,22 @@
-import { chargeConstant } from "../model/charges.js";
-import { issueBODY02, issueLOCAL03 } from "../model/codes.js";
+import { legacyConstantValue, legacyKind, legacyLocalType, formArrow, formBlock, formIndex, formShiftLeft,
+    formShiftRight, formValueName } from "../syntax/legacy.js";
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { chargeConstant } from "../diagnostics/dimensions.js";
+import { issueBODY02, issueLOCAL03 } from "../diagnostics/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actArithmetic, actIndexCopy, actIndexRead } from "./action-kinds.js";
-import { formArrow, formBlock, formIndex, formShiftLeft, formShiftRight, formValueName } from "../syntax/forms.js";
 import { valueMode } from "../types/origins.js";
-import { NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../syntax/node.js";
 import { checkIndex } from "./indexing.js";
 import type { Bindings } from "../binding/scopes.js";
 import { ScalarFacts } from "../evaluate/constants.js";
-import { type DeclarationId, NodeId } from "../model/ids.js";
-import { Finding, type Reports } from "../model/issues.js";
-import { shift } from "../model/operators.js";
+import { type DeclarationId } from "../names/declaration.js";
+import { type NodeId, type Node } from "../syntax/node.js";
+import { Finding } from "../diagnostics/finding.js";
+import { type Reports } from "../diagnostics/reports.js";
+import { shift } from "../syntax/operators.js";
 import type { Initializer } from "./preparation.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
@@ -22,13 +27,13 @@ import type { BodyBuilder } from "./contexts.js";
 export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>,
     owner: DeclarationId, reports: mut<Reports>): boolean {
     const definition = bindings.definition(owner);
-    const annotation = syntax.localType(definition);
-    const root = syntax.constantValue(definition);
+    const annotation = legacyLocalType(syntax, definition);
+    const root = legacyConstantValue(syntax, definition);
     const source = builder.actionType(root);
     if (source === null) throw new Error("Missing constant initializer");
     if (annotation === null) {
         if (headers.types().kind(source).same(kindVoid)) {
-            reports.report(Finding.local(issueLOCAL03, syntax.span(root), syntax.span(bindings.nameNode(owner))));
+            reports.report(Finding.plain(issueLOCAL03, syntax.span(root), syntax.span(bindings.nameNode(owner))));
             return false;
         }
         headers.inferConstant(syntax, owner, source);
@@ -36,7 +41,7 @@ export function settleInitializer(syntax: Syntax, bindings: Bindings, headers: m
     }
     const destination = headers.declaredType(syntax, owner);
     if (builder.fit(syntax, headers, root, destination, source, valueMode, reports)) return true;
-    if (!reports.stopped()) reports.report(Finding.mismatch(issueBODY02, syntax.span(root),
+    if (!reports.stopped()) reports.report(Finding.difference(issueBODY02, syntax.span(root),
         syntax.span(annotation), typeName(headers.types().kind(destination)), typeName(headers.types().kind(source))));
     return false;
 }
@@ -46,7 +51,7 @@ export class ModuleValues {
     private facts: ScalarFacts;
 
     constructor() {
-        this.counts = new NodeList();
+        this.counts = new IdList<Node>();
         this.facts = ScalarFacts.forInitializers();
     }
 
@@ -55,14 +60,14 @@ export class ModuleValues {
         const owner = frame.declaration;
         const end = bindings.extent(owner);
         while (frame.next < end) {
-            const site = new NodeId(frame.next);
+            const site = new Id<Node>(frame.next);
             if (!reports.admitWork(chargeConstant, 1, syntax.span(site))) return false;
             frame.next += 1;
-            const form = syntax.kind(site);
+            const form = legacyKind(syntax, site);
             if (!form.same(formValueName)) {
                 if (form.same(formBlock) && frame.firstBlock === null) frame.firstBlock = site;
-                if (form.same(formArrow) && site.index() >= frame.arrowEnd) frame.arrowEnd = syntax.subtreeEnd(site);
-                if (site.index() >= frame.arrowEnd && (form.same(formIndex) || form.same(formShiftLeft) || form.same(formShiftRight))) {
+                if (form.same(formArrow) && site.position >= frame.arrowEnd) frame.arrowEnd = syntax.subtreeEnd(site);
+                if (site.position >= frame.arrowEnd && (form.same(formIndex) || form.same(formShiftLeft) || form.same(formShiftRight))) {
                     this.counts.append(site);
                 }
                 continue;
@@ -70,7 +75,7 @@ export class ModuleValues {
             const target = bindings.expressionValue(owner, site);
             const constant = target === null ? null : target.constant();
             if (constant === null || headers.resolved(syntax, constant)) continue;
-            if (syntax.localType(bindings.definition(constant)) !== null) continue;
+            if (legacyLocalType(syntax, bindings.definition(constant)) !== null) continue;
             builder.preparation.needType(syntax, constant, site, reports, null);
             if (reports.stopped() || builder.preparation.pending()) return !reports.stopped();
         }

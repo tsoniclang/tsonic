@@ -1,9 +1,10 @@
-import { chargeFlow } from "../model/charges.js";
+import { legacyCatchBody, legacyCatchClause, legacyCatchParameter, legacyFinallyBody, legacyTryBody } from "../syntax/legacy.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
 import { kindVoid } from "../model/type-kinds.js";
 import { actCatch, actCatchParameter, actFinally, actLocalName } from "./action-kinds.js";
 import { valueMode } from "../types/origins.js";
-import type { NodeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
+import { type NodeId } from "../syntax/node.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
@@ -54,7 +55,7 @@ class Handler {
         this.finalMark = 0;
         this.catches = false;
         this.finalizes = false;
-        this.section = syntax.tryBody(site);
+        this.section = legacyTryBody(syntax, site);
         this.closing = false;
         this.pendingOwner = null;
         this.site = site;
@@ -63,7 +64,7 @@ class Handler {
         this.pending = pending;
         this.outer = outer;
         this.split = writes.journal.split(site);
-        this.finalizer = syntax.finallyBody(site);
+        this.finalizer = legacyFinallyBody(syntax, site);
     }
 
     route(this: mut<Handler>, syntax: Syntax, headers: mut<Headers>, writes: mut<Initialization>, exit: Completion,
@@ -76,7 +77,7 @@ class Handler {
             if (exits === null || (!exit.kind.same(exitThrow) && !exit.kind.same(exitClose))) throw new Error("Missing operand route");
             exits.edit(operand, exit.source, exit.kind.same(exitClose)).route(this.position, slot);
         }
-        return writes.journal.collect(this.split.mark, this.site.index(), editRow(this.transfers, slot).state,
+        return writes.journal.collect(this.split.mark, this.site.position, editRow(this.transfers, slot).state,
             headers.editTypes(), syntax.span(exit.source), reports);
     }
 
@@ -85,9 +86,9 @@ class Handler {
     }
 
     boundary(syntax: Syntax, block: NodeId): NodeId {
-        const body = syntax.catchBody(this.site);
-        if (body !== null && body.index() === this.section.index() && body.index() === block.index()) {
-            return syntax.catchParameter(this.site) ?? block;
+        const body = legacyCatchBody(syntax, this.site);
+        if (body !== null && body.position === this.section.position && body.position === block.position) {
+            return legacyCatchParameter(syntax, this.site) ?? block;
         }
         return block;
     }
@@ -95,7 +96,7 @@ class Handler {
     protectedOwner(): NodeId | null { return this.finalizing() ? this.pendingOwner : null; }
 
     finalizing(): boolean {
-        return this.finalizer !== null && this.section.index() === this.finalizer.index();
+        return this.finalizer !== null && this.section.position === this.finalizer.position;
     }
 
     onClose(): boolean { return this.closing && this.finalizing(); }
@@ -104,7 +105,7 @@ class Handler {
         control: mut<Control>, reports: mut<Reports>): boolean | null {
         const span = syntax.span(this.site);
         if (this.finalizing()) {
-            if (control.live() && !writes.journal.collect(this.finalMark, this.site.index(), this.changed, headers.editTypes(), span, reports)) return null;
+            if (control.live() && !writes.journal.collect(this.finalMark, this.site.position, this.changed, headers.editTypes(), span, reports)) return null;
             if (writes.loans !== null) {
                 if (!reports.admitWork(chargeFlow, rowCount(this.transfers), span)) return null;
                 for (let index: uint32 = 0; index < rowCount(this.transfers); index += 1) {
@@ -115,13 +116,13 @@ class Handler {
             return false;
         }
         if (control.live()) {
-            if (!writes.journal.collect(this.split.mark, this.site.index(), this.normal, headers.editTypes(), span, reports)) return null;
-            if (this.finalizer !== null && !writes.journal.collect(this.split.mark, this.site.index(), this.combined, headers.editTypes(), span, reports)) return null;
+            if (!writes.journal.collect(this.split.mark, this.site.position, this.normal, headers.editTypes(), span, reports)) return null;
+            if (this.finalizer !== null && !writes.journal.collect(this.split.mark, this.site.position, this.combined, headers.editTypes(), span, reports)) return null;
         }
         if (!writes.journal.rewind(this.split.mark, span, reports)) return null;
-        const clause = syntax.catchClause(this.site);
-        const body = syntax.catchBody(this.site);
-        if (clause !== null && body !== null && this.section.index() !== body.index()) {
+        const clause = legacyCatchClause(syntax, this.site);
+        const body = legacyCatchBody(syntax, this.site);
+        if (clause !== null && body !== null && this.section.position !== body.position) {
             this.section = body;
             let failures = new Incoming();
             const count = rowCount(this.transfers);
@@ -140,7 +141,7 @@ class Handler {
             this.catches = failures.paths !== 0;
             if (!writes.journal.resume(failures, headers.editTypes(), span, reports)) return null;
             builder.decide(clause, evaluation(actCatch, headers.editTypes().primitive(kindVoid)));
-            const parameter = syntax.catchParameter(this.site);
+            const parameter = legacyCatchParameter(syntax, this.site);
             if (parameter !== null) {
                 const error = headers.editTypes().errorType();
                 const catchParameter = builder.output.ops.addLocalAction(actCatchParameter, error, parameter, error, valueMode);
@@ -233,7 +234,7 @@ export class Handlers {
         const position = this.pending();
         if (position === null) return null;
         const frame = this.at(position);
-        return loop !== null && loop.index() > frame.site.index() ? null : frame.protectedOwner();
+        return loop !== null && loop.position > frame.site.position ? null : frame.protectedOwner();
     }
 
     intercept(target: NodeId | null): uint32 | null {
@@ -241,7 +242,7 @@ export class Handlers {
         if (depth === 0) return null;
         const top = this.at(depth - 1);
         const position = top.finalizing() ? top.recipient : depth - 1;
-        if (position === null || (target !== null && target.index() >= this.at(position).site.index())) return null;
+        if (position === null || (target !== null && target.position >= this.at(position).site.position)) return null;
         return position;
     }
 }

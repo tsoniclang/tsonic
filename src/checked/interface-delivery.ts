@@ -2,7 +2,7 @@ import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../pl
 import type { ReceiverAccess } from "../platform/vocabulary.js";
 import { issueCredential } from "../platform/identity.js";
 import { InterfaceSupply } from "../check/interfaces.js";
-import type { WitnessId } from "../model/ids.js";
+import { type WitnessId } from "../base/ids.js";
 import { Error, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { ProgramData } from "./data.js";
 import type { DeclarationRef, EntryRef, NodeRef, TypeRef } from "./references.js";
@@ -38,15 +38,15 @@ export class CheckedInterfaceDelivery {
 
     sourceType(): TypeRef {
         const view = readRecord(this, this.slot, "CheckedInterfaceDelivery");
-        return issueCredential(view.data.refs.type, view.supply.source.index());
+        return issueCredential(view.data.refs.type, view.supply.source.position);
     }
     interfaceType(): TypeRef {
         const view = readRecord(this, this.slot, "CheckedInterfaceDelivery");
-        return issueCredential(view.data.refs.type, view.supply.destination.index());
+        return issueCredential(view.data.refs.type, view.supply.destination.position);
     }
     claimHead(): NodeRef {
         const view = readRecord(this, this.slot, "CheckedInterfaceDelivery");
-        return issueCredential(view.data.refs.node, view.supply.head.index());
+        return issueCredential(view.data.refs.node, view.supply.head.position);
     }
     access(): ReceiverAccess {
         return receiverAccess(readRecord(this, this.slot, "CheckedInterfaceDelivery").supply.access);
@@ -62,13 +62,13 @@ export class CheckedInterfaceDelivery {
     requirementAt(slot: owned<uint32>): DeclarationRef {
         const view = readRecord(this, this.slot, "CheckedInterfaceDelivery");
         if (view.witness === null) throw new Error("Open interface delivery");
-        return issueCredential(view.data.refs.declaration, view.data.bodies.interfaces().table(view.witness).at(slot).requirement.index());
+        return issueCredential(view.data.refs.declaration, view.data.bodies.interfaces().table(view.witness).at(slot).requirement.position);
     }
 
     implementationAt(slot: owned<uint32>): EntryRef {
         const view = readRecord(this, this.slot, "CheckedInterfaceDelivery");
         if (view.witness === null) throw new Error("Open interface delivery");
         const target = view.data.bodies.interfaces().table(view.witness).at(slot).target;
-        return issueCredential(view.data.refs.entry, view.data.bodies.targetEntry(target).index());
+        return issueCredential(view.data.refs.entry, view.data.bodies.targetEntry(target).position);
     }
 }

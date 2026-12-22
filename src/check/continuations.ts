@@ -1,10 +1,10 @@
-import { chargeFlow } from "../model/charges.js";
-import type { NodeId } from "../model/ids.js";
-import type { Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
+import { type NodeId } from "../syntax/node.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { Span } from "../source/span.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 
 export class CrossingId implements ImplicitlyCopyable {
     private readonly position: uint32;
@@ -49,7 +49,7 @@ export class Crossings {
         while (left !== null) {
             if (!reports.admitWork(chargeFlow, 1, site)) return null;
             const row = this.at(left);
-            seen.insert(row.cut.index(), 0, 0);
+            seen.insert(row.cut.position, 0, 0);
             left = row.previous;
         }
         let result = first;
@@ -58,7 +58,7 @@ export class Crossings {
             if (!reports.admitWork(chargeFlow, 1, site)) return null;
             const row = this.at(right);
             right = row.previous;
-            if (seen.insert(row.cut.index(), 0, 0) === null) result = this.extend(row.cut, result);
+            if (seen.insert(row.cut.position, 0, 0) === null) result = this.extend(row.cut, result);
         }
         return result;
     }
