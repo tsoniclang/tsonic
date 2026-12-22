@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { packageFiles } from "./tar.mjs";
 
-export const pin = Object.freeze(JSON.parse(await readFile(new URL("lock.json", import.meta.url), "utf8")));
+export const pin = JSON.parse(await readFile(new URL("lock.json", import.meta.url), "utf8"));
 export const digest = bytes => createHash("sha256").update(bytes).digest("hex");
 
 async function download() {
