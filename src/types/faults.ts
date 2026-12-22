@@ -29,6 +29,10 @@ export function unaryFails(operation: NumericOperation, operand: NumericBits | n
     return operand === null || calculationFails(operation, operand, null);
 }
 
+export function shiftWidth(operation: NumericOperation): uint32 | null {
+    return shift(operation.operator) ? widthOf(operation.domain) : null;
+}
+
 // The count of a shift is a uint32.
 export function arithmeticFails(operation: NumericOperation, left: NumericBits | null, right: NumericBits | null): boolean {
     const operator = operation.operator;

@@ -3,11 +3,11 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import type { BodyRows } from "../core/body.js";
 import { ArrayBuild } from "../core/build.js";
-import { type Constant, ScalarConstant, StaticConstant } from "../core/constant.js";
+import { type Constant } from "../core/constant.js";
 import type { Origin } from "../core/origin.js";
-import { Bound, Test } from "../core/compute.js";
+import { Arithmetic, Bound, Convert, Test, Unary } from "../core/compute.js";
 import type { OperationRow } from "../core/operation.js";
-import { issueCALL02, issueINDEX01 } from "../diagnostics/codes.js";
+import { issueCALL02, issueINDEX01, issueNUM04 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList } from "../platform/list.js";
@@ -16,6 +16,7 @@ import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation.js";
 import { partition } from "../types/patterns.js";
 import type { TypeRow } from "../types/type-rows.js";
+import { type InvalidShift, Numbers } from "./numbers.js";
 import type { Relocation } from "./relocate.js";
 
 export class Locations implements ImplicitlyCopyable {
@@ -29,12 +30,13 @@ export class Locations implements ImplicitlyCopyable {
 }
 
 export interface Sites {
+    shift(origin: Origin): Locations;
     index(origin: Origin): Locations;
     array(origin: Origin): Span;
 }
 
 export class Dimensions {
-    private readonly constants: borrow<Arena<Constant>, constants>;
+    readonly constants: borrow<Arena<Constant>, constants>;
     private readonly sites: borrow<Sites, sites>;
     readonly site: Span;
 
@@ -44,25 +46,14 @@ export class Dimensions {
         this.site = site;
     }
 
-    private size(types: Types, map: Relocation, id: Id<Constant>): uint32 {
-        const row = this.constants.at(id);
-        if (is<ScalarConstant>(row)) return row.value.bits.low;
-        if (!is<StaticConstant>(row)) throw new Error("Expected a numeric bound");
-        const size = types.size(map.type(row.term));
-        if (size === null) throw new Error("Open dimension");
-        return size;
+    shift(count: InvalidShift, origin: Origin, reports: mut<Reports>): void {
+        const sites = this.sites.shift(origin);
+        reports.report(Finding.difference(issueNUM04, sites.primary, sites.related, count.width - 1, count.count));
     }
 
-    bound(types: Types, map: Relocation, op: Bound, origin: Origin, reports: mut<Reports>): boolean {
-        const index = op.index;
-        const length = op.length;
-        if (!is<Id<Constant>>(index) || !is<Id<Constant>>(length)) return true;
-        const known = this.size(types, map, index);
-        const size = this.size(types, map, length);
-        if (known < size) return true;
+    bound(index: uint32, size: uint32, origin: Origin, reports: mut<Reports>): void {
         const sites = this.sites.index(origin);
-        reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, known));
-        return false;
+        reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, index));
     }
 
     array(types: Types, map: Relocation, op: ArrayBuild, origin: Origin, reports: mut<Reports>): boolean {
@@ -82,11 +73,28 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
     const first = reports.findingCount();
     const site = dimensions.site;
     let valid = true;
+    let numbers = new Numbers(dimensions.constants, rows);
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
         if (reports.stopped()) return false;
         const row = rows.operations.at(new Id<OperationRow>(i));
         const op = row.operation;
-        if (is<Bound>(op) && !dimensions.bound(types, map, op, row.origin, reports)) valid = false;
+        if (is<Arithmetic>(op)) {
+            const issue = numbers.pair(types, map, op, i);
+            if (issue !== null) {
+                dimensions.shift(issue, row.origin, reports);
+                valid = false;
+            }
+        } else if (is<Unary | Convert>(op)) numbers.single(types, map, op, i);
+        else if (is<Bound>(op)) {
+            const index = numbers.value(types, map, op.index);
+            const size = numbers.value(types, map, op.length);
+            if (index === null || size === null) continue;
+            if (index.low < size.low) map.prove(i);
+            else {
+                dimensions.bound(index.low, size.low, row.origin, reports);
+                valid = false;
+            }
+        }
         if (is<ArrayBuild>(op) && !dimensions.array(types, map, op, row.origin, reports)) valid = false;
         if (!is<Test>(op)) continue;
         const source = map.type(rows.places.at(op.place).type);

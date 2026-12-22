@@ -25,6 +25,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | instances/relocate | Translate operand and target ids between a template and its instance | Forming types |
 | instances/substitute | Substitute a verified body, its places, slots, operations, constants and targets | Choosing calls |
 | instances/normalize | Restore canonical tests, steps and conversions for closed unions | Ownership decisions |
+| instances/numbers | Recover numeric results of closed scalar operations and prove absence of faults | Evaluating user functions or mutable reads |
 | instances/checks | Repartition tests and discharge delayed checks on actual inputs | Running a verifier rule |
 | program/applications | Bind selected keys and project the owner and actuals of nested applications | Source selection |
 | program/translation | Check a source once and lower it for a given table of targets | Choosing the roots |
@@ -90,6 +91,10 @@ A value of an unknown type `T` or an application `F<T>` might need explicit comp
 In `a[0]` on `FixedArray<int32, N>`, the open body compares an ordinary index with a `StaticConstant(uint32, N)`. The same length operand serves `Fin.from<N>(i)`. Neither test can assume the length. Resolve the operand against the applied environment, then check the known index and the size of every explicit initializer. For `N = 0`, the first example gives INDEX01 on `0` with `a` and the call that supplied the length as the related sites, in that order. For `N = 1` the index is in range. A runtime index still needs a check. Only a scalar constant can enter the program for this term.
 
 For a count mismatch that depends on specialization, CALL02 points at the construction and relates the first call that requested that closed key. Carry this site across forwarding in a template. It has no part in key equality. A count already known in the source continues to relate the constructor head.
+
+### Calculated operands
+
+For each body, walk the original operations in their stored order. A scalar operand, a closed static term or the unprojected result of a numeric calculation can give exact bits. Keep these facts only for fresh numeric temporaries. A conversion or arithmetic fault gives no value. Read an unknown place as unknown even if a nearby store wrote a literal. Use the same numeric domain operations as typing. A closed shift outside its width gives NUM04 at the count with the left operand and first requesting call as related sites. A computed index such as `N - 1` retains its source span. Keep the original operations and all operand evaluations. Clear an existing failure flag only when the shared fault rules or the checked bounds prove it safe.
 
 ## 6. Interface calls
 

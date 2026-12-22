@@ -179,4 +179,36 @@ export function checkTemplates(client, check, accepted) {
                 [["LOCAL01", text.indexOf("<n>") + 1, text.indexOf("n = uint32")]]);
         }
     });
+
+    test("an applied count is checked through arithmetic and the diagnostic retains both origins", () => {
+        const source = (n, operation) => `
+            function scale<N extends comptime<uint32>>(v: int32): int32 {
+                let x = v;
+                ${operation}
+            }
+            export function run(): int32 { return scale<${n}>(1); }
+        `;
+        for (const operation of ["return x << (N + 1);", "x <<= (N + 1); return x;"]) {
+            accepted(check({ "entry.ts": source(30, operation) }));
+            const text = source(31, operation);
+            const result = check({ "entry.ts": text });
+            assert.equal(result.program, null);
+            assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
+                [["NUM04", text.indexOf("(N + 1)"), [text.indexOf("x <<"), text.indexOf("scale<31>")], 31, 32]]);
+        }
+    });
+
+    test("an index computed from a static operand is checked at the original subscript", () => {
+        const source = (n) => `
+            import { FixedArray } from "tsonic/collections";
+            function last<N extends comptime<uint32>>(a: FixedArray<int32, N>): int32 { return a[N - 1]; }
+            export function run(a: FixedArray<int32, ${n}>): int32 { return last<${n}>(a); }
+        `;
+        accepted(check({ "entry.ts": source(1) }));
+        const text = source(0);
+        const result = check({ "entry.ts": text });
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related.map(r => r.start), d.expected, d.actual]),
+            [["INDEX01", text.indexOf("N - 1"), [text.indexOf("a[N"), text.indexOf("last<0>")], 0, 4294967295]]);
+    });
 }

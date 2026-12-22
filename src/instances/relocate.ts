@@ -5,7 +5,7 @@ import { AbsentConstant, CallableConstant, type Constant, type ConstantId, Scala
 import type { InstanceId, InstanceKey } from "../core/key.js";
 import type { Operand, Taken } from "../core/place.js";
 import type { Run } from "../core/run.js";
-import { Error, is, type uint32 } from "../platform/core.js";
+import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 
@@ -14,6 +14,7 @@ export class Relocation {
     types: PairIndex;
     targets: PairIndex;
     matches: PairIndex;
+    private safe: PairIndex;
     private readonly source: Run<Constant>;
     private readonly first: uint32;
 
@@ -23,7 +24,11 @@ export class Relocation {
         this.types = new PairIndex();
         this.targets = new PairIndex();
         this.matches = new PairIndex();
+        this.safe = new PairIndex();
     }
+
+    prove(this: mut<Relocation>, position: uint32): void { this.safe.insert(position, 0, 0); }
+    fails(position: uint32, possible: boolean): boolean { return possible && this.safe.lookup(position, 0) === null; }
 
     type(id: TypeId): TypeId {
         const result = this.types.lookup(id.position, 0);

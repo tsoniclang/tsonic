@@ -14,8 +14,8 @@ import { Locations, type Sites } from "../instances/checks.js";
 import type { Headers } from "../signatures/completed.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
-import { Call, Construct, Index, Member } from "../syntax/expression.js";
-import { Assignment, Local, Uninitialized } from "../syntax/statement.js";
+import { Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
+import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statement.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ungroup } from "../typing/calls.js";
@@ -55,6 +55,17 @@ export class DimensionSites implements Sites {
         const index = ungroup(this.syntax, data.index.of(node));
         const base = ungroup(this.syntax, data.receiver.of(node));
         return new Locations(this.syntax.span(index), this.syntax.span(base));
+    }
+
+    shift(origin: Origin): Locations {
+        const statement = this.syntax.production(origin.node);
+        const node = is<Evaluation>(statement) ? statement.expression.of(origin.node) : origin.node;
+        const operation = this.syntax.production(node);
+        if (is<Assignment>(operation)) {
+            return new Locations(this.syntax.span(operation.value.of(node)), this.syntax.span(operation.target.of(node)));
+        }
+        if (!is<Binary>(operation)) throw new Error("Expected a shift expression");
+        return new Locations(this.syntax.span(operation.right.of(node)), this.syntax.span(operation.left.of(node)));
     }
 
     array(origin: Origin): Span {

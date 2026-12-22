@@ -26,27 +26,25 @@ function step(map: Relocation, row: Step): Step {
     return new PayloadStep(map.type(row.type));
 }
 
-function operation(types: Types, map: Relocation, op: Operation, rows: mut<BodyRows>): Operation {
+function operation(types: Types, map: Relocation, op: Operation, rows: mut<BodyRows>, position: uint32): Operation {
     if (is<Write>(op)) return new Write(op.place, map.taken(op.value));
     if (is<Call>(op)) return new Call(op.result, map.target(op.target), op.inputs);
     if (is<Arithmetic>(op)) {
         const pair = new NumericOperation(op.operator, op.domain, op.policy);
-        return new Arithmetic(op.result, pair, map.operand(op.left), map.operand(op.right), op.fails);
+        return new Arithmetic(op.result, pair, map.operand(op.left), map.operand(op.right), map.fails(position, op.fails));
     }
     if (is<Unary>(op)) {
         const unary = new NumericOperation(op.operator, op.domain, op.policy);
-        return new Unary(op.result, unary, map.operand(op.operand), op.fails);
+        return new Unary(op.result, unary, map.operand(op.operand), map.fails(position, op.fails));
     }
     if (is<Compare>(op)) return new Compare(op.result, op.relation, op.subject, map.operand(op.left), map.operand(op.right));
     if (is<Not>(op)) return new Not(op.result, map.operand(op.operand));
     if (is<Convert>(op)) {
         const conversion = new NumericConversion(op.from, op.to, op.policy);
-        return new Convert(op.result, conversion, map.operand(op.operand), op.fails);
+        return new Convert(op.result, conversion, map.operand(op.operand), map.fails(position, op.fails));
     }
     if (is<Bound>(op)) {
-        // checks has rejected any invalid constant pair.
-        const known = is<Id<Constant>>(op.index) && is<Id<Constant>>(op.length);
-        return new Bound(map.operand(op.index), map.operand(op.length), op.fails && !known);
+        return new Bound(map.operand(op.index), map.operand(op.length), map.fails(position, op.fails));
     }
     if (is<Test>(op)) return test(types, map, op, rows.pool);
     if (is<Begin>(op)) return new Begin(op.result, map.type(op.type));
@@ -90,7 +88,7 @@ export function substitute(types: Types, template: Template, map: Relocation, co
     }
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
         const row = rows.operations.at(new Id<OperationRow>(i));
-        const closed = operation(types, map, row.operation, result);
+        const closed = operation(types, map, row.operation, result, i);
         result.operations.add(new OperationRow(row.origin, closed));
     }
     for (let i: uint32 = 0; i < rows.scopes.count(); i += 1) result.scopes.add(new ScopeMark());
