@@ -125,7 +125,6 @@ class Loading {
 
     load(this: mut<Loading>, source: Source, memory: mut<Memory>, account: mut<Account>, id: ConstantId): Cell | null {
         const result = this.one(source, memory, account, id);
-        if (result === null) return null;
         while (rowCount(this.waiting) !== 0) {
             const next = popRow(this.waiting);
             const cell = this.one(source, memory, account, next.from);
@@ -188,7 +187,6 @@ function copyCell(memory: mut<Memory>, account: mut<Account>, waiting: mut<List<
 export function copyOf(memory: mut<Memory>, account: mut<Account>, cell: Cell): Cell | null {
     let waiting = createList<Pair>();
     const result = copyCell(memory, account, waiting, cell);
-    if (result === null) return null;
     while (rowCount(waiting) !== 0) {
         const next = popRow(waiting);
         const positions = memory.positions(next.from);

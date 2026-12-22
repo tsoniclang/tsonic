@@ -105,9 +105,7 @@ function receiver(machine: mut<Machine>, value: ShownValue, takes: boolean): Cel
     if (!takes) return plainCell(value.inside);
     if (!value.owner) throw new Error("The interface value does not own its object");
     const place = owned(new Spot(value.inside, null));
-    const cell = machine.memory.read(place.object, place.position);
-    machine.memory.write(place.object, place.position, emptyCell);
-    return cell;
+    return machine.memory.read(place.object, place.position);
 }
 
 function enter(machine: mut<Machine>, source: Source, account: mut<Account>, call: Call,
@@ -134,15 +132,6 @@ function enter(machine: mut<Machine>, source: Source, account: mut<Account>, cal
     begin(machine, source, id, slots, environment);
 }
 
-// The message of the error is taken like any input. Nothing can read it yet.
-function createError(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, call: Call): void {
-    for (let position: uint32 = 0; position < call.inputs.count; position += 1) {
-        const taken = code.body.rows.taken.at(code.body.rows.pool.at(call.inputs, position));
-        if (take(machine, source, account, code, taken) === null) return;
-    }
-    if (call.result !== null) give(machine, call.result, plainCell(new ErrorValue(faultThrow, null)));
-}
-
 // Enters the body. The operation is complete when that ends, or here for an error that is created.
 export function call(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
     operation: Call): Prohibited | null {
@@ -151,7 +140,8 @@ export function call(machine: mut<Machine>, source: Source, account: mut<Account
     if (is<Id<InstanceKey>>(target)) enter(machine, source, account, operation, target);
     else if (is<Id<ClosureKey>>(target)) enter(machine, source, account, operation, target);
     else {
-        createError(machine, source, account, code, operation);
+        // An error is created. Nothing can read its message, so it stays where it is.
+        if (operation.result !== null) give(machine, operation.result, plainCell(new ErrorValue(faultThrow, null)));
         machine.advance(source);
     }
     return null;

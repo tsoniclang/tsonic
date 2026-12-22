@@ -87,11 +87,11 @@ test("the last element of an array is released first, and an element that was ne
         released(code, () => {
             code.write([first], code.items(code.temporary(three), [1, 2, 3].map(number => log.make(code, place, number))));
             code.write([second], code.fill(code.temporary(many)));
-            for (const [at, number] of [[7, 17], [900, 19]]) {
+            for (const [at, number] of [[900, 19], [7, 17], [500, 18]]) {
                 code.write([second, fixed(program.number(at, "uint32"), maybe)], code.widen(code.temporary(maybe), log.owner, log.make(code, place, number)));
             }
         }, () => [{ place: [second], type: many }, { place: [first], type: three }]);
-    }), [19, 17, 3, 2, 1]);
+    }), [19, 18, 17, 3, 2, 1]);
 });
 
 test("a function value releases what it owns, the last capture first, and an interface value its object", () => {
@@ -146,8 +146,9 @@ test("a release by arm, by flag and in one of two orders", () => {
 });
 
 test("each edge changes its flags before its releases, and an error in a release when it takes over", () => {
-    for (const kind of ["completed", "failed", "called", "left", "thrown", "released", "replaced"]) {
-        const way = { called: "failed", thrown: "left", replaced: "released" }[kind] ?? kind;
+    for (const kind of ["completed", "failed", "called", "left", "thrown", "released", "replaced", "kept"]) {
+        // The new value of `kept` is not released, so nothing else goes over its edge.
+        const way = { called: "failed", thrown: "left", replaced: "released", kept: "released" }[kind] ?? kind;
         const program = new Program(), log = new Log(program), { int32 } = program, broken = program.record("Broken", { number: int32, log: [log.type, "change"] });
         failing(program, log, broken);
         const failure = program.code();
@@ -160,7 +161,7 @@ test("each edge changes its flags before its releases, and an error in a release
             inner.write([one], log.make(inner, place, 1));
             exits[inner.scope(() => {
                 if (way === "released") inner.write([other], log.make(inner, place, 2, broken));
-                if (kind === "replaced") {
+                if (kind === "replaced" || kind === "kept") {
                     inner.write([other], log.make(inner, place, 3, broken));
                     previous.set(inner.last(), [{ place: [other], type: broken }]);
                 } else if (kind === "called") inner.call(thrower, []);
@@ -169,14 +170,14 @@ test("each edge changes its flags before its releases, and an error in a release
                 else if (kind === "thrown") inner.raise(inner.builtIn("error", program.failure(), [{ constant: program.textValue("x") }], inner.temporary(program.failure())));
                 else log.note(inner, place, 7);
                 edge = [inner.last(), kind === "released" ? "completed" : way];
-            })] = way === "released" ? [[...edge, [{ place: [other], type: broken }]]] : [];
+            })] = way === "released" && kind !== "kept" ? [[...edge, [{ place: [other], type: broken }]]] : [];
         });
         const flagged = [{ place: [one], type: log.owner, flag: 0 }];
         exits[outer] = [[edge[0], way, flagged], [inner.last() - 1, "completed", flagged]];
         for (let mark = 0; mark < exits.length; mark += 1) exits[mark] ??= [];
         inner.facts({ exits, previous, flags: [{ set: [[edge[0], way]], clear: [] }] });
         const code = inner.done("inner");
-        const expected = { completed: [7, 1], failed: [1, -1], called: [1, -1], left: [1], thrown: [1, -1], released: [7, 2, 1, -1], replaced: [2, 3, 1, -1] }[kind];
+        const expected = { completed: [7, 1], failed: [1, -1], called: [1, -1], left: [1], thrown: [1, -1], released: [7, 2, 1, -1], replaced: [2, 3, 1, -1], kept: [2, 1, -1] }[kind];
         const events = log.events((code2, at) => code2.protect(() => code2.call(code, [code2.loan(at, log.type)]), () => log.note(code2, at, -1)));
         assert.deepEqual(events, expected, kind);
     }
@@ -252,6 +253,39 @@ test("the flags of a body are clear each time it is called", () => {
     }), [0, 1, 5, 2]);
 });
 
+test("the first function, the first closure, the request and another function have their own flags", () => {
+    const program = new Program(), { truth, int32 } = program, kinds = { first: [0, 1], closure: [2, 0], start: [1, 2] };
+    // Three owners and three flags. The function sets two of them.
+    const write = (log, code, place, kind) => {
+        const owners = [0, 1, 2].map(at => log.own(code, place, at + 1));
+        code.choose({ constant: program.truthValue(true) }, () => {});
+        const choose = code.last();
+        return () => {
+            const end = code.end(), steps = owners.map((it, at) => ({ place: [it], type: log.owner, flag: at }));
+            code.facts({ exits: [[[end, "left", steps]]], flags: owners.map((_, at) => ({ set: kinds[kind].includes(at) ? [[choose, "yes"]] : [], clear: [] })) });
+        };
+    };
+    const called = (log, code, kind, slot) => { write(log, code, [code[slot](log.type, "change"), target(log.type)], kind)(); return code; };
+    const log = new Log(program, 64, log => called(log, program.code(), "first", "input").done("first"));
+    const closure = called(log, program.code(), "closure", "captured").doneClosure(), call = program.callable([]);
+    const inner = program.code(), place = [inner.input(log.type, "change"), target(log.type)], finish = write(log, inner, place, "start");
+    inner.call(log.first, [inner.loan(place, log.type)]);
+    log.note(inner, place, 8);
+    inner.callValue(inner.close(inner.temporary(call), closure, [[inner.loan(place, log.type), place]]), []);
+    log.note(inner, place, 9);
+    finish();
+    const body = inner.done("start");
+    assert.deepEqual([log.first, closure], [0, 0]);
+    // These flags come from `verify`: of 4 and 5 only the second one is moved away and released earlier.
+    assert.deepEqual(log.events((code, at) => code.scope(() => {
+        const number = code.local(int32), owners = [4, 5].map(value => log.own(code, at, value));
+        code.writeConstant([number], program.number(5));
+        owners.forEach((it, index) => code.choose([code.compare(code.temporary(truth), "equal", [number], index + 4)],
+            () => code.scope(() => code.move(code.temporary(log.owner), [it]))));
+        code.call(body, [code.loan(at, log.type)]);
+    })), [5, 1, 2, 8, 1, 3, 9, 2, 3, 4]);
+});
+
 test("a change with `unless` sees the other flag as it was before the operation", () => {
     for (const before of [true, false]) for (const first of [true, false]) for (const change of ["set", "clear"]) for (const goal of ["set", "clear"]) {
         const program = new Program(), log = new Log(program), named = first ? 0 : 1, other = 1 - named, flags = [];
@@ -317,11 +351,13 @@ test("facts that do not fit the body are found when it runs", () => {
     const wrong = {
         "released twice": (code, it, type, note) => released(code, note, () => [1, 2].map(() => ({ place: [it], type }))),
         "moved twice": (code, it, type) => { for (const _ of [1, 2]) code.move(code.temporary(type), [it]); },
+        "taken twice": (code, it, type) => { const once = code.move(code.temporary(type), [it]); for (const _ of [1, 2]) code.write([code.local(type)], once); },
+        "lent after a move": (code, it, type) => { code.move(code.temporary(type), [it]); code.loan([it], type); },
         "released after a move": (code, it, type) => released(code, () => code.move(code.temporary(type), [it]), () => [{ place: [it], type }]),
     };
     for (const [name, write] of Object.entries(wrong)) {
         const program = new Program(), log = new Log(program);
-        assert.throws(() => log.events((code, place) => write(code, log.own(code, place, 1), log.owner, () => log.note(code, place, 1))), /empty|twice/, name);
+        assert.throws(() => log.events((code, place) => write(code, log.own(code, place, 1), log.owner, () => log.note(code, place, 1))), /empty|twice|taken before/, name);
     }
     const others = {
         "copied before it is complete": [/copied/, (code, program) => {

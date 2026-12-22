@@ -99,13 +99,11 @@ export function store(machine: mut<Machine>, source: Source, account: mut<Accoun
     const cell = lent ?? take(machine, source, account, code, write.value);
     if (cell === null) return;
     const target = owned(resolve(machine, source, code, write.place));
-    const value = cell.value;
-    const loan = is<CellPlace>(value) || is<ConstantPlace>(value) || is<ZeroPlace>(value);
-    if (place.steps.count === 0 || loan || isUnion(source.types(), place.type)) {
+    if (isUnion(source.types(), place.type)) {
         put(machine, account, target, cell);
         return;
     }
     // The payload of a union changes, and its arm stays.
     const arm = machine.memory.read(target.object, target.position).arm;
-    put(machine, account, target, new Cell(value, arm));
+    put(machine, account, target, new Cell(cell.value, arm));
 }

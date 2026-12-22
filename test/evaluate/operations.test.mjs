@@ -294,7 +294,116 @@ test("the zero of each type, and an array without one", () => {
             code.testArm(code.temporary(truth), [maybes, pick(maybe)], absence), code.testArm(code.temporary(truth), [maybes, pick(maybe)], int32),
             code.testArm(code.temporary(truth), [pair], absence), code.testArm(code.temporary(truth), [pair], int32)]);
     }), [true, true, false, true, false, true, false]);
+    for (const [text, first] of [[true, "absence"], [false, "text"]]) {
+        const program = new Program(), union = text ? program.union(program.text, program.absence) : program.union(program.truth, program.text), two = program.array(union, 2), name = program[first];
+        assert.equal(result(program, program.truth, code => {
+            const it = text ? code.fill(code.temporary(two)) : code.local(union);
+            if (!text) code.writeConstant([it], program.aggregate(union, [program.textValue("x")]));
+            return code.testArm(code.temporary(program.truth), text ? [it, fixed(program.number(1, "uint32"), union)] : [it], name);
+        }), true);
+    }
     const list = new Program(), either = list.union(list.int32, list.text), pair = list.array(either, 2);
     assert.deepEqual(result(list, pair, code => code.items(code.temporary(pair), [[list.int32, list.number(0)], [list.text, list.textValue("")]].map(([type, value]) =>
         code.widen(code.temporary(either), type, { constant: value })))), [[0], [""]]);
+});
+
+test("every element of a filled constant is found", () => {
+    const program = new Program(), { int32, uint32 } = program, row = program.array(int32, 10), changes = { 1: 11, 4: 14, 5: 15, 8: 18 };
+    const it = program.constant("row", row, program.filled(row, Object.fromEntries(Object.entries(changes).map(([at, value]) => [at, program.number(value)]))));
+    assert.deepEqual(result(program, row, code => {
+        const at = slot(code, uint32, constant(program, "uint32", 0)), out = code.items(code.temporary(row), Array.from({ length: 10 }, () => ({ constant: program.number(-1) })));
+        for (let position = 0; position < 10; position += 1) {
+            code.write([out, element(at, int32)], code.copy(code.temporary(int32), code.constantPlace(it, row, element(at, int32))));
+            code.write([at], code.compute(code.temporary(uint32), "Add", [at], constant(program, "uint32", 1), "uint32"));
+        }
+        return out;
+    }), { filled: changes });
+});
+
+test("a constant has the lists of its inner arrays, dense or filled", () => {
+    const program = new Program(), { int32 } = program, inner = program.array(int32, 9), outer = program.array(inner, 9), at = position => fixed(program.number(position, "uint32"), inner);
+    const list = values => program.filled(inner, Object.fromEntries(Object.entries(values).map(([position, value]) => [position, program.number(value)])));
+    assert.deepEqual(result(program, outer, code => {
+        const it = code.local(outer), dense = Array.from({ length: 9 }, (_, position) => ({ constant: program.number(position + 1) }));
+        code.write([it], code.items(code.temporary(outer), Array.from({ length: 9 }, (_, position) => position === 2 ? code.items(code.temporary(inner), dense)
+            : position === 4 || position === 7 ? { constant: list({ 1: position, 6: 60 + position }) } : code.fill(code.temporary(inner)))));
+        return [it];
+    }), Array.from({ length: 9 }, (_, position) => position === 2 ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : { filled: position === 4 || position === 7 ? { 1: position, 6: 60 + position } : {} }));
+});
+
+test("a zero, a constant and an object are lent as the arm of a union, and copied from there", () => {
+    for (const kind of ["zero", "constant", "object"]) {
+        const program = new Program(), { int32, absence, truth } = program, point = program.record("Point", { x: int32 }), row = program.array(int32, 9);
+        const type = kind === "zero" ? int32 : point, maybe = program.union(type, absence), all = program.record("All", { value: maybe, arm: truth });
+        const list = program.constant("row", row, program.filled(row, { 1: program.number(5) })), known = program.constant("point", point, program.aggregate(point, [program.number(6)]));
+        const callee = program.code(), it = callee.input(maybe, "read"), out = callee.output(all), made = callee.begin(callee.temporary(all));
+        const again = callee.copy(callee.temporary(maybe, "read"), [it]);
+        callee.write([made, field(0, maybe)], callee.copy(callee.temporary(maybe), [again, target(maybe)]));
+        callee.write([made, field(1, truth)], callee.testArm(callee.temporary(truth), [made, field(0, maybe)], type));
+        callee.complete(made);
+        callee.leave(out, made);
+        const read = callee.done("read", out);
+        assert.deepEqual(result(program, all, code => {
+            const place = { zero: () => code.constantPlace(list, row, fixed(program.number(3, "uint32"), int32)), constant: () => code.constantPlace(known, point), object: () => [record(code, point, 7)] }[kind]();
+            const loan = code.lend(code.temporary(type, "read"), place, "read");
+            return code.call(read, [code.widen(code.temporary(maybe, "read"), type, loan)], code.temporary(all));
+        }), [[{ zero: 0, constant: [6], object: [7] }[kind]], true], kind);
+    }
+});
+
+test("only the arm that is active can be used, also as a smaller union", () => {
+    for (const used of ["number", "text", "absence", "small", "other"]) for (const held of ["memory", "constant"]) {
+        const program = new Program(), { int32, text, absence } = program, small = program.union(int32, absence), other = program.union(text, absence), large = program.union(int32, text, absence);
+        const type = { number: int32, text, absence, small, other }[used], it = program.constant("known", large, program.aggregate(large, [program.number(4)]));
+        const run = () => result(program, int32, code => {
+            const own = code.local(large);
+            code.write([own], code.copy(code.temporary(large), code.constantPlace(it, large)));
+            const root = held === "memory" ? [own] : code.constantPlace(it, large), steps = type === small ? [arm(small), arm(int32)] : [arm(type)];
+            code.copy(code.temporary(type === small ? int32 : type), [...root, ...steps]);
+            return slot(code, int32, 1);
+        });
+        if (used === "number" || used === "small") assert.equal(run(), 1);
+        else assert.throws(run, /arm is not active/, used);
+    }
+});
+
+test("an index outside of an object is an error of the compiler", () => {
+    for (const filled of [true, false]) for (const [index, fits] of [[2, true], [3, false], [4, false]]) {
+        const program = new Program(), { int32 } = program, three = program.array(int32, 3);
+        const run = () => result(program, int32, code => {
+            const it = filled ? code.fill(code.temporary(three)) : code.items(code.temporary(three), [0, 0, 0].map(value => ({ constant: program.number(value) })));
+            // Something behind the object, so that a wrong index would find it.
+            const behind = code.items(code.temporary(three), [1, 2, 3].map(value => ({ constant: program.number(value) })));
+            return code.compute(code.temporary(int32), "Add", [it, fixed(program.number(index, "uint32"), int32)], [behind, fixed(program.number(0, "uint32"), int32)]);
+        });
+        if (fits) assert.equal(run(), 1);
+        else assert.throws(run, /No such/, String(index));
+    }
+});
+
+test("truth values have no order", () => {
+    const program = new Program();
+    assert.throws(() => result(program, program.truth, code => code.compare(code.temporary(program.truth), "less", { constant: program.truthValue(true) }, { constant: program.truthValue(false) }, "truth")), /no order/);
+});
+
+test("each operand can be a module constant that is needed first", () => {
+    const place = (code, name) => { const { program } = code; return code.constantPlace(program.constant(name, ...{ number: [program.int32, program.number(6)], index: [program.uint32, program.number(1, "uint32")],
+        truth: [program.truth, program.truthValue(true)], maybe: [code.maybe, program.aggregate(code.maybe, [program.absent()])] }[name]), { number: program.int32, index: program.uint32, truth: program.truth, maybe: code.maybe }[name]); };
+    const cases = {
+        copy: code => code.copy(code.temporary(code.program.int32), place(code, "number")), lend: code => code.lend(code.temporary(code.program.int32, "read"), place(code, "number"), "read"),
+        test: code => code.testArm(code.temporary(code.program.truth), place(code, "maybe"), code.program.absence), choose: code => code.choose(place(code, "truth"), () => {}),
+        unary: code => code.computeOne(code.temporary(code.program.int32), "Complement", place(code, "number")), not: code => code.negate(code.temporary(code.program.truth), place(code, "truth")),
+        convert: code => code.convert(code.temporary(code.program.int64), "int32", "int64", place(code, "number")),
+        index: code => code.bound(place(code, "index"), constant(code.program, "uint32", 3)), length: code => code.bound(constant(code.program, "uint32", 0), place(code, "index")),
+        left: code => code.compute(code.temporary(code.program.int32), "Add", place(code, "number"), 1), right: code => code.compute(code.temporary(code.program.int32), "Add", 1, place(code, "number")),
+        first: code => code.compare(code.temporary(code.program.truth), "equal", place(code, "number"), 1), second: code => code.compare(code.temporary(code.program.truth), "equal", 1, place(code, "number")),
+    };
+    for (const [name, write] of Object.entries(cases)) {
+        const program = new Program(), code = program.code();
+        code.maybe = program.union(program.int32, program.absence);
+        write(code);
+        const evaluation = program.evaluate(code.done("start"), { lazy: true });
+        assert.equal(evaluation.run(), "produced", name);
+        assert.deepEqual(evaluation.asked, ["constant 0"], name);
+    }
 });

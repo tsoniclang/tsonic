@@ -132,22 +132,12 @@ function protectedEnd(machine: mut<Machine>, source: Source, protect: Protect): 
     if (!finalize(machine, protect, null)) machine.advance(source);
 }
 
-// The finalizer has ended normally. What waited goes on, and takes its error out of the slot.
+// The finalizer has ended normally. What waited goes on.
 function finalized(machine: mut<Machine>, source: Source, activity: InFinalizer): void {
     machine.pop();
     const waiting = activity.waiting;
-    const finalizer = activity.protect.finalizer;
-    if (waiting === null || finalizer === null) {
-        machine.advance(source);
-        return;
-    }
-    if (is<Failing>(waiting.goal) || is<Breaking>(waiting.goal)) {
-        const code = codeOf(source, machine.frame().code);
-        if (!is<ErrorValue>(slotCell(machine, code, finalizer.pending).value)) throw new Error("The error is gone");
-        give(machine, finalizer.pending, emptyCell);
-    }
-    machine.current = waiting.edge.operation;
-    machine.departure = waiting;
+    if (waiting === null) machine.advance(source);
+    else machine.departure = waiting;
 }
 
 function drained(machine: mut<Machine>, source: Source, account: mut<Account>, draining: Draining): void {
@@ -165,7 +155,6 @@ function drained(machine: mut<Machine>, source: Source, account: mut<Account>, d
     } else if (is<Replacing>(then)) {
         const code = codeOf(source, machine.frame().code);
         store(machine, source, account, code, then.write);
-        if (account.shortage() !== null) return;
         if (error === null) {
             machine.advance(source);
             return;

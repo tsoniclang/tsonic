@@ -2,11 +2,13 @@ import { element, field, target } from "./build.mjs";
 
 // A program with a list of events that every function can write to, and a class whose hook writes to it.
 export class Log {
-    constructor(program, length = 64) {
+    constructor(program, length = 64, first = () => {}) {
         this.program = program;
         this.items = program.array(program.int32, length);
         this.type = program.record("Log", { count: program.uint32, items: this.items });
         this.owner = program.record("Owner", { number: program.int32, log: [this.type, "change"] });
+        // A function that is written before the hook.
+        this.first = first(this);
         this.hook = this.closes(this.owner);
         program.cleanup(this.owner, [], this.hook);
     }

@@ -94,6 +94,24 @@ test("a call through an interface reaches the function of the class, with a loan
     }), [40, 3, 5, 1, 40, 40, 40]);
 });
 
+test("a loan of an interface value stays with its object when the variable gets another one", () => {
+    const program = new Program(), { int32 } = program, seen = program.view(), point = program.record("Point", { x: int32 }), code = program.code(), self = code.input(point, "read"), first = code.output(int32);
+    code.leave(first, code.copy(code.temporary(int32), [self, target(point), field(0, int32)]));
+    const delivery = program.delivery(point, seen, [code.done("x", first)]), start = program.code(), out = start.output(int32), it = start.local(seen, "read");
+    const show = value => {
+        const made = start.begin(start.temporary(point)), own = start.local(point);
+        start.writeConstant([made, field(0, int32)], program.number(value));
+        start.complete(made);
+        start.write([own], made);
+        start.write([it], start.show(start.temporary(seen, "read"), delivery, start.lend(start.temporary(point, "read"), [own], "read"), "read"));
+    };
+    show(1);
+    const loan = start.lend(start.temporary(seen, "read"), [it, target(seen)], "read");
+    show(2);
+    start.leave(out, start.callMember(0, [loan], start.temporary(int32)));
+    assert.equal(program.value(start.done("start", out)), 1);
+});
+
 test("a function behind an interface can take the value", () => {
     const program = new Program(), { int32 } = program, seen = program.view(), point = program.record("Point", { x: int32 });
     const code = program.code(), self = code.input(point), out = code.output(int32);

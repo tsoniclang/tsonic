@@ -21,6 +21,20 @@ const made = (code, type) => {
     return it;
 };
 
+// A class with a hook that does nothing, and an object of it.
+function closing(program) {
+    const type = program.record("Closing", { x: program.int32 }), hook = program.code();
+    hook.input(type, "change");
+    program.cleanup(type, [], hook.done("close"));
+    return type;
+}
+function closed(code, type) {
+    const it = code.begin(code.temporary(type));
+    code.writeConstant([it, field(0, code.program.int32)], code.program.number(1));
+    code.complete(it);
+    return it;
+}
+
 // An owner of a class without a hook has a plain release at the end. This is one step.
 test("each action has its cost", () => {
     const cases = {
@@ -79,6 +93,26 @@ test("each action has its cost", () => {
             code.close(code.temporary(type), body.doneClosure(), slots.map(it => [code.copy(code.temporary(program.int32), [it]), [it]]));
         }, 5, 32 + 32],
         "an error": [(code, program) => { const type = program.failure(); code.raise(code.builtIn("error", type, [{ constant: program.textValue("x") }], code.temporary(type))); }, 2, 32 + 8],
+        "a release with a hook": [(code, program) => { closed(code, closing(program)); }, 3 + 3, 48 + 80],
+        "releases of parts": [(code, program) => {
+            const type = closing(program), pair = program.record("Pair", { first: type, second: type }), it = code.temporary(pair);
+            program.cleanup(pair, [[1, type], [0, type]]);
+            code.begin(it);
+            for (const at of [0, 1]) code.write([it, field(at, type)], closed(code, type));
+            code.complete(it);
+        }, 10 + 1 + 2 * 3, 64 + 2 * (48 + 80)],
+        "releases of elements": [(code, program) => {
+            const type = closing(program), pair = program.array(type, 2);
+            program.cleanup(pair, [["elements", type]]);
+            code.items(code.temporary(pair), [1, 2].map(() => closed(code, type)));
+        }, 7 + 2 + 2 * 3, 64 + 2 * (48 + 80)],
+        "a release of a capture": [(code, program) => {
+            const type = closing(program), call = program.callable([]), body = program.code(), own = code.local(type);
+            program.cleanup(call);
+            body.captured(type);
+            code.write([own], closed(code, type));
+            code.close(code.temporary(call), body.doneClosure(), [[code.move(code.temporary(type), [own]), [own]]]);
+        }, 6 + 1 + 3, 48 + 48 + 80],
         "a fault": [code => code.compute(code.temporary(code.program.int32), "Divide", 2, 0), 1, 32 + 8],
     };
     for (const [name, [write, steps, bytes]] of Object.entries(cases)) assert.deepEqual(cost(write).slice(0, 2), [steps, bytes], name);
@@ -187,6 +221,26 @@ test("making the constant of a result has a cost and a limit", () => {
         assert.equal(evaluation.run(), "produced");
         assert.equal(evaluation.value(), "refused", name);
         assert.deepEqual(evaluation.trail(), []);
+    }
+});
+
+test("the constant of a filled array costs its elements, and is refused below that", () => {
+    const make = limits => {
+        const program = new Program(), type = program.array(program.int32, 100), code = program.code(), out = code.output(type), it = code.fill(code.temporary(type));
+        for (const at of [3, 70]) code.writeConstant([it, ["constant", program.number(at, "uint32"), program.int32]], program.number(at));
+        code.leave(out, it);
+        return program.evaluate(code.done("start", out), limits);
+    };
+    const full = make({});
+    full.run();
+    const before = full.used();
+    assert.deepEqual(full.value(), { filled: { 3: 3, 70: 70 } });
+    const after = full.used();
+    assert.deepEqual([after[0] - before[0], after[2] - before[2]], [2, 48 + 2 * 32]);
+    for (const bytes of [before[2], before[2] + 47, before[2] + 48, after[2] - 1]) {
+        const evaluation = make({ bytes });
+        evaluation.run();
+        assert.equal(evaluation.value(), "refused");
     }
 });
 
