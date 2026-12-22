@@ -200,7 +200,6 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | `main()` | instance of the program, or null for a library |
 | `site(origin)` | package, module path, start and end in the source |
 | `name(id)` | the written name of a slot |
-| `nested(body, temporary)` | see below |
 
 `Signature { inputs, result, resultContent, origins }`, and `Input { type, content }` with the same `Content` as a slot. `origins` is the result binding of the declaration, for clients that show or check the contract.
 
@@ -219,12 +218,15 @@ A closed instance appears once for each distinct declaration, owner type and arg
 | field | its position in `ClassLayout`. No declaration identity leaves the frontend. |
 | origin | an operation or a declaration. `site(origin)` is the only thing to ask about it. The instance it belongs to is the one that owns the body. |
 
-**Nesting.** A temporary can be written at its use, if
-1. it is written by one operation and taken or read once, in the same block;
-2. every operation between the two is itself nested in the operation that uses it, in the order of its inputs;
-3. no operation between the two can change a place that the first one reads.
+**Nesting.** A target with expressions can write an operation at the place where its result is used. `nesting(verified)` in `program/nesting` answers for each temporary whether that is correct:
+1. The temporary is written by one operation and taken or read once, in the same block.
+2. Every operation between the two is itself nested in the operation that uses it, in the order of its inputs.
+3. No operation between the two can change a place that the using operation reads as an earlier operand. An operation reads its operands when it runs, but `x + f(x)` in a target reads `x` first.
+4. The temporary occurs in no release that is not plain, and does not live across a suspension.
 
-The third rule makes the answer correct for a target that reads its operands late. A backend can still give a nested temporary a name.
+A `Choose` whose two blocks consist of nested operations and a last write to the same temporary counts as one operation that writes it: `test ? a : b`.
+
+The rules assume a target that evaluates inputs from left to right. A backend can still give a nested temporary a name, for example to check its range. Then it names those that are nested before it in the same operation as well, because their order would change otherwise.
 
 ## 8. What each stage uses
 
