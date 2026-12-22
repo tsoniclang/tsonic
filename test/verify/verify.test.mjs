@@ -127,6 +127,23 @@ test("a name is set after a choice only if both arms that go on have set it", ()
     assert.deepEqual(check(body([{ kind: "return" }])).finds, []);
 });
 
+test("a method that reads can be called when the last field of a new object is written", () => {
+    // Type 2 has two fields of type 1. constructor() { this.a = …; this.b = …; this.read(); }
+    const body = (fields, access, kind = "receive") => ({
+        slots: [{ kind: "result", type: 2 }, { kind: "temporary", type: 2 }, { kind: "loan", type: 2, content: access }],
+        operations: [{ kind: "begin", to: 1 }, ...fields.map(field => ({ kind: "set", to: [1, field] })), { kind, to: 2, from: 1, access },
+            { kind: "call", instance: 0, inputs: [2] }, { kind: "set", to: [1, 0] }, { kind: "set", to: [1, 1] }, { kind: "complete", to: 1 }, { kind: "write", to: 0, value: 1 }, { kind: "return" }],
+    });
+    const calls = [{ fails: false, completes: true }], finds = (...given) => {
+        const answer = client.check(build(client, known, body(...given)), effectsOf(calls), known, "", most, text);
+        return Array.from({ length: client.findings(answer) }, (_, i) => [client.codeAt(answer, i), label(client.foundAt(answer, i)), client.declaredLength(answer, i)].join(" "));
+    };
+    assert.deepEqual(finds([0, 1], "read"), []);
+    assert.deepEqual(finds([0, 1], "mut"), ["FIELD03 3 4"]);
+    assert.deepEqual(finds([0], "read"), ["FIELD03 2 4"]);
+    assert.deepEqual(finds([0, 1], "read", "lend"), ["FIELD03 3 0"]);
+});
+
 test("a constant test makes one arm unreachable", () => {
     const body = test => ({
         slots: [local, temporary],

@@ -52,6 +52,7 @@ export function build(client, known, body) {
     const add = {
         copy: row => { place(row.from); client.copy(draft, row.to); },
         move: row => { place(row.from); client.take(draft, row.to); },
+        receive: row => { place(row.from); client.receives(draft, row.to, row.access ?? "read"); },
         pin: row => { place(row.from); client.pin(draft, row.to); },
         unpin: row => client.unpin(draft, row.from),
         lend: row => { place(row.from); client.lend(draft, row.to, row.access ?? "read"); },
