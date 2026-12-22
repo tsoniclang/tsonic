@@ -19,6 +19,8 @@ Each stage has one input type and one output type. An output never changes after
 
 ## 2. Folders of tsonic/src
 
+This is the structure that the code has. The low-level design of each part lists the files of its folders. A folder or a file is added, moved or renamed in the design first and then in the code. A file that is planned is marked as not written yet. A test compares the lists with the disk.
+
 Imports go only to folders further up in this list. No cycles between files either. test/architecture checks both.
 
 | Folder | Owns | Files, by |
@@ -191,7 +193,7 @@ Imports go tree <- printer, tree <- layout <- emit, and project uses all of them
 
 It makes no ownership decision. Release, copy, move and borrow come from the program; layout decides only how they look.
 
-**Every backend has this shape.** A backend for another target is a repository of its own with the same six folders. It reads `Program` and nothing else of the frontend, except the general data structures in `base`. `layout` answers how a type is represented, `emit` turns operations into the tree of the target, `printer` writes it. Nothing under tsonic/src names a target. What a second backend would have to write again in the same way belongs in the frontend.
+**Every backend has this shape.** A backend for another target is a repository of its own with the same six folders. Its design contains the complete list of files, as section "Directory structure" of `docs/design/output.md` does for JavaScript. It reads `Program` and nothing else of the frontend, except the general data structures in `base`. `layout` answers how a type is represented, `emit` turns operations into the tree of the target, `printer` writes it. Nothing under tsonic/src names a target. What a second backend would have to write again in the same way belongs in the frontend.
 
 ## 10. Rules for the code
 
