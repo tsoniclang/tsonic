@@ -10,6 +10,7 @@ import type { Origin } from "../core/origin.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
+import type { Headers } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
 import { Member } from "../syntax/expression.js";
@@ -44,11 +45,13 @@ export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, re
 export class BodyEvidence implements Evidence {
     private readonly syntax: borrow<Syntax, syntax>;
     private readonly constants: borrow<Arena<Constant>, constants>;
+    private readonly headers: borrow<Headers, headers>;
     private readonly demand: borrow<Demand, demand>;
     private readonly self: InstanceId;
     private readonly finishing: boolean;
 
-    constructor(syntax: Syntax, constants: Arena<Constant>, demand: Demand, declaration: DeclarationId) {
+    constructor(syntax: Syntax, constants: Arena<Constant>, demand: Demand, headers: Headers, declaration: DeclarationId) {
+        this.headers = headers;
         this.demand = demand;
         this.self = demand.instance(declaration);
         this.finishing = demand.layouts.terminal(declaration);
@@ -129,7 +132,7 @@ export class BodyEvidence implements Evidence {
     ownPromise(position: uint32): OriginPromise { return this.demand.promises.at(this.self, position); }
 
     terminal(): boolean { return this.finishing; }
-    duty(type: TypeId): Duty { return this.demand.layouts.duty(type); }
-    fieldCount(type: TypeId): uint32 { return this.demand.layouts.fieldCount(type); }
-    field(type: TypeId, position: uint32): Field { return this.demand.layouts.field(type, position); }
+    duty(type: TypeId): Duty { return this.demand.layouts.duty(this.headers, type); }
+    fieldCount(type: TypeId): uint32 { return this.demand.layouts.fieldCount(this.headers, type); }
+    field(type: TypeId, position: uint32): Field { return this.demand.layouts.field(this.headers, type, position); }
 }

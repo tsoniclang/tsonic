@@ -43,10 +43,10 @@ function declaredType(context: Context, annotation: NodeId): TypeId {
     return type;
 }
 
-export function declare(context: Context, rows: mut<TypedRows>, node: NodeId, data: Binding | Uninitialized,
+export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Binding | Uninitialized,
     reports: mut<Reports>): Declaration | null {
-    const syntax = context.bindings.syntax();
     if (!is<Binding>(data)) {
+        const syntax = context.bindings.syntax();
         const name = data.name.of(node);
         const annotation = data.annotation.of(node);
         const type = declaredType(context, annotation);
@@ -66,6 +66,7 @@ export function declare(context: Context, rows: mut<TypedRows>, node: NodeId, da
     if (expression === null) return null;
     const value: TypedExpression = rows.expressions.at(expression);
     if (is<Faulty>(value.meaning)) return null;
+    const syntax = context.bindings.syntax();
     const type = required ?? value.type;
     if (context.headers.types().kind(type).same(kindVoid)) {
         reports.report(Finding.plain(issueLOCAL03, syntax.span(source), syntax.span(name)));
@@ -82,7 +83,7 @@ export function declare(context: Context, rows: mut<TypedRows>, node: NodeId, da
     return new Declaration(id, expression);
 }
 
-export function assign(context: Context, rows: mut<TypedRows>, node: NodeId, data: Assignment,
+export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Assignment,
     reports: mut<Reports>): Store | Update | null {
     const target = data.target.of(node);
     const id = checkExpression(context, rows, new Request(target, null, false), reports);

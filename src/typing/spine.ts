@@ -203,7 +203,7 @@ class Spine {
         }
     }
 
-    private visit(this: mut<Spine>, context: Context, rows: mut<TypedRows>, request: Request,
+    private visit(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, request: Request,
         reports: mut<Reports>): void {
         const syntax = context.bindings.syntax();
         const node = request.node;
@@ -273,7 +273,7 @@ class Spine {
         return rows.expression(node, target.result, selected);
     }
 
-    private finish(this: mut<Spine>, context: Context, rows: mut<TypedRows>, task: Prefix | Joined | Alternatives | Apply | SelectField,
+    private finish(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Prefix | Joined | Alternatives | Apply | SelectField,
         reports: mut<Reports>): ExpressionId {
         if (is<Apply>(task)) return this.apply(context, rows, task, reports);
         const value = this.results.pop();
@@ -291,7 +291,7 @@ class Spine {
         return arms.choice(context, rows, task.node, this.results.pop(), reports);
     }
 
-    run(this: mut<Spine>, context: Context, rows: mut<TypedRows>, request: Request,
+    run(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, request: Request,
         reports: mut<Reports>): ExpressionId | null {
         this.push(request);
         while (rowCount(this.pending) !== 0) {
@@ -319,7 +319,7 @@ class Spine {
     }
 }
 
-export function checkExpression(context: Context, rows: mut<TypedRows>, request: Request,
+export function checkExpression(context: mut<Context>, rows: mut<TypedRows>, request: Request,
     reports: mut<Reports>): ExpressionId | null {
     let spine = new Spine();
     return spine.run(context, rows, request, reports);

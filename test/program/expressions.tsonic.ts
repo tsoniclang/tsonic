@@ -13,6 +13,7 @@ import { type Bindings, bindProject } from "../../src/names/scopes.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import type { InputBytes } from "../../src/platform/input.js";
 import { Demand } from "../../src/program/demand.js";
+import { ResolvedTargets } from "../../src/program/targets.js";
 import { BodyEvidence } from "../../src/program/sites.js";
 import { admit } from "../../src/project/input.js";
 import { resolveHeaders } from "../../src/signatures/headers.js";
@@ -32,18 +33,18 @@ import { verify } from "../../src/verify/verify.js";
 // Check a single body with the declared completion of its direct callees.
 function verified(context: Context, body: TypedBody, demand: mut<Demand>, reports: mut<Reports>): boolean {
     const instance = demand.reserve(context.declaration, reports);
-    if (instance === null || !demand.calls(body, reports)) throw new Error("Stopped reserving a function");
+    if (instance === null || !demand.calls(context.headers, body, reports) || !demand.contracts(context.headers, reports)) throw new Error("Stopped reserving a function");
     const count = demand.close();
     let constants = new Arena<Constant>();
-    const lowered = lower(body, demand, constants, reports);
+    const lowered = lower(body, new ResolvedTargets(context.headers, demand), constants, reports);
     if (lowered === null) throw new Error("Stopped lowering a function");
     let summaries = new Summaries();
     for (let i: uint32 = 0; i < count; i += 1) {
         const result = context.headers.bodyResult(demand.at(i));
         if (result === null) throw new Error("Missing result");
-        summaries.declare(!demand.kind(result).same(kindNever));
+        summaries.declare(!context.headers.types().kind(result).same(kindNever));
     }
-    const evidence = new BodyEvidence(context.bindings.syntax(), constants, demand, context.declaration);
+    const evidence = new BodyEvidence(context.bindings.syntax(), constants, demand, context.headers, context.declaration);
     if (!scan(summaries, instance, lowered, evidence, reports)) throw new Error("Stopped collecting effects");
     const effects = solve(move(summaries));
     const checked = verify(move(lowered), effects, evidence, reports);
@@ -61,15 +62,15 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
     if (!tasks.finishDomains(syntax, reports) || !tasks.finishStorage(bindings, reports)) {
         throw new Error("Header publication failed");
     }
-    const headers = tasks.publish(reports);
+    let headers = tasks.publish(reports);
     const declaration = bindings.declarationAt(bindings.count() - 1);
     const result = headers.bodyResult(declaration);
     if (result === null) throw new Error("No result");
-    const context = new Context(bindings, headers, declaration, result);
+    let context = new Context(bindings, headers, declaration, result);
     const body = checkBody(context, reports);
     if (reports.hasErrors()) return reports.latestCode().name;
     if (body === null) throw new Error("Stopped during typing");
-    let demand = new Demand(bindings, headers);
+    let demand = new Demand(bindings);
     if (!verified(context, body, demand, reports)) {
         if (reports.findingCount() === 2) return "two findings";
         return reports.latestCode().name;
@@ -101,7 +102,7 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
     }
     const value = rows.known.test(rows.expressions, id);
     if (value !== null) return value ? "true" : "false";
-    return typeName(headers.types().kind(rows.expressions.at(id).type));
+    return typeName(context.headers.types().kind(rows.expressions.at(id).type));
 }
 
 class Input {

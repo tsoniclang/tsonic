@@ -8,7 +8,7 @@ import { lower } from "../lowering/lower.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
-import { resolveHeaders } from "../signatures/headers.js";
+import { type HeaderTasks, resolveHeaders } from "../signatures/headers.js";
 import type { Headers } from "../signatures/publication.js";
 import { Constructor, Routine } from "../syntax/declaration.js";
 import { routineFunction, routineMethod, routineStaticMethod } from "../syntax/declaration-roles.js";
@@ -23,9 +23,10 @@ import { publish } from "./declarations.js";
 import { Demand } from "./demand.js";
 import { application, library, type Roots } from "./entries.js";
 import { Program, ProgramRows } from "./program.js";
+import { ResolvedTargets } from "./targets.js";
 import { BodyEvidence, sites } from "./sites.js";
 
-function translate(context: Context, demand: mut<Demand>, constants: mut<Arena<Constant>>, reports: mut<Reports>): Body | null {
+function translate(context: mut<Context>, demand: mut<Demand>, constants: mut<Arena<Constant>>, reports: mut<Reports>): Body | null {
     const node = context.bindings.definition(context.declaration);
     const data = context.bindings.syntax().production(node);
     if (is<Routine>(data)) {
@@ -34,8 +35,8 @@ function translate(context: Context, demand: mut<Demand>, constants: mut<Arena<C
         if (data.modifiers.suspension !== null || data.parameters.typeParameters !== null) return unwritten(node);
     } else if (!is<Constructor>(data)) return unwritten(node);
     const typed = checkBody(context, reports);
-    if (typed === null || !demand.calls(typed, reports)) return null;
-    return lower(typed, demand, constants, reports);
+    if (typed === null || !demand.calls(context.headers, typed, reports)) return null;
+    return lower(typed, new ResolvedTargets(context.headers, demand), constants, reports);
 }
 
 class Bodies {
@@ -49,13 +50,13 @@ class Bodies {
         this.published = 0;
     }
 
-    private drain(this: mut<Bodies>, bindings: Bindings, headers: Headers, demand: mut<Demand>,
+    private drain(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, demand: mut<Demand>,
         constants: mut<Arena<Constant>>, reports: mut<Reports>): boolean {
         while (rowCount(this.pending) < demand.count()) {
             const id = demand.at(rowCount(this.pending));
             const result = headers.bodyResult(id);
             if (result === null) return unwritten(bindings.definition(id));
-            const context = new Context(bindings, headers, id, result);
+            let context = new Context(bindings, headers, id, result);
             const body = translate(context, demand, constants, reports);
             if (reports.stopped()) return false;
             appendRow(this.pending, move(body));
@@ -63,11 +64,11 @@ class Bodies {
         return true;
     }
 
-    collect(this: mut<Bodies>, bindings: Bindings, headers: Headers, demand: mut<Demand>,
+    collect(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, demand: mut<Demand>,
         rows: mut<ProgramRows>, reports: mut<Reports>): boolean {
         if (!this.drain(bindings, headers, demand, rows.constants, reports)) return false;
         this.published = demand.close();
-        demand.publish(rows);
+        demand.publish(headers, rows);
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
             if (headers.bodyResult(id) !== null && demand.reserve(id, reports) === null) return false;
@@ -83,7 +84,7 @@ class Bodies {
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
             const type = headers.bodyResult(demand.at(i));
             if (type === null) throw new Error("Missing result for body");
-            summaries.declare(!demand.kind(type).same(kindNever));
+            summaries.declare(!headers.types().kind(type).same(kindNever));
         }
         const syntax = bindings.syntax();
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
@@ -91,8 +92,8 @@ class Bodies {
             if (body === null) continue;
             const instance = new Id<InstanceKey>(i);
             const id = demand.at(i);
-            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants, demand, id)
-                : new BodyEvidence(syntax, this.privateConstants, demand, id);
+            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants, demand, headers, id)
+                : new BodyEvidence(syntax, this.privateConstants, demand, headers, id);
             if (!scan(summaries, instance, body, evidence, reports)) return null;
         }
         return solve(move(summaries));
@@ -107,8 +108,8 @@ class Bodies {
             const body = exchangeRow<Body | null>(this.pending, i, null);
             if (body === null) continue;
             const id = demand.at(i);
-            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants, demand, id)
-                : new BodyEvidence(syntax, this.privateConstants, demand, id);
+            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants, demand, headers, id)
+                : new BodyEvidence(syntax, this.privateConstants, demand, headers, id);
             const checked = verify(move(body), effects, evidence, reports);
             if (reports.stopped()) return;
             if (checked === null || i >= this.published || reports.hasErrors()) continue;
@@ -117,9 +118,9 @@ class Bodies {
     }
 }
 
-function assemble(bindings: Bindings, headers: Headers, roots: Roots, rows: mut<ProgramRows>,
+function assemble(bindings: Bindings, headers: mut<Headers>, roots: Roots, rows: mut<ProgramRows>,
     reports: mut<Reports>): InstanceId | null {
-    let demand = new Demand(bindings, headers);
+    let demand = new Demand(bindings);
     let main: InstanceId | null = null;
     if (roots.application) {
         const file = bindings.syntax().file(roots.positions.at(0));
@@ -130,19 +131,21 @@ function assemble(bindings: Bindings, headers: Headers, roots: Roots, rows: mut<
     if (reports.stopped()) return null;
     let bodies = new Bodies();
     if (!bodies.collect(bindings, headers, demand, rows, reports)) return null;
+    if (!demand.contracts(headers, reports)) return null;
     move(bodies).finish(bindings, headers, demand, rows, reports);
     return main;
 }
 
 export function compile(bindings: Bindings, roots: Roots, reports: mut<Reports>): Program | null {
     const syntax = bindings.syntax();
-    let tasks = resolveHeaders(bindings, reports);
-    if (tasks === null || reports.hasErrors() || reports.stopped()) return null;
+    let resolved = resolveHeaders(bindings, reports);
+    if (resolved === null || reports.hasErrors() || reports.stopped()) return null;
+    let tasks: HeaderTasks = move(resolved);
     preparePrimitives(tasks.editTypes());
     if (!tasks.finishDomains(syntax, reports) || !tasks.finishStorage(bindings, reports)) return null;
     if (reports.hasErrors() || reports.stopped()) return null;
     let rows = new ProgramRows();
-    const headers = tasks.publish(reports);
+    let headers = tasks.publish(reports);
     if (!checkConstructors(bindings, headers, reports)) return null;
     const main = assemble(bindings, headers, roots, rows, reports);
     if (reports.hasErrors() || reports.stopped()) return null;

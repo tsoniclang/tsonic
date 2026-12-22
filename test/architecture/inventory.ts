@@ -30,7 +30,7 @@ export const portable = [
     "platform/bits.ts", "platform/text.ts",
     "program/boundary.ts", "program/compile.ts", "program/declarations.ts", "program/demand.ts",
     "program/entries.ts", "program/layouts.ts", "program/loans.ts", "program/nesting.ts", "program/program.ts",
-    "program/promises.ts", "program/sites.ts",
+    "program/promises.ts", "program/sites.ts", "program/targets.ts",
     "project/check.ts", "project/contracts.ts", "project/input-data.ts", "project/input.ts",
     "public/check.ts", "public/diagnostic.ts", "public/issue.ts", "public/limit.ts", "public/program.ts",
     "signatures/annotations.ts", "signatures/applications.ts", "signatures/capabilities.ts",
