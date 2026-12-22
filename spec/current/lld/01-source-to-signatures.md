@@ -231,7 +231,7 @@ For every closed value type that reaches a body or the program boundary, publish
 | signatures/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |
 | signatures/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts | Claims, groups and bound entailment | implicit structural opt-in |
-| signatures/applications (not written yet) | Validate applications under the required claims and thread bounds | collecting claims or selecting an overload |
+| signatures/applications | Validate applications under the required claims and thread bounds | collecting claims or selecting an overload |
 | signatures/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |
 | signatures/overloads | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |
 | signatures/threads | Collect declaration requirements and propagate demands through fields | a second closed-type transfer algorithm |

@@ -5,14 +5,11 @@ import { Contract as Aggregate, Routine } from "../syntax/declaration.js";
 import { typeParameters, typeParameterCount, headOf } from "../names/inputs.js";
 import { type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
 import { typeSource } from "../names/symbol.js";
-import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeConformance } from "../diagnostics/dimensions.js";
-import { issueBIND01, issueBOUND01, issueSIG03, issueSIG04 } from "../diagnostics/codes.js";
-import { kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../types/domains.js";
-import { sendable, shareable, type TransferCapability } from "../names/standard.js";
-import { ThreadBounds, type ThreadUse } from "./threads.js";
+import { issueBIND01, issueSIG03, issueSIG04 } from "../diagnostics/codes.js";
+import { kindInterface, kindNominal, kindVariable } from "../types/domains.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
@@ -23,12 +20,9 @@ import type { Span } from "../source/span.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { PairIndex } from "../base/pair-index.js";
-import type { Syntax } from "../syntax/tree.js";
 import { type Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
-import { inputPosition } from "../types/requirements.js";
 import { Implementation, type Substitutions } from "../types/substitution.js";
-import type { Annotations } from "./type-syntax.js";
 import type { SignatureFormation } from "./annotations.js";
 
 export class Contract implements ImplicitlyCopyable {
@@ -68,6 +62,16 @@ class ClaimGroup {
     }
 }
 
+class WrittenClaim implements ImplicitlyCopyable {
+    readonly receiver: TypeId;
+    readonly site: NodeId;
+
+    constructor(receiver: TypeId, site: NodeId) {
+        this.receiver = receiver;
+        this.site = site;
+    }
+}
+
 export class Contracts {
     private instances: PairIndex;
     private heads: PairIndex;
@@ -99,8 +103,11 @@ export class Contracts {
 
     groupIndex(type: TypeId): uint32 | null { return this.byType.lookup(type.position, 0); }
 
-    private record(this: mut<Contracts>, syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
-        receiver: TypeId, claim: NodeId, reports: mut<Reports>): boolean {
+    private record(this: mut<Contracts>, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
+        written: WrittenClaim, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const receiver = written.receiver;
+        const claim = written.site;
         const head = headOf(syntax, claim);
         const role = bindings.sourceType(head);
         if (role === null) return true;
@@ -138,8 +145,9 @@ export class Contracts {
         return true;
     }
 
-    collect(this: mut<Contracts>, syntax: Syntax, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
+    collect(this: mut<Contracts>, bindings: Bindings, types: mut<Types>, formation: mut<SignatureFormation>,
         index: uint32, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
         const definition = syntax.definition(index);
         const parameters = typeParameters(syntax, definition);
         if (parameters !== null) {
@@ -148,7 +156,7 @@ export class Contracts {
                 const variable = formation.annotations.get(binder);
                 if (variable === null) throw new Error("Missing parameter declaration");
                 for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
-                    if (!this.record(syntax, bindings, types, formation, variable, syntax.child(binder, slot), reports)) return false;
+                    if (!this.record(bindings, types, formation, new WrittenClaim(variable, syntax.child(binder, slot)), reports)) return false;
                 }
             }
         }
@@ -158,170 +166,131 @@ export class Contracts {
         const receiver = formation.annotations.get(definition);
         if (receiver === null) throw new Error("Missing class header");
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
-            if (!this.record(syntax, bindings, types, formation, receiver, syntax.child(list, slot), reports)) return false;
+            if (!this.record(bindings, types, formation, new WrittenClaim(receiver, syntax.child(list, slot)), reports)) return false;
         }
         return true;
     }
 }
 
-export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, claims: Contracts, receiver: TypeId,
-    actual: TypeId, required: Contract, enclosing: Environment | null, context: Environment, reports: mut<Reports>, site: Span): NodeId | null {
-    const expected = required.environment;
-    const count = expected.count;
-    if (!reports.admitWork(chargeConformance, count, site)) return null;
-    let wanted = new IdList<TypeRow>();
-    for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const term = types.substitutionArgument(expected, slot);
-        const outer = enclosing === null ? term : substitutions.project(types, enclosing, term, reports, site);
-        if (outer === null) return null;
-        const argument = substitutions.project(types, context, outer, reports, site);
-        if (argument === null) return null;
-        wanted.append(argument);
+// One conformance question, charged at the site that asked it.
+export class ClaimSearch {
+    private types: mut<Types, types>;
+    private substitutions: mut<Substitutions, substitutions>;
+    private readonly claims: borrow<Contracts, claims>;
+    private reports: mut<Reports, reports>;
+    private readonly site: Span;
+
+    constructor(types: mut<Types>, substitutions: mut<Substitutions>, claims: Contracts,
+        reports: mut<Reports>, site: Span) {
+        this.types = types;
+        this.substitutions = substitutions;
+        this.claims = claims;
+        this.reports = reports;
+        this.site = site;
     }
-    if (types.kind(actual).same(kindInterface)) {
-        if (types.nominalOwner(actual).position !== expected.owner.position) return null;
+
+    find(this: mut<ClaimSearch>, receiver: TypeId, actual: TypeId, required: Contract,
+        enclosing: Environment | null, context: Environment): NodeId | null {
+        let types: mut<Types> = this.types;
+        let substitutions: mut<Substitutions> = this.substitutions;
+        let reports: mut<Reports> = this.reports;
+        const site = this.site;
+        const expected = required.environment;
+        const count = expected.count;
+        if (!reports.admitWork(chargeConformance, count, site)) return null;
+        let wanted = new IdList<TypeRow>();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            if (types.argument(actual, slot).position !== wanted.at(slot).position) return null;
+            const term = types.substitutionArgument(expected, slot);
+            const outer = enclosing === null ? term : substitutions.project(types, enclosing, term, reports, site);
+            if (outer === null) return null;
+            const argument = substitutions.project(types, context, outer, reports, site);
+            if (argument === null) return null;
+            wanted.append(argument);
         }
-        return required.head;
+        if (types.kind(actual).same(kindInterface)) {
+            if (types.nominalOwner(actual).position !== expected.owner.position) return null;
+            for (let slot: uint32 = 0; slot < count; slot += 1) {
+                if (types.argument(actual, slot).position !== wanted.at(slot).position) return null;
+            }
+            return required.head;
+        }
+        return this.matching(receiver, actual, expected.owner, wanted, true);
     }
-    return matchingClaim(types, substitutions, claims, receiver, actual, expected.owner, wanted, true, reports, site);
-}
 
-export function matchingClaim(types: mut<Types>, substitutions: mut<Substitutions>, claims: Contracts, receiver: TypeId,
-    actual: TypeId, owner: DeclarationId, argumentsList: TypeList, patterns: boolean, reports: mut<Reports>, site: Span): NodeId | null {
-    const nominal = types.kind(actual).same(kindNominal);
-    const group = claims.groupIndex(receiver);
-    if (group === null) return null;
-    const offered = claims.group(group);
-    for (let index: uint32 = 0; index < offered.count(); index += 1) {
-        if (!reports.admitWork(chargeConformance, 1, site)) return null;
-        const claim = claims.inGroup(offered, index);
-        const candidate = claim.environment;
-        if (candidate.owner.position !== owner.position) continue;
-        if (!reports.admitWork(chargeConformance, argumentsList.count(), site)) return null;
-        let compatible = true;
-        for (let slot: uint32 = 0; slot < argumentsList.count(); slot += 1) {
-            const wanted = argumentsList.at(slot);
-            const template = types.substitutionArgument(candidate, slot);
-            const provided = nominal ? substitutions.member(types, actual, template, reports, site) : template;
-            if (provided === null) return null;
-            if (provided.position === wanted.position) continue;
-            if (patterns && (types.patterned(wanted) || types.patterned(provided))) {
-                const match = matchPattern(types, provided, wanted, reports, site);
-                if (match === null) return null;
-                if (match.possible()) continue;
-            }
-            compatible = false;
-            break;
-        }
-        if (compatible) return claim.head;
-    }
-    return null;
-}
-
-export function permitsThread(syntax: Syntax, types: Types, annotations: Annotations, owner: DeclarationId, slot: uint32,
-    actual: TypeId, uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
-    if (types.bounds.threadBound(owner, slot, sendable)
-        && !new ThreadBounds(syntax, types, annotations).supports(actual, sendable, uses, reports, site)) return false;
-    return !types.bounds.threadBound(owner, slot, shareable)
-        || new ThreadBounds(syntax, types, annotations).supports(actual, shareable, uses, reports, site);
-}
-
-export function permitsTransfer(types: Types, transfer: TransferCapability | null, actual: TypeId,
-    reports: mut<Reports>, site: Span): boolean {
-    if (transfer === null) return true;
-    if (types.kind(actual).same(kindVoid)) return false;
-    return transfer.moveOnly() || supportsCopy(types, actual, transfer.implicit() ? implicitCopy : explicitCopy, reports, site);
-}
-
-export function checkApplications(syntax: Syntax, types: mut<Types>, formation: mut<SignatureFormation>,
-    claims: Contracts, uses: mut<List<ThreadUse>>, reports: mut<Reports>): boolean {
-    const total = rowCount(formation.work().kinds.applications);
-    for (let index: uint32 = 0; index < total; index += 1) {
-        const application = rowAt(formation.work().kinds.applications, index);
-        const target = application.target;
-        const owner = application.owner;
-        const parameters = typeParameters(syntax, syntax.definition(owner.position));
-        if (parameters === null) throw new Error("Missing constrained binder");
-        const count = syntax.childCount(parameters);
-        if (!reports.admitWork(chargeConformance, count, syntax.span(target))) return false;
-        let actuals = new IdList<TypeRow>();
-        for (let slot: uint32 = 0; slot < count; slot += 1) {
-            const actual = formation.annotations.get(syntax.child(target, slot + 1));
-            if (actual === null) break;
-            actuals.append(actual);
-        }
-        if (actuals.count() !== count) continue;
-        let context: Environment | null = null;
-        for (let slot: uint32 = 0; slot < count; slot += 1) {
-            const transfer = types.bounds.transferBound(owner, slot);
-            const group = claims.groupIndex(types.parameter(owner, slot));
-            if (transfer === null && group === null && !types.bounds.threadConstrained(owner, slot)) continue;
-            const binder = syntax.child(parameters, slot);
-            const site = syntax.span(syntax.child(target, slot + 1));
-            const actual = actuals.at(slot);
-            if (types.kind(actual).same(kindWildcard)) continue;
-            if (types.kind(actual).same(kindVariable)) formation.editWork().substitutions.requirements().value(types, actual, inputPosition, reports, site);
-            if (types.kind(actual).same(kindVoid)
-                || !permitsThread(syntax, types, formation.annotations, owner, slot, actual, uses, reports, site)
-                || !permitsTransfer(types, transfer, actual, reports, site)) {
-                if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(binder)))) return false;
-                continue;
-            }
-            if (group === null) continue;
-            const required = claims.group(group);
-            if (context === null) {
-                context = formation.editWork().substitutions.bind(types, owner, actuals, reports, syntax.span(target));
-                if (reports.stopped()) return false;
-                if (context === null) break;
-            }
-            const receiver = types.kind(actual).same(kindNominal)
-                ? formation.annotations.get(syntax.definition(types.nominalOwner(actual).position)) : actual;
-            if (receiver === null) throw new Error("Missing receiver declaration");
-            for (let position: uint32 = 0; position < required.count(); position += 1) {
-                if (!reports.admitWork(chargeConformance, 1, site)) return false;
-                const bound = claims.inGroup(required, position);
-                if (findClaim(types, formation.editWork().substitutions, claims, receiver, actual, bound, null, context, reports, site) === null) {
-                    if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(bound.head)))) return false;
+    matching(this: mut<ClaimSearch>, receiver: TypeId, actual: TypeId, owner: DeclarationId,
+        argumentsList: TypeList, patterns: boolean): NodeId | null {
+        let types: mut<Types> = this.types;
+        let substitutions: mut<Substitutions> = this.substitutions;
+        const claims: borrow<Contracts> = this.claims;
+        let reports: mut<Reports> = this.reports;
+        const site = this.site;
+        const nominal = types.kind(actual).same(kindNominal);
+        const group = claims.groupIndex(receiver);
+        if (group === null) return null;
+        const offered = claims.group(group);
+        for (let index: uint32 = 0; index < offered.count(); index += 1) {
+            if (!reports.admitWork(chargeConformance, 1, site)) return null;
+            const claim = claims.inGroup(offered, index);
+            const candidate = claim.environment;
+            if (candidate.owner.position !== owner.position) continue;
+            if (!reports.admitWork(chargeConformance, argumentsList.count(), site)) return null;
+            let compatible = true;
+            for (let slot: uint32 = 0; slot < argumentsList.count(); slot += 1) {
+                const wanted = argumentsList.at(slot);
+                const template = types.substitutionArgument(candidate, slot);
+                const provided = nominal ? substitutions.member(types, actual, template, reports, site) : template;
+                if (provided === null) return null;
+                if (provided.position === wanted.position) continue;
+                if (patterns && (types.patterned(wanted) || types.patterned(provided))) {
+                    const match = matchPattern(types, provided, wanted, reports, site);
+                    if (match === null) return null;
+                    if (match.possible()) continue;
                 }
+                compatible = false;
+                break;
             }
+            if (compatible) return claim.head;
         }
+        return null;
     }
-    return true;
-}
 
-export function acceptsRestrictions(types: mut<Types>, claims: Contracts, substitutions: mut<Substitutions>,
-    required: TypeId, candidate: TypeId, parent: Environment, rename: Environment, reports: mut<Reports>, site: Span): boolean {
-    const candidateGroup = claims.groupIndex(candidate);
-    if (candidateGroup === null) return true;
-    const requiredGroup = claims.groupIndex(required);
-    if (requiredGroup === null) return false;
-    const added = claims.group(candidateGroup);
-    const offered = claims.group(requiredGroup);
-    for (let slot: uint32 = 0; slot < added.count(); slot += 1) {
-        if (!reports.admitWork(chargeConformance, 1, site)) return false;
-        const extra = claims.inGroup(added, slot).environment;
-        let found = false;
-        for (let position: uint32 = 0; position < offered.count(); position += 1) {
+    acceptsRestrictions(this: mut<ClaimSearch>, required: TypeId, candidate: TypeId,
+        parent: Environment, rename: Environment): boolean {
+        let types: mut<Types> = this.types;
+        let substitutions: mut<Substitutions> = this.substitutions;
+        const claims: borrow<Contracts> = this.claims;
+        let reports: mut<Reports> = this.reports;
+        const site = this.site;
+        const candidateGroup = claims.groupIndex(candidate);
+        if (candidateGroup === null) return true;
+        const requiredGroup = claims.groupIndex(required);
+        if (requiredGroup === null) return false;
+        const added = claims.group(candidateGroup);
+        const offered = claims.group(requiredGroup);
+        for (let slot: uint32 = 0; slot < added.count(); slot += 1) {
             if (!reports.admitWork(chargeConformance, 1, site)) return false;
-            const promise = claims.inGroup(offered, position).environment;
-            if (extra.owner.position !== promise.owner.position) continue;
-            found = true;
-            for (let index: uint32 = 0; index < promise.count; index += 1) {
-                const argument = types.substitutionArgument(promise, index);
-                const applied = substitutions.project(types, parent, argument, reports, site);
-                if (applied === null) return false;
-                const renamed = substitutions.project(types, rename, applied, reports, site);
-                if (renamed === null) return false;
-                if (renamed.position !== types.substitutionArgument(extra, index).position) {
-                    found = false;
-                    break;
+            const extra = claims.inGroup(added, slot).environment;
+            let found = false;
+            for (let position: uint32 = 0; position < offered.count(); position += 1) {
+                if (!reports.admitWork(chargeConformance, 1, site)) return false;
+                const promise = claims.inGroup(offered, position).environment;
+                if (extra.owner.position !== promise.owner.position) continue;
+                found = true;
+                for (let index: uint32 = 0; index < promise.count; index += 1) {
+                    const argument = types.substitutionArgument(promise, index);
+                    const applied = substitutions.project(types, parent, argument, reports, site);
+                    if (applied === null) return false;
+                    const renamed = substitutions.project(types, rename, applied, reports, site);
+                    if (renamed === null) return false;
+                    if (renamed.position !== types.substitutionArgument(extra, index).position) {
+                        found = false;
+                        break;
+                    }
                 }
+                if (found) break;
             }
-            if (found) break;
+            if (!found) return false;
         }
-        if (!found) return false;
+        return true;
     }
-    return true;
 }

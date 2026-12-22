@@ -4,8 +4,7 @@ import { routineMethod, routineExternalFunction, contractInterface } from "../sy
 import { Contract as Aggregate, Constructor, TypeAlias, ModuleConstant, Routine, Field } from "../syntax/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import { checkOverloads } from "./overloads.js";
-import { type TypeId, type TypeRow, type PassingMode, type ParameterList, mutablePassing, ownedPassing,
-    type TypeList } from "../types/type-rows.js";
+import { type TypeId, type TypeRow, type PassingMode, type ParameterList, mutablePassing, ownedPassing } from "../types/type-rows.js";
 import { Id } from "../base/id.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueDROP01, issueFINISH01 } from "../diagnostics/codes.js";
@@ -27,13 +26,12 @@ import { createList, popRow, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Environment } from "../types/environments.js";
 import { Types } from "../types/formation.js";
 import { inputPosition, type SubstitutionMark, type ValuePosition } from "../types/requirements.js";
-import { type Substitutions } from "../types/substitution.js";
 import { type HeaderId, HeaderInputs } from "./inputs.js";
-import { checkInterfaces, checkMember, Conformance } from "./interfaces.js";
-import { checkApplications, type Contract, Contracts, findClaim, matchingClaim } from "./contracts.js";
+import { Witnesses, Conformance } from "./interfaces.js";
+import { Applications } from "./applications.js";
+import { type Contract, Contracts } from "./contracts.js";
 import { checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
 import { Storage } from "./storage.js";
 import type { BodyAnnotation } from "./requests.js";
@@ -130,18 +128,9 @@ export class Headers {
     }
 
     checkWitness(this: mut<Headers>, bindings: Bindings, claim: Contract, member: DeclarationId, reports: mut<Reports>): boolean {
-        return checkMember(bindings.syntax(), bindings, this.table, this.signatures, this.contracts, claim, member, this.conformance, reports)
+        let witnesses = new Witnesses(bindings, this.contracts, this.conformance);
+        return witnesses.member(this.table, this.signatures, claim, member, reports)
             && this.conformance.answered(claim.head, member, this.table.kind(claim.receiver).same(kindNominal));
-    }
-
-    resolveClaim(this: mut<Headers>, substitutions: mut<Substitutions>, receiver: TypeId, actual: TypeId, required: Contract,
-        enclosing: Environment | null, context: Environment, reports: mut<Reports>, site: Span): NodeId | null {
-        return findClaim(this.table, substitutions, this.contracts, receiver, actual, required, enclosing, context, reports, site);
-    }
-
-    directClaim(this: mut<Headers>, substitutions: mut<Substitutions>, receiver: TypeId, actual: TypeId, owner: DeclarationId,
-        argumentsList: TypeList, reports: mut<Reports>, site: Span): NodeId | null {
-        return matchingClaim(this.table, substitutions, this.contracts, receiver, actual, owner, argumentsList, false, reports, site);
     }
 
     requirement(owner: DeclarationId, slot: uint32): ValuePosition | null {
@@ -220,7 +209,7 @@ export class Headers {
     }
 
     private collectContracts(this: mut<Headers>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
-        return this.contracts.collect(bindings.syntax(), bindings, this.table, this.signatures, id.position, reports);
+        return this.contracts.collect(bindings, this.table, this.signatures, id.position, reports);
     }
 
     resume(this: mut<Headers>, bindings: Bindings, key: HeaderId, reports: mut<Reports>): boolean {
@@ -248,8 +237,9 @@ export class Headers {
     complete(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         if (this.claims === null || this.pendingStorage === null) throw new Error("Invalid header completion");
+        let witnesses = new Witnesses(bindings, this.contracts, this.conformance);
         const valid = checkOverloads(bindings, this.table, this.signatures, this.domains, reports)
-            && checkInterfaces(syntax, bindings, this.table, this.signatures, this.contracts, this.conformance, reports)
+            && witnesses.check(this.table, this.signatures, reports)
             && this.pendingStorage.declare(syntax, bindings, this.table, this.signatures.annotations, reports)
             && checkCapabilities(bindings, this.table, this.signatures.annotations, this.claims, reports)
             && this.signatures.editWork().substitutions.requirements().finishRequirements(this.table, reports);
@@ -259,7 +249,8 @@ export class Headers {
 
     finishDomains(this: mut<Headers>, syntax: Syntax, reports: mut<Reports>): boolean {
         this.inputs.finish();
-        if (!checkApplications(syntax, this.table, this.signatures, this.contracts, this.threadUses, reports)) return false;
+        let applications = new Applications(syntax, this.contracts, this.threadUses);
+        if (!applications.check(this.table, this.signatures, reports)) return false;
         let values = this.signatures.editWork().substitutions.requirements();
         if (!values.finishRequirements(this.table, reports)
             || !this.conformance.checkDomains(syntax, this.table, values, this.contracts, reports)) return false;
