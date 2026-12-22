@@ -152,3 +152,30 @@ test("materializing a call result respects the loan and copy modes", () => {
     assert.deepEqual(run("const k=change(x);k+=1;return k;").diagnostics.map(d => d.code), ["LOCAL02"]);
     assert.deepEqual(run("let k=read(x);k+=1;return k;").diagnostics.map(d => d.code), ["ACCESS01"]);
 });
+
+test("a missing receiver and an uninitialized member have separate source locations", () => {
+    const box = body => "class Box { a:int32; constructor(){" + body + "} } ";
+    const rows = text => check({ "entry.ts": text }).diagnostics.map(d => [
+        d.code, text.slice(d.site.start, d.site.end), d.related.map(r => text.slice(r.start, r.end)),
+    ]);
+    const moved = box("this.a=1;") + "export function run():int32{let b=new Box();let k=move(b);return b.a;}";
+    assert.deepEqual(rows(moved), [["LOCAL01", "b", ["b"]]]);
+    const call = box("eat(this);this.a=1;") + "function eat(b:Box):void{} export function run():void{}";
+    assert.deepEqual(rows(call), [["FIELD03", "this", []]]);
+    const early = box("this.a=this.a;") + "export function run():void{}";
+    assert.deepEqual(rows(early), [["FIELD05", "a", ["a"]], ["FIELD01", "}", ["a"]]]);
+});
+
+test("finish obligations point to the entire local declaration or the producing expression", () => {
+    const prefix = "class Task { @finish close(this:owned<Task>):void{} } export function run():void{";
+    for (const [body, primary, related] of [
+        ["let t=new Task();", "}", "let t=new Task();"],
+        ["new Task();", "new Task()", "new Task()"],
+    ]) {
+        const text = prefix + body + "}";
+        const result = check({ "entry.ts": text });
+        const slice = site => text.slice(site.start, site.end);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, slice(d.site), d.related.map(slice)]),
+            [["FINISH02", primary, [related]]]);
+    }
+});

@@ -96,7 +96,7 @@ A temporary is written once on every path and taken once at most.
 | `ArrayFill` | result, type | every element has the zero value of its type | |
 | `ClosureBuild` | result, body, captures | `Capture { value: Taken, source: Place }`: the value came from the source by `Move`, `Copy` or `Borrow` | |
 | `InterfaceBuild` | result, delivery, value, access | the value itself or a loan of it, seen through the interface | |
-| `Widen` | result, from, to, value | puts a value or a smaller union into a union | |
+| `Widen` | result, from, to, value | converts the possible arms of a value to the destination union | |
 | `Call` | result or null, target, inputs: Run of Taken | the receiver is the first input. The target is evaluated before the inputs. | by target |
 | `Start` | | only in a body of the form sequence, after the inputs are owned and before the first statement. Waits for the first request. If the sequence is closed before that, the `closed` edge releases the inputs. | |
 | `Await` | result or null, task: Taken | | yes |
@@ -106,6 +106,10 @@ A temporary is written once on every path and taken once at most.
 | `Loop` | body, step | repeats until a `Leave` | |
 | `Protect` | body, handler or null, finalizer or null, pending | the handler has an `ErrorSlot`. With a finalizer, `pending` is a slot of the scope outside: it owns an error while the finalizer runs. A pending return value is in the result slot, which is outside as well. | |
 | `Leave` | exit | `ReturnExit`, `BreakExit(loop)`, `ContinueExit(loop)`, `ThrowExit(value)`. A return value was written to the result slot before. | throw |
+
+**Union conversion.** In `Widen`, `from` describes the storage of the incoming value and `to` describes the destination. Every arm that can be active here belongs to `to`. For example, after a test excludes `A`, storage of type `A | B | C` can supply `B | C`. A target converts only the arms that both types have. The interpreter treats an active arm outside `to` as a compiler fault.
+
+An owned input gives an owned result. A read loan gives a read loan. The backing cannot change during that loan, so a target may lend a converted value for its duration. A loan for change must preserve storage and cannot pass through `Widen`.
 
 A compound assignment uses a `Borrow` for change. Evaluate each index into a slot once before borrowing. Only places with a `TargetStep` name this loan temporary. No operation takes it. While the loan lives, no other access can change the place or the path to it. A target needs no storage for this loan. It reads and writes the original place directly.
 
