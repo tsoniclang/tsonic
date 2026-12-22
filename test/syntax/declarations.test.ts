@@ -1,6 +1,4 @@
-import {
-    formBlock, formIf, formInterface, formRequirement, formTrueLiteral, formVoidType, parseModule,
-} from "../owners/client.mjs";
+import { parseModule } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { reportsFor, syntaxFor, unitOf } from "../fixtures/unit.ts";
@@ -136,10 +134,10 @@ test("a statement selection preserves the real condition, consequent extent and 
     const branch = syntax.child(body, 0);
     const then = syntax.child(branch, 1);
     const alternative = syntax.child(branch, 2);
-    assert.deepEqual(syntax.kind(branch), formIf);
-    assert.deepEqual(syntax.kind(syntax.child(branch, 0)), formTrueLiteral);
-    assert.deepEqual(syntax.kind(then), formBlock);
-    assert.deepEqual(syntax.kind(alternative), formIf);
+    assert.ok(syntax.isBranch(branch));
+    assert.equal(syntax.leaf(syntax.child(branch, 0)), "TrueLiteral");
+    assert.ok(syntax.isBlock(then));
+    assert.ok(syntax.isBranch(alternative));
     assert.equal(syntax.childCount(alternative), 2);
     assert.equal(syntax.subtreeEnd(then), alternative.position);
     assert.equal(syntax.subtreeEnd(branch), syntax.child(body, 1).position);
@@ -168,9 +166,9 @@ test("interface requirements stop at the result, not a fabricated method body", 
     const contract = syntax.definition(0);
     const step = syntax.definition(1);
     const reset = syntax.definition(2);
-    assert.deepEqual(syntax.kind(contract), formInterface);
+    assert.equal(syntax.role(contract), "Interface");
     assert.equal(syntax.isExported(contract), true);
-    assert.deepEqual(syntax.kind(step), formRequirement);
+    assert.equal(syntax.role(step), "Requirement");
     assert.equal(syntax.definitionEnd(0), step.position);
     assert.equal(syntax.containingDeclaration(2), 0);
     assert.equal(syntax.definitionEnd(1), reset.position);
@@ -178,7 +176,7 @@ test("interface requirements stop at the result, not a fabricated method body", 
     assert.equal(syntax.parameterCount(step), 1);
     assert.equal(syntax.receiver(reset), null);
     assert.equal(syntax.parameterCount(reset), 0);
-    assert.deepEqual(syntax.kind(syntax.result(reset)), formVoidType);
+    assert.equal(syntax.leaf(syntax.result(reset)), "VoidType");
     assert.throws(() => syntax.body(step));
     sameSpan(syntax.span(step), text.indexOf("step"), text.indexOf(";") + 1);
     sameSpan(syntax.span(reset), text.indexOf("reset"), text.lastIndexOf("}"));

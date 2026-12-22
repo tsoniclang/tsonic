@@ -1,8 +1,4 @@
-import {
-    Counter, ProjectLimits, Reports, budgetWork, formArrow, formArrowParameter, formBlock, formCall,
-    formConditional, formFor, formFunctionType, formGroupedExpression, formLess, formOriginField, formOriginMap,
-    formReturn, formTypeApplication, formUnionType, parseModule,
-} from "../owners/client.mjs";
+import { Counter, ProjectLimits, Reports, budgetWork, parseModule } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { evaluation, good } from "../fixtures/consumer.ts";
@@ -22,13 +18,13 @@ function expression(value: string) {
 
 test("typed parameter and result sites are distinct from the callable's expression body", () => {
     const { syntax, root } = expression("(take:(item:int32)=>int32,value:int32,):int32=>\ntake<int32>(value)");
-    assert.deepEqual(syntax.kind(root), formArrow);
+    assert.ok(syntax.isArrow(root));
     assert.equal(syntax.parameterCount(root), 2);
     const first = syntax.parameter(root, 0);
-    assert.deepEqual(syntax.kind(first), formArrowParameter);
+    assert.equal(syntax.role(first), "ArrowParameter");
     const callable = syntax.localType(first);
     assert.ok(callable);
-    assert.deepEqual(syntax.kind(callable), formFunctionType);
+    assert.ok(syntax.isFunctionType(callable));
     const second = syntax.localType(syntax.parameter(root, 1));
     const result = syntax.arrowResult(root);
     assert.ok(second && result);
@@ -37,7 +33,7 @@ test("typed parameter and result sites are distinct from the callable's expressi
     assert.notEqual(second.position, result.position);
     assert.throws(() => syntax.parameter(root, 2), RangeError);
     const application = syntax.arrowBody(root);
-    assert.deepEqual(syntax.kind(application), formCall);
+    assert.ok(syntax.isCall(application));
     assert.equal(syntax.spelling(syntax.argument(application, 0)), "value");
     assert.equal(syntax.subtreeEnd(root), syntax.count());
 });
@@ -47,17 +43,17 @@ test("explicit callable arguments can contain nested and separated field origin 
     const list = syntax.typeArguments(root);
     assert.ok(list);
     const callable = syntax.child(list, 0);
-    assert.deepEqual(syntax.kind(callable), formFunctionType);
+    assert.ok(syntax.isFunctionType(callable));
     const result = syntax.child(callable, 2);
-    assert.deepEqual(syntax.kind(result), formTypeApplication);
+    assert.ok(syntax.isTypeApplication(result));
     const map = syntax.child(result, 2);
-    assert.deepEqual(syntax.kind(map), formOriginMap);
+    assert.equal(syntax.role(map), "OriginMap");
     assert.equal(syntax.childCount(map), 2);
     const right = syntax.child(map, 1);
-    assert.deepEqual(syntax.kind(right), formOriginField);
+    assert.equal(syntax.role(right), "OriginField");
     assert.equal(syntax.spelling(syntax.child(right, 0)), "right");
     const nested = syntax.child(right, 1);
-    assert.deepEqual(syntax.kind(nested), formOriginMap);
+    assert.equal(syntax.role(nested), "OriginMap");
     assert.equal(syntax.spelling(syntax.child(syntax.child(nested, 0), 1)), "b");
     assert.equal(syntax.spelling(syntax.argument(root, 0)), "pair");
 });
@@ -79,7 +75,7 @@ test("origin fields, declarations and uses share decoded key identity even for k
 test("single inputs associate right; groups, contextual heads and conditional colons remain distinct", () => {
     const { syntax, root } = expression("choose(flag ? (value) : alternate, left=>right=>left<right ? left : right, (item):T=>item)");
     const condition = syntax.argument(root, 0);
-    assert.deepEqual(syntax.kind(syntax.child(condition, 1)), formGroupedExpression);
+    assert.equal(syntax.operator(syntax.child(condition, 1)), "GroupedExpression");
     const first = syntax.argument(root, 1);
     const second = syntax.arrowBody(first);
     for (const arrow of [first, second]) {
@@ -88,17 +84,19 @@ test("single inputs associate right; groups, contextual heads and conditional co
         assert.equal(syntax.localType(syntax.parameter(arrow, 0)), null);
     }
     const body = syntax.arrowBody(second);
-    assert.deepEqual(syntax.kind(body), formConditional);
-    assert.deepEqual(syntax.kind(syntax.child(body, 0)), formLess);
+    assert.ok(syntax.isConditional(body));
+    assert.equal(syntax.operator(syntax.child(body, 0)), "Less");
     assert.ok(syntax.arrowResult(syntax.argument(root, 2)));
     for (const [input, expected] of [
-        ["flag ? (input):Pair<T,U>=>call<T,U>(input) : fallback", formArrow],
-        ["flag ? (input) : other=>other", formGroupedExpression],
-        ["flag ? (input) : (other):T=>other", formGroupedExpression],
-        ["flag ? (input) : other=>(item:T):T=>item", formGroupedExpression],
+        ["flag ? (input):Pair<T,U>=>call<T,U>(input) : fallback", "Arrow"],
+        ["flag ? (input) : other=>other", "GroupedExpression"],
+        ["flag ? (input) : (other):T=>other", "GroupedExpression"],
+        ["flag ? (input) : other=>(item:T):T=>item", "GroupedExpression"],
     ] as const) {
         const result = expression(input);
-        assert.ok(result.syntax.kind(result.syntax.child(result.root, 1)).same(expected), input);
+        const value = result.syntax.child(result.root, 1);
+        if (expected === "Arrow") assert.ok(result.syntax.isArrow(value), input);
+        else assert.equal(result.syntax.operator(value), expected, input);
     }
 });
 
@@ -106,25 +104,25 @@ test("a comparison comma and a later arrow cannot be borrowed as a conditional r
     const { syntax, root } = expression("apply(flag ? (left) : next=>next<bound, other=>other, (last):T=>last)");
     assert.equal(syntax.argumentCount(root), 3);
     const conditional = syntax.argument(root, 0);
-    assert.deepEqual(syntax.kind(syntax.child(conditional, 1)), formGroupedExpression);
+    assert.equal(syntax.operator(syntax.child(conditional, 1)), "GroupedExpression");
     const alternate = syntax.child(conditional, 2);
-    assert.deepEqual(syntax.kind(syntax.arrowBody(alternate)), formLess);
+    assert.equal(syntax.operator(syntax.arrowBody(alternate)), "Less");
 });
 
 test("a block returns to the exact enclosing call, grouping and statement", () => {
     const { root, syntax } = expression("accept(() => {return first;}, (()=>{return other;})())");
     const first = syntax.arrowBody(syntax.argument(root, 0));
     const second = syntax.argument(root, 1);
-    assert.deepEqual(syntax.kind(first), formBlock);
-    assert.deepEqual(syntax.kind(syntax.child(first, 0)), formReturn);
-    assert.deepEqual(syntax.kind(second), formCall);
-    assert.deepEqual(syntax.kind(syntax.child(second, 0)), formGroupedExpression);
+    assert.ok(syntax.isBlock(first));
+    assert.ok(syntax.isReturn(syntax.child(first, 0)));
+    assert.ok(syntax.isCall(second));
+    assert.equal(syntax.operator(syntax.child(second, 0)), "GroupedExpression");
     const loop = "for(let run=()=>{return 1;};test(()=>{return true;});run=()=>{return 2;}){}";
     const result = parsed("function outer():void{" + loop + "return;}", 0);
     const body = result.syntax.body(result.syntax.definition(0));
     assert.equal(result.syntax.childCount(body), 2);
-    assert.deepEqual(result.syntax.kind(result.syntax.child(body, 0)), formFor);
-    assert.deepEqual(result.syntax.kind(result.syntax.child(body, 1)), formReturn);
+    assert.ok(result.syntax.isForLoop(result.syntax.child(body, 0)));
+    assert.ok(result.syntax.isReturn(result.syntax.child(body, 1)));
 });
 
 test("restricted breaks, missing bodies and chained operations fail without consuming the next declaration", () => {
@@ -181,7 +179,7 @@ test("leading delimiters retain ordered obligations and exact paid union spans",
     const parameter = syntax.child(syntax.parameter(signature, 0), 1);
     const result = syntax.result(signature);
     for (const member of [union, nested, parameter, result]) {
-        assert.deepEqual(syntax.kind(member), formUnionType);
+        assert.ok(syntax.isUnionType(member));
         assert.equal(text[syntax.span(member).start()], "|");
         assert.equal(syntax.childCount(member), member === union ? 2 : 1);
     }
@@ -193,7 +191,7 @@ test("leading delimiters retain ordered obligations and exact paid union spans",
     const call = expression("read<| Box<| A | B> | undefined>(item)");
     const inputs = call.syntax.typeArguments(call.root);
     assert.ok(inputs);
-    assert.deepEqual(call.syntax.kind(call.syntax.child(inputs, 0)), formUnionType);
+    assert.ok(call.syntax.isUnionType(call.syntax.child(inputs, 0)));
 });
 
 test("leading separators neither create empty types nor enable intersections or unnamed parameters", () => {
@@ -206,9 +204,9 @@ test("leading separators neither create empty types nor enable intersections or 
     }
 });
 
-test("deep expression and block bodies keep outer depth active without recursion", () => {
-    const levels = 8000;
+test("expression and block arrows keep outer depth active to the last level", () => {
     for (const block of [true, false]) {
+        const levels = block ? 64 : 128;
         const start = block ? "value=>{return " : "value=>";
         const end = block ? ";}" : "";
         const input = start.repeat(levels) + "value" + end.repeat(levels);

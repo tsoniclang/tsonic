@@ -55,7 +55,6 @@ export class Bindings {
     nameNode(id: DeclarationId): NodeId;
     family(name: NameId): Family | null;
     overload(family: Family, position: uint32): DeclarationId;
-    exported(id: DeclarationId): boolean;
     parameterPosition(scope: ScopeId, name: NameId): uint32 | null;
     initializer(owner: DeclarationId): DeclarationId | null;
     parent(id: DeclarationId): DeclarationId | null;
@@ -114,7 +113,7 @@ export class Finding {
     static entryResult(span: Span, actual: Kind): Finding;
     static duplicate(span: Span, first: Span): Finding;
 }
-export class Headers {
+export class HeaderTasks {
     private constructor(); private readonly brand: void;
     callableType(syntax: Syntax, id: DeclarationId): TypeId;
     resultType(syntax: Syntax, id: DeclarationId): TypeId;
@@ -124,7 +123,7 @@ export class Headers {
     implementation(head: NodeId, requirement: DeclarationId): DeclarationId | null;
     declaredType(syntax: Syntax, id: DeclarationId): TypeId;
     resolved(syntax: Syntax, id: DeclarationId): boolean;
-    editTypes(this: mut<Headers>): borrow<Types>;
+    editTypes(this: mut<HeaderTasks>): borrow<Types>;
 }
 export class Kind {
     private constructor(); private readonly brand: void;
@@ -269,14 +268,52 @@ export class SourceText {
     content(): string;
     slice(start: uint32, end: uint32): string | null;
 }
+export type Environment = { readonly owner: "Environment" };
 export class Substitutions {
     private readonly brand: void; constructor(obligations: owned<ValueRequirements | null>);
-    apply(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, template: TypeId, actuals: TypeList, reports: mut<Reports>, site: Span): TypeId | null;
+    bind(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, actuals: TypeList, reports: mut<Reports>, site: Span): Environment | null;
+    project(this: mut<Substitutions>, types: mut<Types>, environment: Environment, template: TypeId, reports: mut<Reports>, site: Span): TypeId | null;
 }
 export class Syntax {
     private readonly brand: void; constructor(sources: owned<List<ParsedFile>>);
     definition(position: uint32): NodeId;
     child(node: NodeId, position: uint32): NodeId;
+    spelling(node: NodeId): string;
+    nameId(node: NodeId): NameId;
+    definitionName(node: NodeId): NodeId;
+    isExported(node: NodeId): boolean;
+    role(node: NodeId): string;
+    operator(node: NodeId): string;
+    leaf(node: NodeId): string;
+    body(node: NodeId): NodeId;
+    result(node: NodeId): NodeId;
+    parameterCount(node: NodeId): uint32;
+    parameter(node: NodeId, index: uint32): NodeId;
+    receiver(node: NodeId): NodeId | null;
+    arrowResult(node: NodeId): NodeId | null;
+    arrowBody(node: NodeId): NodeId;
+    localType(node: NodeId): NodeId | null;
+    typeArguments(node: NodeId): NodeId | null;
+    argumentCount(node: NodeId): uint32;
+    argument(node: NodeId, index: uint32): NodeId;
+    implementations(node: NodeId): NodeId | null;
+    constraintHead(node: NodeId): NodeId;
+    constantValue(node: NodeId): NodeId;
+    readonlyField(node: NodeId): boolean;
+    isModule(node: NodeId): boolean;
+    isBlock(node: NodeId): boolean;
+    isCall(node: NodeId): boolean;
+    isIndex(node: NodeId): boolean;
+    isMember(node: NodeId): boolean;
+    isArrow(node: NodeId): boolean;
+    isConditional(node: NodeId): boolean;
+    isReturn(node: NodeId): boolean;
+    isModuleConstant(node: NodeId): boolean;
+    isTypeApplication(node: NodeId): boolean;
+    isFunctionType(node: NodeId): boolean;
+    isUnionType(node: NodeId): boolean;
+    isBranch(node: NodeId): boolean;
+    isForLoop(node: NodeId): boolean;
     definitionCount(): uint32;
     subtreeEnd(node: NodeId): uint32;
     count(): uint32;
@@ -328,7 +365,6 @@ export class Types {
     ownedBinding(): ResultBindingId;
     parameterCount(id: TypeId): uint32;
     domain(id: TypeId): uint32;
-    hasMutableInput(id: TypeId): boolean;
     parameterAccess(id: TypeId, position: uint32): PassingMode;
     library(this: mut<Types>, kind: Kind, actuals: TypeList): TypeId;
     layouts: OriginLayouts;
@@ -362,13 +398,14 @@ export function bindProject(syntax: owned<Syntax>, closure: Closure, prelude: bo
 export function comparison(operator: NumericOperator): boolean;
 export function decodeSource(bytes: InputBytes, byteLimit: uint32): Choice<SourceText, boolean>;
 export function encodeLiteral(value: Literal, negative: boolean, domain: NumericDomain): NumericBits | null;
+export function exported(syntax: Syntax, node: NodeId): boolean;
 export function fits(start: uint32, width: uint32, length: uint32): boolean;
 export function unitRejection(reports: Reports, unit: owned<UnitSource>, cursor: owned<SourceCursor>): Diagnostics;
 export function newSpan(key: ModuleKey, start: uint32, end: uint32): Span;
 export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): ParsedFile | null;
 export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy;
 export function readLiteral(value: mut<Literal>, source: SourceText, span: Span): boolean;
-export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): Headers | null;
+export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): HeaderTasks | null;
 export function selectRoots(input: AdmittedProject, issues: mut<Problems>): Uint32Vector | null;
 export function shift(operator: NumericOperator): boolean;
 export function tokenName(token: Terminal): TokenKind;

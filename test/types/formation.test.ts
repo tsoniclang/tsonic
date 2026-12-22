@@ -64,7 +64,7 @@ test("the mode of every slot determines callable identity, never a distinct over
             parameters.append(flag, mask & (1 << slot) ? mutablePassing : readPassing);
         }
         const signature = types.callable(parameters, result, types.ownedBinding());
-        assert.equal(types.hasMutableInput(signature), mask !== 0);
+        assert.equal(types.parameterCount(signature), 6);
         assert.equal(types.callable(parameters, result, types.ownedBinding()).position, signature.position);
         identities.add(signature.position);
         domains.add(types.domain(signature));

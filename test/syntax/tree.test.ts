@@ -1,6 +1,4 @@
-import {
-    type SyntaxForm, formBindingName, formBlock, formFunction, formModule, formVoidType, parseModule,
-} from "../owners/client.mjs";
+import { parseModule } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { reportsFor, syntaxFor, unitOf } from "../fixtures/unit.ts";
@@ -16,15 +14,15 @@ test("parses two functions with spans and roles", () => {
     assert.equal(reports.errorCount(), 0);
     assert.equal(tree.count(), 9);
     const root = tree.file(0).root();
-    assert.deepEqual(tree.kind(root), formModule);
+    assert.ok(tree.isModule(root));
     assert.deepEqual([tree.span(root).start(), tree.span(root).end()], [0, 58]);
     assert.equal(tree.childCount(root), 2);
     const helper = tree.child(root, 0);
     const main = tree.child(root, 1);
     assert.equal(helper.position, 1);
     assert.equal(main.position, 5);
-    assert.deepEqual(tree.kind(helper), formFunction);
-    assert.deepEqual(tree.kind(main), formFunction);
+    assert.equal(tree.role(helper), "Function");
+    assert.equal(tree.role(main), "Function");
     assert.deepEqual([tree.span(helper).start(), tree.span(helper).end()], [0, 26]);
     assert.deepEqual([tree.span(main).start(), tree.span(main).end()], [27, 58]);
     const helperName = tree.child(helper, 0);
@@ -33,18 +31,20 @@ test("parses two functions with spans and roles", () => {
     const mainName = tree.child(main, 0);
     const mainResult = tree.child(main, 1);
     const mainBlock = tree.child(main, 2);
-    const checkNode = (node: typeof helperName, kind: SyntaxForm, position: number, start: number, end: number): void => {
-        assert.ok(tree.kind(node).same(kind));
+    const checkNode = (node: typeof helperName, kind: string, position: number, start: number, end: number): void => {
+        if (kind === "Block") assert.ok(tree.isBlock(node));
+        else if (kind === "VoidType") assert.equal(tree.leaf(node), kind);
+        else assert.equal(tree.role(node), kind);
         assert.equal(node.position, position);
         assert.equal(tree.childCount(node), 0);
         assert.deepEqual([tree.span(node).start(), tree.span(node).end()], [start, end]);
     };
-    checkNode(helperName, formBindingName, 2, 9, 15);
-    checkNode(helperResult, formVoidType, 3, 19, 23);
-    checkNode(helperBlock, formBlock, 4, 24, 26);
-    checkNode(mainName, formBindingName, 6, 43, 47);
-    checkNode(mainResult, formVoidType, 7, 51, 55);
-    checkNode(mainBlock, formBlock, 8, 56, 58);
+    checkNode(helperName, "BindingName", 2, 9, 15);
+    checkNode(helperResult, "VoidType", 3, 19, 23);
+    checkNode(helperBlock, "Block", 4, 24, 26);
+    checkNode(mainName, "BindingName", 6, 43, 47);
+    checkNode(mainResult, "VoidType", 7, 51, 55);
+    checkNode(mainBlock, "Block", 8, 56, 58);
     assert.throws(() => tree.spelling(helper), /Expected name/);
     assert.throws(() => tree.spelling(main), /Expected name/);
     assert.equal(tree.spelling(helperName), "helper");

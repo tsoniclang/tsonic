@@ -1,4 +1,4 @@
-import { resolveHeaders } from "../owners/client.mjs";
+import { exported, resolveHeaders } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bound, resolved } from "../fixtures/declarations.ts";
@@ -37,8 +37,8 @@ test("binds declarations, scopes and export links in authored order", () => {
     assert.equal(bindings.overload(mainNameFamily, 0).position, main.position);
     assert.equal(bindings.family(helperName)?.count(), 1);
     assert.equal(bindings.family(mainName)?.count(), 1);
-    assert.equal(bindings.exported(helper), false);
-    assert.equal(bindings.exported(main), true);
+    assert.equal(exported(bindings.syntax(), bindings.definition(helper)), false);
+    assert.equal(exported(bindings.syntax(), bindings.definition(main)), true);
 });
 
 test("duplicate mains report BIND01 against the first declaration", () => {
@@ -129,7 +129,7 @@ test("exported lookup stays with its original syntax when another module has mat
     const published = other.bindings.declarationAt(0);
     assert.equal(local.position, published.position);
     assert.notEqual(first.bindings.syntax(), other.bindings.syntax());
-    assert.equal(first.bindings.exported(local), false);
-    assert.equal(other.bindings.exported(published), true);
-    assert.equal(first.bindings.exported(local), false);
+    assert.equal(exported(first.bindings.syntax(), first.bindings.definition(local)), false);
+    assert.equal(exported(other.bindings.syntax(), other.bindings.definition(published)), true);
+    assert.equal(exported(first.bindings.syntax(), first.bindings.definition(local)), false);
 });

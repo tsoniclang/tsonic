@@ -70,13 +70,13 @@ export function symbol(method) {
     return "read" + method.owner.replace(/[<>]/g, "") + "_" + method.name;
 }
 
-export function source({ methods, classes, vocabulary }) {
+export function source({ methods, classes, vocabulary }, specifier = "@tsonic/host") {
     const values = classes.filter(owner => methods.some(m => m.owner === owner && m.factory));
     const types = classes.filter(owner => !values.includes(owner));
     const lines = [
         'import { move, type uint32, type uint64, type int32, type borrow, type owned, type origins } from "tsonic/core";',
-        'import { SourceLimits, AnalysisLimits, ExternalWrites, ExternalBehavior, ' + values.join(", ") + ' } from "@tsonic/host";',
-        'import type { ' + types.join(", ") + ', InputBytes, InputList, Expected, Actual } from "@tsonic/host";'
+        'import { SourceLimits, AnalysisLimits, ExternalWrites, ExternalBehavior, ' + values.join(", ") + ' } from ' + JSON.stringify(specifier) + ';',
+        'import type { ' + types.join(", ") + ', InputBytes, InputList, Expected, Actual } from ' + JSON.stringify(specifier) + ';'
     ];
     for (const method of methods) lines.push(body(method, vocabulary));
     return lines.join("\n") + "\n";

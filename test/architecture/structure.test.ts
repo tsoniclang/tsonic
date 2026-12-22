@@ -77,7 +77,7 @@ test("signature dependencies run from validation through collection to formation
         ["applications", "contracts"], ["contracts", "annotations"],
         ["annotations", "named-types"], ["annotations", "requests"],
         ["named-types", "kinds"], ["requests", "publication"],
-    ]) {
+    ] as const) {
         const file = (name: string) => "signatures/" + name + ".ts";
         const reference = (name: string) => 'import type { Value } from "./' + name + '.js";';
         inspect(file(source), reference(dependency));

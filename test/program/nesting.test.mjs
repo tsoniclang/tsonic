@@ -4,7 +4,7 @@ import { compileClient } from "./build.mjs";
 import { generate } from "./bodies.mjs";
 
 let client;
-before(async () => { client = await compileClient("test/program/client.ts"); });
+before(async () => { client = await compileClient("test/program/client.tsonic.ts"); });
 
 // A place is { root, steps }. A step is "field", "target" or { index: slot }.
 const at = (root, ...steps) => ({ root, steps });

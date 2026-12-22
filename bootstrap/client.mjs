@@ -12,12 +12,10 @@ const host = "@tsonic/host", owner = "client";
 const sources = fileURLToPath(new URL("../src/", import.meta.url));
 const imports = /(?:from|import) "([^"]+)"/g;
 
-// Compiles one client with only the files it imports, and loads what it exports. The rest of the compiler need not be complete.
+// Check and emit a client with just the modules reachable from its entry files.
 // A relative path belongs to the client's package. `@folder/name` is a file of the frontend.
-export async function compileClient(client, { contracts = [] } = {}) {
-    await mkdir(resolve(".temp"), { recursive: true });
-    const directory = await mkdtemp(resolve(".temp/client-"));
-    const archive = await unpack(directory);
+export async function buildClient(clients, compiled, { contracts = [] } = {}) {
+    const archive = await unpack(dirname(compiled));
     const [api, provider] = await Promise.all([loadCompiler(archive), runtime(archive)]);
     const externals = new Map(declarations().map(module => [join(sources, module.source), module]));
     for (const module of contracts) externals.set(resolve(module.source), module);
@@ -39,7 +37,7 @@ export async function compileClient(client, { contracts = [] } = {}) {
             }
         }
     }
-    await add(owner, client, resolve(client));
+    for (const client of clients) await add(owner, client, resolve(client));
     const list = [...files.values()].sort((a, b) => a.instance + a.path < b.instance + b.path ? -1 : 1);
     const keys = list.map(file => api.moduleKey(file.instance, file.path));
     const inputs = list.map((file, i) => api.source(keys[i], file.path, file.bytes, contract(api, keys[i], file.external)));
@@ -47,11 +45,16 @@ export async function compileClient(client, { contracts = [] } = {}) {
     const limits = api.projectLimits(4096, 67108864, 4000000, 10000, 512, 500000000, 100000, 10000000, 256, 33554432);
     const result = api.checkSource(api.library(keys, inputs, mappings, limits, false));
     if (api.outcomeKind(result) !== "Accepted") throw Error(describe(api, result));
-    const bridges = [list.findIndex(file => file.instance === owner && file.path === client)];
+    const bridges = clients.map(client => list.findIndex(file => file.instance === owner && file.path === client));
     const output = emit(api, { result, bridges, target: null, hostRoot: null }, provider);
-    const compiled = join(directory, "output");
-    await writeCompiler(compiled, output, provider);
+    return writeCompiler(compiled, output, provider);
+}
+
+export async function compileClient(client, options) {
+    await mkdir(resolve(".temp"), { recursive: true });
+    const compiled = join(await mkdtemp(resolve(".temp/client-")), "output");
+    const entries = await buildClient([client], compiled, options);
     const exports = {};
-    for (const { module, name } of output.project.exports) exports[name] = (await import(pathToFileURL(join(compiled, module))))[name];
+    for (const { module, name } of entries) exports[name] = (await import(pathToFileURL(join(compiled, module))))[name];
     return exports;
 }

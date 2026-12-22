@@ -9,7 +9,7 @@ export const {
     budgetWork, chargeFunction, chargeModule, chooseLeft, chooseRight, compareText, comparison,
     createAuthority, createFloatCodec, createList, decodeSource, domainFloat32, domainFloat64, domainInt16,
     domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt8,
-    encodeLiteral, faultConversionRange, faultOverflow, faultShiftRange, faultZeroDivisor, fits, inspect,
+    encodeLiteral, exported, faultConversionRange, faultOverflow, faultShiftRange, faultZeroDivisor, fits, inspect,
     inspectCredential, isLeft, isUint32, issueCredential, issueSYN03, kindBoolean, kindGuard, kindInt16,
     kindInt32, kindInt8, kindNever, kindString, kindVoid, leftValue, modeChecked, modeIEEE, modeWrapping,
     mutablePassing, newSpan, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opGreater,

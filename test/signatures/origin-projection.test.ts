@@ -24,7 +24,10 @@ function project(result: string, actual: string) {
     const argumentsList = new TypeList();
     argumentsList.append(result === "T" ? concrete : types.argument(concrete, 0));
     const substitution = new Substitutions(null);
-    const image = substitution.apply(types, owner, template, argumentsList, reports, syntax.span(bindings.definition(owner)));
+    const site = syntax.span(bindings.definition(owner));
+    const environment = substitution.bind(types, owner, argumentsList, reports, site);
+    assert.ok(environment);
+    const image = substitution.project(types, environment, template, reports, site);
     assert.ok(image);
     assert.equal(types.resultType(image).position, concrete.position);
     return { types, template, closed, image };

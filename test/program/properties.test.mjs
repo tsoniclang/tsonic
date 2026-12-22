@@ -4,7 +4,7 @@ import { compileClient } from "./build.mjs";
 
 let read;
 before(async () => {
-    const client = await compileClient("test/program/properties.ts");
+    const client = await compileClient("test/program/properties.tsonic.ts");
     const sample = client.sample();
     read = index => [
         client.borrows(sample, index) && "borrow",

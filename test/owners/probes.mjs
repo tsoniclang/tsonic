@@ -2,6 +2,7 @@
 // The package-only test process never loads this client or its mappings.
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
+import { syntaxProbe } from "./syntax.mjs";
 import { modules } from "./modules.mjs";
 import { operation, body, symbol } from "../reader/operations.mjs";
 
@@ -53,7 +54,10 @@ function free(m) {
 export async function probes(map) {
     const methods = [], fields = {};
     const lines = ['import { is, move, type int32, type uint32, type owned, type mut, type borrow } from "tsonic/core";'];
-    const values = new Set(["issueBODY01", "issueENTRY02", "issueBIND01", "chooseLeft", "chooseRight", "SourcePaths", "Id", "IdList", "Span", "Location"]);
+    lines.push('import { Error, invalidRange } from "@platform/core";',
+        'import type { Literal as SyntaxLiteral } from "@syntax/leaves";');
+    map("@platform/core", "platform/core.ts");
+    const values = new Set(["nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02", "issueBIND01", "chooseLeft", "chooseRight", "SourcePaths", "Id", "IdList", "Span", "Location"]);
     for (const file of ["client.d.mts", "constants.d.mts"]) {
         const text = await readFile(new URL(file,import.meta.url), "utf8");
         const tree = ts.createSourceFile(file,text,ts.ScriptTarget.Latest);
@@ -85,7 +89,7 @@ export async function probes(map) {
     }
     values.add("expandOrigins");
     for (const [path, list] of Object.entries(modules)) {
-        const specifier = "@owners/" + path.slice(0,-3);
+        const specifier = "@" + path.slice(0,-3);
         map(specifier,path);
         const names = list.split(" ").map(n => (values.has(n) ? "" : "type ") + n);
         lines.push("import { " + names.join(", ") + " } from " + JSON.stringify(specifier) + ";");
@@ -93,7 +97,10 @@ export async function probes(map) {
     lines.push(helpers);
     for (const m of methods) {
         if (!m.owner) lines.push(free(m));
-        else if (m.owner === "ValueBinding") {
+        else if (m.owner === "Syntax" && syntaxProbe(m.name)) {
+            const signature = body(m, new Set()).split(" { ")[0];
+            lines.push(signature + " { " + syntaxProbe(m.name) + " }");
+        } else if (m.owner === "ValueBinding") {
             const query = {
                 absence: "is<Absence>(view)",
                 slot: "is<ParameterValue>(view) ? view.slot : null",
