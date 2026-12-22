@@ -1,0 +1,48 @@
+{
+  "rules": [
+    {
+      "rule": "a moved const cannot supply a static argument through a call or nominal header",
+      "cases": [
+        {
+          "name": "moved-const-cannot-supply-static-1",
+          "source": "class Shape<N extends comptime<uint32>>{}function length<N extends comptime<uint32>>(value:uint32):uint32{return N;}function run():void{const size=uint32(7);move(size);length<size>(1);}export function main(): void {}",
+          "refused": [
+            { "code": "LOCAL01", "at": "size", "start": 175, "end": 179, "related": [{ "at": "size", "start": 142, "end": 146 }] }
+          ]
+        },
+        {
+          "name": "moved-const-cannot-supply-static-2",
+          "source": "class Shape<N extends comptime<uint32>>{}function length<N extends comptime<uint32>>(value:uint32):uint32{return N;}function run():void{const size=uint32(7);move(size);new Shape<size>();}export function main(): void {}",
+          "refused": [
+            { "code": "LOCAL01", "at": "size", "start": 178, "end": 182, "related": [{ "at": "size", "start": 142, "end": 146 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "static operand availability precedes runtime arguments and does not hide ordinary types",
+      "cases": [
+        {
+          "name": "static-operand-availability-precedes-runtime-1",
+          "source": [
+            "const out=run();function length<N extends comptime<uint32>>(value:uint32):uint32{return N;}function run():uint32{const size=uint32(7);return length<size>(length<size>(move(size)));}export function main(): void {}",
+            "export function readOut():uint32{return out;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readOut"],
+          "calls": [{ "call": "readOut", "gives": 7 }]
+        },
+        {
+          "name": "static-operand-availability-precedes-runtime-2",
+          "source": [
+            "const out=run();function length<N extends comptime<uint32>>(value:uint32):uint32{return N;}type size=boolean;function length<T>(value:uint32):uint32{return value;}function run():uint32{const size=uint32(7);move(size);return length<size>(1);}export function main(): void {}",
+            "export function readOut():uint32{return out;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readOut"],
+          "calls": [{ "call": "readOut", "gives": 1 }]
+        }
+      ]
+    }
+  ]
+}

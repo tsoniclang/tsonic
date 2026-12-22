@@ -1,0 +1,419 @@
+{
+  "rules": [
+    {
+      "rule": "an unused generic body gets only the permissions of its actual parameter",
+      "cases": [
+        {
+          "name": "unused-generic-body-gets-only-1",
+          "source": "function clone<T extends Copyable>(value:T):T{return copy(value);}function identity<T extends ImplicitlyCopyable>(value:T):T{return value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "unused-generic-body-gets-only-2",
+          "source": "function identity<T extends Copyable>(value:T):T{return value;}export function main(): void {}",
+          "refused": [{ "code": "BODY04", "at": "value", "start": 56, "end": 61, "related": [{ "at": "value:T", "start": 38, "end": 45 }] }]
+        },
+        {
+          "name": "unused-generic-body-gets-only-3",
+          "source": "function clone<T extends Movable>(value:T):T{return copy(value);}export function main(): void {}",
+          "refused": [{ "code": "CAP04", "at": "value", "start": 57, "end": 62, "related": [{ "at": "copy", "start": 52, "end": 56 }] }]
+        },
+        {
+          "name": "unused-generic-body-gets-only-4",
+          "source": "class Copyable{}function clone<T extends Copyable>(value:T):T{return copy(value);}export function main(): void {}",
+          "refused": [
+            { "code": "KIND01", "at": "Copyable", "start": 41, "end": 49 },
+            { "code": "CAP04", "at": "value", "start": 74, "end": 79, "related": [{ "at": "copy", "start": 69, "end": 73 }] }
+          ]
+        },
+        {
+          "name": "unused-generic-body-gets-only-5",
+          "source": "class Other<T> implements Copyable{v:T;constructor(v:T){this.v=copy(v);}}export function main(): void {}",
+          "refused": [
+            { "code": "CAP03", "at": "T", "start": 37, "end": 38, "related": [{ "at": "Copyable", "start": 26, "end": 34 }] },
+            { "code": "FIELD01", "at": "{this.v=copy(v);}", "start": 55, "end": 72, "related": [{ "at": "v", "start": 35, "end": 36 }] },
+            { "code": "CAP04", "at": "v", "start": 68, "end": 69, "related": [{ "at": "copy", "start": 63, "end": 67 }] }
+          ]
+        },
+        {
+          "name": "explicit-copy-in-a-generic-function",
+          "source": [
+            "class Point implements Copyable{x:int32;constructor(x:int32){this.x=x;}}",
+            "function clone<T extends Copyable>(value:T):T{return copy(value);}",
+            "export function run():int32{let first=new Point(1);const second=clone(first);first.x=5;return first.x*10+second.x;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 51 }]
+        }
+      ]
+    },
+    {
+      "rule": "the strongest resolved transfer constraint wins independently of order or spelling",
+      "cases": [
+        {
+          "name": "strongest-resolved-transfer-constraint-wins-1",
+          "source": "import type {ImplicitlyCopyable as Implicit,Copyable as Explicit,Movable} from \"tsonic/core\";function identity<T extends Implicit & Explicit & Movable>(item:T):T{return item;}export function main(): void {}",
+          "prelude": false,
+          "accepted": true
+        },
+        {
+          "name": "strongest-resolved-transfer-constraint-wins-2",
+          "source": "import type {ImplicitlyCopyable as Implicit,Copyable as Explicit,Movable} from \"tsonic/core\";function identity<T extends Movable & Explicit & Implicit>(item:T):T{return item;}export function main(): void {}",
+          "prelude": false,
+          "accepted": true
+        },
+        {
+          "name": "strongest-resolved-transfer-constraint-wins-3",
+          "source": "type Bad<P extends Copyable & Copyable>=P;export function main(): void {}",
+          "refused": [
+            { "code": "BIND01", "at": "Copyable", "start": 30, "end": 38, "related": [{ "at": "Copyable", "start": 19, "end": 27 }] }
+          ]
+        },
+        {
+          "name": "strongest-resolved-transfer-constraint-wins-4",
+          "source": "type Bad<P extends typefn<1> & Movable>=boolean;export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "typefn<1>", "start": 19, "end": 28 }]
+        },
+        {
+          "name": "strongest-resolved-transfer-constraint-wins-5",
+          "source": "type Bad<P extends Movable & typefn<1>>=boolean;export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "typefn<1>", "start": 29, "end": 38 }]
+        },
+        {
+          "name": "strongest-resolved-transfer-constraint-wins-6",
+          "source": "type Bad<P extends Copyable<boolean>>=boolean;export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "Copyable<boolean>", "start": 19, "end": 36 }]
+        },
+        {
+          "name": "strongest-resolved-transfer-constraint-wins-7",
+          "source": "type Narrow<T extends Copyable>=T;type Apply<F extends typefn<1>>=F<boolean>;type Bad=Apply<Narrow>;export function main(): void {}",
+          "refused": [
+            { "code": "KIND02", "at": "Narrow", "start": 92, "end": 98, "related": [{ "at": "F extends typefn<1>", "start": 45, "end": 64 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "check all applications, including explicit construction, discarded arguments and declaration permutations",
+      "cases": [
+        {
+          "name": "check-all-applications-including-explicit-1",
+          "source": [
+            "class Pixel implements ImplicitlyCopyable{}",
+            "    class Image implements Copyable{}",
+            "    class Camera{}",
+            "    class Box<T extends Copyable> implements Copyable{",
+            "        field:T;",
+            "        constructor(value:T){this.field=copy(value);}",
+            "    }",
+            "    type Token<T extends ImplicitlyCopyable>=boolean;type Good=Token<Pixel|int64>;type Good2=Box<Image>;type Forward<T extends ImplicitlyCopyable>=Box<T>;function make(img:Image):void{new Box<Image>(img);}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "check-all-applications-including-explicit-2",
+          "source": [
+            "type Good=Token<Pixel|int64>;type Good2=Box<Image>;type Forward<T extends ImplicitlyCopyable>=Box<T>;function make(img:Image):void{new Box<Image>(img);}class Pixel implements ImplicitlyCopyable{}",
+            "    class Image implements Copyable{}",
+            "    class Camera{}",
+            "    class Box<T extends Copyable> implements Copyable{",
+            "        field:T;",
+            "        constructor(value:T){this.field=copy(value);}",
+            "    }",
+            "    type Token<T extends ImplicitlyCopyable>=boolean;export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "check-all-applications-including-explicit-3",
+          "source": [
+            "class Pixel implements ImplicitlyCopyable{}",
+            "    class Image implements Copyable{}",
+            "    class Camera{}",
+            "    class Box<T extends Copyable> implements Copyable{",
+            "        field:T;",
+            "        constructor(value:T){this.field=copy(value);}",
+            "    }",
+            "    type Token<T extends ImplicitlyCopyable>=boolean;type Fail=Token<Image>;export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "Image", "start": 302, "end": 307, "related": [{ "at": "T extends ImplicitlyCopyable", "start": 248, "end": 276 }] }
+          ]
+        },
+        {
+          "name": "check-all-applications-including-explicit-4",
+          "source": [
+            "type Fail=Token<Image>;class Pixel implements ImplicitlyCopyable{}",
+            "    class Image implements Copyable{}",
+            "    class Camera{}",
+            "    class Box<T extends Copyable> implements Copyable{",
+            "        field:T;",
+            "        constructor(value:T){this.field=copy(value);}",
+            "    }",
+            "    type Token<T extends ImplicitlyCopyable>=boolean;export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "Image", "start": 16, "end": 21, "related": [{ "at": "T extends ImplicitlyCopyable", "start": 271, "end": 299 }] }
+          ]
+        },
+        {
+          "name": "check-all-applications-including-explicit-5",
+          "source": [
+            "class Pixel implements ImplicitlyCopyable{}",
+            "    class Image implements Copyable{}",
+            "    class Camera{}",
+            "    class Box<T extends Copyable> implements Copyable{",
+            "        field:T;",
+            "        constructor(value:T){this.field=copy(value);}",
+            "    }",
+            "    type Token<T extends ImplicitlyCopyable>=boolean;type Fail=Token<Pixel|Image>;export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "Pixel|Image", "start": 302, "end": 313, "related": [{ "at": "T extends ImplicitlyCopyable", "start": 248, "end": 276 }] }
+          ]
+        },
+        {
+          "name": "check-all-applications-including-explicit-6",
+          "source": [
+            "type Fail=Token<Pixel|Image>;class Pixel implements ImplicitlyCopyable{}",
+            "    class Image implements Copyable{}",
+            "    class Camera{}",
+            "    class Box<T extends Copyable> implements Copyable{",
+            "        field:T;",
+            "        constructor(value:T){this.field=copy(value);}",
+            "    }",
+            "    type Token<T extends ImplicitlyCopyable>=boolean;export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "Pixel|Image", "start": 16, "end": 27, "related": [{ "at": "T extends ImplicitlyCopyable", "start": 277, "end": 305 }] }
+          ]
+        },
+        {
+          "name": "check-all-applications-including-explicit-7",
+          "source": [
+            "class Pixel implements ImplicitlyCopyable{}",
+            "    class Image implements Copyable{}",
+            "    class Camera{}",
+            "    class Box<T extends Copyable> implements Copyable{",
+            "        field:T;",
+            "        constructor(value:T){this.field=copy(value);}",
+            "    }",
+            "    type Token<T extends ImplicitlyCopyable>=boolean;type Fail=Box<Camera>;export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "Camera", "start": 300, "end": 306, "related": [{ "at": "T extends Copyable", "start": 115, "end": 133 }] }
+          ]
+        },
+        {
+          "name": "check-all-applications-including-explicit-8",
+          "source": [
+            "type Fail=Box<Camera>;class Pixel implements ImplicitlyCopyable{}",
+            "    class Image implements Copyable{}",
+            "    class Camera{}",
+            "    class Box<T extends Copyable> implements Copyable{",
+            "        field:T;",
+            "        constructor(value:T){this.field=copy(value);}",
+            "    }",
+            "    type Token<T extends ImplicitlyCopyable>=boolean;export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "Camera", "start": 14, "end": 20, "related": [{ "at": "T extends Copyable", "start": 137, "end": 155 }] }
+          ]
+        },
+        {
+          "name": "check-all-applications-including-explicit-9",
+          "source": [
+            "class Pixel implements ImplicitlyCopyable{}",
+            "    class Image implements Copyable{}",
+            "    class Camera{}",
+            "    class Box<T extends Copyable> implements Copyable{",
+            "        field:T;",
+            "        constructor(value:T){this.field=copy(value);}",
+            "    }",
+            "    type Token<T extends ImplicitlyCopyable>=boolean;function fail(cam:Camera):void{new Box<Camera>(cam);}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "Camera", "start": 325, "end": 331, "related": [{ "at": "T extends Copyable", "start": 115, "end": 133 }] }
+          ]
+        },
+        {
+          "name": "check-all-applications-including-explicit-10",
+          "source": [
+            "function fail(cam:Camera):void{new Box<Camera>(cam);}class Pixel implements ImplicitlyCopyable{}",
+            "    class Image implements Copyable{}",
+            "    class Camera{}",
+            "    class Box<T extends Copyable> implements Copyable{",
+            "        field:T;",
+            "        constructor(value:T){this.field=copy(value);}",
+            "    }",
+            "    type Token<T extends ImplicitlyCopyable>=boolean;export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "Camera", "start": 39, "end": 45, "related": [{ "at": "T extends Copyable", "start": 168, "end": 186 }] }
+          ]
+        },
+        {
+          "name": "check-all-applications-including-explicit-11",
+          "source": [
+            "class Pixel implements ImplicitlyCopyable{}",
+            "    class Image implements Copyable{}",
+            "    class Camera{}",
+            "    class Box<T extends Copyable> implements Copyable{",
+            "        field:T;",
+            "        constructor(value:T){this.field=copy(value);}",
+            "    }",
+            "    type Token<T extends ImplicitlyCopyable>=boolean;type Forward<T extends Movable>=Box<T>;export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "T", "start": 322, "end": 323, "related": [{ "at": "T extends Copyable", "start": 115, "end": 133 }] }
+          ]
+        },
+        {
+          "name": "check-all-applications-including-explicit-12",
+          "source": [
+            "type Forward<T extends Movable>=Box<T>;class Pixel implements ImplicitlyCopyable{}",
+            "    class Image implements Copyable{}",
+            "    class Camera{}",
+            "    class Box<T extends Copyable> implements Copyable{",
+            "        field:T;",
+            "        constructor(value:T){this.field=copy(value);}",
+            "    }",
+            "    type Token<T extends ImplicitlyCopyable>=boolean;export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "T", "start": 36, "end": 37, "related": [{ "at": "T extends Copyable", "start": 154, "end": 172 }] }
+          ]
+        },
+        {
+          "name": "check-all-applications-including-explicit-13",
+          "source": [
+            "class Pixel implements ImplicitlyCopyable{}",
+            "    class Image implements Copyable{}",
+            "    class Camera{}",
+            "    class Box<T extends Copyable> implements Copyable{",
+            "        field:T;",
+            "        constructor(value:T){this.field=copy(value);}",
+            "    }",
+            "    type Token<T extends ImplicitlyCopyable>=boolean;type Forward<T>=Box<T>;export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "T", "start": 306, "end": 307, "related": [{ "at": "T extends Copyable", "start": 115, "end": 133 }] }
+          ]
+        },
+        {
+          "name": "check-all-applications-including-explicit-14",
+          "source": [
+            "type Forward<T>=Box<T>;class Pixel implements ImplicitlyCopyable{}",
+            "    class Image implements Copyable{}",
+            "    class Camera{}",
+            "    class Box<T extends Copyable> implements Copyable{",
+            "        field:T;",
+            "        constructor(value:T){this.field=copy(value);}",
+            "    }",
+            "    type Token<T extends ImplicitlyCopyable>=boolean;export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "T", "start": 20, "end": 21, "related": [{ "at": "T extends Copyable", "start": 138, "end": 156 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a required value propagates before aliases erase it, even through a late generic class use",
+      "cases": [
+        {
+          "name": "required-value-propagates-before-aliases-1",
+          "source": "type Bound<T extends Movable>=int32;type Next<U>=Bound<U>;type Leak=Next<void>;export function main(): void {}",
+          "refused": [{ "code": "SIG01", "at": "Next<void>", "start": 68, "end": 78 }]
+        },
+        {
+          "name": "required-value-propagates-before-aliases-2",
+          "source": "type Next<U>=Bound<U>;type Leak=Next<void>;type Bound<T extends Movable>=int32;export function main(): void {}",
+          "refused": [{ "code": "SIG01", "at": "Next<void>", "start": 32, "end": 42 }]
+        },
+        {
+          "name": "required-value-propagates-before-aliases-3",
+          "source": "type Bound<T extends Movable>=int32;type Leak=Bound<void>;export function main(): void {}",
+          "refused": [
+            { "code": "BOUND01", "at": "void", "start": 52, "end": 56, "related": [{ "at": "T extends Movable", "start": 11, "end": 28 }] }
+          ]
+        },
+        {
+          "name": "required-value-propagates-before-aliases-4",
+          "source": "class Bound<T extends Movable>{}type Next<U>=Bound<U>;type Leak=Next<void>;export function main(): void {}",
+          "refused": [{ "code": "SIG01", "at": "Next<void>", "start": 64, "end": 74 }]
+        },
+        {
+          "name": "required-value-propagates-before-aliases-5",
+          "source": "type Next<U>=Bound<U>;type Leak=Next<void>;class Bound<T extends Movable>{}export function main(): void {}",
+          "refused": [{ "code": "SIG01", "at": "Next<void>", "start": 32, "end": 42 }]
+        },
+        {
+          "name": "required-value-propagates-before-aliases-6",
+          "source": "class Bound<T extends Movable>{}type Leak=Bound<void>;export function main(): void {}",
+          "refused": [
+            { "code": "BOUND01", "at": "void", "start": 48, "end": 52, "related": [{ "at": "T extends Movable", "start": 12, "end": 29 }] }
+          ]
+        },
+        {
+          "name": "required-value-propagates-before-aliases-7",
+          "source": "class Bound<T extends Movable>{}class Next<U>{bind():void{new Bound<U>();}}type Leak=Next<void>;export function main(): void {}",
+          "refused": [{ "code": "SIG01", "at": "Next<void>", "start": 85, "end": 95 }]
+        }
+      ]
+    },
+    {
+      "rule": "generic requirements cannot gain a new caller obligation in the implementation",
+      "cases": [
+        {
+          "name": "generic-requirements-cannot-gain-new-1",
+          "source": "interface Reader{use<T extends Copyable>(value:T):void;}class Read implements Reader{use<U extends Copyable>(value:U):void{copy(value);}}export function main(): void {}",
+          "refused": [
+            { "code": "FINISH02", "at": "copy(value);", "start": 123, "end": 135, "related": [{ "at": "copy(value)", "start": 123, "end": 134 }] }
+          ]
+        },
+        {
+          "name": "generic-requirements-cannot-gain-new-2",
+          "source": "interface Reader{use<T extends Copyable>(value:T):origins<T,value>;}class Read implements Reader{use<U extends Copyable>(value:U):origins<U,value>{return copy(value);}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "generic-requirements-cannot-gain-new-3",
+          "source": "interface Reader{use<T extends Copyable>(value:T):origins<T,value>;}class Read implements Reader{use<U>(input:U):origins<U,input>{while(true){}}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "generic-requirements-cannot-gain-new-4",
+          "source": "interface Reader{use<T>(value:T):origins<T,value>;}class Read implements Reader{use<U extends Copyable>(value:U):origins<U,value>{return copy(value);}}export function main(): void {}",
+          "refused": [{ "code": "IMPL02", "at": "use", "start": 80, "end": 83, "related": [{ "at": "use", "start": 17, "end": 20 }] }]
+        },
+        {
+          "name": "generic-requirements-cannot-gain-new-5",
+          "source": "interface Reader{use<T extends Copyable>(value:T):origins<T,value>;}class Read implements Reader{use<U extends ImplicitlyCopyable>(value:U):origins<U,value>{return copy(value);}}export function main(): void {}",
+          "refused": [{ "code": "IMPL02", "at": "use", "start": 97, "end": 100, "related": [{ "at": "use", "start": 17, "end": 20 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "no cut through constrained applications can publish a partially validated owner",
+      "cases": [
+        {
+          "name": "no-cut-through-constrained-applications",
+          "source": [
+            "class Pixel implements ImplicitlyCopyable{}",
+            "    class Image implements Copyable{}",
+            "    class Camera{}",
+            "    class Box<T extends Copyable> implements Copyable{",
+            "        field:T;",
+            "        constructor(value:T){this.field=copy(value);}",
+            "    }",
+            "    type Token<T extends ImplicitlyCopyable>=boolean;type With<T extends Copyable>=Box<T>;type Valid=With<Pixel|Image>;export function main(): void {}"
+          ],
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

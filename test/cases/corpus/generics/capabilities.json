@@ -1,0 +1,309 @@
+{
+  "rules": [
+    {
+      "rule": "the opt-in authorizes a real value copy, not a second name for the first Point",
+      "cases": [
+        {
+          "name": "opt-authorizes-real-value-copy-1",
+          "source": "class Point implements ImplicitlyCopyable{x:int32;constructor(x:int32){this.x=x;}}export function main():void{let original=new Point(1);let other=original;other.x=2;}",
+          "accepted": true
+        },
+        {
+          "name": "opt-authorizes-real-value-copy-2",
+          "source": "class Point{x:int32;constructor(x:int32){this.x=x;}}export function main():void{let original=new Point(1);let other=original;other.x=2;}",
+          "refused": [
+            { "code": "BODY04", "at": "original", "start": 116, "end": 124, "related": [{ "at": "original", "start": 84, "end": 92 }] }
+          ]
+        },
+        {
+          "name": "opt-authorizes-real-value-copy-3",
+          "source": "class Point implements Copyable{x:int32;constructor(x:int32){this.x=x;}}export function main():void{let original=new Point(1);let other=original;other.x=2;}",
+          "refused": [
+            { "code": "BODY04", "at": "original", "start": 136, "end": 144, "related": [{ "at": "original", "start": 104, "end": 112 }] }
+          ]
+        },
+        {
+          "name": "change-of-a-copy",
+          "source": [
+            "class Point implements ImplicitlyCopyable{x:int32;constructor(x:int32){this.x=x;}}",
+            "export function run():int32{let original=new Point(1);let other=original;other.x=2;return original.x*10+other.x;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        }
+      ]
+    },
+    {
+      "rule": "explicit copy retains its core operation, signature, single read and exact result",
+      "cases": [
+        {
+          "name": "explicit-copy-retains-core-operation-1",
+          "source": "class Point implements Copyable{x:int32;constructor(x:int32){this.x=x;}}function clone(item:Point):Point{return (copy)(item);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "explicit-copy-retains-core-operation-2",
+          "source": "class Point implements Copyable{x:int32;constructor(x:int32){this.x=x;}}function clone(item:Point):Point{return item;}export function main(): void {}",
+          "refused": [
+            { "code": "BODY04", "at": "item", "start": 112, "end": 116, "related": [{ "at": "item:Point", "start": 87, "end": 97 }] }
+          ]
+        },
+        {
+          "name": "explicit-copy-retains-core-operation-3",
+          "source": "class Point{x:int32;constructor(x:int32){this.x=x;}}function clone(item:Point):Point{return (copy)(item);}export function main(): void {}",
+          "refused": [{ "code": "CAP04", "at": "item", "start": 99, "end": 103, "related": [{ "at": "(copy)", "start": 92, "end": 98 }] }]
+        },
+        {
+          "name": "explicit-copy-retains-core-operation-4",
+          "source": "class Point implements Copyable{x:int32;constructor(x:int32){this.x=x;}}function clone(item:Point):Point{return copy();}export function main(): void {}",
+          "refused": [
+            { "code": "CALL02", "at": "copy()", "start": 112, "end": 118, "related": [{ "at": "copy", "start": 112, "end": 116 }] }
+          ]
+        },
+        {
+          "name": "change-of-an-explicit-copy",
+          "source": [
+            "class Point implements Copyable{x:int32;constructor(x:int32){this.x=x;}}",
+            "function clone(item:Point):Point{return(copy)(item);}",
+            "export function run():int32{let original=new Point(1);let other=clone(original);other.x=2;return original.x*10+other.x;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12 }]
+        }
+      ]
+    },
+    {
+      "rule": "only actual type and value bindings grant the roles, including through a forwarded renamed import",
+      "cases": [
+        {
+          "name": "only-actual-type-value-bindings-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": "import {type Duplicate as Can,duplicate as clone} from \"./traits.js\";class Token implements Can{}function take(x:Token):Token{return clone(x);}export function main(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "traits",
+              "logical": "traits.ts",
+              "text": "export type { Copyable as Duplicate } from \"tsonic/core\";export { copy as duplicate } from \"tsonic/core\";"
+            }
+          ],
+          "prelude": false,
+          "accepted": true
+        },
+        {
+          "name": "only-actual-type-value-bindings-2",
+          "source": "class ImplicitlyCopyable{}class Fake implements ImplicitlyCopyable{}export function main(): void {}",
+          "refused": [
+            { "code": "CAP01", "at": "ImplicitlyCopyable", "start": 48, "end": 66, "related": [{ "at": "class ImplicitlyCopyable{}", "start": 0, "end": 26 }] }
+          ]
+        },
+        {
+          "name": "only-actual-type-value-bindings-3",
+          "source": "type Copyable=string;class Fake implements Copyable{}export function main(): void {}",
+          "refused": [
+            { "code": "CAP01", "at": "Copyable", "start": 43, "end": 51, "related": [{ "at": "type Copyable=string;", "start": 0, "end": 21 }] }
+          ]
+        },
+        {
+          "name": "only-actual-type-value-bindings-4",
+          "source": "class Token{}function copy(input:Token):Token{return new Token();}function take(input:Token):Token{return copy(input);}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "own-function-with-the-name-copy",
+          "source": [
+            "class Token{id:int32;constructor(id:int32){this.id=id;}}",
+            "function copy(input:Token):Token{return new Token(input.id+10);}",
+            "export function run():int32{const first=new Token(1);return copy(first).id;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 11 }]
+        }
+      ]
+    },
+    {
+      "rule": "claims require every actual field, but not phantom arguments, and work across declaration order",
+      "cases": [
+        {
+          "name": "claims-require-actual-field-but-1",
+          "source": "class Shell implements ImplicitlyCopyable{private readonly part:Part|null;constructor(){this.part=null;}}class Part implements ImplicitlyCopyable{}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "claims-require-actual-field-but-2",
+          "source": "class Part implements ImplicitlyCopyable{}class Shell implements ImplicitlyCopyable{private readonly part:Part|null;constructor(){this.part=null;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "claims-require-actual-field-but-3",
+          "source": "class Shell implements ImplicitlyCopyable{private readonly part:Part|null;constructor(){this.part=null;}}class Part implements Copyable{}export function main(): void {}",
+          "refused": [
+            { "code": "CAP03", "at": "Part|null", "start": 64, "end": 73, "related": [{ "at": "ImplicitlyCopyable", "start": 23, "end": 41 }] }
+          ]
+        },
+        {
+          "name": "claims-require-actual-field-but-4",
+          "source": "class Shell implements Copyable{private readonly part:Part|null;constructor(){this.part=null;}}class Part implements Copyable{}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "claims-require-actual-field-but-5",
+          "source": "class Marker<T> implements ImplicitlyCopyable{}@reference class File{}function pass(m:Marker<File>):Marker<File>{return m;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "claims-require-actual-field-but-6",
+          "source": "class Holder<T> implements Copyable{item:T|null;constructor(){this.item=null;}}export function main(): void {}",
+          "refused": [
+            { "code": "CAP03", "at": "T|null", "start": 41, "end": 47, "related": [{ "at": "Copyable", "start": 27, "end": 35 }] }
+          ]
+        },
+        {
+          "name": "claims-require-actual-field-but-7",
+          "source": "@reference class Line implements Copyable{}export function main(): void {}",
+          "refused": [
+            { "code": "CAP02", "at": "Copyable", "start": 33, "end": 41, "related": [{ "at": "@reference", "start": 0, "end": 10 }] }
+          ]
+        },
+        {
+          "name": "claims-require-actual-field-but-8",
+          "source": "class Unit implements Movable{}function bad(x:Unit):Unit{return copy(x);}export function main(): void {}",
+          "refused": [{ "code": "CAP04", "at": "x", "start": 69, "end": 70, "related": [{ "at": "copy", "start": 64, "end": 68 }] }]
+        },
+        {
+          "name": "claims-require-actual-field-but-9",
+          "source": "function invalid(value:Copyable):void{}export function main(): void {}",
+          "refused": [{ "code": "CAP01", "at": "Copyable", "start": 23, "end": 31 }]
+        }
+      ]
+    },
+    {
+      "rule": "opt-in is canonical, order-independent and never authorizes copying a noncopyable alternative",
+      "cases": [
+        {
+          "name": "opt-canonical-order-independent-never-1",
+          "source": "class First implements Copyable,Movable,ImplicitlyCopyable{}function f(x:First|null):First|null{return x;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "opt-canonical-order-independent-never-2",
+          "source": "class First implements ImplicitlyCopyable,Copyable,Movable{}function f(x:First|null):First|null{return x;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "opt-canonical-order-independent-never-3",
+          "source": "import type {Copyable as C} from \"tsonic/core\";class First implements Copyable,C{}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "C", "start": 79, "end": 80, "related": [{ "at": "Copyable", "start": 70, "end": 78 }] }]
+        },
+        {
+          "name": "opt-canonical-order-independent-never-4",
+          "source": "class Point implements ImplicitlyCopyable{x:int32;constructor(x:int32){this.x=x;}}class Bad{}function mix(x:Point|Bad):Point|Bad{return copy(x);}export function main(): void {}",
+          "refused": [{ "code": "CAP04", "at": "x", "start": 141, "end": 142, "related": [{ "at": "copy", "start": 136, "end": 140 }] }]
+        },
+        {
+          "name": "opt-canonical-order-independent-never-5",
+          "source": "class First implements {}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "{", "start": 23, "end": 24 }]
+        },
+        {
+          "name": "opt-canonical-order-independent-never-6",
+          "source": "class First{constructor() implements Movable{}}export function main(): void {}",
+          "refused": [{ "code": "SYN03", "at": "implements", "start": 26, "end": 36 }]
+        }
+      ]
+    },
+    {
+      "rule": "a scalar copy keeps constant bits for a required shift count",
+      "cases": [
+        {
+          "name": "scalar-copy-keeps-constant-bits-1",
+          "source": "export function main():void{const width:uint32=8;let n:uint8=1;n<<=copy(width);}",
+          "refused": [{ "code": "NUM04", "at": "copy(width)", "start": 67, "end": 78, "related": [{ "at": "n", "start": 63, "end": 64 }] }]
+        },
+        {
+          "name": "scalar-copy-keeps-constant-bits-2",
+          "source": "export function main():void{const width:uint32=7;let n:uint8=1;n<<=copy(width);}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "each refusal before copying a closed union remains a resource outcome, not a copy error",
+      "cases": [
+        {
+          "name": "each-refusal-before-copying-closed",
+          "source": "class Point implements ImplicitlyCopyable{x:int32;constructor(x:int32){this.x=x;}}function clone(x:Point|null):Point|null{return copy(x);}export function main(): void {}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "read uses, implicit receiver and field copies, and requests for explicit copies remain distinct",
+      "cases": [
+        {
+          "name": "read-uses-implicit-receiver-field-1",
+          "source": "class Picture implements ImplicitlyCopyable{ pixel:Point;constructor(){this.pixel=new Point(0);}duplicate():Picture{return this;}read():Point{return this.pixel;}clone():Picture{return copy(this);} }class Point implements ImplicitlyCopyable{x:int32;constructor(x:int32){this.x=x;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "read-uses-implicit-receiver-field-2",
+          "source": "class Picture implements Copyable{ pixel:Point;constructor(){this.pixel=new Point(0);}duplicate():Picture{return this;}read():Point{return this.pixel;}clone():Picture{return copy(this);} }class Point implements ImplicitlyCopyable{x:int32;constructor(x:int32){this.x=x;}}export function main(): void {}",
+          "refused": [{ "code": "BODY04", "at": "this", "start": 113, "end": 117, "related": [{ "at": "Picture", "start": 6, "end": 13 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "recursive stored claims cannot justify one another, and invalid declarations are checked without calls",
+      "cases": [
+        {
+          "name": "recursive-stored-claims-cannot-justify-1",
+          "source": "class Link implements Copyable{item:Link|null;constructor(){this.item=null;}}export function main(): void {}",
+          "refused": [{ "code": "SIG06", "at": "Link|null", "start": 36, "end": 45, "related": [{ "at": "Link", "start": 6, "end": 10 }] }]
+        },
+        {
+          "name": "recursive-stored-claims-cannot-justify-2",
+          "source": {
+            "parts": [
+              { "repeat": "class Wrap{399-i} implements ImplicitlyCopyable{left:Wrap{398-i}|null;right:Wrap{398-i}|null;constructor(){this.left=null;this.right=null;}}", "times": 399 },
+              "class Wrap0 implements ImplicitlyCopyable{left:Leaf|null;right:Leaf|null;constructor(){this.left=null;this.right=null;}}class Leaf implements ImplicitlyCopyable{}export function main(): void {}"
+            ]
+          },
+          "accepted": true
+        },
+        {
+          "name": "recursive-stored-claims-cannot-justify-3",
+          "source": {
+            "parts": [
+              { "repeat": "class Wrap{399-i} implements ImplicitlyCopyable{left:Wrap{398-i}|null;right:Wrap{398-i}|null;constructor(){this.left=null;this.right=null;}}", "times": 399 },
+              "class Wrap0 implements ImplicitlyCopyable{left:Leaf|null;right:Leaf|null;constructor(){this.left=null;this.right=null;}}class Leaf implements Copyable{}export function main(): void {}"
+            ]
+          },
+          "refused": [
+            { "code": "CAP03", "at": "Leaf|null", "start": 50791, "end": 50800, "related": [{ "at": "ImplicitlyCopyable", "start": 50767, "end": 50785 }] },
+            { "code": "CAP03", "at": "Leaf|null", "start": 50807, "end": 50816, "related": [{ "at": "ImplicitlyCopyable", "start": 50767, "end": 50785 }] }
+          ]
+        },
+        {
+          "name": "recursive-stored-claims-cannot-justify-4",
+          "source": {
+            "parts": [
+              "class Leaf implements ImplicitlyCopyable{}class Wrap0 implements ImplicitlyCopyable{left:Leaf|null;right:Leaf",
+              { "repeat": "|null;constructor(){this.left=null;this.right=null;}}class Wrap{i+1} implements ImplicitlyCopyable{left:Wrap{i}|null;right:Wrap{i}", "times": 399 },
+              "|null;constructor(){this.left=null;this.right=null;}}export function main(): void {}"
+            ]
+          },
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

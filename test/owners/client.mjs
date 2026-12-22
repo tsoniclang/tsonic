@@ -1,11 +1,16 @@
-import { owners } from "../reader/client.mjs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const root = JSON.parse(await readFile(".temp/owners.json", "utf8"));
+const { owners } = await import(pathToFileURL(join(root, "views.mjs")));
 
 export const {
     AnalysisLimits, Check, EvaluationLimits, ModuleKey, ProjectLimits, SourceLimits, addContract, addModule, addOperation,
     addParameter, addRoot, createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule, requireCondition,
     requireObligation,
-    PrerequisiteAnswer, numericTerm, Calculation, Charge, Closure, Components, Counter, DeclarationId, Finding, Literal, ModuleId,
-    ModulePaths, NodeId, NumericBits, OrderedPositions, PairIndex, ParameterList, Problems, Reports, Scanner,
+    PrerequisiteAnswer, arithmeticFails, conversionFails, numericTerm, unaryFails, Calculation, Charge, Closure, Components, Counter, DeclarationId, Finding, Literal, ModuleId,
+    ModulePaths, NodeId, NumericBits, NumericConversion, NumericOperation, OrderedPositions, PairIndex, ParameterList, Problems, Reports, Scanner,
     SourceCursor, Substitutions, Syntax, TextIndex, TypeId, TypeList, Types, Uint32Vector, UnitSource, admit,
     appendRow, attach, attached, bindProject, budgetBytes, budgetDiagnostics, budgetModules, budgetNodes,
     budgetWork, chargeFunction, chargeModule, chooseLeft, chooseRight, compareText, comparison,

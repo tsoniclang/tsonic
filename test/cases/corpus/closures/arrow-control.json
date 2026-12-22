@@ -1,0 +1,128 @@
+{
+  "rules": [
+    {
+      "rule": "closure terminals and scopes stay separate from the named body",
+      "cases": [
+        {
+          "name": "closure-terminals-scopes-stay-separate",
+          "source": [
+            "function take(action:() => void):void{}",
+            "    function run(flag:boolean):void{",
+            "        take(() => {",
+            "            for(let step:uint32=0;step<2;step+=1){",
+            "                if(step>0)return;",
+            "            }",
+            "            {return;}",
+            "        });",
+            "        {if(flag)return;}",
+            "        {false;}",
+            "    }export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a deferred callback's repeating loop replaces earlier lexical slots without erasing its initializer or later sibling",
+      "cases": [
+        {
+          "name": "deferred-callback-s-repeating-loop",
+          "source": [
+            "function take(test:()=>boolean):void{}",
+            "        function run():void{",
+            "            const task:(input:int32|null,flag:boolean)=>int32=(input,flag)=>{",
+            "                let x=input;",
+            "                if(x===null)return 0;",
+            "                for(take(()=>{return flag;});flag;take(()=>{return flag;})){",
+            "                    if(x===null)break;",
+            "                    x=null;",
+            "                }",
+            "                return 1;",
+            "            };",
+            "            {return;}",
+            "        }export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "closure diagnostics stay local to inner returns, jumps and dead bodies",
+      "cases": [
+        {
+          "name": "closure-diagnostics-stay-local-inner-1",
+          "source": "function outer():int32{const inner:() => int32=() => {return 1;};}export function main(): void {}",
+          "refused": [{ "code": "BODY01", "at": "}", "start": 65, "end": 66, "related": [{ "at": "int32", "start": 17, "end": 22 }] }]
+        },
+        {
+          "name": "closure-diagnostics-stay-local-inner-2",
+          "source": "function outer():void{const action:() => int32 = () => {false;};}export function main(): void {}",
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 62, "end": 63, "related": [{ "at": "() => {false;}", "start": 49, "end": 63 }] }
+          ]
+        },
+        {
+          "name": "closure-diagnostics-stay-local-inner-3",
+          "source": "function outer():void{for(let step:uint32=0;step<1;step+=1){const action:() => void = () => {break;};}}export function main(): void {}",
+          "refused": [{ "code": "LOOP01", "at": "break;", "start": 93, "end": 99 }]
+        },
+        {
+          "name": "closure-diagnostics-stay-local-inner-4",
+          "source": "function outer():void{if(false){const action:() => int32 = () => true;}}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "true", "start": 65, "end": 69, "related": [{ "at": "() => true", "start": 59, "end": 69 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "loop rechecks and a delayed constant demand leave one completed closure",
+      "cases": [
+        {
+          "name": "loop-rechecks-delayed-constant-demand-1",
+          "source": [
+            "function run(flag:boolean):void {",
+            "        let value:int32 = 1;",
+            "        while(flag) {",
+            "            const task=():int32=>{ for(;;){break;} return comptime(later()); };",
+            "            value=2;",
+            "            move(value);",
+            "            task();",
+            "        }",
+            "        { true; }",
+            "    }",
+            "    function later():int32 {return 7;}export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "loop-rechecks-delayed-constant-demand-2",
+          "source": [
+            "function run(flag:boolean):void {",
+            "        let value:int32 = 1;",
+            "        while(flag) {",
+            "            const task=():int32=>{ for(;;){break;} return true; };",
+            "            value=2;",
+            "            move(value);",
+            "            task();",
+            "        }",
+            "        { true; }",
+            "    }",
+            "    function later():int32 {return 7;}export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY02", "at": "true", "start": 143, "end": 147, "related": [{ "at": "int32", "start": 111, "end": 116 }] },
+            { "code": "LOCAL01", "at": "task", "start": 210, "end": 214, "related": [{ "at": "task", "start": 103, "end": 107 }] }
+          ]
+        },
+        {
+          "name": "return-inside-a-closure",
+          "source": "export function run(limit:uint32):uint32{let total:uint32=0;const count=(step:uint32):uint32=>{for(let i:uint32=0;;i+=1){if(i===step)return i*2;}};for(let i:uint32=0;i<limit;i+=1){if(i===3)continue;total+=count(i);}return total;}",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [5], "gives": 14 }]
+        }
+      ]
+    }
+  ]
+}

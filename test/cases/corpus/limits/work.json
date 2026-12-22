@@ -1,0 +1,26 @@
+{
+  "rules": [
+    {
+      "rule": "all four source passes and selection are charged before their work, including publication",
+      "cases": [
+        {
+          "name": "all-four-source-passes-selection",
+          "source": "export function main(): void {}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a short alias can expand many alternatives: charge the dependency, copied range and actual sort widths",
+      "cases": [
+        {
+          "name": "short-alias-can-expand-many",
+          "source": "type Choice = string | boolean;type Input = Choice | null;export function main(): void {}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "rules": [
+    {
+      "rule": "move assignment reinstalls and the next plain assignment replaces",
+      "cases": [
+        {
+          "name": "move-assignment-reinstalls-next-plain",
+          "source": "export function main():void{let value:int32;value=5;value=move(value);value=7;}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "move rejects reads and aliasing but conditional exits avoid joining",
+      "cases": [
+        {
+          "name": "move-rejects-reads-aliasing-but-1",
+          "source": "export function main():void{let value:int32=1;move(value);value+=1;}",
+          "refused": [{ "code": "LOCAL01", "at": "value", "start": 58, "end": 63, "related": [{ "at": "value", "start": 32, "end": 37 }] }]
+        },
+        {
+          "name": "move-rejects-reads-aliasing-but-2",
+          "source": "export function main():void{let value:int32=1;value+=move(value);}",
+          "refused": [{ "code": "ACCESS03", "at": "value", "start": 58, "end": 63, "related": [{ "at": "value", "start": 46, "end": 51 }] }]
+        },
+        {
+          "name": "move-rejects-reads-aliasing-but-3",
+          "source": "function restore(flag:boolean):void{let value:int32=1;if(flag)move(value);else return;value=2;}export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

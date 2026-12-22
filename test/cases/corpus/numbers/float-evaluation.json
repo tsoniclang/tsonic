@@ -1,0 +1,89 @@
+{
+  "rules": [
+    {
+      "rule": "float32 evaluation preserves subnormals, ties to even and signed zero through selected calls",
+      "cases": [
+        {
+          "name": "float32-evaluation-preserves-subnormals-ties",
+          "source": [
+            "function halve(value: float32): float32 { return value / float32(2.0); }",
+            "export function add(left: float32, right: float32): float32 { return left + right; }",
+            "function negate(value: float32): float32 { return -value; }",
+            "const subnormal: float32 = halve(float32(1.1754943508222875e-38));",
+            "const lowerTie: float32 = add(float32(1.0), float32(5.960464477539063e-8));",
+            "const upperTie: float32 = add(float32(1.0000001192092896), float32(5.960464477539063e-8));",
+            "const signed: float32 = negate(float32(0.0));export function main(): void {}",
+            "export function readSubnormal():float32{return subnormal;}",
+            "export function readLowerTie():float32{return lowerTie;}",
+            "export function readUpperTie():float32{return upperTie;}",
+            "export function readSigned():float32{return signed;}"
+          ],
+          "library": true,
+          "accepted": ["add", "main", "readSubnormal", "readLowerTie", "readUpperTie", "readSigned"],
+          "calls": [
+            { "call": "readSubnormal", "gives": 5.877471754111438e-39 },
+            { "call": "readLowerTie", "gives": 1 },
+            { "call": "readUpperTie", "gives": 1.000000238418579 },
+            { "call": "readSigned", "gives": { "float": "-0" } },
+            { "call": "add", "with": [1, 5.960464477539063e-8], "gives": 1 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "integer to float32 rounds once from the exact uint64 witness, unlike float64 detour",
+      "cases": [
+        {
+          "name": "integer-float32-rounds-once-from",
+          "source": [
+            "export function direct(value: uint64): float32 { return float32(value); }",
+            "export function viaDouble(value: uint64): float32 { return float32(float64(value)); }",
+            "const exact: float32 = direct(9_223_372_586_610_589_697);",
+            "const detour: float32 = viaDouble(9_223_372_586_610_589_697);export function main(): void {}",
+            "export function readExact():float32{return exact;}",
+            "export function readDetour():float32{return detour;}"
+          ],
+          "library": true,
+          "accepted": ["direct", "viaDouble", "main", "readExact", "readDetour"],
+          "calls": [
+            { "call": "readExact", "gives": 9223373136366404000 },
+            { "call": "readDetour", "gives": 9223372036854776000 },
+            { "call": "direct", "with": [{ "integer": "9223372586610589697" }], "gives": 9223373136366404000 },
+            { "call": "viaDouble", "with": [{ "integer": "9223372586610589697" }], "gives": 9223372036854776000 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "reached NaN and comparisons keep float32 IEEE results through selected source calls",
+      "cases": [
+        {
+          "name": "reached-nan-comparisons-keep-float32",
+          "source": [
+            "function divide(left: float32, right: float32): float32 { return left / right; }",
+            "export function less(left: float32, right: float32): boolean { return left < right; }",
+            "function equal(left: float32, right: float32): boolean { return left === right; }",
+            "function negate(value: float32): float32 { return -value; }",
+            "const notNumber: float32 = divide(float32(0.0), float32(0.0));",
+            "const below: boolean = less(divide(float32(0.0), float32(0.0)), float32(1.0));",
+            "const same: boolean = equal(divide(float32(0.0), float32(0.0)), divide(float32(0.0), float32(0.0)));",
+            "const zeroPair: boolean = equal(float32(0.0), negate(float32(0.0)));export function main(): void {}",
+            "export function readNotNumber():float32{return notNumber;}",
+            "export function readBelow():boolean{return below;}",
+            "export function readSame():boolean{return same;}",
+            "export function readZeroPair():boolean{return zeroPair;}"
+          ],
+          "library": true,
+          "accepted": ["less", "main", "readNotNumber", "readBelow", "readSame", "readZeroPair"],
+          "calls": [
+            { "call": "readNotNumber", "gives": { "float": "NaN" } },
+            { "call": "readBelow", "gives": false },
+            { "call": "readSame", "gives": false },
+            { "call": "readZeroPair", "gives": true },
+            { "call": "less", "with": [{ "float": "NaN" }, 1], "gives": false }
+          ]
+        }
+      ]
+    }
+  ]
+}

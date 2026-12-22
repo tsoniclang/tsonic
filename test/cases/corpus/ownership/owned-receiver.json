@@ -1,0 +1,120 @@
+{
+  "rules": [
+    {
+      "rule": "new owners and explicit moves supply owned receivers without adding a positional argument",
+      "cases": [
+        {
+          "name": "new-owners-explicit-moves-supply",
+          "source": [
+            "class Token {",
+            "        finish(this: owned<Token>): Token { return move(this); }",
+            "    }",
+            "    export function main(): void {",
+            "        new Token().finish();",
+            "        let value = new Token();",
+            "        move(value).finish();",
+            "        value = new Token();",
+            "    }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "receiver-that-returns-itself",
+          "source": [
+            "class Token{id:int32;constructor(id:int32){this.id=id;}finish(this:owned<Token>):Token{return move(this);}}",
+            "export function run():int32{let value=new Token(4);const same=move(value).finish();value=new Token(5);return same.id*10+value.id;}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 45 }]
+        }
+      ]
+    },
+    {
+      "rule": "a bare named owner cannot silently supply an owned receiver",
+      "cases": [
+        {
+          "name": "bare-named-owner-cannot-silently",
+          "source": [
+            "class Token {",
+            "        finish(this: owned<Token>): Token { return move(this); }",
+            "    }",
+            "    export function main(): void {",
+            "        const value = new Token();",
+            "        value.finish();",
+            "    }"
+          ],
+          "refused": [
+            { "code": "BODY04", "at": "value", "start": 163, "end": 168, "related": [{ "at": "value", "start": 134, "end": 139 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "owned receivers are writable and transferable once, unlike read or mutable receivers and interface witnesses",
+      "cases": [
+        {
+          "name": "owned-receivers-writable-transferable-once-1",
+          "source": [
+            "class Token {",
+            "        value: int32;",
+            "        constructor(value: int32) { this.value = value; }",
+            "        finish(this: owned<Token>): Token {",
+            "            this.value = 4;",
+            "            return move(this);",
+            "        }",
+            "    }",
+            "    export function main(): void { new Token(1).finish(); }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "owned-receivers-writable-transferable-once-2",
+          "source": [
+            "class Token {",
+            "        finish(this: owned<Token>): Token {",
+            "            move(this);",
+            "            move(this);",
+            "            return move(this);",
+            "        }",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCAL01", "at": "this", "start": 99, "end": 103, "related": [{ "at": "this: owned<Token>", "start": 29, "end": 47 }] },
+            { "code": "LOCAL01", "at": "this", "start": 130, "end": 134, "related": [{ "at": "this: owned<Token>", "start": 29, "end": 47 }] }
+          ]
+        },
+        {
+          "name": "owned-receivers-writable-transferable-once-3",
+          "source": "class Token { borrow(this: Token): void { move(this); } }export function main(): void {}",
+          "refused": [{ "code": "MOVE01", "at": "this", "start": 47, "end": 51, "related": [{ "at": "move", "start": 42, "end": 46 }] }]
+        },
+        {
+          "name": "owned-receivers-writable-transferable-once-4",
+          "source": "class Token { borrow(this: mut<Token>): void { move(this); } }export function main(): void {}",
+          "refused": [{ "code": "MOVE01", "at": "this", "start": 52, "end": 56, "related": [{ "at": "move", "start": 47, "end": 51 }] }]
+        },
+        {
+          "name": "owned-receivers-writable-transferable-once-5",
+          "source": [
+            "interface Finish<T> { finish(this: owned<this>): T; }class Good implements Finish<Good> {",
+            "        finish(this: owned<Good>): Good { return move(this); }",
+            "    }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "owned-receivers-writable-transferable-once-6",
+          "source": [
+            "interface Finish<T> { finish(this: owned<this>): T; }class Bad implements Finish<Bad> {",
+            "        finish(this: Bad): Bad { return new Bad(); }",
+            "    }export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "IMPL02", "at": "finish", "start": 96, "end": 102, "related": [{ "at": "finish", "start": 22, "end": 28 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

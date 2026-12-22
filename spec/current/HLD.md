@@ -232,6 +232,9 @@ Example of the intended style (lowering/coalesce.ts):
 - A temporary whose hook can read a loan holds that loan until cleanup. For example, if `gg(x)` holds a mutable loan of `x` and has such a hook, `see(gg(x).v) + x` gives ACCESS03 at the last `x`.
 - If one call has two independent access conflicts, each gets its own finding. The previous compiler stopped at the first.
 - When a loan escapes through a store, ORIGIN02 relates the rejected value to its backing declaration. The same backing can be borrowed on either arm of a conditional. Choosing one borrow site would hide the other path.
+- Source nesting is at most 128 levels, also if the project allows more. A deeper program ends with the limit `depth`. The previous compiler used the stack of the host and accepted deeper programs. ([Source to signatures](lld/01-source-to-signatures.md))
+- An arithmetic operation, conversion or shift that cannot fail with what is known about its operands is no edge of failure, for example `n / 2`. The previous compiler took each one as an edge and could report FINISH02, FIELD01 or DROP03 for it. ([Failure](lld/08-failure.md))
+- `return` with its value on the next line (SYN11) and an unknown escape in a text (SYN12) are refused. That was decided after 0.2.0.
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
 ## 12. Order of work

@@ -1,0 +1,115 @@
+{
+  "rules": [
+    {
+      "rule": "static domains expand transparent aliases before interning exact terms",
+      "cases": [
+        {
+          "name": "static-domains-expand-transparent-aliases",
+          "source": [
+            "type Width=uint32;type Identity<T>=T;type Domain=Identity<Width>;function width<N extends comptime<Domain>>():Width{return N;}const literal=width<4>();const bits:Width=4;const named=width<bits>();export function main(): void {}",
+            "export function readLiteral():uint32{return literal;}",
+            "export function readNamed():uint32{return named;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readLiteral", "readNamed"],
+          "calls": [
+            { "call": "readLiteral", "gives": 4 },
+            { "call": "readNamed", "gives": 4 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "static domains cannot be made from floating, text or nominal aliases",
+      "cases": [
+        {
+          "name": "static-domains-cannot-be-made-1",
+          "source": "type Identity<T>=T;type Float=float32;type Text=string;class Token{} type FloatDomain=Identity<Float>;type TextDomain=Identity<Text>;type AggregateDomain=Identity<Token>;function bad<N extends comptime<FloatDomain>>():void{}export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "comptime<FloatDomain>", "start": 193, "end": 214 }]
+        },
+        {
+          "name": "static-domains-cannot-be-made-2",
+          "source": "type Identity<T>=T;type Float=float32;type Text=string;class Token{} type FloatDomain=Identity<Float>;type TextDomain=Identity<Text>;type AggregateDomain=Identity<Token>;function bad<N extends comptime<TextDomain>>():void{}export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "comptime<TextDomain>", "start": 193, "end": 213 }]
+        },
+        {
+          "name": "static-domains-cannot-be-made-3",
+          "source": "type Identity<T>=T;type Float=float32;type Text=string;class Token{} type FloatDomain=Identity<Float>;type TextDomain=Identity<Text>;type AggregateDomain=Identity<Token>;function bad<N extends comptime<AggregateDomain>>():void{}export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "comptime<AggregateDomain>", "start": 193, "end": 218 }]
+        }
+      ]
+    },
+    {
+      "rule": "domain formation respects forward dependencies and never treats a static name as a type",
+      "cases": [
+        {
+          "name": "domain-formation-respects-forward-dependencies-1",
+          "source": [
+            "const value=width<7>();function width<N extends comptime<Id<(Word)>>>():Word{return N;}type Word=Choose<3>;type Choose<M extends comptime<uint32>>=int16;type Id<T>=T;export function main(): void {}",
+            "export function readValue():int16{return value;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readValue"],
+          "calls": [{ "call": "readValue", "gives": 7 }]
+        },
+        {
+          "name": "domain-formation-respects-forward-dependencies-2",
+          "source": "function bad<N extends comptime<Id<N>>>():void{}type Id<T>=uint32;export function main(): void {}",
+          "refused": [
+            { "code": "KIND01", "at": "comptime<Id<N>>", "start": 23, "end": 38 },
+            { "code": "KIND03", "at": "N", "start": 35, "end": 36, "related": [{ "at": "N", "start": 13, "end": 14 }] }
+          ]
+        },
+        {
+          "name": "domain-formation-respects-forward-dependencies-3",
+          "source": "function bad<N extends comptime<T>,T>():void{}export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "comptime<T>", "start": 23, "end": 34 }]
+        },
+        {
+          "name": "domain-formation-respects-forward-dependencies-4",
+          "source": "class Dim<N extends comptime<Word>>{}type Word=Dim<3>;export function main(): void {}",
+          "refused": [
+            { "code": "KIND01", "at": "comptime<Word>", "start": 20, "end": 34 },
+            { "code": "BIND03", "at": "Dim", "start": 47, "end": 50, "related": [{ "at": "Dim", "start": 6, "end": 9 }] },
+            { "code": "KIND03", "at": "3", "start": 51, "end": 52 }
+          ]
+        },
+        {
+          "name": "domain-formation-respects-forward-dependencies-5",
+          "source": "type Word<N extends comptime<Word<1>>>=uint32;export function main(): void {}",
+          "refused": [
+            { "code": "KIND01", "at": "comptime<Word<1>>", "start": 20, "end": 37 },
+            { "code": "BIND03", "at": "Word", "start": 29, "end": 33, "related": [{ "at": "Word", "start": 5, "end": 9 }] },
+            { "code": "KIND03", "at": "1", "start": 34, "end": 35 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a named static argument in the domain itself closes before the callable",
+      "cases": [
+        {
+          "name": "named-static-argument-domain-itself-1",
+          "source": [
+            "const size:uint32=4;type Domain<N extends comptime<uint32>>=uint32;function width<M extends comptime<Domain<size>>>():uint32{return M;}const named=width<size>();const literal=width<4>();export function main(): void {}",
+            "export function readNamed():uint32{return named;}",
+            "export function readLiteral():uint32{return literal;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readNamed", "readLiteral"],
+          "calls": [
+            { "call": "readNamed", "gives": 4 },
+            { "call": "readLiteral", "gives": 4 }
+          ]
+        },
+        {
+          "name": "named-static-argument-domain-itself-2",
+          "source": "const size:uint32=4;type Domain<N extends comptime<uint32>>=uint32;function width<M extends comptime<Domain<size>>>():uint32{return M;}const bad=width<true>();export function main(): void {}",
+          "refused": [
+            { "code": "KIND03", "at": "true", "start": 151, "end": 155, "related": [{ "at": "M extends comptime<Domain<size>>", "start": 82, "end": 114 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

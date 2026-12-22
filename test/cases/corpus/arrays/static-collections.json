@@ -1,0 +1,166 @@
+{
+  "rules": [
+    {
+      "rule": "module constants evaluate Fin.from bounds and Fin<0> as boolean type tests",
+      "cases": [
+        {
+          "name": "module-constants-evaluate-fin-from",
+          "source": [
+            "import {FixedArray,Fin} from \"tsonic/collections\";",
+            "const zero:boolean=is<Fin<4>>(Fin.from<4>(0));",
+            "const three:boolean=is<Fin<4>>(Fin.from<4>(3));",
+            "const four:boolean=is<Fin<4>>(Fin.from<4>(4));",
+            "const empty:boolean=is<Fin<0>>(Fin.from<0>(0));",
+            "export function main(): void {}",
+            "export function readZero():boolean{return zero;}",
+            "export function readThree():boolean{return three;}",
+            "export function readFour():boolean{return four;}",
+            "export function readEmpty():boolean{return empty;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readZero", "readThree", "readFour", "readEmpty"],
+          "calls": [
+            { "call": "readZero", "gives": true },
+            { "call": "readThree", "gives": true },
+            { "call": "readFour", "gives": false },
+            { "call": "readEmpty", "gives": false }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a type test uses the Fin arm rather than an equal uint32 payload in a union",
+      "cases": [
+        {
+          "name": "type-test-uses-fin-arm",
+          "source": [
+            "import {FixedArray,Fin} from \"tsonic/collections\";",
+            "const arm:Fin<3>|Fin<4>|null=Fin.from<4>(0);",
+            "const lower:boolean=is<Fin<3>>(arm);",
+            "const exact:boolean=is<Fin<4>>(arm);",
+            "export function main(): void {}",
+            "export function readLower():boolean{return lower;}",
+            "export function readExact():boolean{return exact;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readLower", "readExact"],
+          "calls": [
+            { "call": "readLower", "gives": false },
+            { "call": "readExact", "gives": true }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "module width and a closed generic extent require evaluation of Fin values",
+      "cases": [
+        {
+          "name": "module-width-closed-generic-extent",
+          "source": [
+            "import {FixedArray,Fin} from \"tsonic/collections\";",
+            "const width:uint32=4;",
+            "const wide:boolean=is<Fin<width>>(Fin.from<width>(3));",
+            "function bounded<N extends comptime<uint32>>():boolean{return comptime(is<Fin<N>>(Fin.from<N>(0)));}",
+            "const generic:boolean=bounded<4>();",
+            "const empty:boolean=bounded<0>();",
+            "export function main(): void {}",
+            "export function readWide():boolean{return wide;}",
+            "export function readGeneric():boolean{return generic;}",
+            "export function readEmpty():boolean{return empty;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readWide", "readGeneric", "readEmpty"],
+          "calls": [
+            { "call": "readWide", "gives": true },
+            { "call": "readGeneric", "gives": true },
+            { "call": "readEmpty", "gives": false }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a runtime parameter inside an explicit comptime request is rejected with CONST03",
+      "cases": [
+        {
+          "name": "runtime-parameter-inside-explicit-comptime",
+          "source": "import {FixedArray,Fin} from \"tsonic/collections\";function run(value:uint32):boolean{return comptime(is<Fin<4>>(Fin.from<4>(value)));}export function main(): void {}",
+          "refused": [
+            { "code": "CONST03", "at": "comptime(is<Fin<4>>(Fin.from<4>(value)))", "start": 92, "end": 132, "related": [{ "at": "value", "start": 124, "end": 129 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "module constants classify fixed arrays by element and extent",
+      "cases": [
+        {
+          "name": "module-constants-classify-fixed-arrays",
+          "source": [
+            "import {FixedArray,Fin} from \"tsonic/collections\";function classify(value:FixedArray<int32,1>|FixedArray<boolean,1>):boolean{return is<FixedArray<int32,1>>(value);}function classifyExtent(value:FixedArray<int32,1>|FixedArray<int32,2>):boolean{return is<FixedArray<int32,1>>(value);}const flagged:boolean=classify(new FixedArray<boolean,1>(false));const numbered:boolean=classify(new FixedArray<int32,1>(7));const pair:boolean=classifyExtent(new FixedArray<int32,2>(2,3));const single:boolean=classifyExtent(new FixedArray<int32,1>(4));export function main(): void {}",
+            "export function readFlagged():boolean{return flagged;}",
+            "export function readNumbered():boolean{return numbered;}",
+            "export function readPair():boolean{return pair;}",
+            "export function readSingle():boolean{return single;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readFlagged", "readNumbered", "readPair", "readSingle"],
+          "calls": [
+            { "call": "readFlagged", "gives": false },
+            { "call": "readNumbered", "gives": true },
+            { "call": "readPair", "gives": false },
+            { "call": "readSingle", "gives": true }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "module constants classify through a static extent parameter and delayed definition",
+      "cases": [
+        {
+          "name": "module-constants-classify-through-static",
+          "source": [
+            "import {FixedArray,Fin} from \"tsonic/collections\";function classifyWidth<N extends comptime<uint32>>(value:FixedArray<int32,N>|FixedArray<boolean,N>):boolean{return is<FixedArray<int32,N>>(value);}const flagged:boolean=classifyWidth<extent>(new FixedArray<boolean,extent>(true,false));const numbered:boolean=classifyWidth<1>(new FixedArray<int32,1>(9));const extent:uint32=2;export function main(): void {}",
+            "export function readFlagged():boolean{return flagged;}",
+            "export function readNumbered():boolean{return numbered;}"
+          ],
+          "library": true,
+          "accepted": ["main", "readFlagged", "readNumbered"],
+          "calls": [
+            { "call": "readFlagged", "gives": false },
+            { "call": "readNumbered", "gives": true }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "only initialized active payloads leave a required evaluation",
+      "cases": [
+        {
+          "name": "only-initialized-active-payloads-leave",
+          "source": [
+            "import {FixedArray,Fin} from \"tsonic/collections\";",
+            "const large = new FixedArray<uint64,4294967295>();",
+            "const empty = new FixedArray<Fin<0>,0>();",
+            "const nested = new FixedArray<Fin<4>|null,3>(Fin.from<4>(3), Fin.from<4>(4), null);",
+            "const numbers = comptime(new FixedArray<uint64,2>(0,9007199254740993));export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "elements-of-a-constant-array",
+          "source": [
+            "import{FixedArray,Fin}from \"tsonic/collections\";",
+            "const numbers=comptime(new FixedArray<uint64,2>(0,9007199254740993));",
+            "export function read(i:uint32):uint64{return numbers[i];}"
+          ],
+          "library": true,
+          "accepted": ["read"],
+          "calls": [
+            { "call": "read", "with": [0], "gives": { "integer": "0" } },
+            { "call": "read", "with": [1], "gives": { "integer": "9007199254740993" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

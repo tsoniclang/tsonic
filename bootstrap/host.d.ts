@@ -43,7 +43,7 @@ export interface LimitRow {
     readonly kind: "budget" | "capacity";
     readonly dimension: string;
     readonly used: number;
-    readonly requested: number;
+    readonly requested: bigint;
     readonly ceiling: number;
     readonly operation: string;
     readonly trail: readonly TrailRow[];

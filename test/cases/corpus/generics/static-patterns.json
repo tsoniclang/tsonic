@@ -1,0 +1,87 @@
+{
+  "rules": [
+    {
+      "rule": "static nominal patterns partition by exact extent, wildcard, normalized extent, mismatch and domain",
+      "cases": [
+        {
+          "name": "static-nominal-patterns-partition-by",
+          "source": [
+            "class Cell<Extent extends comptime<uint32>, Payload> {}",
+            "        class Flag<Value extends comptime<boolean>> {}",
+            "        function classify(value: Cell<4, string> | Cell<8, string> | Cell<4, boolean> | Flag<true> | Flag<false>): int32 {",
+            "            is<Cell<_, string>>(value);",
+            "            if (is<Cell<4, string>>(value)) return 1;",
+            "            if (is<Cell<0x4, _>>(value)) return 2;",
+            "            if (is<Cell<8, string>>(value)) return 3;",
+            "            if (is<Cell<12, string>>(value)) return 4;",
+            "            if (is<Flag<true>>(value)) return 5;",
+            "            if (is<Flag<false>>(value)) return 6;",
+            "            return 7;",
+            "        }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "arm-of-each-value",
+          "source": [
+            "class Cell<Extent extends comptime<uint32>,Payload>{}",
+            "class Flag<Value extends comptime<boolean>>{}",
+            "function classify(value:Cell<4,string>|Cell<8,string>|Cell<4,boolean>|Flag<true>|Flag<false>):int32{if(is<Cell<4,string>>(value))return 1;if(is<Cell<0x4,_>>(value))return 2;if(is<Cell<8,string>>(value))return 3;if(is<Cell<12,string>>(value))return 4;if(is<Flag<true>>(value))return 5;if(is<Flag<false>>(value))return 6;return 7;}",
+            "export function run():int32{return classify(new Cell<4,string>())*10000+classify(new Cell<4,boolean>())*1000+classify(new Cell<8,string>())*100+classify(new Flag<true>())*10+classify(new Flag<false>());}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 12356 }]
+        }
+      ]
+    },
+    {
+      "rule": "one type test with a static parameter selects another arm in each instance",
+      "cases": [
+        {
+          "name": "one-template-test-node-resolves",
+          "source": [
+            "class Dim<Extent extends comptime<uint32>> {}",
+            "        function probe<Extent extends comptime<uint32>>(value: Dim<4> | Dim<8>): boolean {",
+            "            return is<Dim<Extent>>(value);",
+            "        }",
+            "        function run(first: Dim<4>, second: Dim<8>): boolean {",
+            "            probe<4>(first);",
+            "            probe<8>(second);",
+            "            return true;",
+            "        }export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "pattern-in-each-instance",
+          "source": [
+            "class Dim<Extent extends comptime<uint32>>{}",
+            "function probe<Extent extends comptime<uint32>>(value:Dim<4>|Dim<8>):boolean{return is<Dim<Extent>>(value);}",
+            "export function four():boolean{return probe<4>(new Dim<4>());}",
+            "export function eight():boolean{return probe<8>(new Dim<4>());}"
+          ],
+          "library": true,
+          "accepted": ["four", "eight"],
+          "calls": [
+            { "call": "four", "gives": true },
+            { "call": "eight", "gives": false }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a wildcard in a static type position is refused outside a resolved pattern",
+      "cases": [
+        {
+          "name": "wildcard-static-type-position-refused",
+          "source": "class Cell<Extent extends comptime<uint32>, Payload> {} type Bad = Cell<_, string>;export function main(): void {}",
+          "refused": [
+            { "code": "BIND02", "at": "_", "start": 72, "end": 73 },
+            { "code": "KIND03", "at": "_", "start": 72, "end": 73, "related": [{ "at": "Extent extends comptime<uint32>", "start": 11, "end": 42 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

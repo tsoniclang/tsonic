@@ -22,7 +22,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "prepack": "node scripts/check-dist.mjs",
-    "test": "npm run build && node test/reader/build.mjs && tsc --noEmit && node --test --test-concurrency=4 \"test/**/*.test.ts\" \"test/**/*.test.mjs\""
+    "test": "npm run build && node test/owners/build.mjs && tsc --noEmit && node --test --test-concurrency=4 \"test/**/*.test.ts\" \"test/**/*.test.mjs\""
   },
   "devDependencies": {
     "@types/node": "25.9.1",

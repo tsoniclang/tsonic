@@ -1,0 +1,146 @@
+{
+  "rules": [
+    {
+      "rule": "a generator star belongs to an ordinary named function only",
+      "cases": [
+        {
+          "name": "generator-star-belongs-ordinary-named-1",
+          "source": [
+            "import { type int32 } from \"tsonic/core\"; import { type Sequence } from \"tsonic/resources\"; function* f(): Sequence<int32> { yield 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "generator-star-belongs-ordinary-named-2",
+          "source": [
+            "async function* f(): void { yield 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": "*", "start": 14, "end": 15 }]
+        },
+        {
+          "name": "generator-star-belongs-ordinary-named-3",
+          "source": [
+            "export declare function* f(): void;",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": "*", "start": 23, "end": 24 }]
+        },
+        {
+          "name": "generator-star-belongs-ordinary-named-4",
+          "source": [
+            "class A { static *f(): void {} }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": "*", "start": 17, "end": 18 }]
+        },
+        {
+          "name": "generator-star-belongs-ordinary-named-5",
+          "source": [
+            "class A { *f(): void {} }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN06", "at": "*", "start": 10, "end": 11 }]
+        },
+        {
+          "name": "generator-star-belongs-ordinary-named-6",
+          "source": [
+            "class A { async f(): void {} }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": "f", "start": 16, "end": 17 }]
+        }
+      ]
+    },
+    {
+      "rule": "throw and yield need an expression on the same line",
+      "cases": [
+        {
+          "name": "throw-yield-need-expression-on-1",
+          "source": [
+            "function f(): void { throw; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": ";", "start": 26, "end": 27 }]
+        },
+        {
+          "name": "throw-yield-need-expression-on-2",
+          "source": [
+            "function f(): void { throw }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": "}", "start": 27, "end": 28 }]
+        },
+        {
+          "name": "throw-yield-need-expression-on-3",
+          "source": [
+            "function f(): void { throw",
+            "1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": "1", "start": 27, "end": 28 }]
+        },
+        {
+          "name": "throw-yield-need-expression-on-4",
+          "source": [
+            "function* f(): void { yield; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": ";", "start": 27, "end": 28 }]
+        },
+        {
+          "name": "throw-yield-need-expression-on-5",
+          "source": [
+            "function* f(): void { yield }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": "}", "start": 28, "end": 29 }]
+        },
+        {
+          "name": "throw-yield-need-expression-on-6",
+          "source": [
+            "function* f(): void { yield",
+            "1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN03", "at": "1", "start": 28, "end": 29 }]
+        }
+      ]
+    },
+    {
+      "rule": "yield is a statement and has no value",
+      "cases": [
+        {
+          "name": "yield-statement-has-no-value-1",
+          "source": [
+            "function* f(): void { const x = yield 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN06", "at": "yield", "start": 32, "end": 37 }]
+        },
+        {
+          "name": "yield-statement-has-no-value-2",
+          "source": [
+            "function* f(): void { (yield 1); }",
+            "export function main(): void {}"
+          ],
+          "refused": [{ "code": "SYN06", "at": "yield", "start": 23, "end": 28 }]
+        }
+      ]
+    },
+    {
+      "rule": "a loop body without a block can be a call",
+      "cases": [
+        {
+          "name": "loop-body-without-block-can",
+          "source": [
+            "function work(): void {} function f(): void { for (;;) work(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

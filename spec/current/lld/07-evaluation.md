@@ -212,7 +212,21 @@ These numbers differ from version 0.2.0, which charged for syntax nodes. Tests t
 
 ## 11. Tests
 
-Bodies are written by hand, as for the backend, so the tests do not wait for lowering.
+Bodies are written by hand, as for the backend, so the tests do not wait for lowering. These files of `test/evaluate` write them:
+
+| File | Writes |
+| --- | --- |
+| `builder.tsonic.ts` | `Builder`: the rows of a program and the lists that the next row takes |
+| `types.tsonic.ts` | types, classes and their cleanup |
+| `bodies.tsonic.ts` | `Draft`: one body, its slots and places |
+| `operations.tsonic.ts` | operations, their blocks, loops, suspension, computations, calls and builds |
+| `releases.tsonic.ts` | scopes and protected regions, and the facts of verify for a body that verify does not know yet |
+| `functions.tsonic.ts` | functions, instances, closures and deliveries |
+| `constants.tsonic.ts` | constants |
+| `checked.tsonic.ts` | the facts from verify |
+| `session.tsonic.ts` | one evaluation with its answers |
+
+The tests:
 - Every operation, each with its smallest body: result, fault, cost.
 - Exact limits: with one unit less than needed the outcome is `Refused`, with the exact number it is not, and the trail is right.
 - `NeededInstance` and `NeededConstant`, then `run` again: the same result and the same cost as if everything had been ready.

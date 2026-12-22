@@ -1,0 +1,296 @@
+{
+  "rules": [
+    {
+      "rule": "C01: apply the actual unary constructor twice without a runtime token",
+      "cases": [
+        {
+          "name": "c01-apply-actual-unary-constructor",
+          "source": "type Answer=Twice<Box,int32>;type Named=Twice<WithText,int32>;type Twice<F extends typefn<1>, T> = F<F<T>>;class Box<T>{} class Pair<A,B>{} type WithText<T> = Pair<string,T>;export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "partial aliases keep identity, rebuild callable modes, and substitute forwarded open heads hygienically",
+      "cases": [
+        {
+          "name": "partial-aliases-keep-identity-rebuild",
+          "source": "type Lift<H extends typefn<1>,T>=Twice<H,T>;type Twice<F extends typefn<1>, T> = F<F<T>>;type Link<T>=(slot:mut<T>)=>T;type Identity<T>=T;type Id<T> = T;type A=Lift<Link,uint32>;type B=Lift<Id,boolean>;type C=Lift<Identity,boolean>;type Ignore<U>=string; type D=Lift<Ignore,boolean>;export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "constructor arity is explicit, positive, core-qualified and never inferred from equal results",
+      "cases": [
+        {
+          "name": "constructor-arity-explicit-positive-core-1",
+          "source": "type Twice<F extends typefn<1>, T> = F<F<T>>;class Box<T>{} class Pair<A,B>{} type WithText<T> = Pair<string,T>;type Bad=Twice<Pair,int32>;export function main(): void {}",
+          "refused": [
+            { "code": "KIND02", "at": "Pair", "start": 127, "end": 131, "expected": 1, "actual": 2, "related": [{ "at": "F extends typefn<1>", "start": 11, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-2",
+          "source": "type Twice<F extends typefn<1>, T> = F<F<T>>;class Box<T>{} class Pair<A,B>{} type WithText<T> = Pair<string,T>;type Bad=Twice<int32,int32>;export function main(): void {}",
+          "refused": [
+            { "code": "KIND02", "at": "int32", "start": 127, "end": 132, "related": [{ "at": "F extends typefn<1>", "start": 11, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-3",
+          "source": "type Twice<F extends typefn<1>, T> = F<F<T>>;class Box<T>{} class Pair<A,B>{} type WithText<T> = Pair<string,T>;type Bad=Twice<string,int32>;export function main(): void {}",
+          "refused": [
+            { "code": "KIND02", "at": "string", "start": 127, "end": 133, "related": [{ "at": "F extends typefn<1>", "start": 11, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-4",
+          "source": "type Twice<F extends typefn<1>, T> = F<F<T>>;class Box<T>{} class Pair<A,B>{} type WithText<T> = Pair<string,T>;type Bad=Twice<Box<int32>,int32>;export function main(): void {}",
+          "refused": [
+            { "code": "KIND02", "at": "Box<int32>", "start": 127, "end": 137, "related": [{ "at": "F extends typefn<1>", "start": 11, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-5",
+          "source": "type Twice<F extends typefn<1>, T> = F<F<T>>;class Box<T>{} class Pair<A,B>{} type WithText<T> = Pair<string,T>;type Bad=Twice<Pair<int32,int32>,int32>;export function main(): void {}",
+          "refused": [
+            { "code": "KIND02", "at": "Pair<int32,int32>", "start": 127, "end": 144, "related": [{ "at": "F extends typefn<1>", "start": 11, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-6",
+          "source": "type Twice<F extends typefn<1>, T> = F<F<T>>;class Box<T>{} class Pair<A,B>{} type WithText<T> = Pair<string,T>;type Bad=Twice<Twice,int32>;export function main(): void {}",
+          "refused": [
+            { "code": "KIND02", "at": "Twice", "start": 127, "end": 132, "related": [{ "at": "F extends typefn<1>", "start": 11, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-7",
+          "source": "type Twice<F extends typefn<1>, T> = F<F<T>>;class Box<T>{} class Pair<A,B>{} type WithText<T> = Pair<string,T>;type Bad=Twice<WithText<string>,int32>;export function main(): void {}",
+          "refused": [
+            { "code": "KIND02", "at": "WithText<string>", "start": 127, "end": 143, "related": [{ "at": "F extends typefn<1>", "start": 11, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-8",
+          "source": "type Twice<F extends typefn<1>, T> = F<F<T>>;class Box<T>{} class Pair<A,B>{} type WithText<T> = Pair<string,T>;type No<T>=void;type Bad=Twice<No,int32>;export function main(): void {}",
+          "refused": [
+            { "code": "KIND02", "at": "No", "start": 143, "end": 145, "related": [{ "at": "F extends typefn<1>", "start": 11, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-9",
+          "source": "type Bad<F extends typefn<0>>=boolean;export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "typefn<0>", "start": 19, "end": 28 }]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-10",
+          "source": "type Bad<F extends typefn<4294967296>>=boolean;export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "typefn<4294967296>", "start": 19, "end": 37 }]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-11",
+          "source": "type Bad<F extends typefn<string>>=boolean;export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "typefn<string>", "start": 19, "end": 33 }]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-12",
+          "source": "type Bad<F extends typefn<1,1>>=boolean;export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "typefn<1,1>", "start": 19, "end": 30 }]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-13",
+          "source": "type Bad<F extends typefn>=boolean;export function main(): void {}",
+          "refused": [{ "code": "KIND01", "at": "typefn", "start": 19, "end": 25 }]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-14",
+          "source": "type Use<F extends typefn<1>>=F;export function main(): void {}",
+          "refused": [{ "code": "SIG03", "at": "F", "start": 30, "end": 31, "related": [{ "at": "F", "start": 9, "end": 10 }] }]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-15",
+          "source": "type Use<F extends typefn<2>,T>=F<T>;export function main(): void {}",
+          "refused": [{ "code": "SIG03", "at": "F<T>", "start": 32, "end": 36, "related": [{ "at": "F", "start": 9, "end": 10 }] }]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-16",
+          "source": "type Use<F extends typefn<1>>=F<void>;export function main(): void {}",
+          "refused": [{ "code": "SIG01", "at": "void", "start": 32, "end": 36 }]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-17",
+          "source": "type Use<F extends typefn<1>>=F<F>;export function main(): void {}",
+          "refused": [{ "code": "SIG03", "at": "F", "start": 32, "end": 33, "related": [{ "at": "F", "start": 9, "end": 10 }] }]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-18",
+          "source": "type A<T>=Twice<A,T>;type Twice<F extends typefn<1>, T> = F<F<T>>;export function main(): void {}",
+          "refused": [{ "code": "BIND03", "at": "A", "start": 16, "end": 17, "related": [{ "at": "A", "start": 5, "end": 6 }] }]
+        },
+        {
+          "name": "constructor-arity-explicit-positive-core-19",
+          "source": "import type {typefn as Constructor} from \"tsonic/core\";type Twice<F extends Constructor<0x1>, T> = F<F<T>>;type Id<T> = T;type Ok=Twice<Id,boolean>;export function main(): void {}",
+          "prelude": false,
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "method requirements distinguish constructor arities and accept consistent binder renaming",
+      "cases": [
+        {
+          "name": "method-requirements-distinguish-constructor-arities-1",
+          "source": "interface Mapper { map<F extends typefn<1>,T>(v:F<T>):void; }class A implements Mapper{map<G extends typefn<1>,U>(x:G<U>):void{}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "method-requirements-distinguish-constructor-arities-2",
+          "source": "interface Mapper { map<F extends typefn<1>,T>(v:F<T>):void; }class A implements Mapper{map<G extends typefn<2>,U>(x:G<U,U>):void{}}export function main(): void {}",
+          "refused": [{ "code": "IMPL02", "at": "map", "start": 87, "end": 90, "related": [{ "at": "map", "start": 19, "end": 22 }] }]
+        },
+        {
+          "name": "method-requirements-distinguish-constructor-arities-3",
+          "source": "function test<F extends typefn<1>>(x:F<string>):void{}function test<H extends typefn<1>>(x:H<string>):void{}export function main(): void {}",
+          "refused": [{ "code": "BIND01", "at": "test", "start": 63, "end": 67, "related": [{ "at": "test", "start": 9, "end": 13 }] }]
+        },
+        {
+          "name": "method-requirements-distinguish-constructor-arities-4",
+          "source": "class Box<T>{} class Pair<A,B>{} type WithText<T> = Pair<string,T>;type Apply<F extends typefn<2>,T,U>=F<U,T>;type Out=Apply<Pair,int32,boolean>;export function main(): void {}",
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "finite containment follows actual constructors, including a use first introduced by new",
+      "cases": [
+        {
+          "name": "finite-containment-follows-actual-constructors-1",
+          "source": "type Id<T> = T;type Ignore<T>=int32; @reference class Ref<T>{}class Hold<F extends typefn<1>,T>{v:F<T>|null;constructor(){this.v=null;}}class Loop{part:Hold<Id,Loop>|null;constructor(){this.part=null;}}export function main(): void {}",
+          "refused": [
+            { "code": "SIG06", "at": "Hold<Id,Loop>|null", "start": 152, "end": 170, "related": [{ "at": "Loop", "start": 142, "end": 146 }] }
+          ]
+        },
+        {
+          "name": "finite-containment-follows-actual-constructors-2",
+          "source": "type Id<T> = T;type Ignore<T>=int32; @reference class Ref<T>{}class Hold<F extends typefn<1>,T>{v:F<T>|null;constructor(){this.v=null;}}class Loop{part:Hold<Ignore,Loop>|null;constructor(){this.part=null;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "finite-containment-follows-actual-constructors-3",
+          "source": "type Id<T> = T;type Ignore<T>=int32; @reference class Ref<T>{}class Hold<F extends typefn<1>,T>{v:F<T>|null;constructor(){this.v=null;}}class Loop{part:Hold<Ref,Loop>|null;constructor(){this.part=null;}}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "finite-containment-follows-actual-constructors-4",
+          "source": "type Id<T> = T;type Ignore<T>=int32; @reference class Ref<T>{}class Self<F extends typefn<1>>{data:F<Self<F>>|null;constructor(){this.data=null;}}type Problem=Self<Id>;export function main(): void {}",
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>>|null", "start": 99, "end": 114, "related": [{ "at": "Self", "start": 68, "end": 72 }] }
+          ]
+        },
+        {
+          "name": "finite-containment-follows-actual-constructors-5",
+          "source": "type Id<T> = T;type Ignore<T>=int32; @reference class Ref<T>{}class Self<F extends typefn<1>>{data:F<Self<F>>|null;constructor(){this.data=null;}}type Problem=Self<Ignore>;export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "finite-containment-follows-actual-constructors-6",
+          "source": "type Id<T> = T;type Ignore<T>=int32; @reference class Ref<T>{}class Self<F extends typefn<1>>{data:F<Self<F>>|null;constructor(){this.data=null;}}type Problem=Self<Ref>;export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "finite-containment-follows-actual-constructors-7",
+          "source": "type Id<T> = T;type Ignore<T>=int32; @reference class Ref<T>{}class Self<F extends typefn<1>>{data:F<Self<F>>|null;constructor(){this.data=null;}}function run():void{new Self<Id>();}export function main(): void {}",
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>>|null", "start": 99, "end": 114, "related": [{ "at": "Self", "start": 68, "end": 72 }] }
+          ]
+        },
+        {
+          "name": "finite-containment-follows-actual-constructors-8",
+          "source": "type Id<T> = T;type Ignore<T>=int32; @reference class Ref<T>{}class Self<F extends typefn<1>>{data:F<Self<F>>|null;constructor(){this.data=null;}}function run():void{new Self<Ignore>();}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "finite-containment-follows-actual-constructors-9",
+          "source": "type Id<T> = T;type Ignore<T>=int32; @reference class Ref<T>{}class Self<F extends typefn<1>>{data:F<Self<F>>|null;constructor(){this.data=null;}}function run():void{new Self<Ref>();}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "finite-containment-follows-actual-constructors-10",
+          "source": "type Id<T> = T;type Ignore<T>=int32; @reference class Ref<T>{}class Self<F extends typefn<1>>{data:F<Self<F>>|null;constructor(){this.data=null;}}type Inner=Self<Ref>;type Outer=Self<Id>;export function main(): void {}",
+          "refused": [
+            { "code": "SIG06", "at": "F<Self<F>>|null", "start": 99, "end": 114, "related": [{ "at": "Self", "start": 68, "end": 72 }] }
+          ]
+        },
+        {
+          "name": "finite-containment-follows-actual-constructors-11",
+          "source": "type Id<T> = T;type Ignore<T>=int32; @reference class Ref<T>{}class Self<F extends typefn<1>>{data:F<Self<F>>|null;constructor(){this.data=null;}}type Inner=Self<Ref>;type Outer=Self<Ignore>;export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "finite-containment-follows-actual-constructors-12",
+          "source": "type Id<T> = T;type Ignore<T>=int32; @reference class Ref<T>{}class Self<F extends typefn<1>>{data:F<Self<F>>|null;constructor(){this.data=null;}}type Inner=Self<Ref>;type Outer=Self<Ref>;export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "finite-containment-follows-actual-constructors-13",
+          "source": "type Id<T> = T;type Ignore<T>=int32; @reference class Ref<T>{}class Hold<F extends typefn<1>,T>{v:F<T>|null;constructor(){this.v=null;}}export function main():void{let item=new Hold<Id,int32>();item.v=42;}",
+          "accepted": true
+        },
+        {
+          "name": "field-of-an-applied-constructor",
+          "source": [
+            "type Id<T>=T;",
+            "class Hold<F extends typefn<1>,T>{v:F<T>|null;constructor(){this.v=null;}}",
+            "export function run():int32{let item=new Hold<Id,int32>();const before=item.v??-1;item.v=42;return before*100+(item.v??0);}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": -58 }]
+        }
+      ]
+    },
+    {
+      "rule": "kind, projection and normalization work share the original stopping account",
+      "cases": [
+        {
+          "name": "kind-projection-normalization-work-share",
+          "source": "type Twice<F extends typefn<1>, T> = F<F<T>>;type Nullable<T>=T|null;type Answer=Twice<Nullable,string>;export function main(): void {}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a constructor that doubles its argument can be applied many times",
+      "cases": [
+        {
+          "name": "deep-constructor-application-shares-each",
+          "source": {
+            "parts": [
+              "class Pair<A,B>{}type Dup<T>=Pair<T,T>;type Apply<H extends typefn<1>,T>=",
+              { "repeat": "H<", "times": 9000 },
+              "T",
+              { "repeat": ">", "times": 9000 },
+              ";type Result=Apply<Dup,int32>;export function main(): void {}"
+            ]
+          },
+          "limits": { "depth": 9000 },
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "concrete storage work discovered after construction must close even at a limit",
+      "cases": [
+        {
+          "name": "concrete-storage-work-discovered-after",
+          "source": "type Ignore<T>=string;class Item<F extends typefn<1>>{slot:F<Item<F>>|null;constructor(){this.slot=null;}}export function main():void{new Item<Ignore>();}",
+          "cuts": ["work"],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

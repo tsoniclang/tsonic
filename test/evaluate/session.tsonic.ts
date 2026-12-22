@@ -19,7 +19,7 @@ import type { TrailId } from "../../src/evaluate/value.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
 import type { Types } from "../../src/types/formation.js";
 import type { TypeId } from "../../src/types/type-rows.js";
-import type { Builder } from "./bodies.tsonic.js";
+import type { Builder } from "./builder.tsonic.js";
 
 // The rows of the test program. What is not marked as ready has to be asked for.
 class Rows implements Source, ConstantRows {

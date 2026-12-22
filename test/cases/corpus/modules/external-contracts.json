@@ -1,0 +1,466 @@
+{
+  "rules": [
+    {
+      "rule": "a contract belongs to one module, one text and one revision",
+      "cases": [
+        {
+          "name": "contract-belongs-one-module-one-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{  }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "contract-belongs-one-module-one-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "other", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{  }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "contract-belongs-one-module-one-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "lib", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{  }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "contract-belongs-one-module-one-4",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "", "operations": [{ "start": 0, "independent": true, "parameters": [{  }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "contract-belongs-one-module-one-5",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "text": "export declare function a(x: boolean): void;\nexport declare function b(): void;\nexport function main(): void {} ", "operations": [{ "start": 0, "independent": true, "parameters": [{  }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        }
+      ]
+    },
+    {
+      "rule": "operations are in the order of the source",
+      "cases": [
+        {
+          "name": "operations-order-source-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 45, "independent": true, "parameters": [] }, { "start": 0, "independent": true, "parameters": [{  }] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "operations-order-source-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{  }] }, { "start": 0, "independent": true, "parameters": [{  }] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "operations-order-source-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{  }] }, { "start": 111, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        }
+      ]
+    },
+    {
+      "rule": "each operation describes one declaration with all its parameters",
+      "cases": [
+        {
+          "name": "each-operation-describes-one-declaration-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 1, "independent": true, "parameters": [{  }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "refused": [{ "code": "EXTERNAL01", "at": "export declare function a(x: boolean): v…", "start": 0, "end": 44 }]
+        },
+        {
+          "name": "each-operation-describes-one-declaration-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{  }] }] }
+            }
+          ],
+          "refused": [{ "code": "EXTERNAL01", "at": "export declare function b(): void;", "start": 45, "end": 79 }]
+        },
+        {
+          "name": "each-operation-describes-one-declaration-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "refused": [{ "code": "EXTERNAL02", "at": "export declare function a(x: boolean): v…", "start": 0, "end": 44 }]
+        }
+      ]
+    },
+    {
+      "rule": "an operation states failure, thread and reentry in the listed words",
+      "cases": [
+        {
+          "name": "operation-states-failure-thread-reentry-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "mayFail": true, "independent": true, "parameters": [{  }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "operation-states-failure-thread-reentry-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "parameters": [{  }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "operation-states-failure-thread-reentry-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "reentrant": true, "obligation": "Call it once", "parameters": [{  }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "operation-states-failure-thread-reentry-4",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "obligation": "", "parameters": [{  }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        }
+      ]
+    },
+    {
+      "rule": "a parameter states its effects in the listed words",
+      "cases": [
+        {
+          "name": "parameter-states-effects-listed-words-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{ "normal": "Some" }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "parameter-states-effects-listed-words-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{ "failure": "Some" }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "parameter-states-effects-listed-words-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{ "callback": "Later" }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "parameter-states-effects-listed-words-4",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{ "condition": "Maybe" }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        }
+      ]
+    },
+    {
+      "rule": "only a residual condition has a text, and it needs one",
+      "cases": [
+        {
+          "name": "only-residual-condition-has-text-1",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{ "condition": "Residual", "obligation": "x is true" }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "only-residual-condition-has-text-2",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{ "condition": "Residual" }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "only-residual-condition-has-text-3",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{ "condition": "Residual", "obligation": "" }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "only-residual-condition-has-text-4",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{ "obligation": "x is true" }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        },
+        {
+          "name": "only-residual-condition-has-text-5",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "export declare function a(x: boolean): void;",
+                "export declare function b(): void;",
+                "export function main(): void {}"
+              ],
+              "contract": { "instance": "app", "module": "entry", "revision": "r1", "operations": [{ "start": 0, "independent": true, "parameters": [{ "condition": "ExcludeSignedMinimum", "obligation": "x is true" }] }, { "start": 45, "independent": true, "parameters": [] }] }
+            }
+          ],
+          "invalid": { "code": "IN09", "field": "external", "instance": "app", "module": "entry" }
+        }
+      ]
+    }
+  ]
+}
