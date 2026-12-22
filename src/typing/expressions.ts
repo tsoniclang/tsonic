@@ -6,6 +6,7 @@ import type { CompareSubject, NumericConversion, NumericOperation, Relation } fr
 import type { Partition, PassingMode, TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
 import type { LocalId } from "./locals.js";
+import type { Selected } from "./targets.js";
 
 export type ExpressionId = Id<TypedExpression>;
 
@@ -153,11 +154,11 @@ export class DefaultObject implements ImplicitlyCopyable {
 }
 
 export class DirectCall implements ImplicitlyCopyable {
-    readonly target: DeclarationId;
+    readonly target: Selected;
     readonly first: uint32;
     readonly count: uint32;
 
-    constructor(target: DeclarationId, first: uint32, count: uint32) {
+    constructor(target: Selected, first: uint32, count: uint32) {
         this.target = target;
         this.first = first;
         this.count = count;
@@ -247,13 +248,19 @@ export class Choice implements ImplicitlyCopyable {
     }
 }
 
+export class ErrorValue implements ImplicitlyCopyable {
+    readonly text: ExpressionId;
+
+    constructor(text: ExpressionId) { this.text = text; }
+}
+
 export class Faulty implements ImplicitlyCopyable {
     constructor() {}
 }
 
 export type Meaning = Scalar | string | Read | Building | Projection | DefaultObject | Transfer
     | Element | ArrayValue | FinFrom | DirectCall | Conversion | UnaryCalculation | Calculation
-    | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | Faulty;
+    | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | ErrorValue | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {
     readonly node: NodeId;

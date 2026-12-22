@@ -233,7 +233,10 @@ Example of the intended style (lowering/coalesce.ts):
 - If one call has two independent access conflicts, each gets its own finding. The previous compiler stopped at the first.
 - When a loan escapes through a store, ORIGIN02 relates the rejected value to its backing declaration. The same backing can be borrowed on either arm of a conditional. Choosing one borrow site would hide the other path.
 - Source nesting is at most 128 levels, also if the project allows more. A deeper program ends with the limit `depth`. The previous compiler used the stack of the host and accepted deeper programs. ([Source to signatures](lld/01-source-to-signatures.md))
-- An arithmetic operation, conversion or shift that cannot fail with what is known about its operands is no edge of failure, for example `n / 2`. The previous compiler took each one as an edge and could report FINISH02, FIELD01 or DROP03 for it. ([Failure](lld/08-failure.md))
+- An arithmetic operation, conversion or shift that cannot fail with what is known about its operands is no edge of failure, for example `n / 2`. The previous compiler took each one as an edge and could report FINISH02, FIELD01, DROP03 or BODY01 for it. ([Failure](lld/08-failure.md))
+- Checks that depend on the paths to a place say nothing about code that no path reaches. A second store to a readonly field after a `return` is accepted, and an assignment there narrows its destination like any other. The paths out of such code do not count behind it either: a handler for a block that cannot fail changes nothing after the `try`. The previous compiler reported FIELD06 and CALL03 for them.
+- A type error behind an operand that never returns is one finding: `-stop();` at the end of a function with a result is BODY03. The previous compiler added BODY01.
+- What a finalizer changes holds after the `try`, also if the place then has its declared type or the change is in a `try` inside the finalizer. After `v = 3; try { note(); } finally { v = read(); }` the place `v` can be null if `read` can return null. The previous compiler kept the fact from before the finalizer.
 - `return` with its value on the next line (SYN11) and an unknown escape in a text (SYN12) are refused. That was decided after 0.2.0.
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 

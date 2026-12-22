@@ -205,7 +205,6 @@ export function generate(seed, simple = false, guarded = false) {
         else if (chance(40)) end(into, view);
     }
     function end(into, view) {
-        if (building) into.push({ kind: "complete", to: 0 });
         if (returns) into.push({ kind: "write", value: value(into, view, first), to: 0 });
         into.push({ kind: "return" });
     }

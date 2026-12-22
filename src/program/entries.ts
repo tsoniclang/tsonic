@@ -1,21 +1,24 @@
 import { Id } from "../base/id.js";
 import type { Uint32Vector } from "../base/uint32-vector.js";
+import { InstanceKey } from "../core/key.js";
 import { issueENTRY01, issueENTRY02, issueENTRY03, issueENTRY04, issueENTRY05 } from "../diagnostics/codes.js";
 import { chargeSelection } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
+import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { Family } from "../names/symbol.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, type Headers } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
-import { Routine } from "../syntax/declaration.js";
 import { routineExternalFunction } from "../syntax/declaration-roles.js";
+import { Routine } from "../syntax/declaration.js";
 import type { SyntaxFile } from "../syntax/file.js";
 import { kindVoid } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
+import { noArguments } from "../types/type-rows.js";
 import { Entry } from "./boundary.js";
 import type { Demand } from "./demand.js";
 import type { ProgramRows } from "./program.js";
@@ -101,7 +104,8 @@ export function library(bindings: Bindings, roots: Roots, demand: mut<Demand>, r
             if (!is<Family>(value)) continue;
             for (let k: uint32 = 0; k < value.count(); k += 1) {
                 const declaration = bindings.overload(value, k);
-                const instance = demand.reserve(declaration, reports);
+                if (typeParameterCount(syntax, bindings.definition(declaration)) !== 0) continue;
+                const instance = demand.reserve(new InstanceKey(declaration, null, noArguments), reports);
                 if (instance === null) return false;
                 rows.entries.add(new Entry(root, file.parsed.rows.words.key(j), instance));
             }

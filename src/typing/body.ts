@@ -1,15 +1,15 @@
-import { PairIndex } from "../base/pair-index.js";
 import { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
-import type { DeclarationId } from "../names/declaration.js";
-import { type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { PairIndex } from "../base/pair-index.js";
+import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
-import { ArrayValue, DirectCall, type ExpressionId, type Meaning, TypedExpression } from "./expressions.js";
-import { Places } from "./paths.js";
-import { Locals } from "./locals.js";
+import { ArrayValue, DirectCall, type ExpressionId, type Meaning, TypedExpression, View } from "./expressions.js";
 import { Known } from "./known.js";
+import { Locals } from "./locals.js";
+import { Places } from "./paths.js";
 import { type Action, Sequence, type StatementId, TypedStatement } from "./statements.js";
+import type { Selected } from "./targets.js";
 
 class Boundary implements ImplicitlyCopyable {
     readonly locals: uint32;
@@ -36,6 +36,8 @@ export class TypedRows {
     locals: Locals;
     known: Known;
     installations: PairIndex;
+    // The roots of the expressions that are reached and can fail.
+    private failing: PairIndex;
     expressions: Arena<TypedExpression>;
     statements: Arena<TypedStatement>;
     private arguments: IdList<TypedExpression>;
@@ -46,6 +48,7 @@ export class TypedRows {
         this.locals = new Locals();
         this.known = new Known();
         this.installations = new PairIndex();
+        this.failing = new PairIndex();
         this.expressions = new Arena<TypedExpression>();
         this.statements = new Arena<TypedStatement>();
         this.arguments = new IdList<TypedExpression>();
@@ -59,6 +62,7 @@ export class TypedRows {
         this.arguments.truncate(mark.arguments);
         this.actions.truncate(mark.actions);
         this.places.discardFrom(mark.expressions);
+        while (this.failing.count() !== 0 && this.failing.leftAt(this.failing.count() - 1) >= mark.expressions) this.failing.pop();
         this.known.rewind(mark.expressions, mark.known);
         while (this.expressions.count() > mark.expressions) this.expressions.pop();
         this.locals.discardFrom(mark.locals, mark.declarations);
@@ -71,11 +75,20 @@ export class TypedRows {
         return id;
     }
 
+    // A statement can use the place under the last view.
+    fail(this: mut<TypedRows>, id: ExpressionId): void {
+        const meaning = this.expressions.at(id).meaning;
+        if (is<View>(meaning)) this.failing.insert(meaning.base.position, 0, 0);
+        this.failing.insert(id.position, 0, 0);
+    }
+
+    fails(id: ExpressionId): boolean { return this.failing.lookup(id.position, 0) !== null; }
+
     statement(this: mut<TypedRows>, node: NodeId, action: Action): StatementId {
         return this.statements.add(new TypedStatement(node, action));
     }
 
-    call(this: mut<TypedRows>, target: DeclarationId, receiver: ExpressionId | null,
+    call(this: mut<TypedRows>, target: Selected, receiver: ExpressionId | null,
         inputs: IdList<TypedExpression>): DirectCall {
         const first = this.arguments.count();
         if (receiver !== null) this.arguments.append(receiver);

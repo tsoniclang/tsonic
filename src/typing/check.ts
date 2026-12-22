@@ -3,30 +3,36 @@ import { issueBODY01, issueBODY02 } from "../diagnostics/codes.js";
 import { chargeStatement } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { routeBreak, routeError, routeReturn } from "../flow/routes.js";
+import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Span } from "../source/span.js";
 import { Constructor, Routine } from "../syntax/declaration.js";
 import { LoopExit } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
-import { evaluateForUpdate, evaluateStatement } from "../syntax/operation-roles.js";
-import { Assignment, Block, Branch as If, Evaluation as Evaluate, ForLoop, Local as Binding,
+import { evaluateForUpdate, evaluateStatement, evaluateThrow } from "../syntax/operation-roles.js";
+import { Assignment, Block, Branch as If, Evaluation as Evaluate, Finalizer, ForLoop, Handler as Written,
+    Local as Binding, Protected,
     Return as Returning, Uninitialized, WhileLoop } from "../syntax/statement.js";
-import { kindNever, kindVoid } from "../types/domains.js";
+import { kindVoid } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
+import type { TypeId } from "../types/type-rows.js";
 import { assign, declare } from "./assignment.js";
 import { type BodyResult, TypedBody, TypedRows } from "./body.js";
 import { Grant } from "./transfers.js";
 import { bindInputs } from "./construction.js";
 import { condition } from "./conditions.js";
 import { type Context, unwritten } from "./context.js";
-import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
+import { errorType } from "./errors.js";
+import { closeGuard, go, jump, leave, openFinalizer, openHandler, step } from "./exits.js";
+import type { ExpressionId, TypedExpression } from "./expressions.js";
+import { errorName, thrown } from "./failure.js";
 import { Destination } from "./findings.js";
 import { installations } from "./installation.js";
 import { exits } from "./narrowing.js";
 import { Request } from "./operands.js";
 import { checkExpression } from "./spine.js";
-import { type Action, Branch, Declaration, Evaluation, Loop, Return, type StatementId, Store,
-    type TypedStatement, Update } from "./statements.js";
+import { type Action, Branch, type Declaration, Evaluation, Handler, Loop, Protect, Return, type StatementId, type Store,
+    type Throw, type TypedStatement, type Update } from "./statements.js";
 
 class Checker {
     rows: TypedRows;
@@ -39,17 +45,11 @@ class Checker {
         this.annotation = annotation;
     }
 
-    private completed(context: Context, id: ExpressionId): boolean {
-        const value = this.rows.expressions.at(id);
-        return is<Faulty>(value.meaning) || !context.headers.types().kind(value.type).same(kindNever);
-    }
-
     private test(this: mut<Checker>, context: mut<Context>, node: NodeId,
         reports: mut<Reports>): ExpressionId | null {
         const id = checkExpression(context, this.rows, new Request(node, null, false), reports);
         if (id === null) return null;
         condition(context, this.rows.expressions.at(id), reports);
-        if (!this.completed(context, id)) context.exits.active = false;
         return id;
     }
 
@@ -86,33 +86,69 @@ class Checker {
         while (!reports.stopped()) {
             header.resume(context.flow.facts);
             const findings = reports.beginFlow();
-            context.exits.open(mark);
+            context.exits.openLoop(mark);
             const guard = data.test;
             const test = guard === null ? null : this.test(context, guard.of(node), reports);
             if (test !== null) {
                 const choice = context.flow.split(this.rows, test, context.headers.editTypes(), site, reports);
                 if (choice.enter(context.flow.facts, false) && context.exits.active) {
-                    context.exits.finish(context.flow, context.headers.editTypes(), site, reports);
+                    go(context, routeBreak, site, reports);
                 }
                 context.exits.active = choice.enter(context.flow.facts, true) && context.exits.active;
             }
             const body = this.statement(context, data.body.of(node), reports);
-            context.exits.step(context.flow, context.headers.editTypes(), site, reports);
+            step(context, site, reports);
             const update = data.update;
-            const step = update === null ? null : this.statement(context, update.of(node), reports);
+            const last = update === null ? null : this.statement(context, update.of(node), reports);
             if (context.exits.active && context.flow.collect(header, context.headers.editTypes(), site, reports)) {
                 reports.discardFlow(findings);
                 this.rows.rewind(boundary);
-                context.exits.close(context.flow, true);
+                context.exits.closeLoop(context.flow.facts, true);
                 context.flow.forgetAnswer();
                 continue;
             }
             if (!reports.commitFlow(findings)) return null;
-            context.exits.close(context.flow, false);
-            if (body === null || (guard !== null && test === null) || (update !== null && step === null)) return null;
-            return new Loop(initializer, test, body, step);
+            context.exits.closeLoop(context.flow.facts, false);
+            if (body === null || (guard !== null && test === null) || (update !== null && last === null)) return null;
+            return new Loop(initializer, test, body, last);
         }
         return null;
+    }
+
+    private handled(this: mut<Checker>, context: mut<Context>, node: NodeId, type: TypeId,
+        reports: mut<Reports>): Handler | null {
+        const site = context.bindings.syntax().span(node);
+        openHandler(context, site, reports);
+        const data = context.bindings.syntax().production(node);
+        if (!is<Written>(data)) throw new Error("Expected a handler");
+        const parameter = data.parameter;
+        const error = parameter === null ? null : errorName(context, this.rows, parameter.of(node), type);
+        const body = this.statement(context, data.body.of(node), reports);
+        return body === null ? null : new Handler(error, body);
+    }
+
+    private finalized(this: mut<Checker>, context: mut<Context>, node: NodeId, reports: mut<Reports>): StatementId | null {
+        const site = context.bindings.syntax().span(node);
+        openFinalizer(context, site, reports);
+        const data = context.bindings.syntax().production(node);
+        if (!is<Finalizer>(data)) throw new Error("Expected a finalizer");
+        return this.statement(context, data.body.of(node), reports);
+    }
+
+    private guarded(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Protected,
+        reports: mut<Reports>): Protect | null {
+        const type = errorType(context);
+        const site = context.bindings.syntax().span(node);
+        const handler = data.handler;
+        const finalizer = data.finalizer;
+        const mark = context.flow.facts.mark();
+        context.exits.openGuard(mark, handler !== null, finalizer !== null);
+        const body = this.statement(context, data.body.of(node), reports);
+        const caught = handler === null ? null : this.handled(context, handler.of(node), type, reports);
+        const last = finalizer === null ? null : this.finalized(context, finalizer.of(node), reports);
+        closeGuard(context, finalizer !== null, site, reports);
+        if (body === null || (handler !== null && caught === null) || (finalizer !== null && last === null)) return null;
+        return new Protect(body, caught, last, type);
     }
 
     private returned(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Returning,
@@ -140,7 +176,13 @@ class Checker {
     }
 
     private evaluate(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
-        reports: mut<Reports>): Evaluation | Store | Update | null {
+        reports: mut<Reports>): Evaluation | Store | Update | Throw | null {
+        if (data.role.same(evaluateThrow)) {
+            const site = context.bindings.syntax().span(node);
+            const result = thrown(context, this.rows, node, data, reports);
+            leave(context, routeError, site, reports);
+            return result;
+        }
         if (!data.role.same(evaluateStatement) && !data.role.same(evaluateForUpdate)) return unwritten(node);
         const source = data.expression.of(node);
         const value = context.bindings.syntax().production(source);
@@ -172,13 +214,15 @@ class Checker {
         if (is<ForLoop>(data)) return this.loop(context, node, data, reports);
         if (is<LoopExit>(data)) {
             const site = syntax.span(node);
-            return context.exits.jump(data, context.flow, context.headers.editTypes(), site, reports);
+            return jump(context, data, site, reports);
         }
         if (is<Returning>(data)) {
+            const site = syntax.span(node);
             const result = this.returned(context, node, data, reports);
-            context.exits.leave();
+            leave(context, routeReturn, site, reports);
             return result;
         }
+        if (is<Protected>(data)) return this.guarded(context, node, data, reports);
         if (is<Binding | Uninitialized>(data)) {
             const binding = declare(context, this.rows, node, data, reports);
             if (binding === null) this.rows.locals.refuse(node);
@@ -193,9 +237,6 @@ class Checker {
         if (reports.stopped() || !reports.admitWork(chargeStatement, 1, context.bindings.syntax().span(node))) return null;
         const action = this.action(context, node, reports);
         if (action === null) return null;
-        const value = is<Declaration>(action) ? action.initializer : is<Evaluation>(action) ? action.expression
-            : is<Store>(action) ? action.value : is<Update>(action) ? action.value : null;
-        if (value !== null && !this.completed(context, value)) context.exits.active = false;
         return this.rows.statement(node, action);
     }
 }

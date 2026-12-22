@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import type { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import type { mut, uint32 } from "../platform/core.js";
+import { move, type mut, type uint32 } from "../platform/core.js";
 import { Run } from "./run.js";
 
 // Stores lists of identities of any row type. The run remembers the type.
@@ -9,6 +9,13 @@ export class Pool {
     private positions: Uint32Vector;
 
     constructor() { this.positions = new Uint32Vector(0xffff_ffff); }
+
+    // Preserve the runs of a body while allowing the instance to append its own.
+    copy(): Pool {
+        let result = new Pool();
+        for (let i: uint32 = 0; i < this.positions.count(); i += 1) result.positions.append(this.positions.at(i));
+        return move(result);
+    }
 
     single<Row>(this: mut<Pool>, id: Id<Row>): Run<Row> {
         const first = this.positions.count();

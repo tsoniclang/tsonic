@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { posix } from "node:path";
 import ts from "typescript";
 
-const stages = ["base", "source", "diagnostics", "syntax", "names", "types", "signatures", "flow", "typing", "core", "evaluate", "lowering", "verify", "program", "project", "public"];
+const stages = ["base", "source", "diagnostics", "syntax", "names", "types", "signatures", "flow", "typing", "core", "lowering", "verify", "instances", "evaluate", "program", "project", "public"];
 
 // The external declarations are supplied by the reviewed bootstrap package.
 function stage(path: string): number {
@@ -105,6 +105,7 @@ const choices = new Map([
     ["GuardPart", "verify/frames.ts"],
     ["BodyForm", "core/function.ts"],
     ["StepForm", "flow/regions.ts"],
+    ["Route", "flow/routes.ts"],
 ]);
 
 function checkChoice(tree: ts.SourceFile, node: ts.NewExpression, labels: Set<string>): void {

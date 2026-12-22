@@ -7,7 +7,7 @@ import { ownedPassing, readPassing, type PassingMode } from "../types/type-rows.
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
 import { ArrayValue, Building, Element, FinFrom, Present, Projection, Tested, View, Transfer, Calculation,
-    Choice, Comparison, Conversion, DefaultObject, DirectCall, type ExpressionId, Negation, Read,
+    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, Negation, Read,
     ShortCircuit, type TypedExpression, UnaryCalculation } from "../typing/expressions.js";
 import { buildArray, finite, Snapshot } from "./arrays.js";
 import { presentArm, retained } from "./coalesce.js";
@@ -15,6 +15,7 @@ import { emptyObject } from "./construction.js";
 import { indexed, named, projected, rootOf, Segment } from "./places.js";
 import { deliver, read } from "./transfers.js";
 import { invoke } from "./calls.js";
+import { createError } from "./errors.js";
 import { Fork, predicate } from "./conditions.js";
 import type { Frame } from "./frame.js";
 import { binary, unary } from "./operators.js";
@@ -82,6 +83,7 @@ class Expressions {
         else if (is<Conversion>(op)) this.push(new Visit(op.operand, ownedPassing));
         else if (is<UnaryCalculation>(op)) this.push(new Visit(op.operand, ownedPassing));
         else if (is<Negation>(op)) this.push(new Visit(op.operand, ownedPassing));
+        else if (is<ErrorValue>(op)) this.push(new Visit(op.text, ownedPassing));
         else throw new Error("Fault in a checked body");
     }
 
@@ -175,6 +177,8 @@ class Expressions {
             value = buildArray(frame, row, op, this.values);
         } else if (is<FinFrom>(op)) {
             value = finite(frame, row, op, popRow(this.values));
+        } else if (is<ErrorValue>(op)) {
+            value = createError(frame, row, popRow(this.values));
         } else if (is<Tested>(op)) {
             const source = popRow(this.values);
             // The first arm of a coalescing choice takes this value immediately after the predicate.

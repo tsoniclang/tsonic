@@ -11,6 +11,9 @@ const hooks = "0.2.0 does not see that a hook at the end of a scope or an expres
 const backing = "0.2.0 relates the borrow on one arm. The related place is the declaration of the storage (high-level design, section 11).";
 const edges = "0.2.0 reports one owner for an edge of failure. Each owner is reported (high-level design, section 11).";
 const destination = "0.2.0 does not report the access that conflicts with the held destination (high-level design, section 11).";
+const exact = "0.2.0 takes each arithmetic operation as one that can fail (high-level design, section 11).";
+const kept = "0.2.0 forgets what a finalizer changed (high-level design, section 11).";
+const dead = "0.2.0 checks paths in code that no path reaches (high-level design, section 11).";
 const fields = "classes/fields:constructor-completion-read-authority-visibility-";
 const branches = "functions/branches:constructor-field-order-read-permission-";
 const terminal = "ownership/terminal-ownership:";
@@ -32,6 +35,11 @@ export const intended = new Map([
         "modules/locals:deep-block-checking-uses-bounded-1", "numbers/arithmetic:all-count-work-cuts-stop-2",
         "syntax/groups:large-type-nesting-does-not", "limits/budgets:parentheses-of-a-type-129", "limits/budgets:blocks-129",
         "limits/budgets:parentheses-of-a-value-129"].map(name => [name, depth]),
+    ...["failure/constructors:readonly-field-stored-once-on-3", "failure/constructors:readonly-field-stored-once-on-6"].map(name => [name, types]),
+    ...["failure/cleanup:hook-handles-every-error-body-4", "failure/paths:handler-counts-for-end-function-4"].map(name => [name, exact]),
+    ...["failure/facts:finalizer-changes-holds-afterwards-5", "failure/facts:finalizer-changes-holds-afterwards-7"].map(name => [name, kept]),
+    ...["failure/facts:code-no-path-reaches-says-1", "failure/constructors:readonly-field-stored-once-on-7"].map(name => [name, dead]),
+    ["failure/paths:nothing-follows-operand-never-returns-9", "0.2.0 also reports the missing result behind an operand that never returns (high-level design, section 11)."],
     ["ownership/field-loops:outer-for-initializer-field-owners-5", header],
     ["arrays/build:choice-indexing-protects-possible-bases-4", second],
     ...["hook-reads-an-owner-that-ends-first", "replaced-loan-ends-first", "later-operand-meets-the-loan-of-a-temporary"]

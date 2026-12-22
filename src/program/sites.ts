@@ -2,7 +2,7 @@ import type { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
-import type { Target } from "../core/call.js";
+import { builtError, BuiltInTarget, type Target } from "../core/call.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../core/constant.js";
 import type { InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
@@ -21,7 +21,6 @@ import { ungroup } from "../typing/calls.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Duty, Evidence, LoanPosition, OriginPromise } from "../verify/evidence.js";
 import type { Demand } from "./demand.js";
-import type { DeclarationId } from "../names/declaration.js";
 import { Module, Site } from "./boundary.js";
 
 export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
@@ -52,10 +51,11 @@ export class BodyEvidence implements Evidence {
     private readonly releasing: boolean;
     private readonly definition: Span;
 
-    constructor(syntax: Syntax, constants: Arena<Constant>, demand: Demand, headers: Headers, declaration: DeclarationId) {
+    constructor(syntax: Syntax, constants: Arena<Constant>, demand: Demand, headers: Headers, self: InstanceId) {
+        const declaration = demand.at(self.position);
         this.headers = headers;
         this.demand = demand;
-        this.self = demand.instance(declaration);
+        this.self = self;
         this.finishing = demand.layouts.terminal(declaration);
         this.releasing = demand.layouts.hooked(declaration);
         this.definition = demand.layouts.definition(declaration);
@@ -141,6 +141,7 @@ export class BodyEvidence implements Evidence {
 
     promiseCount(target: Target, callee: TypeId | null): uint32 {
         if (is<Id<InstanceKey>>(target)) return this.demand.promises.count(target);
+        if (is<BuiltInTarget>(target) && target.operation.same(builtError)) return 0;
         throw new Error("Unresolved call in a direct body");
     }
 
@@ -156,7 +157,9 @@ export class BodyEvidence implements Evidence {
     hook(): boolean { return this.releasing; }
     routine(): Span { return this.definition; }
 
+    // An error only takes over its text.
     replaces(target: Target, input: uint32): boolean {
+        if (is<BuiltInTarget>(target) && target.operation.same(builtError)) return false;
         throw new Error("Unresolved call in a direct body");
     }
 

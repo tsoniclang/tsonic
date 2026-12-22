@@ -4,8 +4,7 @@ import { issueACCESS01, issueACCESS02, issueBODY04, issueCAP04, issueFINISH03, i
 import { chargeAccess } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { CallableHeader } from "../signatures/publication.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
 import { typeName } from "../types/type-names.js";
@@ -113,8 +112,7 @@ export function lasting(context: Context, rows: TypedRows, source: ExpressionId,
             continue;
         }
         if (is<DirectCall>(form)) {
-            const header = context.headers.at(form.target);
-            if (!is<CallableHeader>(header)) throw new Error("Missing loan signature");
+            const header = form.target.header;
             const binding = context.headers.types().resultBinding(header.signature);
             if (!binding.access.value()) {
                 if (!reports.admitWork(chargeAccess, binding.count(), site)) return false;

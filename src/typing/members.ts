@@ -10,7 +10,7 @@ import type { NodeId } from "../syntax/node.js";
 import { kindNominal } from "../types/domains.js";
 import { PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
-import { type Context, unwritten } from "./context.js";
+import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, Projection, type TypedExpression } from "./expressions.js";
 import { rights } from "./places.js";
 
@@ -55,7 +55,7 @@ export class SelectField implements ImplicitlyCopyable {
         this.name = name;
     }
 
-    select(context: Context, rows: mut<TypedRows>, base: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+    select(context: mut<Context>, rows: mut<TypedRows>, base: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         const value: TypedExpression = rows.expressions.at(base);
         if (is<Faulty>(value.meaning)) return null;
         const field = instanceMember(context, value.type, this.name, reports);
@@ -69,8 +69,8 @@ export class SelectField implements ImplicitlyCopyable {
             reports.report(Finding.expected(issueBODY05, syntax.span(this.name), syntax.span(site), "Callable"));
             return null;
         }
-        const type = context.headers.component(value.type, field);
-        if (type === null) return unwritten(this.node);
+        const type = context.headers.resolveComponent(value.type, field, syntax.span(site), reports);
+        if (type === null) return null;
         const parent = rights(context, rows, value);
         const access = parent.project(site, new PassingMode(header.access), declaration.frozen);
         const slot = bindings.fieldPosition(header.owner, field);

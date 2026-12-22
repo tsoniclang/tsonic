@@ -86,18 +86,22 @@ export class Arms {
     private answers: Fork;
     private readonly site: Span;
     private reached: boolean;
+    // Whether control reached the test and went on after it.
+    private readonly entered: boolean;
 
     constructor(context: mut<Context>, rows: TypedRows, test: ExpressionId, reports: mut<Reports>) {
         const site = context.bindings.syntax().span(rows.expressions.at(test).node);
         const incoming = context.flow.split(rows, test, context.headers.editTypes(), site, reports);
         this.site = site;
         this.reached = false;
+        this.entered = context.exits.active;
         this.answers = new Fork(incoming.yes.mark);
         this.incoming = move(incoming);
     }
 
     enter(this: mut<Arms>, context: mut<Context>, yes: boolean): void {
         this.reached = this.incoming.enter(context.flow.facts, yes);
+        context.exits.active = this.reached && this.entered;
     }
 
     private take(this: mut<Arms>, context: mut<Context>, answer: boolean, reports: mut<Reports>): void {
@@ -118,6 +122,7 @@ export class Arms {
     }
 
     finish(this: owned<Arms>, context: mut<Context>, id: ExpressionId, reports: mut<Reports>): void {
+        context.exits.active = this.entered;
         const empty = new Fork(0);
         const answers = move(this.answers);
         this.answers = move(empty);

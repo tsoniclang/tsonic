@@ -5,9 +5,10 @@ import type { Reports } from "../diagnostics/reports.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import type { TypedRows } from "./body.js";
 import { Collection } from "./arrays.js";
-import { CheckedCall, Invocation, type Selection } from "./calls.js";
+import { CheckedCall, type DeclaredCall, Invocation, type Selection } from "./calls.js";
 import { type Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";
+import { NewError } from "./errors.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
 import { Pattern } from "./patterns.js";
 import { Explicit } from "./transfers.js";
@@ -45,25 +46,36 @@ export class Apply implements ImplicitlyCopyable {
             reports.report(Finding.plain(issueNUM03, context.bindings.syntax().span(node), null));
             return faulty(context, rows, node);
         }
+        if (is<NewError>(target)) {
+            const result = target.apply(context, rows, node, results.pop(), reports);
+            return result === null ? faulty(context, rows, node) : result;
+        }
         if (is<ScalarCall>(target)) {
             const operand = results.pop();
             if (is<Faulty>(rows.expressions.at(operand).meaning)) return faulty(context, rows, node);
             const converted = target.select(context, rows, operand, reports);
             return converted === null ? faulty(context, rows, node) : converted;
         }
-        const invocation = this.invocation;
-        const site = context.bindings.syntax().span(node);
         let given = new IdList<TypedExpression>();
-        const count = invocation.count();
-        for (let i: uint32 = 0; i < count; i += 1) given.append(results.pop());
+        for (let i: uint32 = 0; i < this.invocation.count(); i += 1) given.append(results.pop());
         if (is<Collection>(target)) {
             const result = target.apply(context, rows, node, given, reports);
             return result === null ? faulty(context, rows, node) : result;
         }
+        return this.direct(context, rows, target, given, reports);
+    }
+
+    // The last written input comes first in `given`.
+    private direct(context: mut<Context>, rows: mut<TypedRows>, target: DeclaredCall, given: mut<IdList<TypedExpression>>,
+        reports: mut<Reports>): ExpressionId {
+        const invocation = this.invocation;
+        const node = invocation.node;
+        const site = context.bindings.syntax().span(node);
+        const count = invocation.count();
         let inputs = new IdList<TypedExpression>();
         let valid = target.acceptsReceiver(context, rows, reports);
         const receiver = target.receiver;
-        const access = context.headers.receiverAccess(target.target);
+        const access = target.target.header.receiver;
         if (receiver !== null && access !== null && access.mutable()) context.flow.exclusive(rows, receiver, site, reports);
         for (let i: uint32 = 0; i < count; i += 1) {
             const grant = target.grant(context, i);

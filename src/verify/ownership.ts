@@ -108,7 +108,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const read = readPlace(row);
         if (read !== null) this.examine(held, read, operation, false);
         else if (is<Write>(row)) this.replace(held, row, operation);
-        else if (is<Complete>(row)) this.complete(held, row, operation);
+        else if (is<Complete>(row)) this.complete(held, row.object, operation);
         else if (is<Leave>(row)) {
             const stored = this.stored;
             if (stored !== null) this.writers.replace(operation.position, stored.position + 1);
@@ -216,8 +216,9 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (!releases.same(noReleases())) this.records.note(new Replacement(operation, releases));
     }
 
-    private complete(this: mut<Ownership>, held: Holdings, row: Complete, operation: OperationId): void {
-        const object = this.records.subjects.slot(row.object);
+    // Every field of a new object has to be there at the end of its construction.
+    private complete(this: mut<Ownership>, held: Holdings, slot: SlotId, operation: OperationId): void {
+        const object = this.records.subjects.slot(slot);
         const count = this.records.subjects.fieldCount(object);
         const site = this.records.span(operation);
         for (let position: uint32 = 0; position < count; position += 1) {
@@ -309,6 +310,9 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     leave(this: mut<Ownership>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
         const waited = this.abandoned;
         this.abandoned = noReleases();
+        const result = this.body.result;
+        if (result !== null && this.records.scopes.builds && this.body.rows.slots.at(result).scope.same(scope)
+            && given(this.records, this.records.subjects.slot(result), edge)) this.complete(held, result, edge.operation);
         const own = departing(this.records, held, scope, edge, reports);
         if (own === null) return false;
         const releases = this.records.lists.append(waited, own);

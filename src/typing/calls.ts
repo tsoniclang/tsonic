@@ -1,10 +1,10 @@
 import { issueBODY05, issueCALL01, issueCALL02, issueCALL05, issueLOCAL01, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { libraryFixedArray } from "../names/standard.js";
 import { CoreDeclaration } from "../names/core.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
-import { parameters, typeParameterCount } from "../names/inputs.js";
+import { parameters } from "../names/inputs.js";
+import { libraryError, libraryFixedArray } from "../names/standard.js";
 import { ClassValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
@@ -17,56 +17,65 @@ import { Identifier } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
 import { scalarDomain } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
-import type { TypeId } from "../types/type-rows.js";
-import { type Context, unwritten } from "./context.js";
+import { type TypeId } from "../types/type-rows.js";
 import { array, type Collection, factory } from "./arrays.js";
-import { Pattern } from "./patterns.js";
-import { ScalarCall } from "./conversions.js";
-import { Destination } from "./findings.js";
 import type { TypedRows } from "./body.js";
+import { type Context, unwritten } from "./context.js";
+import { ScalarCall } from "./conversions.js";
 import { DefaultObject, type ExpressionId } from "./expressions.js";
+import { NewError } from "./errors.js";
+import { Destination } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
-import { Grant, Explicit } from "./transfers.js";
 import type { Locals } from "./locals.js";
+import { Pattern } from "./patterns.js";
+import { Callee, declaredOwner, type Selected } from "./targets.js";
+import { Grant, Explicit } from "./transfers.js";
+
+export class Receiver implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+    readonly type: TypeId;
+
+    constructor(id: ExpressionId, type: TypeId) {
+        this.id = id;
+        this.type = type;
+    }
+}
 
 export class DeclaredCall implements ImplicitlyCopyable {
-    readonly target: DeclarationId;
-    readonly signature: TypeId;
-
+    readonly target: Selected;
     readonly result: TypeId;
     readonly receiver: ExpressionId | null;
 
-    constructor(target: DeclarationId, signature: TypeId, result: TypeId, receiver: ExpressionId | null) {
+    constructor(target: Selected, result: TypeId, receiver: ExpressionId | null) {
         this.result = result;
         this.receiver = receiver;
         this.target = target;
-        this.signature = signature;
     }
 
     private parameter(context: Context, position: uint32): NodeId {
         const syntax = context.bindings.syntax();
-        const definition = context.bindings.definition(this.target);
+        const definition = context.bindings.definition(this.target.declaration);
         const inputs = parameters(syntax, definition);
         if (inputs === null) throw new Error("Missing parameters for selected function");
         return syntax.child(definition, inputs.first + position);
     }
 
     input(context: Context, position: uint32): Destination {
-        return Destination.parameter(context.headers.types().parameterType(this.signature, position),
+        return Destination.parameter(context.headers.types().parameterType(this.target.header.signature, position),
             this.parameter(context, position));
     }
 
     grant(context: Context, position: uint32): Grant {
-        const input = context.headers.types().input(this.signature, position);
+        const input = context.headers.types().input(this.target.header.signature, position);
         return new Grant(input.access, input.type, this.parameter(context, position));
     }
 
     acceptsReceiver(context: Context, rows: TypedRows, reports: mut<Reports>): boolean {
         const receiver = this.receiver;
         if (receiver === null) return true;
-        const definition = context.bindings.definition(this.target);
+        const definition = context.bindings.definition(this.target.declaration);
         const data = context.bindings.syntax().production(definition);
-        const mode = context.headers.receiverAccess(this.target);
+        const mode = this.target.header.receiver;
         if (!is<Routine>(data) || mode === null) throw new Error("Missing method receiver");
         const written = data.parameters.receiver;
         const site = written === null ? definition : written.of(definition);
@@ -79,7 +88,7 @@ export class CheckedCall implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Selection = Collection | DeclaredCall | ScalarCall | CheckedCall | Explicit | Pattern;
+export type Selection = Collection | NewError | DeclaredCall | ScalarCall | CheckedCall | Explicit | Pattern;
 
 export function ungroup(syntax: Syntax, site: NodeId): NodeId {
     let node = site;
@@ -118,13 +127,17 @@ export class Invocation implements ImplicitlyCopyable {
         return syntax.child(this.node, this.inputs.first + position);
     }
 
-    private arity(syntax: Syntax, site: NodeId, expected: uint32, reports: mut<Reports>): boolean {
+    private runtimeArity(syntax: Syntax, site: NodeId, expected: uint32, reports: mut<Reports>): boolean {
         const count = this.count();
         if (count !== expected) {
             reports.report(Finding.difference(issueCALL02, syntax.span(this.node), syntax.span(site), expected, count));
             return false;
         }
-        return this.noTypeArguments(syntax, site, reports);
+        return true;
+    }
+
+    private arity(syntax: Syntax, site: NodeId, expected: uint32, reports: mut<Reports>): boolean {
+        return this.runtimeArity(syntax, site, expected, reports) && this.noTypeArguments(syntax, site, reports);
     }
 
     private noTypeArguments(syntax: Syntax, site: NodeId, reports: mut<Reports>): boolean {
@@ -135,11 +148,10 @@ export class Invocation implements ImplicitlyCopyable {
         return false;
     }
 
-    declared(context: Context, id: DeclarationId, receiver: ExpressionId | null, constructed: TypeId | null,
+    declared(context: mut<Context>, id: DeclarationId, receiver: Receiver | null, constructed: TypeId | null,
         reports: mut<Reports>): DeclaredCall | null {
         const syntax = context.bindings.syntax();
         const definition = context.bindings.definition(id);
-        if (typeParameterCount(syntax, definition) !== 0) return unwritten(this.node);
         const header = context.headers.at(id);
         if (!is<CallableHeader>(header)) {
             const type = context.headers.typeAt(definition);
@@ -149,10 +161,15 @@ export class Invocation implements ImplicitlyCopyable {
             return null;
         }
         if (header.external !== null) return unwritten(this.node);
-        const types = context.headers.types();
-        if (!this.arity(syntax, context.bindings.nameNode(id), types.parameterCount(header.signature), reports)) return null;
-        const result = constructed ?? types.resultType(header.signature);
-        return new DeclaredCall(id, header.signature, result, receiver);
+        const count = context.headers.types().parameterCount(header.signature);
+        if (!this.runtimeArity(syntax, context.bindings.nameNode(id), count, reports)) return null;
+        const owner = receiver === null ? constructed ?? declaredOwner(context.bindings, context.headers, id) : receiver.type;
+        const callee = new Callee(id, owner, header);
+        const supplied = this.supplied === null ? null : this.supplied.of(this.node);
+        const selected = callee.select(context, this.node, supplied, reports);
+        if (selected === null) return null;
+        const result = constructed ?? context.headers.types().resultType(selected.header.signature);
+        return new DeclaredCall(selected, result, receiver === null ? null : receiver.id);
     }
 
     factory(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Collection | null {
@@ -165,7 +182,7 @@ export class Invocation implements ImplicitlyCopyable {
         return factory(context, this.node, callee, list, reports);
     }
 
-    construct(context: mut<Context>, data: Construct, reports: mut<Reports>): DeclaredCall | DefaultObject | Collection | null {
+    construct(context: mut<Context>, data: Construct, reports: mut<Reports>): DeclaredCall | DefaultObject | Collection | NewError | null {
         const syntax = context.bindings.syntax();
         const target = data.target.of(this.node);
         const name = syntax.child(target, 0);
@@ -176,6 +193,7 @@ export class Invocation implements ImplicitlyCopyable {
             reports.report(Finding.expectedName(issueCALL05, syntax.span(name), null, "Constructor", spelling(syntax, name)));
             return null;
         }
+        if (is<CoreDeclaration>(value) && value.denotes(libraryError)) return this.error(context, target, reports);
         if (!is<ClassValue>(value) || syntax.childCount(target) !== 1) return unwritten(name);
         const header = context.headers.at(value.owner);
         if (!is<ClassHeader>(header)) throw new Error("Missing class header");
@@ -185,7 +203,18 @@ export class Invocation implements ImplicitlyCopyable {
         return new DefaultObject(value.owner);
     }
 
-    select(context: Context, locals: Locals, callee: NodeId, reports: mut<Reports>): Selection | null {
+    private error(context: mut<Context>, target: NodeId, reports: mut<Reports>): NewError | null {
+        const syntax = context.bindings.syntax();
+        const types = syntax.childCount(target) - 1;
+        if (types !== 0) {
+            reports.report(Finding.difference(issueSIG03, syntax.span(target), null, 0, types));
+            return null;
+        }
+        if (!this.arity(syntax, target, 1, reports)) return null;
+        return NewError.select(context);
+    }
+
+    select(context: mut<Context>, locals: Locals, callee: NodeId, reports: mut<Reports>): Selection | null {
         const syntax = context.bindings.syntax();
         const name = ungroup(syntax, callee);
         if (!is<Identifier>(syntax.production(name))) return unwritten(name);

@@ -1,0 +1,117 @@
+{
+  "rules": [
+    {
+      "rule": "a finalizer runs on every way out",
+      "cases": [
+        {
+          "name": "finalizer-runs-on-every-way-1",
+          "source": [
+            "export function f(way: int32): float64 { let s: float64 = 0; for (let i = 0; i < 2; i += 1) { try { s = s * 10 + 1; if (way === 1) break; if (way === 2) continue; if (way === 3) return s * 10 + 5; s = s * 10 + 2; } finally { s = s * 10 + 3; } s = s * 10 + 4; } return s; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call":"f","with":[0],"gives":12341234},
+            {"call":"f","with":[1],"gives":13},
+            {"call":"f","with":[2],"gives":1313},
+            {"call":"f","with":[3],"gives":15}
+          ]
+        },
+        {
+          "name": "finalizer-runs-on-every-way-2",
+          "source": [
+            "export function f(a: int32, b: int32): int32 { let s = 0; try { try { s = 1; const c = a / b; s = s * 10 + 2; } finally { s = s * 10 + 3; } s = s * 10 + 4; } catch { s = s * 10 + 5; } return s; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call":"f","with":[4,2],"gives":1234},
+            {"call":"f","with":[4,0],"gives":135}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the result is evaluated before the finalizer, and a return of the finalizer replaces it",
+      "cases": [
+        {
+          "name": "result-evaluated-before-finalizer-return-1",
+          "source": [
+            "export function f(q: boolean): int32 { let n = 1; try { return n; } finally { n = 5; if (q) return n; } }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call":"f","with":[false],"gives":1},
+            {"call":"f","with":[true],"gives":5}
+          ]
+        },
+        {
+          "name": "result-evaluated-before-finalizer-return-2",
+          "source": [
+            "export function f(a: int32, b: int32): int32 { try { return a / b; } finally { return 7; } }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call":"f","with":[1,0],"gives":7}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an error leaves through the handlers of its callers",
+      "cases": [
+        {
+          "name": "error-leaves-through-handlers-callers-1",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function deep(n: int32): int32 { if (n === 0) throw new Error(\"end\"); return deep(n - 1) + 1; }",
+            "export function f(n: int32): int32 { try { return deep(n); } catch { return -1; } }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call":"f","with":[3],"gives":-1}
+          ]
+        },
+        {
+          "name": "error-leaves-through-handlers-callers-2",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "function pass(q: boolean): void { try { if (q) throw new Error(\"a\"); } catch (e) { throw move(e); } }",
+            "export function f(q: boolean): int32 { try { pass(q); } catch { return 1; } return 2; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call":"f","with":[true],"gives":1},
+            {"call":"f","with":[false],"gives":2}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "owners end between the error and its handler",
+      "cases": [
+        {
+          "name": "owners-end-between-error-handler",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + 1; } }",
+            "function work(log: mut<Log>, q: boolean): void { const a = new Mark(log); if (q) throw new Error(\"x\"); }",
+            "export function f(q: boolean): int32 { let log = new Log(); try { work(log, q); log.n = log.n * 10 + 2; } catch { log.n = log.n * 10 + 3; } finally { log.n = log.n * 10 + 4; } return log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call":"f","with":[true],"gives":134},
+            {"call":"f","with":[false],"gives":124}
+          ]
+        }
+      ]
+    }
+  ]
+}

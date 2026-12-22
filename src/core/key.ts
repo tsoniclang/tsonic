@@ -1,19 +1,18 @@
 import type { Id } from "../base/id.js";
-import type { TypeRow, TypeId } from "../types/type-rows.js";
+import type { TypeId, TypeRange } from "../types/type-rows.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { NodeId } from "../syntax/node.js";
-import type { Run } from "./run.js";
 
 // Identities that bodies refer to. What they stand for is in `Program`.
 
-// A closed function, method, constructor or operator.
+// A selected function, method, constructor or operator.
 export class InstanceKey implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly owner: TypeId | null;
-    readonly actuals: Run<TypeRow>;
+    readonly actuals: TypeRange;
 
-    constructor(declaration: DeclarationId, owner: TypeId | null, actuals: Run<TypeRow>) {
+    constructor(declaration: DeclarationId, owner: TypeId | null, actuals: TypeRange) {
         this.declaration = declaration;
         this.owner = owner;
         this.actuals = actuals;

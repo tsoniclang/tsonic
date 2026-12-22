@@ -75,7 +75,7 @@ class Bodies {
         demand.publish(headers, rows);
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (headers.bodyResult(id) !== null && demand.reserve(id, reports) === null) return false;
+            if (headers.bodyResult(id) !== null && demand.reserveDefinition(headers, id, reports) === null) return false;
         }
         let constants = new Arena<Constant>();
         if (!this.drain(bindings, headers, demand, constants, reports)) return false;
@@ -86,8 +86,7 @@ class Bodies {
     effects(bindings: Bindings, headers: Headers, demand: Demand, rows: ProgramRows, reports: mut<Reports>): Effects | null {
         let summaries = new Summaries();
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
-            const type = headers.bodyResult(demand.at(i));
-            if (type === null) throw new Error("Missing result for body");
+            const type = demand.selected(i).header.bodyResult;
             summaries.declare(!headers.types().kind(type).same(kindNever));
         }
         const syntax = bindings.syntax();
@@ -95,9 +94,8 @@ class Bodies {
             const body = rowAt(this.pending, i);
             if (body === null) continue;
             const instance = new Id<InstanceKey>(i);
-            const id = demand.at(i);
-            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants, demand, headers, id)
-                : new BodyEvidence(syntax, this.privateConstants, demand, headers, id);
+            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants, demand, headers, instance)
+                : new BodyEvidence(syntax, this.privateConstants, demand, headers, instance);
             if (!scan(summaries, instance, body, evidence, reports)) return null;
         }
         return solve(move(summaries));
@@ -112,14 +110,14 @@ class Bodies {
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
             const body = exchangeRow<Body | null>(this.pending, i, null);
             if (body === null) continue;
-            const id = demand.at(i);
-            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants, demand, headers, id)
-                : new BodyEvidence(syntax, this.privateConstants, demand, headers, id);
-            let handover = new Handover(instanceOwner(new Id<InstanceKey>(i)), replacements);
+            const instance = new Id<InstanceKey>(i);
+            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants, demand, headers, instance)
+                : new BodyEvidence(syntax, this.privateConstants, demand, headers, instance);
+            let handover = new Handover(instanceOwner(instance), replacements);
             const checked = verify(move(body), effects, evidence, handover, reports);
             if (reports.stopped()) return;
             if (checked === null || i >= this.published || reports.hasErrors()) continue;
-            publish(bindings, headers, demand.at(i), move(checked), rows);
+            publish(bindings, headers, demand.selected(i), move(checked), rows);
         }
         if (this.hooks(bindings, demand, effects, reports)) replacements.solve(reports);
     }
@@ -148,7 +146,7 @@ function assemble(bindings: Bindings, headers: mut<Headers>, roots: Roots, rows:
         const file = bindings.syntax().file(roots.positions.at(0));
         const entry = application(bindings, headers, file, reports);
         if (entry === null) return null;
-        main = demand.reserve(entry, reports);
+        main = demand.reserveDefinition(headers, entry, reports);
     } else if (!library(bindings, roots, demand, rows, reports)) return null;
     if (reports.stopped()) return null;
     let bodies = new Bodies();

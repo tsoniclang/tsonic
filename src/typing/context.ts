@@ -1,4 +1,6 @@
 import type { DeclarationId } from "../names/declaration.js";
+import { type Region } from "../flow/regions.js";
+import { Routes } from "../flow/routes.js";
 import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error, type mut } from "../platform/core.js";
 import type { Headers } from "../signatures/publication.js";
@@ -6,9 +8,8 @@ import type { NodeId } from "../syntax/node.js";
 import { kindAbsence, kindBoolean, kindFloat32, kindFloat64, kindInt8, kindInt16, kindInt32, kindInt64, kindNever,
     kindString, kindUInt8, kindUInt16, kindUInt32, kindUInt64, kindVoid } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
-import { Reach } from "./exits.js";
 import { Narrowing } from "./narrowing.js";
-import type { TypeId } from "../types/type-rows.js";
+import type { TypeId, TypeRow } from "../types/type-rows.js";
 
 // Literal defaults and conversion targets need not occur in a written signature.
 export function preparePrimitives(types: mut<Types>): void {
@@ -35,7 +36,7 @@ export class Context {
     readonly bindings: borrow<Bindings, bindings>;
     headers: mut<Headers, headers>;
     flow: Narrowing;
-    exits: Reach;
+    exits: Routes<Region, TypeRow>;
     readonly declaration: DeclarationId;
     readonly result: TypeId;
 
@@ -43,7 +44,7 @@ export class Context {
         this.bindings = bindings;
         this.headers = headers;
         this.flow = new Narrowing();
-        this.exits = new Reach();
+        this.exits = new Routes<Region, TypeRow>();
         this.declaration = declaration;
         this.result = result;
     }

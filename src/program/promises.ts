@@ -2,15 +2,15 @@ import { Table } from "../base/table.js";
 import type { InstanceId, InstanceKey } from "../core/key.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
-import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import { CallableHeader, ClassHeader, type Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { Constructor } from "../syntax/declaration.js";
 import { PassingMode, type TypeId } from "../types/type-rows.js";
 import { OriginPromise } from "../verify/evidence.js";
+import type { Selected } from "../typing/targets.js";
 import { Loans } from "./loans.js";
 
 // A constructor has a void source return and an owned class result in core.
@@ -19,15 +19,11 @@ class Contract implements ImplicitlyCopyable {
     readonly receiver: TypeId | null;
     readonly output: TypeId;
 
-    constructor(bindings: Bindings, headers: Headers, id: DeclarationId, header: CallableHeader) {
-        const constructor = is<Constructor>(bindings.syntax().production(bindings.definition(id)));
-        let owner: TypeId | null = null;
-        if (constructor || header.receiver !== null) {
-            const parent = bindings.parent(id);
-            const entry = parent === null ? null : headers.at(parent);
-            if (!is<ClassHeader>(entry)) throw new Error("Missing class of callable");
-            owner = entry.type;
-        }
+    constructor(bindings: Bindings, headers: Headers, target: Selected) {
+        const header = target.header;
+        const constructor = is<Constructor>(bindings.syntax().production(bindings.definition(target.declaration)));
+        const owner = target.owner;
+        if ((constructor || header.receiver !== null) && owner === null) throw new Error("Missing receiver");
         this.signature = header.signature;
         this.receiver = header.receiver === null ? null : owner;
         this.output = constructor && owner !== null ? owner : headers.types().resultType(header.signature);
@@ -46,6 +42,7 @@ class Contract implements ImplicitlyCopyable {
         for (let i: uint32 = 0; i < binding.count(); i += 1) {
             const origin = binding.at(i);
             if (!reports.admitWork(chargePublication, origin.fieldCount() + 1, site)) return null;
+            if (binding.access.value() && headers.types().open(this.output) && origin.shape.subtree()) continue;
             const result = binding.access.value() ? loans.at(this.output).result(binding, i) : null;
             const access = new PassingMode(origin.access);
             const parameter = origin.parameter;
@@ -75,16 +72,16 @@ export class Promises {
         this.rows = new Table<InstanceKey, List<OriginPromise>>();
     }
 
-    declare(this: mut<Promises>, bindings: Bindings, headers: Headers, id: DeclarationId, reports: mut<Reports>): boolean {
-        const header = headers.at(id);
-        if (!is<CallableHeader>(header)) throw new Error("Missing declaration for instance");
+    declare(this: mut<Promises>, bindings: Bindings, headers: Headers, target: Selected, reports: mut<Reports>): boolean {
+        const id = target.declaration;
+        const header = target.header;
         const binding = headers.types().resultBinding(header.signature);
         if (binding.count() === 0) {
             this.rows.append(createList<OriginPromise>());
             return true;
         }
         const site = bindings.syntax().span(bindings.nameNode(id));
-        const contract = new Contract(bindings, headers, id, header);
+        const contract = new Contract(bindings, headers, target);
         if (binding.access.value() && !this.loans.include(bindings, headers, contract.output, site, reports)) return false;
         for (let i: uint32 = 0; i < binding.count(); i += 1) {
             const item = binding.at(i);
