@@ -98,12 +98,7 @@ function endScope(machine: mut<Machine>, source: Source, scope: InScope): void {
         const departure = new Departure(new Edge(operation, wayCompleted), scopeEnd);
         if (release(machine, code, scope.mark, departure)) return;
     }
-    resume(machine, source);
-}
-
-// The operation around a block is complete, unless the body itself has ended.
-function resume(machine: mut<Machine>, source: Source): void {
-    if (is<Steps>(machine.top())) machine.advance(source);
+    machine.advance(source);
 }
 
 function next(machine: mut<Machine>, source: Source, account: mut<Account>, loop: Loop, where: LoopNext): void {
@@ -165,7 +160,7 @@ function drained(machine: mut<Machine>, source: Source, account: mut<Account>, d
             machine.departure = new Departure(then.edge, new Breaking(error));
             return;
         }
-        if (is<ScopeEnd>(then.goal)) resume(machine, source);
+        if (is<ScopeEnd>(then.goal)) machine.advance(source);
         else machine.departure = then;
     } else if (is<Replacing>(then)) {
         const code = codeOf(source, machine.frame().code);

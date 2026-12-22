@@ -32,10 +32,15 @@ export interface Source {
     types(): borrow<Types, this>;
 }
 
-// Takes the rows of a constant that an evaluation has produced.
+// Takes the rows of a constant that an evaluation has produced. It answers about types as well,
+// because the same rows cannot be read through `Source` while they change.
 export interface ConstantRows {
-    constant(this: mut<this>, row: Constant): ConstantId;
-    change(this: mut<this>, row: ChangedElement): Id<ChangedElement>;
+    types(): borrow<Types, this>;
+    layout(type: TypeId): ClassLayout | null;
+    cleanup(type: TypeId): Cleanup | null;
+    field(run: Run<Field>, position: uint32): Field;
+    addConstant(this: mut<this>, row: Constant): ConstantId;
+    addChange(this: mut<this>, row: ChangedElement): Id<ChangedElement>;
     components(this: mut<this>, ids: IdList<Constant>): Run<Constant>;
     changes(this: mut<this>, ids: IdList<ChangedElement>): Run<ChangedElement>;
 }

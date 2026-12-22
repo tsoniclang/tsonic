@@ -13,7 +13,7 @@ import type { Account } from "./account.js";
 import { isUnion, zeroOf } from "./constants.js";
 import type { Memory } from "./memory.js";
 import { type Produced, Prohibited, Refused } from "./outcome.js";
-import type { ConstantRows, Source } from "./source.js";
+import type { ConstantRows } from "./source.js";
 import { type Cell, type ObjectId, ObjectMark, plainCell, TextValue } from "./value.js";
 
 class Visit implements ImplicitlyCopyable {
@@ -78,27 +78,27 @@ class Storing {
         return move(result);
     }
 
-    private join(this: mut<Storing>, rows: mut<ConstantRows>, join: Join): void {
+    private join<R extends ConstantRows>(this: mut<Storing>, rows: mut<R>, join: Join): void {
         const parts = this.last(join.count);
         const components = rows.components(parts);
-        this.done.append(rows.constant(new AggregateConstant(join.type, components)));
+        this.done.append(rows.addConstant(new AggregateConstant(join.type, components)));
     }
 
-    private change(this: mut<Storing>, rows: mut<ConstantRows>, change: Change): void {
+    private change<R extends ConstantRows>(this: mut<Storing>, rows: mut<R>, change: Change): void {
         const values = this.last(change.count);
         const start = this.positions.count() - change.count;
         let ids = new IdList<ChangedElement>();
         for (let index: uint32 = 0; index < change.count; index += 1) {
-            ids.append(rows.change(new ChangedElement(this.positions.at(start + index), values.at(index))));
+            ids.append(rows.addChange(new ChangedElement(this.positions.at(start + index), values.at(index))));
         }
         this.positions.truncate(start);
         const changes = rows.changes(ids);
-        this.done.append(rows.constant(new FilledConstant(change.type, changes)));
+        this.done.append(rows.addConstant(new FilledConstant(change.type, changes)));
     }
 
-    private array(this: mut<Storing>, source: Source, memory: Memory, object: ObjectId, type: TypeId): void {
-        const element = source.types().argument(type, 0);
-        const zero = zeroOf(source.types(), element);
+    private array<R extends ConstantRows>(this: mut<Storing>, rows: R, memory: Memory, object: ObjectId, type: TypeId): void {
+        const element = rows.types().argument(type, 0);
+        const zero = zeroOf(rows.types(), element);
         const written = memory.positions(object);
         const length = memory.count(object);
         let others = new Uint32Vector(0xffff_ffff);
@@ -118,33 +118,33 @@ class Storing {
         for (let index: uint32 = 0; index < count; index += 1) this.positions.append(others.at(index));
     }
 
-    private fields(this: mut<Storing>, source: Source, memory: Memory, object: ObjectId, layout: ClassLayout): void {
+    private fields<R extends ConstantRows>(this: mut<Storing>, rows: R, memory: Memory, object: ObjectId, layout: ClassLayout): void {
         const count = layout.fields.count;
         appendRow<Visit | Join | Change>(this.work, new Join(layout.type, count));
         for (let position = count; position > 0; position -= 1) {
-            const field = source.field(layout.fields, position - 1);
+            const field = rows.field(layout.fields, position - 1);
             this.begin(memory.read(object, position - 1), field.type);
         }
     }
 
     // False if the object cannot be a constant.
-    private object(this: mut<Storing>, source: Source, memory: Memory, object: ObjectId, type: TypeId): boolean {
-        if (source.types().kind(type).same(kindFixedArray)) {
-            this.array(source, memory, object, type);
+    private object<R extends ConstantRows>(this: mut<Storing>, rows: R, memory: Memory, object: ObjectId, type: TypeId): boolean {
+        if (rows.types().kind(type).same(kindFixedArray)) {
+            this.array(rows, memory, object, type);
             return true;
         }
-        const layout = source.layout(type);
+        const layout = rows.layout(type);
         if (layout === null) throw new Error("An object without a class");
-        const cleanup = source.cleanup(type);
+        const cleanup = rows.cleanup(type);
         if (layout.reference || (cleanup !== null && cleanup.hook !== null)) return false;
-        this.fields(source, memory, object, layout);
+        this.fields(rows, memory, object, layout);
         return true;
     }
 
-    private visit(this: mut<Storing>, source: Source, memory: Memory, rows: mut<ConstantRows>, visit: Visit): boolean {
+    private visit<R extends ConstantRows>(this: mut<Storing>, rows: mut<R>, memory: Memory, visit: Visit): boolean {
         const value = visit.cell.value;
         if (value === null) throw new Error("A constant without a value");
-        if (isUnion(source.types(), visit.type)) {
+        if (isUnion(rows.types(), visit.type)) {
             const arm = visit.cell.arm;
             if (arm === null) throw new Error("A union without an arm");
             appendRow<Visit | Join | Change>(this.work, new Join(visit.type, 1));
@@ -153,23 +153,23 @@ class Storing {
         }
         if (is<Scalar>(value)) {
             const absent = value.kind.same(kindAbsence);
-            this.done.append(rows.constant(absent ? new AbsentConstant(visit.type) : new ScalarConstant(visit.type, value)));
+            this.done.append(rows.addConstant(absent ? new AbsentConstant(visit.type) : new ScalarConstant(visit.type, value)));
             return true;
         }
         if (is<TextValue>(value)) {
-            this.done.append(rows.constant(new TextConstant(value.text)));
+            this.done.append(rows.addConstant(new TextConstant(value.text)));
             return true;
         }
-        return is<Id<ObjectMark>>(value) && this.object(source, memory, value, visit.type);
+        return is<Id<ObjectMark>>(value) && this.object(rows, memory, value, visit.type);
     }
 
     // The constant, or null if the value cannot be one or the account does not have enough.
-    finish(this: mut<Storing>, source: Source, memory: Memory, account: mut<Account>, rows: mut<ConstantRows>): ConstantId | null {
+    finish<R extends ConstantRows>(this: mut<Storing>, rows: mut<R>, memory: Memory, account: mut<Account>): ConstantId | null {
         while (rowCount(this.work) !== 0) {
             const next = popRow(this.work);
             if (is<Join>(next)) this.join(rows, next);
             else if (is<Change>(next)) this.change(rows, next);
-            else if (!admit(memory, account, next.cell) || !this.visit(source, memory, rows, next)) return null;
+            else if (!admit(memory, account, next.cell) || !this.visit(rows, memory, next)) return null;
         }
         return this.done.at(0);
     }
@@ -185,13 +185,13 @@ function admit(memory: Memory, account: mut<Account>, cell: Cell): boolean {
     return account.takeFilled() && account.takeElements(count);
 }
 
-export function constantOf(memory: Memory, source: Source, account: mut<Account>, rows: mut<ConstantRows>,
+export function constantOf<R extends ConstantRows>(memory: Memory, rows: mut<R>, account: mut<Account>,
     result: Produced): ConstantId | Prohibited | Refused {
     const type = result.type;
     if (type === null) throw new Error("The body has no result");
     let storing = new Storing();
     storing.begin(result.value, type);
-    const constant = storing.finish(source, memory, account, rows);
+    const constant = storing.finish(rows, memory, account);
     if (constant !== null) return constant;
     const shortage = account.shortage();
     return shortage === null ? new Prohibited(null) : new Refused(shortage, null);
