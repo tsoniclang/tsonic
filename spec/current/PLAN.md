@@ -290,6 +290,25 @@ separate from frontend certification.
 Exit: accepted frontend on its own, including G04: check its actual portable
 source without any compiler privileges. This does **not** certify JS.
 
+### Language and specialization checks on 2026-12-22
+
+The next clean pair used frontend `f2cda6be5` and
+[target `f09cf25`](https://github.com/tsoniclang/tsonic-javascript/tree/f09cf25cd8c67355673366ce0322c1404d87aa11/test).
+The strict builds and all 728 frontend, 574 installed public and 49 JS
+checks passed. The public checks repeat part of the frontend suite.
+
+| Case group | Evidence |
+| --- | --- |
+| A01–06 | Disk and memory resolution agreed on normalized paths and distinct package instances. A separate host client ran with a restricted module loader and no process or filesystem globals. Decorator and malformed-token checks retained UTF-16 sites. |
+| B01–04 | Point copies were independent. A moved camera kept its identity. All eight integer domains agreed with independent bit patterns. Direct uint64 conversion rounded to `0x5f000001` in binary32. The binary64 detour produced `0x5f000000`. |
+| B05–08 | Overloads survived reversed order. Two concrete suppliers used one interface slot, direct generic calls kept their own implementations, a failed mutable call left 42 and each owned supplier dropped once. The right-owned product returned 11 with operand order 1 then 2. |
+| C01–08 | Nested constructors and aliases produced ordinary fields. Matrix results and bounded indices matched. Widths 4, 4 and 8 yielded first samples 1, 5 and 9 after 16 reads. Two width-1024 calls read 2048 times. Required and live sums agreed. |
+| C07 | [Independent clients](../../test/contracts/isolated.test.mjs) measured all ten limits in both orders. The recursive input first succeeded at 214 work units, two instances, 62 evaluation steps, 21 frames and 4368 evaluation bytes. The lower cuts retained the first unpaid operations and request chains. |
+
+These results cover the listed observations on the seed pair. Remaining
+cross-checks include ownership and invalidation, foreign effects, suspension,
+provider conformance, repeat execution by the emitted compiler and costs.
+
 ### Frontend completion run
 
 Start from the consolidated compiler, not empty phase directories. This
