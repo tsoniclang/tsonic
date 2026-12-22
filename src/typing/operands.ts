@@ -1,6 +1,7 @@
-import { issueLOCAL01 } from "../diagnostics/codes.js";
+import { issueBODY05, issueLOCAL01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { CoreDeclaration } from "../names/core.js";
 import { Absence, LocalValue, ParameterValue } from "../names/symbol.js";
 import { is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { type Binary, type Unary } from "../syntax/expression.js";
@@ -69,6 +70,10 @@ export class Request implements ImplicitlyCopyable {
         if (!is<Identifier>(data)) return unwritten(this.node);
         const value = context.bindings.requireValue(this.node, reports);
         if (value === null) return faulty(context, rows, this.node);
+        if (is<CoreDeclaration>(value) && value.isCollection()) {
+            reports.report(Finding.expected(issueBODY05, syntax.span(this.node), null, "Callable"));
+            return faulty(context, rows, this.node);
+        }
         if (is<Absence>(value)) return rows.expression(this.node, types.existingPrimitive(kindAbsence), Scalar.absent());
         if (!is<LocalValue>(value) && !is<ParameterValue>(value)) return unwritten(this.node);
         const local = rows.locals.resolve(value);

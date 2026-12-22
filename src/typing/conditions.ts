@@ -1,5 +1,8 @@
+import { issueBODY03 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { Binary, Conditional } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindBoolean, kindNever, kindString, kindUnion, kindVoid, numeric } from "../types/domains.js";
 import { compareText, compareTruth, type CompareSubject } from "../types/operators.js";
@@ -27,6 +30,19 @@ export class ChoiceSite implements ImplicitlyCopyable {
         this.node = node;
         this.expected = expected;
     }
+
+    // The typed operands omit grouping. A diagnostic names the full written expression on each side.
+    mismatch(context: Context, left: TypeId, right: TypeId, reports: mut<Reports>): null {
+        const syntax = context.bindings.syntax();
+        const data = syntax.production(this.node);
+        if (!is<Binary | Conditional>(data)) throw new Error("Expected a choice");
+        const first = is<Binary>(data) ? data.left : data.consequent;
+        const second = is<Binary>(data) ? data.right : data.alternative;
+        const types = context.headers.types();
+        reports.report(Finding.difference(issueBODY03, syntax.span(second.of(this.node)), syntax.span(first.of(this.node)),
+            typeName(types.kind(left)), typeName(types.kind(right))));
+        return null;
+    }
 }
 
 export function choiceType(context: mut<Context>, request: ChoiceSite, first: TypedExpression, second: TypedExpression,
@@ -46,7 +62,7 @@ export function choiceType(context: mut<Context>, request: ChoiceSite, first: Ty
     if (reports.stopped()) return null;
     const joined = joinAbsence(context.headers.editTypes(), first.type, second.type, reports, site);
     if (joined !== null || reports.stopped()) return joined;
-    return invalidOperand(context, second, typeName(context.headers.types().kind(first.type)), first.node, reports);
+    return request.mismatch(context, first.type, second.type, reports);
 }
 
 export function equality(context: Context, left: TypedExpression, right: TypedExpression,

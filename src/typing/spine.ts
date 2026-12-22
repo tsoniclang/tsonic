@@ -164,8 +164,9 @@ class Spine {
         this.push(new Apply(invocation, target, prior));
         for (let remaining = invocation.count(); remaining > 0; remaining -= 1) {
             const node = invocation.argument(context.bindings.syntax(), remaining - 1);
-            if (is<DeclaredCall>(target) || is<Collection>(target)) {
-                const input = is<Collection>(target) ? target.input : target.input(context, remaining - 1);
+            if (is<Collection>(target)) this.push(new Request(node, target.input.type, invocation.checked));
+            else if (is<DeclaredCall>(target)) {
+                const input = target.input(context, remaining - 1);
                 const literal = writtenNumber(context.bindings.syntax(), node);
                 if (literal === null) this.push(new Request(node, input.type, invocation.checked));
                 else this.push(new LiteralInput(node, input, literal));

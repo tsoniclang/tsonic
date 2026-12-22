@@ -1,9 +1,9 @@
-import { issueCALL01, issueCALL02, issueLOCAL01, issueSIG03 } from "../diagnostics/codes.js";
+import { issueBODY05, issueCALL01, issueCALL02, issueCALL05, issueLOCAL01, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { libraryFixedArray } from "../names/standard.js";
 import { CoreDeclaration } from "../names/core.js";
-import type { DeclarationId } from "../names/declaration.js";
+import { type DeclarationId, spelling } from "../names/declaration.js";
 import { parameters, typeParameterCount } from "../names/inputs.js";
 import { ClassValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -124,6 +124,10 @@ export class Invocation implements ImplicitlyCopyable {
             reports.report(Finding.difference(issueCALL02, syntax.span(this.node), syntax.span(site), expected, count));
             return false;
         }
+        return this.noTypeArguments(syntax, site, reports);
+    }
+
+    private noTypeArguments(syntax: Syntax, site: NodeId, reports: mut<Reports>): boolean {
         const supplied = this.supplied;
         if (supplied === null) return true;
         const list = supplied.of(this.node);
@@ -167,8 +171,10 @@ export class Invocation implements ImplicitlyCopyable {
         const name = syntax.child(target, 0);
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
-        if (is<CoreDeclaration>(value) && value.denotes(libraryFixedArray)) {
-            return array(context, this.node, target, this.count(), reports);
+        if (is<CoreDeclaration>(value) && value.isCollection()) {
+            if (value.denotes(libraryFixedArray)) return array(context, this.node, target, this.count(), reports);
+            reports.report(Finding.expectedName(issueCALL05, syntax.span(name), null, "Constructor", spelling(syntax, name)));
+            return null;
         }
         if (!is<ClassValue>(value) || syntax.childCount(target) !== 1) return unwritten(name);
         const header = context.headers.at(value.owner);
@@ -190,6 +196,12 @@ export class Invocation implements ImplicitlyCopyable {
             return this.declared(context, value.first, null, null, reports);
         }
         if (is<CoreDeclaration>(value)) {
+            if (value.isCollection()) {
+                if (reports.report(Finding.expected(issueBODY05, syntax.span(name), null, "Callable"))) {
+                    this.noTypeArguments(syntax, name, reports);
+                }
+                return null;
+            }
             if (value.isPatternOperation()) {
                 if (this.count() !== 1) {
                     this.arity(syntax, callee, 1, reports);
