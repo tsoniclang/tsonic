@@ -201,6 +201,16 @@ test("a constant names the arm of a union, and a deep value needs no stack of th
     assert.equal(evaluation.depth(), 30_000);
 });
 
+test("a function with one capture has it", () => {
+    const program = new Program(), { int32 } = program, body = program.code(), kept = body.captured(int32), out = body.output(int32);
+    body.leave(out, body.copy(body.temporary(int32), [kept]));
+    const closure = body.doneClosure(out), code = program.code(), result = code.output(int32), number = code.local(int32), held = code.local(program.callable([], int32));
+    code.writeConstant([number], program.number(8));
+    code.write([held], code.close(code.temporary(program.callable([], int32)), closure, [[code.copy(code.temporary(int32), [number]), [number]]]));
+    code.leave(result, code.callValue(held, [], code.temporary(int32)));
+    assert.equal(program.value(code.done("start", result)), 8);
+});
+
 test("a constant is lent where a loan for reading is expected", () => {
     const program = new Program(), { int32, truth, absence } = program, point = program.record("Point", { x: int32, y: int32 });
     const constant = { constant: program.aggregate(point, [3, 4].map(value => program.number(value))) }, y = field(1, int32);

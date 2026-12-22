@@ -230,3 +230,71 @@ test("module constants are read in place and copied when they are taken", () => 
         return made;
     }), [[7, 0, 0, 9], true, [["n"], { filled: { 4: 9 } }]]);
 });
+
+test("a constant of a union has the arm of its payload", () => {
+    for (const first of ["text", "number"]) {
+        const program = new Program(), { int32, text, absence, truth } = program, none = first === "text" ? [text, int32] : [int32, text];
+        const point = program.record("Point", { x: int32 }), row = program.array(int32, 9), call = program.callable([], int32);
+        const callee = program.code(), out = callee.output(int32);
+        callee.writeConstant([out], program.number(6));
+        callee.end();
+        const types = [...none, absence, point, row, call], union = program.union(...types), six = callee.done("six", out);
+        const payloads = new Map([[int32, program.number(4)], [text, program.textValue("t")], [absence, program.absent()], [point, program.aggregate(point, [program.number(5)])],
+            [row, program.filled(row, { 0: program.number(7), 8: program.number(9) })], [call, program.functionValue(call, six)]]);
+        const answers = program.array(truth, types.length * 3), constants = types.map(type => program.constant("value" + type, union, program.aggregate(union, [payloads.get(type)])));
+        const code = program.code(), all = program.array(answers, types.length), result = code.output(all);
+        const rows = types.map((type, index) => {
+            const known = code.constantPlace(constants[index], union), copy = code.local(union), taken = code.local(union);
+            code.write([copy], code.copy(code.temporary(union), known));
+            code.writeConstant([taken], program.aggregate(union, [payloads.get(type)]));
+            return code.items(code.temporary(answers), [known, [copy], [taken]].flatMap(place => types.map(arm => code.testArm(code.temporary(truth), place, arm))));
+        });
+        code.leave(result, code.items(code.temporary(all), rows));
+        // Most of the answers are false, so the constant lists those that are true.
+        const found = program.value(code.done("start", result)).map(({ filled }) => Object.keys(filled).map(Number));
+        assert.deepEqual(found, types.map((type, index) => [0, 1, 2].map(row => row * types.length + index)));
+    }
+});
+
+test("the payload of a constant is read in place, copied and taken", () => {
+    const program = new Program(), { int32, absence } = program, point = program.record("Point", { x: int32, y: int32 }), row = program.array(int32, 9);
+    const union = program.union(absence, point, row), five = program.array(int32, 6);
+    const known = program.constant("point", union, program.aggregate(union, [program.aggregate(point, [program.number(5), program.number(6)])]));
+    const filled = program.aggregate(union, [program.filled(row, { 0: program.number(7), 8: program.number(9) })]), many = program.constant("row", union, filled);
+    const at = (...steps) => steps, last = fixed(program.number(8, "uint32"), int32), zero = fixed(program.number(0, "uint32"), int32), one = fixed(program.number(1, "uint32"), int32);
+    assert.deepEqual(result(program, five, code => {
+        const copy = code.local(union), taken = code.local(union), read = place => code.copy(code.temporary(int32), place);
+        code.write([copy], code.copy(code.temporary(union), code.constantPlace(known, union)));
+        code.writeConstant([taken], filled);
+        return code.items(code.temporary(five), [code.constantPlace(known, union, arm(point), field(1, int32)), code.constantPlace(many, union, arm(row), last),
+            [copy, ...at(arm(point), field(0, int32))], [taken, ...at(arm(row), zero)], [taken, ...at(arm(row), last)], [taken, ...at(arm(row), one)]].map(read));
+    }), [6, 9, 5, 7, 9, 0]);
+});
+
+test("a test can name several arms", () => {
+    const program = new Program(), { int32, text, absence, truth } = program, union = program.union(int32, text, absence), row = program.array(truth, 4);
+    assert.deepEqual(result(program, row, code => {
+        const it = code.local(union);
+        code.write([it], code.widen(code.temporary(union), text, { constant: program.textValue("") }));
+        return code.items(code.temporary(row), [[int32, text], [text, absence], [int32, absence], [int32, absence, text]].map(types => code.testArm(code.temporary(truth), [it], ...types)));
+    }), [true, true, false, true]);
+});
+
+test("the zero of each type, and an array without one", () => {
+    const program = new Program(), { int32, text, absence, truth, float64, int64 } = program, maybe = program.union(int32, absence), other = program.union(int32, text);
+    const types = [int64, float64, truth, absence, maybe], five = program.array(truth, 7), at = program.number(1, "uint32");
+    assert.deepEqual(result(program, five, code => {
+        const [whole, real, truths, nothing, maybes] = types.map(type => { const it = code.local(program.array(type, 9)); code.write([it], code.fill(code.temporary(program.array(type, 9)))); return it; });
+        const pick = type => fixed(at, type), test = (...input) => code.compare(code.temporary(truth), ...input);
+        const kept = code.local(absence), pair = code.local(maybe);
+        code.write([kept], code.copy(code.temporary(absence), [nothing, pick(absence)]));
+        code.write([pair], code.copy(code.temporary(maybe), [maybes, pick(maybe)]));
+        return code.items(code.temporary(five), [test("equal", [whole, pick(int64)], { constant: program.number(0n, "int64") }, "int64"),
+            test("equal", [real, pick(float64)], { constant: program.number(0, "float64") }, "float64"), code.copy(code.temporary(truth), [truths, pick(truth)]),
+            code.testArm(code.temporary(truth), [maybes, pick(maybe)], absence), code.testArm(code.temporary(truth), [maybes, pick(maybe)], int32),
+            code.testArm(code.temporary(truth), [pair], absence), code.testArm(code.temporary(truth), [pair], int32)]);
+    }), [true, true, false, true, false, true, false]);
+    const list = new Program(), either = list.union(list.int32, list.text), pair = list.array(either, 2);
+    assert.deepEqual(result(list, pair, code => code.items(code.temporary(pair), [[list.int32, list.number(0)], [list.text, list.textValue("")]].map(([type, value]) =>
+        code.widen(code.temporary(either), type, { constant: value })))), [[0], [""]]);
+});

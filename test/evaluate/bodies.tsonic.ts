@@ -247,6 +247,7 @@ export class Draft {
     runs: List<Run<ReleaseStep>>;
     exits: IdList<ScopeExit>;
     changes: IdList<FlagChange>;
+    arms: IdList<TypeRow>;
     set: Run<FlagChange> | null;
     // For each operation one more than the run of its previous value, and whether it completes.
     previous: Uint32Vector;
@@ -260,6 +261,7 @@ export class Draft {
         this.runs = createList<Run<ReleaseStep>>();
         this.exits = new IdList<ScopeExit>();
         this.changes = new IdList<FlagChange>();
+        this.arms = new IdList<TypeRow>();
         this.set = null;
         this.previous = new Uint32Vector(0xffff_ffff);
         this.completes = new Uint32Vector(0xffff_ffff);
@@ -451,10 +453,10 @@ export function negates(draft: mut<Draft>, result: uint32): void {
     const operand = popRow(draft.operands);
     add(draft, new Not(slotAt(result), operand));
 }
-export function testsArm(draft: mut<Draft>, result: uint32, source: uint32, arm: uint32): void {
-    let arms = new IdList<TypeRow>();
-    arms.append(typeAt(arm));
-    const run = draft.code.pool.run(arms);
+export function testedArm(draft: mut<Draft>, arm: uint32): void { draft.arms.append(typeAt(arm)); }
+export function testsArms(draft: mut<Draft>, result: uint32, source: uint32): void {
+    const run = draft.code.pool.run(draft.arms);
+    draft.arms.clear();
     add(draft, new Test(slotAt(result), placeAt(source), run));
 }
 

@@ -1,9 +1,13 @@
 import { compileClient } from "../../bootstrap/client.mjs";
 
-let client;
+let client, compiled;
 
-// Compiles the client once for a test process.
-export async function load() { return client ??= await compileClient("test/evaluate/session.tsonic.ts", { roots: ["test/evaluate/bodies.tsonic.ts"] }); }
+// Compiles the client once for a test process, also if several files ask for it at the same time.
+export async function load() {
+    compiled ??= compileClient("test/evaluate/session.tsonic.ts", { roots: ["test/evaluate/bodies.tsonic.ts"] });
+    client = await compiled;
+    return client;
+}
 
 const mode = { read: 0, change: 1, value: 2 };
 
@@ -69,7 +73,12 @@ class Code {
     // `subject` is a numeric type, or truth, text, index or identity.
     compare(result, name, left, right, subject = "int32") { this.reads(left, right); client.compares(this.draft, result, name, subject); return result; }
     negate(result, operand) { this.reads(operand); client.negates(this.draft, result); return result; }
-    testArm(result, place, type) { client.testsArm(this.draft, result, this.place(place), type); return result; }
+    // One of these types.
+    testArm(result, place, ...types) {
+        for (const type of types) client.testedArm(this.draft, type);
+        client.testsArms(this.draft, result, this.place(place));
+        return result;
+    }
 
     inside(write) { client.opens(this.draft); write(); client.ends(this.draft); }
     // The operand of the test is read after the blocks are written, because the client gathers it last.
@@ -332,3 +341,11 @@ export const element = (index, type) => ["element", index, type];
 export const fixed = (constant, type) => ["constant", constant, type];
 export const arm = type => ["arm", type];
 export const target = type => ["target", type];
+
+// An account without an evaluation.
+export class Account {
+    constructor(steps, frames, bytes) { this.row = client.createAccount(steps, frames, bytes); }
+    take(what, count) { return client.takes(this.row, what, count); }
+    missing() { return [client.missing(this.row), client.missingCount(this.row)]; }
+    used() { return ["steps", "frames", "bytes"].map(what => client.taken(this.row, what)); }
+}

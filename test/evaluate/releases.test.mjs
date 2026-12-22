@@ -146,7 +146,7 @@ test("a release by arm, by flag and in one of two orders", () => {
 });
 
 test("each edge changes its flags before its releases, and an error in a release when it takes over", () => {
-    for (const way of ["completed", "failed", "left", "released"]) {
+    for (const way of ["completed", "failed", "left", "thrown", "released"]) {
         const program = new Program(), log = new Log(program), { int32 } = program, broken = program.record("Broken", { number: int32, log: [log.type, "change"] });
         failing(program, log, broken);
         const inner = program.code(), list = inner.input(log.type, "change"), place = [list, target(log.type)];
@@ -158,16 +158,17 @@ test("each edge changes its flags before its releases, and an error in a release
                 if (way === "released") inner.write([other], log.make(inner, place, 2, broken));
                 if (way === "failed") inner.compute(inner.temporary(int32), "Divide", 1, 0);
                 else if (way === "left") inner.end();
+                else if (way === "thrown") inner.raise(inner.builtIn("error", program.failure(), [{ constant: program.textValue("x") }], inner.temporary(program.failure())));
                 else log.note(inner, place, 7);
-                edge = [inner.last(), way === "released" ? "completed" : way];
+                edge = [inner.last(), { released: "completed", thrown: "left" }[way] ?? way];
             })] = way === "released" ? [[...edge, [{ place: [other], type: broken }]]] : [];
         });
         const flagged = [{ place: [one], type: log.owner, flag: 0 }];
-        exits[outer] = [[edge[0], way, flagged], [inner.last() - 1, "completed", flagged]];
+        exits[outer] = [[edge[0], way === "thrown" ? "left" : way, flagged], [inner.last() - 1, "completed", flagged]];
         for (let mark = 0; mark < exits.length; mark += 1) exits[mark] ??= [];
-        inner.facts({ exits, flags: [{ set: [[edge[0], way]], clear: [] }] });
+        inner.facts({ exits, flags: [{ set: [[edge[0], way === "thrown" ? "left" : way]], clear: [] }] });
         const code = inner.done("inner");
-        const expected = { completed: [7], failed: [1, -1], left: [1], released: [7, 2, 1, -1] }[way];
+        const expected = { completed: [7], failed: [1, -1], left: [1], thrown: [1, -1], released: [7, 2, 1, -1] }[way];
         // Nothing passes the normal edge of an operation that is the last one of a scope except its releases.
         const events = log.events((code2, at) => code2.protect(() => code2.call(code, [code2.loan(at, log.type)]), () => log.note(code2, at, -1)));
         assert.deepEqual(events, way === "completed" ? [7, 1] : expected, way);
@@ -286,6 +287,45 @@ test("facts that do not fit the body are found when it runs", () => {
     for (const [name, write] of Object.entries(wrong)) {
         const program = new Program(), log = new Log(program);
         assert.throws(() => log.events((code, place) => write(code, log.own(code, place, 1), log.owner, () => log.note(code, place, 1))), /empty|twice/, name);
+    }
+    const others = {
+        "copied before it is complete": [/copied/, (code, program) => {
+            const point = program.record("Point", { x: program.int32 });
+            code.copy(code.temporary(point), [code.begin(code.temporary(point))]);
+        }],
+        "an error that is copied": [/copied/, (code, program) => {
+            const type = program.failure(), it = code.local(type);
+            code.write([it], code.builtIn("error", type, [{ constant: program.textValue("x") }], code.temporary(type)));
+            code.copy(code.temporary(type), [it]);
+        }],
+        "an owner behind an interface that is copied": [/copied/, (code, program) => {
+            const point = program.record("Point", { x: program.int32 }), seen = program.view(), it = code.local(seen), made = code.begin(code.temporary(point));
+            code.writeConstant([made, field(0, program.int32)], program.number(1));
+            code.complete(made);
+            code.write([it], code.show(code.temporary(seen), program.delivery(point, seen, []), made, "value"));
+            code.copy(code.temporary(seen), [it]);
+        }],
+        "a loan that a function takes as a value": [/own/, (code, program) => {
+            const point = program.record("Point", { x: program.int32 }), seen = program.view(), callee = program.code(), it = code.local(point), made = code.begin(code.temporary(point));
+            callee.input(point);
+            code.writeConstant([made, field(0, program.int32)], program.number(1));
+            code.complete(made);
+            code.write([it], made);
+            code.callMember(0, [code.show(code.temporary(seen, "change"), program.delivery(point, seen, [callee.done("eat")]), code.loan([it], point))]);
+        }],
+        "texts in an order": [/order/, (code, program) => code.compare(code.temporary(program.truth), "less", { constant: program.textValue("a") }, { constant: program.textValue("b") }, "text")],
+        "a result that is never written": [/result/, (code, program) => {
+            const callee = program.code(), out = callee.output(program.int32);
+            callee.end();
+            callee.facts({});
+            code.call(callee.done("callee", out), [], code.temporary(program.int32));
+        }],
+    };
+    for (const [name, [message, write]] of Object.entries(others)) {
+        const program = new Program(), code = program.code();
+        write(code, program);
+        code.facts({});
+        assert.throws(() => program.value(code.done("start")), message, name);
     }
     const program = new Program(), { int32, absence } = program, maybe = program.union(int32, absence), code = program.code(), it = code.local(maybe);
     code.write([it], code.widen(code.temporary(maybe), absence, { constant: program.absent() }));

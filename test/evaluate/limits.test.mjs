@@ -28,6 +28,16 @@ test("each action has its cost", () => {
         "an object": [(code, program) => made(code, point(program)), 4, 32 + 32],
         "a copy of an object": [(code, program) => { const type = point(program), it = made(code, type); code.copy(code.temporary(type), [it]); }, 4 + 1 + 2, 64 + 64],
         "a move": [(code, program) => { const type = point(program), it = made(code, type); code.move(code.temporary(type), [it]); }, 5, 64],
+        "an array": [(code, program) => code.items(code.temporary(program.array(program.int32, 3)), [1, 2, 3].map(value => ({ constant: program.number(value) }))), 1, 32 + 48],
+        "an interface value with its object": [(code, program) => {
+            const type = point(program), seen = program.view();
+            code.show(code.temporary(seen), program.delivery(type, seen, []), made(code, type), "value");
+        }, 4 + 1, 64 + 48],
+        "an interface value with a loan": [(code, program) => {
+            const type = point(program), seen = program.view(), it = made(code, type), own = code.local(type);
+            code.write([own], it);
+            code.show(code.temporary(seen, "change"), program.delivery(type, seen, []), code.loan([own], type));
+        }, 4 + 3, 64],
         "a filled array": [(code, program) => code.fill(code.temporary(program.array(program.int32, 1_000_000))), 1, 48],
         "elements that are written": [(code, program) => {
             const type = program.array(program.int32, 1_000_000), it = code.fill(code.temporary(type)), at = code.local(program.uint32);
@@ -40,6 +50,10 @@ test("each action has its cost", () => {
             const type = point(program);
             code.writeConstant([code.local(type)], program.aggregate(type, [1, 2].map(value => program.number(value))));
         }, 1 + 2, 64],
+        "a filled constant": [(code, program) => {
+            const type = program.array(program.int32, 100);
+            code.writeConstant([code.local(type)], program.filled(type, { 0: program.number(1), 7: program.number(2), 99: program.number(3) }));
+        }, 1 + 3, 48 + 3 * 32],
         "a constant that is lent": [(code, program) => {
             const type = point(program), callee = program.code();
             callee.input(type, "read");
@@ -218,7 +232,12 @@ test("a hook that fails has the operation whose edge released the value in its t
     program.cleanup(broken, [], log.closes(broken, code => { code.compute(code.temporary(int32), "Divide", 1, 0); divide = code.first + code.last(); }));
     const code = program.code(), it = log.begin(code), owner = code.local(broken);
     let last;
-    code.scope(() => { code.write([owner], log.make(code, [it], 1, broken)); log.note(code, [it], 2); last = code.last(); });
+    // The last operation of the scope has a block, so another one ran after it had started.
+    code.scope(() => {
+        code.write([owner], log.make(code, [it], 1, broken));
+        code.choose({ constant: program.truthValue(true) }, () => log.note(code, [it], 2));
+        last = code.last();
+    });
     code.facts({ exits: [[], [[last, "completed", [{ place: [owner], type: broken }]]]] });
     const evaluation = program.evaluate(code.done("start"));
     assert.equal(evaluation.run(), "escaped: ZeroDivisor");

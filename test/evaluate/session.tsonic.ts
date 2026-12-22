@@ -9,7 +9,7 @@ import type { ClosureId, DeliveryId, InstanceId, InstanceKey, ModuleConstantId, 
 import type { ClassLayout, Cleanup, CleanupPart, Field } from "../../src/core/layout.js";
 import type { Run } from "../../src/core/run.js";
 import type { Verified } from "../../src/core/verified.js";
-import { Account } from "../../src/evaluate/account.js";
+import { Account, resourceBytes, resourceFrames, resourceSteps, type Shortage } from "../../src/evaluate/account.js";
 import { Machine } from "../../src/evaluate/machine.js";
 import { Escaped, NeededConstant, NeededInstance, type Outcome, Produced, Prohibited, Refused } from "../../src/evaluate/outcome.js";
 import { constantOf } from "../../src/evaluate/result.js";
@@ -97,6 +97,31 @@ export function begin(builder: owned<Builder>, body: uint32, lazy: boolean, acco
 }
 export function createAccount(steps: uint32, frames: uint32, bytes: uint32): Account { return new Account(steps, frames, bytes); }
 
+// Takes something from an account, as the interpreter does. `count` is the number of steps, slots, cells or origins.
+export function takes(account: mut<Account>, what: string, count: uint32): boolean {
+    if (what === "steps") return account.takeSteps(count);
+    if (what === "body") return account.enter(count);
+    if (what === "object") return account.takeObject(count);
+    return what === "elements" ? account.takeElements(count) : account.takeTrail(count);
+}
+function resource(shortage: Shortage): string {
+    if (shortage.resource.same(resourceSteps)) return "steps";
+    if (shortage.resource.same(resourceFrames)) return "frames";
+    return shortage.resource.same(resourceBytes) ? "bytes" : "";
+}
+export function missing(account: Account): string {
+    const shortage = account.shortage();
+    return shortage === null ? "" : resource(shortage);
+}
+export function missingCount(account: Account): uint32 {
+    const shortage = account.shortage();
+    return shortage === null ? 0 : shortage.requested;
+}
+export function taken(account: Account, what: string): uint32 {
+    if (what === "steps") return account.usedSteps();
+    return what === "frames" ? account.usedFrames() : account.usedBytes();
+}
+
 function label(outcome: Outcome): string {
     if (is<Produced>(outcome)) return "produced";
     if (is<NeededInstance>(outcome)) return "instance";
@@ -145,7 +170,7 @@ export function trailAt(session: Session, position: uint32): uint32 {
 export function fault(session: Session): string {
     const outcome = session.outcome;
     if (is<Escaped>(outcome)) return outcome.fault.label;
-    if (is<Refused>(outcome)) return outcome.shortage.resource.label;
+    if (is<Refused>(outcome)) return resource(outcome.shortage);
     return "";
 }
 export function requested(session: Session): uint32 {
