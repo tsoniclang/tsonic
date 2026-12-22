@@ -1,3 +1,4 @@
+import { tokenComma, tokenEnd, tokenLBrace, tokenRBrace, tokenSemicolon, tokenString } from "../model/token.js";
 import type { Span } from "../model/span.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -74,29 +75,29 @@ export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder
     form: ModuleForm, reports: mut<Reports>): boolean {
     const importing = form === "Import" || form === "TypeImport";
     const allTypes = form === "TypeImport" || form === "TypeExport";
-    if (scanner.kind() !== "LBrace") return failure(scanner, reports, "LBrace", "ModuleList", true);
+    if (!scanner.kind().same(tokenLBrace)) return failure(scanner, reports, "LBrace", "ModuleList", true);
     if (!reports.admitNodes("link", 1, scanner.range(start, scanner.end()))) return false;
     if (!scanner.scan(reports)) return false;
     let events = new Completions();
     while (true) {
         if (!item(scanner, events, importing, allTypes, reports)) return false;
-        if (scanner.kind() !== "Comma") break;
+        if (!scanner.kind().same(tokenComma)) break;
         if (!scanner.scan(reports)) return false;
-        if (scanner.kind() === "RBrace") break;
+        if (scanner.kind().same(tokenRBrace)) break;
     }
-    if (scanner.kind() !== "RBrace") return failure(scanner, reports, "RBrace", "ModuleList", false);
+    if (!scanner.kind().same(tokenRBrace)) return failure(scanner, reports, "RBrace", "ModuleList", false);
     let end = scanner.end();
     if (!scanner.scan(reports)) return false;
     if (keyword(scanner, "from")) {
         if (!scanner.scan(reports)) return false;
-        if (scanner.kind() !== "String") return failure(scanner, reports, "String", "ModuleList", false);
+        if (!scanner.kind().same(tokenString)) return failure(scanner, reports, "String", "ModuleList", false);
         if (!reports.admitNodes("link", 1, scanner.span())) return false;
         events.text("ModulePath", scanner.span(), scanner.stringValue());
         end = scanner.end();
         if (!scanner.scan(reports)) return false;
     } else if (importing) return failure(scanner, reports, "From", "ModuleList", false);
-    const semicolon = scanner.kind() === "Semicolon";
-    if (!semicolon && scanner.kind() !== "End" && !scanner.lineBefore()) {
+    const semicolon = scanner.kind().same(tokenSemicolon);
+    if (!semicolon && !scanner.kind().same(tokenEnd) && !scanner.lineBefore()) {
         return failure(scanner, reports, "Semicolon", "ModuleList", false);
     }
     events.close(form, scanner.range(start, semicolon ? scanner.end() : end), 0);

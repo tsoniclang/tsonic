@@ -1,4 +1,5 @@
-import { assignment, type AssignmentToken, type ContainerForm, type HandlerClause, type ProtectedForm } from "../model/token.js";
+import { assignment, type AssignmentToken, type ContainerForm, type HandlerClause, type ProtectedForm, tokenAssign,
+    tokenColon, tokenEnd, tokenLBrace, tokenLParen, tokenRBrace, tokenRParen, tokenSemicolon } from "../model/token.js";
 import type { Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -39,12 +40,12 @@ function declaration(scanner: mut<Scanner>, events: mut<Completions>, depth: uin
     const site = scanner.span();
     if (!reports.admitNodes("statement", 2, site) || !scanner.scan(reports)) return null;
     if (!binding(scanner, events, reports)) return null;
-    const annotated = scanner.kind() === "Colon";
+    const annotated = scanner.kind().same(tokenColon);
     if (annotated) {
         if (!reports.admitNodes("type", 1, scanner.span()) || !scanner.scan(reports)) return null;
         if (!readType(scanner, events, reports, "Local", depth)) return null;
     }
-    if (scanner.kind() === "Assign") {
+    if (scanner.kind().same(tokenAssign)) {
         if (!scanner.scan(reports)) return null;
         return constant ? "Const" : "Let";
     } else {
@@ -164,7 +165,7 @@ class Body {
         if (ordinary && usingDeclaration(scanner)) {
             if (!reports.admitNodes("statement", 2, site) || !scanner.scan(reports)
                 || !binding(scanner, events, reports)) return false;
-            if (scanner.kind() !== "Assign") return failure(scanner, reports, "Assign", "Using", false);
+            if (!scanner.kind().same(tokenAssign)) return failure(scanner, reports, "Assign", "Using", false);
             if (!scanner.scan(reports)) return false;
             form = "Using";
             expression = true;
@@ -185,12 +186,12 @@ class Body {
             const returned = ordinary && keyword(scanner, "return");
             if (!returned && !startsExpression(scanner)) {
                 if (!ordinary) return failure(scanner, reports, "Expression", "For", false);
-                return failure(scanner, reports, "RBrace", "Block", scanner.kind() !== "End");
+                return failure(scanner, reports, "RBrace", "Block", !scanner.kind().same(tokenEnd));
             }
             if (!reports.admitNodes("statement", 1, site)) return false;
             if (returned && !scanner.scan(reports)) return false;
-            expression = !returned || (!scanner.lineBefore() && scanner.kind() !== "Semicolon"
-                && scanner.kind() !== "RBrace" && scanner.kind() !== "End");
+            expression = !returned || (!scanner.lineBefore() && !scanner.kind().same(tokenSemicolon)
+                && !scanner.kind().same(tokenRBrace) && !scanner.kind().same(tokenEnd));
             form = returned ? "Return" : resume.same(afterUpdate) ? "ForUpdate" : "ExpressionStatement";
         }
         appendRow(this.statements, new Statement(resume, depth, first, start, site.end(), form));
@@ -216,10 +217,10 @@ class Body {
                 return true;
             }
         }
-        const explicit = token === "Semicolon" && !current.resume.same(afterUpdate);
+        const explicit = token.same(tokenSemicolon) && !current.resume.same(afterUpdate);
         if (!current.resume.same(afterUpdate) && !explicit) {
             if (current.resume.same(readTest)) return failure(scanner, reports, "Semicolon", "For", false);
-            if (!scanner.lineBefore() && token !== "End" && (token !== "RBrace" || current.resume.same(complete))) {
+            if (!scanner.lineBefore() && !token.same(tokenEnd) && (!token.same(tokenRBrace) || current.resume.same(complete))) {
                 return failure(scanner, reports, "Semicolon", form === "Return" || form === "ExpressionStatement"
                     || form === "Throw" || form === "Yield" || form === "Using" || form === "Break" || form === "Continue" ? form : "Local", false);
             }
@@ -240,7 +241,7 @@ class Body {
 
     private protectedBlock(this: mut<Body>, scanner: mut<Scanner>, events: Completions, depth: uint32,
         form: ProtectedForm, reports: mut<Reports>): boolean {
-        if (scanner.kind() !== "LBrace") return failure(scanner, reports, "LBrace", form, false);
+        if (!scanner.kind().same(tokenLBrace)) return failure(scanner, reports, "LBrace", form, false);
         return reports.enter("statement", depth, scanner.span()) && this.block(scanner, events, depth + 1, handlerStep, reports);
     }
 
@@ -261,11 +262,11 @@ class Body {
         frame.clauseStart = scanner.start();
         frame.clauseFirst = events.count();
         if (!reports.enter("statement", frame.depth, scanner.span()) || !scanner.scan(reports)) return false;
-        if (clause === "Catch" && scanner.kind() === "LParen") {
+        if (clause === "Catch" && scanner.kind().same(tokenLParen)) {
             if (!scanner.scan(reports)) return false;
             const parameter = scanner.span();
             if (!reports.admitNodes("statement", 2, parameter) || !binding(scanner, events, reports)) return false;
-            if (scanner.kind() !== "RParen") return failure(scanner, reports, "RParen", "Catch", false);
+            if (!scanner.kind().same(tokenRParen)) return failure(scanner, reports, "RParen", "Catch", false);
             events.close("CatchParameter", parameter, frame.clauseFirst);
             if (!scanner.scan(reports)) return false;
         }
@@ -288,7 +289,7 @@ class Body {
                 const pending = rowCount(frame.operators);
                 if (pending === 0) this.point = popRow(this.expressions).resume;
                 else {
-                    if (scanner.kind() !== "LBrace" || rowAt(frame.operators, pending - 1).form !== "Arrow") {
+                    if (!scanner.kind().same(tokenLBrace) || rowAt(frame.operators, pending - 1).form !== "Arrow") {
                         throw new Error("Expected suspended arrow");
                     }
                     const active = frame.depth + pending;
@@ -301,7 +302,7 @@ class Body {
                 if (!this.handler(scanner, events, reports)) return false;
             } else {
                 const frame = this.current();
-                if (this.point.same(blockChild) && scanner.kind() === "RBrace") {
+                if (this.point.same(blockChild) && scanner.kind().same(tokenRBrace)) {
                     events.close("Block", scanner.range(frame.start, scanner.end()), frame.first);
                     this.point = popRow(this.enclosing).resume;
                     this.braces -= 1;
@@ -320,23 +321,23 @@ class Body {
         const depth = frame.depth;
         if (this.point.same(forInitializer)) {
             this.point = readTest;
-            if (scanner.kind() === "Semicolon") return scanner.scan(reports);
+            if (scanner.kind().same(tokenSemicolon)) return scanner.scan(reports);
             return this.statement(scanner, events, depth, readTest, null, reports);
         }
         if (this.point.same(readTest)) {
-            if (frame.kind !== "For" || scanner.kind() !== "Semicolon") this.expression(depth, afterTest);
+            if (frame.kind !== "For" || !scanner.kind().same(tokenSemicolon)) this.expression(depth, afterTest);
             else this.point = afterTest;
             return true;
         }
         if (this.point.same(afterTest) && frame.kind === "For") {
-            if (scanner.kind() !== "Semicolon") return failure(scanner, reports, "Semicolon", "For", false);
+            if (!scanner.kind().same(tokenSemicolon)) return failure(scanner, reports, "Semicolon", "For", false);
             if (!scanner.scan(reports)) return false;
             this.point = afterUpdate;
-            if (scanner.kind() === "RParen") return true;
+            if (scanner.kind().same(tokenRParen)) return true;
             return this.statement(scanner, events, depth, afterUpdate, null, reports);
         }
         if (this.point.same(afterTest) || this.point.same(afterUpdate)) {
-            if (scanner.kind() !== "RParen") return failure(scanner, reports, "RParen", frame.kind, false);
+            if (!scanner.kind().same(tokenRParen)) return failure(scanner, reports, "RParen", frame.kind, false);
             this.point = controlChild;
             return scanner.scan(reports);
         }
@@ -356,7 +357,7 @@ class Body {
         const depth = frame.depth;
         let resume = blockChild;
         if (frame.kind !== "Block") {
-            if (scanner.kind() === "RBrace" || scanner.kind() === "End" || keyword(scanner, "else")) {
+            if (scanner.kind().same(tokenRBrace) || scanner.kind().same(tokenEnd) || keyword(scanner, "else")) {
                 return failure(scanner, reports, "Statement", frame.kind, false);
             }
             if (keyword(scanner, "let") || keyword(scanner, "const") || usingDeclaration(scanner)) {
@@ -364,7 +365,7 @@ class Body {
             }
             resume = frame.kind === "If" && this.point.same(controlChild) ? afterThen : closeControl;
         }
-        if (scanner.kind() === "LBrace") {
+        if (scanner.kind().same(tokenLBrace)) {
             if (!reports.enter("statement", depth, scanner.span())) return false;
             return this.block(scanner, events, depth + 1, resume, reports);
         }
@@ -380,7 +381,7 @@ class Body {
             appendRow(this.enclosing, new Enclosing(kind, depth + 1, events.count(), scanner.start(), resume));
             this.point = kind === "For" ? forInitializer : readTest;
             if (!scanner.scan(reports)) return false;
-            if (scanner.kind() !== "LParen") return failure(scanner, reports, "LParen", kind, false);
+            if (!scanner.kind().same(tokenLParen)) return failure(scanner, reports, "LParen", kind, false);
             return scanner.scan(reports);
         }
         return this.statement(scanner, events, depth, resume, null, reports);

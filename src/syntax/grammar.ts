@@ -1,11 +1,12 @@
+import { type Expectation, type Production, type Token, tokenName, tokenBooleanType, tokenError, tokenExport,
+    tokenFunction, tokenOther, tokenVoid, tokenWord } from "../model/token.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { Expectation, Production, TokenKind } from "../model/token.js";
 import type { mut } from "../platform/core.js";
 import type { Completions } from "./events.js";
 import type { Scanner } from "./scan.js";
 
 export function keyword(scanner: Scanner, name: string): boolean {
-    return scanner.kind() === "Word" && scanner.decodedName() === null && scanner.wordIs(name);
+    return scanner.kind().same(tokenWord) && scanner.decodedName() === null && scanner.wordIs(name);
 }
 
 export function reserved(scanner: Scanner): boolean {
@@ -79,8 +80,9 @@ export function reserved(scanner: Scanner): boolean {
     return false;
 }
 
-export function word(kind: TokenKind): boolean {
-    return kind === "Word" || kind === "Function" || kind === "Export" || kind === "Void" || kind === "BooleanType";
+export function word(kind: Token): boolean {
+    return kind.same(tokenWord) || kind.same(tokenFunction) || kind.same(tokenExport)
+        || kind.same(tokenVoid) || kind.same(tokenBooleanType);
 }
 
 export function memberBinding(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
@@ -98,10 +100,10 @@ export function memberName(scanner: mut<Scanner>, events: mut<Completions>, repo
 export function failure(scanner: Scanner, reports: mut<Reports>, expected: Expectation, production: Production,
     unsupported: boolean): boolean {
     const kind = scanner.kind();
-    if (kind !== "Error") {
-        const finding = unsupported || kind === "Other"
-            ? Finding.unsupported(scanner.span(), production, kind)
-            : Finding.token(scanner.span(), expected, kind);
+    if (!kind.same(tokenError)) {
+        const finding = unsupported || kind.same(tokenOther)
+            ? Finding.unsupported(scanner.span(), production, tokenName(kind))
+            : Finding.token(scanner.span(), expected, tokenName(kind));
         reports.report(finding);
     }
     return false;

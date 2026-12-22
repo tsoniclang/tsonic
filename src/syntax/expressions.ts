@@ -1,6 +1,10 @@
+import { type Token, tokenAmp, tokenAnd, tokenArrow, tokenBang, tokenCoalesce, tokenColon, tokenComma, tokenDot,
+    tokenEqual, tokenFloat, tokenGreater, tokenGreaterEqual, tokenInteger, tokenLBrace, tokenLBracket, tokenLParen,
+    tokenLess, tokenLessEqual, tokenMinus, tokenNotEqual, tokenOr, tokenPercent, tokenPipe, tokenPlus, tokenQuestion,
+    tokenRBracket, tokenRParen, tokenShiftLeft, tokenShiftRight, tokenSlash, tokenStar, tokenString, tokenTilde,
+    tokenXor, tokenName } from "../model/token.js";
 import { unreachable } from "../model/core.js";
 import type { Reports } from "../model/issues.js";
-import type { TokenKind } from "../model/token.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { appendRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Completions, ExpressionForm, InfixForm } from "./events.js";
@@ -8,24 +12,26 @@ import { binding, failure, keyword, memberName, reserved, word } from "./grammar
 import type { Scanner } from "./scan.js";
 import { readType } from "./types.js";
 
-function binary(kind: TokenKind): InfixForm | null {
-    if (kind === "Plus") return "Add";
-    if (kind === "Minus") return "Subtract";
-    if (kind === "Star") return "Multiply";
-    if (kind === "Slash") return "Divide";
-    if (kind === "Percent") return "Remainder";
-    if (kind === "Pipe") return "BitOr";
-    if (kind === "Amp") return "BitAnd";
-    if (kind === "Xor") return "BitXor";
-    if (kind === "ShiftLeft" || kind === "ShiftRight" || kind === "Less" || kind === "LessEqual" || kind === "Greater"
-        || kind === "GreaterEqual") {
-        return kind;
-    }
-    if (kind === "Equal") return "StrictEqual";
-    if (kind === "NotEqual") return "StrictNotEqual";
-    if (kind === "And") return "LogicalAnd";
-    if (kind === "Or") return "LogicalOr";
-    if (kind === "Coalesce") return kind;
+function binary(kind: Token): InfixForm | null {
+    if (kind.same(tokenPlus)) return "Add";
+    if (kind.same(tokenMinus)) return "Subtract";
+    if (kind.same(tokenStar)) return "Multiply";
+    if (kind.same(tokenSlash)) return "Divide";
+    if (kind.same(tokenPercent)) return "Remainder";
+    if (kind.same(tokenPipe)) return "BitOr";
+    if (kind.same(tokenAmp)) return "BitAnd";
+    if (kind.same(tokenXor)) return "BitXor";
+    if (kind.same(tokenShiftLeft)) return "ShiftLeft";
+    if (kind.same(tokenShiftRight)) return "ShiftRight";
+    if (kind.same(tokenLess)) return "Less";
+    if (kind.same(tokenLessEqual)) return "LessEqual";
+    if (kind.same(tokenGreater)) return "Greater";
+    if (kind.same(tokenGreaterEqual)) return "GreaterEqual";
+    if (kind.same(tokenEqual)) return "StrictEqual";
+    if (kind.same(tokenNotEqual)) return "StrictNotEqual";
+    if (kind.same(tokenAnd)) return "LogicalAnd";
+    if (kind.same(tokenOr)) return "LogicalOr";
+    if (kind.same(tokenCoalesce)) return "Coalesce";
     return null;
 }
 
@@ -64,16 +70,16 @@ export class Operator implements ImplicitlyCopyable {
 function prefix(scanner: Scanner): ExpressionForm | null {
     if (keyword(scanner, "await")) return "Await";
     const kind = scanner.kind();
-    if (kind === "LParen") return "GroupedExpression";
-    if (kind === "Bang") return "LogicalNot";
-    if (kind === "Tilde") return "Complement";
-    if (kind === "Plus") return "UnaryPlus";
-    if (kind === "Minus") return "UnaryMinus";
+    if (kind.same(tokenLParen)) return "GroupedExpression";
+    if (kind.same(tokenBang)) return "LogicalNot";
+    if (kind.same(tokenTilde)) return "Complement";
+    if (kind.same(tokenPlus)) return "UnaryPlus";
+    if (kind.same(tokenMinus)) return "UnaryMinus";
     return null;
 }
 
-function literal(kind: TokenKind): boolean {
-    return kind === "String" || kind === "Integer" || kind === "Float";
+function literal(kind: Token): boolean {
+    return kind.same(tokenString) || kind.same(tokenInteger) || kind.same(tokenFloat);
 }
 
 export function startsExpression(scanner: Scanner): boolean {
@@ -87,9 +93,9 @@ function operand(scanner: mut<Scanner>, events: mut<Completions>, arrow: boolean
     const kind = scanner.kind();
     if (!literal(kind) && !word(kind)) return failure(scanner, reports, "Expression", "Expression", false);
     if (!reports.admitNodes("expression", 1, span)) return false;
-    if (kind === "Integer") events.leaf("IntegerLiteral", span);
-    else if (kind === "Float") events.leaf("FloatLiteral", span);
-    else if (kind === "String") events.text("StringLiteral", span, scanner.stringValue());
+    if (kind.same(tokenInteger)) events.leaf("IntegerLiteral", span);
+    else if (kind.same(tokenFloat)) events.leaf("FloatLiteral", span);
+    else if (kind.same(tokenString)) events.text("StringLiteral", span, scanner.stringValue());
     else if (scanner.decodedName() === null && scanner.wordIs("true")) events.leaf("TrueLiteral", span);
     else if (scanner.decodedName() === null && scanner.wordIs("false")) events.leaf("FalseLiteral", span);
     else if (scanner.decodedName() === null && scanner.wordIs("null")) events.leaf("NullLiteral", span);
@@ -98,7 +104,7 @@ function operand(scanner: mut<Scanner>, events: mut<Completions>, arrow: boolean
     else {
         const decoded = scanner.decodedName();
         if (!scanner.scan(reports)) return false;
-        if (arrow && scanner.kind() === "Arrow" && !scanner.lineBefore()) {
+        if (arrow && scanner.kind().same(tokenArrow) && !scanner.lineBefore()) {
             events.text("BindingName", span, decoded);
             return true;
         }
@@ -113,12 +119,12 @@ function typeArguments(scanner: mut<Scanner>, events: mut<Completions>, depth: u
     if (!reports.enter("type", depth, scanner.span()) || !scanner.scan(reports)) return null;
     while (true) {
         if (!readType(scanner, events, reports, "Expression", depth + 1)) return null;
-        if (scanner.kind() !== "Comma") break;
+        if (!scanner.kind().same(tokenComma)) break;
         if (!scanner.scan(reports)) return null;
-        if (scanner.kind() === "Greater") break;
+        if (scanner.kind().same(tokenGreater)) break;
         if (!reports.admitNodes("type", 1, scanner.span())) return null;
     }
-    if (scanner.kind() !== "Greater") {
+    if (!scanner.kind().same(tokenGreater)) {
         failure(scanner, reports, "Greater", "Expression", false);
         return null;
     }
@@ -133,7 +139,7 @@ function callAngles(scanner: mut<Scanner>, events: mut<Completions>, depth: uint
     const text = events.textCount();
     reports.beginSyntaxTrial();
     const closer = reports.admitNodes("type", 1, scanner.span()) ? typeArguments(scanner, events, depth, reports) : null;
-    const commit = closer !== null && scanner.kind() === "LParen";
+    const commit = closer !== null && scanner.kind().same(tokenLParen);
     reports.settleSyntaxTrial(commit);
     scanner.settleAngle(commit);
     if (commit) events.close("TypeArguments", scanner.range(start, closer), first);
@@ -152,39 +158,40 @@ function construction(scanner: mut<Scanner>, events: mut<Completions>, pending: 
     events.text("ConstructorName", name, scanner.decodedName());
     if (!scanner.scan(reports)) return false;
     let end = name.end();
-    if (scanner.kind() === "Less") {
+    if (scanner.kind().same(tokenLess)) {
         const closer = typeArguments(scanner, events, outer + rowCount(pending) + 1, reports);
         if (closer === null) return false;
         end = closer;
     }
     events.close("ConstructorTarget", scanner.range(name.start(), end), first);
-    if (scanner.kind() !== "LParen") return failure(scanner, reports, "LParen", "Expression", false);
+    if (!scanner.kind().same(tokenLParen)) return failure(scanner, reports, "LParen", "Expression", false);
     appendRow(pending, new Operator("Construct", first, start, false));
     return scanner.scan(reports);
 }
 
 function arrowInputs(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32, reports: mut<Reports>): boolean {
     if (!scanner.scan(reports)) return false;
-    while (scanner.kind() !== "RParen") {
+    while (!scanner.kind().same(tokenRParen)) {
         const first = events.count();
         const name = scanner.span();
         if (!reports.admitNodes("parameter", 2, name) || !binding(scanner, events, reports)) return false;
-        if (scanner.kind() === "Colon") {
+        if (scanner.kind().same(tokenColon)) {
             if (!reports.admitNodes("type", 1, scanner.span()) || !scanner.scan(reports)
                 || !readType(scanner, events, reports, "Parameters", depth)) return false;
         }
         const end = events.lastEnd();
         events.close("ArrowParameter", scanner.range(name.start(), end), first);
-        if (scanner.kind() !== "Comma") break;
+        if (!scanner.kind().same(tokenComma)) break;
         if (!scanner.scan(reports)) return false;
     }
-    if (scanner.kind() !== "RParen") return failure(scanner, reports, "RParen", "Parameters", false);
+    if (!scanner.kind().same(tokenRParen)) return failure(scanner, reports, "RParen", "Parameters", false);
     if (!scanner.scan(reports)) return false;
-    if (scanner.kind() === "Colon") {
+    if (scanner.kind().same(tokenColon)) {
         if (!reports.admitNodes("type", 1, scanner.span()) || !scanner.scan(reports)
             || !readType(scanner, events, reports, "Result", depth)) return false;
     }
-    if (scanner.kind() !== "Arrow" || scanner.lineBefore()) return failure(scanner, reports, "Arrow", "Expression", scanner.kind() === "Arrow");
+    const arrow = scanner.kind().same(tokenArrow);
+    if (!arrow || scanner.lineBefore()) return failure(scanner, reports, "Arrow", "Expression", arrow);
     return scanner.scan(reports);
 }
 
@@ -206,7 +213,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
                 continue;
             }
             const open = rowCount(pending) === 0 ? null : rowAt(pending, rowCount(pending) - 1).form;
-            if (kind === "RParen" && (open === "Call" || open === "Construct")) {
+            if (kind.same(tokenRParen) && (open === "Call" || open === "Construct")) {
                 const call = popRow(pending);
                 events.close(open, scanner.range(call.start, scanner.end()), call.first);
                 if (!scanner.scan(reports)) return false;
@@ -217,12 +224,12 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             const form = prefix(scanner);
             if (form !== null) {
                 if (!reports.enter("expression", outer + rowCount(pending), scanner.span())) return false;
-                const arrow = kind === "LParen" && allowsArrow;
+                const arrow = kind.same(tokenLParen) && allowsArrow;
                 const nested = arrow && underQuestion(pending);
                 if (arrow && scanner.beginsArrow(nested)) {
                     appendRow(pending, new Operator("Arrow", events.count(), scanner.start(), nested));
                     if (!arrowInputs(scanner, events, outer + rowCount(pending), reports)) return false;
-                    if (scanner.kind() === "LBrace") return true;
+                    if (scanner.kind().same(tokenLBrace)) return true;
                 } else {
                     appendRow(pending, new Operator(form, events.count(), scanner.start(), false));
                     if (!scanner.scan(reports)) return false;
@@ -230,7 +237,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
                 continue;
             }
             if (!operand(scanner, events, allowsArrow, reports)) return false;
-            if (scanner.kind() === "Arrow" && events.at(events.count() - 1).form === "BindingName") {
+            if (scanner.kind().same(tokenArrow) && events.at(events.count() - 1).form === "BindingName") {
                 const first = events.count() - 1;
                 const name = events.at(first).span;
                 if (!reports.enter("expression", outer + rowCount(pending), name)
@@ -239,14 +246,14 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
                 appendRow(pending, new Operator("Arrow", first, name.start(), nested));
                 events.close("ArrowParameter", name, first);
                 if (!scanner.scan(reports)) return false;
-                if (scanner.kind() === "LBrace") return true;
+                if (scanner.kind().same(tokenLBrace)) return true;
                 continue;
             }
             needOperand = false;
         }
         const token = scanner.infixKind();
-        if (token === "Arrow") return failure(scanner, reports, "Expression", "Expression", true);
-        if (!blockEnd && token === "Dot") {
+        if (token.same(tokenArrow)) return failure(scanner, reports, "Expression", "Expression", true);
+        if (!blockEnd && token.same(tokenDot)) {
             const receiver = events.at(events.count() - 1);
             const first = events.count() - receiver.width;
             if (!reports.admitNodes("expression", 2, scanner.span()) || !scanner.scan(reports)) return false;
@@ -256,12 +263,12 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             continue;
         }
         const end = events.count();
-        const applied = !blockEnd && token === "Less" && callAngles(scanner, events, outer + rowCount(pending), reports);
+        const applied = !blockEnd && token.same(tokenLess) && callAngles(scanner, events, outer + rowCount(pending), reports);
         if (reports.stopped()) return false;
-        if (!blockEnd && (token === "LParen" || token === "LBracket" || applied)) {
+        if (!blockEnd && (token.same(tokenLParen) || token.same(tokenLBracket) || applied)) {
             if (!reports.enter("expression", outer + rowCount(pending), scanner.span())) return false;
             const base = events.at(end - 1);
-            appendRow(pending, new Operator(token === "LBracket" ? "Index" : "Call", end - base.width, base.span.start(),
+            appendRow(pending, new Operator(token.same(tokenLBracket) ? "Index" : "Call", end - base.width, base.span.start(),
                 false));
             if (!scanner.scan(reports)) return false;
             needOperand = true;
@@ -274,7 +281,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
                 || (infix === "Coalesce" && (top === "LogicalOr" || top === "LogicalAnd"))) {
                 return failure(scanner, reports, "Expression", "Expression", true);
             }
-            if ((top === "Call" || top === "Construct") && token === "Comma") {
+            if ((top === "Call" || top === "Construct") && token.same(tokenComma)) {
                 if (!scanner.scan(reports)) return false;
                 blockEnd = false;
                 needOperand = true;
@@ -282,14 +289,14 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
             }
             if (top !== "GroupedExpression" && top !== null && top !== "Call" && top !== "Construct" && top !== "Index"
                 && (infix === null || priority(top) >= priority(infix))
-                && (blockEnd || !((top === "Conditional" || top === "Arrow") && token === "Question"))) {
+                && (blockEnd || !((top === "Conditional" || top === "Arrow") && token.same(tokenQuestion)))) {
                 const operator = popRow(pending);
                 const end = events.lastEnd();
                 events.close(top, scanner.range(operator.start, end), operator.first);
                 continue;
             }
         }
-        if (!blockEnd && (infix !== null || token === "Question")) {
+        if (!blockEnd && (infix !== null || token.same(tokenQuestion))) {
             if (!reports.enter("expression", outer + rowCount(pending), scanner.span())) return false;
             const left = events.at(events.count() - 1);
             appendRow(pending, new Operator(infix, events.count() - left.width, left.span.start(), false));
@@ -301,13 +308,13 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
         blockEnd = false;
         const operator = popRow(pending);
         if (operator.form === null) {
-            if (token !== "Colon") return failure(scanner, reports, "Colon", "Expression", false);
+            if (!token.same(tokenColon)) return failure(scanner, reports, "Colon", "Expression", false);
             const nested = underQuestion(pending);
             appendRow(pending, new Operator("Conditional", operator.first, operator.start, nested));
             needOperand = true;
         } else {
-            const closer = operator.form === "Index" ? "RBracket" : "RParen";
-            if (token !== closer) return failure(scanner, reports, closer, "Expression", false);
+            const closer = operator.form === "Index" ? tokenRBracket : tokenRParen;
+            if (!token.same(closer)) return failure(scanner, reports, tokenName(closer), "Expression", false);
             events.close(operator.form, scanner.range(operator.start, scanner.end()), operator.first);
         }
         if (!scanner.scan(reports)) return false;
