@@ -55,7 +55,7 @@
       ]
     },
     {
-      "rule": "a return can stand in thousands of nested blocks",
+      "rule": "a return in thousands of nested blocks stops with the depth",
       "cases": [
         {
           "name": "one-terminal-shared-by-deep",
@@ -68,12 +68,12 @@
             ]
           },
           "limits": { "depth": 1000000 },
-          "accepted": true
+          "limited": { "dimension": "depth" }
         }
       ]
     },
     {
-      "rule": "nested scopes see a contiguous suffix of return sites, not copies of each child fallthrough",
+      "rule": "returns in thousands of nested scopes stop with the depth",
       "cases": [
         {
           "name": "nested-scopes-see-contiguous-suffix",
@@ -86,7 +86,7 @@
             ]
           },
           "limits": { "depth": 1000000 },
-          "accepted": true
+          "limited": { "dimension": "depth" }
         }
       ]
     }

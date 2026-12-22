@@ -17,14 +17,17 @@ The cases come from the tests of the frontend before the redesign. Those tests c
 | `test/cases/values.mjs` | arguments and results of calls, as a case writes them and as a JavaScript module has them | |
 | `test/cases/limits.mjs` | the check that every lower limit refuses | |
 | `test/cases/judge.mjs` | one case with one compiler: agrees, differs, not written yet | |
-| `test/cases/released.mjs` | the functions of 0.2.0: project, outcome, calls of the emitted module | |
-| `test/cases/current.mjs` | the functions of `index.ts` of this repository: project, outcome | |
+| `test/cases/emitted.mjs` | the folder for the output of a case, and running calls with the functions of an output | who made the output |
+| `test/cases/released.mjs` | the functions of 0.2.0: project, outcome, output of a module | |
+| `test/cases/current.mjs` | the functions of `index.ts` of this repository: project, outcome. A backend is an input. | a backend |
 | `test/cases/intended.mjs` | names of the cases for which 0.2.0 gives another outcome on purpose, with the reason | differences that nobody decided |
 | `test/cases/agreed.txt` | the names of all cases with which the current compiler agrees, one in each line, sorted | |
 | `test/cases/run.mjs` | the command | |
 | `test/cases/cases.test.mjs` | the test: every file is well formed, both lists name existing cases, and every name in `agreed.txt` still agrees | |
 
-`released.mjs` and `current.mjs` export the same two functions, `check(project)` and `call(project, calls)`. They are the only files that know a compiler. `released.mjs` and `intended.mjs` are removed when no comparison with 0.2.0 is needed any more.
+`released.mjs` and `current.mjs` make an object with the same two functions, `check(project)` and `call(project, calls)`. They are the only files that know a compiler.
+
+`compiler(api, emit)` of `current.mjs` makes it from the functions of the frontend and of a backend. `emit(program, root, names)` writes the output for these exported functions of the module at the position `root`. It returns `{ folder, exports }` with the rows `{ name, module }` of the exported functions, or `{ failed }` with a text. `current` is the compiler without a backend. A backend imports the files of this folder and runs the same cases with its own `emit`, so this repository does not depend on it. `released.mjs` and `intended.mjs` are removed when no comparison with 0.2.0 is needed any more.
 
 ### Groups
 
@@ -96,7 +99,7 @@ A case has exactly one of these:
 | --- | --- |
 | `accepted` | `true`, or the list of exported names of the roots in the order of the program |
 | `refused` | all diagnostics in their order |
-| `limited` | `{ dimension }`, and `used` and `requested` for `modules`, `bytes` and `diagnostics` |
+| `limited` | `{ dimension }`, and `used` and `requested` for `modules`, `bytes` and `diagnostics`. `requested` is a text, because the number can be larger than 2^53. |
 | `invalid` | `{ code, field, instance, module, path }` of the issue; absent fields are null |
 
 A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it is not the first root. `at` repeats the text between `start` and `end`, shortened with `…` after 40 characters, so that a reader does not have to count. The reader of the cases compares it with the source. `expected`, `actual`, `spelling` and `production` are present where the detail is part of the rule. A field that is absent is not compared, except `module` and `related`.
@@ -118,7 +121,7 @@ An accepted library can have `calls`. They run in their order in one instance of
 
 Numbers up to 32 bits and floats are JSON numbers. A 64-bit integer is `{ "integer": "9007199254740993" }`. A float that JSON has no number for is `{ "float": "NaN" }`, also `Infinity`, `-Infinity` and `-0`. A fixed array is a list. `throws` is the name of the fault as in [CONST04](07-evaluation.md), for example `ZeroDivisor`. A `void` result is absent. An object cannot be an argument: the program makes it. A result that depends on order is best a number or text that the program builds step by step.
 
-The calls need a backend. The current frontend has none, so its cases with calls agree in their check and the calls are counted as not run. The backends run them later with the same file.
+The calls need a backend. The frontend alone has none, so its cases with calls agree in their check and the calls are counted as not run. The test of a backend runs the cases of `agreed.txt` that have calls and expects that all agree. For JavaScript this is `test/cases.test.mjs` in `tsonic-javascript`.
 
 ## 3. Where the expectations come from
 

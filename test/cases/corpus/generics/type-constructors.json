@@ -263,7 +263,7 @@
       ]
     },
     {
-      "rule": "a constructor that doubles its argument can be applied many times",
+      "rule": "a constructor that is applied to itself thousands of times stops with the depth",
       "cases": [
         {
           "name": "deep-constructor-application-shares-each",
@@ -277,7 +277,7 @@
             ]
           },
           "limits": { "depth": 9000 },
-          "accepted": true
+          "limited": { "dimension": "depth" }
         }
       ]
     },

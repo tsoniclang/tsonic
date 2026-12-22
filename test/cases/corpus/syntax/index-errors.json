@@ -42,7 +42,7 @@
           "name": "zero-diagnostic-cap-stops-at-2",
           "source": "export function main():void{let table:int32=3;table[]}",
           "limits": { "diagnostics": 0 },
-          "limited": { "dimension": "diagnostics", "used": 0, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
         }
       ]
     }

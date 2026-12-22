@@ -45,7 +45,7 @@
           "name": "diagnostic-that-does-not-fit",
           "source": "export function main(): boolean {}",
           "limits": { "diagnostics": 0 },
-          "limited": { "dimension": "diagnostics", "used": 0, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
         }
       ]
     }

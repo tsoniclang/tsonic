@@ -545,7 +545,7 @@
             "    }export function main(): void {}"
           ],
           "limits": { "diagnostics": 1 },
-          "limited": { "dimension": "diagnostics", "used": 1, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 1, "requested": "1" }
         }
       ]
     },

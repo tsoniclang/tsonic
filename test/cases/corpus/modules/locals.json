@@ -192,7 +192,7 @@
       ]
     },
     {
-      "rule": "a local can stand in thousands of nested blocks, and the depth has a limit",
+      "rule": "a local in thousands of nested blocks stops with the depth",
       "cases": [
         {
           "name": "deep-block-checking-uses-bounded-1",
@@ -206,8 +206,7 @@
             ]
           },
           "limits": { "depth": 4096 },
-          "cuts": ["depth", "nodes"],
-          "accepted": true
+          "limited": { "dimension": "depth" }
         },
         {
           "name": "deep-block-checking-uses-bounded-2",

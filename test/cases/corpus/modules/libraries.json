@@ -352,7 +352,7 @@
           "roots": [["alpha", "common"], ["beta", "common"]],
           "library": true,
           "limits": { "diagnostics": 1 },
-          "limited": { "dimension": "diagnostics", "used": 1, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 1, "requested": "1" }
         }
       ]
     }
