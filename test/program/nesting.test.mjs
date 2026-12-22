@@ -207,3 +207,20 @@ test("the time grows with the length of the body", () => {
     const short = time(20000), long = time(80000);
     assert.ok(long < short * 16 + 50, short + " ms, then " + long + " ms");
 });
+
+test("deep choices preserve a nested inner value without recursing on the host", () => {
+    const writer = client.createWriter();
+    const local = client.slot(writer, false, false);
+    const temp = client.slot(writer, true, false);
+    const source = client.place(writer, local);
+    const empty = client.block(writer);
+    client.append(writer, client.copy(writer, temp, source));
+    client.take(writer, temp);
+    client.append(writer, client.call(writer, client.slot(writer, true, false)));
+    let block = client.block(writer);
+    for (let depth = 0; depth < 20_000; depth++) {
+        client.append(writer, client.choose(writer, source, empty, block));
+        block = client.block(writer);
+    }
+    assert.equal(client.nests(client.analyse(writer, block), temp), true);
+});
