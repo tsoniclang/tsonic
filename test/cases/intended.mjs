@@ -23,6 +23,8 @@ const grouped = "0.2.0 includes the parentheses around an operand (high-level de
 const retention = "closures/retention:";
 const captures = "closures/captures:";
 const choices = "ownership/owned-choices:";
+const arms = "0.2.0 loses the value of a releasable arm that is moved out of a union (high-level design, section 11).";
+const lent = "0.2.0 accepts a closure that is lent for change but has no output for it (JS_OPERATION).";
 const fields = "classes/fields:constructor-completion-read-authority-visibility-";
 const branches = "functions/branches:constructor-field-order-read-permission-";
 const terminal = "ownership/terminal-ownership:";
@@ -51,6 +53,8 @@ export const intended = new Map([
     ...["failure/facts:finalizer-changes-holds-afterwards-5", "failure/facts:finalizer-changes-holds-afterwards-7"].map(name => [name, kept]),
     ...["failure/facts:code-no-path-reaches-says-1", "failure/constructors:readonly-field-stored-once-on-7"].map(name => [name, dead]),
     ["failure/paths:nothing-follows-operand-never-returns-9", "0.2.0 also reports the missing result behind an operand that never returns (high-level design, section 11)."],
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12].map(number => ["unions/moved-arms:moved-arm-keeps-its-value-" + number, arms]),
+    ["closures/captures:closure-sees-variable-not-copy-3", lent],
     ["ownership/field-loops:outer-for-initializer-field-owners-5", header],
     ...numbered("ownership/open-ownership:value-open-type-may-need", 3, brace),
     ["arrays/build:only-length-decided-at-specialization-7",

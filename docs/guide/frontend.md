@@ -1,153 +1,215 @@
 # Frontend API
 
-Use [`@tsonic/host`](../../bootstrap/host.d.ts) for direct JavaScript calls.
-The [Tsonic API](../../src/index.ts) exposes the complete checked graph to
-compiled readers. Both accept an explicit inventory of bytes. Each package
-instance owns its handles. When emitting JS, import the checking functions
-from `@tsonic/javascript` together with the emitter.
+The frontend checks a program and gives a backend everything it needs to translate it. It is a function of its input: it reads no files, prints nothing and keeps nothing between two calls. This page describes the functions that JavaScript calls, and how a program in Tsonic reads the result.
 
-## Supply a project
+[`host.d.ts`](../../bootstrap/host.d.ts) declares every function and type for TypeScript. The [design](../../spec/current/lld/11-interface.md) gives the reasons.
+
+A backend includes the frontend. If you use one, import everything from its package: a program that `@tsonic/host` made does not work with the functions of `@tsonic/javascript`.
+
+## Check a program
 
 ```js
-import * as host from "@tsonic/host";
+import * as api from "@tsonic/host";
 
-const key = host.moduleKey("demo", "entry.ts");
-const bytes = new TextEncoder().encode("export function main(): void {}");
-const file = host.projectSource(key, "entry.ts", "src/entry.ts", bytes, null);
-const limits = host.projectLimits(8, 65536, 10000, 20, 256, 1000000, 256, 10000, 64, 1000000);
-const input = host.application(key, [file], [], limits, true);
-const result = host.checkSource(input);
-if (host.outcomeKind(result) === "Accepted") {
-    console.log(host.entryName(result, 0), host.entryResult(result, 0));
-}
+const project = api.createProject(true, true);
+api.limitSource(project, 100, 1000000, 200000, 20);
+api.limitAnalysis(project, 256, 10000000, 1000);
+api.limitEvaluation(project, 100000, 64, 1000000);
+api.addModule(project, "demo", "entry.ts", new TextEncoder().encode("export function main(): void {}"));
+api.addRoot(project, "demo", "entry.ts");
+
+const { program } = api.checkSource(project);
+console.log(program === null ? "refused" : "accepted");
 ```
 
-This prints `main Void`. The [pixel reader](../examples/inspect.mjs) handles
-two files and all four outcomes.
-
-| Input | How to choose it |
-| --- | --- |
-| `moduleKey(instance, module)` | Stable identity within the graph. Two package instances can contain the same path. |
-| `projectSource(key, logical, display, utf8, external)` | Resolution path, diagnostic path, bytes and a [contract](../handbook/external.md) or `null`. `source(key, path, bytes, external)` uses one path for both. |
-| `application(key, inputs, mappings, limits, prelude)` | One root with an exported concrete `main(): void`. |
-| `library([key], inputs, mappings, limits, prelude)` | One or more explicit roots. Select concrete exports when emitting. |
-| `mapModule("demo", "geometry", key)` | Add this mapping for a bare specifier imported by package instance `demo`. |
-| `prelude` | Pass `true` for the usual built-ins or `false` for explicit imports. |
-
-### Account for work
-
-`projectLimits` takes ten unsigned counts. In order they are modules, total
-source bytes, syntax nodes, diagnostics, active depth, cumulative semantic
-work, executable instances, evaluation steps, evaluation frames and
-evaluation storage bytes. The example uses illustrative limits. See the
-[charging rules](../../spec/current/implementation/P01/DIAGNOSTICS.md).
-
-## Handle every outcome
-
-Call `outcomeKind(result)` first. Reading an absent branch throws.
-
-| Result | Direct JavaScript readers |
-| --- | --- |
-| `Invalid` | `inputIssue`, `inputField`, `inputPath`, `inputPackage` and `inputModule` describe the first malformed input. |
-| `Limited` | `limitKind`, `limitDimension`, `limitUsed`, `limitRequested`, `limitCeiling` and `limitOperation` describe the first unpaid request. The requested width is a `bigint`. |
-| `Rejected` | Iterate `diagnosticCount(result)`. Use `diagnosticCode(result,i)`, `diagnosticPath`, `diagnosticLine`, `diagnosticColumn`, `diagnosticStart`, `diagnosticEnd` and the spelling, production, expected and actual readers. |
-| `Accepted` | `checkedProgram(result)` returns a read-only handle. `moduleCount`, `declarationCount`, `entryCount`, `moduleName`, `entryName` and `entryResult` take the outcome directly. |
-
-For a limit, start at `limitSite(result)` and follow `requestSite(site)` until
-`null`. Read `siteModule(site)` and `siteStart(site)` when present. For a source
-error use `relatedCount(result,i)` and `relatedPath(result,i,j)` with the
-related position readers. Offsets are half-open UTF-16 ranges. Lines and
-columns start at zero. Add one for conventional editor positions.
-
-### Diagnose a refusal
-
-| Example | Where to look |
-| --- | --- |
-| A named input appears twice or a mapping points at the wrong module | Start with `inputIssues()` and compare package identities, paths and the requested root. |
-| `SYN03` or `SYN06` | Use the token span and production to distinguish an expected token from syntax outside the implementation. |
-| `SYN11` | The range covers the backslash and [unknown character](../handbook/text.md). Use the character directly or write `\\` for the backslash. |
-| `SYN12` | The range covers the first token of a [split return value](../handbook/functions.md). Start the value on the return line, or end a bare return with `return;`. |
-| `BIND01` | Inspect the later duplicate binding and its related site at the first definition. |
-| `ENTRY01` | Confirm the application root exports `main`. A library root has a different entry contract. |
-| `CONST01` or `CONST02` | Trace the closing dependency. A cycle in type inference differs from a cycle while requesting a value. |
-| `CONST03` or `CONST04` | Follow the required computation to an ineligible operation or result, or to the specific evaluation fault. |
-| `UNSAFE03` | Check for a statically excluded argument, such as the minimum signed integer passed to the [external magnitude example](../handbook/external.md). |
-
-The [codes](../../src/diagnostics/codes.ts) of the source are one list. The [constant rules](../../spec/current/implementation/P02/MODULES.md) describe how a request reaches the offending operation.
-
-## Traverse the checked graph
-
-The methods in this section belong to the **Tsonic reader**. Link a
-typed consumer with `compile` from `@tsonic/host/build` as shown in
-[inspect.mjs](../examples/inspect.mjs). Its [source](../examples/inspect.ts)
-imports only public program types. The emitted entry points return records
-and scalars to JavaScript.
-
-A **reference** identifies an object in one accepted program. A **range**
-provides `count()` and zero-based `at(i)`. A **read** exposes `ok()` followed by
-`value()` on success or `issue()` on failure. Obtain fresh references after
-each check.
-
-```ts
-import type { CheckedProgram, EntryRef } from "@tsonic/host";
-import type { uint32 } from "tsonic/core";
-
-export function cleanupCount(program: CheckedProgram, ref: EntryRef): uint32 {
-    const read = program.entry(ref);
-    const entry = read.value();
-    return program.exits(entry.scope(), entry.context()).value().cleanupCount();
-}
+```text
+accepted
 ```
 
-Pass `program.root().entry()` for an application. For a library enumerate `program.root().libraryCount()` and `libraryModule(i)`, then select an entry by a concrete reference or exported name. The complete `program.entries()` range includes internal executable bodies.
+## Describe the project
 
-| Starting point | What it tells you |
+`createProject(application, prelude)` makes an empty project. An application has one root, and this module exports `main(): void`. A library has one or more roots. With `prelude` the usual names, such as `int32`, need no import.
+
+The other functions add to the project from top to bottom:
+
+| Function | Adds |
 | --- | --- |
-| `modules()` → `source(ref)` | Key, logical and diagnostic paths, text, line/column lookup, root and nodes. Each node provides kind, span and ordered children. |
-| `link(node)` and `core(ref)` | Immediate source, type and value declarations or standard-module bindings. Re-exports preserve the original declaration. |
-| `declarations()` → `declaration(ref)` | Definition, containing declaration, name, type parameters, result, field access, visibility, decorator and external contract as applicable. |
-| `type(ref)` | Numeric domain, nominal and interface identity, field layout, union alternatives, type arguments, static bits, callable signature, origins and capabilities. |
-| `entries()` → `entry(ref)` | Concrete function, containing type, ordered type arguments, body, result, scope and context. |
-| `contexts(node)` → `use(node, context)` | The selected operation in the definition or a particular concrete specialization. |
-| `exits(scope, context)` | Control transfers and cleanup inventory for that scope in that context. |
+| `addModule(project, instance, module, bytes)` | A module: its package, its name in the package, and its text in UTF-8. Do not change the bytes before `checkSource` returns. |
+| `nameModule(project, logical, diagnostic)` | Other paths for the last module. Imports are resolved from the logical path. Diagnostics show the other one. Without this call both are the name of the module. |
+| `addRoot(project, instance, module)` | A root |
+| `mapModule(project, owner, specifier, instance, module)` | What an import without a relative path means in the package `owner` |
 
-### Read the operation in its context
+The package and the name identify a module. Two packages can have modules with the same name.
 
-The same generic source node can have different concrete types. When lowering an entry, use its `context()`. For exploration, enumerate the contexts of a known operation node. A syntax node can have no checked use.
+```js
+import * as api from "@tsonic/host";
 
-```ts
-import type { CheckedProgram, ContextRef, NodeRef } from "@tsonic/host";
+const project = api.createProject(false, true);
+api.limitSource(project, 100, 1000000, 200000, 20);
+api.limitAnalysis(project, 256, 10000000, 1000);
+api.limitEvaluation(project, 100000, 64, 1000000);
 
-export function useKind(program: CheckedProgram, node: NodeRef, context: ContextRef): string | null {
-    const use = program.use(node, context);
-    return use.ok() ? use.value().kind() : null;
-}
+const text = new TextEncoder();
+api.addModule(project, "shapes", "src/square.ts", text.encode("export function area(side: int32): int32 { return side * side; }"));
+api.addModule(project, "app", "main.ts", text.encode('import { area } from "shapes"; export function floor(): int32 { return area(4); }'));
+api.nameModule(project, "main.ts", "app/main.ts");
+api.mapModule(project, "app", "shapes", "shapes", "src/square.ts");
+api.addRoot(project, "app", "main.ts");
+
+const { program } = api.checkSource(project);
+for (const { instance, module, path } of api.programModules(program)) console.log(instance, module, path);
+console.log(api.programEntries(program).map(entry => entry.name));
 ```
 
-Dispatch on `kind()` before requesting a kind-specific field. The following groups are a lookup aid. Release 0.2.0 has the complete names in its declarations.
+```text
+app main.ts app/main.ts
+shapes src/square.ts src/square.ts
+[ 'floor' ]
+```
 
-| Question | Relevant observations |
+### Limits
+
+A project needs all three groups of limits. Each limit is a whole number below 2³². The check stops when it would pass one of them.
+
+| Function | Limits |
 | --- | --- |
-| What value and storage are involved? | `type`, `storageType`, `local`, `localAccess`, `fieldAccess`, `copiesResult`, `indexMode` and `constantIndex`. An index can be constant, bounded or dynamic. |
-| What arithmetic was selected? | `operator`, `operandDomain`, `arithmeticPolicy`, `conversionRule` and the high/low literal words. |
-| What can the branch see? | `patternType`, `matchedType`, `remainingType`, `presentType` and `branchOutcome`. Loop roles and `jumpTarget` identify the selected control edges. |
-| What receives a call? | `endpoint` distinguishes source, template, requirement, interface, external and callable-value calls. Read the relevant declaration, entry, receiver, arguments, grant modes and type arguments. |
-| How does interface delivery work? | `interfaceDelivery()` identifies source type, interface, claim head and access. For a closed delivery enumerate `slotCount()` and pair `requirementAt(i)` with `implementationAt(i)`. `program.implementation(head, requirement)` reads a declared implementation. |
-| What can a returned value borrow? | On the callable type read `resultAccess()`, then each origin's access, shape, parameter, input depth and field path. A call's `originArgument` maps back to its input. |
-| What stays live? | Captures record root, site, storage, grant and writes. Suspensions expose `reachesSuspension`, `liveCount`, `liveSource` and `liveRole`. |
-| What cleanup or external effect applies? | Release kind, role, storage and region, resource operation, acknowledgement, handler reachability and pending-exit facts. |
+| `limitSource(project, modules, bytes, nodes, diagnostics)` | Modules, bytes of all texts, nodes of all syntax trees, diagnostics |
+| `limitAnalysis(project, depth, work, instances)` | Nesting, steps of the whole check, functions and types that are made from generic ones |
+| `limitEvaluation(project, steps, frames, bytes)` | Steps, open calls and memory while the compiler evaluates constants |
 
-A `CheckedConstant` carries a type and kind. Numeric values expose `high()` and `low()` words. Text, booleans and finite indices use `text()`, `boolean()` and `index()`. Fixed arrays and nominal products expose ordered children through `count()` and `at(i)`. Absence needs no payload.
+The same project with the same limits always stops at the same place. Time does not matter.
 
-### Exits and invalid reads
+### External functions
 
-An `ExitRange` distinguishes normal completion, return, throw, break, continue, close and no-return paths. Each exit identifies its source, block, scope and context. Read `cleanupCount()`, `cleanupSource(i)` and `cleanupKind(i)` on the range for automatic release, guard release and mandatory completion.
+A module with `declare` functions needs a [contract](../handbook/external.md#the-contract). It belongs to the module that was added last. If it was written for another text, as here, the result is the [issue](#issues) `IN09`.
 
-| Reference issue | Check |
+```js
+import * as api from "@tsonic/host";
+
+const project = api.createProject(false, true);
+api.limitSource(project, 100, 1000000, 200000, 20);
+api.limitAnalysis(project, 256, 10000000, 1000);
+api.limitEvaluation(project, 100000, 64, 1000000);
+
+const text = "export declare function fill(target: mut<int32>): void;\n";
+const changed = text.replace("int32", "int64");
+api.addModule(project, "app", "native.ts", new TextEncoder().encode(changed));
+api.addContract(project, "app", "native.ts", "1", text);
+api.addOperation(project, 0, false, true, false);
+api.addParameter(project, "Contents", "None", false, "Never");
+api.addRoot(project, "app", "native.ts");
+
+const { issue } = api.checkSource(project);
+console.log(issue.code, issue.field, issue.module);
+```
+
+```text
+IN09 external native.ts
+```
+
+| Function | Meaning |
 | --- | --- |
-| `REF01` | Was the reference issued for the requested domain? |
-| `REF02` | Did it come from this accepted program? |
-| `REF03` | Does the owning table admit its position? |
-| `REF04` | Do the valid references belong together, for example this scope and this context? |
+| `addContract(project, instance, module, revision, text)` | The module the contract was written for, a label for its version, and the exact text of this module |
+| `addOperation(project, start, mayFail, independent, reentrant)` | One declaration, by the position of `export`. The positions rise. |
+| `addParameter(project, normal, failure, retained, callback)` | One parameter, with the words of the handbook |
+| `requireCondition(project, condition, obligation)` | The condition of the last parameter: `ExcludeSignedMinimum`, or `Residual` with a text |
+| `requireObligation(project, obligation)` | A condition of the last operation that belongs to no parameter |
 
-[Publication contract](../../spec/current/implementation/P01/PUBLICATION.md)
+## Read the result
+
+`checkSource(project)` returns an object with four fields. One of them has the result, and the others are `null` or an empty list.
+
+| Field | Meaning |
+| --- | --- |
+| `program` | The program is correct |
+| `diagnostics` | The program breaks rules of the language. The list has the findings in the order of the source. |
+| `issue` | The project is not complete, for example without a root. The program was not looked at. |
+| `limit` | A limit was reached. Nothing is known about the program. |
+
+```js
+import * as api from "@tsonic/host";
+
+function check(text, nodes) {
+    const project = api.createProject(false, true);
+    api.limitSource(project, 100, 1000000, nodes, 20);
+    api.limitAnalysis(project, 256, 10000000, 1000);
+    api.limitEvaluation(project, 100000, 64, 1000000);
+    api.addModule(project, "app", "a.ts", new TextEncoder().encode(text));
+    api.addRoot(project, "app", "a.ts");
+    return api.checkSource(project);
+}
+
+function describe({ program, issue, diagnostics, limit }) {
+    if (program !== null) return "accepted";
+    if (issue !== null) return issue.code + " " + issue.field;
+    if (limit !== null) return "limit of " + limit.dimension + ": " + limit.ceiling;
+    return diagnostics.map(({ code, site }) => site.path + ":" + (site.line + 1) + ":" + (site.column + 1) + " " + code).join("\n");
+}
+
+const text = "export function half(x: int32): int32 {\n    return x > 1;\n}\n";
+console.log(describe(check(text, 1000)));
+console.log(describe(check(text, 10)));
+console.log(describe(api.checkSource(api.createProject(false, true))));
+```
+
+```text
+a.ts:2:12 BODY02
+limit of nodes: 10
+IN01 root
+```
+
+### Diagnostics
+
+| Field | Meaning |
+| --- | --- |
+| `code` | One of the [codes](../handbook/errors.md) |
+| `site` | The place: `instance`, `module`, `path`, `line`, `column`, `start` and `end` |
+| `related` | Other places that explain it, for example the declared type of the result |
+| `spelling` | The name in question, or `null` |
+| `production` | The part of the grammar in which a syntax error was found, or `null` |
+| `expected`, `actual` | What was needed and what was there: a text, a number or `null` |
+
+Lines and columns begin at 0. `start` and `end` are positions in the text in units of UTF-16, as in a JavaScript string: `text.slice(start, end)` is the place. The message for a code is the matter of the caller.
+
+### Limits that were reached
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | `budget` for a limit of the project, `capacity` for one of the compiler |
+| `dimension` | `modules`, `bytes`, `nodes`, `diagnostics`, `depth`, `work`, `instances`, `evaluationSteps`, `evaluationFrames` or `evaluationBytes` |
+| `used`, `requested`, `ceiling` | What was used before, what was asked for in addition, and the limit. `requested` is a `bigint`. |
+| `operation` | What the compiler was doing |
+| `trail` | The place where it stopped, and then the requests that led there. The fields are `null` where no place was known. |
+
+### Issues
+
+`code` is one of `IN01` to `IN09`, `field` names what is wrong, and `instance`, `module` and `path` say for which module, if it is about one. Only the first problem is reported.
+
+An error in the calling program is no issue. `addOperation` without a contract before it, or a missing argument, throws.
+
+## Pass the program on
+
+JavaScript cannot look into a program. Two functions show what there is to choose from:
+
+| Function | Result |
+| --- | --- |
+| `programModules(program)` | `instance`, `module` and `path` of each module |
+| `programEntries(program)` | For a library, the `name` of each function that a root exports, and the position of the `root` in the list of modules. An application has none: it starts with `main`. |
+
+A backend takes the program and the names of the functions that it has to translate. For JavaScript this is `emitJavaScript`.
+
+## Read a program in Tsonic
+
+A backend is written in Tsonic and is compiled together with the frontend. It reads the classes of `src/program` and `src/core` directly. The [design of core and Program](../../spec/current/lld/00-core-and-program.md) describes them.
+
+[inspect.ts](../examples/inspect.ts) is a small reader. It goes through the functions of a program and finds the arguments that a call can change:
+
+| It reads | To find |
+| --- | --- |
+| `program.rows.instances` | Every function of the program, generic ones once for each choice of types |
+| `code.body.rows.operations` | The operations of a function |
+| `Call` | Which function is called, and the slots that hold its inputs |
+| `Borrow` | The place that was lent, and whether for reading or for change |
+| `program.site(origin)` | The place in the source |
+
+[inspect.mjs](../examples/inspect.mjs) compiles the reader and the frontend together and runs them. The [example](../examples/README.md) shows how to start it and what it prints.

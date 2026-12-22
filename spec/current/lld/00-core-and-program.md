@@ -287,12 +287,12 @@ A closed instance appears once for each distinct declaration, owner type and arg
 | origin | an operation or a declaration. `site(origin)` is the only thing to ask about it. The instance it belongs to is the one that owns the body. |
 
 **Nesting.** A target with expressions can write an operation at the place where its result is used. `nesting(verified)` in `program/nesting` answers for each temporary whether that is correct:
-1. The temporary is written by one operation and taken or read once, in the same block.
-2. Every operation between the two is itself nested in the operation that uses it, in the order of its inputs.
+1. The temporary is written by one operation and taken or read once, in the same block. A `Write` of the whole temporary is such an operation.
+2. Every operation between the two is itself nested in the operation that uses it, in the order of its inputs. `Pin` and `Unpin` do not count, because they do nothing.
 3. No operation between the two can change a place that the using operation reads as an earlier operand. An operation reads its operands when it runs, but `x + f(x)` in a target reads `x` first.
 4. The temporary occurs in no release that is not plain, and does not live across a suspension.
 
-A `Choose` whose two blocks consist of nested operations and a last write to the same temporary counts as one operation that writes it: `test ? a : b`.
+A `Choose` whose two blocks consist of nested operations and a last write to the same temporary counts as one operation that writes it: `test ? a : b`. The same holds for a `Scope`, if no way out of it has a release that is not plain. If other operations come before the nested ones in such a `Scope`, they stay before the use. So the test of `if (i === 3)`, which has a scope of its own, can be written in the `if`.
 
 The rules assume a target that evaluates inputs from left to right. A backend can still give a nested temporary a name, for example to check its range. Then it names those that are nested before it in the same operation as well, because their order would change otherwise.
 
