@@ -9,7 +9,7 @@ The same storage can be seen as a union or as the arm that a test established. A
 | File | Owns | Excludes |
 | --- | --- | --- |
 | typing/tasks (not written yet) | Pending requests and continuations for the shared expression stack | Selection rules |
-| typing/paths (not written yet) | Identity and overlap of stable places, root and projection types | Which paths are reachable |
+| typing/paths (not written yet) | Stable source places mapped to regions, root and projection types | Which paths are reachable |
 | typing/narrowing (not written yet) | Arm facts, forks, invalidation, loop inputs and continuing exits | Loans, moves and cleanup |
 | typing/patterns (not written yet) | Selection of a type test, presence check and matched alternatives | Union normalization |
 | typing/coalesce (not written yet) | Selected type and grants for the present and absent cases | Evaluation order |
@@ -29,13 +29,15 @@ A test of `A | B | C` can create `B | C` even when no declaration names it. Use 
 
 ## 3. A place and its current type
 
-A stable path has a root (local, input or receiver) and a sequence of field positions or proved constant indexes. Intern it one step at a time, with links to the parent and children. An index without a known value overlaps every index of the same array. A computed value has no identity across evaluations.
+A stable path has a root (local, input or receiver) and a sequence of field positions or proved constant indexes. Both typing and verification use `flow/regions` to intern steps, find a parent or a child, and decide containment and overlap. An unknown index can select any element of that array. Continue comparing the remaining steps. For example, `x[i].f` and `x[j].g` are disjoint even when the indices might be equal. A computed value has no identity across evaluations.
 
 Keep the storage type of the last step and the type of its current view. A test leaves the storage type alone. When one arm remains, an operation on that payload follows an `ArmStep`. A remaining union of multiple arms still uses the union storage. For a replacement, select against the storage type. For a call requesting mutable access, the offered place must have the exact requested storage type or a proved single arm of that type. A variable holding an integer alone cannot back a mutable loan of a nullable integer (ACCESS02).
 
 A typed test records the subject id, matching and remaining types and each active arm of the match. The intrinsic comes from the resolved core declaration. Use `types/patterns.partition` and `partitionAbsence`, including a match that is certain or impossible. A pattern can have several alternatives. `null` and `undefined` are the same absence. Strict equality with absence, in either order, uses the same partition. Negation exchanges the edges. The typed tree carries the result of the selection into lowering.
 
 ## 4. Facts over control
+
+Both the checker and lowering use their shared expression stacks for forks, including `a && b && c`, nested conditionals and coalescing. A continuation keeps the edge and the pending expression until its arm has finished.
 
 Use `Facts` and `Paths` with stable paths as keys. Absence of a fact gives the declared storage type. Joining reachable edges unions the possible arms. The whole declared type removes the row. The impossible edge is unreachable. Check both bodies for source errors even when only one contributes facts.
 
@@ -46,7 +48,7 @@ Use `Facts` and `Paths` with stable paths as keys. Absence of a fact gives the d
 
 ## 5. Lowering and cleanup
 
-For `Test`, prepare a place once, including any computed root. Read the tag without copying the payload. A known test still evaluates its source. Lower an offered arm or smaller union to a larger union with `Widen` at the selected destination. Narrowed reads and transfers use the typed path. Moving the active arm removes the owner of the entire union. Keep the payload alive for the destination. The emptied wrapper owes no release.
+For `Test`, prepare a place once, including any computed root. Read the tag without copying the payload. A known test still evaluates its source. Use [`Widen`](00-core-and-program.md) at a union destination when the storage types differ and every possible arm fits, including after a test has excluded some arms of the source. This works for owned inputs and read loans. Narrowed reads and transfers use the typed path. Moving the active arm removes the owner of the entire union. Keep the payload alive for the destination. The emptied wrapper owes no release.
 
 For `left ?? right`, evaluate the left once, test for presence and select the present value or evaluate the right. The right runs only on absence. Install each result with its selected grant and any widening before leaving the arm. A fault or a return follows the existing edge rules. The same mechanism serves named places and computed values.
 
@@ -69,7 +71,3 @@ Compare the released compiler and the public source entry on codes, ranges and r
 - Move the only releasable payload, count its cleanup at the destination and verify the wrapper is empty. Test a replacement after the move and both arms at a join.
 - Empty and nonempty arrays, zero fill, wrong extent, constant and dynamic bounds, a proved index, a changing index expression, overlapping and disjoint element loans, and reverse release order.
 - Keep a long left chain iterative. Refuse excessive work through the same limit and do not retain speculative diagnostics.
-
-## 8. Open questions
-
-Review the interning lifetime and the handoff of a narrowed union with more than one possible arm to a smaller destination. Agree on any core representation change with both consumers before implementation.
