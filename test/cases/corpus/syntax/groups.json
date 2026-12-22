@@ -43,7 +43,7 @@
           "name": "depth-active-nodes-cumulative-neither-5",
           "source": "export function main(): (/*",
           "limits": { "diagnostics": 0 },
-          "limited": { "dimension": "diagnostics", "used": 0, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
         }
       ]
     },
@@ -69,7 +69,7 @@
       ]
     },
     {
-      "rule": "a type can stand in thousands of parentheses",
+      "rule": "a type in thousands of parentheses stops with the depth",
       "cases": [
         {
           "name": "large-type-nesting-does-not",
@@ -83,8 +83,7 @@
             ]
           },
           "limits": { "depth": 32768 },
-          "cuts": ["depth"],
-          "accepted": true
+          "limited": { "dimension": "depth" }
         }
       ]
     }

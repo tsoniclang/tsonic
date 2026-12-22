@@ -84,19 +84,19 @@
           "name": "cycles-missing-names-rejected-bodies-2",
           "source": "type A = B; type B = A; type C = Miss\\u0069ng; function f(): string {}export function main(): void {}",
           "limits": { "diagnostics": 0 },
-          "limited": { "dimension": "diagnostics", "used": 0, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
         },
         {
           "name": "cycles-missing-names-rejected-bodies-3",
           "source": "type A = B; type B = A; type C = Miss\\u0069ng; function f(): string {}export function main(): void {}",
           "limits": { "diagnostics": 1 },
-          "limited": { "dimension": "diagnostics", "used": 1, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 1, "requested": "1" }
         },
         {
           "name": "cycles-missing-names-rejected-bodies-4",
           "source": "type A = B; type B = A; type C = Miss\\u0069ng; function f(): string {}export function main(): void {}",
           "limits": { "diagnostics": 2 },
-          "limited": { "dimension": "diagnostics", "used": 2, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 2, "requested": "1" }
         }
       ]
     },

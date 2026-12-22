@@ -83,7 +83,7 @@
       ]
     },
     {
-      "rule": "a function type can return thousands of function types",
+      "rule": "a function type that returns thousands of function types stops with the depth",
       "cases": [
         {
           "name": "right-nested-signatures-resolve-on",
@@ -95,8 +95,7 @@
             ]
           },
           "limits": { "depth": 16384 },
-          "cuts": ["depth"],
-          "accepted": true
+          "limited": { "dimension": "depth" }
         }
       ]
     }

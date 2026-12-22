@@ -1,0 +1,790 @@
+{
+  "rules": [
+    {
+      "rule": "a read variable is lent until the last use of the closure",
+      "cases": [
+        {
+          "name": "read-variable-lent-until-last-1",
+          "source": [
+            "function read(k: () => int32): int32 { return k(); }",
+            "function f(): void { let n = 1; const k = (): int32 => n; n = 2; read(k); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOAN02","at":"k","start":123,"end":124,"related":[{"at":"const k = (): int32 => n;","start":85,"end":110}]}
+          ]
+        },
+        {
+          "name": "read-variable-lent-until-last-2",
+          "source": [
+            "function see(n: int32): void {}",
+            "function f(): void { let n = 1; const k = (): int32 => n; see(k()); n = 2; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "read-variable-lent-until-last-3",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function see(n: int32): void {}",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function f(): void { let r = new R(1); const k = (): int32 => r.n; const q = move(r); see(k()); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOAN02","at":"k","start":252,"end":253,"related":[{"at":"const k = (): int32 => r.n;","start":201,"end":228}]}
+          ]
+        },
+        {
+          "name": "read-variable-lent-until-last-4",
+          "source": [
+            "function see(n: int32): void {}",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function f(): void { let k = (): int32 => 1; for (let i = 0; i < 3; i += 1) { let r = new R(1); k = (): int32 => r.n; } see(k()); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOAN02","at":"k","start":250,"end":251,"related":[{"at":"let k = (): int32 => 1;","start":147,"end":170}]}
+          ]
+        },
+        {
+          "name": "read-variable-lent-until-last-5",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function see(n: int32): void {}",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(w: owned<P | null>): void { let v = move(w); const k = (): int32 => { if (v === null) { return 0; } return v.n; }; v = null; see(k()); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOAN02","at":"k","start":290,"end":291,"related":[{"at":"const k = (): int32 => { if (v === null)…","start":206,"end":275}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a changed variable is lent for change",
+      "cases": [
+        {
+          "name": "changed-variable-lent-for-change-1",
+          "source": [
+            "function see(n: int32): void {}",
+            "function f(): void { let n = 1; let k = (): void => { n = 2; }; k(); see(n); k(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOAN02","at":"k","start":109,"end":110,"related":[{"at":"let k = (): void => { n = 2; };","start":64,"end":95}]}
+          ]
+        },
+        {
+          "name": "changed-variable-lent-for-change-2",
+          "source": [
+            "function see(n: int32): void {}",
+            "function f(): void { let n = 1; let k = (): void => { n = 2; }; k(); see(n); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "changed-variable-lent-for-change-3",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(p: mut<P>): void { let k = (): void => { p.n = 2; }; p.n = 3; k(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOAN02","at":"k","start":155,"end":156,"related":[{"at":"let k = (): void => { p.n = 2; };","start":112,"end":145}]}
+          ]
+        },
+        {
+          "name": "changed-variable-lent-for-change-4",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(p: P): void { let k = (): void => { p.n = 2; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"FIELD06","at":"p.n","start":129,"end":132,"related":[{"at":"n","start":10,"end":11}]}
+          ]
+        },
+        {
+          "name": "changed-variable-lent-for-change-5",
+          "source": [
+            "function f(a: mut<int32>): void { let k = (): void => { a = 2; }; k(); a = 3; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "changed-variable-lent-for-change-6",
+          "source": [
+            "function f(): void { const n = 1; let k = (): void => { n = 2; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOCAL02","at":"n","start":56,"end":57,"related":[{"at":"n","start":27,"end":28}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "only the used part of a value is captured",
+      "cases": [
+        {
+          "name": "only-used-part-value-captured-1",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(): void { let p = new P(1); let k = (): void => { p.n = 2; }; p.m = 3; k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "only-used-part-value-captured-2",
+          "source": [
+            "function see(n: int32): void {}",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(): void { let p = new P(1); let k = (): void => { p.n = 2; }; see(p.n); k(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOAN02","at":"k","start":197,"end":198,"related":[{"at":"let k = (): void => { p.n = 2; };","start":153,"end":186}]}
+          ]
+        },
+        {
+          "name": "only-used-part-value-captured-3",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function see(n: int32): void {}",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "class HH { r: R; n: int32; constructor(r: owned<R>) { this.r = move(r); this.n = 1; } }",
+            "function f(h: mut<HH>): void { let k = (): void => { h.r = new R(2); }; see(h.n); k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "only-used-part-value-captured-4",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(): void { let p = new P(1); let k = (): void => { p.n = 2; p = new P(3); }; p.m = 3; k(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOAN02","at":"k","start":178,"end":179,"related":[{"at":"let k = (): void => { p.n = 2; p = new P…","start":121,"end":168}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an outer test says nothing inside",
+      "cases": [
+        {
+          "name": "outer-test-says-nothing-inside-1",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(w: P | null): void { if (w !== null) { const k = (): int32 => w.n; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"FIELD04","at":"n","start":157,"end":158,"related":[]}
+          ]
+        },
+        {
+          "name": "outer-test-says-nothing-inside-2",
+          "source": [
+            "function f(w: int32 | null): void { const v = w; if (v !== null) { const k = (): int32 => v; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"BODY02","at":"v","start":90,"end":91,"related":[{"at":"int32","start":81,"end":86}]}
+          ]
+        },
+        {
+          "name": "outer-test-says-nothing-inside-3",
+          "source": [
+            "function see(n: int32): void {}",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(w: P | null): void { const k = (): int32 => { if (w === null) { return 0; } return w.n; }; see(k()); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "outer-test-says-nothing-inside-4",
+          "source": [
+            "function see(n: int32): void {}",
+            "function f(w: int32 | null): void { let v = w; if (v !== null) { let k = (): void => { v = null; }; see(v); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"CALL03","at":"v","start":136,"end":137,"related":[{"at":"n: int32","start":13,"end":21}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a captured variable has a value when the closure is made",
+      "cases": [
+        {
+          "name": "captured-variable-has-value-when-1",
+          "source": [
+            "function f(): void { let n: int32; const k = (): int32 => n; n = 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOCAL01","at":"(): int32 => n","start":45,"end":59,"related":[{"at":"let n: int32;","start":21,"end":34}]}
+          ]
+        },
+        {
+          "name": "captured-variable-has-value-when-2",
+          "source": [
+            "function f(): void { let n: int32; let k = (): void => { n = 2; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOCAL01","at":"(): void => { n = 2; }","start":43,"end":65,"related":[{"at":"let n: int32;","start":21,"end":34}]}
+          ]
+        },
+        {
+          "name": "captured-variable-has-value-when-3",
+          "source": [
+            "function f(b: boolean): void { let n: int32; if (b) { n = 1; } const j = (): int32 => n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOCAL01","at":"(): int32 => n","start":73,"end":87,"related":[{"at":"let n: int32;","start":31,"end":44}]}
+          ]
+        },
+        {
+          "name": "captured-variable-has-value-when-4",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function f(p: owned<R>): void { move(p); const k = (): int32 => p.n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOCAL01","at":"(): int32 => p.n","start":181,"end":197,"related":[{"at":"p: owned<R>","start":141,"end":152}]}
+          ]
+        },
+        {
+          "name": "captured-variable-has-value-when-5",
+          "source": [
+            "function f(): void { const k = (n: int32): int32 => k(n); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOCAL01","at":"k","start":52,"end":53,"related":[{"at":"k","start":27,"end":28}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "move takes every used variable",
+      "cases": [
+        {
+          "name": "move-takes-every-used-variable-1",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function see(n: int32): void {}",
+            "function f(): void { let n = 1; const k = move((): int32 => n); see(n); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOCAL01","at":"n","start":136,"end":137,"related":[{"at":"n","start":93,"end":94}]}
+          ]
+        },
+        {
+          "name": "move-takes-every-used-variable-2",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function f(): void { let r = new R(1); const k = move((): void => { const s: borrow<R> = r; }); r = new R(2); k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "move-takes-every-used-variable-3",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(p: P): void { const k = move((): int32 => p.n); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"p.n","start":171,"end":174,"related":[{"at":"p: P","start":129,"end":133}]}
+          ]
+        },
+        {
+          "name": "move-takes-every-used-variable-4",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(p: P): void { const q: borrow<int32> = p.n; const k = move((): int32 => q); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"q","start":201,"end":202,"related":[{"at":"const q: borrow<int32> = p.n;","start":143,"end":172}]}
+          ]
+        },
+        {
+          "name": "move-takes-every-used-variable-5",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function f(a: mut<int32>): void { let k = move((): void => { a = 2; }); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"a","start":97,"end":98,"related":[{"at":"a: mut<int32>","start":47,"end":60}]}
+          ]
+        },
+        {
+          "name": "move-takes-every-used-variable-6",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function see(n: int32): void {}",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(p: owned<P>): void { const k = move((): int32 => p.n); see(p.n); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"MOVE02","at":"p.n","start":220,"end":223,"related":[{"at":"p.n","start":210,"end":213}]},
+            {"code":"MOVE02","at":"}","start":226,"end":227,"related":[{"at":"p.n","start":210,"end":213}]}
+          ]
+        },
+        {
+          "name": "move-takes-every-used-variable-7",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function see(n: int32): void {}",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(p: owned<P>): void { const k = move((): int32 => p.n); see(k()); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"MOVE02","at":"}","start":226,"end":227,"related":[{"at":"p.n","start":210,"end":213}]}
+          ]
+        },
+        {
+          "name": "move-takes-every-used-variable-8",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void { } }",
+            "function f(): void { const t = new T(1); const k = move((): void => { const s: borrow<T> = t; }); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"FINISH02","at":"{ const t = new T(1); const k = move(():…","start":153,"end":233,"related":[{"at":"const t = new T(1);","start":155,"end":174}]},
+            {"code":"ARROW02","at":"t","start":225,"end":226,"related":[{"at":"const t = new T(1);","start":155,"end":174}]}
+          ]
+        },
+        {
+          "name": "move-takes-every-used-variable-9",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function see(n: int32): void {}",
+            "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void { } }",
+            "function f(): void { const t = new T(1); const k = (): int32 => t.v; see(k()); move(t).end(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a capture is whole after each call",
+      "cases": [
+        {
+          "name": "capture-whole-after-each-call-1",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function eat(r: owned<R>): void { }",
+            "function f(): void { let r = new R(1); let k = move((): void => { eat(move(r)); r = new R(2); }); k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "capture-whole-after-each-call-2",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function see(n: int32): void {}",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function eat(r: owned<R>): void { }",
+            "function f(): void { let r = new R(1); let k = move((): void => { eat(move(r)); see(1); r = new R(2); }); k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "capture-whole-after-each-call-3",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function bad(r: owned<R>): void { throw new Error(\"a\"); }",
+            "function f(): void { let r = new R(1); let k = move((): void => { bad(move(r)); r = new R(2); }); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"bad(move(r))","start":296,"end":308,"related":[{"at":"let r = new R(1);","start":251,"end":268}]}
+          ]
+        },
+        {
+          "name": "capture-whole-after-each-call-4",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function eat(r: owned<R>): void { }",
+            "function f(): void { let r = new R(1); let k = move((): void => { eat(move(r)); }); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"{ eat(move(r)); }","start":230,"end":247,"related":[{"at":"let r = new R(1);","start":187,"end":204}]}
+          ]
+        },
+        {
+          "name": "capture-whole-after-each-call-5",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function f(): void { let r = new R(1); let k = move((): R => { return move(r); }); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"return move(r);","start":193,"end":208,"related":[{"at":"let r = new R(1);","start":151,"end":168}]}
+          ]
+        },
+        {
+          "name": "capture-whole-after-each-call-6",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function eat(r: owned<R>): void { }",
+            "function f(b: boolean): void { let r = new R(1); let k = move((): void => { if (b) { eat(move(r)); } }); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"{ if (b) { eat(move(r)); } }","start":240,"end":268,"related":[{"at":"let r = new R(1);","start":197,"end":214}]}
+          ]
+        },
+        {
+          "name": "capture-whole-after-each-call-7",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "import { Error } from \"tsonic/resources\";",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function eat(r: owned<R>): void { }",
+            "function f(): void { let r = new R(1); let k = move((): void => { eat(move(r)); try { throw new Error(\"a\"); } finally { r = new R(2); } }); k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a closure without move cannot take a variable",
+      "cases": [
+        {
+          "name": "closure-without-move-cannot-take-1",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function eat(r: owned<R>): void { }",
+            "function f(): void { let r = new R(1); let k = (): void => { eat(move(r)); r = new R(2); }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"r","start":236,"end":237,"related":[{"at":"let r = new R(1);","start":187,"end":204}]}
+          ]
+        },
+        {
+          "name": "closure-without-move-cannot-take-2",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
+            "function f(): void { let r = new R(1); let k = (): void => { const j = move((): int32 => r.n); }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"MOVE02","at":"}","start":225,"end":226,"related":[{"at":"r.n","start":219,"end":222}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "this in an arrow is the receiver around it",
+      "cases": [
+        {
+          "name": "this-in-arrow-receiver-around-1",
+          "source": [
+            "class Z { x: int32; constructor() { this.x = 1; } r(this: mut<Z>): void { let k = (): void => { this.x = 2; }; k(); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "this-in-arrow-receiver-around-2",
+          "source": [
+            "class Z { x: int32; constructor() { this.x = 1; } r(): void { let k = (): void => { this.x = 2; }; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"FIELD06","at":"this.x","start":84,"end":90,"related":[{"at":"x","start":10,"end":11}]}
+          ]
+        },
+        {
+          "name": "this-in-arrow-receiver-around-3",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "class Z { x: int32; constructor() { this.x = 1; } r(): void { const k = move((): int32 => this.x); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ARROW02","at":"this.x","start":126,"end":132,"related":[{"at":"r(): void { const k = move((): int32 => …","start":86,"end":136}]}
+          ]
+        },
+        {
+          "name": "this-in-arrow-receiver-around-4",
+          "source": [
+            "class Z { x: int32; constructor() { this.x = 1; } r(this: owned<Z>): void { const k = (): int32 => this.x; k(); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "this-in-arrow-receiver-around-5",
+          "source": [
+            "class Z { x: int32; constructor() { this.x = 1; const k = (): int32 => this.x; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"FIELD03","at":"this","start":71,"end":75,"related":[]}
+          ]
+        },
+        {
+          "name": "this-in-arrow-receiver-around-6",
+          "source": [
+            "class Z { x: int32; constructor() { let k = (): void => { this.x = 2; }; this.x = 1; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"FIELD03","at":"this","start":58,"end":62,"related":[]}
+          ]
+        },
+        {
+          "name": "this-in-arrow-receiver-around-7",
+          "source": [
+            "class Z { x: int32; constructor() { this.x = 1; const k = (): Z => this; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"FIELD03","at":"this","start":67,"end":71,"related":[]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an arrow captures for the arrows inside",
+      "cases": [
+        {
+          "name": "arrow-captures-for-arrows-inside-1",
+          "source": [
+            "function f(): void { let n = 1; let k = (): void => { let j = (): void => { n = 2; }; j(); }; n = 3; k(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOAN02","at":"k","start":101,"end":102,"related":[{"at":"let k = (): void => { let j = (): void =…","start":32,"end":93}]}
+          ]
+        },
+        {
+          "name": "arrow-captures-for-arrows-inside-2",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(): void { let p = new P(1); let k = (): void => { const j = (): int32 => p.n; p.m = j(); }; k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "arrow-captures-for-arrows-inside-3",
+          "source": [
+            "function see(n: int32): void {}",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(): void { let p = new P(1); let k = (): void => { const j = (): int32 => p.n; p.n = 2; see(j()); }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"LOAN02","at":"j","start":216,"end":217,"related":[{"at":"const j = (): int32 => p.n;","start":175,"end":202}]}
+          ]
+        },
+        {
+          "name": "arrow-captures-for-arrows-inside-4",
+          "source": [
+            "function f(): void { let n = 1; const k = (): (() => int32) => { return () => n; }; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ORIGIN02","at":"() => n","start":72,"end":79,"related":[{"at":"let n = 1;","start":21,"end":31}]}
+          ]
+        },
+        {
+          "name": "arrow-captures-for-arrows-inside-5",
+          "source": [
+            "function f(k: () => int32): () => int32 { return (): int32 => k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a closure and another argument cannot use one variable against each other",
+      "cases": [
+        {
+          "name": "closure-another-argument-cannot-use-1",
+          "source": [
+            "function g(a: mut<int32>, k: () => int32): void { }",
+            "function f(): void { let n = 1; g(n, () => n); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ACCESS03","at":"() => n","start":89,"end":96,"related":[{"at":"n","start":86,"end":87}]}
+          ]
+        },
+        {
+          "name": "closure-another-argument-cannot-use-2",
+          "source": [
+            "function g(k: () => int32, a: mut<int32>): void { }",
+            "function f(): void { let n = 1; g(() => n, n); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ACCESS03","at":"n","start":95,"end":96,"related":[{"at":"() => n","start":86,"end":93}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a returned closure lives as long as its captures",
+      "cases": [
+        {
+          "name": "returned-closure-lives-as-long-1",
+          "source": [
+            "function f(): () => int32 { let n = 1; return () => n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ORIGIN02","at":"() => n","start":46,"end":53,"related":[{"at":"let n = 1;","start":28,"end":38}]}
+          ]
+        },
+        {
+          "name": "returned-closure-lives-as-long-2",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function f(): () => int32 { let n = 1; return move(() => n); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "returned-closure-lives-as-long-3",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(p: P): () => int32 { return () => p.n; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "returned-closure-lives-as-long-4",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(p: P, q: P): () => int32 { return () => p.n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ORIGIN01","at":"() => int32","start":106,"end":117,"related":[]}
+          ]
+        },
+        {
+          "name": "returned-closure-lives-as-long-5",
+          "source": [
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function f(p: P, q: P): origins<() => int32, p> { return () => q.n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            {"code":"ORIGIN02","at":"() => q.n","start":139,"end":148,"related":[{"at":"q: P","start":99,"end":103}]}
+          ]
+        },
+        {
+          "name": "returned-closure-lives-as-long-6",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function f(k: owned<() => int32>): () => int32 { return move((): int32 => k()); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a closure sees the variable and not a copy",
+      "cases": [
+        {
+          "name": "closure-sees-variable-not-copy-1",
+          "source": [
+            "export function f(a: int32): int32 { let n = a; { let k = (): void => { n = n + 1; }; k(); k(); } return n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call":"f","with":[3],"gives":5}
+          ]
+        },
+        {
+          "name": "closure-sees-variable-not-copy-2",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "export function f(a: int32): int32 { let n = a; let k = move((): int32 => { n = n + 1; return n; }); k(); return k(); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call":"f","with":[3],"gives":5}
+          ]
+        },
+        {
+          "name": "closure-sees-variable-not-copy-3",
+          "source": [
+            "function twice(k: mut<() => void>): void { k(); k(); }",
+            "export function f(a: int32): int32 { let n = a; twice(() => { n = n * 2; }); return n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call":"f","with":[3],"gives":12}
+          ]
+        },
+        {
+          "name": "closure-sees-variable-not-copy-4",
+          "source": [
+            "import { move } from \"tsonic/core\";",
+            "function adder(a: owned<int32>): (b: int32) => int32 { return move((b) => a + b); }",
+            "export function f(a: int32): int32 { const x = adder(a); const y = adder(10); return x(1) * 100 + y(2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call":"f","with":[3],"gives":412}
+          ]
+        }
+      ]
+    }
+  ]
+}

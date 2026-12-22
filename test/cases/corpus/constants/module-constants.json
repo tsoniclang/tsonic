@@ -478,7 +478,7 @@
           "name": "declaration-context-never-spends-instance-3",
           "source": "const value:boolean=value;export function main(): void {}",
           "limits": { "diagnostics": 0 },
-          "limited": { "dimension": "diagnostics", "used": 0, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
         }
       ]
     },

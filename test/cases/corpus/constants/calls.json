@@ -371,7 +371,7 @@
           "name": "diagnostic-before-cold-request-wins-1",
           "source": "function prior():void{missing;comptime(1);}export function main(): void {}",
           "limits": { "diagnostics": 0 },
-          "limited": { "dimension": "diagnostics", "used": 0, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
         },
         {
           "name": "diagnostic-before-cold-request-wins-2",

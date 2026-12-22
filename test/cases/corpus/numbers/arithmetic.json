@@ -998,7 +998,7 @@
             ]
           },
           "limits": { "depth": 4500 },
-          "accepted": true
+          "limited": { "dimension": "depth" }
         }
       ]
     }

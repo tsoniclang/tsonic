@@ -426,7 +426,7 @@
           "name": "outcomes-do-not-expose-partial-2",
           "source": "export function main(): void {}",
           "limits": { "modules": 0 },
-          "limited": { "dimension": "modules", "used": 0, "requested": 1 }
+          "limited": { "dimension": "modules", "used": 0, "requested": "1" }
         },
         {
           "name": "outcomes-do-not-expose-partial-3",

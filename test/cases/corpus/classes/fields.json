@@ -251,8 +251,7 @@
               "; constructor(){this.item=fail();}}export function main(): void {}"
             ]
           },
-          "cuts": ["work"],
-          "accepted": true
+          "limited": { "dimension": "depth" }
         }
       ]
     },

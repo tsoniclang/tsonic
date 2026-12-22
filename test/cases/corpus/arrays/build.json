@@ -263,7 +263,10 @@
         {
           "name": "choice-indexing-protects-possible-bases-4",
           "source": "import {FixedArray,Fin} from \"tsonic/collections\";function edit(v:mut<FixedArray<int32,2>>):uint32{return 0;}function take(first:int32,next:mut<int32>):void{}function run(flag:boolean,x:mut<FixedArray<int32,2>>,y:mut<FixedArray<int32,2>>):void{take((flag?x:y)[edit(x)],y[0]);}export function main(): void {}",
-          "refused": [{ "code": "ACCESS03", "at": "x", "start": 265, "end": 266, "related": [{ "at": "x", "start": 255, "end": 256 }] }]
+          "refused": [
+            { "code": "ACCESS03", "at": "x", "start": 265, "end": 266, "related": [{ "at": "(flag?x:y)[edit(x)]", "start": 249, "end": 268 }] },
+            { "code": "ACCESS03", "at": "y[0]", "start": 269, "end": 273, "related": [{ "at": "(flag?x:y)[edit(x)]", "start": 249, "end": 268 }] }
+          ]
         }
       ]
     },

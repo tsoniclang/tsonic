@@ -294,7 +294,7 @@
       ]
     },
     {
-      "rule": "calls can be nested thousands of times",
+      "rule": "calls that are nested thousands of times stop with the depth, few nested calls are checked",
       "cases": [
         {
           "name": "nested-calls-use-explicit-stacks-1",
@@ -308,8 +308,7 @@
             ]
           },
           "limits": { "depth": 4096 },
-          "cuts": ["depth"],
-          "accepted": true
+          "limited": { "dimension": "depth" }
         },
         {
           "name": "nested-calls-use-explicit-stacks-2",

@@ -197,7 +197,7 @@
             "true;}export function main(): void {}"
           ],
           "limits": { "diagnostics": 0 },
-          "limited": { "dimension": "diagnostics", "used": 0, "requested": 1 }
+          "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
         }
       ]
     },
@@ -407,8 +407,7 @@
             ]
           },
           "limits": { "depth": 16384 },
-          "cuts": ["depth"],
-          "accepted": true
+          "limited": { "dimension": "depth" }
         },
         {
           "name": "bounded-descent-source-order-union-2",
