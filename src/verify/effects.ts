@@ -18,24 +18,33 @@ class Effect implements ImplicitlyCopyable {
 // What a call of each instance can do.
 export class Effects {
     private rows: Table<InstanceKey, Effect>;
+    // Before they are solved, a call can always fail.
+    private open: boolean;
 
-    constructor() { this.rows = new Table<InstanceKey, Effect>(); }
+    constructor() {
+        this.rows = new Table<InstanceKey, Effect>();
+        this.open = true;
+    }
+
+    close(this: mut<Effects>): void { this.open = false; }
 
     count(): uint32 { return this.rows.count(); }
     declare(this: mut<Effects>, completes: boolean): void { this.rows.append(new Effect(false, completes)); }
-    fails(instance: InstanceId): boolean { return this.rows.at(instance).fails; }
+    fails(instance: InstanceId): boolean { return this.open || this.known(instance); }
+    // Whether it is known to fail.
+    known(instance: InstanceId): boolean { return this.rows.at(instance).fails; }
     completes(instance: InstanceId): boolean { return this.rows.at(instance).completes; }
 
     // False if the failure was known.
     fail(this: mut<Effects>, instance: InstanceId): boolean {
-        if (this.fails(instance)) return false;
+        if (this.known(instance)) return false;
         const completes = this.completes(instance);
         this.rows.exchange(instance, new Effect(true, completes));
         return true;
     }
 }
 
-// The effects while bodies are still being read: `fails` is true for a body that fails by itself.
+// The effects while bodies are still being read: only a body that fails by itself is known to fail.
 export class Summaries {
     effects: Effects;
     // One position in both for each call that is reached.
@@ -91,7 +100,7 @@ export function solve(summaries: owned<Summaries>): Effects {
     let pending = new IdList<InstanceKey>();
     for (let position: uint32 = 0; position < summaries.effects.count(); position += 1) {
         const instance = new Id<InstanceKey>(position);
-        if (summaries.effects.fails(instance)) pending.append(instance);
+        if (summaries.effects.known(instance)) pending.append(instance);
     }
     while (pending.count() !== 0) {
         let link = uses.of(pending.pop());
@@ -102,7 +111,8 @@ export function solve(summaries: owned<Summaries>): Effects {
         }
     }
     const spent = new Effects();
-    const effects = move(summaries.effects);
+    let effects = move(summaries.effects);
+    effects.close();
     summaries.effects = move(spent);
     return move(effects);
 }

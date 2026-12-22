@@ -6,6 +6,7 @@ import { Slot } from "../core/slot.js";
 import { Write } from "../core/transfer.js";
 import { Error, is, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
+import { arithmeticFails } from "../types/faults.js";
 import { mutablePassing, ownedPassing } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
 import { type ExpressionId, Projection } from "../typing/expressions.js";
@@ -48,7 +49,7 @@ function update(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Upda
     const left = operand(frame, previous);
     const right = operand(frame, value);
     const result = frame.temporary(target.type);
-    frame.emit(origin, new Arithmetic(result, action.operation, left, right));
+    frame.emit(origin, new Arithmetic(result, action.operation, left, right, arithmeticFails(action.operation, null, null)));
     frame.emit(origin, new Write(held, result));
 }
 

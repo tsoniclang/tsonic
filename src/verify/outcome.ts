@@ -5,9 +5,6 @@ import { Await } from "../core/control.js";
 import type { InstanceKey } from "../core/key.js";
 import type { Operation } from "../core/operation.js";
 import { is, type ImplicitlyCopyable } from "../platform/core.js";
-import { opDivide, opRemainder, shift } from "../syntax/operators.js";
-import { convertTruncateOrFault } from "../types/domains.js";
-import { modeChecked, modeIEEE } from "../types/operators.js";
 import type { Effects } from "./effects.js";
 
 // How control can go on from an operation that was reached.
@@ -24,16 +21,10 @@ export class Outcome implements ImplicitlyCopyable {
 // Also the outcome of an operation that is not reached.
 export const nowhere = new Outcome(false, false);
 
-function arithmeticFails(operation: Arithmetic): boolean {
-    if (operation.policy.same(modeIEEE)) return false;
-    const operator = operation.operator;
-    return operation.policy.same(modeChecked) || shift(operator) || operator.same(opDivide) || operator.same(opRemainder);
-}
-
 function computeFails(operation: Compute): boolean {
-    if (is<Arithmetic>(operation)) return arithmeticFails(operation);
-    if (is<Unary>(operation)) return operation.policy.same(modeChecked);
-    if (is<Convert>(operation)) return operation.policy.same(modeChecked) || operation.rule.same(convertTruncateOrFault);
+    if (is<Arithmetic>(operation)) return operation.fails;
+    if (is<Unary>(operation)) return operation.fails;
+    if (is<Convert>(operation)) return operation.fails;
     return is<Bound>(operation);
 }
 

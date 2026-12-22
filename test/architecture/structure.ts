@@ -102,6 +102,7 @@ const choices = new Map([
     ["LoopNext", "core/walk.ts"],
     ["OriginRole", "core/origin.ts"],
     ["SlotUse", "core/slot.ts"],
+    ["GuardPart", "verify/frames.ts"],
     ["BodyForm", "core/function.ts"],
     ["StepForm", "flow/regions.ts"],
 ]);

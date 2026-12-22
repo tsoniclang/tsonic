@@ -4,6 +4,8 @@ import type { OperationId } from "../core/operation.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Facts } from "../flow/facts.js";
 import type { mut, uint32 } from "../platform/core.js";
+import type { Recording } from "./recording.js";
+import type { Departing } from "./waiting.js";
 
 // The walk decides when each of these is called, and joins with the `Merge` of the same class.
 // A rule never looks for the next operation. An answer of false means that a unit of work was refused.
@@ -16,6 +18,15 @@ export interface Rule<K, V> {
     leave(this: mut<this>, facts: Facts<K, V>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean;
     // Control goes on outside the scope because of this operation, so the slots of the scope hold nothing any more.
     forget(this: mut<this>, facts: mut<Facts<K, V>>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean;
+    // What to record from now on.
+    record(this: mut<this>, recording: Recording): void;
+    // An edge comes to a handler, or it waits for a finalizer. An error is in the slot now.
+    arrive(this: mut<this>, facts: mut<Facts<K, V>>, protect: OperationId, departing: Departing, reports: mut<Reports>): boolean;
+    // The finalizer has ended, and the edge goes on. An error is no longer in the slot.
+    resume(this: mut<this>, facts: mut<Facts<K, V>>, protect: OperationId, departing: Departing, reports: mut<Reports>): boolean;
+    // Control leaves a finalizer by this edge, so nothing that waited goes on. `scope` contains the protected region, and it
+    // is left next.
+    abandon(this: mut<this>, facts: mut<Facts<K, V>>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean;
     // How much the rule has recorded. A new round of a loop goes back to what was there at its start.
     mark(): uint32;
     rewind(this: mut<this>, mark: uint32): void;

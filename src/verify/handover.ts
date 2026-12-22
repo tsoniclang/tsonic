@@ -96,15 +96,19 @@ export class Handover {
     private replacements: mut<Replacements, replacements>;
     // The findings that are recorded already, by the called share and the operation.
     private refused: PairIndex;
+    // False in a walk that only gives facts.
+    active: boolean;
 
     constructor(owner: Owner, replacements: mut<Replacements>) {
         this.owner = owner;
         this.replacements = replacements;
         this.refused = new PairIndex();
+        this.active = true;
     }
 
     // The function does it by itself, or `callee` does it if it replaces its share.
     private record(this: mut<Handover>, ledger: mut<Ledger>, region: RegionId, callee: ShareId | null, by: OperationId): void {
+        if (!this.active) return;
         const code = receiver(ledger, region);
         if (code !== null) {
             const key: uint32 = callee === null ? 0 : callee.position + 1;

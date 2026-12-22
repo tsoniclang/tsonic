@@ -7,7 +7,7 @@ import { Id } from "../base/id.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
 import { InterfaceType, Signature, type TypeId } from "../types/type-rows.js";
 import type { Account } from "./account.js";
-import { Captures, Discarding, Draining, Elements, Selected } from "./activity.js";
+import { Captures, Departure, Discarding, Draining, Elements, Selected } from "./activity.js";
 import { hook } from "./call.js";
 import { armAt, owned, resolve } from "./location.js";
 import type { Machine } from "./machine.js";
@@ -38,6 +38,9 @@ export function release(machine: mut<Machine>, source: Source, account: mut<Acco
         return;
     }
     if (step.plain || !applies(machine, source, code, step)) return;
+    const when = step.when;
+    // The scope of the flag can still be open, and then the flag is read again.
+    if (is<ByFlag>(when) && is<Departure>(draining.then)) machine.clear(when.flag);
     const place = owned(resolve(machine, source, code, step.place));
     machine.push(new Discarding(place, step.type, 0));
 }

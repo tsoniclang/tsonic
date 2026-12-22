@@ -504,6 +504,15 @@ export function fits(start: uint32, width: uint32, length: uint32): boolean;
 export function unitRejection(reports: Reports, unit: owned<UnitSource>, cursor: owned<SourceCursor>): Check;
 export function newSpan(key: ModuleKey, start: uint32, end: uint32): Span;
 export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): ParsedFile | null;
+export class NumericOperation {
+    constructor(operator: NumericOperator, domain: NumericDomain, policy: ArithmeticPolicy);
+}
+export function arithmeticFails(operation: NumericOperation, left: NumericBits | null, right: NumericBits | null): boolean;
+export function unaryFails(operation: NumericOperation, operand: NumericBits | null): boolean;
+export class NumericConversion {
+    constructor(from: NumericDomain, to: NumericDomain, policy: ArithmeticPolicy);
+}
+export function conversionFails(conversion: NumericConversion, operand: NumericBits | null): boolean;
 export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy;
 export function readLiteral(value: mut<Literal>, source: SourceText, span: Span): boolean;
 export function selectRoots(input: AdmittedProject, issues: mut<Problems>): Uint32Vector | null;

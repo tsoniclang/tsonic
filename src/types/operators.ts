@@ -56,6 +56,18 @@ export class NumericOperation implements ImplicitlyCopyable {
     }
 }
 
+export class NumericConversion implements ImplicitlyCopyable {
+    readonly from: NumericDomain;
+    readonly to: NumericDomain;
+    readonly policy: ArithmeticPolicy;
+
+    constructor(from: NumericDomain, to: NumericDomain, policy: ArithmeticPolicy) {
+        this.from = from;
+        this.to = to;
+        this.policy = policy;
+    }
+}
+
 class Relation implements ImplicitlyCopyable {
     readonly label: string;
 

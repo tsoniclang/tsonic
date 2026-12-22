@@ -51,7 +51,8 @@ export function describeLoans(client) {
 const same = (one, other) => one[0] === other[0] && one[1] === other[1];
 
 // Inputs are a lent pair, a lent editor and a view. Slot 3 is the result, if there is one.
-export function generateLoans(random) {
+// A `guarded` body has protected regions and more ways out.
+export function generateLoans(random, guarded = false) {
     const below = count => random() % count, chance = percent => below(100) < percent, pick = items => items[below(items.length)];
     const returns = chance(35);
     const slots = [{ kind: "input", type: pair, content: "mut" }, { kind: "input", type: editor, content: "mut" }, { kind: "input", type: view }];
@@ -116,8 +117,10 @@ export function generateLoans(random) {
     }
     const kinds = [[int, "owned"], [pair, "owned"], [editor, "owned"], [view, "owned"], [guard, "owned"], [outer, "owned"], [int, "mut"], [int, "read"], [pair, "mut"], [editor, "mut"], [view, "read"]];
     function statement(into, view) {
-        const choice = below(view.depth === 0 ? 10 : 14);
-        if (choice < 4) {
+        const choice = view.depth === 0 ? below(guarded ? 12 : 10) : below(guarded ? 21 : 14);
+        if (choice > (view.depth === 0 ? 9 : 17)) leave(into, view);
+        else if (choice > 13) region(into, view);
+        else if (choice < 4) {
             const want = pick(kinds), from = value(into, view, want);
             if (from === null) return;
             const to = add("local", want[0], want[1], view.scope);
@@ -136,6 +139,7 @@ export function generateLoans(random) {
         else if (choice === 12) into.push(...arm(view));
         else {
             const mark = body.loops++, scope = body.scopes++, inside = { ...view, names: [...view.names], own: [], scope, depth: view.depth - 1 }, start = [];
+            inside.loops = [...view.loops, mark];
             start.push({ kind: "choose", test: value(start, inside, [int, "owned"]), yes: [{ kind: "break", mark }], no: [] });
             into.push({ kind: "loop", mark, step: [], body: [{ kind: "scope", mark: scope, body: [...start, ...block(inside)] }] });
         }
@@ -147,16 +151,34 @@ export function generateLoans(random) {
     }
     function arm(view) {
         const mark = body.scopes++;
-        return [{ kind: "scope", mark, body: block({ names: [...view.names], own: [], scope: mark, depth: view.depth - 1 }) }];
+        return [{ kind: "scope", mark, body: block({ ...view, names: [...view.names], own: [], scope: mark, depth: view.depth - 1 }) }];
     }
-    const root = { names: [0, 1, 2], own: [], scope: 0, depth: 2 };
+    function region(into, view) {
+        const form = below(3), row = { kind: "protect", body: arm(view) };
+        if (form !== 1) {
+            row.handler = arm(view);
+            row.error = add("error", int, "owned", row.handler[0].mark);
+        }
+        if (form === 0) { into.push(row); return; }
+        const mark = body.scopes++;
+        row.pending = add("pending", int, "owned", mark);
+        row.finalizer = arm(view);
+        into.push({ kind: "scope", mark, body: [row] });
+    }
+    function leave(into, view) {
+        if (view.loops.length !== 0 && chance(40)) into.push({ kind: "break", mark: pick(view.loops) });
+        else if (chance(40)) into.push({ kind: "throw", error: value(into, view, [int, "owned"]) });
+        else end(into, view);
+    }
+    function end(into, view) {
+        const from = returns ? value(into, view, [int, "mut"]) : null;
+        if (from !== null) into.push({ kind: "write", to: 3, value: from });
+        if (returns && from === null) into.push({ kind: "throw", error: value(into, view, [int, "owned"]) });
+        else into.push({ kind: "return" });
+    }
+    const root = { names: [0, 1, 2], own: [], scope: 0, depth: 2, loops: [] };
     body.operations.push(...block(root), ...block(root));
-    if (returns) {
-        const from = value(body.operations, root, [int, "mut"]);
-        if (from !== null) body.operations.push({ kind: "write", to: 3, value: from });
-        else body.operations.push({ kind: "throw", error: value(body.operations, root, [int, "owned"]) });
-        if (from !== null) body.operations.push({ kind: "return" });
-    } else body.operations.push({ kind: "return" });
+    end(body.operations, root);
     return body;
 }
 
@@ -173,7 +195,7 @@ const overlap = (one, other) => part(one, other) || part(other, one);
 // the place of these first findings, and whether some write came to different places on different paths.
 export function lendings(body, most = 4000) {
     const { slots } = body, finds = new Set(), targets = new Map();
-    const scopeOf = slot => slots[slot].scope ?? 0, isNamed = slot => !["temporary", "loan", "result"].includes(slots[slot].kind);
+    const scopeOf = slot => slots[slot].scope ?? 0, isNamed = slot => !["temporary", "loan", "result", "pending"].includes(slots[slot].kind);
     const given = slot => slots[slot].kind === "input";
     let paths = 0;
 
@@ -396,6 +418,40 @@ export function lendings(body, most = 4000) {
         }
     }
 
+    // The value of a return has waited for a finalizer. What it depends on has to be there still.
+    function waited(state, result) {
+        for (const path of inside(result)) {
+            const loan = state.at([result, ...path]);
+            if (loan === null) continue;
+            const dead = [...needs(state, loan)].filter(other => state.dead.has(other)).map(other => state.dead.get(other));
+            if (dead.length !== 0) throw new Bad(dead.map(kills => ({ kills, use: String(kills), root: result })));
+        }
+    }
+    // Goes outwards until the edge arrives or waits, or leaves the body.
+    function depart(state, scopes, row) {
+        const open = [...scopes], returns = row.kind === "return", site = { label: String(row.id), returns }, result = slots.findIndex(({ kind }) => kind === "result");
+        for (let item = open.pop(); item; item = open.pop()) {
+            if (item.mark !== undefined) {
+                leave(state, item.mark, row.id, site);
+                // The result can come from a local loan. It needs only what that loan refers to.
+                if (returns && result >= 0) for (const path of inside(result)) for (const loan of needs(state, state.at([result, ...path]))) if (state.dead.get(loan) === row.id) state.dead.delete(loan);
+            }
+            else if (item.loop !== undefined) { if (row.kind === "break" && item.loop === row.mark) return item.exit(state); }
+            else if (item.part === "finalizer") {
+                if (!item.returned || returns) continue;
+                waited(state, result);
+                drop(state, result);
+            } else if (row.kind === "throw" && item.part === "body" && item.region.handler) {
+                return run(item.region.handler, state, [...open, { ...item, part: "handler" }], item.normal);
+            } else if (item.region.finalizer) {
+                const outside = [...open];
+                return run(item.region.finalizer, state, [...open, { ...item, part: "finalizer", returned: returns && result >= 0 }], state => depart(state, outside, row));
+            }
+        }
+        if (returns && result >= 0) waited(state, result);
+        leave(state, 0, row.id, site);
+    }
+
     // Runs a list of operations. Each state that comes to the end goes on with `next`. A finding ends only its own path.
     function run(rows, state, scopes, next) {
         if ((paths += 1) > most * 40) throw new TooManyPaths();
@@ -421,17 +477,13 @@ export function lendings(body, most = 4000) {
                 run(row.body, state, [...scopes, { loop: row.mark, exit: after }], round(count + 1));
             };
             round(0)(state);
-        } else if (row.kind === "break") {
-            const open = [...scopes];
-            for (let scope = open.pop(); scope; scope = open.pop()) {
-                if (scope.loop === row.mark) return scope.exit(state);
-                if (scope.mark !== undefined) leave(state, scope.mark, row.id, { label: String(row.id) });
-            }
-        } else if (row.kind === "return" || row.kind === "throw") {
+        } else if (row.kind === "protect") {
+            const item = { region: row, part: "body" };
+            item.normal = row.finalizer ? state => run(row.finalizer, state, [...scopes, { ...item, part: "finalizer", returned: false }], after) : after;
+            run(row.body, state, [...scopes, item], item.normal);
+        } else if (["break", "return", "throw"].includes(row.kind)) {
             if (row.kind === "throw") taken(state, row.error, row.id);
-            const site = { label: String(row.id), returns: row.kind === "return" };
-            for (const scope of [...scopes].reverse()) if (scope.mark !== undefined) leave(state, scope.mark, row.id, site);
-            leave(state, 0, row.id, site);
+            depart(state, scopes, row);
         } else {
             const loans = act[row.kind](state, row);
             if (row.kind !== "write" && row.to != null) {
