@@ -1,3 +1,4 @@
+import { IdList } from "../base/id-list.js";
 import { chargeFlow } from "../model/charges.js";
 import { issueDROP03, issueFINISH03 } from "../model/codes.js";
 import { actBindLocal, actCoalesce, actConditional, actConditionalLocalWrite, actConditionalParameterWrite,
@@ -6,14 +7,14 @@ import { actBindLocal, actCoalesce, actConditional, actConditionalLocalWrite, ac
     actOperatorUpdate, actParameterCopy, actParameterPlace, actParameterRead, actReceiver, actReplaceField,
     actReplaceLocal, actReplaceParameter, actSourceCall, actValueCall } from "./action-kinds.js";
 import { formArrowParameter, formExternalFunction } from "../syntax/forms.js";
-import { DeclarationList } from "../model/id-lists.js";
-import type { Span } from "../model/span.js";
+import { type DeclarationList } from "../base/id-lists.js";
+import type { Span } from "../source/span.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type DeclarationDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { ResultBinding } from "../types/origins.js";
@@ -89,7 +90,7 @@ class Backings {
                 continue;
             }
             if (!reports.admitWork(chargeFlow, length, site) || !reports.admitWork(chargeFlow, depth, site)) return false;
-            if (this.fields === null) this.fields = new DeclarationList();
+            if (this.fields === null) this.fields = new IdList<DeclarationDomain>();
             const start = this.fields.count();
             if (path !== null) {
                 for (let step: uint32 = 0; step < length; step += 1) this.fields.append(scope.placeTable().supportField(path, step));
@@ -252,7 +253,7 @@ class ReplacementGraph {
                 const contract = syntax.external(binding);
                 const parameter = contract.parameter(slot);
                 if (!parameter.normal.whole()
-                    && (!contract.mayFail || !parameter.failure.whole())) continue;
+                    && (!contract.effects.mayFail || !parameter.failure.whole())) continue;
             }
             this.demand(owner, argument, whole);
         }

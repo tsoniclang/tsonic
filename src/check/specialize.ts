@@ -1,3 +1,5 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { chargeSpecialization } from "../model/charges.js";
 import { issueFINISH02 } from "../model/codes.js";
 import { kindInterface } from "../model/type-kinds.js";
@@ -11,14 +13,14 @@ import { checkDetachedStorage } from "./retention.js";
 import type { Application, Expansion } from "./preparation.js";
 import { shift } from "../model/operators.js";
 import type { Bindings } from "../binding/scopes.js";
-import { DeclarationId, type InstanceId, NodeId, type TypeId } from "../model/ids.js";
+import { type DeclarationId, type InstanceId, type NodeId, type TypeId, type NodeDomain, type TypeDomain } from "../base/ids.js";
 import type { InterfaceSupply } from "./interfaces.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { TypeList } from "../types/type-rows.js";
+
 import { partition } from "../types/patterns.js";
 import type { BodyBuilder } from "./contexts.js";
 import { Destination } from "./instances.js";
@@ -91,7 +93,7 @@ function link(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, 
             if (!reports.admitWork(chargeSpecialization, provided.count, site)) return false;
             if (specialization !== null) {
                 let caller = builder.output.instances.edit(specialization);
-                let projected = new TypeList();
+                let projected = new IdList<TypeDomain>();
                 for (let slot: uint32 = 0; slot < provided.count; slot += 1) {
                     const term = headers.types().substitutionArgument(provided, slot);
                     if (!caller.prepare(headers.editTypes(), builder.substitutions, term, reports, site)) return false;
@@ -209,7 +211,7 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
         expansion.cursor = first;
     }
     while (expansion.cursor < end) {
-        const node = new NodeId(expansion.cursor);
+        const node = new Id<NodeDomain>(expansion.cursor);
         expansion.cursor += 1;
         const site = syntax.span(node);
         const action = builder.action(node);
@@ -230,7 +232,7 @@ export function prepareInstance(syntax: Syntax, bindings: Bindings, headers: mut
         if (signature !== null && !builder.output.instances.edit(id).prepare(headers.editTypes(), builder.substitutions, signature, reports, site)) return false;
         if (!checkDetachedStorage(syntax, bindings, headers, builder, id, node, signature, reports)) return false;
         if (action.kind.same(actExternalCall)) {
-            if (syntax.external(headers.external.selected(syntax, builder.output.ops.externalCall.get(action).target.declaration)).unsafe()) expansion.counts.append(node);
+            if (syntax.external(headers.external.selected(syntax, builder.output.ops.externalCall.get(action).target.declaration)).effects.unsafe) expansion.counts.append(node);
         } else if (action.kind.same(actFixedArrayZero) || action.kind.same(actFixedArrayElements)) {
             const types = headers.types();
             if (types.open(types.extent(action.type))) {

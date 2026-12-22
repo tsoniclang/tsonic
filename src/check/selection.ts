@@ -1,3 +1,4 @@
+import { IdList } from "../base/id-list.js";
 import { chargeCandidate } from "../model/charges.js";
 import { issueACCESS02, issueCALL03 } from "../model/codes.js";
 import { kindCallable, type Kind } from "../model/type-kinds.js";
@@ -6,17 +7,17 @@ import { isLeft, takeLeft, takeRight } from "../platform/choice.js";
 import type { LocalFlow } from "./locals.js";
 import { Candidate, infer } from "./inference.js";
 import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { MethodSelection } from "./call-actions.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Family } from "../binding/links.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { TypeList } from "../types/type-rows.js";
+import { type TypeList } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import { ChoiceArms, type PendingOperands } from "./literals.js";
@@ -27,7 +28,7 @@ export class ViableCandidates {
 
     constructor(count: uint32) {
         this.positions = new Uint32Vector(count);
-        this.signatures = new TypeList();
+        this.signatures = new IdList<TypeDomain>();
     }
 
     append(this: mut<ViableCandidates>, candidate: Candidate): void {
@@ -225,7 +226,7 @@ function checkContexts(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, 
         if (!reports.admitWork(chargeCandidate, rowCount(candidates), site)) return false;
         const firstPosition = rowAt(candidates, 0).position;
         const firstSignature = rowAt(candidates, 0).signature;
-        let expectations = new TypeList();
+        let expectations = new IdList<TypeDomain>();
         let same = true;
         for (let index: uint32 = 0; index < rowCount(candidates); index += 1) {
             const formal = headers.types().parameterType(rowAt(candidates, index).signature, slot);

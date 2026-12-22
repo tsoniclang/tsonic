@@ -1,7 +1,7 @@
 import { chargePublication } from "../model/charges.js";
 import { move, type owned } from "../platform/core.js";
 import { isLeft, takeLeft, takeRight } from "../platform/choice.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import { Closure } from "../binding/closure.js";
 import { ModulePaths } from "../binding/paths.js";
 import { selectRoots } from "../binding/modules.js";
@@ -9,7 +9,7 @@ import { bindProject } from "../binding/scopes.js";
 import { finish } from "../checked/finalize.js";
 import { Outcome } from "../checked/outcome.js";
 import { Problems } from "../model/admission.js";
-import type { DeclarationId } from "../model/ids.js";
+import { type DeclarationId } from "../base/ids.js";
 import { Reports } from "../model/issues.js";
 import { admit } from "../project/input.js";
 import type { SourceProject } from "../project/input-data.js";

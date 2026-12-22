@@ -6,12 +6,12 @@ import type { CaptureStore } from "./functions.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Action } from "../check/action-columns.js";
 import type { Actions } from "../check/operations.js";
-import type { CaptureId, InstanceId, NodeId } from "../model/ids.js";
+import { type CaptureId, type InstanceId, type NodeId } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
 import { move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import { AggregateTable, CallId, FailureId, Location, aggregate, direct, interfaceValue, isLocation, readDirect,
     storedLocation, takeStored, type Aggregate, type AggregateId, type FailureOrigin, type RuntimeValue, type Slot,

@@ -1,12 +1,13 @@
+import { Id } from "../base/id.js";
 import { chargeDependency } from "../model/charges.js";
 import { formConstructor, formFunction, formMethod, formModuleConstant, formStaticMethod, formTypeAlias,
     formTypeHead, formTypeName, formTypeParameter } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, NodeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type NodeDomain } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 
 export class HeaderId implements ImplicitlyCopyable {
@@ -113,7 +114,7 @@ export class HeaderInputs {
             : kind.same(formFunction) || kind.same(formMethod) || kind.same(formStaticMethod) || kind.same(formConstructor)
                 ? syntax.body(definition).index() : end;
         for (let position = first; position < end; position += 1) {
-            const site = new NodeId(position);
+            const site = new Id<NodeDomain>(position);
             const form = syntax.kind(site);
             if (!domain && form.same(formTypeParameter) && bindings.staticBound(site) !== null) {
                 position = syntax.subtreeEnd(site) - 1;

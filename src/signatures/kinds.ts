@@ -1,13 +1,14 @@
+import { Id } from "../base/id.js";
 import { chargeLiteral } from "../model/charges.js";
 import { formGroupedType, formIntegerArgument, formInterface, formTypeName } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
 import { StaticInput } from "../binding/binding-rows.js";
 import { grantsTransfer, type TransferCapability } from "../model/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
-import { type DeclarationId, NodeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type NodeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { Literal, positiveWord, readLiteral } from "../types/literals.js";
@@ -99,7 +100,7 @@ export class Kinds {
                         continue;
                     }
                     const previous = this.first.insert(binder.index(), role.id.position, head.index());
-                    if (previous !== null && !reports.report(Finding.duplicate(syntax.span(head), syntax.span(new NodeId(previous))))) return false;
+                    if (previous !== null && !reports.report(Finding.duplicate(syntax.span(head), syntax.span(new Id<NodeDomain>(previous))))) return false;
                     const thread = role.threadRequirement();
                     if (thread !== null) {
                         this.constrained.insert(owner.index(), 0, 0);
@@ -151,12 +152,12 @@ export class Kinds {
 
     staticBinder(node: NodeId): StaticInput | null {
         const index = this.statics.lookup(node.index(), 0);
-        return index === null ? null : new StaticInput(new NodeId(index));
+        return index === null ? null : new StaticInput(new Id<NodeDomain>(index));
     }
 
     binder(node: NodeId): NodeId | null {
         const index = this.requests.lookup(node.index(), 0);
-        return index === null ? null : new NodeId(index);
+        return index === null ? null : new Id<NodeDomain>(index);
     }
 
     unrestricted(owner: DeclarationId): boolean {

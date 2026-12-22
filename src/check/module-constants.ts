@@ -1,3 +1,5 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { chargeConstant } from "../model/charges.js";
 import { issueBODY02, issueLOCAL03 } from "../model/codes.js";
 import { kindVoid } from "../model/type-kinds.js";
@@ -5,11 +7,11 @@ import { typeName } from "../model/type-names.js";
 import { actArithmetic, actIndexCopy, actIndexRead } from "./action-kinds.js";
 import { formArrow, formBlock, formIndex, formShiftLeft, formShiftRight, formValueName } from "../syntax/forms.js";
 import { valueMode } from "../types/origins.js";
-import { NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../base/id-lists.js";
 import { checkIndex } from "./indexing.js";
 import type { Bindings } from "../binding/scopes.js";
 import { ScalarFacts } from "../evaluate/constants.js";
-import { type DeclarationId, NodeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type NodeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { shift } from "../model/operators.js";
 import type { Initializer } from "./preparation.js";
@@ -46,7 +48,7 @@ export class ModuleValues {
     private facts: ScalarFacts;
 
     constructor() {
-        this.counts = new NodeList();
+        this.counts = new IdList<NodeDomain>();
         this.facts = ScalarFacts.forInitializers();
     }
 
@@ -55,7 +57,7 @@ export class ModuleValues {
         const owner = frame.declaration;
         const end = bindings.extent(owner);
         while (frame.next < end) {
-            const site = new NodeId(frame.next);
+            const site = new Id<NodeDomain>(frame.next);
             if (!reports.admitWork(chargeConstant, 1, syntax.span(site))) return false;
             frame.next += 1;
             const form = syntax.kind(site);

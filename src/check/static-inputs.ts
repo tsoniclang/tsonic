@@ -5,7 +5,7 @@ import { actBindLocal, actLocalCopy, actLocalRead, actModuleConstant, actStaticR
 import { formArrow, formCall, formConst, formConstruct, formLet, formUninitializedLet } from "../syntax/forms.js";
 import { scalarOwner } from "../evaluate/eligibility.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type TypeId } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";

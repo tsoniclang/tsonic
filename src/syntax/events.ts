@@ -10,7 +10,7 @@ import { type Token, tokenAssign, tokenPlusAssign, tokenMinusAssign, tokenStarAs
 import { comparison, type NumericOperator, opAdd, opSubtract, opMultiply, opDivide, opRemainder, opBitAnd, opBitOr,
     opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual, opGreater, opGreaterEqual, opPositive, opNegate,
     opComplement } from "../model/operators.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 

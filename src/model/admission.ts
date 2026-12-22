@@ -6,7 +6,8 @@ import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
 import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type ByteWidth, narrowWidth } from "../platform/input.js";
 import { Charge, Counter, dimensionName, LimitIssue } from "./limits.js";
-import type { ModuleKey, ProjectLimits } from "./project.js";
+import type { ProjectLimits } from "../source/limits.js";
+import type { ModuleKey } from "../source/project.js";
 
 class InputIssueFields {
     readonly code: InputCode;

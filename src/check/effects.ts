@@ -1,9 +1,9 @@
 import { chargeFlow } from "../model/charges.js";
 import { kindNever } from "../model/type-kinds.js";
 import { actExternalCall, actMethodCall, actOperatorUpdate } from "./action-kinds.js";
-import { payload, read, whole, type Write } from "../model/external.js";
+import { payload, read, whole, type Write } from "../source/provider-effects.js";
 import type { Headers } from "../signatures/headers.js";
-import type { NodeId, TypeId } from "../model/ids.js";
+import { type NodeId, type TypeId } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";

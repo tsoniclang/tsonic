@@ -1,19 +1,21 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../model/charges.js";
 import { issueORIGIN01 } from "../model/codes.js";
 import { kindApplication, kindCallable, kindFixedArray, kindInterface, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { formArrow, formConstructor, formField, formGroupedType, formOriginMap, formSelfType, formTypeApplication,
     formTypeName, formUnionType } from "../syntax/forms.js";
-import { NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../base/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
 import { inputDepth, type LoanPath } from "../types/origin-projection.js";
 import { loanPaths } from "./origin-paths.js";
-import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { ParameterList, PassingMode } from "../types/type-rows.js";
+import { type ParameterList, type PassingMode } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import { mutableMode, readMode, valueMode, type ResultMode, ResultBinding, type ResultBindingId } from "../types/origins.js";
 
@@ -73,7 +75,7 @@ class OriginMaps {
         this.matched = new PairIndex();
         this.terms = new PairIndex();
         this.maps = new PairIndex();
-        this.entries = new NodeList();
+        this.entries = new IdList<NodeDomain>();
     }
 
     select(this: mut<OriginMaps>, syntax: Syntax, bindings: Bindings, term: NodeId, field: DeclarationId,
@@ -96,7 +98,7 @@ class OriginMaps {
         const entry = this.terms.lookup(term.index(), field.index());
         if (entry === null) return null;
         this.matched.insert(entry, 0, 0);
-        return conventionRoot(syntax, syntax.child(new NodeId(entry), 1));
+        return conventionRoot(syntax, syntax.child(new Id<NodeDomain>(entry), 1));
     }
 
     complete(syntax: Syntax, reports: mut<Reports>): boolean {
@@ -141,7 +143,7 @@ function choose(syntax: Syntax, bindings: Bindings, types: Types, owner: Declara
         const end = syntax.subtreeEnd(term);
         if (!reports.admitWork(chargeHeaders.work, end - term.index(), syntax.span(term))) return false;
         for (let position = term.index(); position < end; position += 1) {
-            const leaf = new NodeId(position);
+            const leaf = new Id<NodeDomain>(position);
             const kind = syntax.kind(leaf);
             if (kind.same(formGroupedType) || kind.same(formUnionType)) continue;
             const parameter = kind.same(formTypeName) ? bindings.originParameter(signature, leaf) : null;

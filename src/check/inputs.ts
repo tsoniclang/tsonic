@@ -2,7 +2,7 @@ import { chargeAccess } from "../model/charges.js";
 import { kindNominal } from "../model/type-kinds.js";
 import { formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { NodeId, TypeId } from "../model/ids.js";
+import { type NodeId, type TypeId } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
 import { move, type mut } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";

@@ -1,10 +1,11 @@
-import { DeclarationList } from "../model/id-lists.js";
+import { IdList } from "../base/id-list.js";
+import { type DeclarationList } from "../base/id-lists.js";
 import type { Types } from "../types/formation.js";
 import type { ResultBinding, ResultBindingId } from "../types/origins.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type TypeId, type DeclarationDomain } from "../base/ids.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 
 export class PlaceId implements ImplicitlyCopyable {
     private readonly position: uint32;
@@ -66,7 +67,7 @@ class SupportPaths {
     private keys: PairIndex | null;
 
     constructor() {
-        this.fields = new DeclarationList();
+        this.fields = new IdList<DeclarationDomain>();
         this.prefixes = new PairIndex();
         this.keys = null;
     }

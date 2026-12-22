@@ -1,3 +1,5 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { chargeConformance, chargeRelation } from "../model/charges.js";
 import { kindInterface, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { actAwait, actClosure, actCoalesce, actComptime, actConditional, actExternalCall, actGroup, actMethodCall,
@@ -13,9 +15,9 @@ import { type HeaderUse, callableUse, modifierUse, headerAnnotation, headerArity
     headerReceiverParameter, headerRequirement, headerSignatureInput, headerSignatureName, headerStaticArgument,
     headerStaticBound, headerTypeAlias, headerTypeArguments, headerTypeHead, headerTypeName, headerTypeParameter,
     headerTypeParameterName, headerTypeParameters } from "./header-uses.js";
-import { DeclarationList, NodeList } from "../model/id-lists.js";
+import { type DeclarationList, type NodeList } from "../base/id-lists.js";
 import { type ResultMode } from "../types/origins.js";
-import { ownedPassing, readPassing, TypeList } from "../types/type-rows.js";
+import { ownedPassing, readPassing } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import { InterfaceSupply } from "./interfaces.js";
@@ -30,12 +32,13 @@ import type { Initialization } from "./initialization.js";
 import { Replacements } from "./receiver.js";
 import type { ConstantValue } from "../types/value.js";
 import { FailureChecks } from "./failures.js";
-import { editLast } from "../platform/stack.js";
+import { editLast } from "../base/stack.js";
 import { Preparation } from "./preparation.js";
-import { DeclarationId, NodeId, ScopeId, TypeId, instanceKey, type InstanceId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type ScopeId, type TypeId, instanceKey, type InstanceId,
+    type DeclarationDomain, type NodeDomain, type TypeDomain } from "../base/ids.js";
 import { move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import { Substitutions } from "../types/substitution.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -76,9 +79,9 @@ export class BodyBuilder {
         this.substitutions = new Substitutions(null);
         this.definitions = createList<Definition | null>();
         this.bindings = Bindings;
-        this.payloads = new NodeList();
-        this.roots = new NodeList();
-        this.moduleRequests = new NodeList();
+        this.payloads = new IdList<NodeDomain>();
+        this.roots = new IdList<NodeDomain>();
+        this.moduleRequests = new IdList<NodeDomain>();
         this.decided = new Uint32Vector(nodes);
     }
 
@@ -101,7 +104,7 @@ export class BodyBuilder {
     private annotation(this: mut<BodyBuilder>, syntax: Syntax, start: NodeId, end: uint32,
         declaration: DeclarationId, slot: uint32 | null): void {
         for (let index = start.index(); index < end; index += 1) {
-            const type = new NodeId(index);
+            const type = new Id<NodeDomain>(index);
             const kind = syntax.kind(type);
             if (this.bindings.originTerm(type)) this.associate(type, headerOriginTerm, declaration, slot);
             else if (syntax.staticLiteral(type) || this.bindings.staticInput(type) !== null) this.associate(type, headerStaticArgument, declaration, slot);
@@ -150,7 +153,7 @@ export class BodyBuilder {
                         : headerConstraintApplication, declaration, null);
                     this.associate(syntax.child(bound, 0), headerTypeHead, declaration, null);
                     if (constructor) this.associate(first, headerArityLiteral, declaration, null);
-                    this.annotation(syntax, constructor ? new NodeId(first.index() + 1) : first, syntax.subtreeEnd(bound), declaration, null);
+                    this.annotation(syntax, constructor ? new Id<NodeDomain>(first.index() + 1) : first, syntax.subtreeEnd(bound), declaration, null);
                 }
             }
         }
@@ -230,7 +233,7 @@ export class BodyBuilder {
     private expressions(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, start: uint32, extent: uint32): void {
         let position = start;
         while (position < extent) {
-            const node = new NodeId(position);
+            const node = new Id<NodeDomain>(position);
             const form = syntax.kind(node);
             this.associate(node, form.same(formBlock) ? headerBlock : form.same(formTypeArguments) ? headerTypeArguments : null, declaration, null);
             position += 1;
@@ -312,7 +315,7 @@ export class BodyBuilder {
         const form = syntax.kind(root);
         if (!form.same(formConditional) && !form.same(formCoalesce)) return true;
         // Commit only after the enclosing use has selected its convention.
-        let pending = new NodeList();
+        let pending = new IdList<NodeDomain>();
         pending.append(root);
         while (pending.count() !== 0) {
             const choice = pending.pop();
@@ -355,7 +358,7 @@ export class BodyBuilder {
             if (!headers.types().kind(arm).same(kindInterface)) continue;
             const width = headers.types().argumentCount(arm);
             if (!reports.admitWork(chargeConformance, width, site)) return false;
-            let argumentsList = new TypeList();
+            let argumentsList = new IdList<TypeDomain>();
             for (let slot: uint32 = 0; slot < width; slot += 1) argumentsList.append(headers.types().argument(arm, slot));
             const contract = headers.types().nominalOwner(arm);
             const claim = headers.directClaim(this.substitutions, receiver, source, contract, argumentsList, reports, site);
@@ -521,7 +524,7 @@ export class BodyBuilder {
         const owner = this.output.declarations.at(site.index());
         if (this.checking && !this.preparation.checkingArrow()
             && this.activeScopes().declaration.index() + 1 === owner) return currentInventory;
-        return owner === 0 ? null : this.checkedInventory(new DeclarationId(owner - 1));
+        return owner === 0 ? null : this.checkedInventory(new Id<DeclarationDomain>(owner - 1));
     }
 
     releaseAt(site: NodeId, instance: InstanceId | null): ReleaseSlot | null {
@@ -566,7 +569,7 @@ export class BodyBuilder {
         if (rowAt(this.definitions, declaration.index()) !== null) throw new Error("Already completed body");
         if (body !== null && body.declaration().index() !== declaration.index()) throw new Error("Crossed body inventory");
         if (scopes.releaseCount() > 0 && !syntax.isTemplate(declaration.index())) {
-            if (this.releaseRoots === null) this.releaseRoots = new DeclarationList();
+            if (this.releaseRoots === null) this.releaseRoots = new IdList<DeclarationDomain>();
             this.releaseRoots.append(declaration);
         }
         const inventory = new ScopeTableId(rowCount(this.output.inventories));

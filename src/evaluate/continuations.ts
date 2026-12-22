@@ -4,9 +4,9 @@ import type { BodyBuilder } from "../check/contexts.js";
 import { actComptime, actConditionalLocalWrite, actConditionalParameterWrite, actConstantRead, actFieldCopy,
     actFieldPlace, actFieldRead, actGroup, actIndexCopy, actIndexPlace, actIndexRead, actInitializeLocal,
     actInitializeParameter, actReplaceLocal, actReplaceParameter, type ActionKind } from "../check/action-kinds.js";
-import type { NodeId } from "../model/ids.js";
+import { type NodeId } from "../base/ids.js";
 import type { EvaluationSite } from "../model/limits.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import type { Fault } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";

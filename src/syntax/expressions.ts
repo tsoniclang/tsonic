@@ -142,6 +142,7 @@ function typeArguments(scanner: mut<Scanner>, events: mut<Completions>, depth: u
 
 function callAngles(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32, reports: mut<Reports>): boolean {
     if (!scanner.beginCallAngles()) return false;
+    const saved = scanner.bookmark();
     const start = scanner.start();
     const first = events.count();
     const text = events.textCount();
@@ -149,7 +150,7 @@ function callAngles(scanner: mut<Scanner>, events: mut<Completions>, depth: uint
     const closer = reports.admitNodes(chargeType, 1, scanner.span()) ? typeArguments(scanner, events, depth, reports) : null;
     const commit = closer !== null && scanner.kind().same(tokenLParen);
     reports.settleSyntaxTrial(commit);
-    scanner.settleAngle(commit);
+    if (!commit) scanner.restore(saved);
     if (closer !== null && commit) events.close(formTypeArguments, scanner.range(start, closer), first);
     else events.discard(first, text);
     return commit;

@@ -3,7 +3,7 @@ import { issueUNSAFE03 } from "../model/codes.js";
 import { numeric } from "../model/type-kinds.js";
 import { formArrow, formCall } from "../syntax/forms.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
-import type { NodeId } from "../model/ids.js";
+import { type NodeId } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import { compareWide, negateWide, shiftLeftWide, signedWide, wideInteger, wideWord } from "../platform/wide.js";
@@ -24,11 +24,11 @@ export function inlineOperand(syntax: Syntax, call: NodeId): NodeId | null {
 export function checkConditions(syntax: Syntax, builder: mut<BodyBuilder>, headers: mut<Headers>, facts: mut<ScalarFacts>,
     site: NodeId, target: NamedFunction, reports: mut<Reports>): boolean {
     const contract = syntax.external(headers.external.selected(syntax, target.declaration));
-    if (!contract.unsafe()) return true;
+    if (!contract.effects.unsafe) return true;
     const count = contract.parameterCount();
     if (!reports.admitWork(chargeCandidate, count, syntax.span(site))) return false;
     for (let index: uint32 = 0; index < count; index += 1) {
-        if (!contract.parameter(index).excludesMinimum) continue;
+        if (!contract.parameter(index).excludesMinimum()) continue;
         const input = syntax.argument(site, index);
         const fact = facts.operand(syntax, builder, headers, input, reports);
         if (fact === null) return false;

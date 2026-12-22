@@ -1,14 +1,15 @@
+import { Id } from "../base/id.js";
 import { chargeSpecialization } from "../model/charges.js";
 import { formBlock, formFor } from "../syntax/forms.js";
 import { type ExitReason, exitNormal } from "./control.js";
-import { NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../base/id-lists.js";
 import type { ReleaseSlot } from "./release-profile.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Reports } from "../model/issues.js";
 import { Instances, type Instance } from "./instances.js";
-import { DeclarationId, NodeId, ScopeId, type InstanceId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type ScopeId, type InstanceId, type NodeDomain } from "../base/ids.js";
 import { move, Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 
@@ -189,7 +190,7 @@ export class CheckedScopes {
         const start = syntax.loopTest(loop) ?? syntax.loopStep(loop) ?? syntax.loopBody(loop);
         const end = syntax.subtreeEnd(loop);
         for (let position = start.index(); position < end; position += 1) {
-            const node = new NodeId(position);
+            const node = new Id<NodeDomain>(position);
             const kind = syntax.kind(node);
             if (!kind.same(formBlock) && !kind.same(formFor)) continue;
             const slot = bindings.scopeOf(node).index() - this.first().index();

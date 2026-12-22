@@ -1,18 +1,19 @@
+import { IdList } from "../base/id-list.js";
 import { chargeStorage } from "../model/charges.js";
 import { issueORIGIN02, issueFINISH02 } from "../model/codes.js";
 import { kindApplication, kindCallable, kindError, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal,
     kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../model/type-kinds.js";
 import { formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { TypeList } from "../types/type-rows.js";
+import { type TypeList } from "../types/type-rows.js";
 import type { Substitutions } from "../types/substitution.js";
 
 export class ReleaseRole implements ImplicitlyCopyable {
@@ -145,8 +146,8 @@ class StorageWork {
     persistent: TypeList;
 
     constructor() {
-        this.inline = new TypeList();
-        this.persistent = new TypeList();
+        this.inline = new IdList<TypeDomain>();
+        this.persistent = new IdList<TypeDomain>();
     }
 
     append(this: mut<StorageWork>, type: TypeId, detached: boolean): void {
@@ -222,7 +223,7 @@ export class Releases {
             } else if (kind.same(kindNominal)) {
                 if (this.trivial !== null && this.trivial.lookup(type.index(), 0) !== null) continue;
                 if (!detached && !contingent && duty === null && !headers.types().open(type)) {
-                    if (candidates === null) candidates = new TypeList();
+                    if (candidates === null) candidates = new IdList<TypeDomain>();
                     candidates.append(type);
                 }
                 const owner = headers.types().nominalOwner(type);

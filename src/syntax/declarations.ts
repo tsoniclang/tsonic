@@ -8,10 +8,10 @@ import { tokenAssign, tokenAt, tokenColon, tokenComma, tokenDot, tokenEnd, token
     tokenLBracket, tokenLParen, tokenLess, tokenOther, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon,
     tokenStar, tokenWord } from "../model/token.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { SourceCursor } from "../model/source.js";
+import { SourceCursor } from "../source/cursor.js";
 import type { SourceText } from "../platform/text.js";
-import type { ModuleKey, UnitSource } from "../model/project.js";
-import { Span } from "../model/span.js";
+import type { ModuleKey, UnitSource } from "../source/project.js";
+import { Span } from "../source/span.js";
 import { move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Completions } from "./events.js";
 import { binding, failure, keyword, memberBinding, reserved, word } from "./grammar.js";

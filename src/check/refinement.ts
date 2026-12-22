@@ -5,13 +5,13 @@ import { type BranchOutcome, thenOnly, elseOnly, eitherArm, branchOutcome } from
 import { type SyntaxForm, formCoalesce, formConditional, formLogicalAnd, formLogicalNot, formLogicalOr } from "../syntax/forms.js";
 import type { Headers } from "../signatures/headers.js";
 import { partitionAbsence } from "../types/patterns.js";
-import type { NodeId, TypeId } from "../model/ids.js";
+import { type NodeId, type TypeId } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
-import { PairIndex } from "../platform/pair-index.js";
+import type { Span } from "../source/span.js";
+import { PairIndex } from "../base/pair-index.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Partition } from "../types/type-rows.js";
+import { type Partition } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";

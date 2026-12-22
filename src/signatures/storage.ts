@@ -1,18 +1,20 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { chargePublication, chargeStorage } from "../model/charges.js";
 import { issueSIG06 } from "../model/codes.js";
 import { kindFixedArray, kindNominal, kindUnion, kindVariable } from "../model/type-kinds.js";
 import { formClass, formField } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { editLast } from "../platform/stack.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { editLast } from "../base/stack.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Substitutions } from "../types/substitution.js";
-import { TypeList } from "../types/type-rows.js";
+
 import type { Types } from "../types/formation.js";
 import type { Annotations } from "./type-syntax.js";
 
@@ -104,7 +106,7 @@ export class Storage {
             if (previous !== null) return new SchemaId(previous);
             const width = types.argumentCount(type);
             if (!reports.admitWork(chargeStorage, width, syntax.span(definition))) return null;
-            let argumentsList = new TypeList();
+            let argumentsList = new IdList<TypeDomain>();
             for (let index: uint32 = 0; index < width; index += 1) {
                 const argument = types.argument(type, index);
                 argumentsList.append(types.projectsStorage(argument) ? argument : types.argument(template, index));
@@ -141,10 +143,10 @@ export class Storage {
         if (bindings.count() === 0) return true;
         const origin = syntax.span(syntax.definition(0));
         if (!reports.admitWork(chargePublication.work, count, origin)) return false;
-        let pending = new TypeList();
+        let pending = new IdList<TypeDomain>();
         let seen = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) {
-            const type = new TypeId(index);
+            const type = new Id<TypeDomain>(index);
             if (types.kind(type).same(kindNominal) && types.argumentCount(type) !== 0 && !types.open(type)) pending.append(type);
         }
         while (pending.count() !== 0) {

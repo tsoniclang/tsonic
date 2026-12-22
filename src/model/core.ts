@@ -4,7 +4,7 @@ import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, do
 import { typeName } from "./type-names.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import { TextIndex } from "../platform/text-index.js";
+import { TextIndex } from "../base/text-index.js";
 
 export function unreachable(_alternative: never): never {
     throw new Error("Unhandled alternative");

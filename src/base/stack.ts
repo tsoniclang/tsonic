@@ -1,5 +1,5 @@
-import { invalidRange, type mut } from "./core.js";
-import { editRow, type List, rowCount } from "./list.js";
+import { invalidRange, type mut } from "../platform/core.js";
+import { editRow, type List, rowCount } from "../platform/list.js";
 
 export function editLast<Value>(rows: mut<List<Value>>): mut<Value> {
     const count = rowCount(rows);

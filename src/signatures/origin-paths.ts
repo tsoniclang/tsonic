@@ -1,15 +1,16 @@
+import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../model/charges.js";
 import { formClass, formField, formFunctionType, formGroupedType, formInterface, formTypeAlias, formTypeApplication,
     formTypeName, formUnionType } from "../syntax/forms.js";
-import { DeclarationList } from "../model/id-lists.js";
+import { type DeclarationList } from "../base/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type DeclarationDomain } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { LoanPath, type OriginLayouts } from "../types/origin-projection.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { editLast } from "../platform/stack.js";
+import { PairIndex } from "../base/pair-index.js";
+import { editLast } from "../base/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 import { mutableMode, readMode, valueMode, commonOrigin, leafOrigin, subtreeOrigin, type ResultMode } from "../types/origins.js";
 
@@ -94,7 +95,7 @@ class Traversal {
         const cursor = popRow(this.pending);
         if (this.fields !== null) this.fields.truncate(cursor.depth);
         if (cursor.field !== null) {
-            if (this.fields === null) this.fields = new DeclarationList();
+            if (this.fields === null) this.fields = new IdList<DeclarationDomain>();
             this.fields.append(cursor.field);
         }
         this.close(cursor.scopeCount, syntax, bindings, empty);
@@ -226,7 +227,7 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
         } else if (!kind.same(formFunctionType)) continue;
         if (!reports.admitWork(chargeHeaders.work, walk.depth(), site)) return null;
         walk.leaves += 1;
-        let fields = new DeclarationList();
+        let fields = new IdList<DeclarationDomain>();
         for (let i: uint32 = 0; i < walk.depth(); i += 1) fields.append(walk.field(i));
         if (cursor.opaque && rowCount(result) !== 0 && editLast(result).merge(fields, access)) continue;
         const shape = cursor.opaque ? commonOrigin : generic ? subtreeOrigin : access.value() ? commonOrigin : leafOrigin;

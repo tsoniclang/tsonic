@@ -82,8 +82,8 @@ test("all static imports obey decision ownership and runtime imports are acyclic
     checkCycles(graph);
     assert.throws(() => checkCycles(new Map([["a", ["b"]], ["b", ["a"]]])), /Runtime cycle/);
     for (const [file, specifier] of [
-        ["model/ids.ts", "../project/node.js"], ["project/input.ts", "./../project/node.js"],
-        ["model/ids.ts", "node:fs"], ["index.ts", "node:child_process"], ["syntax/tree.ts", "typescript"],
+        ["base/ids.ts", "../project/node.js"], ["project/input.ts", "./../project/node.js"],
+        ["base/ids.ts", "node:fs"], ["index.ts", "node:child_process"], ["syntax/tree.ts", "typescript"],
         ["syntax/tree.ts", "../check/control.js"], ["check/places.ts", "../checked/finalize.js"],
         ["evaluate/constants.ts", "../check/session.js"], ["evaluate/frame.ts", "../binding/modules.js"],
     ] as const) {

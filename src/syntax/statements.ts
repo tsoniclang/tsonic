@@ -8,7 +8,7 @@ import { issueSYN12 } from "../model/codes.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { editLast } from "../platform/stack.js";
+import { editLast } from "../base/stack.js";
 import { assignment, type Completions } from "./events.js";
 import { type Operator, readExpression, startsExpression } from "./expressions.js";
 import { binding, failure, keyword, word } from "./grammar.js";

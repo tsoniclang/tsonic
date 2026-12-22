@@ -1,12 +1,12 @@
 import { type CrossingId, Crossings } from "./continuations.js";
 import type { FragmentId } from "./fragments.js";
 import { Dependencies, type InputId, View } from "./dependencies.js";
-import type { NodeId, TypeId } from "../model/ids.js";
+import { type NodeId, type TypeId } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
-import { Span } from "../model/span.js";
+import { Span } from "../source/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Types } from "../types/formation.js";
 
 export class State implements ImplicitlyCopyable {

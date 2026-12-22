@@ -1,14 +1,15 @@
+import { Id } from "../base/id.js";
 import { chargeConformance, chargeSpecialization } from "../model/charges.js";
 import { issueBOUND01 } from "../model/codes.js";
 import { kindNominal, kindVariable } from "../model/type-kinds.js";
-import { DeclarationId, type InstanceId, NodeId, type TypeId } from "../model/ids.js";
+import { type DeclarationId, type InstanceId, type NodeId, type TypeId, type DeclarationDomain } from "../base/ids.js";
 import { type InterfaceSupply, WitnessSlot } from "./interfaces.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Environment } from "../types/type-rows.js";
+import { type Environment } from "../types/type-rows.js";
 import type { BodyBuilder } from "./contexts.js";
 import { Destination } from "./instances.js";
 
@@ -76,7 +77,7 @@ export function linkInterface(syntax: Syntax, headers: mut<Headers>, builder: mu
     const first = owner.index() + 1 + builder.output.instances.interfaces.table(witness).count();
     for (let next = first; next < limit && syntax.belongsTo(next, owner.index()); next += 1) {
         if (!reports.admitWork(chargeConformance, 1, site)) return false;
-        const requirement = new DeclarationId(next);
+        const requirement = new Id<DeclarationDomain>(next);
         const declaration = headers.implementation(claim.head, requirement);
         if (declaration === null) {
             builder.preparation.requireWitness(head, requirement, node);

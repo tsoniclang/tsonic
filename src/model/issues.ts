@@ -13,9 +13,9 @@ import { typeName } from "./type-names.js";
 import { move, Error, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Charge, Counter, type EvaluationSite, EvaluationTrail, type TrailMark, LimitIssue } from "./limits.js";
-import { OrderedPositions } from "./order.js";
-import type { ProjectLimits } from "./project.js";
-import { compareSpans, type Span } from "./span.js";
+import { OrderedPositions } from "../base/order.js";
+import type { ProjectLimits } from "../source/limits.js";
+import { compareSpans, type Span } from "../source/span.js";
 import type { Expectation, Production, TokenKind } from "./token.js";
 import { type Location, Diagnostic, Diagnostics } from "./diagnostics.js";
 

@@ -1,10 +1,11 @@
+import { Id } from "../base/id.js";
 import { chargeDependency } from "../model/charges.js";
 import { formTypeAlias, formTypeHead, formTypeName } from "../syntax/forms.js";
-import { type DeclarationId, NodeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type NodeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Bindings } from "./scopes.js";
 
@@ -30,7 +31,7 @@ class Expansion {
     next(this: mut<Expansion>, syntax: Syntax, bindings: Bindings): NodeId | null {
         while (true) {
             while (this.position < this.end) {
-                const site = new NodeId(this.position);
+                const site = new Id<NodeDomain>(this.position);
                 this.position += 1;
                 if (syntax.kind(site).same(formTypeName) || syntax.kind(site).same(formTypeHead)) return site;
             }

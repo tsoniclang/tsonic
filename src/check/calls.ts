@@ -1,3 +1,4 @@
+import { IdList } from "../base/id-list.js";
 import { chargeCandidate, chargeSubstitution } from "../model/charges.js";
 import { issueCALL01, issueCALL03, issueCAP04, issueFIELD02, issueFINISH03, issueMOVE01, issueNUM03, issueSIG01,
     issueUNSAFE01, issueUNSAFE02 } from "../model/codes.js";
@@ -15,12 +16,12 @@ import type { LocalFlow } from "./locals.js";
 import { partition } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
 import { conversionRule, explicitCopy, type CoreDeclaration } from "../model/core.js";
-import { type DeclarationId, type NodeId, sameDeclarationId, type TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, sameDeclarationId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { readPassing, ParameterList, TypeList } from "../types/type-rows.js";
+import { readPassing, ParameterList } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import { type Alternatives, argumentType, argumentsReady, type Candidates, commitArguments, commitSelection, mismatch, rankCandidates } from "./selection.js";
@@ -82,7 +83,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     let type = headers.declaredType(syntax, classOwner);
     if (supplied !== 0) {
         if (!reports.admitWork(chargeSubstitution, supplied, syntax.span(target))) return null;
-        let argumentsList = new TypeList();
+        let argumentsList = new IdList<TypeDomain>();
         for (let index: uint32 = 0; index < supplied; index += 1) {
             const argument = headers.typeAt(syntax.child(target, index + 1));
             if (argument === null) return null;
@@ -308,8 +309,8 @@ function commitOverload(syntax: Syntax, bindings: Bindings, headers: mut<Headers
         const position = headers.external.lookup(definition);
         if (position === null) return null;
         const contract = syntax.external(position);
-        if (!builder.preparation.trial() && contract.unsafe() !== (acknowledgement !== null)) {
-            reports.report(Finding.external(contract.unsafe() ? issueUNSAFE01 : issueUNSAFE02, syntax.span(call),
+        if (!builder.preparation.trial() && contract.effects.unsafe !== (acknowledgement !== null)) {
+            reports.report(Finding.external(contract.effects.unsafe ? issueUNSAFE01 : issueUNSAFE02, syntax.span(call),
                 syntax.span(bindings.nameNode(declaration))));
             return null;
         }

@@ -1,14 +1,16 @@
+import { Id } from "../base/id.js";
 import { chargeBinding } from "../model/charges.js";
 import { issueLINK06 } from "../model/codes.js";
 import { formBlock, formClass, formConstructorName, formField, formFor, formMember, formModuleConstant,
     formStaticMethod, formTypeHead, formTypeName, formValueName } from "../syntax/forms.js";
 import { coreModule, type CoreDeclaration, type CoreCatalog, valueRole } from "../model/core.js";
-import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
+import { type DeclarationId, type NameId, type NodeId, type ScopeId, type DeclarationDomain,
+    type NodeDomain, type ScopeDomain } from "../base/ids.js";
 import type { SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { rowAt } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Closure } from "./closure.js";
 import { Family, Links, ValueBinding, type NamedLink, TypeBinding } from "./links.js";
@@ -62,7 +64,7 @@ export class Bindings {
     }
 
     moduleScope(id: DeclarationId): ScopeId {
-        return new ScopeId(this.tree.fileOf(this.definition(id)).position);
+        return new Id<ScopeDomain>(this.tree.fileOf(this.definition(id)).position);
     }
 
     scopeCount(): uint32 { return this.rows.owners.count() + this.tree.fileCount(); }
@@ -70,11 +72,11 @@ export class Bindings {
 
     declarationAt(position: uint32): DeclarationId {
         if (!isUint32(position) || position >= this.count()) invalidRange("Invalid declaration");
-        return new DeclarationId(position);
+        return new Id<DeclarationDomain>(position);
     }
 
     definition(id: DeclarationId): NodeId { return this.tree.definition(id.index()); }
-    nameNode(id: DeclarationId): NodeId { return new NodeId(this.rows.names.at(id.index())); }
+    nameNode(id: DeclarationId): NodeId { return new Id<NodeDomain>(this.rows.names.at(id.index())); }
 
     extent(id: DeclarationId): uint32 { return this.tree.definitionEnd(id.index()); }
 
@@ -92,7 +94,7 @@ export class Bindings {
         if (!isUint32(slot) || slot >= this.fieldCount(owner)) invalidRange("Invalid field position");
         const position = this.rows.fields.lookup(owner.index(), slot);
         if (position === null) throw new Error("Missing field");
-        return new DeclarationId(position);
+        return new Id<DeclarationDomain>(position);
     }
 
     fieldPosition(owner: DeclarationId, field: DeclarationId): uint32 {
@@ -132,7 +134,7 @@ export class Bindings {
     scopeOf(block: NodeId): ScopeId {
         const kind = this.tree.kind(block);
         if (!kind.same(formBlock) && !kind.same(formFor)) throw new Error("Expected lexical scope");
-        return new ScopeId(this.rows.resolutions.at(block.index()));
+        return new Id<ScopeDomain>(this.rows.resolutions.at(block.index()));
     }
 
     ownerOf(scope: ScopeId): DeclarationId | null {
@@ -142,12 +144,12 @@ export class Bindings {
 
     blockNode(scope: ScopeId): NodeId {
         if (scope.index() < this.tree.fileCount()) throw new Error("Module scope has no block");
-        return new NodeId(this.rows.blocks.at(scope.index() - this.tree.fileCount()));
+        return new Id<NodeDomain>(this.rows.blocks.at(scope.index() - this.tree.fileCount()));
     }
 
     wildcardOwner(site: NodeId): NodeId | null {
         const owner = this.rows.wildcards.lookup(site.index(), 0);
-        return owner === null ? null : new NodeId(owner);
+        return owner === null ? null : new Id<NodeDomain>(owner);
     }
 
     variable(owner: uint32, name: NameId): uint32 | null {
@@ -189,7 +191,7 @@ export class Bindings {
         if (this.extentArgument(site)) return this.rows.inputs.lookup(site.index(), 0) === null ? null : extentInput;
         const target = this.rows.inputBinders.lookup(site.index(), 0);
         if (target === null) return null;
-        const binder = new NodeId(target);
+        const binder = new Id<NodeDomain>(target);
         return this.staticBound(binder) === null ? null : new StaticInput(binder);
     }
 
@@ -304,7 +306,7 @@ export class Bindings {
             throw new Error("Expected value in this initializer");
         }
         const row = this.rows.resolutions.at(node.index());
-        return row === 0 ? this.moduleValue(node) : ValueBinding.localValue(new NodeId(row - 1));
+        return row === 0 ? this.moduleValue(node) : ValueBinding.localValue(new Id<NodeDomain>(row - 1));
     }
 
     value(scope: ScopeId, node: NodeId): ValueBinding | null {
@@ -315,7 +317,7 @@ export class Bindings {
             throw new Error("Expected value in this module");
         }
         const row = this.rows.resolutions.at(node.index());
-        if (row !== 0) return ValueBinding.localValue(new NodeId(row - 1));
+        if (row !== 0) return ValueBinding.localValue(new Id<NodeDomain>(row - 1));
         const name = syntax.nameId(node);
         const position = this.parameterPosition(scope, name);
         if (position !== null) return ValueBinding.parameter(position);

@@ -1,5 +1,5 @@
-import { invalidRange, isUint32, type mut, type uint32 } from "./core.js";
-import { createNames, findName, internName, nameAt, nameCount, type Names } from "./names.js";
+import { invalidRange, isUint32, type mut, type uint32 } from "../platform/core.js";
+import { createNames, findName, internName, nameAt, nameCount, type Names } from "../platform/names.js";
 
 export class TextIndex {
     private names: Names;

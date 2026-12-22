@@ -16,7 +16,7 @@ import type { LocalFlow } from "./locals.js";
 import { type Alternatives, argumentsReady, Candidates, commitSelection, rankCandidates } from "./selection.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import { floating } from "../model/core.js";
-import type { NodeId, TypeId } from "../model/ids.js";
+import { type NodeId, type TypeId } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { comparison, integerOnly, type NumericOperator, operatorSlot, shift, type SlotOperator, opAdd, opSubtract,
     opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight } from

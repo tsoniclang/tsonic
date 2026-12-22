@@ -4,7 +4,7 @@ import { typeName } from "../model/type-names.js";
 import { actAndThen, actConditional, actEqual, actNot, actNotEqual, actOrElse } from "./action-kinds.js";
 import { formLogicalAnd, formLogicalNot, formStrictEqual } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { NodeId, TypeId } from "../model/ids.js";
+import { type NodeId, type TypeId } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";

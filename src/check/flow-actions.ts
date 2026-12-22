@@ -2,9 +2,9 @@ import { actBreak, actContinue, type ActionKind } from "./action-kinds.js";
 import { type BranchOutcome, type ExitReason, exitBreak, exitContinue } from "./control.js";
 import type { Holding } from "./continuations.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import type { Place } from "./places.js";
-import type { NodeId, TypeId } from "../model/ids.js";
+import { type NodeId, type TypeId } from "../base/ids.js";
 import { Error, type borrow, type ImplicitlyCopyable, invalidRange, move, type mut, type owned, type uint32 } from "../platform/core.js";
 
 export function jumpKind(exit: ExitReason): ActionKind {

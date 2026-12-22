@@ -1,10 +1,10 @@
 import { chargeFlow } from "../model/charges.js";
-import type { NodeId } from "../model/ids.js";
+import { type NodeId } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 
 export class CrossingId implements ImplicitlyCopyable {
     private readonly position: uint32;

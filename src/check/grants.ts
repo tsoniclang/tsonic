@@ -1,17 +1,18 @@
+import { IdList } from "../base/id-list.js";
 import { chargeAccess } from "../model/charges.js";
 import { issueACCESS03, issueARROW02, issueSUSPEND03 } from "../model/codes.js";
 import { actClosure, actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, actIndexPlace, actIndexRead } from "./action-kinds.js";
 import type { CapturePlan } from "./environment.js";
 import { formArrow, formArrowParameter, formMethod, formParameter } from "../syntax/forms.js";
-import type { Span } from "../model/span.js";
-import { editLast } from "../platform/stack.js";
-import { NodeList } from "../model/id-lists.js";
+import type { Span } from "../source/span.js";
+import { editLast } from "../base/stack.js";
+import { type NodeList } from "../base/id-lists.js";
 import { retainPrepared } from "./transport.js";
 import { capturePlace } from "./captures.js";
 import { Loans, Support } from "./loans.js";
 import type { Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -81,7 +82,7 @@ export class Grants {
         this.projections = null;
         this.active = createList<Grant>();
         this.firstExclusive = null;
-        this.prepared = suspension ? new NodeList() : null;
+        this.prepared = suspension ? new IdList<NodeDomain>() : null;
     }
 
     start(this: mut<Grants>, writes: mut<Initialization>, node: NodeId): void {

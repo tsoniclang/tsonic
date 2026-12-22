@@ -1,11 +1,11 @@
-import { compareSpans } from "./span.js";
+import { compareSpans } from "../source/span.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
-import { move, Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
+import { is, move, Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { codeName, type SourceCode } from "./limits.js";
-import type { ModuleKey, UnitSource } from "./project.js";
-import type { LineLookup } from "./source.js";
-import { readSpan, type Span } from "./span.js";
+import type { ModuleKey, UnitSource } from "../source/project.js";
+import { Position, type LineLookup } from "../source/position.js";
+import { readSpan, type Span } from "../source/span.js";
 import type { Production } from "./token.js";
 import type { Actual, Expected, Finding, SourceIndex } from "./issues.js";
 
@@ -16,15 +16,13 @@ class LocationFields {
     readonly column: uint32;
 
     constructor(span: Span, unit: UnitSource, point: LineLookup) {
-        const line = point.ordinal();
-        const column = point.column();
-        if (span.key().compare(unit.key()) !== 0 || line === null || column === null || !span.within(unit.text().length)) {
+        if (!is<Position>(point) || span.key().compare(unit.key()) !== 0 || !span.within(unit.text().length)) {
             throw new Error("Location outside scanned text");
         }
         this.path = unit.diagnosticPath();
         this.span = span;
-        this.line = line;
-        this.column = column;
+        this.line = point.line;
+        this.column = point.column;
     }
 }
 

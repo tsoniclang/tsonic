@@ -1,9 +1,9 @@
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/body-data.js";
-import type { EntryId } from "../model/ids.js";
+import { type EntryId } from "../base/ids.js";
 import type { Choice } from "../platform/choice.js";
 import { move, type owned, type uint32 } from "../platform/core.js";
-import type { Uint32Vector } from "../platform/uint32-vector.js";
+import type { Uint32Vector } from "../base/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import { KindNames } from "./use-kinds.js";
 import { References } from "./references.js";

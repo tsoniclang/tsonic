@@ -1,3 +1,4 @@
+import { Id } from "../base/id.js";
 import type { SyntaxForm } from "../syntax/forms.js";
 import { kindFin, kindFixedArray, kindGuard, kindInterface, kindNever, kindNominal, kindShared, kindUInt32,
     kindVariable, kindVoid } from "../model/type-kinds.js";
@@ -15,7 +16,8 @@ import type { Bindings } from "../binding/scopes.js";
 import { updateOperator } from "../check/arithmetic.js";
 import type { Bodies, CheckedBody } from "../check/body-data.js";
 import type { Action } from "../check/action-columns.js";
-import { ContextId, type DeclarationId, NodeId, sameDeclarationId, sameTypeId } from "../model/ids.js";
+import { type ContextId, type DeclarationId, type NodeId, sameDeclarationId, sameTypeId,
+    type ContextDomain } from "../base/ids.js";
 import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import { numericOperator } from "../syntax/events.js";
@@ -86,7 +88,7 @@ export function checkInvocation(syntax: Syntax, bindings: Bindings, headers: Hea
         if (base === null) throw new Error("Missing requirement receiver");
         const width = bodies.width(context);
         for (let slot: uint32 = template ? 1 : 0; slot < width; slot += 1) {
-            const owner = bodies.context(new ContextId(context.index() + slot));
+            const owner = bodies.context(new Id<ContextDomain>(context.index() + slot));
             const receiver = bodies.projectType(types, owner.specialization, base.type);
             const signature = bodies.projectType(types, owner.specialization, method.type);
             const entry = bodies.selectedEntry(site, owner, method.declaration);

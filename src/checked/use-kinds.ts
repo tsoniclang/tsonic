@@ -2,7 +2,7 @@ import type { NodeKind, UseKind } from "../platform/vocabulary.js";
 import { Error, Fin, FixedArray } from "../platform/core.js";
 import type { SyntaxForm } from "../syntax/forms.js";
 import type { Bodies } from "../check/body-data.js";
-import type { ContextId, NodeId } from "../model/ids.js";
+import { type ContextId, type NodeId } from "../base/ids.js";
 
 // Built once per published program. Keep each vocabulary in the order of
 // its defining tags and validate the full mapping in the inventory test.

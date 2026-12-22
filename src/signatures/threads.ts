@@ -4,12 +4,12 @@ import { kindApplication, kindCallable, kindFixedArray, kindGuard, kindInterface
     kindWeak, kindWildcard } from "../model/type-kinds.js";
 import { formField, formMethod } from "../syntax/forms.js";
 import { sendable, shareable, type ThreadCapability } from "../model/core.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type TypeId } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import type { Annotations } from "./type-syntax.js";

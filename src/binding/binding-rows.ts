@@ -1,11 +1,12 @@
+import { Id } from "../base/id.js";
 import { formClass, formConstructor, formField, formInterface, formStaticMethod, formTypeAlias } from "../syntax/forms.js";
-import { DeclarationId, NodeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type DeclarationDomain } from "../base/ids.js";
 import type { SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import { createList, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Family, Heads, ValueBinding, TypeBinding } from "./links.js";
 import { Captures } from "./locals.js";
@@ -109,7 +110,7 @@ export function heads(syntax: Syntax, rows: mut<BindingRows>, reports: mut<Repor
         const name = syntax.definitionName(definition);
         rows.names.append(name.index());
         const kind = syntax.kind(definition);
-        const id = new DeclarationId(position);
+        const id = new Id<DeclarationDomain>(position);
         const parent = syntax.containingDeclaration(position);
         if (parent !== null && kind.same(formField)) {
             const slot = rows.fieldSlots.at(parent);

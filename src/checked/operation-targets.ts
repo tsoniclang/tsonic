@@ -1,3 +1,4 @@
+import { Id } from "../base/id.js";
 import { actArrowParameter, actClosure, actComptime, actComptimeTarget, actConversionTarget, actConvert,
     actCopyTarget, actExplicitCopy, actExplicitMove, actExternalCall, actFieldRead, actFinFactory, actFinFrom,
     actLocalRead, actMethodCall, actMethodTarget, actMoveClosure, actMoveTarget, actParameterRead, actPatternTarget,
@@ -10,11 +11,11 @@ import type { Action } from "../check/action-columns.js";
 import type { Actions } from "../check/operations.js";
 import type { MethodSelection } from "../check/call-actions.js";
 import { type CoreDeclaration, type CoreId } from "../model/core.js";
-import { ContextId, type DeclarationId, NodeId, sameTypeId, type TypeId } from "../model/ids.js";
+import { type ContextId, type DeclarationId, type NodeId, sameTypeId, type TypeId, type ContextDomain } from "../base/ids.js";
 import { Error, type borrow, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Environment } from "../types/type-rows.js";
+import { type Environment } from "../types/type-rows.js";
 
 export function captures(bodies: Bodies, arrow: NodeId, occurrence: NodeId, root: NodeId): boolean {
     const closure = bodies.actionAt(arrow);
@@ -80,7 +81,7 @@ export function checkSourceEndpoint(syntax: Syntax, headers: Headers, bodies: Bo
     const generic = syntax.isTemplate(declaration.index());
     const width: uint32 = generic ? bodies.width(context) : 1;
     for (let slot: uint32 = 0; slot < width; slot += 1) {
-        const caller = bodies.context(new ContextId(context.index() + slot));
+        const caller = bodies.context(new Id<ContextDomain>(context.index() + slot));
         const selected = bodies.selectedEntry(site, caller, declaration);
         const source = caller.specialization;
         if (generic && source === null && syntax.isTemplate(caller.declaration.index())) {

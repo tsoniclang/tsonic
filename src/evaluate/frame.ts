@@ -16,7 +16,7 @@ import type { CapturePlan } from "../check/environment.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Action } from "../check/action-columns.js";
 import type { Actions } from "../check/operations.js";
-import { instanceKey, type InstanceId, type NodeId, type WitnessId } from "../model/ids.js";
+import { instanceKey, type InstanceId, type NodeId, type WitnessId } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
 import { comparison, faultThrow } from "../model/operators.js";
 import { EvaluationSite } from "../model/limits.js";

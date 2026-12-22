@@ -1,10 +1,10 @@
 import { kindAbsence, kindBoolean, type Kind, type NumericDomain } from "../model/type-kinds.js";
 import { onLeft, projectLeft, projectRight, variantLeft, variantRight, type Variant } from "../platform/choice.js";
-import type { CaptureId, DeclarationId, InstanceId, NodeId, TypeId, WitnessId } from "../model/ids.js";
+import { type CaptureId, type DeclarationId, type InstanceId, type NodeId, type TypeId, type WitnessId } from "../base/ids.js";
 import type { Fault } from "../model/operators.js";
-import type { Span } from "../model/span.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import type { Span } from "../source/span.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import { move, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { NumericBits } from "../platform/bits.js";

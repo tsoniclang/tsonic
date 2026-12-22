@@ -5,12 +5,12 @@ import { type Token, tokenArrow, tokenBooleanType, tokenColon, tokenComma, token
     tokenVoid, tokenWord } from "../model/token.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { unitLength } from "../platform/strings.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { SourceText } from "../platform/text.js";
-import type { ModuleKey } from "../model/project.js";
-import type { SourceCursor } from "../model/source.js";
+import type { ModuleKey } from "../source/project.js";
+import type { SourceCursor, CursorMark } from "../source/cursor.js";
 import type { Reports } from "../model/issues.js";
-import { Span } from "../model/span.js";
+import { Span } from "../source/span.js";
 import { decimal, identifierPart, identifierStart } from "./characters.js";
 import { escapedName, quotedText, UnknownEscape } from "./escapes.js";
 import { floatingToken } from "./numbers.js";
@@ -35,6 +35,22 @@ const singleHead = new ArrowHead(1);
 const inputHead = new ArrowHead(2);
 const otherHead = new ArrowHead(3);
 
+export class Bookmark implements ImplicitlyCopyable {
+    readonly cursor: CursorMark;
+    readonly start: uint32;
+    readonly lineBefore: boolean;
+    readonly token: Token;
+    readonly spelling: string | null;
+
+    constructor(cursor: CursorMark, start: uint32, lineBefore: boolean, token: Token, spelling: string | null) {
+        this.cursor = cursor;
+        this.start = start;
+        this.lineBefore = lineBefore;
+        this.token = token;
+        this.spelling = spelling;
+    }
+}
+
 export class Scanner {
     private readonly key: ModuleKey;
     private readonly source: SourceText;
@@ -44,8 +60,6 @@ export class Scanner {
     private tokenStart: uint32;
     private breakBefore: boolean;
     private angleFloor: uint32;
-    private angleStart: uint32;
-    private angleBreak: boolean;
 
     constructor(key: owned<ModuleKey>, source: owned<SourceText>, cursor: mut<SourceCursor>) {
         this.key = key;
@@ -56,8 +70,6 @@ export class Scanner {
         this.tokenStart = 0;
         this.breakBefore = false;
         this.angleFloor = 0;
-        this.angleStart = 0;
-        this.angleBreak = false;
     }
 
     kind(): Token {
@@ -113,29 +125,17 @@ export class Scanner {
 
     followingWord(this: mut<Scanner>, allowLineBreak: boolean): Token | null {
         if (!this.kind().same(tokenWord) || this.decoded !== null) throw new Error("Expected plain word");
-        const start = this.tokenStart;
-        const line = this.breakBefore;
-        this.cursor.mark();
+        const saved = this.bookmark();
         const following: Token | null = this.readToken() === null && (allowLineBreak || !this.lineBefore()) ? this.kind() : null;
-        this.cursor.settle(false);
-        this.current = tokenWord;
-        this.decoded = null;
-        this.tokenStart = start;
-        this.breakBefore = line;
+        this.restore(saved);
         return following;
     }
 
     beginsArrow(this: mut<Scanner>, consequent: boolean): boolean {
         if (!this.kind().same(tokenLParen)) throw new Error("Expected opening parenthesis");
-        const start = this.tokenStart;
-        const line = this.breakBefore;
-        this.cursor.mark();
+        const saved = this.bookmark();
         const arrow = this.parameterHead(consequent);
-        this.cursor.settle(false);
-        this.current = tokenLParen;
-        this.decoded = null;
-        this.tokenStart = start;
-        this.breakBefore = line;
+        this.restore(saved);
         return arrow;
     }
 
@@ -198,25 +198,21 @@ export class Scanner {
         return false;
     }
 
-    private markAngle(this: mut<Scanner>): void {
-        this.angleStart = this.start();
-        this.angleBreak = this.lineBefore();
-        this.cursor.mark();
+    bookmark(): Bookmark {
+        return new Bookmark(this.cursor.mark(), this.tokenStart, this.breakBefore, this.kind(), this.decoded);
     }
 
-    settleAngle(this: mut<Scanner>, commit: boolean): void {
-        this.cursor.settle(commit);
-        if (!commit) {
-            this.current = tokenLess;
-            this.tokenStart = this.angleStart;
-            this.breakBefore = this.angleBreak;
-            this.decoded = null;
-        }
+    restore(this: mut<Scanner>, saved: Bookmark): void {
+        this.cursor.restore(saved.cursor);
+        this.current = saved.token;
+        this.tokenStart = saved.start;
+        this.breakBefore = saved.lineBefore;
+        this.decoded = saved.spelling;
     }
 
     beginCallAngles(this: mut<Scanner>): boolean {
         if (!this.kind().same(tokenLess) || this.start() < this.angleFloor) return false;
-        this.markAngle();
+        const saved = this.bookmark();
         let opens = new Uint32Vector(this.source.length);
         let maps: uint32 = 0;
         let typeStart = false;
@@ -248,10 +244,9 @@ export class Scanner {
                 }
             }
         }
-        this.settleAngle(false);
+        this.restore(saved);
         if (this.start() !== this.angleFloor) return false;
         this.angleFloor = this.end();
-        this.markAngle();
         return true;
     }
 

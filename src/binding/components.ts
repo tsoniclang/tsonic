@@ -1,7 +1,7 @@
 import type { mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
-import { editLast } from "../platform/stack.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { editLast } from "../base/stack.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Closure } from "./closure.js";
 

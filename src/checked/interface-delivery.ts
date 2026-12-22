@@ -2,7 +2,7 @@ import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../pl
 import type { ReceiverAccess } from "../platform/vocabulary.js";
 import { issueCredential } from "../platform/identity.js";
 import { InterfaceSupply } from "../check/interfaces.js";
-import type { WitnessId } from "../model/ids.js";
+import { type WitnessId } from "../base/ids.js";
 import { Error, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { ProgramData } from "./data.js";
 import type { DeclarationRef, EntryRef, NodeRef, TypeRef } from "./references.js";

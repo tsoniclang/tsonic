@@ -1,6 +1,6 @@
 import { invalidRange, isUint32, type ImplicitlyCopyable, type int32, type uint32 } from "../platform/core.js";
 import type { ModuleKey } from "./project.js";
-import { fits } from "./range.js";
+import { fits } from "../base/range.js";
 
 export class Span implements ImplicitlyCopyable {
     private readonly source: ModuleKey;

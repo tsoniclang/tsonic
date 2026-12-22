@@ -5,7 +5,7 @@ import { type Token, tokenAmp, tokenAmpAssign, tokenAnd, tokenArrow, tokenAssign
     tokenSlash, tokenSlashAssign, tokenStar, tokenStarAssign, tokenTilde, tokenXor,
     tokenXorAssign, tokenGreaterEqual, tokenLessEqual, tokenShiftLeft, tokenShiftLeftAssign, tokenShiftRight,
     tokenShiftRightAssign } from "../model/token.js";
-import type { SourceCursor } from "../model/source.js";
+import type { SourceCursor } from "../source/cursor.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 

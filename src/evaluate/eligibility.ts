@@ -14,7 +14,7 @@ import type { Instances } from "../check/instances.js";
 import type { Action } from "../check/action-columns.js";
 import type { Actions } from "../check/operations.js";
 import type { LocalAction } from "../check/storage-actions.js";
-import type { InstanceId } from "../model/ids.js";
+import { type InstanceId } from "../base/ids.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Types } from "../types/formation.js";
 

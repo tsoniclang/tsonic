@@ -1,17 +1,18 @@
+import { IdList } from "../base/id-list.js";
 import { chargeConstant } from "../model/charges.js";
 import { issueCONST01, issueCONST02 } from "../model/codes.js";
-import { NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../base/id-lists.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import type { ChoiceArms } from "./literals.js";
 import type { Instances } from "./instances.js";
-import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
-import type { Environment } from "../types/type-rows.js";
+import { type DeclarationId, type InstanceId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
+import { type Environment } from "../types/type-rows.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { editLast } from "../platform/stack.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { editLast } from "../base/stack.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { HeaderId, HeaderInputs, HeaderTask } from "../signatures/inputs.js";
 import type { Syntax } from "../syntax/tree.js";
 
@@ -96,8 +97,8 @@ export class Expansion {
         this.cursor = null;
         this.prepared = false;
         this.valid = true;
-        this.requests = new NodeList();
-        this.counts = new NodeList();
+        this.requests = new IdList<NodeDomain>();
+        this.counts = new IdList<NodeDomain>();
         this.specialization = specialization;
     }
 }

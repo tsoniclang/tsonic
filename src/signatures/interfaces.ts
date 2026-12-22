@@ -1,17 +1,19 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { chargeConformance } from "../model/charges.js";
 import { issueIMPL01, issueIMPL02 } from "../model/codes.js";
 import { kindNominal } from "../model/type-kinds.js";
 import { formMethod } from "../syntax/forms.js";
 import { grantsTransfer, sendable, shareable } from "../model/core.js";
 import type { Bindings } from "../binding/scopes.js";
-import { DeclarationId, type NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type TypeId, type DeclarationDomain, type TypeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { ValueRequirements } from "../types/substitution.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import { TypeList } from "../types/type-rows.js";
+
 import type { Types } from "../types/formation.js";
 import type { SignatureFormation } from "./annotations.js";
 import { acceptsRestrictions, type Contract, type Contracts } from "./contracts.js";
@@ -44,12 +46,12 @@ export class Conformance {
 
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null {
         const id = this.implementations.lookup(head.index(), required.index());
-        return id === null ? null : new DeclarationId(id);
+        return id === null ? null : new Id<DeclarationDomain>(id);
     }
 
     requirement(head: NodeId, required: DeclarationId): TypeId | null {
         const id = this.requirements.lookup(head.index(), required.index());
-        return id === null ? null : new TypeId(id);
+        return id === null ? null : new Id<TypeDomain>(id);
     }
 
     recordRequirement(this: mut<Conformance>, head: NodeId, required: DeclarationId, signature: TypeId): void {
@@ -95,7 +97,7 @@ function matches(syntax: Syntax, types: mut<Types>, formation: mut<SignatureForm
     if (arity === 0) return signature.index() === actual.index();
     const site = syntax.span(syntax.definitionName(method));
     if (!reports.admitWork(chargeConformance, arity, site)) return false;
-    let argumentsList = new TypeList();
+    let argumentsList = new IdList<TypeDomain>();
     for (let slot: uint32 = 0; slot < arity; slot += 1) {
         const expected = types.bounds.transferBound(required, slot);
         const added = types.bounds.transferBound(candidate, slot);

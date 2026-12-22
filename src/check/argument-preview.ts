@@ -1,6 +1,6 @@
 import { chargeCandidate } from "../model/charges.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId } from "../model/ids.js";
+import { type DeclarationId } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
 import { move, Error, type mut, type owned } from "../platform/core.js";
 import { appendRow, popRow, rowCount } from "../platform/list.js";

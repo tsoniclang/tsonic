@@ -1,12 +1,12 @@
 import { chargeFlow } from "../model/charges.js";
 import { issueLOAN02 } from "../model/codes.js";
 import { exitClose, exitThrow } from "./control.js";
-import type { NodeId } from "../model/ids.js";
+import { type NodeId } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { type FailureChecks, loanRisk } from "./failures.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Handlers } from "./handlers.js";

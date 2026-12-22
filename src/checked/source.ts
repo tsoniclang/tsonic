@@ -1,10 +1,11 @@
+import { Id } from "../base/id.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { NodeKind } from "../platform/vocabulary.js";
 export type { NodeKind } from "../platform/vocabulary.js";
 import { issueCredential } from "../platform/identity.js";
-import { NodeId } from "../model/ids.js";
-import type { ModuleKey } from "../model/project.js";
-import { readSpan, type Span } from "../model/span.js";
+import { type NodeId, type NodeDomain } from "../base/ids.js";
+import type { ModuleKey } from "../source/project.js";
+import { readSpan, type Span } from "../source/span.js";
 import { Error, is, type borrow, type origins, type owned, type uint32 } from "../platform/core.js";
 import type { SyntaxFile } from "../syntax/tree.js";
 import type { ProgramData } from "./data.js";
@@ -137,7 +138,7 @@ export class SourceUnit {
         const view = readRecord(this, this.slot, "SourceUnit");
         const position = validate(view.data.refs.node, reference, view.data.bindings.syntax().count());
         if (is<ReferenceIssue>(position)) return Read.failure<CheckedNode>(position);
-        const node = new NodeId(position);
+        const node = new Id<NodeDomain>(position);
         if (view.data.bindings.syntax().fileOf(node).position !== view.file.position) return Read.crossed<CheckedNode>();
         return Read.success(new CheckedNode(view.data, node));
     }

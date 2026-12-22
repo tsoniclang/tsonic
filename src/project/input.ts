@@ -1,58 +1,18 @@
+import { AdmittedProject, Catalog, Route, Selection } from "../source/catalog.js";
 import { budgetBytes, budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames,
     budgetEvaluationSteps, budgetInstances, budgetModules, budgetNodes, budgetWork } from "../model/charges.js";
 import { admitContracts } from "./contracts.js";
 import { type DescriptorField, InputIssue, type Problems } from "../model/admission.js";
-import { ModuleId } from "../model/ids.js";
-import { OrderedPositions } from "../model/order.js";
-import { EvaluationLimits, ModuleKey, ProjectLimits, UnitSource, validFlag } from "../model/project.js";
+import { OrderedPositions } from "../base/order.js";
+import { EvaluationLimits, ProjectLimits } from "../source/limits.js";
+import { ModuleKey, SourcePaths, validFlag } from "../source/project.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
-import { move, Error, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, isUint32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { byteWidth, holdBytes, inputAt, inputCount, inputWindow, observedAt, validInputs, type InputBytes } from "../platform/input.js";
-import { appendRow, createList, exchangeRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, rowAt } from "../platform/list.js";
 import { validLabel } from "../platform/text.js";
 import { decodeSource } from "../platform/utf8.js";
 import { ModuleMapping, ProjectRoot, SourceInput, SourceProject } from "./input-data.js";
-
-export class AdmittedProject {
-    readonly prelude: boolean;
-    private readonly application: boolean;
-    private readonly roots: List<ModuleKey>;
-    private readonly routes: List<ModuleMapping>;
-    private readonly bounds: ProjectLimits;
-    private rows: List<UnitSource | null>;
-
-    constructor(application: boolean, roots: owned<List<ModuleKey>>, limits: ProjectLimits, units: owned<List<UnitSource | null>>,
-        mappings: owned<List<ModuleMapping>>, prelude: boolean) {
-        this.prelude = prelude;
-        this.application = application;
-        this.roots = move(roots);
-        this.bounds = limits;
-        this.rows = move(units);
-        this.routes = move(mappings);
-    }
-
-    isApplication(): boolean { return this.application; }
-    rootCount(): uint32 { return rowCount(this.roots); }
-    rootAt(index: uint32): ModuleKey { return rowAt(this.roots, index); }
-    mappingCount(): uint32 { return rowCount(this.routes); }
-    mapping(position: owned<uint32>): borrow<ModuleMapping> { return rowAt(this.routes, position); }
-    limits(): ProjectLimits { return this.bounds; }
-    count(): uint32 { return rowCount(this.rows); }
-    keyAt(position: uint32): ModuleKey { return this.sourceAt(position).key(); }
-    unit(id: owned<ModuleId>): borrow<UnitSource> { return this.sourceAt(id.index()); }
-
-    private sourceAt(position: owned<uint32>): borrow<UnitSource> {
-        const source = rowAt(this.rows, position);
-        if (source === null) throw new Error("Source unit already transferred");
-        return source;
-    }
-
-    takeUnit(this: mut<AdmittedProject>, id: ModuleId): UnitSource {
-        const source = exchangeRow<UnitSource | null>(this.rows, id.index(), null);
-        if (source === null) throw new Error("Repeated source discovery");
-        return move(source);
-    }
-}
 
 class SourceDescriptor {
     readonly key: ModuleKey;
@@ -117,7 +77,7 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
     }
     const sizeOfMappings = inputCount(mappings);
     if (!problems.admitRows(sizeOfMappings)) return null;
-    let routes = createList<ModuleMapping>();
+    let routes = createList<Route>();
     for (let index: uint32 = 0; index < sizeOfMappings; index += 1) {
         const row = inputAt(mappings, index);
         if (row === null || !ModuleMapping.present(row)) return problems.invalid(InputIssue.mapping(null));
@@ -127,7 +87,7 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         if (!validLabel(owner) || !validLabel(specifier) || !ModuleKey.valid(destination)) {
             return problems.invalid(InputIssue.mapping(null));
         }
-        appendRow(routes, new ModuleMapping(owner, specifier, destination));
+        appendRow(routes, new Route(owner, specifier, destination));
     }
     const inventory = inputWindow(inputs);
     let rows = createList<SourceDescriptor>();
@@ -168,7 +128,7 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         const key = rowAt(rows, order.at(index)).key;
         if (previous.compare(key) === 0) return problems.invalid(InputIssue.duplicate(key));
     }
-    let units = createList<UnitSource | null>();
+    let catalog = new Catalog();
     for (let index: uint32 = 0; index < count; index += 1) {
         const position = order.at(index);
         const descriptor = rowAt(rows, position);
@@ -188,7 +148,9 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         const external = input.external();
         const contracts = external === null ? null : admitContracts(external, key, text, problems);
         if (external !== null && contracts === null) return null;
-        appendRow<UnitSource | null>(units, new UnitSource(new ModuleId(index), key, descriptor.path, descriptor.display, text, move(contracts)));
+        const paths = new SourcePaths(descriptor.path, descriptor.display);
+        catalog.add(key, paths, text, move(contracts));
     }
-    return new AdmittedProject(application, move(roots), limits, move(units), move(routes), prelude);
+    const selection = new Selection(application, prelude, move(roots));
+    return new AdmittedProject(move(selection), limits, move(catalog), move(routes));
 }

@@ -1,16 +1,18 @@
+import { Id } from "../base/id.js";
 import type { HeaderUse } from "./header-uses.js";
-import { NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../base/id-lists.js";
 import type { Types } from "../types/formation.js";
 import type { Interfaces } from "./interfaces.js";
 import type { ReleaseSlot } from "./release-profile.js";
 import type { Reports } from "../model/issues.js";
 import { AggregateTable } from "../types/value.js";
 import { Instances, type Instance, type Destination } from "./instances.js";
-import { ContextId, DeclarationId, EntryId, NodeId, TypeId, type InstanceId } from "../model/ids.js";
+import { type ContextId, type DeclarationId, type EntryId, type NodeId, type TypeId, type InstanceId,
+    type ContextDomain, type EntryDomain } from "../base/ids.js";
 import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Action } from "./action-columns.js";
 import { Actions } from "./operations.js";
@@ -116,14 +118,14 @@ export class Bodies {
                 appendRow<CheckedContext | null>(this.contexts, null);
                 continue;
             }
-            const id = row.executable ? new EntryId(this.entries.count()) : null;
+            const id = row.executable ? new Id<EntryDomain>(this.entries.count()) : null;
             if (id !== null) this.entries.append(rowCount(this.contexts));
             appendRow<CheckedContext | null>(this.contexts, new CheckedContext(row, row.body, id, null));
             while (next < this.instances.count()) {
                 let instance = this.instances.ordered(next);
                 if (instance.declaration.index() !== position) break;
                 if (row.body === null || row.executable) throw new Error("Expected body template");
-                const entry = new EntryId(this.entries.count());
+                const entry = new Id<EntryDomain>(this.entries.count());
                 instance.publish(entry);
                 this.entries.append(rowCount(this.contexts));
                 const body = row.body.specialize(instance);
@@ -183,7 +185,7 @@ export class Bodies {
     }
 
     contextOf(entry: EntryId): ContextId {
-        return new ContextId(this.entries.at(entry.index()));
+        return new Id<ContextDomain>(this.entries.at(entry.index()));
     }
 
     requiresIndependent(node: NodeId): boolean { return this.independent.lookup(node.index(), 0) !== null; }
@@ -221,7 +223,7 @@ export class Bodies {
         const occurrence = this.declarations.at(node.index());
         if (occurrence === 0) return null;
         const offset = this.offsets.at(occurrence - 1);
-        return rowAt(this.contexts, offset) === null ? null : new ContextId(offset);
+        return rowAt(this.contexts, offset) === null ? null : new Id<ContextDomain>(offset);
     }
 
     width(first: ContextId): uint32 {

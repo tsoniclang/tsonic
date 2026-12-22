@@ -1,5 +1,5 @@
-import { digit } from "../model/digits.js";
-import type { SourceCursor } from "../model/source.js";
+import { digit } from "../base/digits.js";
+import type { SourceCursor } from "../source/cursor.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { appendScalar, appendText, createText, finishText } from "../platform/unicode.js";

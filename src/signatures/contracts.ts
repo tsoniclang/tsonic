@@ -1,3 +1,5 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { chargeConformance } from "../model/charges.js";
 import { issueBOUND01 } from "../model/codes.js";
 import { kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
@@ -6,15 +8,15 @@ import { explicitCopy, implicitCopy, sendable, shareable, type TransferCapabilit
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { matchPattern } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
-import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type TypeId, type NodeDomain, type TypeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Environment, TypeList } from "../types/type-rows.js";
+import { type Environment, type TypeList } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import { inputPosition, type Substitutions } from "../types/substitution.js";
@@ -111,7 +113,7 @@ export class Contracts {
         const environment = formation.editWork().substitutions.implementation(types, contract, receiver, argumentsList, reports, site);
         if (environment === null) return !reports.stopped();
         const duplicate = this.instances.insert(receiver.index(), environment.scope, claim.index());
-        if (duplicate !== null) return reports.report(Finding.duplicate(site, syntax.span(new NodeId(duplicate))));
+        if (duplicate !== null) return reports.report(Finding.duplicate(site, syntax.span(new Id<NodeDomain>(duplicate))));
         const position = rowCount(this.claims);
         if (this.heads.insert(head.index(), 0, position) !== null) throw new Error("Duplicate contract head");
         appendRow(this.claims, new Contract(claim, head, receiver, environment));
@@ -152,7 +154,7 @@ export function findClaim(types: mut<Types>, substitutions: mut<Substitutions>, 
     const expected = required.environment;
     const count = expected.count;
     if (!reports.admitWork(chargeConformance, count, site)) return null;
-    let wanted = new TypeList();
+    let wanted = new IdList<TypeDomain>();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const term = types.substitutionArgument(expected, slot);
         const outer = enclosing === null ? term : substitutions.project(types, enclosing, term, reports, site);
@@ -229,7 +231,7 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
         if (parameters === null) throw new Error("Missing constrained binder");
         const count = syntax.childCount(parameters);
         if (!reports.admitWork(chargeConformance, count, syntax.span(target))) return false;
-        let actuals = new TypeList();
+        let actuals = new IdList<TypeDomain>();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const actual = formation.annotations.get(syntax.child(target, slot + 1));
             if (actual === null) break;

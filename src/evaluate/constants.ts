@@ -10,14 +10,14 @@ import { activeExpansion, failedExpansion, queuedExpansion } from "../check/inst
 import { Application } from "../check/preparation.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import { selectedSignature, selectedTypeArguments, sourceDeclaration } from "../check/call-targets.js";
-import { instanceKey, type InstanceId, type NodeId } from "../model/ids.js";
+import { instanceKey, type InstanceId, type NodeId } from "../base/ids.js";
 import { EvaluationSite } from "../model/limits.js";
 import type { Reports } from "../model/issues.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { faultBounds, faultShiftRange } from "../model/operators.js";
 import { Calculation } from "../types/arithmetic.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { InterfaceValue, Location, absent, aggregate, composite, direct, indirect, interfaceValue, runtime,

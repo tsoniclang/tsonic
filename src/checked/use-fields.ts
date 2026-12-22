@@ -15,10 +15,10 @@ import type { Closure, IndexSelection } from "../check/storage-actions.js";
 import type { MethodSelection, ValueCall } from "../check/call-actions.js";
 import type { Suspension, Protection } from "../check/flow-actions.js";
 import { selectedTypeArguments } from "../check/call-targets.js";
-import type { ContextId, DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type ContextId, type DeclarationId, type NodeId, type TypeId } from "../base/ids.js";
 import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { PassingMode, Environment } from "../types/type-rows.js";
+import { type PassingMode, type Environment } from "../types/type-rows.js";
 import type { ProgramData } from "./data.js";
 import type { TypeRef } from "./references.js";
 

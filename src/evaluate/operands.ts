@@ -1,7 +1,7 @@
 import { kindUnion, numeric } from "../model/type-kinds.js";
 import type { Calls } from "./slots.js";
 import type { Action } from "../check/action-columns.js";
-import type { NodeId, TypeId } from "../model/ids.js";
+import { type NodeId, type TypeId } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
 import { EvaluationSite } from "../model/limits.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";

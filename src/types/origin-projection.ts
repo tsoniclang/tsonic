@@ -1,17 +1,18 @@
+import { IdList } from "../base/id-list.js";
 import { chargeSubstitution } from "../model/charges.js";
-import { DeclarationList } from "../model/id-lists.js";
-import type { DeclarationId, TypeId } from "../model/ids.js";
+import { type DeclarationList } from "../base/id-lists.js";
+import { type DeclarationId, type TypeId, type DeclarationDomain } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import { kindAbsence, kindApplication, kindBoolean, kindCallable, kindFixedArray, kindInterface,
     kindNever, kindNominal, kindString, kindUnion, kindVariable, kindVoid } from "../model/type-kinds.js";
 import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { editLast } from "../platform/stack.js";
+import { PairIndex } from "../base/pair-index.js";
+import { editLast } from "../base/stack.js";
 import type { Types } from "./formation.js";
 import { commonOrigin, valueMode, ResultBinding, type ResultBindingId, type OriginExtent, type ResultMode } from "./origins.js";
-import type { ParameterList } from "./type-rows.js";
+import { type ParameterList } from "./type-rows.js";
 
 // The signature pass records declaration paths, never trial-local type IDs.
 // A slot is a class parameter whose eventual type supplies the suffix.
@@ -115,7 +116,7 @@ export class OriginLayouts {
         let result = createList<LoanPath>();
         let pending = createList<Projection>();
         appendRow(pending, new Projection(root, null, 0, false));
-        let fields = new DeclarationList();
+        let fields = new IdList<DeclarationDomain>();
         while (rowCount(pending) !== 0) {
             const step = popRow(pending);
             fields.truncate(step.depth);
@@ -176,7 +177,7 @@ export class OriginLayouts {
             }
             if (!reports.admitWork(chargeSubstitution, fields.count(), site)) return null;
             if (step.opaque && rowCount(result) !== 0 && editLast(result).merge(fields, access)) continue;
-            let copy = new DeclarationList();
+            let copy = new IdList<DeclarationDomain>();
             for (let i: uint32 = 0; i < fields.count(); i += 1) copy.append(fields.at(i));
             appendRow(result, new LoanPath(move(copy), access, shape, null));
         }
@@ -221,7 +222,7 @@ export function inputDepth(types: Types, receiver: DeclarationId | null, fields:
 function specialize(types: Types, parameters: ParameterList, result: TypeId, binding: ResultBinding,
     reports: mut<Reports>, site: Span): ResultBinding | null {
     let retained = new ResultBinding(binding.access);
-    let fields = new DeclarationList();
+    let fields = new IdList<DeclarationDomain>();
     let start: uint32 = 0;
     let changed = false;
     if (!reports.admitWork(chargeSubstitution, binding.count(), site)) return null;

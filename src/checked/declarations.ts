@@ -1,3 +1,4 @@
+import { Id } from "../base/id.js";
 import { kindStaticValue, kindWildcard } from "../model/type-kinds.js";
 import { actStaticArgument, actTypeName, actTypeTest } from "../check/action-kinds.js";
 import { formInterface, formMethod } from "../syntax/forms.js";
@@ -6,7 +7,8 @@ import { headerAnnotation, headerConstraintApplication, headerImplements, header
     headerTypeHead, headerTypeName } from "../check/header-uses.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/body-data.js";
-import { type ContextId, type DeclarationId, NodeId, sameDeclarationId, sameTypeId, type TypeId } from "../model/ids.js";
+import { type ContextId, type DeclarationId, type NodeId, sameDeclarationId, sameTypeId, type TypeId,
+    type NodeDomain } from "../base/ids.js";
 import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -19,7 +21,7 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
     slot: uint32 | null, type: TypeId): void {
     if (!sameTypeId(headers.typeAt(root), type)) throw new Error("Wrong annotation type");
     for (let position = root.index(); position < end; position += 1) {
-        const site = new NodeId(position);
+        const site = new Id<NodeDomain>(position);
         let role = bodies.headerAt(site, context);
         if (role === null) {
             const action = bodies.actionIn(site, context);
@@ -51,7 +53,7 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
             continue;
         }
         if (role.same(headerMagnitude)) {
-            const parent = headers.typeAt(new NodeId(position - 1));
+            const parent = headers.typeAt(new Id<NodeDomain>(position - 1));
             if (parent === null || !headers.types().kind(parent).same(kindStaticValue)) throw new Error("Unbound literal magnitude");
             continue;
         }

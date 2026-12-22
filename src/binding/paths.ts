@@ -1,15 +1,15 @@
+import { Id } from "../base/id.js";
 import { issueLINK01, issueLINK02 } from "../model/codes.js";
 import { InputIssue, type Problems } from "../model/admission.js";
 import { standardModule } from "../model/core.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
-import { ModuleId } from "../model/ids.js";
-import { OrderedPositions } from "../model/order.js";
-import type { UnitSource } from "../model/project.js";
+import type { Span } from "../source/span.js";
+import type { ModuleId, ModuleKey, UnitSource } from "../source/project.js";
+import { OrderedPositions } from "../base/order.js";
 import { move, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { compareText } from "../platform/text.js";
-import type { AdmittedProject } from "../project/input.js";
+import type { AdmittedProject } from "../source/catalog.js";
 import { lookupModule } from "./modules.js";
 import { relative, sourcePath, validPackagePath } from "./relative.js";
 
@@ -99,11 +99,11 @@ export class ModulePaths {
         let routes = createList<Address>();
         for (let position: uint32 = 0; position < input.mappingCount(); position += 1) {
             const mapping = input.mapping(position);
-            const key = mapping.destination();
+            const key = mapping.destination;
             const destination = lookupModule(input, key);
-            if (standardModule(mapping.specifier()) !== null || destination === null || !packageExists(input, mapping.packageInstance())
-                || !validPackagePath(mapping.specifier())) return issues.invalid(InputIssue.mapping(key));
-            appendRow(routes, new Address(mapping.packageInstance(), mapping.specifier(), destination));
+            if (standardModule(mapping.specifier) !== null || destination === null || !packageExists(input, mapping.owner)
+                || !validPackagePath(mapping.specifier)) return issues.invalid(InputIssue.mapping(key));
+            appendRow(routes, new Address(mapping.owner, mapping.specifier, destination));
         }
         const packages = new Directory(move(routes));
         for (let position: uint32 = 1; position < packages.count(); position += 1) {
@@ -116,7 +116,7 @@ export class ModulePaths {
         }
         let modules = createList<Address>();
         for (let position: uint32 = 0; position < input.count(); position += 1) {
-            const id = new ModuleId(position);
+            const id = new Id<ModuleKey>(position);
             const unit = input.unit(id);
             appendRow(modules, new Address(unit.key().packageInstance(), unit.logicalPath(), id));
         }

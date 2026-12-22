@@ -5,13 +5,13 @@ import { numericName, type NumericKind } from "../model/type-names.js";
 import { formField, formStaticMethod } from "../syntax/forms.js";
 import { issueCredential } from "../platform/identity.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
-import { ExternalContract } from "../model/external.js";
+import { ExternalContract } from "../source/external.js";
 import type { NamedLink } from "../binding/links.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { CheckedBody } from "../check/body-data.js";
 import { collectionsModule, coreModule, definingModule, resourcesModule, type CoreDeclaration,
     type StandardModule as Library } from "../model/core.js";
-import type { DeclarationId, EntryId } from "../model/ids.js";
+import { type DeclarationId, type EntryId } from "../base/ids.js";
 import { Error, invalidRange, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, ModuleRef, NodeRef, ScopeRef, TypeRef } from "./references.js";

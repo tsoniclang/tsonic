@@ -1,6 +1,6 @@
-import { Error, invalidRange, isUint32, type mut, type uint32 } from "./core.js";
+import { Error, invalidRange, isUint32, type mut, type uint32 } from "../platform/core.js";
 import { Uint32Vector } from "./uint32-vector.js";
-import { allocateWords, hashPair, readWord, wordCapacity, type Words, writeWord } from "./words.js";
+import { allocateWords, hashPair, readWord, wordCapacity, type Words, writeWord } from "../platform/words.js";
 
 function bucket(left: uint32, right: uint32, width: uint32): uint32 {
     return hashPair(left, right) & (width - 1);

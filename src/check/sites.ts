@@ -4,11 +4,11 @@ import { actArrowParameter, actArrowParameterName, actAwait, actConditionalParam
     actReceiverCopy, actReplaceParameter, actYield } from "./action-kinds.js";
 import type { HeaderUse } from "./header-uses.js";
 import { Continuations } from "./continuations.js";
-import { NodeId, TypeId } from "../model/ids.js";
+import { type NodeId, type TypeId } from "../base/ids.js";
 import { Error, type mut, type owned, type uint32 } from "../platform/core.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import { Action } from "./action-columns.js";
 import { Actions } from "./operations.js";
 import { evaluation } from "./call-actions.js";

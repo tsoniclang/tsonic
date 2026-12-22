@@ -13,7 +13,7 @@ import { resultAccess } from "./type-observations.js";
 import type { ResultAccess } from "./observations.js";
 import { CheckedConstant } from "./constant.js";
 import { convertPreserve, convertIntegerModulo, convertRoundInteger, convertTruncateOrFault, convertRoundFloat } from "../model/core.js";
-import { instanceKey } from "../model/ids.js";
+import { instanceKey } from "../base/ids.js";
 import { Error } from "../platform/core.js";
 import type { NodeRef, TypeRef } from "./references.js";
 import { operatorName, projectedType, requireRelease, type CheckedUseFields } from "./use-fields.js";

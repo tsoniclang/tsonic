@@ -1,5 +1,5 @@
-import { Error, invalidRange, isUint32, type mut, type uint32 } from "./core.js";
-import { allocateWords, growWords, readWord, wordCapacity, type Words, writeWord } from "./words.js";
+import { Error, invalidRange, isUint32, type mut, type uint32 } from "../platform/core.js";
+import { allocateWords, growWords, readWord, wordCapacity, type Words, writeWord } from "../platform/words.js";
 
 export class Uint32Vector {
     private storage: Words;

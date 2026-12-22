@@ -1,3 +1,4 @@
+import { IdList } from "../base/id-list.js";
 import { chargeCandidate, chargeConformance } from "../model/charges.js";
 import { issueBOUND01, issueCALL06, issueLOCAL01 } from "../model/codes.js";
 import { kindApplication, kindCallable, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindVoid } from "../model/type-kinds.js";
@@ -5,17 +6,17 @@ import type { ThreadUse } from "../signatures/threads.js";
 import { namedInput } from "./static-inputs.js";
 import type { LocalFlow } from "./locals.js";
 import { staticLiteral } from "../signatures/static.js";
-import { type DeclarationId, type NodeId, sameTypeId, type TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import { chooseLeft, chooseRight, type Choice } from "../platform/choice.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import { permitsThread, permitsTransfer } from "../signatures/contracts.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Environment, TypeList } from "../types/type-rows.js";
+import { type Environment } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
@@ -118,7 +119,7 @@ class Arm {
         if (this.deferred === null) return true;
         const count = solution.count();
         if (!reports.admitWork(chargeCandidate, count + rowCount(this.deferred), site)) return false;
-        let actuals = new TypeList();
+        let actuals = new IdList<TypeDomain>();
         for (let slot: uint32 = 0; slot < count; slot += 1) {
             const row = this.assigned.lookup(slot, 0);
             const fixed = row === null ? solution.at(slot) : rowAt(this.inferred, row).type;
@@ -427,7 +428,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
     if (list === null) return chooseLeft<Candidate, Finding>(new Candidate(position, signature, null, null));
     if (!reports.admitWork(chargeCandidate, count, site)) return null;
     let solution = new Solutions(declaration, explicit, count);
-    let parameters = new TypeList();
+    let parameters = new IdList<TypeDomain>();
     let hasConstructor = false;
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         if (supplied !== null && slot < explicit) {
@@ -519,7 +520,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
                 && !settleCallables(syntax, headers, builder, solution, deferred, reports, site)) return null;
         }
     }
-    let argumentsList = new TypeList();
+    let argumentsList = new IdList<TypeDomain>();
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const actual = solution.at(slot);
         const binder = syntax.span(syntax.child(list, slot));

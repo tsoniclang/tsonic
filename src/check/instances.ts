@@ -1,14 +1,17 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { chargeOrdering, chargeSpecialization } from "../model/charges.js";
-import { NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../base/id-lists.js";
 import { Interfaces } from "./interfaces.js";
-import { InstanceId, TypeId, instanceKey, type DeclarationId, type EntryId, type NodeId } from "../model/ids.js";
+import { type InstanceId, type TypeId, instanceKey, type DeclarationId, type EntryId, type NodeId,
+    type InstanceDomain, type NodeDomain, type TypeDomain } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
-import { nextMergeWidth, OrderedPositions } from "../model/order.js";
-import type { Span } from "../model/span.js";
+import { nextMergeWidth, OrderedPositions } from "../base/order.js";
+import type { Span } from "../source/span.js";
 import { move, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import type { Environment, Partition } from "../types/type-rows.js";
+import { PairIndex } from "../base/pair-index.js";
+import { type Environment, type Partition } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import type { Substitutions } from "../types/substitution.js";
 import type { ReleaseSlot } from "./release-profile.js";
@@ -94,7 +97,7 @@ export class Instance {
         if (!types.open(template)) return template;
         const resolved = this.images.lookup(template.index(), 0);
         if (resolved === null) throw new Error("Unprepared occurrence type");
-        return new TypeId(resolved);
+        return new Id<TypeDomain>(resolved);
     }
 
     recordIndex(this: mut<Instance>, node: NodeId, value: uint32): void {
@@ -127,7 +130,7 @@ export class Instance {
             const row = this.images.lookup(source.index(), 2);
             if (row !== null && rowAt(this.releases, row) === null) {
                 if (closed === null) {
-                    closed = new NodeList();
+                    closed = new IdList<NodeDomain>();
                     for (let prior: uint32 = 0; prior < index; prior += 1) closed.append(slots.at(prior));
                 }
             } else if (closed !== null) closed.append(source);
@@ -246,7 +249,7 @@ export class Instances {
         enclosing: Environment | null, environment: Environment, site: Span, caller: InstanceId | null): InstanceId {
         const position = rowCount(this.requests);
         if (this.keys.insert(declaration.index(), key, position) !== null) throw new Error("Duplicate instance key");
-        const id = new InstanceId(position);
+        const id = new Id<InstanceDomain>(position);
         if (caller !== null && caller.index() >= position) throw new Error("Invalid instance requester");
         const row = new Instance(id, declaration, receiver, signature, bodyResult, enclosing, environment, site, caller);
         this.argumentsCount += row.argumentCount();

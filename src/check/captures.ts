@@ -1,3 +1,5 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { chargeAccess } from "../model/charges.js";
 import { issueARROW02, issueLOCAL01 } from "../model/codes.js";
 import { actArrowParameter, actBindLocal, actCatchParameter, actClosure, actDeclareLocal, actExplicitMove,
@@ -7,12 +9,12 @@ import { actArrowParameter, actBindLocal, actCatchParameter, actClosure, actDecl
 import { formConst, formConstructor, formGroupedExpression, formIndex, formMember, formMethod, formParameter,
     formUninitializedLet, formUsing } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import { NodeList } from "../model/id-lists.js";
-import { type DeclarationId, NodeId, type TypeId } from "../model/ids.js";
+
+import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, replaceRow, rowAt, rowCount } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -50,7 +52,7 @@ function writeUses(syntax: Syntax, headers: Headers, builder: BodyBuilder, arrow
     const body = syntax.arrowBody(arrow);
     const end = syntax.subtreeEnd(body);
     for (let position = body.index(); position < end; position += 1) {
-        const site = new NodeId(position);
+        const site = new Id<NodeDomain>(position);
         if (!reports.admitWork(chargeAccess, 1, syntax.span(site))) return null;
         const action = builder.action(site);
         if (action === null) continue;
@@ -95,7 +97,7 @@ export function captureStorage(ops: Actions, action: Action): TypeId {
 
 export function capturePlace(syntax: Syntax, builder: BodyBuilder, places: mut<Places>, root: NodeId, site: NodeId, reports: mut<Reports>): Place | null {
     let cursor = site;
-    let steps = new NodeList();
+    let steps = new IdList<NodeDomain>();
     while (true) {
         if (!reports.admitWork(chargeAccess, 1, syntax.span(cursor))) return null;
         const action = builder.action(cursor);
@@ -157,7 +159,7 @@ function demand(syntax: Syntax, bindings: Bindings, builder: BodyBuilder, arrow:
                 writes = true;
                 transfer = grant === 1;
             }
-            const parent = new NodeId(cursor.index() - 1);
+            const parent = new Id<NodeDomain>(cursor.index() - 1);
             const kind = syntax.kind(parent);
             if (!kind.same(formGroupedExpression) && !kind.same(formMember) && !kind.same(formIndex)) break;
             if (syntax.child(parent, 0).index() !== cursor.index()) break;

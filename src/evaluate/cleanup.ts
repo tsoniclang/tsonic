@@ -3,7 +3,7 @@ import { issueCONST02, issueCONST03 } from "../model/codes.js";
 import { activeExpansion, failedExpansion, queuedExpansion } from "../check/instances.js";
 import { Application } from "../check/preparation.js";
 import type { BodyBuilder } from "../check/contexts.js";
-import type { InstanceId, NodeId } from "../model/ids.js";
+import { type InstanceId, type NodeId } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
 import { move, Error, type mut } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";

@@ -1,3 +1,4 @@
+import { IdList } from "../base/id-list.js";
 import { chargeAccess } from "../model/charges.js";
 import { issueARROW02, issueLOAN01 } from "../model/codes.js";
 import { kindAbsence, kindApplication, kindCallable, kindInterface, kindNever, kindUnion, kindVariable } from "../model/type-kinds.js";
@@ -8,14 +9,14 @@ import { actBindLocal, actClosure, actCoalesce, actConditional, actConstantRead,
     actParameterCopy, actPayloadCopy, actPayloadRead, actReceiverCopy, actReturn } from "./action-kinds.js";
 import type { CapturePlan } from "./environment.js";
 import { formArrowParameter, formLet, formMethod, formParameter, formUsing } from "../syntax/forms.js";
-import { NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../base/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { supportsCopy } from "../types/relations.js";
@@ -383,7 +384,7 @@ export function carriedOrigins(syntax: Syntax, bindings: Bindings, owner: Declar
     if (type === null) return null;
     const sources = dependencies(syntax, bindings, owner, headers, builder, writes, source, type, reports, Requirements.operand(valueMode));
     if (sources === null || !readCallable(syntax, sources, syntax.span(source), reports)) return null;
-    let roots = new NodeList();
+    let roots = new IdList<NodeDomain>();
     if (rowCount(sources) === 0) return move(roots);
     let seen = new PairIndex();
     if (!reports.admitWork(chargeAccess, rowCount(sources), syntax.span(source))) return null;

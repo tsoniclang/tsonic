@@ -9,7 +9,7 @@ import { type TypeProduction, tokenName, tokenAmp, tokenArrow, tokenBooleanType,
     tokenVoid, tokenWord } from "../model/token.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { editLast } from "../platform/stack.js";
+import { editLast } from "../base/stack.js";
 import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Completions } from "./events.js";
 import { binding, failure, keyword, memberBinding, reserved, word } from "./grammar.js";

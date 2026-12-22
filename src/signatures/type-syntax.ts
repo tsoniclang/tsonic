@@ -1,3 +1,4 @@
+import { Id } from "../base/id.js";
 import { issueSUSPEND01 } from "../model/codes.js";
 import { kindAbsence, kindBoolean, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../model/type-kinds.js";
 import { formArrowParameter, formBooleanType, formConstructor, formFunctionType, formGroupedType, formMethod,
@@ -6,13 +7,13 @@ import { formArrowParameter, formBooleanType, formConstructor, formFunctionType,
 import { conventionRoot, LoanPositions, resultBinding } from "./origins.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { StaticInput } from "../binding/binding-rows.js";
-import { type DeclarationId, NodeId, sameTypeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { mutablePassing, ownedPassing, readPassing, type PassingMode, ParameterList, TypeList } from "../types/type-rows.js";
+import { mutablePassing, ownedPassing, readPassing, type PassingMode, ParameterList, type TypeList } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import { armPosition, inputPosition, ValueRequirements } from "../types/substitution.js";
 
@@ -28,7 +29,7 @@ export class Annotations {
 
     interfaceType(id: DeclarationId): TypeId | null {
         const index = this.interfaces.lookup(id.index(), 0);
-        return index === null ? null : new TypeId(index);
+        return index === null ? null : new Id<TypeDomain>(index);
     }
 
     constructor(nodes: uint32) {
@@ -96,7 +97,7 @@ export class Annotations {
 
     get(node: NodeId): TypeId | null {
         const row = this.rows.at(node.index());
-        return row === 0 ? null : new TypeId(row - 1);
+        return row === 0 ? null : new Id<TypeDomain>(row - 1);
     }
 }
 

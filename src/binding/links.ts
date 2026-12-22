@@ -1,13 +1,14 @@
+import { Id } from "../base/id.js";
 import { issueLINK03, issueLINK04, issueLINK05 } from "../model/codes.js";
 import { formClass, formExportList, formExternalFunction, formFunction, formImport, formModuleConstant,
     formModulePath, formTypeExport, formTypeImport, formTypeLink } from "../syntax/forms.js";
 import { type StandardModule, CoreCatalog, type CoreDeclaration, typeRole, valueRole } from "../model/core.js";
-import { DeclarationId, type NameId, NodeId } from "../model/ids.js";
+import { type DeclarationId, type NameId, type NodeId, type DeclarationDomain, type NodeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Closure, Destination, type ModuleTarget } from "./closure.js";
 import { Components } from "./components.js";
@@ -42,7 +43,7 @@ export class Family implements ImplicitlyCopyable {
     at(tails: List<Uint32Vector> | null, position: uint32): DeclarationId {
         if (position === 0) return this.first;
         if (tails === null || this.tail === null || position >= this.width) invalidRange("Invalid overload");
-        return new DeclarationId(rowAt(tails, this.tail).at(position - 1));
+        return new Id<DeclarationDomain>(rowAt(tails, this.tail).at(position - 1));
     }
 
     extend(tails: mut<List<Uint32Vector>>, id: DeclarationId, maximum: uint32): Family {
@@ -75,14 +76,14 @@ export class ValueBinding implements ImplicitlyCopyable {
     static parameter(slot: uint32): ValueBinding { return new ValueBinding(6, slot, null); }
     static staticParameter(site: NodeId): ValueBinding { return new ValueBinding(7, site.index(), null); }
 
-    firstSource(): DeclarationId | null { return this.role <= 2 ? new DeclarationId(this.index) : null; }
-    classOwner(): DeclarationId | null { return this.role === 1 ? new DeclarationId(this.index) : null; }
-    constant(): DeclarationId | null { return this.role === 2 ? new DeclarationId(this.index) : null; }
+    firstSource(): DeclarationId | null { return this.role <= 2 ? new Id<DeclarationDomain>(this.index) : null; }
+    classOwner(): DeclarationId | null { return this.role === 1 ? new Id<DeclarationDomain>(this.index) : null; }
+    constant(): DeclarationId | null { return this.role === 2 ? new Id<DeclarationDomain>(this.index) : null; }
     corePosition(): uint32 | null { return this.role === 3 ? this.index : null; }
     absence(): boolean { return this.role === 4; }
-    local(): NodeId | null { return this.role === 5 ? new NodeId(this.index) : null; }
+    local(): NodeId | null { return this.role === 5 ? new Id<NodeDomain>(this.index) : null; }
     slot(): uint32 | null { return this.role === 6 ? this.index : null; }
-    binder(): NodeId | null { return this.role === 7 ? new NodeId(this.index) : null; }
+    binder(): NodeId | null { return this.role === 7 ? new Id<NodeDomain>(this.index) : null; }
 }
 
 function firstSource(value: ValueBinding | null): DeclarationId | null {

@@ -1,11 +1,11 @@
 import { chargeHeaders } from "../model/charges.js";
 import { issueEXTERNAL01, issueEXTERNAL02 } from "../model/codes.js";
 import { kindCallable, kindInt16, kindInt32, kindInt64, kindInt8 } from "../model/type-kinds.js";
-import { type ExternalRules, ExternalSlot } from "../model/external.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type ExternalRules, ExternalSlot } from "../source/external.js";
+import { type DeclarationId, type NodeId, type TypeId } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 
@@ -70,11 +70,11 @@ export function checkExternal(syntax: Syntax, node: NodeId, types: Types, signat
         const kind = types.kind(types.parameterType(signature, slot));
         const writes = parameter.normal.changes() || parameter.failure.changes();
         if ((writes && !access.mutable())
-            || (!contract.mayFail && parameter.failure.changes())
+            || (!contract.effects.mayFail && parameter.failure.changes())
             || (parameter.retained && !access.owned())
             || (parameter.callback.invokes() && !kind.same(kindCallable))
             || (parameter.callback.retains() && !parameter.retained)
-            || (parameter.excludesMinimum && !kind.same(kindInt8) && !kind.same(kindInt16)
+            || (parameter.excludesMinimum() && !kind.same(kindInt8) && !kind.same(kindInt16)
                 && !kind.same(kindInt32) && !kind.same(kindInt64))) {
             if (!reports.report(Finding.external(issueEXTERNAL02, syntax.span(syntax.parameter(node, slot)), site))) return false;
         }

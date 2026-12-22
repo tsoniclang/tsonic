@@ -1,11 +1,12 @@
+import { Id } from "../base/id.js";
 import { chargeResolution } from "../model/charges.js";
 import { standardModule, type StandardModule } from "../model/core.js";
-import { ModuleId } from "../model/ids.js";
+import type { ModuleId, ModuleKey } from "../source/project.js";
 import type { Reports } from "../model/issues.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
-import type { AdmittedProject } from "../project/input.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
+import type { AdmittedProject } from "../source/catalog.js";
 import { parseModule } from "../syntax/declarations.js";
 import { type ParsedFile, Syntax } from "../syntax/tree.js";
 import type { ModulePaths } from "./paths.js";
@@ -89,7 +90,7 @@ class Discovery {
 
     count(): uint32 { return this.queue.count(); }
 
-    module(position: uint32): ModuleId { return new ModuleId(this.queue.at(position)); }
+    module(position: uint32): ModuleId { return new Id<ModuleKey>(this.queue.at(position)); }
 
     enqueue(this: mut<Discovery>, id: ModuleId): void {
         if (this.order.at(id.index()) !== 0) return;

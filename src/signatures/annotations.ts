@@ -1,3 +1,5 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { chargeHeaders, chargeSubstitution } from "../model/charges.js";
 import { issueCAP01, issueORIGIN01, issueRESOURCE01, issueSIG07, issueSIG08, issueSIG09 } from "../model/codes.js";
 import { atomicDomain, kindInterface, kindNominal, kindVariable, kindVoid, kindWildcard } from "../model/type-kinds.js";
@@ -7,20 +9,20 @@ import { formArrow, formArrowParameter, formBindingName, formCall, formConst, fo
     formSignatureInput, formStaticMethod, formTypeAlias, formTypeApplication, formTypeArguments, formTypeHead,
     formTypeName, formUninitializedLet, formValueName } from "../syntax/forms.js";
 import type { CoreDeclaration } from "../model/core.js";
-import { NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../base/id-lists.js";
 import { conventionRoot } from "./origins.js";
 import { staticLiteral } from "./static.js";
 import type { Bindings } from "../binding/scopes.js";
 import { extentInput } from "../binding/binding-rows.js";
-import { type DeclarationId, NodeId, sameTypeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, sameTypeId, type TypeId, type NodeDomain, type TypeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, Error, invalidRange, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { TypeList } from "../types/type-rows.js";
+import { type TypeList } from "../types/type-rows.js";
 import { Kinds } from "./kinds.js";
 import { inputPosition, storagePosition, Substitutions, ValueRequirements } from "../types/substitution.js";
 import { Annotations, callable, resolve } from "./type-syntax.js";
@@ -77,8 +79,8 @@ class SignatureWork {
         this.delayed = createList<BodyAnnotation>();
         this.byRoot = new PairIndex();
         this.active = new Uint32Vector(nodes);
-        this.inputs = new NodeList();
-        this.items = new TypeList();
+        this.inputs = new IdList<NodeDomain>();
+        this.items = new IdList<TypeDomain>();
         this.substitutions = new Substitutions(new ValueRequirements());
         this.kinds = new Kinds();
     }
@@ -192,7 +194,7 @@ export class SignatureFormation {
                 const start = receiver === null ? method.index() : syntax.subtreeEnd(receiver);
                 const limit = syntax.subtreeEnd(method);
                 for (let position = start; position < limit; position += 1) {
-                    const node = new NodeId(position);
+                    const node = new Id<NodeDomain>(position);
                     if (syntax.kind(node).same(formSelfType) && !bindings.originTerm(node)) return true;
                 }
             }
@@ -350,10 +352,10 @@ export class SignatureFormation {
         start: uint32, end: uint32, self: TypeId | null, reports: mut<Reports>, direct: NodeId | null,
         role: AnnotationRole | null): boolean {
         if (this.pending === null) throw new Error("Signature formation already closed");
-        if (role !== null && role.local()) this.annotations.loans.authorize(syntax, bindings, new NodeId(start), false);
+        if (role !== null && role.local()) this.annotations.loans.authorize(syntax, bindings, new Id<NodeDomain>(start), false);
         const first = this.pending.inputs.count();
         for (let index = start; index < end; index += 1) {
-            const input = new NodeId(index);
+            const input = new Id<NodeDomain>(index);
             if (bindings.originTerm(input)) continue;
             const form = syntax.kind(input);
             if (role !== null && form.same(formTypeName) && bindings.staticInput(input) !== null) {
@@ -373,7 +375,7 @@ export class SignatureFormation {
         if (count === 0) return this.formRange(syntax, bindings, types, start, end, self, reports, direct, role);
         if (role === null) throw new Error("Missing delayed annotation role");
         const position = rowCount(this.pending.delayed);
-        const range = new BodyAnnotation(position, new NodeId(start), end, self, role, direct, first, count);
+        const range = new BodyAnnotation(position, new Id<NodeDomain>(start), end, self, role, direct, first, count);
         if (this.pending.byRoot.insert(start, 0, position) !== null) throw new Error("Duplicate delayed annotation");
         appendRow(this.pending.delayed, range);
         return true;
@@ -389,7 +391,7 @@ export class SignatureFormation {
         role: AnnotationRole | null): boolean {
         for (let after = end; after > start; after -= 1) {
             if (this.pending === null) throw new Error("Signature formation already closed");
-            const node = new NodeId(after - 1);
+            const node = new Id<NodeDomain>(after - 1);
             if (bindings.originTerm(node)) continue;
             const kind = syntax.kind(node);
             if (kind.same(formBindingName) || kind.same(formReceiverName) || kind.same(formTypeHead) || kind.same(formMagnitude)) continue;
@@ -426,7 +428,7 @@ export class SignatureFormation {
             if (type !== null) this.annotations.assign(node, type);
         }
         if (role !== null && (role.local() || role.pattern())) {
-            const site = new NodeId(start);
+            const site = new Id<NodeDomain>(start);
             const type = this.annotations.get(site);
             if (type !== null && (role.local() || types.kind(type).same(kindVariable))) {
                 this.editWork().substitutions.requirements().value(types, type, role.local() ? storagePosition : inputPosition, reports, syntax.span(site));
@@ -439,7 +441,7 @@ export class SignatureFormation {
     constraintArguments(this: mut<SignatureFormation>, syntax: Syntax, bindings: Bindings, types: mut<Types>,
         claim: NodeId, self: TypeId | null, reports: mut<Reports>): TypeList | null {
         if (this.pending === null) throw new Error("Signature formation already closed");
-        let argumentsList = new TypeList();
+        let argumentsList = new IdList<TypeDomain>();
         if (!syntax.kind(claim).same(formTypeApplication)) return move(argumentsList);
         const contract = bindings.sourceType(syntax.child(claim, 0));
         if (contract === null) throw new Error("Missing source constraint");
@@ -460,7 +462,7 @@ export class SignatureFormation {
         const limit = bindings.extent(id);
         let pattern: NodeId | null = null;
         for (let position = start; position < limit; position += 1) {
-            const target = new NodeId(position);
+            const target = new Id<NodeDomain>(position);
             const form = syntax.kind(target);
             if (form.same(formCall) && syntax.typeArguments(target) !== null) {
                 const name = syntax.ungroup(syntax.child(target, 0));

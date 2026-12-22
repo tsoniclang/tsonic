@@ -1,8 +1,9 @@
-import { DeclarationList } from "../model/id-lists.js";
-import type { DeclarationId } from "../model/ids.js";
+import { IdList } from "../base/id-list.js";
+import { type DeclarationList } from "../base/id-lists.js";
+import { type DeclarationId, type DeclarationDomain } from "../base/ids.js";
 import { move, Error, invalidRange, isUint32, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 
 class OriginExtent implements ImplicitlyCopyable {
     private readonly code: uint32;
@@ -94,7 +95,7 @@ export class ResultBinding {
         let offset: uint32 = 0;
         if (width !== 0) {
             if (first === this.count()) {
-                if (this.fields === null) this.fields = new DeclarationList();
+                if (this.fields === null) this.fields = new IdList<DeclarationDomain>();
                 offset = this.fields.count();
                 for (let step: uint32 = 0; step < width; step += 1) this.fields.append(path.at(step));
             } else offset = this.at(first).offset;

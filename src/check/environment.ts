@@ -1,7 +1,7 @@
-import type { NodeId } from "../model/ids.js";
+import { type NodeId } from "../base/ids.js";
 import { move, type borrow, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 
 export class Capture implements ImplicitlyCopyable {
     readonly root: NodeId;

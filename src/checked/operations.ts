@@ -1,3 +1,5 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { kindBoolean, kindCallable, kindError, kindGuard, kindInterface, kindNever, kindStaticValue, kindUnion,
     kindVoid } from "../model/type-kinds.js";
 import { actAcknowledgement, actAndThen, actArrowParameter, actArrowParameterName, actBindLocal, actBranch, actCatch,
@@ -13,13 +15,14 @@ import { formArrow, formAssign, formBlock, formCall, formCatch, formCatchParamet
     formLogicalAnd, formLogicalOr, formMember, formNegativeArgument, formThrow, formTry, formTypeArguments,
     formUnaryMinus, formUnaryPlus, formUninitializedLet, formUsing, formValueName, formWhile } from "../syntax/forms.js";
 import { headerBlock, headerMagnitude, headerTypeArguments } from "../check/header-uses.js";
-import { NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../base/id-lists.js";
 import { inlineOperand } from "../check/external.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/body-data.js";
 import type { CapturePlan } from "../check/environment.js";
 import { resourceLock } from "../check/storage-actions.js";
-import { ContextId, type DeclarationId, NodeId, sameTypeId, type TypeId } from "../model/ids.js";
+import { type ContextId, type DeclarationId, type NodeId, sameTypeId, type TypeId, type ContextDomain,
+    type NodeDomain } from "../base/ids.js";
 import { Error, type borrow, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -112,7 +115,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
     let nested: uint32 = 0;
     let ordinal: uint32 = body === null ? 0 : 1;
     for (let index = start; index < end; index += 1) {
-        const site = new NodeId(index);
+        const site = new Id<NodeDomain>(index);
         while (arrows !== null && arrows.count() !== 0 && syntax.subtreeEnd(arrows.at(arrows.count() - 1)) <= index) arrows.pop();
         const arrow = arrows === null || arrows.count() === 0 ? null : arrows.at(arrows.count() - 1);
         if (syntax.kind(site).same(formBlock) || syntax.kind(site).same(formFor)) {
@@ -172,7 +175,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             }
             const width = bodies.width(context);
             for (let slot: uint32 = template ? 1 : 0; slot < width; slot += 1) {
-                const specialization = bodies.context(new ContextId(context.index() + slot)).specialization;
+                const specialization = bodies.context(new Id<ContextDomain>(context.index() + slot)).specialization;
                 const id = bodies.interfaces().witness(specialization, site);
                 const source = bodies.projectType(types, specialization, supply.source);
                 const destination = bodies.projectType(types, specialization, supply.destination);
@@ -225,7 +228,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 if (exits.block.index() !== root.index()) throw new Error("Missing arrow exits");
                 nested += checkExits(syntax, bindings, bodies, scopes, scope);
             }
-            if (arrows === null) arrows = new NodeList();
+            if (arrows === null) arrows = new IdList<NodeDomain>();
             arrows.append(site);
             index = root.index() - 1;
             continue;

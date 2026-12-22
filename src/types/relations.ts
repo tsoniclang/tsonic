@@ -1,12 +1,13 @@
+import { IdList } from "../base/id-list.js";
 import { chargeRelation } from "../model/charges.js";
 import { kindAbsence, kindBoolean, kindFin, kindNever, kindNominal, kindShared, kindString, kindUnion, kindVariable,
     kindVoid, kindWeak } from "../model/type-kinds.js";
 import { grantsTransfer, type CopyRequirement } from "../model/core.js";
-import type { TypeId } from "../model/ids.js";
+import { type TypeId, type TypeDomain } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { TypeList } from "./type-rows.js";
+
 import type { Types } from "./formation.js";
 
 export function accepts(types: Types, expected: TypeId, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
@@ -32,7 +33,7 @@ export function joinAbsence(types: mut<Types>, left: TypeId, right: TypeId,
     if (reports.stopped()) return null;
     if (reports.stopped() || types.kind(left).same(kindVoid) || types.kind(right).same(kindVoid)) return null;
     if (!types.kind(left).same(kindAbsence) && !types.kind(right).same(kindAbsence)) return null;
-    let pair = new TypeList();
+    let pair = new IdList<TypeDomain>();
     pair.append(left);
     pair.append(right);
     return types.union(pair, reports, site);

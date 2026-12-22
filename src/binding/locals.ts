@@ -1,14 +1,15 @@
+import { Id } from "../base/id.js";
 import { chargeBinding } from "../model/charges.js";
 import { formArrowParameter, formCatchParameter, formConst, formLet, formModuleConstant, formUninitializedLet,
     formUsing } from "../syntax/forms.js";
-import { type NodeList } from "../model/id-lists.js";
-import { type DeclarationId, NodeId } from "../model/ids.js";
+import { type NodeList } from "../base/id-lists.js";
+import { type DeclarationId, type NodeId, type NodeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Bindings } from "./scopes.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 
 export class CaptureUse implements ImplicitlyCopyable {
@@ -107,7 +108,7 @@ export class LexicalNames {
             const previous = this.resolve(key);
             const parameter = outer ? bindings.valueParameter(owner, syntax.nameId(name)) : null;
             if (parameter !== null || (previous > scope.index() && previous <= end)) {
-                const prior = parameter ?? new NodeId(previous - 1);
+                const prior = parameter ?? new Id<NodeDomain>(previous - 1);
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(prior, 0))))) return false;
                 continue;
             }

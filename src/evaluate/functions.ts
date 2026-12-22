@@ -1,14 +1,16 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { actClosure, actFieldCopy, actFieldPlace, actFieldRead, actFunctionValue, actIndexCopy, actIndexPlace,
     actIndexRead, actLocalCopy, actLocalRead } from "../check/action-kinds.js";
 import type { BodyBuilder } from "../check/contexts.js";
 import type { Capture, CapturePlan } from "../check/environment.js";
-import { CaptureId, type NodeId } from "../model/ids.js";
-import { NodeList } from "../model/id-lists.js";
+import { type CaptureId, type NodeId, type CaptureDomain, type NodeDomain } from "../base/ids.js";
+import { type NodeList } from "../base/id-lists.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
 import { type borrow, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { Callable, Location, aggregate, direct, indirect, isLocation, readDirect, storedLocation, takeStored,
@@ -48,7 +50,7 @@ export class CaptureStore {
     }
 
     create(this: mut<CaptureStore>, site: NodeId, count: uint32): CaptureId {
-        const id = new CaptureId(rowCount(this.creations));
+        const id = new Id<CaptureDomain>(rowCount(this.creations));
         appendRow(this.creations, new Creation(site, count));
         return id;
     }
@@ -98,7 +100,7 @@ export class CaptureStore {
         if (this.path !== null) this.path.truncate(0);
         for (let index: uint32 = 0; index < capture.depth; index += 1) {
             if (!reports.admitOperation(site) || !reports.admitEvaluationBytes(site, 16)) return null;
-            if (this.path === null) this.path = new NodeList();
+            if (this.path === null) this.path = new IdList<NodeDomain>();
             this.path.append(node);
             node = syntax.ungroup(syntax.child(node, 0));
         }

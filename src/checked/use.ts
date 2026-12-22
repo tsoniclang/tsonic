@@ -14,7 +14,7 @@ import { CheckedConstant } from "./constant.js";
 import type { CapturePlan } from "../check/environment.js";
 import { type ReleaseKind, releaseName } from "./exits.js";
 import { selectedSignature } from "../check/call-targets.js";
-import type { ContextId, NodeId } from "../model/ids.js";
+import { type ContextId, type NodeId } from "../base/ids.js";
 import { Error, invalidRange, isUint32, type borrow, type owned, type uint32 } from "../platform/core.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";

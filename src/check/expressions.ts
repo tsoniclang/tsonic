@@ -17,7 +17,7 @@ import { selectIndex } from "./indexing.js";
 import { formClosure, type PendingArrow } from "./closures.js";
 import { partitionAbsence } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type TypeId } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { comparison, type NumericOperator, operatorSlot, shift } from "../model/operators.js";
 import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -320,7 +320,7 @@ function name(syntax: Syntax, bindings: Bindings, owner: DeclarationId, headers:
             const position = headers.external.lookup(definition);
             if (position === null) return null;
             const contract = syntax.external(position);
-            if (contract.unsafe() && !builder.preparation.trial()) {
+            if (contract.effects.unsafe && !builder.preparation.trial()) {
                 reports.report(Finding.external(issueUNSAFE01, syntax.span(node), syntax.span(bindings.nameNode(first))));
                 return null;
             }

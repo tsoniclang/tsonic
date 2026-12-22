@@ -4,12 +4,12 @@ import { actBindLocal, actClosure, actFieldRead, actLocalRead, actParameterRead 
 import type { CapturePlan } from "./environment.js";
 import { formArrow, formConstructor, formUsing } from "../syntax/forms.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { NodeId } from "../model/ids.js";
+import { type NodeId } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { ResultBinding } from "../types/origins.js";

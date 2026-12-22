@@ -1,15 +1,16 @@
+import { IdList } from "../base/id-list.js";
 import { issueBODY04, issueFIELD04, issueFIELD06, issueLOCK01, issueRESOURCE01 } from "../model/codes.js";
 import { atomicDomain, kindAbsence, kindAtomic, kindGuard, kindMutex, kindShared, kindString, kindVoid, kindWeak } from "../model/type-kinds.js";
 import { typeName } from "../model/type-names.js";
 import { actLocalRead, actPayloadCopy, actPayloadPlace, actPayloadRead, actResourceConstructor, actResourceName } from "./action-kinds.js";
 import type { ExpressionPosition } from "./position.js";
 import { implicitCopy, type CoreDeclaration } from "../model/core.js";
-import type { NodeId, TypeId } from "../model/ids.js";
+import { type NodeId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { ownedPassing, readPassing, ParameterList, TypeList } from "../types/type-rows.js";
+import { ownedPassing, readPassing, ParameterList } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
@@ -32,7 +33,7 @@ export function constructResource(syntax: Syntax, headers: mut<Headers>, builder
         reports.report(Finding.callArity(syntax.span(node), syntax.span(target), 1, syntax.argumentCount(node)));
         return null;
     }
-    let inputs = new TypeList();
+    let inputs = new IdList<TypeDomain>();
     let parameters = new ParameterList();
     if (resource.name === "Error") {
         parameters.append(headers.editTypes().primitive(kindString), ownedPassing);
@@ -106,7 +107,7 @@ export function resourceMember(builder: mut<BodyBuilder>, syntax: Syntax, types:
         parameters.append(input, readPassing);
         result = types.primitive(kindVoid);
     } else {
-        let inputs = new TypeList();
+        let inputs = new IdList<TypeDomain>();
         inputs.append(input);
         result = types.library(operation.same(resourceWeaken) ? kindWeak : operation.same(resourceLock) ? kindGuard : kindShared, inputs);
         if (operation.same(resourceUpgrade)) {

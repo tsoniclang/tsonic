@@ -13,9 +13,9 @@ import type { DiagnosticCode } from "./codes.js";
 import { move, Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type ByteWidth, requestWidth } from "../platform/input.js";
 import { appendRow, createList, editRow, exchangeRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
-import type { ModuleKey } from "./project.js";
-import { fits } from "./range.js";
-import { readSpan, type Span } from "./span.js";
+import type { ModuleKey } from "../source/project.js";
+import { fits } from "../base/range.js";
+import { readSpan, type Span } from "../source/span.js";
 
 export function codeName(code: DiagnosticCode): SourceCode {
     if (code.rank === 0) return "SYN01";

@@ -11,7 +11,7 @@ import type { Bindings } from "../binding/scopes.js";
 import type { Bodies, CheckedBody } from "../check/body-data.js";
 import { selectedTypeArguments } from "../check/call-targets.js";
 import type { Action } from "../check/action-columns.js";
-import { ContextId, type DeclarationId, NodeId, sameTypeId } from "../model/ids.js";
+import { type ContextId, type DeclarationId, type NodeId, sameTypeId } from "../base/ids.js";
 import { Error, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -100,7 +100,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: Headers, 
             throw new Error("Wrong source endpoint");
         }
         if (operation.kind.same(actExternalCall)
-            && (bodies.ops.externalCall.get(operation).acknowledgement !== null) !== syntax.external(headers.external.selected(syntax, bodies.ops.externalCall.get(operation).target.declaration)).unsafe()) {
+            && (bodies.ops.externalCall.get(operation).acknowledgement !== null) !== syntax.external(headers.external.selected(syntax, bodies.ops.externalCall.get(operation).target.declaration)).effects.unsafe) {
             throw new Error("Crossed external call");
         }
         if (operation.kind.same(actMethodCall) || operation.kind.same(actSourceCall) || operation.kind.same(actExternalCall)) {
@@ -180,7 +180,7 @@ export function checkIntrinsic(syntax: Syntax, bindings: Bindings, headers: Head
         const external = headers.external.lookup(definition);
         const target = bindings.expressionValue(declaration, site);
         const family = target === null ? null : target.family;
-        if (family === null || (value && (family.count() !== 1 || external !== null && syntax.external(external).unsafe()))
+        if (family === null || (value && (family.count() !== 1 || external !== null && syntax.external(external).effects.unsafe))
             || (external !== null) !== (operation.kind.same(actExternalValue) || operation.kind.same(actExternalTarget))
             || bindings.overload(family, bodies.ops.named.get(operation).slot).index() !== bodies.ops.named.get(operation).declaration.index()
             || !selectedArguments(syntax, bindings, bodies.ops.named.get(operation).declaration, bodies.ops.named.get(operation).actuals)

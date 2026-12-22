@@ -1,3 +1,5 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { chargeAccess, chargeFlow } from "../model/charges.js";
 import { issueCLOSE01, issueFINISH02, issueSEND01, issueSUSPEND03 } from "../model/codes.js";
 import { kindCallable, kindInterface, kindVoid } from "../model/type-kinds.js";
@@ -8,13 +10,13 @@ import { actAwait, actBindLocal, actClosure, actConditionalLocalWrite, actCondit
     actReplaceLocal, actReplaceParameter, actSourceCall, actYield } from "./action-kinds.js";
 import { formArrow, formConst, formExternalFunction, formParameter, formThrow } from "../syntax/forms.js";
 import { exitThrow, exitReturn } from "./control.js";
-import { NodeList } from "../model/id-lists.js";
+
 import type { Bindings } from "../binding/scopes.js";
-import { NodeId, instanceKey, type DeclarationId, type InstanceId, type TypeId } from "../model/ids.js";
+import { type NodeId, instanceKey, type DeclarationId, type InstanceId, type TypeId, type NodeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import { ThreadUse } from "../signatures/threads.js";
 import { captureStorage } from "./captures.js";
 import type { Support } from "./loans.js";
@@ -38,7 +40,7 @@ function captureSource(capture: Capture): NodeId {
 function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: BodyBuilder,
     source: NodeId, reports: mut<Reports>): boolean {
     const site = syntax.span(source);
-    let pending = new NodeList();
+    let pending = new IdList<NodeDomain>();
     let seen = new PairIndex();
     pending.append(source);
     while (pending.count() !== 0) {
@@ -49,7 +51,7 @@ function independentClosure(syntax: Syntax, headers: mut<Headers>, builder: Body
         const kind = syntax.kind(initializer);
         if (kind.same(formExternalFunction)) {
             const position = headers.external.lookup(initializer);
-            if (position === null || !syntax.external(position).independent) return false;
+            if (position === null || !syntax.external(position).effects.independent) return false;
             continue;
         }
         appendRow(headers.threadUses, new ThreadUse(site, initializer));
@@ -322,7 +324,7 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
             const end = syntax.subtreeEnd(body);
             if (!reports.admitWork(chargeFlow, end - body.index(), root.site)) return false;
             for (let position = body.index(); position < end; position += 1) {
-                const node = new NodeId(position);
+                const node = new Id<NodeDomain>(position);
                 const action = builder.action(node);
                 if (action === null) continue;
                 if (action.kind.same(actClosure)) {
@@ -349,7 +351,7 @@ export function checkAffinity(syntax: Syntax, bindings: Bindings, headers: mut<H
                 }
                 if (target !== null) {
                     const position = headers.external.lookup(target);
-                    if (position !== null && syntax.external(position).independent) continue;
+                    if (position !== null && syntax.external(position).effects.independent) continue;
                 }
                 return reports.report(Finding.suspension(issueSEND01, root.site, syntax.span(node)));
             }

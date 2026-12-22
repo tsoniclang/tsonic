@@ -1,10 +1,12 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { chargeBodies, chargeCandidate, chargeDependency } from "../model/charges.js";
 import { kindNominal } from "../model/type-kinds.js";
 import { actArithmetic, actCompound, actExternalCall } from "./action-kinds.js";
 import { formClass, formConstructor, formConstructorName, formExternalFunction, formField, formInterface,
     formMember, formModuleConstant, formRequirement, formSelfType, formThis, formTypeAlias, formTypeArguments,
     formTypeHead, formValueName } from "../syntax/forms.js";
-import { DeclarationList } from "../model/id-lists.js";
+
 import { closeFailures } from "./failures.js";
 import { checkAffinity } from "./transport.js";
 import { checkConditions } from "./external.js";
@@ -16,14 +18,14 @@ import { Cursors, type Expansion, type Initializer, Request, type Witness } from
 import { closureAction } from "./closures.js";
 import { prepareHeader } from "./static-inputs.js";
 import { ModuleValues, settleInitializer } from "./module-constants.js";
-import { type DeclarationId, InstanceId, NodeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type DeclarationDomain, type InstanceDomain, type NodeDomain } from "../base/ids.js";
 import { applicationInstance, prepareInstance, linkRoots } from "./specialize.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type Reports, type TrialFindings } from "../model/issues.js";
 import { checkInvocation } from "./invocation.js";
 import { Initialization } from "./initialization.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import { appendRow, createList, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { HeaderMark, Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -41,7 +43,7 @@ export function checkBodies(syntax: Syntax, bindings: Bindings, headers: mut<Hea
 
 function buildBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, reports: mut<Reports>): boolean {
     let builder = new BodyBuilder(syntax.count(), bindings, bodies);
-    let constants = new DeclarationList();
+    let constants = new IdList<DeclarationDomain>();
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
@@ -170,7 +172,7 @@ function buildBodies(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, 
             }
             linked = true;
         } else if (specialization < builder.output.instances.count()) {
-            const id = new InstanceId(specialization);
+            const id = new Id<InstanceDomain>(specialization);
             let instance = builder.output.instances.edit(id);
             specialization += 1;
             if (!instance.state().same(queuedExpansion)) continue;
@@ -266,7 +268,7 @@ function independentArrow(syntax: Syntax, bindings: Bindings, owner: Declaration
     const end = syntax.subtreeEnd(site);
     if (!reports.admitWork(chargeDependency, end - site.index(), syntax.span(site))) return false;
     for (let index = site.index(); index < end; index += 1) {
-        const node = new NodeId(index);
+        const node = new Id<NodeDomain>(index);
         const kind = syntax.kind(node);
         if (kind.same(formThis) || kind.same(formSelfType) || kind.same(formMember) || kind.same(formConstructorName)
             || kind.same(formTypeArguments) || kind.same(formTypeHead) || bindings.inputSource(node) !== null) return false;

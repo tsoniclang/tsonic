@@ -7,7 +7,7 @@ import type { ExpressionPosition } from "./position.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type Scalar } from "../types/value.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
-import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type InstanceId, type NodeId, type TypeId } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";

@@ -1,5 +1,5 @@
 import { kindBoolean, kindFin, numeric } from "../model/type-kinds.js";
-import type { TypeId } from "../model/ids.js";
+import { type TypeId } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";

@@ -1,3 +1,5 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { chargeFlow } from "../model/charges.js";
 import { issueARROW02, issueDROP03, issueFINISH02, issueLOAN02, issueMOVE02 } from "../model/codes.js";
 import { numeric } from "../model/type-kinds.js";
@@ -7,17 +9,17 @@ import { actArithmetic, actAwait, actClosure, actCompound, actConstruct, actConv
     actLocalRead, actMethodCall, actMoveClosure, actOperatorCall, actOperatorUpdate, actResourceCall, actSourceCall,
     actThrow, actTry, actValueCall } from "./action-kinds.js";
 import { formArrow, formConst, formExternalFunction, formRequirement } from "../syntax/forms.js";
-import { NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../base/id-lists.js";
 import { ScalarFacts } from "../evaluate/constants.js";
-import { NodeId } from "../model/ids.js";
+import { type NodeId, type NodeDomain } from "../base/ids.js";
 import type { Headers } from "../signatures/headers.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { shift, opDivide, opRemainder, opShiftRight, modeChecked, modeIEEE } from "../model/operators.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import { compareWide, negateWide, signedWide, wideInteger, wideWord } from "../platform/wide.js";
 import { signedInteger, widthOf } from "../types/numbers.js";
@@ -49,7 +51,7 @@ function effect(ops: Actions, syntax: Syntax, headers: Headers, action: Action):
     if (action.kind.same(actResourceCall)) return ops.resourceCall.get(action).target.operation.same(resourceLock) ? directEffect : null;
     if (action.kind.same(actExternalCall)) {
         const external = headers.external.selected(syntax, ops.externalCall.get(action).target.declaration);
-        return !syntax.external(external).mayFail ? null : directEffect;
+        return !syntax.external(external).effects.mayFail ? null : directEffect;
     }
     if (action.kind.same(actAwait)) return directEffect;
     if (action.kind.same(actSourceCall)) {
@@ -245,7 +247,7 @@ class FailureGraph {
             const kind = syntax.kind(source);
             if (kind.same(formExternalFunction)) {
                 const position = headers.external.lookup(source);
-                return position !== null && !syntax.external(position).mayFail ? null : directFailure;
+                return position !== null && !syntax.external(position).effects.mayFail ? null : directFailure;
             }
             if (kind.same(formArrow)) return this.summary(syntax.arrowBody(source));
             return syntax.functionModifier(source) === null ? this.summary(syntax.body(source)) : null;
@@ -302,7 +304,7 @@ class FailureGraph {
             const end = syntax.subtreeEnd(block);
             if (!reports.admitWork(chargeFlow, end - block.index(), syntax.span(block))) return false;
             for (let position = block.index(); position < end; position += 1) {
-                const node = new NodeId(position);
+                const node = new Id<NodeDomain>(position);
                 const action = builder.action(node);
                 if (action !== null && action.kind.same(actTry)) {
                     if (syntax.catchBody(node) !== null) position = syntax.subtreeEnd(syntax.tryBody(node)) - 1;
@@ -356,7 +358,7 @@ export class FailureChecks {
 
     constructor() {
         this.obligations = createList<Boundary>();
-        this.excluded = new NodeList();
+        this.excluded = new IdList<NodeDomain>();
     }
 
     first(): NodeId | null { return this.count() === 0 ? null : rowAt(this.obligations, 0).node; }

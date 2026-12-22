@@ -1,3 +1,5 @@
+import { type Position } from "../source/position.js";
+import { Id } from "../base/id.js";
 import type { PassCharge } from "../model/charges.js";
 import { type SyntaxForm, formArrow, formArrowParameter, formBlock, formCall, formCatch, formCatchParameter,
     formClass, formConst, formConstruct, formConstructor, formDecorator, formExpressionStatement,
@@ -7,16 +9,16 @@ import { type SyntaxForm, formArrow, formArrowParameter, formBlock, formCall, fo
     formReadonly, formReceiverParameter, formRequirement, formStatic, formStaticMethod, formStringLiteral,
     formTrueArgument, formTry, formTypeAlias, formTypeApplication, formTypeArguments, formTypeHead,
     formTypeParameters, formUninitializedLet, formUsing, formWhile } from "./forms.js";
-import type { ExternalRules, ExternalSlot } from "../model/external.js";
-import { NameId, NodeId } from "../model/ids.js";
+import type { ExternalRules, ExternalSlot } from "../source/external.js";
+import { type NameId, type NodeId, type NameDomain, type NodeDomain } from "../base/ids.js";
 import { Location } from "../model/diagnostics.js";
 import type { Reports, SourceIndex } from "../model/issues.js";
-import type { UnitSource } from "../model/project.js";
-import type { SourceCursor } from "../model/source.js";
-import { Span } from "../model/span.js";
-import { move, Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import type { UnitSource } from "../source/project.js";
+import type { SourceCursor } from "../source/cursor.js";
+import { Span } from "../source/span.js";
+import { is, move, Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import { numericSyntax } from "./events.js";
 import { type FunctionModifier, firstModifier, type TreeRows } from "./builder.js";
 
@@ -48,7 +50,10 @@ export class ParsedFile {
         return new Location(span, this.unit(), this.cursor.lineAt(span.start()));
     }
 
-    lineAt(offset: uint32): uint32 | null { return this.cursor.lineAt(offset).ordinal(); }
+    lineAt(offset: uint32): uint32 | null {
+        const point = this.cursor.lineAt(offset);
+        return is<Position>(point) ? point.line : null;
+    }
     columnAt(offset: uint32): uint32 | null { return this.cursor.columnAt(offset); }
 }
 
@@ -65,12 +70,12 @@ export class SyntaxFile {
         this.nameBase = nameBase;
     }
 
-    root(): NodeId { return new NodeId(this.start); }
+    root(): NodeId { return new Id<NodeDomain>(this.start); }
     end(): uint32 { return this.start + this.parsed.count(); }
 
     findName(text: string): NameId | null {
         const index = this.parsed.rows.words.lookup(text);
-        return index === null ? null : new NameId(this.nameBase + index);
+        return index === null ? null : new Id<NameDomain>(this.nameBase + index);
     }
 }
 
@@ -122,7 +127,7 @@ export class Syntax implements SourceIndex {
                 this.parents.append(0);
                 const end = start + (index + 1 === rows.count() ? file.count() : rows.at(index + 1));
                 if (form.same(formClass) || form.same(formInterface)) {
-                    const root = new NodeId(start + local);
+                    const root = new Id<NodeDomain>(start + local);
                     for (let slot: uint32 = 0; slot < this.childCount(root); slot += 1) {
                         const member = this.child(root, slot);
                         const kind = this.kind(member);
@@ -159,7 +164,7 @@ export class Syntax implements SourceIndex {
 
     definitionEnd(position: uint32): uint32 { return this.ends.at(position); }
     definitionCount(): uint32 { return this.definitions.count(); }
-    definition(position: uint32): NodeId { return new NodeId(this.definitions.at(position)); }
+    definition(position: uint32): NodeId { return new Id<NodeDomain>(this.definitions.at(position)); }
 
     admitPass(phase: PassCharge, reports: mut<Reports>): boolean {
         for (let position: uint32 = 0; position < this.fileCount(); position += 1) {
@@ -243,9 +248,9 @@ export class Syntax implements SourceIndex {
         const file = this.fileOf(node);
         const rows: borrow<TreeRows> = file.parsed.rows;
         const index = node.index() - file.start;
-        if (index === 0) return new NodeId(file.start + rows.items.at(position));
+        if (index === 0) return new Id<NodeDomain>(file.start + rows.items.at(position));
         if (!isUint32(position) || position >= this.childCount(node)) invalidRange("Invalid child position");
-        return new NodeId(file.start + rows.children.at(rows.childStarts.at(index) + position));
+        return new Id<NodeDomain>(file.start + rows.children.at(rows.childStarts.at(index) + position));
     }
 
     localType(node: NodeId): NodeId | null {
@@ -516,7 +521,7 @@ export class Syntax implements SourceIndex {
     nameId(node: NodeId): NameId {
         if (!this.kind(node).name()) throw new Error("Expected name");
         const file = this.fileOf(node);
-        return new NameId(file.nameBase + file.parsed.rows.payloads.at(node.index() - file.start));
+        return new Id<NameDomain>(file.nameBase + file.parsed.rows.payloads.at(node.index() - file.start));
     }
 
     spelling(node: NodeId): string {

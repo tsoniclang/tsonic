@@ -3,12 +3,12 @@ import { type SyntaxForm, formArrow, formAwait, formBlock, formCatch, formClass,
     formFinally, formFor, formFunction, formIf, formImport, formInterface, formModule, formModuleConstant,
     formModulePath, formStringLiteral, formTry, formTypeAlias, formTypeExport, formTypeImport, formWhile, formYield } from "./forms.js";
 import type { Reports } from "../model/issues.js";
-import type { UnitSource } from "../model/project.js";
-import { Span } from "../model/span.js";
+import type { UnitSource } from "../source/project.js";
+import { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowCount, type List } from "../platform/list.js";
-import { TextIndex } from "../platform/text-index.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { TextIndex } from "../base/text-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Completions } from "./events.js";
 
 export class FunctionModifier implements ImplicitlyCopyable {

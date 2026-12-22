@@ -1,7 +1,8 @@
+import { Id } from "../base/id.js";
 import { copyable, implicitlyCopyable, movable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../model/core.js";
-import { type DeclarationId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 
 export class TypeBounds {
     private kinds: PairIndex;
@@ -34,7 +35,7 @@ export class TypeBounds {
 
     binderDomain(owner: DeclarationId, position: uint32): TypeId | null {
         const index = this.staticDomains.lookup(owner.index(), position);
-        return index === null ? null : new TypeId(index);
+        return index === null ? null : new Id<TypeDomain>(index);
     }
 
     private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {

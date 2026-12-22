@@ -1,3 +1,4 @@
+import { IdList } from "../base/id-list.js";
 import { chargeFlow, chargeStorage } from "../model/charges.js";
 import { issueARROW02 } from "../model/codes.js";
 import { kindMutex, kindNever, kindNominal, kindShared, kindUnion } from "../model/type-kinds.js";
@@ -10,13 +11,13 @@ import { actAwait, actBindLocal, actClosure, actConditionalFieldWrite, actCondit
 import { formArrow, formConstructor, formField, formMethod, formModuleConstant, formUninitializedLet, formUsing } from "../syntax/forms.js";
 import { installedType } from "./refinement.js";
 import type { Bindings } from "../binding/scopes.js";
-import { NodeList } from "../model/id-lists.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type NodeList } from "../base/id-lists.js";
+import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
@@ -320,7 +321,7 @@ export class Resources {
     leave(this: mut<Resources>, boundary: NodeId): NodeList | null {
         let result: NodeList | null = null;
         while (rowCount(this.slots) !== 0 && rowAt(this.slots, rowCount(this.slots) - 1).source.index() >= boundary.index()) {
-            if (result === null) result = new NodeList();
+            if (result === null) result = new IdList<NodeDomain>();
             result.append(popRow(this.slots).source);
         }
         return move(result);

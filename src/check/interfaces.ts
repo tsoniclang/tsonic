@@ -1,8 +1,10 @@
-import { WitnessId, instanceKey, type DeclarationId, type InstanceId, type NodeId, type TypeId } from "../model/ids.js";
+import { Id } from "../base/id.js";
+import { type WitnessId, instanceKey, type DeclarationId, type InstanceId, type NodeId, type TypeId,
+    type WitnessDomain } from "../base/ids.js";
 import { Error, type ImplicitlyCopyable, type borrow, type owned, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import type { PassingMode } from "../types/type-rows.js";
+import { PairIndex } from "../base/pair-index.js";
+import { type PassingMode } from "../types/type-rows.js";
 import type { Destination } from "./instances.js";
 
 export class InterfaceSupply implements ImplicitlyCopyable {
@@ -115,7 +117,7 @@ export class Interfaces {
 
     witness(instance: InstanceId | null, site: NodeId): WitnessId | null {
         const key = this.links.lookup(instanceKey(instance), site.index());
-        return key === null ? null : new WitnessId(key);
+        return key === null ? null : new Id<WitnessDomain>(key);
     }
 
     link(this: mut<Interfaces>, instance: InstanceId | null, site: NodeId, source: TypeId, destination: TypeId,
@@ -128,6 +130,6 @@ export class Interfaces {
         if (witness.destination.index() !== destination.index()) throw new Error("Crossed applied interface");
         const previous = this.links.insert(instanceKey(instance), site.index(), key);
         if (previous !== null && previous !== key) throw new Error("Crossed delivery");
-        return new WitnessId(key);
+        return new Id<WitnessDomain>(key);
     }
 }

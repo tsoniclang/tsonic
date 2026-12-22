@@ -10,13 +10,13 @@ import { formArrowParameter, formConstructor, formExternalFunction, formLet, for
     formUninitializedLet } from "../syntax/forms.js";
 import type { Types } from "../types/formation.js";
 import { valueMode } from "../types/origins.js";
-import { type NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../base/id-lists.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, InstanceId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type InstanceId, type NodeId, type TypeId } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";

@@ -7,6 +7,9 @@ export const host = [
 ];
 export const portable = [
     "index.ts",
+    "base/arena.ts", "base/digits.ts", "base/id-list.ts", "base/id-lists.ts", "base/id.ts", "base/ids.ts",
+    "base/order.ts", "base/pair-index.ts", "base/range.ts", "base/stack.ts", "base/table.ts",
+    "base/text-index.ts", "base/uint32-vector.ts",
     "binding/binding-rows.ts", "binding/closure.ts", "binding/components.ts", "binding/links.ts",
     "binding/locals.ts", "binding/modules.ts", "binding/paths.ts", "binding/relative.ts",
     "binding/resolve-names.ts", "binding/scopes.ts", "binding/type-order.ts",
@@ -38,39 +41,41 @@ export const portable = [
     "evaluate/facts.ts", "evaluate/frame.ts", "evaluate/functions.ts", "evaluate/operands.ts",
     "evaluate/release.ts", "evaluate/slots.ts", "evaluate/storage.ts",
     "model/admission.ts", "model/charges.ts", "model/codes.ts", "model/core.ts", "model/diagnostics.ts",
-    "model/digits.ts", "model/external.ts", "model/id-lists.ts", "model/ids.ts", "model/issues.ts",
-    "model/limits.ts", "model/operators.ts", "model/order.ts", "model/project.ts", "model/range.ts",
-    "model/source.ts", "model/span.ts", "model/token.ts", "model/type-kinds.ts", "model/type-names.ts",
-    "platform/bits.ts", "platform/pair-index.ts", "platform/stack.ts", "platform/text-index.ts",
-    "platform/text.ts", "platform/uint32-vector.ts",
+    "model/issues.ts", "model/limits.ts", "model/operators.ts", "model/token.ts", "model/type-kinds.ts",
+    "model/type-names.ts",
+    "platform/bits.ts", "platform/text.ts",
     "project/contracts.ts", "project/input-data.ts", "project/input.ts",
     "signatures/annotations.ts", "signatures/capabilities.ts", "signatures/contracts.ts",
     "signatures/external.ts", "signatures/headers.ts", "signatures/inputs.ts", "signatures/interfaces.ts",
     "signatures/kinds.ts", "signatures/origin-paths.ts", "signatures/origins.ts", "signatures/static.ts",
     "signatures/storage.ts", "signatures/threads.ts", "signatures/type-syntax.ts",
+    "source/catalog.ts", "source/cursor.ts", "source/external.ts", "source/limits.ts", "source/parameter.ts",
+    "source/position.ts", "source/project.ts", "source/provider-effects.ts", "source/span.ts",
     "syntax/builder.ts", "syntax/characters.ts", "syntax/declarations.ts", "syntax/escapes.ts",
     "syntax/events.ts", "syntax/expressions.ts", "syntax/forms.ts", "syntax/grammar.ts", "syntax/modules.ts",
     "syntax/numbers.ts", "syntax/punctuation.ts", "syntax/scan.ts", "syntax/statements.ts", "syntax/tree.ts",
     "syntax/types.ts",
     "types/arithmetic.ts", "types/bounds.ts", "types/formation.ts", "types/literals.ts", "types/numbers.ts",
-    "types/origin-projection.ts", "types/origins.ts", "types/patterns.ts", "types/relations.ts", "types/substitution.ts",
-    "types/type-rows.ts", "types/value.ts",
+    "types/origin-projection.ts", "types/origins.ts", "types/patterns.ts", "types/relations.ts",
+    "types/substitution.ts", "types/type-rows.ts", "types/value.ts",
 ];
 
 // MODULES.md §1–2. Decisions flow from syntax and project input to the
 // session and publication. Only the session may ask for finalization.
 const layers = new Map<string, string[]>([
     ["platform", ["platform"]],
-    ["model", ["platform", "model"]],
-    ["project", ["platform", "model", "project"]],
-    ["syntax", ["platform", "model", "syntax"]],
-    ["binding", ["platform", "model", "syntax", "project", "binding"]],
-    ["types", ["platform", "model", "types"]],
-    ["signatures", ["platform", "model", "syntax", "binding", "types", "signatures"]],
-    ["check", ["platform", "model", "syntax", "binding", "types", "signatures", "check", "evaluate"]],
-    ["evaluate", ["platform", "model", "syntax", "types", "signatures", "evaluate"]],
-    ["checked", ["platform", "model", "syntax", "binding", "types", "signatures", "check", "checked"]],
-    ["index.ts", ["platform", "model", "project", "checked"]],
+    ["base", ["platform", "base"]],
+    ["source", ["platform", "base", "source"]],
+    ["model", ["platform", "base", "source", "model"]],
+    ["project", ["platform", "base", "source", "model", "project"]],
+    ["syntax", ["platform", "base", "source", "model", "syntax"]],
+    ["binding", ["platform", "base", "source", "model", "syntax", "binding"]],
+    ["types", ["platform", "base", "source", "model", "types"]],
+    ["signatures", ["platform", "base", "source", "model", "syntax", "binding", "types", "signatures"]],
+    ["check", ["platform", "base", "source", "model", "syntax", "binding", "types", "signatures", "check", "evaluate"]],
+    ["evaluate", ["platform", "base", "source", "model", "syntax", "types", "signatures", "evaluate"]],
+    ["checked", ["platform", "base", "source", "model", "syntax", "binding", "types", "signatures", "check", "checked"]],
+    ["index.ts", ["platform", "base", "source", "model", "project", "checked"]],
 ]);
 
 const evaluationFacts = new Set([
@@ -89,7 +94,7 @@ export function allowed(file: string, target: string, runtime: boolean): boolean
     if (target.startsWith("node:")) return false;
     if (file === "platform/defaults.ts") {
         return target === "project/input-data.ts" || !runtime && [
-            "platform/input.ts", "model/project.ts", "project/contracts.ts",
+            "platform/input.ts", "source/limits.ts", "source/project.ts", "project/contracts.ts",
         ].includes(target);
     }
     if (target === "platform/defaults.ts") return file === "index.ts";
@@ -98,7 +103,6 @@ export function allowed(file: string, target: string, runtime: boolean): boolean
         "checked/outcome.ts"].includes(target)) return true;
     const from = layer(file);
     const to = layer(target);
-    if (from === "binding" && to === "project") return target === "project/input.ts";
     if (from === "check" && to === "evaluate") {
         return target === "evaluate/constants.ts" || target === "evaluate/eligibility.ts";
     }

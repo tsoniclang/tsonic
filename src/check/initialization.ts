@@ -1,3 +1,4 @@
+import { IdList } from "../base/id-list.js";
 import { chargeAccess, chargeCandidate, chargeFlow } from "../model/charges.js";
 import { issueFIELD01 } from "../model/codes.js";
 import { kindNever } from "../model/type-kinds.js";
@@ -7,7 +8,7 @@ import { actBindLocal, actFieldCopy, actFieldPlace, actFieldRead, actIndexCopy, 
 import { formField } from "../syntax/forms.js";
 import type { LocalFlow } from "./locals.js";
 import type { Invocation } from "./invocation.js";
-import { NodeList } from "../model/id-lists.js";
+import { type NodeList } from "../base/id-lists.js";
 import { Guards } from "./guards.js";
 import { Loans } from "./loans.js";
 import { Holes } from "./fragments.js";
@@ -17,13 +18,13 @@ import type { Action } from "./action-columns.js";
 import type { Actions } from "./operations.js";
 import { type Place, Places } from "./places.js";
 import type { Bindings } from "../binding/scopes.js";
-import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type TypeId, type NodeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Span } from "../model/span.js";
+import { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Types } from "../types/formation.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type State, Fact, empty, ready, Cell } from "./flow-facts.js";
@@ -451,7 +452,7 @@ export class Initialization {
         if (previous === null) {
             appendRow(this.journal.cells, Cell.storage(local.index(), ready));
             if (this.captured(local)) {
-                if (this.movedCaptures === null) this.movedCaptures = new NodeList();
+                if (this.movedCaptures === null) this.movedCaptures = new IdList<NodeDomain>();
                 this.movedCaptures.append(local);
             }
         }

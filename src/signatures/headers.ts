@@ -1,10 +1,11 @@
+import { Id } from "../base/id.js";
 import { chargeHeaders } from "../model/charges.js";
 import { issueDROP01, issueFINISH01, issueOP02, issueOP03 } from "../model/codes.js";
 import { kindNominal, kindVoid } from "../model/type-kinds.js";
 import { formClass, formConstructor, formExternalFunction, formField, formFunction, formInterface, formMethod,
     formModuleConstant, formStaticMethod, formTypeAlias } from "../syntax/forms.js";
 import type { ThreadCapability } from "../model/core.js";
-import type { Span } from "../model/span.js";
+import type { Span } from "../source/span.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { checkExternal, ExternalBindings } from "./external.js";
 import { declareLayouts } from "./origin-paths.js";
@@ -13,14 +14,15 @@ import type { ResultMode, ResultBindingId } from "../types/origins.js";
 import { typeOrder } from "../binding/type-order.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { StaticInput } from "../binding/binding-rows.js";
-import { DeclarationId, type NodeId, TypeId } from "../model/ids.js";
+import { type DeclarationId, type NodeId, type TypeId, type DeclarationDomain, type TypeDomain } from "../base/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, Error, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { createList, popRow, rowCount, type List } from "../platform/list.js";
-import { PairIndex } from "../platform/pair-index.js";
-import { Uint32Vector } from "../platform/uint32-vector.js";
+import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type PassingMode, type Environment, type ParameterList, mutablePassing, ownedPassing, type TypeList } from "../types/type-rows.js";
+import { type PassingMode, type Environment, type ParameterList, mutablePassing, ownedPassing,
+    type TypeList } from "../types/type-rows.js";
 import { Types } from "../types/formation.js";
 import { inputPosition, type SubstitutionMark, type Substitutions, type ValuePosition } from "../types/substitution.js";
 import { type HeaderId, HeaderInputs } from "./inputs.js";
@@ -62,7 +64,7 @@ export class Headers {
 
     dropHook(classId: DeclarationId): DeclarationId | null {
         const hook = this.hooks.lookup(classId.index(), 0);
-        return hook === null ? null : new DeclarationId(hook);
+        return hook === null ? null : new Id<DeclarationDomain>(hook);
     }
 
     requiresFinish(classId: DeclarationId): boolean { return this.hooks.lookup(classId.index(), 1) !== null; }
@@ -262,7 +264,7 @@ export class Headers {
     component(bindings: Bindings, type: TypeId, field: DeclarationId): TypeId | null {
         if (this.table.argumentCount(type) === 0) return this.typeAt(bindings.definition(field));
         const index = this.components.lookup(type.index(), field.index());
-        return index === null ? null : new TypeId(index);
+        return index === null ? null : new Id<TypeDomain>(index);
     }
 
     count(): uint32 { return this.domains.count(); }

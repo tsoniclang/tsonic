@@ -1,3 +1,4 @@
+import { Id } from "../base/id.js";
 import { kindInterface, kindNominal, kindVoid } from "../model/type-kinds.js";
 import { actModuleConstant } from "../check/action-kinds.js";
 import { formClass, formConstructor, formExternalFunction, formField, formInterface, formLink, formMethod,
@@ -10,11 +11,12 @@ import { callableUse, modifierUse, headerArityLiteral, headerBlock, headerClass,
 import { checkOperations } from "./operations.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/body-data.js";
-import { ContextId, type DeclarationId, NodeId, WitnessId, sameDeclarationId, sameTypeId } from "../model/ids.js";
+import { type DeclarationId, sameDeclarationId, sameTypeId, type ContextDomain, type NodeDomain,
+    type WitnessDomain } from "../base/ids.js";
 import { chooseLeft, chooseRight } from "../platform/choice.js";
 import { checkExits } from "./exits.js";
 import { move, Error, type owned, type uint32 } from "../platform/core.js";
-import type { Uint32Vector } from "../platform/uint32-vector.js";
+import type { Uint32Vector } from "../base/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import { ApplicationEntry, ProgramData } from "./data.js";
 import { checkAnnotation, checkClaims, checkContract, checkSignature } from "./declarations.js";
@@ -29,7 +31,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
         const file = syntax.file(index);
         if (!file.parsed.complete() || bodies.contextFor(file.root()) !== null) throw new Error("Unclosed module");
         for (let position = file.start; position < file.end(); position += 1) {
-            const site = new NodeId(position);
+            const site = new Id<NodeDomain>(position);
             const kind = syntax.kind(site);
             if ((kind.same(formLink) || kind.same(formTypeLink)) && bindings.link(site) === null) {
                 throw new Error("Unresolved module binding");
@@ -39,7 +41,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
     const interfaces = bodies.interfaces();
     const types = headers.types();
     for (let position: uint32 = 0; position < interfaces.tableCount(); position += 1) {
-        const witness = interfaces.table(new WitnessId(position));
+        const witness = interfaces.table(new Id<WitnessDomain>(position));
         const owner = witness.owner.index();
         const claim = headers.contracts.atHead(witness.head);
         const receiver = types.nominalOwner(witness.source);
@@ -278,7 +280,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
             if (id !== null) throw new Error("Template is not a concrete entry");
             const width = bodies.width(context);
             for (let slot: uint32 = 1; slot < width; slot += 1) {
-                const concrete = bodies.context(new ContextId(context.index() + slot));
+                const concrete = bodies.context(new Id<ContextDomain>(context.index() + slot));
                 if (concrete.specialization === null) throw new Error("Missing template specialization");
                 const instance = bodies.instance(concrete.specialization);
                 if (instance.declaration.index() !== position || concrete.declaration.index() !== position

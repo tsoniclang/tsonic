@@ -1,11 +1,11 @@
 import type { Bindings } from "../binding/scopes.js";
-import type { TypeId } from "../model/ids.js";
+import { type TypeId } from "../base/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { EvaluationSite } from "../model/limits.js";
 import { move, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { editLast } from "../platform/stack.js";
-import { PairIndex } from "../platform/pair-index.js";
+import { editLast } from "../base/stack.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import { Aggregate, Fields, aggregateConstant, composite, constantAggregate, constantValue, direct, isLocation,
     readDirect, type AggregateId, type AggregateTable, type ConstantValue, type RuntimeValue, type Slot } from "../types/value.js";
