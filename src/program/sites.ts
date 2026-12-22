@@ -2,6 +2,7 @@ import type { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../core/constant.js";
+import type { Field } from "../core/layout.js";
 import type { Origin } from "../core/origin.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -10,7 +11,8 @@ import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
 import type { Node } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Evidence } from "../verify/evidence.js";
+import type { TypeId } from "../types/type-rows.js";
+import { type Duty, dutyNothing, type Evidence } from "../verify/evidence.js";
 import { Module, Site } from "./boundary.js";
 
 export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
@@ -52,4 +54,10 @@ export class BodyEvidence implements Evidence {
         if (value === null) throw new Error("Non-Boolean constant test");
         return value;
     }
+
+    // Only scalar values are lowered so far. They owe nothing and have no fields.
+    terminal(): boolean { return false; }
+    duty(type: TypeId): Duty { return dutyNothing; }
+    fieldCount(type: TypeId): uint32 { return 0; }
+    field(type: TypeId, position: uint32): Field { throw new Error("A scalar type has no fields"); }
 }

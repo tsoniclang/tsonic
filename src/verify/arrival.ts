@@ -102,13 +102,19 @@ export class Remaining {
     remove(this: mut<Remaining>, position: uint32): void {
         this.open.replace(position, 0);
         for (let first: uint32 = 0; first < this.fields.count(); first += 1) {
-            if (this.before(first, position)) this.later.replace(first, this.later.at(first) - 1);
+            if (this.before(first, position)) this.follow(first);
         }
     }
 
     exclude(this: mut<Remaining>, first: uint32, second: uint32): void {
         this.earlier.replace(first * this.fields.count() + second, 0);
-        this.later.replace(first, this.later.at(first) - 1);
+        this.follow(first);
+    }
+
+    // One field less can have arrived after this one.
+    private follow(this: mut<Remaining>, first: uint32): void {
+        const count = this.later.at(first);
+        this.later.replace(first, count - 1);
     }
 
     require(this: mut<Remaining>, position: uint32): void { this.sure.replace(position, 1); }

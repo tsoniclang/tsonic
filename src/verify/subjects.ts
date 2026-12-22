@@ -4,9 +4,9 @@ import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import type { Origin } from "../core/origin.js";
-import { FieldStep, type PlaceId } from "../core/place.js";
+import { FieldStep, type Place, type PlaceId, type Step } from "../core/place.js";
 import { CaptureSlot, Slot, type SlotId } from "../core/slot.js";
-import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { ownedPassing, type TypeId } from "../types/type-rows.js";
 import { type Duty, dutyNothing, type Evidence } from "./evidence.js";
 
@@ -89,7 +89,7 @@ export class Subjects {
         let sizes = new Uint32Vector(body.rows.slots.count());
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const id = new Id<Slot>(position);
-            const slot = body.rows.slots.at(id);
+            const slot: Slot = body.rows.slots.at(id);
             rows.add(new SlotSubject(id, slot.type, slotDuty(slot, evidence)));
             below.append(0);
             rest.append(0);
@@ -97,12 +97,12 @@ export class Subjects {
         }
         this.body = body;
         this.evidence = evidence;
-        this.rows = rows;
+        this.rows = move(rows);
         this.fields = new PairIndex();
         this.arrivals = new PairIndex();
-        this.below = below;
-        this.rest = rest;
-        this.sizes = sizes;
+        this.below = move(below);
+        this.rest = move(rest);
+        this.sizes = move(sizes);
     }
 
     at(id: SubjectId): Subject { return this.rows.at(id); }
@@ -141,7 +141,8 @@ export class Subjects {
     arrival(this: mut<Subjects>, first: SubjectId, second: SubjectId): SubjectId {
         const known = this.arrivals.lookup(first.position, second.position);
         if (known !== null) return new Id<Subject>(known);
-        const id = this.add(new ArrivalSubject(first, second), this.object(first));
+        const object = this.object(first);
+        const id = this.add(new ArrivalSubject(first, second), object);
         this.arrivals.insert(first.position, second.position, id.position);
         return id;
     }
@@ -183,13 +184,12 @@ export class Subjects {
 
     // Null for a constant of a module, which is always there.
     target(this: mut<Subjects>, id: PlaceId): Target | null {
-        const rows = this.body.rows;
-        const place = rows.places.at(id);
+        const place: Place = this.body.rows.places.at(id);
         const root = place.root;
         if (!is<Id<Slot>>(root)) return null;
         let subject = this.slot(root);
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
-            const step = rows.steps.at(rows.pool.at(place.steps, position));
+            const step: Step = this.body.rows.steps.at(this.body.rows.pool.at(place.steps, position));
             if (!is<FieldStep>(step)) return new Target(subject, false);
             subject = this.field(subject, step.position);
         }

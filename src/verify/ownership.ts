@@ -10,11 +10,12 @@ import type { PlaceId } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import type { Slot, SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
-import { type DiagnosticCode, issueFIELD01, issueFIELD03, issueFIELD05, issueLOCAL01, issueMOVE02 } from "../diagnostics/codes.js";
+import { issueFIELD01, issueFIELD03, issueFIELD05, issueLOCAL01, issueMOVE02 } from "../diagnostics/codes.js";
+import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Merge } from "../flow/paths.js";
-import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, type mut, type origins, type uint32 } from "../platform/core.js";
 import { dutyNothing, dutyRelease, type Evidence } from "./evidence.js";
 import { hole, setState, settle, stateOf, usual } from "./holdings.js";
 import { Departure, Drain, Fill, Replacement } from "./journal.js";
@@ -36,7 +37,7 @@ function readPlace(operation: Operation): PlaceId | null {
 // What each slot and each field holds.
 export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private readonly body: borrow<Body, body>;
-    records: Records;
+    records: origins<Records, body | evidence>;
     private inputs: Inputs;
     // The value of a slot that the current operation reads can be missing.
     private lacking: boolean;
@@ -110,7 +111,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private drain(this: mut<Ownership>, held: mut<Holdings>, operation: OperationId): void {
         for (let position: uint32 = 0; position < this.inputs.count(); position += 1) {
             const input = this.inputs.at(position);
-            if (input.taken) this.clear(held, this.records.subjects.slot(input.slot), operation);
+            const subject = this.records.subjects.slot(input.slot);
+            if (input.taken) this.clear(held, subject, operation);
         }
     }
 
@@ -201,7 +203,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const row = this.body.rows.operations.at(operation).operation;
         const result = resultOf(row);
         if (is<Begin>(row)) return this.start(held, row, operation, reports);
-        if (is<Complete>(row)) return this.fill(held, this.records.subjects.slot(row.object), operation, reports);
+        if (is<Complete>(row)) {
+            const object = this.records.subjects.slot(row.object);
+            return this.fill(held, object, operation, reports);
+        }
         if (result !== null) {
             const subject = this.records.subjects.slot(result);
             if (this.owned(held, subject)) throw new Error("A temporary owner is filled twice");

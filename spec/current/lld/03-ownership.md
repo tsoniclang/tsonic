@@ -8,21 +8,21 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| verify/subjects (not written yet) | What the state is about: a slot, a field of another subject, or which of two fields arrived first. One id for each, and the fields below a subject | State |
-| verify/state (not written yet) | `Empty`, `Full`, `Maybe`, `Unfinished`, and how two of them are joined | Subjects |
-| verify/ownership (not written yet) | The rule: what each operation does to the state, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05. Replaces `verify/initialization` | Releases |
-| verify/arrival (not written yet) | The release order of the fields of an unfinished object | Named owners |
-| verify/release (not written yet) | The list of releases on one edge or before a write, MOVE02 on an edge, and FINISH02 | When an edge exists |
-| verify/scopes (not written yet) | The slots of each scope, and those with a release in the order of release | The state |
-| verify/lists (not written yet) | Release steps and lists, each stored once | Their order |
-| verify/holdings (not written yet) | Reading and changing the state of a subject and its parts, and the first hole | Findings |
-| verify/records (not written yet) | What the rule and the releases of one body share | The walk |
-| verify/journal (not written yet) | What the rounds record: findings, exits, previous values, fills and clears. Cut back at the start of a round | Its meaning |
-| verify/publish (not written yet) | `Facts` from the journal, with a flag for each subject that a list asks for. Replaces `verify/exits` | Decisions |
+| verify/subjects | What the state is about: a slot, a field of another subject, or which of two fields arrived first. One id for each, and the fields below a subject | State |
+| verify/state | `Empty`, `Full`, `Maybe`, `Unfinished`, and how two of them are joined | Subjects |
+| verify/ownership | The rule: what each operation does to the state, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05. | Releases |
+| verify/arrival | The release order of the fields of an unfinished object | Named owners |
+| verify/release | The list of releases on one edge or before a write, MOVE02 on an edge, and FINISH02 | When an edge exists |
+| verify/scopes | The slots of each scope, and those with a release in the order of release | The state |
+| verify/lists | Release steps and lists, each stored once | Their order |
+| verify/holdings | Reading and changing the state of a subject and its parts, and the first hole | Findings |
+| verify/records | What the rule and the releases of one body share | The walk |
+| verify/journal | What the rounds record: findings, exits, previous values, fills and clears. Cut back at the start of a round | Its meaning |
+| verify/publish | `Facts` from the journal, with a flag for each subject that a list asks for. | Decisions |
 | verify/access (not written yet) | Which places an operation reads, changes, lends or takes | Conflicts |
 | verify/loans (not written yet) | What each loan depends on, and ACCESS03 and LOAN02 | What a signature promises |
 | verify/origins (not written yet) | What a result may depend on, and ORIGIN02 | Inference of origins in a signature |
-| flow/seeds (not written yet) | The changes that a visit of a loop leaves for the next one | The walk |
+| flow/seeds | The changes that a visit of a loop leaves for the next one | The walk |
 
 **What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `fieldCount(type)` and `field(type, position)` for the fields of a class. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
 
@@ -81,7 +81,7 @@ An unfinished object is one owner from the moment the last field is filled, not 
 | `failed` | the operation that can fail |
 | `completed`, the normal end of a scope | the closing brace of the block of this `Scope` |
 
-Each edge gives at most one MOVE02: for the first owner in the order of release, with its first hole in order of declaration, from outside to inside. FINISH02 comes once for each owner on each edge. A temporary has no brace: at a `completed` edge its finding is at the operation that filled it, and at every other edge this operation is the related position.
+Each edge gives at most one MOVE02: for the first owner in the order of release, with its first hole in order of declaration, from outside to inside. FINISH02 comes once for each owner on each edge. An owner with a hole is reported only for the hole. A temporary has no brace: at a `completed` edge its finding is at the operation that filled it, and at every other edge this operation is the related position.
 
 Three differences from 0.2.0 are intended. It puts FINISH02 and FIELD01 at the normal end of a block on the opening brace, and MOVE02 on the closing one. Here all of them are on the closing brace, where the owner is lost. It also does not report a hole on a `failed` edge if the body has another finding. Here both are reported. And if two owners are not finished at one edge, it reports only the first one.
 

@@ -25,7 +25,7 @@ class Request {
     readonly site: Span;
     // The normal end of a scope.
     readonly normal: boolean;
-    readonly reports: mut<Reports, reports>;
+    reports: mut<Reports, reports>;
 
     constructor(site: Span, normal: boolean, reports: mut<Reports>) {
         this.site = site;
@@ -54,9 +54,8 @@ function terminal(records: Records, subject: SubjectId): boolean {
 function lossAt(records: Records, subject: SubjectId, call: Request): Loss {
     const slot = records.subjects.root(subject);
     const filler = records.body.rows.slots.at(slot).name === null ? records.scopes.filler(slot) : null;
-    if (filler === null) return new Loss(call.site, records.declaration(subject, call.site));
-    const filled = records.span(filler);
-    return new Loss(call.normal ? filled : call.site, filled);
+    const filled = filler === null ? call.site : records.span(filler);
+    return new Loss(call.normal ? filled : call.site, records.declaration(subject, filled));
 }
 
 // Somebody had to finish this value before.
@@ -95,6 +94,15 @@ class Fields {
         }
         return false;
     }
+
+    // How many fields can be missing, without counting this one.
+    unsure(without: uint32 | null): uint32 {
+        let count: uint32 = 0;
+        for (let position: uint32 = 0; position < this.states.count(); position += 1) {
+            if (!(without !== null && position === without) && !this.states.at(position).same(full())) count += 1;
+        }
+        return count;
+    }
 }
 
 function fieldsOf(records: mut<Records>, held: Holdings, object: SubjectId): Fields {
@@ -110,7 +118,7 @@ function fieldsOf(records: mut<Records>, held: Holdings, object: SubjectId): Fie
 
 // The fields that are there, without the hook of the object. If `without` is a field that can be missing, this list is
 // for the paths on which it is missing and those before it are there.
-function parts(records: mut<Records>, held: Holdings, fields: Fields, without: uint32 | null, call: Request): ListId | null {
+function parts(records: mut<Records>, held: Holdings, fields: Fields, without: uint32 | null, call: mut<Request>): ListId | null {
     let order = new IdList<Subject>();
     let sure = new Uint32Vector(0xffff_ffff);
     let plain = noReleases();
@@ -118,7 +126,7 @@ function parts(records: mut<Records>, held: Holdings, fields: Fields, without: u
         const field = fields.subjects.at(position);
         const state = fields.states.at(position);
         const duty = records.subjects.duty(field);
-        if (!present(state) || without === position) continue;
+        if (!present(state) || (without !== null && without === position)) continue;
         const known = state.same(full()) || (without !== null && position < without);
         if (duty.same(dutyPlain)) plain = records.lists.owner(plain, field, !known);
         if (!duty.same(dutyRelease)) continue;
@@ -133,13 +141,14 @@ function parts(records: mut<Records>, held: Holdings, fields: Fields, without: u
 }
 
 // If all fields are there, the object has one owner and its hook runs. Otherwise only its parts are released.
-function unfinishedObject(records: mut<Records>, held: Holdings, object: SubjectId, call: Request): ListId | null {
+function unfinishedObject(records: mut<Records>, held: Holdings, object: SubjectId, call: mut<Request>): ListId | null {
     const fields = fieldsOf(records, held, object);
     const duty = records.subjects.duty(object);
-    const whole = !fields.some(empty()) && !fields.some(maybe());
+    const whole = fields.unsure(null) === 0;
     for (let position: uint32 = 0; position < fields.subjects.count(); position += 1) {
         const field = fields.subjects.at(position);
-        if (whole || !present(fields.states.at(position))) continue;
+        // If only this field can be missing, it is there together with the whole object.
+        if (fields.unsure(position) === 0 || !present(fields.states.at(position))) continue;
         if (records.subjects.duty(field).same(dutyFinish)) abandoned(records, field, call);
     }
     if (duty.same(dutyFinish) && !fields.some(empty())) abandoned(records, object, call);
@@ -205,7 +214,7 @@ function given(records: Records, subject: SubjectId, edge: Edge): boolean {
 export function departing(records: mut<Records>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): ListId | null {
     const normal = edge.way.same(wayCompleted);
     const site = normal ? records.evidence.span(records.scopes.closing(records.body, scope)) : records.span(edge.operation);
-    const call = new Request(site, normal, reports);
+    let call = new Request(site, normal, reports);
     const count = records.scopes.owning(scope).count();
     let list = noReleases();
     for (let position: uint32 = 0; position < count; position += 1) {

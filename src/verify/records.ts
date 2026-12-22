@@ -1,9 +1,9 @@
 import type { Body } from "../core/body.js";
 import type { Edge } from "../core/edge.js";
 import type { OperationId } from "../core/operation.js";
-import type { DiagnosticCode } from "../diagnostics/codes.js";
+import type { DiagnosticCode } from "../diagnostics/detail.js";
 import type { Facts } from "../flow/facts.js";
-import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { Evidence } from "./evidence.js";
 import { Journal, Misuse } from "./journal.js";
@@ -18,7 +18,7 @@ export type Holdings = Facts<Subject, State>;
 export class Records {
     readonly body: borrow<Body, body>;
     readonly evidence: borrow<Evidence, evidence>;
-    subjects: Subjects;
+    subjects: origins<Subjects, body | evidence>;
     readonly scopes: Scopes;
     lists: Lists;
     journal: Journal;
@@ -30,7 +30,7 @@ export class Records {
         this.scopes = new Scopes(body, subjects);
         this.body = body;
         this.evidence = evidence;
-        this.subjects = subjects;
+        this.subjects = move(subjects);
         this.lists = new Lists();
         this.journal = new Journal();
         this.holed = null;

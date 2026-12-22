@@ -7,8 +7,8 @@ import { FieldStep, type Place, type PlaceId } from "../core/place.js";
 import { always, ByFlag, type Continuation, Either, Flag, FlagChange, type FlagId, type LivePlace, Release, type ReleaseStep,
     ScopeExit } from "../core/release.js";
 import { Run } from "../core/run.js";
-import { CaptureSlot, InputSlot, type SlotId } from "../core/slot.js";
-import { Facts, OperationFacts } from "../core/verified.js";
+import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../core/slot.js";
+import { type Facts, OperationFacts } from "../core/verified.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { TypeId } from "../types/type-rows.js";
@@ -30,16 +30,6 @@ export class NewPlace {
         this.slot = slot;
         this.steps = move(steps);
         this.type = type;
-    }
-}
-
-export class Publication {
-    facts: Facts;
-    places: List<NewPlace>;
-
-    constructor(facts: owned<Facts>, places: owned<List<NewPlace>>) {
-        this.facts = move(facts);
-        this.places = move(places);
     }
 }
 
@@ -71,7 +61,7 @@ class Chains {
 class Publisher {
     private readonly records: borrow<Records, records>;
     private readonly outcomes: borrow<List<Outcome>, outcomes>;
-    facts: Facts;
+    private facts: mut<Facts, facts>;
     places: List<NewPlace>;
     // Fills and drains by subject, exits by scope.
     private holders: Chains;
@@ -82,11 +72,11 @@ class Publisher {
     private stepped: Uint32Vector;
     private runs: List<Run<ReleaseStep> | null>;
 
-    constructor(records: Records, outcomes: List<Outcome>) {
+    constructor(records: Records, outcomes: List<Outcome>, facts: mut<Facts>) {
         const entries = records.journal.count();
         this.records = records;
         this.outcomes = outcomes;
-        this.facts = new Facts();
+        this.facts = facts;
         this.places = createList<NewPlace>();
         this.holders = new Chains(records.subjects.count(), entries);
         this.exits = new Chains(records.body.rows.scopes.count(), entries);
@@ -94,7 +84,7 @@ class Publisher {
         this.flagged = zeros(records.subjects.count());
         this.stepped = zeros(records.lists.steps());
         this.runs = createList<Run<ReleaseStep> | null>();
-        for (let list: uint32 = 0; list < records.lists.count(); list += 1) appendRow(this.runs, null);
+        for (let list: uint32 = 0; list < records.lists.count(); list += 1) appendRow<Run<ReleaseStep> | null>(this.runs, null);
         for (let entry = entries; entry > 0; entry -= 1) {
             const row = records.journal.at(entry - 1);
             if (is<Departure>(row)) this.exits.put(row.scope.position, entry - 1);
@@ -155,7 +145,7 @@ class Publisher {
         let set = new IdList<FlagChange>();
         let clear = new IdList<FlagChange>();
         const row = this.records.subjects.at(subject);
-        const slot = this.records.body.rows.slots.at(this.records.subjects.root(subject));
+        const slot: Slot = this.records.body.rows.slots.at(this.records.subjects.root(subject));
         let start = is<InputSlot | CaptureSlot>(slot.role);
         if (is<ArrivalSubject>(row)) {
             this.fills(set, row.second, true);
@@ -163,7 +153,7 @@ class Publisher {
             start = false;
         } else {
             this.fills(set, subject, false);
-            let at = row;
+            let at: Subject = row;
             while (is<FieldSubject>(at)) {
                 this.around(set, at.object);
                 at = this.records.subjects.at(at.object);
@@ -214,7 +204,7 @@ class Publisher {
         let rows = new IdList<ReleaseStep>();
         for (let position: uint32 = 0; position < steps.count(); position += 1) rows.append(this.step(steps.at(position)));
         const run = this.facts.pool.run(rows);
-        exchangeRow(this.runs, list.position, run);
+        exchangeRow<Run<ReleaseStep> | null>(this.runs, list.position, run);
         return run;
     }
 
@@ -252,7 +242,7 @@ class Publisher {
 // The fields from the slot to the subject.
 function path(records: Records, subject: SubjectId): List<FieldStep> {
     let fields = new IdList<Subject>();
-    let at = records.subjects.at(subject);
+    let at: Subject = records.subjects.at(subject);
     let id = subject;
     while (is<FieldSubject>(at)) {
         fields.append(id);
@@ -267,11 +257,13 @@ function path(records: Records, subject: SubjectId): List<FieldStep> {
     return move(result);
 }
 
-export function publish(records: Records, outcomes: List<Outcome>): Publication {
-    let publisher = new Publisher(records, outcomes);
+// Fills the facts, and gives the places that the body still needs.
+export function publish(records: Records, outcomes: List<Outcome>, facts: mut<Facts>): List<NewPlace> {
+    let publisher = new Publisher(records, outcomes, facts);
     publisher.operations();
     publisher.scopes();
-    const facts = move(publisher.facts);
+    const none = createList<NewPlace>();
     const places = move(publisher.places);
-    return new Publication(move(facts), move(places));
+    publisher.places = move(none);
+    return move(places);
 }

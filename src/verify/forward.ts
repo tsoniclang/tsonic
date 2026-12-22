@@ -110,6 +110,12 @@ class LoopFrame<K, V> {
 
 type Frame<K, V> = ScopeFrame | ChooseFrame<K, V> | LoopFrame<K, V>;
 
+// Another path comes to a join.
+function admitJoin(course: Course, operation: OperationId, cost: uint32, reports: mut<Reports>): boolean {
+    if (cost === 0) return true;
+    return reports.admitWork(chargeFlow, cost, course.evidence.span(course.body.rows.operations.at(operation).origin));
+}
+
 // Goes along control and calls the rule. Open operations are frames, so nesting does not use the stack of the host.
 export class Forward<K, V> {
     facts: Facts<K, V>;
@@ -128,7 +134,7 @@ export class Forward<K, V> {
         this.reached = true;
         this.learned = createList<Changes<K, V> | null>();
         for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) appendRow(this.outcomes, nowhere);
-        for (let loop: uint32 = 0; loop < body.rows.loops.count(); loop += 1) appendRow(this.learned, null);
+        for (let loop: uint32 = 0; loop < body.rows.loops.count(); loop += 1) appendRow<Changes<K, V> | null>(this.learned, null);
     }
 
     outcome(operation: OperationId): Outcome { return rowAt(this.outcomes, operation.position); }
@@ -178,12 +184,6 @@ export class Forward<K, V> {
         frame.head.collect(this.facts, rule);
         appendRow<Frame<K, V>>(this.frames, move(frame));
         this.at = new Cursor(loop.body, 0);
-    }
-
-    // Another path comes to a join.
-    private admit(course: Course, operation: OperationId, cost: uint32, reports: mut<Reports>): boolean {
-        if (cost === 0) return true;
-        return reports.admitWork(chargeFlow, cost, course.evidence.span(course.body.rows.operations.at(operation).origin));
     }
 
     // An operation without blocks.
@@ -240,7 +240,7 @@ export class Forward<K, V> {
             } else if (is<LoopFrame<K, V>>(frame)) {
                 const to = afterLoop(frame.loop, frame.part, exit);
                 if (to.same(propagate)) continue;
-                if (!this.admit(course, id, frame.cost(to, this.facts), reports)) return false;
+                if (!admitJoin(course, id, frame.cost(to, this.facts), reports)) return false;
                 frame.arrive(to, this.facts, rule);
                 return true;
             }
@@ -267,12 +267,12 @@ export class Forward<K, V> {
             return true;
         }
         if (is<ChooseFrame<K, V>>(frame)) {
-            if (this.reached && !this.admit(course, frame.operation, frame.joined.cost(this.facts), reports)) return false;
+            if (this.reached && !admitJoin(course, frame.operation, frame.joined.cost(this.facts), reports)) return false;
             this.closeArm(move(frame), rule);
             return true;
         }
         const to = afterLoop(frame.loop, frame.part, null);
-        if (this.reached && !this.admit(course, frame.operation, frame.cost(to, this.facts), reports)) return false;
+        if (this.reached && !admitJoin(course, frame.operation, frame.cost(to, this.facts), reports)) return false;
         this.closePart(move(frame), to, rule);
         return true;
     }
@@ -313,7 +313,7 @@ export class Forward<K, V> {
         } else {
             this.facts.undo(frame.head.mark);
             const known = changes(frame.head, this.facts);
-            exchangeRow(this.learned, frame.loop.mark.position, move(known));
+            exchangeRow<Changes<K, V> | null>(this.learned, frame.loop.mark.position, move(known));
             this.reached = frame.after.resume(this.facts);
             this.resume(frame.operation, frame.next);
             return;

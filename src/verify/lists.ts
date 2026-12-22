@@ -74,7 +74,7 @@ export class Lists {
         let rows = new Arena<ListRow>();
         rows.add(new ListRow(null, null));
         this.known = new Arena<ListStep>();
-        this.rows = rows;
+        this.rows = move(rows);
         this.owners = new PairIndex();
         this.parts = new PairIndex();
         this.flags = new PairIndex();
@@ -86,13 +86,18 @@ export class Lists {
     steps(): uint32 { return this.known.count(); }
     step(id: Id<ListStep>): ListStep { return this.known.at(id); }
 
+    private link(this: mut<Lists>, before: ListId, step: Id<ListStep>): ListId {
+        const known = this.longer.lookup(before.position, step.position);
+        if (known !== null) return new Id<ListRow>(known);
+        const list = this.rows.add(new ListRow(before, step));
+        this.longer.insert(before.position, step.position, list.position);
+        return list;
+    }
+
+    // `known` is the position of an equal step.
     private add(this: mut<Lists>, before: ListId, known: uint32 | null, step: ListStep): ListId {
         const id = known === null ? this.known.add(step) : new Id<ListStep>(known);
-        const row = this.longer.lookup(before.position, id.position);
-        if (row !== null) return new Id<ListRow>(row);
-        const list = this.rows.add(new ListRow(before, id));
-        this.longer.insert(before.position, id.position, list.position);
-        return list;
+        return this.link(before, id);
     }
 
     owner(this: mut<Lists>, before: ListId, subject: SubjectId, flagged: boolean): ListId {
@@ -121,9 +126,7 @@ export class Lists {
         const steps = this.read(list);
         let result = before;
         for (let position: uint32 = 0; position < steps.count(); position += 1) {
-            const id = steps.at(position);
-            const step = this.known.at(id);
-            result = this.add(result, id.position, step);
+            result = this.link(result, steps.at(position));
         }
         return result;
     }
@@ -131,7 +134,7 @@ export class Lists {
     // The steps in their order.
     read(list: ListId): IdList<ListStep> {
         let result = new IdList<ListStep>();
-        let at = this.rows.at(list);
+        let at: ListRow = this.rows.at(list);
         while (at.before !== null && at.last !== null) {
             result.append(at.last);
             at = this.rows.at(at.before);

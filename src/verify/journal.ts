@@ -1,7 +1,7 @@
 import type { ScopeId } from "../core/marks.js";
 import type { Edge } from "../core/edge.js";
 import type { OperationId } from "../core/operation.js";
-import type { DiagnosticCode } from "../diagnostics/codes.js";
+import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";

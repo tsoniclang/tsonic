@@ -18,7 +18,7 @@ export const portable = [
     "diagnostics/detail.ts", "diagnostics/diagnostics.ts", "diagnostics/dimensions.ts",
     "diagnostics/finding.ts", "diagnostics/input.ts", "diagnostics/location.ts", "diagnostics/refusal.ts",
     "diagnostics/reports.ts", "diagnostics/trail.ts",
-    "flow/facts.ts", "flow/paths.ts",
+    "flow/facts.ts", "flow/paths.ts", "flow/seeds.ts",
     "lowering/assignment.ts", "lowering/calls.ts", "lowering/conditions.ts", "lowering/expressions.ts",
     "lowering/frame.ts", "lowering/loops.ts", "lowering/lower.ts", "lowering/operators.ts",
     "lowering/values.ts",
@@ -58,8 +58,10 @@ export const portable = [
     "typing/context.ts", "typing/conversions.ts", "typing/expressions.ts", "typing/findings.ts",
     "typing/known.ts", "typing/literals.ts", "typing/locals.ts", "typing/loops.ts", "typing/observations.ts",
     "typing/operands.ts", "typing/operators.ts", "typing/spine.ts", "typing/statements.ts",
-    "verify/effects.ts", "verify/evidence.ts", "verify/exits.ts", "verify/forward.ts",
-    "verify/initialization.ts", "verify/outcome.ts", "verify/rule.ts", "verify/scan.ts", "verify/verify.ts",
+    "verify/arrival.ts", "verify/effects.ts", "verify/evidence.ts", "verify/forward.ts", "verify/holdings.ts",
+    "verify/journal.ts", "verify/lists.ts", "verify/outcome.ts", "verify/ownership.ts", "verify/publish.ts",
+    "verify/records.ts", "verify/release.ts", "verify/rule.ts", "verify/scan.ts", "verify/scopes.ts",
+    "verify/state.ts", "verify/subjects.ts", "verify/verify.ts",
 ];
 
 const layers = new Map<string, string[]>([
