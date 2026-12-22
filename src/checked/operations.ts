@@ -3,6 +3,7 @@ import { formArrow, formAssign, formAwait, formBlock, formCall, formCatch, formC
     formIntegerLiteral, formLet, formLogicalAnd, formLogicalOr, formMember, formMethod, formNegativeArgument,
     formRequirement, formThis, formThrow, formTry, formTypeArguments, formUnaryMinus, formUnaryPlus,
     formUninitializedLet, formUsing, formValueName, formWhile, formYield } from "../syntax/forms.js";
+import { headerBlock, headerMagnitude, headerParameter, headerTypeArguments } from "../check/header-uses.js";
 import { NodeList } from "../model/id-lists.js";
 import { inlineOperand } from "../check/external.js";
 import type { Bindings } from "../binding/scopes.js";
@@ -78,12 +79,11 @@ function checkArrow(syntax: Syntax, bindings: Bindings, headers: Headers, bodies
     for (let slot: uint32 = 0; slot < syntax.parameterCount(site); slot += 1) {
         const parameter = syntax.parameter(site, slot);
         const name = syntax.child(parameter, 0);
-        const binding = bodies.actionAt(parameter);
-        const named = bodies.actionAt(name);
+        const binding = bodies.actionIn(parameter, context);
+        const named = bodies.actionIn(name, context);
         const type = types.parameterType(signature, slot);
         const access = types.parameterAccess(signature, slot);
         if (binding === null || binding.kind !== "ArrowParameter" || named === null || named.kind !== "ArrowParameterName"
-            || bodies.useAt(parameter, context) !== binding.kind || bodies.useAt(name, context) !== named.kind
             || binding.local.index() !== parameter.index() || named.local.index() !== parameter.index()
             || binding.parameter !== slot || named.parameter !== slot || !binding.access.same(access) || !named.access.same(access)
             || binding.type.index() !== type.index() || named.type.index() !== type.index()) {
@@ -238,16 +238,16 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             ordinal += 1;
         }
         if (syntax.kind(site).same(formBlock)) {
-            if (bodies.useAt(site, context) !== "Block") throw new Error("Missing nested block");
+            if (!bodies.hasHeader(site, context, headerBlock)) throw new Error("Missing nested block");
             continue;
         }
         if (syntax.kind(site).same(formTypeArguments)) {
-            if (bodies.useAt(site, context) !== "TypeArguments") throw new Error("Missing call type arguments");
+            if (!bodies.hasHeader(site, context, headerTypeArguments)) throw new Error("Missing call type arguments");
             const last = syntax.subtreeEnd(site);
             for (let slot: uint32 = 0; slot < syntax.childCount(site); slot += 1) {
                 const root = syntax.child(site, slot);
                 const source = bindings.inputSource(root);
-                const argument = bodies.actionAt(root);
+                const argument = bodies.actionIn(root, context);
                 if (source !== null && argument !== null && argument.kind === "StaticArgument") {
                     const origin = source.constant !== null ? bindings.definition(source.constant)
                         : source.local !== null && syntax.kind(source.local).same(formConst) ? source.local : null;
@@ -259,7 +259,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
                 }
                 if (syntax.staticLiteral(root)) {
                     if (argument === null || argument.kind !== "StaticArgument" || headers.types().kind(argument.type) !== "StaticValue"
-                        || (syntax.kind(root).same(formNegativeArgument) && bodies.useAt(syntax.child(root, 0), context) !== "Magnitude")) {
+                        || (syntax.kind(root).same(formNegativeArgument) && !bodies.hasHeader(syntax.child(root, 0), context, headerMagnitude))) {
                         throw new Error("Missing static argument");
                     }
                     continue;
@@ -274,8 +274,8 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             index = last - 1;
             continue;
         }
-        const operation = bodies.actionAt(site);
-        if (operation === null || bodies.useAt(site, context) !== operation.kind) throw new Error("Missing body action");
+        const operation = bodies.actionIn(site, context);
+        if (operation === null) throw new Error("Missing body action");
         const supply = bodies.interfaces().supply(site);
         if (supply !== null) {
             const types = headers.types();
@@ -662,12 +662,14 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             if (operation.reached() && types.kind(operand.type) === "Never") throw new Error("Unreachable suspension");
             for (let index: uint32 = 0; index < operation.count(); index += 1) {
                 const holding = operation.at(index);
-                const role = bodies.useAt(holding.source, context);
-                if (holding.cut.index() !== site.index() || role === null) throw new Error("Crossed continuation");
+                if (holding.cut.index() !== site.index()) throw new Error("Crossed continuation");
+                const input = bodies.actionIn(holding.source, context);
                 if (!holding.prepared) {
-                    if (role !== "BindLocal" && role !== "DeclareLocal" && role !== "Parameter"
-                        && role !== "CatchParameter") throw new Error("Missing continuation binding");
-                } else if (bodies.actionAt(holding.source) === null || syntax.subtreeEnd(holding.source) > site.index()) {
+                    if (input === null ? !bodies.hasHeader(holding.source, context, headerParameter)
+                        : input.kind !== "BindLocal" && input.kind !== "DeclareLocal" && input.kind !== "CatchParameter") {
+                        throw new Error("Missing continuation binding");
+                    }
+                } else if (input === null || syntax.subtreeEnd(holding.source) > site.index()) {
                     throw new Error("Unprepared continuation operand");
                 }
             }

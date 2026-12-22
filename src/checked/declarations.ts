@@ -1,4 +1,7 @@
 import { formInterface, formMethod } from "../syntax/forms.js";
+import { headerAnnotation, headerConstraintApplication, headerImplements, headerMagnitude, headerOriginTerm,
+    headerParameter, headerParameterName, headerSignatureInput, headerSignatureName, headerStaticArgument,
+    headerTypeHead, headerTypeName } from "../check/header-uses.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { Bodies } from "../check/contexts.js";
 import { type ContextId, type DeclarationId, NodeId, sameDeclarationId, sameTypeId, type TypeId } from "../model/ids.js";
@@ -15,14 +18,21 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
     if (!sameTypeId(headers.typeAt(root), type)) throw new Error("Wrong annotation type");
     for (let position = root.index(); position < end; position += 1) {
         const site = new NodeId(position);
-        const role = bodies.useAt(site, context);
-        if (role === "OriginTerm") {
+        let role = bodies.headerAt(site, context);
+        if (role === null) {
+            const action = bodies.actionIn(site, context);
+            if (action === null) throw new Error("Missing annotation");
+            if (action.kind === "TypeName") role = headerTypeName;
+            else if (action.kind === "StaticArgument") role = headerStaticArgument;
+            else throw new Error("Invalid annotation action");
+        }
+        if (role.same(headerOriginTerm)) {
             if (!bindings.originTerm(site) || !sameSlot(bodies.parameterAt(site), slot) || headers.typeAt(site) !== null) {
                 throw new Error("Crossed origin term");
             }
             continue;
         }
-        if (role === "StaticArgument") {
+        if (role.same(headerStaticArgument)) {
             const term = headers.typeAt(site);
             if (term === null || !sameSlot(bodies.parameterAt(site), slot)) throw new Error("Missing static term");
             const source = bindings.inputSource(site);
@@ -38,18 +48,19 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
             }
             continue;
         }
-        if (role === "Magnitude") {
+        if (role.same(headerMagnitude)) {
             const parent = headers.typeAt(new NodeId(position - 1));
             if (parent === null || headers.types().kind(parent) !== "StaticValue") throw new Error("Unbound literal magnitude");
             continue;
         }
-        if (role === "TypeHead" || role === "TypeName") {
+        if (role.same(headerTypeHead) || role.same(headerTypeName)) {
             const owner = bindings.wildcardOwner(site);
             if (owner !== null) {
+                const test = bodies.actionIn(owner, context);
                 const term = headers.typeAt(site);
-                if (role !== "TypeName" || slot !== null || bodies.parameterAt(site) !== null
+                if (!role.same(headerTypeName) || slot !== null || bodies.parameterAt(site) !== null
                     || term === null || headers.types().kind(term) !== "Wildcard"
-                    || bodies.useAt(owner, context) !== "TypeTest" || bindings.hasType(site)) {
+                    || test === null || test.kind !== "TypeTest" || bindings.hasType(site)) {
                     throw new Error("Crossed wildcard");
                 }
                 continue;
@@ -57,9 +68,9 @@ export function checkAnnotation(bindings: Bindings, headers: Headers, bodies: Bo
             if (!bindings.hasType(site) || !sameSlot(bodies.parameterAt(site), slot)) {
                 throw new Error("Unbound checked type");
             }
-            if (role === "TypeHead") continue;
+            if (role.same(headerTypeHead)) continue;
         }
-        if ((role !== "Annotation" && role !== "TypeName" && role !== "SignatureName" && role !== "SignatureInput")
+        if ((!role.same(headerAnnotation) && !role.same(headerTypeName) && !role.same(headerSignatureName) && !role.same(headerSignatureInput))
             || !sameSlot(bodies.parameterAt(site), slot) || headers.typeAt(site) === null) {
             throw new Error("Missing annotation use");
         }
@@ -77,8 +88,8 @@ export function checkSignature(syntax: Syntax, bindings: Bindings, headers: Head
         const type = headers.types().parameterType(signature, slot);
         if (!sameTypeId(headers.typeAt(binding), type) || !sameTypeId(headers.typeAt(parameter), type)
             || !sameSlot(bindings.signaturePosition(declaration, syntax.nameId(binding)), slot)
-            || bodies.useAt(parameter, context) !== "Parameter" || !sameSlot(bodies.parameterAt(parameter), slot)
-            || bodies.useAt(binding, context) !== "ParameterName" || !sameSlot(bodies.parameterAt(binding), slot)) {
+            || !bodies.hasHeader(parameter, context, headerParameter) || !sameSlot(bodies.parameterAt(parameter), slot)
+            || !bodies.hasHeader(binding, context, headerParameterName) || !sameSlot(bodies.parameterAt(binding), slot)) {
             throw new Error("Inconsistent parameter binding");
         }
         const end = slot + 1 === syntax.parameterCount(definition) ? annotation === null ? limit : annotation.index() : syntax.parameter(definition, slot + 1).index();
@@ -90,13 +101,13 @@ export function checkSignature(syntax: Syntax, bindings: Bindings, headers: Head
 export function checkContract(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
     context: ContextId, claim: NodeId): DeclarationId | null {
     const head = syntax.constraintHead(claim);
-    if (bodies.useAt(head, context) !== "TypeHead") throw new Error("Missing constraint head");
+    if (!bodies.hasHeader(head, context, headerTypeHead)) throw new Error("Missing constraint head");
     const role = bindings.coreType(head);
     if (role !== null && role.isCapability() && head.index() === claim.index()) return null;
     const binding = bindings.sourceType(head);
     if (binding === null || !syntax.kind(binding.site).same(formInterface)) throw new Error("Invalid constraint");
     if (claim.index() !== head.index()) {
-        if (bodies.useAt(claim, context) !== "ConstraintApplication") throw new Error("Invalid application");
+        if (!bodies.hasHeader(claim, context, headerConstraintApplication)) throw new Error("Invalid application");
         for (let index: uint32 = 1; index < syntax.childCount(claim); index += 1) {
             const argument = syntax.child(claim, index);
             const actual = headers.typeAt(argument);
@@ -109,7 +120,7 @@ export function checkContract(syntax: Syntax, bindings: Bindings, headers: Heade
 
 export function checkClaims(syntax: Syntax, bindings: Bindings, headers: Headers, bodies: Bodies,
     declaration: DeclarationId, context: ContextId, claims: NodeId): void {
-    if (bodies.useAt(claims, context) !== "Implements") throw new Error("Missing implementation list");
+    if (!bodies.hasHeader(claims, context, headerImplements)) throw new Error("Missing implementation list");
     for (let slot: uint32 = 0; slot < syntax.childCount(claims); slot += 1) {
         const claim = syntax.child(claims, slot);
         const contract = checkContract(syntax, bindings, headers, bodies, context, claim);

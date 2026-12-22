@@ -1,8 +1,14 @@
 import { formArrow, formBindingName, formBlock, formClass, formCoalesce, formConditional, formConst,
-    formConstructor, formConstructorTarget, formDecorator, formExternalFunction, formField, formFor,
-    formGroupedExpression, formInterface, formLet, formMagnitude, formMethod, formNegativeArgument, formRequirement,
-    formSignatureInput, formStaticMethod, formTypeAlias, formTypeArguments, formTypeHead, formTypeName,
-    formUninitializedLet } from "../syntax/forms.js";
+    formConstructorTarget, formDecorator, formExternalFunction, formField, formFor, formGroupedExpression,
+    formInterface, formLet, formMagnitude, formNegativeArgument, formRequirement, formSignatureInput, formTypeAlias,
+    formTypeArguments, formTypeHead, formTypeName, formUninitializedLet } from "../syntax/forms.js";
+import { type HeaderUse, callableUse, modifierUse, headerAnnotation, headerArityLiteral, headerBlock, headerClass,
+    headerConstraintApplication, headerConstructorBound, headerDecoratorName, headerDefiningName,
+    headerExternalFunction, headerField, headerImplements, headerInterface, headerMagnitude, headerOperatorBase,
+    headerOperatorKey, headerOriginTerm, headerParameter, headerParameterName, headerReceiverName,
+    headerReceiverParameter, headerRequirement, headerSignatureInput, headerSignatureName, headerStaticArgument,
+    headerStaticBound, headerTypeAlias, headerTypeArguments, headerTypeHead, headerTypeName, headerTypeParameter,
+    headerTypeParameterName, headerTypeParameters } from "./header-uses.js";
 import { type ExitReason, exitNormal } from "./control.js";
 import { DeclarationList, NodeList } from "../model/id-lists.js";
 import { valueMode, type ResultMode } from "../types/origins.js";
@@ -30,8 +36,8 @@ import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Headers } from "../signatures/headers.js";
 import { Substitutions } from "../types/substitution.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Action, ConstantRead, type DeclarationUse, EvaluationAction, FieldSelection, PayloadSelection, type HeaderUse, IndexSelection, LocalAction,
-    modifierUse, ParameterAccess, type UseKind } from "./operations.js";
+import { type Action, ConstantRead, EvaluationAction, FieldSelection, PayloadSelection, IndexSelection, LocalAction,
+    ParameterAccess } from "./operations.js";
 
 function copiedInput(read: Action): Action {
     if (read.kind === "ConstantRead") return new ConstantRead(read.type, read.declaration, read.definition, true);
@@ -150,12 +156,7 @@ class Sites {
         return this.payloads !== null && this.payloads.lookup(argument.index(), 0) !== null;
     }
 
-    role(node: NodeId): UseKind | null {
-        const header = rowAt(this.headers, node.index());
-        if (header !== null) return header;
-        const action = this.action(node);
-        return action === null ? null : action.kind;
-    }
+    header(node: NodeId): HeaderUse | null { return rowAt(this.headers, node.index()); }
 }
 
 export class Completion implements ImplicitlyCopyable {
@@ -559,16 +560,25 @@ export class Bodies {
     actionAt(node: owned<NodeId>): borrow<Action | null> { return this.sites.action(node); }
     actionTypeAt(node: NodeId): TypeId | null { return this.sites.actionType(node); }
 
-    useAt(node: NodeId, context: ContextId): UseKind | null {
+    private owns(node: NodeId, owner: CheckedContext): boolean {
+        return this.declarations.at(node.index()) === owner.declaration.index() + 1;
+    }
+
+    actionIn(node: owned<NodeId>, context: owned<ContextId>): borrow<Action | null> {
+        if (!this.owns(node, this.context(context))) return null;
+        return this.sites.action(node);
+    }
+
+    headerAt(node: NodeId, context: ContextId): HeaderUse | null {
         const owner = this.context(context);
-        if (this.declarations.at(node.index()) !== owner.declaration.index() + 1) return null;
-        const role = this.sites.role(node);
-        if (owner.specialization === null) return role;
-        if (role === "ConstructorTemplate") return "Constructor";
-        if (role === "MethodTemplate") return "Method";
-        if (role === "StaticMethodTemplate") return "StaticMethod";
-        if (role === "FunctionTemplate") return "Function";
-        return role;
+        if (!this.owns(node, owner)) return null;
+        const role = this.sites.header(node);
+        return role === null || owner.specialization === null ? role : role.specialized();
+    }
+
+    hasHeader(node: NodeId, context: ContextId, expected: HeaderUse): boolean {
+        const role = this.headerAt(node, context);
+        return role !== null && role.same(expected);
     }
 }
 
@@ -667,53 +677,53 @@ export class BodyBuilder {
         for (let index = start.index(); index < end; index += 1) {
             const type = new NodeId(index);
             const kind = syntax.kind(type);
-            if (this.bindings.originTerm(type)) this.associate(type, "OriginTerm", declaration, slot);
-            else if (syntax.staticLiteral(type) || this.bindings.staticInput(type) !== null) this.associate(type, "StaticArgument", declaration, slot);
-            else if (kind.same(formTypeName)) this.associate(type, "TypeName", declaration, slot);
-            else if (kind.same(formTypeHead)) this.associate(type, "TypeHead", declaration, slot);
-            else if (kind.same(formMagnitude)) this.associate(type, "Magnitude", declaration, slot);
-            else if (kind.same(formSignatureInput)) this.associate(type, "SignatureInput", declaration, slot);
-            else if (kind.same(formBindingName)) this.associate(type, "SignatureName", declaration, slot);
-            else this.associate(type, "Annotation", declaration, slot);
+            if (this.bindings.originTerm(type)) this.associate(type, headerOriginTerm, declaration, slot);
+            else if (syntax.staticLiteral(type) || this.bindings.staticInput(type) !== null) this.associate(type, headerStaticArgument, declaration, slot);
+            else if (kind.same(formTypeName)) this.associate(type, headerTypeName, declaration, slot);
+            else if (kind.same(formTypeHead)) this.associate(type, headerTypeHead, declaration, slot);
+            else if (kind.same(formMagnitude)) this.associate(type, headerMagnitude, declaration, slot);
+            else if (kind.same(formSignatureInput)) this.associate(type, headerSignatureInput, declaration, slot);
+            else if (kind.same(formBindingName)) this.associate(type, headerSignatureName, declaration, slot);
+            else this.associate(type, headerAnnotation, declaration, slot);
         }
     }
 
     private head(this: mut<BodyBuilder>, syntax: Syntax, declaration: DeclarationId, definition: NodeId,
-        kind: DeclarationUse | null): void {
+        kind: HeaderUse | null): void {
         this.associate(definition, kind, declaration, null);
         const count = syntax.namePosition(definition);
         for (let index: uint32 = 0; index < count; index += 1) {
             const modifier = syntax.child(definition, index);
             const form = syntax.kind(modifier);
             this.associate(modifier, modifierUse(form), declaration, null);
-            if (form.same(formDecorator)) this.associate(syntax.child(modifier, 0), "DecoratorName", declaration, null);
+            if (form.same(formDecorator)) this.associate(syntax.child(modifier, 0), headerDecoratorName, declaration, null);
         }
         const key = syntax.operatorKey(definition);
         if (key !== null) {
-            this.associate(key, "OperatorKey", declaration, null);
-            this.associate(syntax.child(key, 0), "OperatorBase", declaration, null);
+            this.associate(key, headerOperatorKey, declaration, null);
+            this.associate(syntax.child(key, 0), headerOperatorBase, declaration, null);
         }
-        this.associate(syntax.definitionName(definition), "DefiningName", declaration, null);
+        this.associate(syntax.definitionName(definition), headerDefiningName, declaration, null);
         const list = syntax.typeParameters(definition);
         if (list !== null) {
-            this.associate(list, "TypeParameters", declaration, null);
+            this.associate(list, headerTypeParameters, declaration, null);
             for (let position: uint32 = 0; position < syntax.childCount(list); position += 1) {
                 const binder = syntax.child(list, position);
-                this.associate(binder, "TypeParameter", declaration, null);
-                this.associate(syntax.child(binder, 0), "TypeParameterName", declaration, null);
+                this.associate(binder, headerTypeParameter, declaration, null);
+                this.associate(syntax.child(binder, 0), headerTypeParameterName, declaration, null);
                 for (let slot: uint32 = 1; slot < syntax.childCount(binder); slot += 1) {
                     const bound = syntax.child(binder, slot);
                     if (syntax.kind(bound).same(formTypeHead)) {
-                        this.associate(bound, "TypeHead", declaration, null);
+                        this.associate(bound, headerTypeHead, declaration, null);
                         continue;
                     }
                     const first = syntax.child(bound, 1);
                     const role = this.bindings.coreType(syntax.child(bound, 0));
                     const constructor = role !== null && role.isConstructorBound();
-                    this.associate(bound, constructor ? "ConstructorBound" : role !== null && role.isComptimeOperation() ? "StaticBound"
-                        : "ConstraintApplication", declaration, null);
-                    this.associate(syntax.child(bound, 0), "TypeHead", declaration, null);
-                    if (constructor) this.associate(first, "ArityLiteral", declaration, null);
+                    this.associate(bound, constructor ? headerConstructorBound : role !== null && role.isComptimeOperation() ? headerStaticBound
+                        : headerConstraintApplication, declaration, null);
+                    this.associate(syntax.child(bound, 0), headerTypeHead, declaration, null);
+                    if (constructor) this.associate(first, headerArityLiteral, declaration, null);
                     this.annotation(syntax, constructor ? new NodeId(first.index() + 1) : first, syntax.subtreeEnd(bound), declaration, null);
                 }
             }
@@ -724,14 +734,14 @@ export class BodyBuilder {
         annotation: NodeId | null, limit: uint32): void {
         const receiver = syntax.receiver(definition);
         if (receiver !== null) {
-            this.associate(receiver, "ReceiverParameter", declaration, null);
-            this.associate(syntax.child(receiver, 0), "ReceiverName", declaration, null);
+            this.associate(receiver, headerReceiverParameter, declaration, null);
+            this.associate(syntax.child(receiver, 0), headerReceiverName, declaration, null);
             this.annotation(syntax, syntax.child(receiver, 1), syntax.subtreeEnd(receiver), declaration, null);
         }
         for (let slot: uint32 = 0; slot < syntax.parameterCount(definition); slot += 1) {
             const parameter = syntax.parameter(definition, slot);
-            this.associate(parameter, "Parameter", declaration, slot);
-            this.associate(syntax.child(parameter, 0), "ParameterName", declaration, slot);
+            this.associate(parameter, headerParameter, declaration, slot);
+            this.associate(syntax.child(parameter, 0), headerParameterName, declaration, slot);
             const end = slot + 1 === syntax.parameterCount(definition) ? annotation === null ? limit : annotation.index() : syntax.parameter(definition, slot + 1).index();
             this.annotation(syntax, syntax.child(parameter, 1), end, declaration, slot);
         }
@@ -744,22 +754,22 @@ export class BodyBuilder {
         if (rowCount(this.definitions) !== declaration.index()) throw new Error("Type outside declaration order");
         appendRow(this.definitions, valid ? new Definition(syntax, declaration, null, null) : null);
         const kind = syntax.kind(definition);
-        let role: DeclarationUse;
-        if (kind.same(formInterface)) role = "Interface";
-        else if (kind.same(formExternalFunction)) role = "ExternalFunction";
-        else if (kind.same(formRequirement)) role = "Requirement";
-        else if (kind.same(formField)) role = "Field";
-        else if (kind.same(formTypeAlias)) role = "TypeAlias";
-        else if (kind.same(formClass)) role = "Class";
+        let role: HeaderUse;
+        if (kind.same(formInterface)) role = headerInterface;
+        else if (kind.same(formExternalFunction)) role = headerExternalFunction;
+        else if (kind.same(formRequirement)) role = headerRequirement;
+        else if (kind.same(formField)) role = headerField;
+        else if (kind.same(formTypeAlias)) role = headerTypeAlias;
+        else if (kind.same(formClass)) role = headerClass;
         else throw new Error("Expected type declaration");
         this.head(syntax, declaration, definition, role);
         const implementations = syntax.implementations(definition);
         if (implementations !== null) {
-            this.associate(implementations, "Implements", declaration, null);
+            this.associate(implementations, headerImplements, declaration, null);
             for (let index: uint32 = 0; index < syntax.childCount(implementations); index += 1) {
                 const claim = syntax.child(implementations, index);
                 const head = syntax.constraintHead(claim);
-                if (head.index() !== claim.index()) this.associate(claim, "ConstraintApplication", declaration, null);
+                if (head.index() !== claim.index()) this.associate(claim, headerConstraintApplication, declaration, null);
                 this.annotation(syntax, head, syntax.subtreeEnd(claim), declaration, null);
             }
         }
@@ -788,13 +798,9 @@ export class BodyBuilder {
         const template = syntax.isTemplate(declaration.index());
         appendRow<Definition | null>(this.definitions, null);
         const form = syntax.kind(definition);
-        const kind = form.same(formConstructor) ? template ? "ConstructorTemplate" : "Constructor"
-            : form.same(formMethod) ? template ? "MethodTemplate" : "Method"
-            : form.same(formStaticMethod) ? template ? "StaticMethodTemplate" : "StaticMethod"
-            : template ? "FunctionTemplate" : "Function";
-        this.head(syntax, declaration, definition, kind);
+        this.head(syntax, declaration, definition, callableUse(form, template));
         this.signature(syntax, declaration, definition, annotation, block.index());
-        this.associate(block, "Block", declaration, null);
+        this.associate(block, headerBlock, declaration, null);
         this.expressions(syntax, declaration, block.index() + 1, extent);
     }
 
@@ -803,7 +809,7 @@ export class BodyBuilder {
         while (position < extent) {
             const node = new NodeId(position);
             const form = syntax.kind(node);
-            this.associate(node, form.same(formBlock) ? "Block" : form.same(formTypeArguments) ? "TypeArguments" : null, declaration, null);
+            this.associate(node, form.same(formBlock) ? headerBlock : form.same(formTypeArguments) ? headerTypeArguments : null, declaration, null);
             position += 1;
             if (form.same(formArrow)) {
                 for (let slot: uint32 = 0; slot < syntax.parameterCount(node); slot += 1) {
@@ -831,7 +837,7 @@ export class BodyBuilder {
                     if (syntax.staticLiteral(argument) || this.bindings.inputSource(argument) !== null) {
                         this.associate(argument, null, declaration, null);
                         if (syntax.kind(argument).same(formNegativeArgument)) {
-                            this.associate(syntax.child(argument, 0), "Magnitude", declaration, null);
+                            this.associate(syntax.child(argument, 0), headerMagnitude, declaration, null);
                         }
                     } else this.annotation(syntax, argument, syntax.subtreeEnd(argument), declaration, null);
                 }

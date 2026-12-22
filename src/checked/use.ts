@@ -1,4 +1,13 @@
 import { formFor, formWhile } from "../syntax/forms.js";
+import { headerAnnotation, headerArityLiteral, headerBlock, headerClass, headerConstraintApplication,
+    headerConstructor, headerConstructorBound, headerConstructorTemplate, headerDecorator, headerDecoratorName,
+    headerDefiningName, headerExternalFunction, headerField, headerFunction, headerFunctionTemplate,
+    headerImplements, headerInterface, headerMagnitude, headerMethod, headerMethodTemplate, headerOperatorBase,
+    headerOperatorKey, headerOriginTerm, headerParameter, headerParameterName, headerPrivate, headerPublic,
+    headerReadonly, headerReceiverName, headerReceiverParameter, headerRequirement, headerSignatureInput,
+    headerSignatureName, headerStatic, headerStaticArgument, headerStaticBound, headerStaticMethod,
+    headerStaticMethodTemplate, headerTypeAlias, headerTypeArguments, headerTypeHead, headerTypeName,
+    headerTypeParameter, headerTypeParameterName, headerTypeParameters } from "../check/header-uses.js";
 import { issueCredential } from "../platform/identity.js";
 import { captureStorage } from "../check/captures.js";
 import { InterfaceSupply } from "../check/interfaces.js";
@@ -8,7 +17,7 @@ import type { Bodies, CheckedContext } from "../check/contexts.js";
 import type { Capture, CapturePlan } from "../check/environment.js";
 import type { ReleaseSlot } from "../check/release.js";
 import { type ReleaseKind, releaseName } from "./exits.js";
-import { type Closure, type MethodSelection, type Suspension, type Protection, type IndexSelection, type ResourceOperation, selectedSignature, selectedTypeArguments, sourceDeclaration, type UseKind, type ValueCall } from "../check/operations.js";
+import { type Closure, type MethodSelection, type Suspension, type Protection, type IndexSelection, type ResourceOperation, selectedSignature, selectedTypeArguments, sourceDeclaration, type ActionKind, type ValueCall } from "../check/operations.js";
 import { type ConversionRule, type NumericKind } from "../model/core.js";
 import type { ContextId, DeclarationId, NodeId, TypeId, WitnessId } from "../model/ids.js";
 import { type ArithmeticPolicy as ArithmeticPolicyKey, type NumericOperator as NumericOperatorKey, opAdd, opSubtract,
@@ -20,6 +29,69 @@ import type { Syntax } from "../syntax/tree.js";
 import type { PassingMode, Environment } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
+
+export type UseKind = ActionKind | "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate" |
+    "Constructor" | "ConstructorTemplate" | "Function" | "FunctionTemplate" | "ExternalFunction" | "Interface" |
+    "Requirement" | "Field" | "Class" | "TypeAlias" | "StaticArgument" | "StaticBound" | "Magnitude" |
+    "OperatorKey" | "OperatorBase" | "ConstructorBound" | "ArityLiteral" | "ConstraintApplication" |
+    "TypeArguments" | "Implements" | "ReceiverParameter" | "ReceiverName" | "Static" | "Private" | "Public" |
+    "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" |
+    "Block" | "OriginTerm" | "SignatureInput" | "SignatureName" | "TypeName" | "TypeHead" | "TypeParameters" |
+    "TypeParameter" | "TypeParameterName";
+
+export function useKind(bodies: Bodies, site: NodeId, context: ContextId): UseKind | null {
+    const role = bodies.headerAt(site, context);
+    if (role === null) {
+        const action = bodies.actionIn(site, context);
+        return action === null ? null : action.kind;
+    }
+    if (role.same(headerMethod)) return "Method";
+    if (role.same(headerMethodTemplate)) return "MethodTemplate";
+    if (role.same(headerStaticMethod)) return "StaticMethod";
+    if (role.same(headerStaticMethodTemplate)) return "StaticMethodTemplate";
+    if (role.same(headerConstructor)) return "Constructor";
+    if (role.same(headerConstructorTemplate)) return "ConstructorTemplate";
+    if (role.same(headerFunction)) return "Function";
+    if (role.same(headerFunctionTemplate)) return "FunctionTemplate";
+    if (role.same(headerExternalFunction)) return "ExternalFunction";
+    if (role.same(headerInterface)) return "Interface";
+    if (role.same(headerRequirement)) return "Requirement";
+    if (role.same(headerField)) return "Field";
+    if (role.same(headerClass)) return "Class";
+    if (role.same(headerTypeAlias)) return "TypeAlias";
+    if (role.same(headerStaticArgument)) return "StaticArgument";
+    if (role.same(headerStaticBound)) return "StaticBound";
+    if (role.same(headerMagnitude)) return "Magnitude";
+    if (role.same(headerOperatorKey)) return "OperatorKey";
+    if (role.same(headerOperatorBase)) return "OperatorBase";
+    if (role.same(headerConstructorBound)) return "ConstructorBound";
+    if (role.same(headerArityLiteral)) return "ArityLiteral";
+    if (role.same(headerConstraintApplication)) return "ConstraintApplication";
+    if (role.same(headerTypeArguments)) return "TypeArguments";
+    if (role.same(headerImplements)) return "Implements";
+    if (role.same(headerReceiverParameter)) return "ReceiverParameter";
+    if (role.same(headerReceiverName)) return "ReceiverName";
+    if (role.same(headerStatic)) return "Static";
+    if (role.same(headerPrivate)) return "Private";
+    if (role.same(headerPublic)) return "Public";
+    if (role.same(headerReadonly)) return "Readonly";
+    if (role.same(headerDecorator)) return "Decorator";
+    if (role.same(headerDecoratorName)) return "DecoratorName";
+    if (role.same(headerDefiningName)) return "DefiningName";
+    if (role.same(headerParameter)) return "Parameter";
+    if (role.same(headerParameterName)) return "ParameterName";
+    if (role.same(headerAnnotation)) return "Annotation";
+    if (role.same(headerBlock)) return "Block";
+    if (role.same(headerOriginTerm)) return "OriginTerm";
+    if (role.same(headerSignatureInput)) return "SignatureInput";
+    if (role.same(headerSignatureName)) return "SignatureName";
+    if (role.same(headerTypeName)) return "TypeName";
+    if (role.same(headerTypeHead)) return "TypeHead";
+    if (role.same(headerTypeParameters)) return "TypeParameters";
+    if (role.same(headerTypeParameter)) return "TypeParameter";
+    if (role.same(headerTypeParameterName)) return "TypeParameterName";
+    throw new Error("Missing checked header name");
+}
 
 export type BranchOutcome = "Then" | "Else" | "Either" | "Neither";
 

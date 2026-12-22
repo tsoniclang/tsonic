@@ -341,6 +341,7 @@ const frontendSources: readonly string[] = [
     "check/captures.ts", "check/closures.ts", "check/collections.ts", "check/contexts.ts", "check/continuations.ts",
     "check/control.ts", "check/dependencies.ts", "check/effects.ts", "check/environment.ts", "check/expressions.ts",
     "check/external.ts", "check/failures.ts", "check/fragments.ts", "check/guards.ts", "check/handlers.ts",
+    "check/header-uses.ts",
     "check/indexing.ts", "check/inference.ts", "check/initialization.ts", "check/inputs.ts", "check/instances.ts",
     "check/interfaces.ts", "check/invocation.ts", "check/literals.ts", "check/loans.ts", "check/locals.ts",
     "check/loops.ts", "check/members.ts", "check/module-constants.ts", "check/operand-exits.ts", "check/operands.ts",

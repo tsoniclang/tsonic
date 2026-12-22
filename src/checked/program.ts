@@ -4,7 +4,7 @@ import { issueCredential } from "../platform/identity.js";
 import { ContextId, type DeclarationId, EntryId, type ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import type { ProgramData } from "./data.js";
 import { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, CheckedType } from "./observations.js";
-import { CheckedUse } from "./use.js";
+import { CheckedUse, useKind } from "./use.js";
 import { ExitRange } from "./exits.js";
 import { type CoreRef, type ContextRange, type ContextRef, type DeclarationRange, type DeclarationRef, type EntryRange, type EntryRef,
     type ModuleRange, type ModuleRef, type NodeRef, Read, ReferenceRange, validate, type ScopeRef, type TypeRef } from "./references.js";
@@ -95,7 +95,7 @@ export class CheckedProgram {
         if (!owner.ok()) return Read.failure<CheckedUse>(owner.issue());
         const site = new NodeId(position.value());
         const key = new ContextId(owner.value());
-        const role = this.#data.bodies.useAt(site, key);
+        const role = useKind(this.#data.bodies, site, key);
         if (role === null) return Read.crossed<CheckedUse>();
         return Read.success(new CheckedUse(this.#data, role, site, key));
     }

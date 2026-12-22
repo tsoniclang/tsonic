@@ -1,4 +1,3 @@
-import { type SyntaxForm, formDecorator, formPrivate, formPublic, formReadonly, formStatic } from "../syntax/forms.js";
 import { type BranchOutcome, type ExitReason, exitBreak, exitContinue } from "./control.js";
 import { NodeList } from "../model/id-lists.js";
 import type { Holding } from "./continuations.js";
@@ -17,28 +16,12 @@ import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy,
 import { Error, type borrow, type ImplicitlyCopyable, invalidRange, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { NumericBits } from "../platform/bits.js";
 
-type CallableUse = "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate"
-    | "Constructor" | "ConstructorTemplate" | "Function" | "FunctionTemplate";
-export type DeclarationUse = "ExternalFunction" | "Interface" | "Requirement" | "Field" | "Class" | "TypeAlias" | CallableUse;
-export type HeaderUse = "StaticArgument" | "StaticBound" | "Magnitude" | "OperatorKey" | "OperatorBase" | "ConstructorBound" | "ArityLiteral" | "ConstraintApplication" | "TypeArguments" | "Implements" | DeclarationUse | "ReceiverParameter" | "ReceiverName" | "Static" | "Private" | "Public" | "Readonly" | "Decorator" | "DecoratorName" | "DefiningName" | "Parameter" | "ParameterName" | "Annotation" | "Block"
-    | "OriginTerm" | "SignatureInput" | "SignatureName" | "TypeName" | "TypeHead"
-    | "TypeParameters" | "TypeParameter" | "TypeParameterName";
-
 export type ReturnKind = "Return";
 export type JumpKind = "Break" | "Continue";
 export function jumpKind(exit: ExitReason): JumpKind {
     if (exit.same(exitBreak)) return "Break";
     if (exit.same(exitContinue)) return "Continue";
     throw new Error("Expected loop transfer");
-}
-
-export function modifierUse(form: SyntaxForm): HeaderUse {
-    if (form.same(formDecorator)) return "Decorator";
-    if (form.same(formPrivate)) return "Private";
-    if (form.same(formPublic)) return "Public";
-    if (form.same(formReadonly)) return "Readonly";
-    if (form.same(formStatic)) return "Static";
-    throw new Error("Unexpected modifier");
 }
 
 type Evaluation = "Throw" | "Catch" | "Finally" | "ResourceName" | "ResourceConstructor" | "OperationName" | "PayloadName" | "ReplacePayload" | "Acknowledgement" | "ReplaceIndex" | "TypeName" | "StaticArgument" | "ReceiverCopy" | "Receiver" | "ConstructorTarget" | "ConstructorName" | "LiteralSign" | "True" | "False" | "String" | "Absence" | "Group" | "Not"
@@ -50,7 +33,6 @@ type Access = "ParameterRead" | "ParameterCopy" | "ParameterPlace"
     | "InitializeParameter" | "ConditionalParameterWrite" | "ReplaceParameter";
 type NamedUse = "ExternalValue" | "ExternalTarget" | "FunctionValue" | "FunctionTarget";
 export type ActionKind = Action["kind"];
-export type UseKind = HeaderUse | ActionKind;
 export type Action = StaticRead | ComptimeTarget | Comptime | ModuleConstant | ConstantRead | Jump | ClassQualifier | SlotCall | Coalesce | Conditional | TypeTest | PatternTarget
     | Suspension | ResourceBuild | ResourceTarget | ResourceCall | PayloadSelection
     | ArrayBuild | CollectionHead | FinFrom
