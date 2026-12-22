@@ -11,8 +11,8 @@ import { typeName } from "../types/type-names.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Present, Projection, Read, Transfer, View, type TypedExpression } from "./expressions.js";
-import { rights } from "./places.js";
+import { Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Present, Projection, Read, Transfer, ValueCall, View, type TypedExpression } from "./expressions.js";
+import { calledSignature, rights } from "./places.js";
 
 export class Explicit implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -50,7 +50,9 @@ export class Explicit implements ImplicitlyCopyable {
             if (!reports.stopped()) reports.report(Finding.plain(issueCAP04, site, syntax.span(this.callee)));
             return null;
         }
-        return rows.expression(this.node, value.type, new Transfer(operand, this.moving));
+        const result = rows.expression(this.node, value.type, new Transfer(operand, this.moving));
+        if (rows.changes(operand)) rows.change(result);
+        return result;
     }
 }
 
@@ -63,7 +65,7 @@ function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, r
     const types = context.headers.types();
     const syntax = context.bindings.syntax();
     const site = syntax.span(value.node);
-    if (is<DirectCall>(form)) {
+    if (is<DirectCall | ValueCall>(form)) {
         if (access.content.read() && supportsCopy(types, value.type, implicitCopy, reports, site)) return true;
         if (!reports.stopped()) reports.report(Finding.plain(issueLOAN01, site, null));
         return false;
@@ -111,16 +113,16 @@ export function lasting(context: Context, rows: TypedRows, source: ExpressionId,
             if (test === null || test) pending.append(form.yes);
             continue;
         }
-        if (is<DirectCall>(form)) {
-            const header = form.target.header;
-            const binding = context.headers.types().resultBinding(header.signature);
+        if (is<DirectCall | ValueCall>(form)) {
+            const receiver = is<DirectCall>(form) ? form.target.header.receiver : null;
+            const binding = context.headers.types().resultBinding(calledSignature(rows, form));
             if (!binding.access.value()) {
                 if (!reports.admitWork(chargeAccess, binding.count(), site)) return false;
                 for (let n = binding.count(); n > 0; n -= 1) {
                     const origin = binding.at(n - 1);
                     if (origin.carried) continue;
                     const input = origin.parameter;
-                    const slot: uint32 = input === null ? 0 : header.receiver === null ? input : input + 1;
+                    const slot: uint32 = input === null ? 0 : receiver === null ? input : input + 1;
                     pending.append(rows.argument(form.first, slot));
                 }
                 continue;
@@ -135,12 +137,22 @@ export function lasting(context: Context, rows: TypedRows, source: ExpressionId,
 export class Grant implements ImplicitlyCopyable {
     readonly mode: PassingMode;
     readonly type: TypeId;
-    readonly parameter: NodeId | null;
+    // An argument can be a temporary. A binding has to outlive its expression.
+    private readonly argument: boolean;
+    private readonly parameter: NodeId | null;
 
-    constructor(mode: PassingMode, type: TypeId, parameter: NodeId | null) {
+    private constructor(mode: PassingMode, type: TypeId, argument: boolean, parameter: NodeId | null) {
         this.mode = mode;
         this.type = type;
+        this.argument = argument;
         this.parameter = parameter;
+    }
+
+    static binding(mode: PassingMode, type: TypeId): Grant { return new Grant(mode, type, false, null); }
+
+    // The parameter of a function value has no place in a source.
+    static argument(mode: PassingMode, type: TypeId, parameter: NodeId | null): Grant {
+        return new Grant(mode, type, true, parameter);
     }
 
     // An exclusive request for the entire wrapper can replace it even on a narrowed path.
@@ -152,7 +164,7 @@ export class Grant implements ImplicitlyCopyable {
 
     accepts(context: Context, rows: TypedRows, value: TypedExpression, reports: mut<Reports>): boolean {
         const choice = value.meaning;
-        if (!is<Choice>(choice) || (this.parameter !== null && !this.mode.owned())) {
+        if (!is<Choice>(choice) || (this.argument && !this.mode.owned())) {
             return this.direct(context, rows, value, reports);
         }
         let alternatives = new IdList<TypedExpression>();
@@ -169,7 +181,7 @@ export class Grant implements ImplicitlyCopyable {
                 alternatives.append(next.source);
             } else if (!this.direct(context, rows, arm, reports)) {
                 valid = false;
-                if (reports.stopped() || this.parameter !== null || !this.mode.owned()) return false;
+                if (reports.stopped() || this.argument || !this.mode.owned()) return false;
             }
         }
         return valid;
@@ -182,12 +194,13 @@ export class Grant implements ImplicitlyCopyable {
         const site = syntax.span(value.node);
         const access = rights(context, rows, value);
         const meaning = value.meaning;
+        const parameter = this.parameter;
+        const related = parameter === null ? null : syntax.span(parameter);
         if (this.mode.mutable() && access.writable && (!value.type.same(this.type) || (is<View>(meaning) && !meaning.payload))) {
-            const parameter = this.parameter;
-            reports.report(Finding.plain(issueACCESS02, site, parameter === null ? null : syntax.span(parameter)));
+            reports.report(Finding.plain(issueACCESS02, site, related));
             return false;
         }
-        if (this.parameter === null) {
+        if (!this.argument) {
             if (this.mode.mutable() ? access.writable
                 : is<Read | Projection | Element | Building | View | Present>(value.meaning) || !access.content.owned()) return true;
             reports.report(Finding.plain(issueLOAN01, site, null));
@@ -196,7 +209,7 @@ export class Grant implements ImplicitlyCopyable {
         if (this.mode.read()) return true;
         if (access.writable && value.type.same(this.type)) return true;
         const issue = access.writable ? issueACCESS02 : issueACCESS01;
-        reports.report(Finding.plain(issue, site, syntax.span(this.parameter)));
+        reports.report(Finding.plain(issue, site, related));
         return false;
     }
 }

@@ -72,6 +72,11 @@ export class Regions {
     firstBelow(id: RegionId): RegionId | null { return listed(this.below.at(id.position)); }
     next(id: RegionId): RegionId | null { return listed(this.rest.at(id.position)); }
 
+    rootAt(number: uint32): RegionId | null {
+        const known = this.roots.lookup(number, 0);
+        return known === null ? null : new Id<Region>(known);
+    }
+
     root(this: mut<Regions>, number: uint32): RegionId {
         const next = this.rows.count();
         const known = this.roots.insert(number, 0, next);

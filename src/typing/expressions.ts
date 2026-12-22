@@ -1,4 +1,5 @@
 import type { Id } from "../base/id.js";
+import type { RegionId } from "../flow/regions.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
@@ -147,6 +148,62 @@ export class Transfer implements ImplicitlyCopyable {
     }
 }
 
+// `arrow` is the node of the arrow, also if the expression is `move(…)` around it.
+export class ArrowValue implements ImplicitlyCopyable {
+    readonly arrow: NodeId;
+    readonly body: uint32;
+    readonly first: uint32;
+    readonly count: uint32;
+    readonly moving: boolean;
+
+    constructor(arrow: NodeId, body: uint32, first: uint32, count: uint32, moving: boolean) {
+        this.arrow = arrow;
+        this.body = body;
+        this.first = first;
+        this.count = count;
+        this.moving = moving;
+    }
+}
+
+// `source` belongs to the outer body, `region` to the body of the arrow.
+export class CapturedPlace implements ImplicitlyCopyable {
+    readonly source: ExpressionId;
+    readonly access: PassingMode;
+    readonly region: RegionId;
+
+    constructor(source: ExpressionId, access: PassingMode, region: RegionId) {
+        this.source = source;
+        this.access = access;
+        this.region = region;
+    }
+}
+
+export class FunctionReference implements ImplicitlyCopyable {
+    readonly target: Selected;
+
+    constructor(target: Selected) { this.target = target; }
+}
+
+// A declared function, or the node of an arrow.
+export type KnownBody = Selected | NodeId;
+
+// `exclusive` says that the call changes what the function captured.
+export class ValueCall implements ImplicitlyCopyable {
+    readonly callee: ExpressionId;
+    readonly first: uint32;
+    readonly count: uint32;
+    readonly exclusive: boolean;
+    readonly known: KnownBody | null;
+
+    constructor(callee: ExpressionId, first: uint32, count: uint32, exclusive: boolean, known: KnownBody | null) {
+        this.callee = callee;
+        this.first = first;
+        this.count = count;
+        this.exclusive = exclusive;
+        this.known = known;
+    }
+}
+
 export class DefaultObject implements ImplicitlyCopyable {
     readonly type: TypeId;
 
@@ -259,7 +316,7 @@ export class Faulty implements ImplicitlyCopyable {
 }
 
 export type Meaning = Scalar | string | Read | Building | Projection | DefaultObject | Transfer
-    | Element | ArrayValue | FinFrom | DirectCall | Conversion | UnaryCalculation | Calculation
+    | Element | ArrayValue | FinFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
     | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | ErrorValue | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {

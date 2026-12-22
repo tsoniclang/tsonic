@@ -7,6 +7,7 @@ import { routeBreak, routeError, routeReturn } from "../flow/routes.js";
 import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Span } from "../source/span.js";
 import { Constructor, Routine } from "../syntax/declaration.js";
+import { Arrow } from "../syntax/expression.js";
 import { LoopExit } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
 import { evaluateForUpdate, evaluateStatement, evaluateThrow } from "../syntax/operation-roles.js";
@@ -21,7 +22,8 @@ import { type BodyResult, TypedBody, TypedRows } from "./body.js";
 import { Grant } from "./transfers.js";
 import { bindInputs } from "./construction.js";
 import { condition } from "./conditions.js";
-import { type Context, unwritten } from "./context.js";
+import { settled } from "./callables.js";
+import { type Bodies, type Context, unwritten } from "./context.js";
 import { errorType } from "./errors.js";
 import { closeGuard, go, jump, leave, openFinalizer, openHandler, step } from "./exits.js";
 import type { ExpressionId, TypedExpression } from "./expressions.js";
@@ -36,8 +38,8 @@ import { type Action, Branch, type Declaration, Evaluation, Handler, Loop, Prote
 
 class Checker {
     rows: TypedRows;
-    private readonly annotation: NodeId;
-    private readonly output: BodyResult;
+    readonly annotation: NodeId;
+    readonly output: BodyResult;
 
     constructor(annotation: NodeId, rows: owned<TypedRows>, output: BodyResult) {
         this.rows = move(rows);
@@ -163,16 +165,32 @@ class Checker {
             }
             return new Return(null);
         }
-        const request = new Request(child.of(node), context.result, false);
+        return this.given(context, child.of(node), reports);
+    }
+
+    private given(this: mut<Checker>, context: mut<Context>, source: NodeId, reports: mut<Reports>): Return | null {
+        const request = new Request(source, context.result, false);
         const id = checkExpression(context, this.rows, request, reports);
         if (id === null) return null;
-        const grant = new Grant(this.output.access, context.result, null);
+        const grant = Grant.binding(this.output.access, context.result);
         const input = grant.source(this.rows, id);
         const value: TypedExpression = this.rows.expressions.at(input);
         if (grant.accepts(context, this.rows, value, reports)) {
-            Destination.value(context.result, this.annotation).fits(context, request.node, value.type, reports);
+            const fits = Destination.value(context.result, this.annotation).fits(context, source, value.type, reports);
+            if (fits) settled(context, this.rows, input, reports);
         }
         return new Return(input);
+    }
+
+    // The expression behind `=>` is the result. The return has the arrow as its place.
+    expression(this: mut<Checker>, context: mut<Context>, arrow: NodeId, source: NodeId, reports: mut<Reports>): StatementId | null {
+        const result = this.given(context, source, reports);
+        leave(context, routeReturn, context.bindings.syntax().span(arrow), reports);
+        if (result === null) return null;
+        let children = new IdList<TypedStatement>();
+        children.append(this.rows.statement(arrow, result));
+        const group = this.rows.sequence(children);
+        return this.rows.statement(source, group);
     }
 
     private evaluate(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
@@ -241,6 +259,45 @@ class Checker {
     }
 }
 
+// What holds at the end of every body. `before` is the number of findings before it.
+function completed(context: mut<Context>, checker: owned<Checker>, body: NodeId, root: StatementId | null, before: uint32,
+    reports: mut<Reports>): TypedBody | null {
+    if (root === null || reports.stopped()) return null;
+    const kind = context.headers.types().kind(context.result);
+    if (context.exits.active && !kind.same(kindVoid)) {
+        const written = context.bindings.syntax();
+        const span = written.span(body);
+        const closing = new Span(span.key(), span.end() - 1, span.end());
+        reports.report(Finding.difference(issueBODY01, closing, written.span(checker.annotation), typeName(kind), "Fallthrough"));
+    }
+    if (reports.stopped() || reports.findingCount() !== before) return null;
+    // A refused readonly store leaves other paths to check for uninitialized fields.
+    if (checker.output.constructing && !installations(context, checker.rows, root, reports)) return null;
+    if (reports.stopped()) return null;
+    const empty = new TypedRows();
+    const rows = move(checker.rows);
+    checker.rows = move(empty);
+    return new TypedBody(move(rows), root, checker.output, context.exits.active);
+}
+
+export class ArrowBodies implements Bodies {
+    constructor() {}
+
+    arrow(context: mut<Context>, inputs: owned<TypedRows>, output: BodyResult, reports: mut<Reports>): TypedBody | null {
+        const syntax = context.bindings.syntax();
+        const node = context.arrow;
+        const data = node === null ? null : syntax.production(node);
+        if (node === null || !is<Arrow>(data)) throw new Error("Expected an arrow");
+        const body = data.body.of(node);
+        const annotation = data.annotation === null ? node : data.annotation.of(node);
+        let checker = new Checker(annotation, move(inputs), output);
+        const before = reports.findingCount();
+        const root = is<Block>(syntax.production(body)) ? checker.statement(context, body, reports)
+            : checker.expression(context, node, body, reports);
+        return completed(context, move(checker), body, root, before, reports);
+    }
+}
+
 export function checkBody(context: mut<Context>, reports: mut<Reports>): TypedBody | null {
     const syntax = context.bindings.syntax();
     const definition = context.bindings.definition(context.declaration);
@@ -255,20 +312,5 @@ export function checkBody(context: mut<Context>, reports: mut<Reports>): TypedBo
     let checker = new Checker(annotation, move(inputs), output);
     const before = reports.findingCount();
     const root = checker.statement(context, body, reports);
-    if (root === null || reports.stopped()) return null;
-    const kind = context.headers.types().kind(context.result);
-    if (context.exits.active && !kind.same(kindVoid)) {
-        const written = context.bindings.syntax();
-        const span = written.span(body);
-        const closing = new Span(span.key(), span.end() - 1, span.end());
-        reports.report(Finding.difference(issueBODY01, closing, written.span(annotation), typeName(kind), "Fallthrough"));
-    }
-    if (reports.stopped() || reports.findingCount() !== before) return null;
-    // A refused readonly store leaves other paths to check for uninitialized fields.
-    if (output.constructing && !installations(context, checker.rows, root, reports)) return null;
-    if (reports.stopped()) return null;
-    const empty = new TypedRows();
-    const rows = move(checker.rows);
-    checker.rows = move(empty);
-    return new TypedBody(move(rows), root, output, context.exits.active);
+    return completed(context, move(checker), body, root, before, reports);
 }

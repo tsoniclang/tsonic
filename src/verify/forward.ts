@@ -17,27 +17,13 @@ import { type Changes, changes, seed } from "../flow/seeds.js";
 import { type borrow, Error, is, move, type mut, type owned,
     type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
-import type { Effects } from "./effects.js";
-import type { Evidence } from "./evidence.js";
+import type { Course } from "./course.js";
 import { ChooseFrame, type Frame, GuardFrame, guardBody, guardFinalizer, guardHandler, LoopFrame, Position, Purpose,
     ScopeFrame } from "./frames.js";
 import { nowhere, Outcome, outcomeOf } from "./outcome.js";
 import { everything, nothing } from "./recording.js";
 import type { Rule } from "./rule.js";
 import { Departing, gather, Wait } from "./waiting.js";
-
-// What a walk reads and nothing changes.
-export class Course {
-    readonly body: borrow<Body, body>;
-    readonly effects: borrow<Effects, effects>;
-    readonly evidence: borrow<Evidence, evidence>;
-
-    constructor(body: Body, effects: Effects, evidence: Evidence) {
-        this.body = body;
-        this.effects = effects;
-        this.evidence = evidence;
-    }
-}
 
 // Another path comes to a join.
 function admitJoin(course: Course, operation: OperationId, cost: uint32, reports: mut<Reports>): boolean {
@@ -141,7 +127,7 @@ export class Forward<K, V> {
     // An operation without blocks.
     private pass<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, id: OperationId,
         rule: mut<R>, reports: mut<Reports>): boolean {
-        const outcome = outcomeOf(course.body.rows.operations.at(id).operation, course.effects);
+        const outcome = outcomeOf(course, course.body.rows.operations.at(id).operation);
         exchangeRow(this.outcomes, id.position, outcome);
         if (outcome.fails) {
             const mark = this.facts.mark();

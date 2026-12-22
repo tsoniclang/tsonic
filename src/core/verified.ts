@@ -2,7 +2,6 @@ import { Arena } from "../base/arena.js";
 import { Table } from "../base/table.js";
 import { type ImplicitlyCopyable, move, type owned } from "../platform/core.js";
 import type { Body } from "./body.js";
-import type { Capture } from "./build.js";
 import type { ScopeMark } from "./marks.js";
 import type { OperationRow } from "./operation.js";
 import { Pool } from "./pool.js";
@@ -31,21 +30,8 @@ export class OperationFacts implements ImplicitlyCopyable {
     }
 }
 
-export class CaptureFacts implements ImplicitlyCopyable {
-    // The body of the closure changes it.
-    readonly written: boolean;
-    // The closure can outlive the frame that made it.
-    readonly escapes: boolean;
-
-    constructor(written: boolean, escapes: boolean) {
-        this.written = written;
-        this.escapes = escapes;
-    }
-}
-
 export class Facts {
     operations: Table<OperationRow, OperationFacts>;
-    captures: Table<Capture, CaptureFacts>;
     scopes: Table<ScopeMark, Run<ScopeExit>>;
     exits: Arena<ScopeExit>;
     releases: Arena<ReleaseStep>;
@@ -57,7 +43,6 @@ export class Facts {
 
     constructor() {
         this.operations = new Table<OperationRow, OperationFacts>();
-        this.captures = new Table<Capture, CaptureFacts>();
         this.scopes = new Table<ScopeMark, Run<ScopeExit>>();
         this.exits = new Arena<ScopeExit>();
         this.releases = new Arena<ReleaseStep>();

@@ -1,11 +1,11 @@
-import { issueBODY05, issueCALL01, issueCALL02, issueCALL05, issueLOCAL01, issueSIG03 } from "../diagnostics/codes.js";
+import { issueBODY05, issueCALL01, issueCALL02, issueCALL05, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import { libraryError, libraryFixedArray } from "../names/standard.js";
-import { ClassValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
+import { ClassValue, Family } from "../names/symbol.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
 import type { Child, Siblings } from "../syntax/children.js";
@@ -20,13 +20,13 @@ import { typeName } from "../types/type-names.js";
 import { type TypeId } from "../types/type-rows.js";
 import { array, type Collection, factory } from "./arrays.js";
 import type { TypedRows } from "./body.js";
+import { FunctionValue, isFunction } from "./callables.js";
 import { type Context, unwritten } from "./context.js";
 import { ScalarCall } from "./conversions.js";
-import { DefaultObject, type ExpressionId } from "./expressions.js";
+import { DefaultObject, type ExpressionId, Faulty } from "./expressions.js";
 import { NewError } from "./errors.js";
 import { Destination } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
-import type { Locals } from "./locals.js";
 import { Pattern } from "./patterns.js";
 import { Callee, constructed } from "./callee.js";
 import { declaredOwner, type Selected } from "./targets.js";
@@ -68,7 +68,7 @@ export class DeclaredCall implements ImplicitlyCopyable {
 
     grant(context: Context, position: uint32): Grant {
         const input = context.headers.types().input(this.target.header.signature, position);
-        return new Grant(input.access, input.type, this.parameter(context, position));
+        return Grant.argument(input.access, input.type, this.parameter(context, position));
     }
 
     acceptsReceiver(context: Context, rows: TypedRows, reports: mut<Reports>): boolean {
@@ -81,7 +81,7 @@ export class DeclaredCall implements ImplicitlyCopyable {
         const written = data.parameters.receiver;
         const site = written === null ? definition : written.of(definition);
         const value = rows.expressions.at(receiver);
-        return new Grant(mode, value.type, site).accepts(context, rows, value, reports);
+        return Grant.argument(mode, value.type, site).accepts(context, rows, value, reports);
     }
 }
 
@@ -89,7 +89,7 @@ export class CheckedCall implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Selection = Collection | NewError | DeclaredCall | ScalarCall | CheckedCall | Explicit | Pattern;
+export type Selection = FunctionValue | Collection | NewError | DeclaredCall | ScalarCall | CheckedCall | Explicit | Pattern;
 
 export function ungroup(syntax: Syntax, site: NodeId): NodeId {
     let node = site;
@@ -173,6 +173,20 @@ export class Invocation implements ImplicitlyCopyable {
         return new DeclaredCall(selected, result, receiver === null ? null : receiver.id);
     }
 
+    // The callee is a value that has been evaluated.
+    through(context: Context, rows: TypedRows, callee: NodeId, id: ExpressionId, reports: mut<Reports>): FunctionValue | null {
+        const value = rows.expressions.at(id);
+        if (is<Faulty>(value.meaning)) return null;
+        const syntax = context.bindings.syntax();
+        const types = context.headers.types();
+        if (!isFunction(context, value.type)) {
+            reports.report(Finding.difference(issueCALL01, syntax.span(callee), null, "Callable", typeName(types.kind(value.type))));
+            return null;
+        }
+        if (!this.arity(syntax, callee, types.parameterCount(value.type), reports)) return null;
+        return new FunctionValue(id, value.type);
+    }
+
     factory(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Collection | null {
         const syntax = context.bindings.syntax();
         const list = this.supplied === null ? null : this.supplied.of(this.node);
@@ -217,7 +231,7 @@ export class Invocation implements ImplicitlyCopyable {
         return NewError.select(context);
     }
 
-    select(context: mut<Context>, locals: Locals, callee: NodeId, reports: mut<Reports>): Selection | null {
+    select(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Selection | null {
         const syntax = context.bindings.syntax();
         const name = ungroup(syntax, callee);
         if (!is<Identifier>(syntax.production(name))) return unwritten(name);
@@ -250,16 +264,6 @@ export class Invocation implements ImplicitlyCopyable {
             if (!this.arity(syntax, callee, 1, reports)) return null;
             if (value.isOverflowScope()) return new CheckedCall();
             return new ScalarCall(this.node, callee, scalarDomain(value), this.checked);
-        }
-        if (is<LocalValue>(value) || is<ParameterValue>(value)) {
-            if (locals.refused(value)) return null;
-            const local = locals.resolve(value);
-            if (local === null) reports.report(Finding.plain(issueLOCAL01, syntax.span(name), null));
-            else {
-                const kind = context.headers.types().kind(locals.at(local).type);
-                reports.report(Finding.difference(issueCALL01, syntax.span(callee), null, "Callable", typeName(kind)));
-            }
-            return null;
         }
         return unwritten(name);
     }

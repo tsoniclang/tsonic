@@ -23,7 +23,7 @@ export function thrown(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     const id = checkExpression(context, rows, new Request(source, type, false), reports);
     if (id === null) return null;
     const value: TypedExpression = rows.expressions.at(id);
-    if (new Grant(ownedPassing, type, null).accepts(context, rows, value, reports)) {
+    if (Grant.binding(ownedPassing, type).accepts(context, rows, value, reports)) {
         Destination.value(type, node).fits(context, source, value.type, reports);
     }
     return new Throw(id);

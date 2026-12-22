@@ -13,6 +13,7 @@ import { typeName } from "../types/type-names.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
+import { settled } from "./callables.js";
 import type { Context } from "./context.js";
 import { conversion } from "./conversions.js";
 import { Element, type ExpressionId, Faulty, FinFrom, Rights, type TypedExpression } from "./expressions.js";
@@ -38,14 +39,14 @@ export class Collection implements ImplicitlyCopyable {
         const input = this.input;
         const count = given.count();
         if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(node))) return null;
-        const grant = new Grant(ownedPassing, input.type, null);
+        const grant = Grant.binding(ownedPassing, input.type);
         let values = new IdList<TypedExpression>();
         let ok = true;
         while (given.count() !== 0 && !reports.stopped()) {
             const id = given.pop();
             const value = rows.expressions.at(id);
             if (is<Faulty>(value.meaning) || !input.fits(context, value.node, value.type, reports)
-                || !grant.accepts(context, rows, value, reports)) ok = false;
+                || !grant.accepts(context, rows, value, reports) || !settled(context, rows, id, reports)) ok = false;
             values.append(id);
         }
         if (!ok || reports.stopped()) return null;

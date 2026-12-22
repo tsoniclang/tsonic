@@ -1,20 +1,22 @@
 import { Arena } from "../base/arena.js";
+import { CallableConstant } from "../core/constant.js";
 import type { Taken } from "../core/place.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
 import { kindNever, kindUnion, kindVoid } from "../types/domains.js";
-import { ownedPassing, readPassing, type PassingMode } from "../types/type-rows.js";
+import { mutablePassing, ownedPassing, readPassing, type PassingMode } from "../types/type-rows.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
-import { ArrayValue, Building, Element, FinFrom, Present, Projection, Tested, View, Transfer, Calculation,
-    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, Negation, Read,
-    ShortCircuit, type TypedExpression, UnaryCalculation } from "../typing/expressions.js";
+import { ArrayValue, ArrowValue, Building, Element, FinFrom, Present, Projection, Tested, View, Transfer, Calculation,
+    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, Negation, Read,
+    ShortCircuit, type TypedExpression, UnaryCalculation, ValueCall } from "../typing/expressions.js";
 import { buildArray, finite, Snapshot } from "./arrays.js";
+import { close } from "./closures.js";
 import { presentArm, retained } from "./coalesce.js";
 import { emptyObject } from "./construction.js";
 import { indexed, named, projected, rootOf, Segment } from "./places.js";
 import { deliver, read } from "./transfers.js";
-import { invoke } from "./calls.js";
+import { invoke, invokeValue } from "./calls.js";
 import { createError } from "./errors.js";
 import { Fork, predicate } from "./conditions.js";
 import type { Frame } from "./frame.js";
@@ -60,8 +62,18 @@ class Expressions {
             this.match(frame, rows, visit, op);
             return;
         }
+        if (is<ArrowValue>(op)) {
+            this.put(deliver(frame, row.node, close(frame, rows, row, op), visit.mode));
+            return;
+        }
+        if (is<FunctionReference>(op)) {
+            const target = frame.targets.instance(op.target);
+            this.put(frame.constants.add(new CallableConstant(row.type, target)));
+            return;
+        }
         this.push(new Finish(visit));
-        if (is<DirectCall>(op)) {
+        if (is<ValueCall>(op)) this.schedule(frame, rows, op);
+        else if (is<DirectCall>(op)) {
             for (let i: uint32 = op.count; i > 0; i -= 1) {
                 const mode = frame.targets.access(op.target, i - 1);
                 const id = rows.argument(op.first, i - 1);
@@ -87,6 +99,18 @@ class Expressions {
         else throw new Error("Fault in a checked body");
     }
 
+    // The function comes first and is held until the call.
+    private schedule(this: mut<Expressions>, frame: Frame, rows: TypedRows, call: ValueCall): void {
+        const type = rows.expressions.at(call.callee).type;
+        for (let i: uint32 = call.count; i > 0; i -= 1) {
+            const input = frame.targets.input(type, i - 1);
+            const id = rows.argument(call.first, i - 1);
+            if (frame.targets.kind(input.type).same(kindUnion)) this.push(new ConvertInput(id, input.type));
+            this.push(new Visit(id, input.access));
+        }
+        this.push(new Visit(call.callee, call.exclusive ? mutablePassing : readPassing));
+    }
+
     private choose(this: mut<Expressions>, rows: TypedRows, choice: Choice, mode: PassingMode): void {
         const check = rows.expressions.at(choice.test).meaning;
         const test = new Visit(choice.test, ownedPassing);
@@ -99,9 +123,9 @@ class Expressions {
 
     private match(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, visit: Visit, check: Tested): void {
         const leaf = check.subject;
-        const root = rootOf(rows, leaf);
+        const root = rootOf(frame, rows, leaf);
         const slot = named(frame, rows, root);
-        if (slot !== null && check.known === null && !indexed(rows, leaf)) {
+        if (slot !== null && check.known === null && !indexed(frame, rows, leaf)) {
             const place = projected(frame, rows, leaf, slot, false);
             const row = rows.expressions.at(visit.id);
             const value = test(frame, rows.expressions.at(leaf).node, check, place);
@@ -113,8 +137,8 @@ class Expressions {
     }
 
     private prepare(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, path: Segment): void {
-        scheduleIndices(rows, this.segments, path, this.pending);
-        const root = rootOf(rows, path.leaf);
+        scheduleIndices(frame, rows, this.segments, path, this.pending);
+        const root = rootOf(frame, rows, path.leaf);
         const slot = named(frame, rows, root);
         if (slot !== null) this.put(slot);
         else if (is<Present>(rows.expressions.at(root).meaning)) {
@@ -126,7 +150,7 @@ class Expressions {
     }
 
     private project(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, task: Project): void {
-        const root = rootOf(rows, task.path.leaf);
+        const root = rootOf(frame, rows, task.path.leaf);
         const base = rows.expressions.at(root).meaning;
         if (is<Choice>(base)) {
             const suffix = this.segments.add(task.path);
@@ -173,6 +197,8 @@ class Expressions {
         let value: Taken | null = null;
         if (is<DirectCall>(op)) {
             value = invoke(frame, row, op, this.values);
+        } else if (is<ValueCall>(op)) {
+            value = invokeValue(frame, row, rows.expressions.at(op.callee).type, op, this.values);
         } else if (is<ArrayValue>(op)) {
             value = buildArray(frame, row, op, this.values);
         } else if (is<FinFrom>(op)) {

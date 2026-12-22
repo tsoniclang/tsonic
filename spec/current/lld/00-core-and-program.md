@@ -241,8 +241,6 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | `fails(operation)` | can this operation leave through the error edge, with the effects of the called function included: not at all, only from a release, or from a written operation too. An operation that cannot fail can still be followed by a cleanup: on normal ends, on every `Leave` and on close. |
 | `completes(operation)` | can control reach what follows it |
 | `live(operation)` | places that live across a suspension, and whether each is an owner |
-| `capture(closure, position)` | what the body of the closure does with it: read or written. Whether the closure owns it is in the `Capture`. |
-| `escapes(closure)` | can the environment outlive the frame that made it |
 
 A body is not written twice. Lowering fills `BodyRows`; `Body` takes them over, and whoever has a `Body` can only read it. The same holds for `Facts` and `Verified`, and for `ProgramRows` and `Program`.
 

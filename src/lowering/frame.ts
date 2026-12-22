@@ -7,7 +7,7 @@ import type { Body } from "../core/body.js";
 import { Builder } from "../core/builder.js";
 import type { Constant } from "../core/constant.js";
 import { Scope } from "../core/control.js";
-import type { InstanceId } from "../core/key.js";
+import type { ClosureId, ClosureKey, InstanceId } from "../core/key.js";
 import type { LoopId, ScopeId } from "../core/marks.js";
 import type { Operation, OperationRow } from "../core/operation.js";
 import { Origin, roleWritten } from "../core/origin.js";
@@ -15,16 +15,57 @@ import type { Step } from "../core/place.js";
 import { Slot, type SlotId, SlotName } from "../core/slot.js";
 import { chargeBodies } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import type { RegionId } from "../flow/regions.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import { type Kind, kindNever, kindVoid } from "../types/domains.js";
-import { type PassingMode, type TypeId } from "../types/type-rows.js";
+import { type PassingMode, type TypeId, type Input } from "../types/type-rows.js";
 import type { BodyResult, TypedBody } from "../typing/body.js";
 import type { ExpressionId } from "../typing/expressions.js";
 import type { Local, LocalId } from "../typing/locals.js";
 import type { Selected } from "../typing/targets.js";
+
+// The closures of one group, by the node of the arrow.
+export class Numbers {
+    private positions: PairIndex;
+
+    constructor() { this.positions = new PairIndex(); }
+
+    add(this: mut<Numbers>, arrow: NodeId, position: uint32): void { this.positions.insert(arrow.position, 0, position); }
+
+    at(arrow: NodeId): ClosureId {
+        const position = this.positions.lookup(arrow.position, 0);
+        if (position === null) throw new Error("Arrow outside of the group");
+        return new Id<ClosureKey>(position);
+    }
+}
+
+// What the closure gets from the body around it. The region is the place in its own body.
+export class Enclosed implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly content: PassingMode;
+    readonly name: SlotName;
+    readonly region: RegionId;
+
+    constructor(type: TypeId, content: PassingMode, name: SlotName, region: RegionId) {
+        this.type = type;
+        this.content = content;
+        this.name = name;
+        this.region = region;
+    }
+}
+
+export class Surroundings {
+    readonly numbers: borrow<Numbers, numbers>;
+    readonly inputs: List<Enclosed>;
+
+    constructor(numbers: Numbers, inputs: owned<List<Enclosed>>) {
+        this.numbers = numbers;
+        this.inputs = move(inputs);
+    }
+}
 
 export interface Targets {
     instance(target: Selected): InstanceId;
@@ -34,6 +75,9 @@ export interface Targets {
     alternative(type: TypeId, position: uint32): TypeId;
     access(target: Selected, position: uint32): PassingMode;
     primitive(kind: Kind): TypeId;
+    // The inputs and the result of a function type.
+    input(type: TypeId, position: uint32): Input;
+    output(type: TypeId): PassingMode;
     size(extent: TypeId): uint32;
     kind(type: TypeId): Kind;
     receiver(node: NodeId): NodeId | null;
@@ -52,7 +96,7 @@ class PendingBlock {
     }
 }
 
-function slotName(local: Local): SlotName {
+export function slotName(local: Local): SlotName {
     return new SlotName(local.name, new Origin(local.site, roleWritten));
 }
 
@@ -63,12 +107,17 @@ export class Frame {
     private indices: PairIndex;
     private steps: IdList<Step>;
     builder: Builder;
+    // The parameters and the names of this body. The names from outside have no slot here, only the places that are captured.
     private locals: IdList<Slot>;
+    private outer: uint32;
+    private captures: PairIndex;
+    private readonly numbers: borrow<Numbers, numbers>;
     readonly result: SlotId | null;
     readonly output: BodyResult;
     private blocks: List<PendingBlock>;
 
-    constructor(body: TypedBody, targets: Targets, constants: mut<Arena<Constant>>, reports: mut<Reports>) {
+    constructor(body: TypedBody, around: Surroundings, targets: Targets, constants: mut<Arena<Constant>>, reports: mut<Reports>) {
+        this.numbers = around.numbers;
         this.indices = new PairIndex();
         this.steps = new IdList<Step>();
         let builder = new Builder();
@@ -80,6 +129,14 @@ export class Frame {
         this.output = body.result;
         const kind = targets.kind(body.result.type);
         this.result = kind.same(kindVoid) || kind.same(kindNever) ? null : builder.result(body.result.type, body.result.access);
+        let captures = new PairIndex();
+        for (let i: uint32 = 0; i < rowCount(around.inputs); i += 1) {
+            const input = rowAt(around.inputs, i);
+            const slot = builder.capture(input.type, input.content, input.name);
+            captures.insert(input.region.position, 0, slot.position);
+        }
+        this.captures = move(captures);
+        this.outer = body.rows.locals.outerCount();
         let blocks = createList<PendingBlock>();
         appendRow(blocks, new PendingBlock(builder.root, null));
         this.blocks = move(blocks);
@@ -113,12 +170,24 @@ export class Frame {
     loop(): LoopId | null { return rowAt(this.blocks, rowCount(this.blocks) - 1).loop; }
 
     declare(this: mut<Frame>, id: LocalId, local: Local): void {
-        if (this.locals.count() !== id.position) throw new Error("Unexpected order of local declarations");
+        if (this.locals.count() + this.outer !== id.position) throw new Error("Unexpected order of local declarations");
         const scope = this.scope();
         this.locals.append(this.builder.local(local.type, local.content, slotName(local), scope));
     }
 
-    slot(local: LocalId): SlotId { return this.locals.at(local.position); }
+    slot(local: LocalId): SlotId {
+        const inputs = this.builder.inputCount();
+        return this.locals.at(local.position < inputs ? local.position : local.position - this.outer);
+    }
+
+    encloses(): boolean { return this.captures.count() !== 0; }
+
+    captured(region: RegionId): SlotId | null {
+        const slot = this.captures.lookup(region.position, 0);
+        return slot === null ? null : new Id<Slot>(slot);
+    }
+
+    closure(arrow: NodeId): ClosureId { return this.numbers.at(arrow); }
 
     beginExpression(this: mut<Frame>): void {
         const scope = this.builder.scope();

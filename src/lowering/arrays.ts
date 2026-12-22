@@ -19,7 +19,7 @@ import { unpin } from "./pins.js";
 import { widen } from "./unions.js";
 import { constant, install, operand } from "./values.js";
 
-function unsigned(frame: mut<Frame>, n: uint32): Taken {
+export function unsigned(frame: mut<Frame>, n: uint32): Taken {
     const type = frame.targets.primitive(kindUInt32);
     return constant(frame, type, Scalar.number(domainUInt32, new NumericBits(0, n)));
 }

@@ -11,8 +11,8 @@ import type { Headers } from "../signatures/publication.js";
 import { Constructor, Routine } from "../syntax/declaration.js";
 import { routineFunction, routineMethod, routineStaticMethod } from "../syntax/declaration-roles.js";
 import type { TypedBody } from "../typing/body.js";
-import { checkBody } from "../typing/check.js";
-import { Context, unwritten } from "../typing/context.js";
+import { ArrowBodies, checkBody } from "../typing/check.js";
+import { Context, Unit, unwritten } from "../typing/context.js";
 import { declaredOwner } from "../typing/targets.js";
 import type { Demand } from "./demand.js";
 import { ResolvedTargets } from "./targets.js";
@@ -50,7 +50,8 @@ export function check(bindings: Bindings, headers: mut<Headers>, id: Declaration
     } else if (!is<Constructor>(data)) return unwritten(node);
     const result = headers.bodyResult(id);
     if (result === null) return unwritten(node);
-    let context = new Context(bindings, headers, id, result);
+    const bodies = new ArrowBodies();
+    let context = new Context(bindings, headers, bodies, new Unit(id, null, result));
     const body = checkBody(context, reports);
     return body === null ? null : new Source(id, move(body));
 }

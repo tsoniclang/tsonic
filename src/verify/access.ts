@@ -38,12 +38,15 @@ export class Reach {
     type: TypeId;
     // Whether the place is a loan itself.
     content: PassingMode;
+    // It is in an object that is shared and can outlive every loan.
+    persists: boolean;
 
     constructor(start: RegionId, type: TypeId, content: PassingMode) {
         this.ends = createList<Reached>();
         this.crossed = createList<Reached>();
         this.type = type;
         this.content = content;
+        this.persists = false;
         appendRow(this.ends, new Reached(start, noMembers<Region>()));
     }
 
@@ -65,6 +68,9 @@ export class Ledger {
     // The cells whose loans have been broken, each once while its scope is open.
     private struck: IdList<Region>;
     private listed: Uint32Vector;
+    // The region of the loan that an operation has broken in a cell, and what made the loan of a region in a cell.
+    private cuts: PairIndex;
+    private makers: PairIndex;
     // The operation that is being looked at. A scope that ends before it in the text is over.
     private now: uint32;
     // What the current operation has cost.
@@ -81,6 +87,8 @@ export class Ledger {
         this.present = new Uint32Vector(0xffff_ffff);
         this.struck = new IdList<Region>();
         this.listed = new Uint32Vector(0xffff_ffff);
+        this.cuts = new PairIndex();
+        this.makers = new PairIndex();
         this.now = 0;
         this.work = 0;
         for (let slot: uint32 = 0; slot < body.rows.slots.count(); slot += 1) appendRow(this.dependents, new Uint32Vector(0xffff_ffff));
@@ -98,7 +106,7 @@ export class Ledger {
         if (!this.storage.given(this.storage.regions.at(cell).root)) return noSupport();
         const changes = this.storage.lends(cell);
         const target = this.storage.target(cell);
-        return this.supports.withEntry(noSupport(), new Entry(target, changes, false, noMembers<Region>()));
+        return this.supports.withEntry(noSupport(), new Entry(target, changes, false, false, noMembers<Region>()));
     }
 
     supportOf(this: mut<Ledger>, held: Lending, cell: RegionId): SupportId {
@@ -166,7 +174,10 @@ export class Ledger {
 
     private descend(this: mut<Ledger>, reach: mut<Reach>, step: Step): void {
         let content = ownedPassing;
-        if (is<FieldStep>(step)) content = this.evidence.field(reach.type, step.position).content;
+        if (is<FieldStep>(step)) {
+            content = this.evidence.field(reach.type, step.position).content;
+            if (this.evidence.reference(reach.type)) reach.persists = true;
+        }
         const direct = reach.direct();
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
@@ -244,9 +255,38 @@ export class Ledger {
             if (entry.pins && this.storage.regions.at(at.region).depth > this.storage.regions.at(entry.region).depth) continue;
             if (!this.storage.regions.overlaps(entry.region, at.region) && !(whole && this.passes(entry, at.region))) continue;
             held.set(cell, this.supports.brokenBy(support, new Id<OperationRow>(this.now)));
+            this.cuts.insert(cell.position, this.now, entry.region.position);
             this.list(cell);
             return;
         }
+    }
+
+    // One arm of a choice stores its loan in the cell.
+    made(this: mut<Ledger>, cell: RegionId, support: SupportId, by: OperationId): void {
+        for (let position: uint32 = 0; position < this.supports.entryCount(support); position += 1) {
+            this.makers.insert(cell.position, this.supports.entryAt(support, position).region.position, by.position);
+        }
+    }
+
+    // What made the loan that the operation has broken. Null if the cell has only one source.
+    maker(cell: RegionId, broken: OperationId): OperationId | null {
+        const region = this.cuts.lookup(cell.position, broken.position);
+        if (region === null) return null;
+        const by = this.makers.lookup(cell.position, region);
+        return by === null ? null : new Id<OperationRow>(by);
+    }
+
+    // The cells of the loans that the release of a value uses. A function or an interface value knows it only by itself.
+    cleaned(this: mut<Ledger>, held: Lending, region: RegionId, type: TypeId): IdList<Region> {
+        let result = new IdList<Region>();
+        for (let position: uint32 = 0; position < this.evidence.loanCount(type); position += 1) {
+            const loan = this.evidence.loan(type, position);
+            if (!loan.cleanup && !loan.access.owned()) continue;
+            const cell = this.storage.position(region, type, position);
+            const support = this.supportOf(held, cell);
+            if (loan.cleanup || this.supports.cleans(support)) result.append(cell);
+        }
+        return move(result);
     }
 
     private list(this: mut<Ledger>, cell: RegionId): void {

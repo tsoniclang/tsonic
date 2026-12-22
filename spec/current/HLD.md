@@ -158,7 +158,7 @@ The low-level design of each part assigns the codes. Facts that need called func
 
 **Suspension.** For every `Suspend` the verified body states which places live across it and whether each is an owner.
 
-**Closures.** For every closure the verified body states, for each captured place, whether it is read, written or owned, and whether the environment can outlive the frame that made it.
+**Closures.** For every closure the verified body states, for each captured place, whether it is lent for reading, lent for change or owned.
 
 **Generics.** A template is verified once with symbolic types. `instances` substitutes types and selected targets in the verified core body and normalizes it, including unions whose arms become equal. Every closed instance runs all the verifier rules with its own storage, hooks, origins, effects and release duties. This keeps one verification path even when the arms stay distinct. A definition without binders is already closed and is verified once.
 
@@ -237,7 +237,10 @@ Example of the intended style (lowering/coalesce.ts):
 - Checks that depend on the paths to a place say nothing about code that no path reaches. A second store to a readonly field after a `return` is accepted, and an assignment there narrows its destination like any other. The paths out of such code do not count behind it either: a handler for a block that cannot fail changes nothing after the `try`. The previous compiler reported FIELD06 and CALL03 for them.
 - A type error behind an operand that never returns is one finding: `-stop();` at the end of a function with a result is BODY03. The previous compiler added BODY01.
 - What a finalizer changes holds after the `try`, also if the place then has its declared type or the change is in a `try` inside the finalizer. After `v = 3; try { note(); } finally { v = read(); }` the place `v` can be null if `read` can return null. The previous compiler kept the fact from before the finalizer.
-- `return` with its value on the next line (SYN11) and an unknown escape in a text (SYN12) are refused. That was decided after 0.2.0.
+- `return` with its value on the next line (SYN12) and an unknown escape in a text (SYN11) are refused. That was decided after 0.2.0.
+- A function that stores a view in a `@reference` object keeps the input it came from, also if it gets the input by read. If the argument depends on a local, that is ORIGIN02. The previous compiler looked only at owned inputs. ([Closures](lld/06-closures.md))
+- A function cannot return a closure whose release uses a loan of an input, because the caller cannot see this use (ORIGIN02). The previous compiler accepted it, and the hook could read a value that was gone.
+- Returning an arrow that changes a local is ARROW02, not ORIGIN02. Taking a value that has to be finished into a closure is only ARROW02, without the FINISH02 that follows from it.
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
 ## 12. Order of work

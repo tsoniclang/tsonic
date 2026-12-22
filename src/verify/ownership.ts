@@ -6,13 +6,13 @@ import { Test } from "../core/compute.js";
 import { Leave } from "../core/control.js";
 import type { Edge } from "../core/edge.js";
 import { Inputs, resultOf } from "../core/inputs.js";
-import type { ScopeId } from "../core/marks.js";
+import { rootScope, type ScopeId } from "../core/marks.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
 import type { PlaceId } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import type { Slot, SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
-import { issueFIELD01, issueFIELD03, issueFIELD05, issueLOCAL01, issueMOVE02 } from "../diagnostics/codes.js";
+import { issueARROW02, issueFIELD01, issueFIELD03, issueFIELD05, issueLOCAL01, issueMOVE02 } from "../diagnostics/codes.js";
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -307,12 +307,23 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         return true;
     }
 
+    // The next call of the closure needs everything that it owns.
+    private keepCaptures(this: mut<Ownership>, held: Holdings, edge: Edge): void {
+        for (let position: uint32 = 0; position < this.body.captures.count; position += 1) {
+            const subject = this.records.subjects.slot(this.body.rows.pool.at(this.body.captures, position));
+            const whole = stateOf(this.records.subjects, held, subject).same(full());
+            if (whole && hole(this.records.subjects, held, subject) === null) continue;
+            this.records.misuse(issueARROW02, this.records.span(edge.operation), subject);
+        }
+    }
+
     leave(this: mut<Ownership>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
         const waited = this.abandoned;
         this.abandoned = noReleases();
         const result = this.body.result;
         if (result !== null && this.records.scopes.builds && this.body.rows.slots.at(result).scope.same(scope)
             && given(this.records, this.records.subjects.slot(result), edge)) this.complete(held, result, edge.operation);
+        if (scope.same(rootScope())) this.keepCaptures(held, edge);
         const own = departing(this.records, held, scope, edge, reports);
         if (own === null) return false;
         const releases = this.records.lists.append(waited, own);

@@ -109,20 +109,25 @@ export class Narrowing {
         return place === null ? null : this.facts.get(place);
     }
 
-    exclusive(this: mut<Narrowing>, rows: TypedRows, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+    // A fact with the type of the place itself is about a function. Nobody can store another kind of function there.
+    exclusive(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+        rows.write(id);
+        const fact = this.current(rows, id);
+        if (fact !== null && fact.same(rows.expressions.at(id).type)) return;
         const view = rows.expressions.at(id).meaning;
         this.remove(rows, id, is<View>(view) && view.payload, site, reports);
     }
 
-    // A place that has just got a value has the arms of that value.
-    assign(this: mut<Narrowing>, rows: TypedRows, id: ExpressionId, type: TypeId, site: Span, reports: mut<Reports>): void {
+    // The place has just got a value. The fact is what this value says about it.
+    assign(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, fact: TypeId | null, site: Span, reports: mut<Reports>): void {
         this.invalidate(rows, id, site, reports);
         const place = rows.places.stable(id);
-        if (place !== null && !type.same(rows.expressions.at(id).type)) this.facts.set(place, type);
+        if (place !== null && fact !== null) this.facts.set(place, fact);
     }
 
     // A write to a field cannot change its containing union's active arm.
-    invalidate(this: mut<Narrowing>, rows: TypedRows, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+    invalidate(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+        rows.write(id);
         this.remove(rows, id, false, site, reports);
     }
 

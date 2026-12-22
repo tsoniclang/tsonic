@@ -3,6 +3,7 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { LocalValue, type ParameterValue } from "../names/symbol.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 
@@ -24,18 +25,38 @@ export class Local implements ImplicitlyCopyable {
 
 export type LocalId = Id<Local>;
 
-// Parameters occupy the initial slots in signature order. All other uses name the declaring statement.
+// A name of the outer body in the body of an arrow.
+export class Outside implements ImplicitlyCopyable {
+    readonly source: LocalId;
+    readonly parameter: boolean;
+
+    constructor(source: LocalId, parameter: boolean) {
+        this.source = source;
+        this.parameter = parameter;
+    }
+}
+
+// Beside the statements, the declarations hold what is refused, the outer parameters and the outer receiver.
+const keyLocal: uint32 = 0;
+const keyRefused: uint32 = 1;
+const keyParameter: uint32 = 2;
+const keyReceiver: uint32 = 3;
+
+// Parameters occupy the initial slots in signature order. In an arrow the names from outside follow.
+// All other uses name the declaring statement.
 export class Locals {
     private declarations: PairIndex;
     private rows: Arena<Local>;
     private inputs: uint32;
     private receivers: uint32;
+    private outsides: List<Outside>;
 
     constructor() {
         this.declarations = new PairIndex();
         this.rows = new Arena<Local>();
         this.inputs = 0;
         this.receivers = 0;
+        this.outsides = createList<Outside>();
     }
 
     receiver(this: mut<Locals>, local: Local): void {
@@ -44,7 +65,11 @@ export class Locals {
         this.receivers = 1;
     }
 
-    self(): LocalId | null { return this.receivers === 0 ? null : new Id<Local>(0); }
+    self(): LocalId | null {
+        if (this.receivers !== 0) return new Id<Local>(0);
+        const outer = this.declarations.lookup(0, keyReceiver);
+        return outer === null ? null : new Id<Local>(outer);
+    }
 
     input(this: mut<Locals>, local: Local): LocalId {
         if (this.rows.count() !== this.inputs) throw new Error("Parameter after a local");
@@ -52,20 +77,47 @@ export class Locals {
         return this.rows.add(local);
     }
 
+    // A parameter of an arrow is found by its node.
+    parameter(this: mut<Locals>, site: NodeId, local: Local): void {
+        const id = this.input(local);
+        this.declarations.insert(site.position, keyLocal, id.position);
+    }
+
+    // Null stands for the receiver.
+    enclose(this: mut<Locals>, value: LocalValue | ParameterValue | null, local: Local, outside: Outside): LocalId {
+        if (this.rows.count() !== this.inputs + rowCount(this.outsides)) throw new Error("Outer name after a local");
+        const id = this.rows.add(local);
+        appendRow(this.outsides, outside);
+        if (value === null) this.declarations.insert(0, keyReceiver, id.position);
+        else if (is<LocalValue>(value)) this.declarations.insert(value.site.position, keyLocal, id.position);
+        else this.declarations.insert(value.slot, keyParameter, id.position);
+        return id;
+    }
+
+    outside(id: LocalId): Outside | null {
+        if (id.position < this.inputs || id.position - this.inputs >= rowCount(this.outsides)) return null;
+        return rowAt(this.outsides, id.position - this.inputs);
+    }
+
+    isParameter(id: LocalId): boolean {
+        const outer = this.outside(id);
+        return outer === null ? id.position < this.inputs : outer.parameter;
+    }
+
     declare(this: mut<Locals>, statement: NodeId, local: Local): LocalId {
         const id = this.rows.add(local);
-        if (this.declarations.insert(statement.position, 0, id.position) !== null) {
+        if (this.declarations.insert(statement.position, keyLocal, id.position) !== null) {
             throw new Error("Duplicate local identity");
         }
         return id;
     }
 
     refuse(this: mut<Locals>, statement: NodeId): void {
-        this.declarations.insert(statement.position, 1, 0);
+        this.declarations.insert(statement.position, keyRefused, 0);
     }
 
     refused(value: LocalValue | ParameterValue): boolean {
-        return is<LocalValue>(value) && this.declarations.lookup(value.site.position, 1) !== null;
+        return is<LocalValue>(value) && this.declarations.lookup(value.site.position, keyRefused) !== null;
     }
 
     mark(): uint32 { return this.declarations.count(); }
@@ -77,14 +129,18 @@ export class Locals {
 
     resolve(value: LocalValue | ParameterValue): LocalId | null {
         if (is<LocalValue>(value)) {
-            const position = this.declarations.lookup(value.site.position, 0);
+            const position = this.declarations.lookup(value.site.position, keyLocal);
             return position === null ? null : new Id<Local>(position);
         }
+        const outer = this.declarations.lookup(value.slot, keyParameter);
+        if (outer !== null) return new Id<Local>(outer);
         const index = value.slot + this.receivers;
         return index < this.inputs ? new Id<Local>(index) : null;
     }
 
     parameterCount(): uint32 { return this.inputs; }
+    // The names after these belong to the body itself.
+    outerCount(): uint32 { return rowCount(this.outsides); }
     count(): uint32 { return this.rows.count(); }
     at(id: LocalId): Local { return this.rows.at(id); }
 }

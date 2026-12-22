@@ -2,10 +2,11 @@ import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { rowAt, rowCount } from "../platform/list.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
-import { DirectCall, Projection, Read, type TypedExpression } from "./expressions.js";
+import { DirectCall, FunctionReference, Projection, Read, type TypedExpression } from "./expressions.js";
 import type { Local } from "./locals.js";
 
 class Observation<K> implements ImplicitlyCopyable {
@@ -30,6 +31,7 @@ export class SourceFacts<K> {
     }
 
     record(this: mut<SourceFacts<K>>, bindings: Bindings, rows: TypedRows): void {
+        for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) this.record(bindings, rowAt(rows.arrows, i).rows);
         for (let i: uint32 = 0; i < rows.locals.count(); i += 1) {
             const local = rows.locals.at(new Id<Local>(i));
             this.nodes.exchange(local.site, new Observation<K>(local.type, local.site, null));
@@ -39,6 +41,7 @@ export class SourceFacts<K> {
             const meaning = row.meaning;
             const definition = is<Read>(meaning) ? rows.locals.at(meaning.local).site
                 : is<Projection>(meaning) ? bindings.nameNode(meaning.field)
+                : is<FunctionReference>(meaning) ? bindings.definition(meaning.target.declaration)
                 : is<DirectCall>(meaning) ? bindings.definition(meaning.target.declaration) : null;
             this.nodes.exchange(row.node, new Observation<K>(row.type, definition, null));
         }

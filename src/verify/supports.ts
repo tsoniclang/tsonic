@@ -14,12 +14,15 @@ export class Entry implements ImplicitlyCopyable {
     readonly changes: boolean;
     // It holds the place and does not read what is inside.
     readonly pins: boolean;
+    // A closure holds the loan, and its release uses it.
+    readonly cleans: boolean;
     readonly through: SetId<Region>;
 
-    constructor(region: RegionId, changes: boolean, pins: boolean, through: SetId<Region>) {
+    constructor(region: RegionId, changes: boolean, pins: boolean, cleans: boolean, through: SetId<Region>) {
         this.region = region;
         this.changes = changes;
         this.pins = pins;
+        this.cleans = cleans;
         this.through = through;
     }
 }
@@ -102,9 +105,9 @@ export class Supports {
     private internEntry(this: mut<Supports>, row: Entry): Id<Entry> {
         const next = this.entryRows.count();
         const region = row.region.position;
-        const known = row.pins ? this.pinning.insert(region, row.through.position, next)
-            : row.changes ? this.changing.insert(region, row.through.position, next)
-            : this.reading.insert(region, row.through.position, next);
+        const way = row.through.position * 2 + (row.cleans ? 1 : 0);
+        const known = row.pins ? this.pinning.insert(region, way, next)
+            : row.changes ? this.changing.insert(region, way, next) : this.reading.insert(region, way, next);
         return known === null ? this.entryRows.add(row) : new Id<Entry>(known);
     }
 
@@ -138,9 +141,28 @@ export class Supports {
             }
             const before = this.entry(rows.at(known - 1));
             const all = this.cells.union(before.through, row.through);
-            const both = this.internEntry(new Entry(row.region, row.changes, row.pins, all));
+            const both = this.internEntry(new Entry(row.region, row.changes, row.pins, before.cleans || row.cleans, all));
             rows.replace(known - 1, both);
         }
+    }
+
+    // Whether the release of the value that holds the loan uses it.
+    cleans(id: SupportId): boolean {
+        for (let position: uint32 = 0; position < this.entryCount(id); position += 1) {
+            if (this.entryAt(id, position).cleans) return true;
+        }
+        return false;
+    }
+
+    // The same loans in a closure whose release uses them.
+    cleaning(this: mut<Supports>, id: SupportId): SupportId {
+        const breaks = this.at(id).breaks;
+        let result = this.intern(new Support(noMembers<Entry>(), breaks));
+        for (let position: uint32 = 0; position < this.entryCount(id); position += 1) {
+            const row = this.entryAt(id, position);
+            result = this.withEntry(result, new Entry(row.region, row.changes, row.pins, true, row.through));
+        }
+        return result;
     }
 
     intern(this: mut<Supports>, row: Support): SupportId {

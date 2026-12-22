@@ -1,10 +1,11 @@
 import type { Target } from "../core/call.js";
 import type { ConstantId } from "../core/constant.js";
+import type { BodyId } from "../core/key.js";
 import type { Field } from "../core/layout.js";
 import type { Origin } from "../core/origin.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
-import type { PassingMode, TypeId } from "../types/type-rows.js";
+import type { Input, PassingMode, TypeId } from "../types/type-rows.js";
 
 // What the owner of a value has to do at its end.
 class Duty implements ImplicitlyCopyable {
@@ -87,9 +88,17 @@ export interface Evidence {
     loanCount(type: TypeId): uint32;
     loan(type: TypeId, position: uint32): LoanPosition;
     loanField(type: TypeId, position: uint32, depth: uint32): uint32;
-    // The origins that the target of a call declares. `callee` is the type of a function value or of an interface.
-    promiseCount(target: Target, callee: TypeId | null): uint32;
-    promise(target: Target, callee: TypeId | null, position: uint32): OriginPromise;
+    // Whether objects of the class are shared and can outlive every loan.
+    reference(type: TypeId): boolean;
+    // The inputs of a function type, and the parameter of a body.
+    inputCount(type: TypeId): uint32;
+    input(type: TypeId, position: uint32): Input;
+    parameter(body: BodyId, position: uint32): Span;
+    // Whether a call that does not name its body can come back. `callee` is the type of a function value or of an interface.
+    returns(target: Target, callee: TypeId | null): boolean;
+    // The origins that the target of a call declares, or only the type of a function value.
+    promiseCount(target: Target | null, callee: TypeId | null): uint32;
+    promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise;
     // Those of this body.
     ownPromiseCount(): uint32;
     ownPromise(position: uint32): OriginPromise;
