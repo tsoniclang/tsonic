@@ -4,7 +4,7 @@ import type { NumericDomain } from "../names/standard.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { ArithmeticPolicy, CompareSubject, NumericOperation, Relation } from "../types/operators.js";
-import type { PassingMode, TypeId } from "../types/type-rows.js";
+import type { Partition, PassingMode, TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
 import type { LocalId } from "./locals.js";
 
@@ -49,6 +49,91 @@ export class Projection implements ImplicitlyCopyable {
         this.field = field;
         this.position = position;
         this.rights = rights;
+    }
+}
+
+// A view changes what is known at the use. Its base still identifies the storage.
+export class Element implements ImplicitlyCopyable {
+    readonly base: ExpressionId;
+    readonly index: ExpressionId;
+    readonly known: uint32 | null;
+    readonly bound: TypeId | null;
+    readonly rights: Rights;
+
+    constructor(base: ExpressionId, index: ExpressionId, known: uint32 | null, bound: TypeId | null, rights: Rights) {
+        this.base = base;
+        this.index = index;
+        this.known = known;
+        this.bound = bound;
+        this.rights = rights;
+    }
+}
+
+export class ArrayValue implements ImplicitlyCopyable {
+    readonly element: TypeId;
+    readonly first: uint32;
+    readonly count: uint32;
+    readonly fill: boolean;
+
+    constructor(element: TypeId, first: uint32, count: uint32, fill: boolean) {
+        this.element = element;
+        this.first = first;
+        this.count = count;
+        this.fill = fill;
+    }
+}
+
+export class FinFrom implements ImplicitlyCopyable {
+    readonly source: ExpressionId;
+    readonly extent: TypeId;
+    readonly finite: TypeId;
+
+    constructor(source: ExpressionId, extent: TypeId, finite: TypeId) {
+        this.source = source;
+        this.extent = extent;
+        this.finite = finite;
+    }
+}
+
+export class View implements ImplicitlyCopyable {
+    readonly base: ExpressionId;
+    readonly payload: boolean;
+    readonly rights: Rights;
+
+    constructor(base: ExpressionId, payload: boolean, rights: Rights) {
+        this.base = base;
+        this.payload = payload;
+        this.rights = rights;
+    }
+}
+
+// The present arm uses the same evaluation of the left operand as the test.
+export class Present implements ImplicitlyCopyable {
+    readonly source: ExpressionId;
+    readonly payload: boolean;
+    readonly access: Rights;
+    readonly temporary: boolean;
+
+    constructor(source: ExpressionId, payload: boolean, access: Rights, temporary: boolean) {
+        this.source = source;
+        this.payload = payload;
+        this.access = access;
+        this.temporary = temporary;
+    }
+}
+
+export class Tested implements ImplicitlyCopyable {
+    readonly subject: ExpressionId;
+    readonly split: Partition;
+    readonly known: boolean | null;
+
+    readonly retain: boolean;
+
+    constructor(subject: ExpressionId, split: Partition, known: boolean | null, retain: boolean) {
+        this.retain = retain;
+        this.subject = subject;
+        this.split = split;
+        this.known = known;
     }
 }
 
@@ -166,8 +251,8 @@ export class Faulty implements ImplicitlyCopyable {
 }
 
 export type Meaning = Scalar | string | Read | Building | Projection | DefaultObject | Transfer
-    | DirectCall | Conversion | UnaryCalculation | Calculation
-    | Comparison | Negation | ShortCircuit | Choice | Faulty;
+    | Element | ArrayValue | FinFrom | DirectCall | Conversion | UnaryCalculation | Calculation
+    | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {
     readonly node: NodeId;

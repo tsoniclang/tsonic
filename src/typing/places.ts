@@ -3,10 +3,21 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, type mut } from "../platform/core.js";
 import { CallableHeader } from "../signatures/publication.js";
+import { kindUnion } from "../types/domains.js";
 import { ownedPassing, PassingMode } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { Building, DirectCall, Projection, Rights, Read, type TypedExpression } from "./expressions.js";
+import { type ExpressionId, Building, DirectCall, Element, Present, Projection, View, Rights, Read, type TypedExpression } from "./expressions.js";
+
+export function refine(context: Context, rows: mut<TypedRows>, id: ExpressionId): ExpressionId {
+    const type = context.flow.current(rows, id);
+    if (type === null) return id;
+    const row: TypedExpression = rows.expressions.at(id);
+    if (type.same(row.type) || !context.headers.types().kind(row.type).same(kindUnion)) return id;
+    const payload = !context.headers.types().kind(type).same(kindUnion);
+    const view = new View(id, payload, rights(context, rows, row));
+    return rows.expression(row.node, type, view);
+}
 
 // A computed result is writable only through a mutable result loan.
 export function rights(context: Context, rows: TypedRows, value: TypedExpression): Rights {
@@ -15,7 +26,10 @@ export function rights(context: Context, rows: TypedRows, value: TypedExpression
         const local = rows.locals.at(meaning.local);
         return new Rights(local.site, local.content, local.mutable, local.content.owned());
     }
+    if (is<Element>(meaning)) return meaning.rights;
     if (is<Projection>(meaning)) return meaning.rights;
+    if (is<View>(meaning)) return meaning.rights;
+    if (is<Present>(meaning)) return meaning.access;
     if (is<Building>(meaning)) return new Rights(value.node, ownedPassing, true, false);
     if (is<DirectCall>(meaning)) {
         const header = context.headers.at(meaning.target);
@@ -29,7 +43,8 @@ export function rights(context: Context, rows: TypedRows, value: TypedExpression
 export function writable(context: Context, rows: TypedRows, left: TypedExpression, reports: mut<Reports>): boolean {
     const syntax = context.bindings.syntax();
     const access = rights(context, rows, left);
-    const place = left.meaning;
+    const selected = left.meaning;
+    const place = is<View>(selected) ? rows.expressions.at(selected.base).meaning : selected;
     const site = syntax.span(left.node);
     if (is<Read>(place)) {
         const self = rows.locals.self();
@@ -41,8 +56,8 @@ export function writable(context: Context, rows: TypedRows, left: TypedExpressio
             return false;
         }
     }
-    if (is<Projection>(place) && access.writable) return true;
-    const related = is<Projection>(place) ? syntax.span(access.site) : null;
+    if (is<Projection | Element>(place) && access.writable) return true;
+    const related = is<Projection | Element>(place) ? syntax.span(access.site) : null;
     reports.report(Finding.plain(issueFIELD06, site, related));
     return false;
 }

@@ -1,0 +1,176 @@
+import { IdList } from "../base/id-list.js";
+import { chargeFlow } from "../diagnostics/dimensions.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { Facts } from "../flow/facts.js";
+import { type Merge, Paths } from "../flow/paths.js";
+import type { Region, RegionId } from "../flow/regions.js";
+import { is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
+import type { Span } from "../source/span.js";
+import type { Types } from "../types/formation.js";
+import type { TypeId, TypeRow } from "../types/type-rows.js";
+import type { TypedRows } from "./body.js";
+import { type ExpressionId, Negation, Tested, View } from "./expressions.js";
+
+type States = Facts<Region, TypeRow>;
+export type Exits = Paths<Region, TypeRow>;
+
+export function exits(mark: uint32): Exits { return new Paths<Region, TypeRow>(mark); }
+
+// No fact means that every arm of the storage type is possible.
+class Union implements Merge<Region, TypeRow> {
+    private types: mut<Types, types>;
+    private reports: mut<Reports, reports>;
+    private readonly site: Span;
+
+    constructor(types: mut<Types>, reports: mut<Reports>, site: Span) {
+        this.types = types;
+        this.reports = reports;
+        this.site = site;
+    }
+
+    merge(this: mut<Union>, _key: RegionId, left: TypeId | null, right: TypeId | null): TypeId | null {
+        if (left === null || right === null || this.reports.stopped()) return null;
+        let arms = new IdList<TypeRow>();
+        arms.append(left);
+        arms.append(right);
+        return this.types.union(arms, this.reports, this.site);
+    }
+}
+
+export class Fork {
+    yes: Exits;
+    no: Exits;
+    private inverted: boolean;
+
+    constructor(mark: uint32) {
+        this.yes = exits(mark);
+        this.no = exits(mark);
+        this.inverted = false;
+    }
+
+    reverse(this: mut<Fork>): void { this.inverted = !this.inverted; }
+
+    enter(facts: mut<States>, positive: boolean): boolean {
+        return positive !== this.inverted ? this.yes.resume(facts) : this.no.resume(facts);
+    }
+}
+
+class Answer {
+    readonly id: ExpressionId;
+    fork: Fork;
+
+    constructor(id: ExpressionId, fork: owned<Fork>) {
+        this.id = id;
+        this.fork = move(fork);
+    }
+}
+
+export class Narrowing {
+    facts: States;
+    private latest: List<Answer>;
+
+    constructor() {
+        this.facts = new Facts<Region, TypeRow>();
+        this.latest = createList<Answer>();
+    }
+
+    forgetAnswer(this: mut<Narrowing>): void {
+        if (rowCount(this.latest) !== 0) popRow(this.latest);
+    }
+
+    current(rows: TypedRows, id: ExpressionId): TypeId | null {
+        const place = rows.places.stable(id);
+        return place === null ? null : this.facts.get(place);
+    }
+
+    exclusive(this: mut<Narrowing>, rows: TypedRows, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+        const view = rows.expressions.at(id).meaning;
+        if (!is<View>(view) || !view.payload) {
+            this.invalidate(rows, id, site, reports);
+            return;
+        }
+        const place = rows.places.at(id);
+        if (place === null) return;
+        const previous = this.facts.get(place);
+        this.invalidate(rows, id, site, reports);
+        this.facts.set(place, previous);
+    }
+
+    // A write to a field cannot change its containing union's active arm.
+    invalidate(this: mut<Narrowing>, rows: TypedRows, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+        const place = rows.places.at(id);
+        if (place === null || this.facts.mark() === 0) return;
+        const destination = rows.places.regions.at(place);
+        let pending = new IdList<Region>();
+        pending.append(rows.places.anchor(place));
+        while (pending.count() !== 0) {
+            const current = pending.pop();
+            if (!reports.admitWork(chargeFlow, destination.uncertain ? destination.depth + 1 : 1, site)) return;
+            if (destination.uncertain && !rows.places.regions.overlaps(place, current)) continue;
+            if (rows.places.regions.at(current).depth >= destination.depth) this.facts.set(current, null);
+            let child = rows.places.regions.firstBelow(current);
+            while (child !== null) {
+                pending.append(child);
+                child = rows.places.regions.next(child);
+            }
+        }
+    }
+
+    collect(this: mut<Narrowing>, destination: mut<Exits>, types: mut<Types>, site: Span, reports: mut<Reports>): boolean {
+        if (!reports.admitWork(chargeFlow, destination.cost(this.facts), site)) return false;
+        let union = new Union(types, reports, site);
+        return destination.collect(this.facts, union);
+    }
+
+    private edge(this: mut<Narrowing>, rows: TypedRows, test: ExpressionId, answer: boolean,
+        edge: mut<Exits>, join: mut<Union>): void {
+        const known = rows.known.test(rows.expressions, test);
+        if (known !== null && known !== answer) return;
+        const meaning = rows.expressions.at(test).meaning;
+        if (is<Tested>(meaning)) {
+            const path = rows.places.stable(meaning.subject);
+            if (path !== null) this.facts.set(path, answer ? meaning.split.matched : meaning.split.remaining);
+        }
+        edge.collect(this.facts, join);
+        this.facts.undo(edge.mark);
+    }
+
+    // An immediately enclosing condition may use the two answers of a logical expression separately.
+    split(this: mut<Narrowing>, rows: TypedRows, test: ExpressionId, types: mut<Types>, site: Span,
+        reports: mut<Reports>): Fork {
+        let id = test;
+        let inverted = false;
+        while (true) {
+            const meaning = rows.expressions.at(id).meaning;
+            if (!is<Negation>(meaning)) break;
+            inverted = !inverted;
+            id = meaning.operand;
+        }
+        if (rowCount(this.latest) !== 0) {
+            let last = popRow(this.latest);
+            if (last.id.same(id)) {
+                if (inverted) last.fork.reverse();
+                const empty = new Fork(0);
+                const fork = move(last.fork);
+                last.fork = move(empty);
+                return move(fork);
+            }
+        }
+        let fork = new Fork(this.facts.mark());
+        let join = new Union(types, reports, site);
+        this.edge(rows, id, !inverted, fork.yes, join);
+        this.edge(rows, id, inverted, fork.no, join);
+        return move(fork);
+    }
+
+    remember(this: mut<Narrowing>, id: ExpressionId, fork: owned<Fork>, types: mut<Types>, site: Span,
+        reports: mut<Reports>): void {
+        let all = exits(fork.yes.mark);
+        if (fork.enter(this.facts, true)) this.collect(all, types, site, reports);
+        if (fork.enter(this.facts, false)) this.collect(all, types, site, reports);
+        all.resume(this.facts);
+        if (rowCount(this.latest) !== 0) popRow(this.latest);
+        appendRow(this.latest, new Answer(id, move(fork)));
+    }
+}

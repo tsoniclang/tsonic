@@ -10,14 +10,13 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | --- | --- | --- |
 | types/faults | Whether a numeric operation can fail, given what is known about its operands | Computing the result |
 | typing/failure (not written yet) | `throw`, the parts of a `try`, `new Error(text)` | Where control goes |
-| typing/exits (not written yet) | The open loops and protected regions of a body, where a failure, a jump or a return arrives, and what waits for a finalizer | The meaning of a fact |
 | lowering/failure (not written yet) | `Protect`, its scopes and slots, and `ThrowExit` | Releases |
 | flow/deltas | What is different now from the facts at an earlier point, and whether two such differences are the same | Joining |
 | verify/frames | The open scopes, choices, loops and protected regions of a walk | Going along control |
 | verify/waiting | What waits for one finalizer: the edges, grouped by equal state | Decisions of a rule |
 | verify/recording | Whether a walk writes down findings, facts or both | What they are |
 
-`typing/loops` keeps the phases of a loop. Its class `Reach` is replaced by `typing/exits`.
+`typing/check` checks the phases of a loop. It opens one frame in `typing/exits` for each round. The same stack will hold protected regions.
 
 ## 2. Which operations can fail
 

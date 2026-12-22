@@ -1,6 +1,7 @@
 import { issueCALL01, issueCALL02, issueLOCAL01, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { libraryFixedArray } from "../names/standard.js";
 import { CoreDeclaration } from "../names/core.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { parameters, typeParameterCount } from "../names/inputs.js";
@@ -18,6 +19,8 @@ import { scalarDomain } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
 import type { TypeId } from "../types/type-rows.js";
 import { type Context, unwritten } from "./context.js";
+import { array, type Collection, factory } from "./arrays.js";
+import { Pattern } from "./patterns.js";
 import { ScalarCall } from "./conversions.js";
 import { Destination } from "./findings.js";
 import type { TypedRows } from "./body.js";
@@ -76,7 +79,7 @@ export class CheckedCall implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Selection = DeclaredCall | ScalarCall | CheckedCall | Explicit;
+export type Selection = Collection | DeclaredCall | ScalarCall | CheckedCall | Explicit | Pattern;
 
 export function ungroup(syntax: Syntax, site: NodeId): NodeId {
     let node = site;
@@ -148,14 +151,26 @@ export class Invocation implements ImplicitlyCopyable {
         return new DeclaredCall(id, header.signature, result, receiver);
     }
 
-    construct(context: Context, data: Construct, reports: mut<Reports>): DeclaredCall | DefaultObject | null {
+    factory(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Collection | null {
+        const syntax = context.bindings.syntax();
+        const list = this.supplied === null ? null : this.supplied.of(this.node);
+        if (this.count() !== 1) {
+            reports.report(Finding.difference(issueCALL02, syntax.span(this.node), syntax.span(callee), 1, this.count()));
+            return null;
+        }
+        return factory(context, this.node, callee, list, reports);
+    }
+
+    construct(context: mut<Context>, data: Construct, reports: mut<Reports>): DeclaredCall | DefaultObject | Collection | null {
         const syntax = context.bindings.syntax();
         const target = data.target.of(this.node);
-        if (syntax.childCount(target) !== 1) return unwritten(target);
         const name = syntax.child(target, 0);
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
-        if (!is<ClassValue>(value)) return unwritten(name);
+        if (is<CoreDeclaration>(value) && value.denotes(libraryFixedArray)) {
+            return array(context, this.node, target, this.count(), reports);
+        }
+        if (!is<ClassValue>(value) || syntax.childCount(target) !== 1) return unwritten(name);
         const header = context.headers.at(value.owner);
         if (!is<ClassHeader>(header)) throw new Error("Missing class header");
         const constructor = context.bindings.initializer(value.owner);
@@ -175,6 +190,14 @@ export class Invocation implements ImplicitlyCopyable {
             return this.declared(context, value.first, null, null, reports);
         }
         if (is<CoreDeclaration>(value)) {
+            if (value.isPatternOperation()) {
+                if (this.count() !== 1) {
+                    this.arity(syntax, callee, 1, reports);
+                    return null;
+                }
+                const list = this.supplied;
+                return Pattern.select(context, this.node, callee, list === null ? null : list.of(this.node), reports);
+            }
             if (value.isMoveOperation() || value.isCopyOperation()) {
                 if (!this.arity(syntax, callee, 1, reports)) return null;
                 return new Explicit(this.node, callee, this.argument(syntax, 0), value.isMoveOperation());
@@ -185,6 +208,7 @@ export class Invocation implements ImplicitlyCopyable {
             return new ScalarCall(this.node, callee, scalarDomain(value), this.checked);
         }
         if (is<LocalValue>(value) || is<ParameterValue>(value)) {
+            if (locals.refused(value)) return null;
             const local = locals.resolve(value);
             if (local === null) reports.report(Finding.plain(issueLOCAL01, syntax.span(name), null));
             else {

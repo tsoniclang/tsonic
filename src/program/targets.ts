@@ -31,10 +31,29 @@ export class ResolvedTargets implements Targets {
         return this.headers.types().parameterAccess(header.signature, index);
     }
 
+    parameter(declaration: DeclarationId, position: uint32): TypeId | null {
+        const header = this.headers.at(declaration);
+        if (!is<CallableHeader>(header)) throw new Error("Missing callable input");
+        if (header.receiver !== null && position === 0) return null;
+        const index = header.receiver === null ? position : position - 1;
+        return this.headers.types().parameterType(header.signature, index);
+    }
+
+    alternativeCount(type: TypeId): uint32 { return this.headers.types().alternativeCount(type); }
+    alternative(type: TypeId, position: uint32): TypeId { return this.headers.types().alternative(type, position); }
+
     resultAccess(declaration: DeclarationId): PassingMode {
         const header = this.headers.at(declaration);
         if (!is<CallableHeader>(header)) throw new Error("Missing callable result");
         return new PassingMode(this.headers.types().resultBinding(header.signature).access);
+    }
+
+    primitive(kind: Kind): TypeId { return this.headers.types().existingPrimitive(kind); }
+
+    size(extent: TypeId): uint32 {
+        const size = this.headers.types().size(extent);
+        if (size === null) throw new Error("Missing closed extent");
+        return size;
     }
 
     kind(type: TypeId): Kind { return this.headers.types().kind(type); }

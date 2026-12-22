@@ -1,11 +1,11 @@
 import { Arena } from "../base/arena.js";
 import type { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { FieldStep, Place, type PlaceId, type Step, TargetStep } from "../core/place.js";
+import { ArmStep, FieldStep, Place, type PlaceId, type Step, TargetStep } from "../core/place.js";
 import type { Slot, SlotId } from "../core/slot.js";
 import { is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import type { TypedRows } from "../typing/body.js";
-import { Building, Projection, type ExpressionId, Read } from "../typing/expressions.js";
+import { Building, Element, Present, Projection, View, type ExpressionId, Read } from "../typing/expressions.js";
 import { building } from "./construction.js";
 import type { Frame } from "./frame.js";
 
@@ -13,8 +13,20 @@ export function rootOf(rows: TypedRows, leaf: ExpressionId): ExpressionId {
     let current = leaf;
     while (true) {
         const part = rows.expressions.at(current).meaning;
-        if (!is<Projection>(part)) return current;
-        current = part.base;
+        if (is<Projection>(part)) current = part.base;
+        else if (is<Element>(part)) current = part.base;
+        else if (is<View>(part)) current = part.base;
+        else return current;
+    }
+}
+
+export function indexed(rows: TypedRows, leaf: ExpressionId): boolean {
+    let current = leaf;
+    while (true) {
+        const part = rows.expressions.at(current).meaning;
+        if (is<Projection>(part)) current = part.base;
+        else if (is<View>(part)) current = part.base;
+        else return is<Element>(part);
     }
 }
 
@@ -39,6 +51,21 @@ function append(frame: mut<Frame>, rows: TypedRows, path: mut<IdList<Step>>, lea
     while (true) {
         const row = rows.expressions.at(current);
         const part = row.meaning;
+        if (is<View>(part)) {
+            if (!frame.admit(row.node)) return;
+            if (part.payload) path.append(frame.builder.rows.steps.add(new ArmStep(row.type)));
+            current = part.base;
+            continue;
+        }
+        if (is<Element>(part)) {
+            path.append(frame.index(current));
+            current = part.base;
+            continue;
+        }
+        if (is<Present>(part)) {
+            if (part.payload) path.append(frame.builder.rows.steps.add(new ArmStep(row.type)));
+            break;
+        }
         if (!is<Projection>(part)) break;
         if (!frame.admit(row.node)) return;
         if ((!cell || !current.same(leaf)) && !part.rights.content.owned()) {
@@ -58,11 +85,16 @@ function start(frame: mut<Frame>, root: SlotId): IdList<Step> {
 }
 
 export function projected(frame: mut<Frame>, rows: TypedRows, leaf: ExpressionId, root: SlotId, cell: boolean): PlaceId {
-    if (!is<Projection>(rows.expressions.at(leaf).meaning)) return through(frame, root);
+    const row = rows.expressions.at(leaf);
+    const view = row.meaning;
+    if (!is<Projection | View | Present | Element>(view)) return through(frame, root);
+    let type = row.type;
+    if (is<View>(view) && !view.payload) type = rows.expressions.at(view.base).type;
+    if (is<Present>(view) && !view.payload) type = rows.expressions.at(view.source).type;
     let path = start(frame, root);
     append(frame, rows, path, leaf, cell);
     const steps = frame.builder.rows.pool.run(path);
-    return frame.builder.rows.places.add(new Place(root, steps, rows.expressions.at(leaf).type));
+    return frame.builder.rows.places.add(new Place(root, steps, type));
 }
 
 // A projection of a conditional applies to the selected arm. Both arms share the remaining steps.

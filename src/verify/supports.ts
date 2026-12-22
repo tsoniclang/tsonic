@@ -1,7 +1,8 @@
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
-import { IdSets, noMembers, type SetId } from "../base/id-sets.js";
+import { type IdSet, IdSets, noMembers, type SetId } from "../base/id-sets.js";
 import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { OperationRow } from "../core/operation.js";
 import type { Region, RegionId } from "../flow/regions.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -47,6 +48,8 @@ export class Supports {
     private changing: PairIndex;
     private rows: Arena<Support>;
     private known: PairIndex;
+    // For each support one more than the set of all loans through which it was made, or zero.
+    private ways: Uint32Vector;
 
     constructor() {
         this.cells = new IdSets<Region>();
@@ -57,6 +60,7 @@ export class Supports {
         this.changing = new PairIndex();
         this.rows = new Arena<Support>();
         this.known = new PairIndex();
+        this.ways = new Uint32Vector(0xffff_ffff);
         this.known.insert(0, 0, 0);
         this.rows.add(new Support(noMembers<Entry>(), noMembers<OperationRow>()));
     }
@@ -71,6 +75,20 @@ export class Supports {
     }
 
     entryCount(id: SupportId): uint32 { return this.entries.count(this.at(id).entries); }
+
+    // The cells of all loans through which it was made.
+    through(this: mut<Supports>, id: SupportId): SetId<Region> {
+        while (this.ways.count() <= id.position) this.ways.append(0);
+        const known = this.ways.at(id.position);
+        if (known !== 0) return new Id<IdSet<Region>>(known - 1);
+        let all = noMembers<Region>();
+        for (let position: uint32 = 0; position < this.entryCount(id); position += 1) {
+            const entry = this.entryAt(id, position);
+            all = this.cells.union(all, entry.through);
+        }
+        this.ways.replace(id.position, all.position + 1);
+        return all;
+    }
 
     private internEntry(this: mut<Supports>, row: Entry): Id<Entry> {
         const next = this.entryRows.count();

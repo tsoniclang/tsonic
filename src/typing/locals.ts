@@ -60,6 +60,21 @@ export class Locals {
         return id;
     }
 
+    refuse(this: mut<Locals>, statement: NodeId): void {
+        this.declarations.insert(statement.position, 1, 0);
+    }
+
+    refused(value: LocalValue | ParameterValue): boolean {
+        return is<LocalValue>(value) && this.declarations.lookup(value.site.position, 1) !== null;
+    }
+
+    mark(): uint32 { return this.declarations.count(); }
+
+    discardFrom(this: mut<Locals>, count: uint32, mark: uint32): void {
+        while (this.declarations.count() > mark) this.declarations.pop();
+        while (this.rows.count() > count) this.rows.pop();
+    }
+
     resolve(value: LocalValue | ParameterValue): LocalId | null {
         if (is<LocalValue>(value)) {
             const position = this.declarations.lookup(value.site.position, 0);

@@ -39,7 +39,7 @@ function translate(context: mut<Context>, demand: mut<Demand>, constants: mut<Ar
         if (data.modifiers.suspension !== null || data.parameters.typeParameters !== null) return unwritten(node);
     } else if (!is<Constructor>(data)) return unwritten(node);
     const typed = checkBody(context, reports);
-    if (typed === null || !demand.calls(context.headers, typed, reports)) return null;
+    if (typed === null || !demand.calls(context.headers, context.declaration, typed, reports)) return null;
     return lower(typed, new ResolvedTargets(context.headers, demand), constants, reports);
 }
 

@@ -9,6 +9,7 @@ import { Error, is, type borrow, type origins, type mut, type uint32 } from "../
 import type { Headers } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
+import { kindNominal } from "../types/domains.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
 import { DirectCall, type TypedExpression } from "../typing/expressions.js";
 import type { Local } from "../typing/locals.js";
@@ -63,7 +64,7 @@ export class Demand {
         return true;
     }
 
-    calls(this: mut<Demand>, headers: Headers, body: TypedBody, reports: mut<Reports>): boolean {
+    calls(this: mut<Demand>, headers: Headers, declaration: DeclarationId, body: TypedBody, reports: mut<Reports>): boolean {
         const start = this.layouts.count();
         this.layouts.include(headers, body.result.type);
         const rows: borrow<TypedRows> = body.rows;
@@ -78,12 +79,16 @@ export class Demand {
         }
         for (let i = start; i < this.layouts.count(); i += 1) {
             const type = this.layouts.at(i);
-            if (!this.layouts.expand(headers, type, reports)) return false;
-            const owner = headers.types().nominalOwner(type);
+            const types = headers.types();
+            const owner = types.kind(type).same(kindNominal) ? types.nominalOwner(type) : declaration;
             const site = this.span(this.bindings.nameNode(owner));
+            if (!this.layouts.expand(headers, type, site, reports)) return false;
             if (!this.promises.loans.include(this.bindings, headers, type, site, reports)) return false;
             const hook = this.layouts.hook(headers, type);
-            if (hook !== null && this.reserve(hook, reports) === null) return false;
+            if (hook !== null) {
+                if (this.promises.loans.count(type) !== 0) this.layouts.markReader(type);
+                if (this.reserve(hook, reports) === null) return false;
+            }
         }
         this.layouts.propagate();
         return true;

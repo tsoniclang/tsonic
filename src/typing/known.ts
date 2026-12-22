@@ -2,14 +2,14 @@ import type { Arena } from "../base/arena.js";
 import { Table } from "../base/table.js";
 import { Facts } from "../flow/facts.js";
 import { NumericDomain } from "../names/standard.js";
-import { Error, is, type mut } from "../platform/core.js";
+import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { opGreater, opGreaterEqual, opLess, opLessEqual, type NumericOperator } from "../syntax/operators.js";
 import { Calculation as Arithmetic } from "../types/arithmetic.js";
 import { type NumericOperation, type Relation, relationEqual, relationNotEqual, relationLess,
     relationLessEqual, relationGreater, relationGreaterEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
-import { type Building, type Projection, type DefaultObject, type Transfer, Calculation, Choice, Comparison,
-    Conversion, DirectCall, type ExpressionId, Faulty, type Meaning, Negation, Read, ShortCircuit,
+import { type Building, type Projection, type View, Tested, type DefaultObject, type Transfer, Calculation, Choice, Comparison,
+    Conversion, DirectCall, type ExpressionId, Faulty, type Meaning, Negation, ArrayValue, Element, FinFrom, Present, Read, ShortCircuit,
     type TypedExpression, UnaryCalculation } from "./expressions.js";
 import type { Local, LocalId } from "./locals.js";
 
@@ -51,7 +51,7 @@ function calculate(operation: NumericOperation, left: Scalar, right: Scalar | nu
     return result === null ? null : Scalar.number(operation.domain, result);
 }
 
-function unknown(_operation: DirectCall | Building | Projection | DefaultObject | Transfer | Faulty): null { return null; }
+function unknown(_operation: ArrayValue | Element | FinFrom | DirectCall | Building | Projection | View | DefaultObject | Transfer | Faulty): null { return null; }
 
 // Facts refer to the initializer in this same body, so a local and its initializer cannot disagree.
 export class Known {
@@ -61,6 +61,13 @@ export class Known {
     constructor() {
         this.values = new Table<TypedExpression, Value>();
         this.locals = new Facts<Local, TypedExpression>();
+    }
+
+    mark(): uint32 { return this.locals.mark(); }
+
+    rewind(this: mut<Known>, expressions: uint32, mark: uint32): void {
+        while (this.values.count() > expressions) this.values.pop();
+        this.locals.undo(mark);
     }
 
     bind(this: mut<Known>, local: LocalId, value: ExpressionId): void {
@@ -90,6 +97,8 @@ export class Known {
             const initializer = this.locals.get(meaning.local);
             return initializer === null ? null : this.value(rows, initializer);
         }
+        if (is<Present>(meaning)) return this.value(rows, meaning.source);
+        if (is<Tested>(meaning)) return meaning.known === null ? null : truth(meaning.known);
         if (is<Negation>(meaning)) {
             const value = this.test(rows, meaning.operand);
             return value === null ? null : truth(!value);

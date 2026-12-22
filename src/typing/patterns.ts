@@ -1,0 +1,71 @@
+import { issueCALL03, issueSIG01, issueSIG03 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import type { NodeId } from "../syntax/node.js";
+import { kindBoolean, kindNever, kindVoid } from "../types/domains.js";
+import { partition, partitionAbsence } from "../types/patterns.js";
+import type { Partition, TypeId } from "../types/type-rows.js";
+import type { TypedRows } from "./body.js";
+import { type Context, unwritten } from "./context.js";
+import { type ExpressionId, Faulty, Tested } from "./expressions.js";
+
+export class Pattern implements ImplicitlyCopyable {
+    readonly callee: NodeId;
+    readonly annotation: NodeId;
+    readonly type: TypeId;
+
+    constructor(callee: NodeId, annotation: NodeId, type: TypeId) {
+        this.callee = callee;
+        this.annotation = annotation;
+        this.type = type;
+    }
+
+    static select(context: Context, node: NodeId, callee: NodeId, list: NodeId | null, reports: mut<Reports>): Pattern | null {
+        const syntax = context.bindings.syntax();
+        const site = syntax.span(callee);
+        const count: uint32 = list === null ? 0 : syntax.childCount(list);
+        if (list === null || count !== 1) {
+            reports.report(Finding.difference(issueSIG03, list === null ? site : syntax.span(list), site, 1, count));
+            return null;
+        }
+        const annotation = syntax.child(list, 0);
+        const type = context.headers.typeAt(annotation);
+        if (type === null) return unwritten(node);
+        if (context.headers.types().kind(type).same(kindVoid)) {
+            reports.report(Finding.plain(issueSIG01, syntax.span(annotation), null));
+            return null;
+        }
+        return new Pattern(callee, annotation, type);
+    }
+
+    apply(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+        const value = rows.expressions.at(id);
+        if (is<Faulty>(value.meaning)) return null;
+        const syntax = context.bindings.syntax();
+        if (context.headers.types().kind(value.type).same(kindVoid)) {
+            reports.report(Finding.difference(issueCALL03, syntax.span(value.node), syntax.span(this.callee), "Value", "Void"));
+            return null;
+        }
+        const site = syntax.span(this.annotation);
+        const split = partition(context.headers.editTypes(), value.type, this.type, reports, site);
+        if (split === null) return null;
+        return record(context, rows, node, id, split);
+    }
+}
+
+function record(context: Context, rows: mut<TypedRows>, node: NodeId, id: ExpressionId, split: Partition): ExpressionId {
+    const types = context.headers.types();
+    const empty = types.existingPrimitive(kindNever);
+    const known = split.matched.same(empty) ? false : split.remaining.same(empty) ? true : null;
+    return rows.expression(node, types.existingPrimitive(kindBoolean), new Tested(id, split, known, false));
+}
+
+export function absenceTest(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, operand: ExpressionId,
+    reports: mut<Reports>): ExpressionId | null {
+    const value = rows.expressions.at(operand);
+    const site = context.bindings.syntax().span(node);
+    const split = partitionAbsence(context.headers.editTypes(), value.type, reports, site);
+    if (split === null) return null;
+    return record(context, rows, node, operand, split);
+}

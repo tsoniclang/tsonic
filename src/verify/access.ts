@@ -61,6 +61,9 @@ export class Ledger {
     private pairs: PairIndex;
     // One if the pair is in the list of its root.
     private present: Uint32Vector;
+    // The cells whose loans have been broken, each once while its scope is open.
+    private struck: IdList<Region>;
+    private listed: Uint32Vector;
     // The operation that is being looked at. A scope that ends before it in the text is over.
     private now: uint32;
     // What the current operation has cost.
@@ -75,6 +78,8 @@ export class Ledger {
         this.dependents = createList<Uint32Vector>();
         this.pairs = new PairIndex();
         this.present = new Uint32Vector(0xffff_ffff);
+        this.struck = new IdList<Region>();
+        this.listed = new Uint32Vector(0xffff_ffff);
         this.now = 0;
         this.work = 0;
         for (let slot: uint32 = 0; slot < body.rows.slots.count(); slot += 1) appendRow(this.dependents, new Uint32Vector(0xffff_ffff));
@@ -236,8 +241,37 @@ export class Ledger {
             if (!changes && !entry.changes) continue;
             if (!this.storage.regions.overlaps(entry.region, at.region) && !(whole && this.passes(entry, at.region))) continue;
             held.set(cell, this.supports.brokenBy(support, new Id<OperationRow>(this.now)));
+            this.list(cell);
             return;
         }
+    }
+
+    private list(this: mut<Ledger>, cell: RegionId): void {
+        while (this.listed.count() <= cell.position) this.listed.append(0);
+        if (this.listed.at(cell.position) !== 0) return;
+        this.listed.replace(cell.position, 1);
+        this.struck.append(cell);
+    }
+
+    // Whether an operation has broken any loan that is still there.
+    damaged(this: mut<Ledger>, held: Lending): boolean {
+        let found = false;
+        let kept: uint32 = 0;
+        const count = this.struck.count();
+        this.work += count;
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const cell = this.struck.at(position);
+            if (this.over(cell)) {
+                this.listed.replace(cell.position, 0);
+                continue;
+            }
+            this.struck.replace(kept, cell);
+            kept += 1;
+            const support = held.get(cell);
+            if (support !== null && this.supports.at(support).broken()) found = true;
+        }
+        while (this.struck.count() > kept) this.struck.pop();
+        return found;
     }
 
     // Whether the loan was made through a loan in this place.
