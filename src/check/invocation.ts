@@ -1,10 +1,10 @@
 import { legacyArrowBody, legacyArrowResult, legacyCatchBody, legacyCatchParameter, legacyFinallyBody,
     legacyFunctionModifier, legacyKind, legacyLoopBody, legacyParameter, legacyParameterCount, legacyTryBody,
     formBlock, formConstructor, formIf, formModuleConstant, formReturn } from "../syntax/legacy.js";
-import { typeName } from "../model/type-names.js";
+import { typeName } from "../types/type-names.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import { issueBODY01, issueFINISH02, issueLOOP01 } from "../diagnostics/codes.js";
-import { kindVoid } from "../model/type-kinds.js";
+import { kindVoid } from "../types/domains.js";
 import { actBranch, actClosure } from "./action-kinds.js";
 import { disposalRisk, dropRisk } from "./failures.js";
 import type { Bindings } from "../binding/scopes.js";

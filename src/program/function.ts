@@ -2,7 +2,7 @@ import type { Origin } from "../core/origin.js";
 import type { Verified } from "../core/verified.js";
 import { type ImplicitlyCopyable, move, type owned } from "../platform/core.js";
 import type { ModuleId } from "../source/project.js";
-import type { CallSignature } from "./signature.js";
+import type { CallSignature, Definition } from "./signature.js";
 
 class BodyForm implements ImplicitlyCopyable {
     readonly label: string;
@@ -26,10 +26,10 @@ export class Instance {
     readonly signature: CallSignature;
     readonly code: Verified;
 
-    constructor(origin: Origin, module: ModuleId, name: string, form: BodyForm, signature: CallSignature, code: owned<Verified>) {
-        this.origin = origin;
-        this.module = module;
-        this.name = name;
+    constructor(definition: Definition, form: BodyForm, signature: CallSignature, code: owned<Verified>) {
+        this.origin = definition.origin;
+        this.module = definition.module;
+        this.name = definition.name;
         this.form = form;
         this.signature = signature;
         this.code = move(code);

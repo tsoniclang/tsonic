@@ -1,6 +1,7 @@
+import { Kind, scalarDomain, kindAbsence, kindBoolean, kindFin, kindNever, kindSequence, kindTask,
+    kindUInt32, kindUnion, kindVoid } from "../types/domains.js";
 import { legacyArgument, legacyArgumentCount, legacyFunctionModifier, legacyKind, legacyTypeArguments,
     legacyUngroup, type SyntaxForm, formAwait, formCall, formYield, permitsSuspension } from "../syntax/legacy.js";
-import { kindAbsence, kindBoolean, kindFin, kindNever, kindSequence, kindTask, kindUInt32, kindUnion, kindVoid } from "../model/type-kinds.js";
 import { actAwait, actBindLocal, actCatchParameter, actCheckOverflow, actComptime, actComptimeTarget,
     actConversionTarget, actConvert, actCopyTarget, actDeclareLocal, actExplicitCopy, actExternalCall,
     actExternalTarget, actExternalValue, actFinFactory, actFinFrom, actFunctionTarget, actFunctionValue,
@@ -170,8 +171,8 @@ export function checkIntrinsic(syntax: Syntax, bindings: Bindings, headers: Head
     }
     if (operation.kind.same(actConversionTarget)) {
         const receiver = bindings.coreValue(bindings.expressionValue(declaration, site));
-        if (receiver === null || !receiver.isScalar() || !receiver.id.same(bodies.ops.conversionTarget.get(operation).scalar) || !receiver.domain().same(bodies.ops.conversionTarget.get(operation).domain)
-            || !headers.types().kind(headers.types().resultType(operation.type)).same(bodies.ops.conversionTarget.get(operation).domain.kind)) {
+        if (receiver === null || !receiver.isScalar() || !receiver.id.same(bodies.ops.conversionTarget.get(operation).scalar) || !scalarDomain(receiver).same(bodies.ops.conversionTarget.get(operation).domain)
+            || !headers.types().kind(headers.types().resultType(operation.type)).same(new Kind(bodies.ops.conversionTarget.get(operation).domain))) {
             throw new Error("Crossed scalar conversion");
         }
     }

@@ -1,4 +1,4 @@
-import { kindBoolean, kindFin, numeric } from "../model/type-kinds.js";
+import { kindBoolean, kindFin, numeric } from "../types/domains.js";
 import { type TypeId } from "../base/ids.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { EvaluationSite } from "../diagnostics/trail.js";

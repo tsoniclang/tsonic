@@ -1,3 +1,4 @@
+import { libraryFixedArray } from "../names/standard.js";
 import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
 import { legacyAliasTarget, legacyFieldType, legacyKind, legacyTypeParameterCount, formClass, formField,
     formFunctionType, formGroupedType, formInterface, formTypeAlias, formTypeApplication, formTypeName,
@@ -219,7 +220,7 @@ function collectPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId, co
             } else if (role !== null && (role.isBorrowAccess() || role.isMutableAccess())) {
                 access = role.isMutableAccess() ? mutableMode : readMode;
             } else if (role !== null && (role.isOriginContract() || role.isOwnedAccess())
-                || (role !== null && role.isCollection() && role.name === "FixedArray")) {
+                || (role !== null && role.isCollection() && role.denotes(libraryFixedArray))) {
                 if (syntax.childCount(node) > 1) {
                     walk.visit(syntax.child(node, 1), null, actuals, cursor.opaque || role.isCollection());
                 }

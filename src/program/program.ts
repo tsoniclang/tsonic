@@ -8,6 +8,7 @@ import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, Mod
 import { Pool } from "../core/pool.js";
 import type { Origin } from "../core/origin.js";
 import { move, type mut, type owned } from "../platform/core.js";
+import type { ParameterRule } from "../source/parameter.js";
 import type { ModuleKey } from "../source/project.js";
 import type { Node } from "../syntax/node.js";
 import type { Types } from "../types/formation.js";
@@ -30,6 +31,7 @@ export class ProgramRows {
     fields: Arena<Field>;
     parts: Arena<CleanupPart>;
     inputs: Arena<Input>;
+    parameters: Arena<ParameterRule>;
     entries: Arena<Entry>;
     pool: Pool;
     private classOf: PairIndex;
@@ -48,6 +50,7 @@ export class ProgramRows {
         this.fields = new Arena<Field>();
         this.parts = new Arena<CleanupPart>();
         this.inputs = new Arena<Input>();
+        this.parameters = new Arena<ParameterRule>();
         this.entries = new Arena<Entry>();
         this.pool = new Pool();
         this.classOf = new PairIndex();

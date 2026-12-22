@@ -5,7 +5,7 @@ import { legacyAliasTarget, legacyBody, legacyConstantValue, legacyConstraintHea
     formExternalFunction, formField, formInterface, formLink, formMethod, formModuleConstant,
     formRequirement, formStaticMethod, formTypeAlias, formTypeLink } from "../syntax/legacy.js";
 import { Id } from "../base/id.js";
-import { kindInterface, kindNominal, kindVoid } from "../model/type-kinds.js";
+import { kindInterface, kindNominal, kindVoid } from "../types/domains.js";
 import { actModuleConstant } from "../check/action-kinds.js";
 import { callableUse, modifierUse, headerArityLiteral, headerBlock, headerClass, headerConstructorBound,
     headerDecorator, headerDecoratorName, headerDefiningName, headerExternalFunction, headerField, headerInterface,

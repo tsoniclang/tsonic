@@ -2,8 +2,8 @@ import { legacyFieldType, legacyKind, formField, formMethod } from "../syntax/le
 import { chargeRelation } from "../diagnostics/dimensions.js";
 import { kindApplication, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf,
     kindSequence, kindShared, kindStaticValue, kindTask, kindTypeConstructor, kindUnion, kindVariable, kindVoid,
-    kindWeak, kindWildcard } from "../model/type-kinds.js";
-import { sendable, shareable, type ThreadCapability } from "../model/core.js";
+    kindWeak, kindWildcard } from "../types/domains.js";
+import { sendable, shareable, type ThreadCapability } from "../names/standard.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";

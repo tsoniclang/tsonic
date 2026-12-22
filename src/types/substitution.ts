@@ -5,7 +5,7 @@ import { chargeSubstitution } from "../diagnostics/dimensions.js";
 import { issueSIG01, issueSIG02, issueSIG05, issueSIG10 } from "../diagnostics/codes.js";
 import { kindApplication, kindAtomic, kindCallable, kindError, kindFin, kindFixedArray, kindGuard, kindInterface,
     kindMutex, kindNominal, kindSelf, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindVoid, kindWeak,
-    kindWildcard } from "../model/type-kinds.js";
+    kindWildcard } from "./domains.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";

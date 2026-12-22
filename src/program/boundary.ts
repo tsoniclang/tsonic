@@ -4,8 +4,10 @@ import type { InstanceId, InstanceKey } from "../core/key.js";
 import type { Origin } from "../core/origin.js";
 import type { Run } from "../core/run.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
+import type { ParameterRule } from "../source/parameter.js";
+import type { OperationEffects } from "../source/provider-effects.js";
 import type { ModuleId } from "../source/project.js";
-import type { CallSignature } from "./signature.js";
+import type { CallSignature, Definition } from "./signature.js";
 
 // A class that is seen through an interface: one function for each position of the interface.
 export class Delivery implements ImplicitlyCopyable {
@@ -20,6 +22,16 @@ export class Delivery implements ImplicitlyCopyable {
     }
 }
 
+export class ProviderEffects implements ImplicitlyCopyable {
+    readonly operation: OperationEffects;
+    readonly parameters: Run<ParameterRule>;
+
+    constructor(operation: OperationEffects, parameters: Run<ParameterRule>) {
+        this.operation = operation;
+        this.parameters = parameters;
+    }
+}
+
 export class External implements ImplicitlyCopyable {
     readonly origin: Origin;
     readonly module: ModuleId;
@@ -28,11 +40,14 @@ export class External implements ImplicitlyCopyable {
     // Position of the declaration in the contract text.
     readonly start: uint32;
     readonly signature: CallSignature;
+    readonly effects: ProviderEffects;
 
-    constructor(origin: Origin, module: ModuleId, name: string, revision: string, start: uint32, signature: CallSignature) {
-        this.origin = origin;
-        this.module = module;
-        this.name = name;
+    constructor(definition: Definition, revision: string, start: uint32, signature: CallSignature,
+        effects: ProviderEffects) {
+        this.effects = effects;
+        this.origin = definition.origin;
+        this.module = definition.module;
+        this.name = definition.name;
         this.revision = revision;
         this.start = start;
         this.signature = signature;

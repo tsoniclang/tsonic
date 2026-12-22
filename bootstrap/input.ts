@@ -1,7 +1,8 @@
 import { move } from "./core.js";
 import type { borrow, owned, uint32, uint64 } from "./core.js";
-import { AnalysisLimits, SourceLimits, EvaluationLimits, ExternalModule, ExternalOperation, ExternalParameter, ExternalWrites, ModuleKey,
-    ModuleMapping, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "@tsonic/host";
+import { AnalysisLimits, SourceLimits, EvaluationLimits, ExternalBehavior, ExternalModule, ExternalOperation,
+    ExternalParameter, ExternalWrites, ModuleKey, ModuleMapping, ProjectLimits, ProjectRoot, SourceInput,
+    SourceProject } from "@tsonic/host";
 import type { ChargeSite, CheckedProgram, ExternalAffinity, ExternalCallback, ExternalCondition, ExternalFailure, ExternalWrite,
     InputBytes, InputList, Outcome } from "@tsonic/host";
 
@@ -20,7 +21,8 @@ export function parameter(normal: ExternalWrite, failure: ExternalWrite, retaine
 
 export function operation(start: uint32, parameters: owned<InputList<ExternalParameter>>, failure: ExternalFailure,
     affinity: ExternalAffinity, reentrant: boolean, obligation: string | null): ExternalOperation {
-    return new ExternalOperation(start, move(parameters), failure, affinity, reentrant, obligation);
+    const behavior = new ExternalBehavior(failure, affinity, reentrant, obligation);
+    return new ExternalOperation(start, move(parameters), behavior);
 }
 
 export function contract(key: ModuleKey, revision: string, text: string,

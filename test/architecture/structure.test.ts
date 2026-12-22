@@ -61,3 +61,15 @@ test("each syntax choice has a unique reader label", () => {
     }
     assert.equal(labels.size, 103);
 });
+
+test("standard spellings and their public domain labels are unique", () => {
+    const first = 'const small = new NumericDomain("int8", "Int8");';
+    const source = "names/standard.ts";
+    inspect(source, first + 'const medium = new NumericDomain("int16", "Int16");');
+    for (const second of ['"int8", "Int16"', '"int16", "Int8"']) {
+        assert.throws(() => inspect(source, first + "const other = new NumericDomain(" + second + ");"), /Duplicate/);
+    }
+    const module = 'const core = new StandardModule("tsonic/core");';
+    assert.throws(() => inspect(source, module + module), /Duplicate/);
+    assert.throws(() => inspect("names/core.ts", module), /belongs to/);
+});

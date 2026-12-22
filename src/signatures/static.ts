@@ -1,6 +1,7 @@
 import { legacyKind, formFalseArgument, formNegativeArgument, formTrueArgument } from "../syntax/legacy.js";
 import { chargeLiteral } from "../diagnostics/dimensions.js";
-import { domainFloat32, domainFloat64, kindBoolean, numeric } from "../model/type-kinds.js";
+import { domainFloat32, domainFloat64 } from "../names/standard.js";
+import { kindBoolean, numeric } from "../types/domains.js";
 import { type NodeId } from "../syntax/node.js";
 import { type TypeId } from "../base/ids.js";
 import type { Reports } from "../diagnostics/reports.js";

@@ -11,7 +11,7 @@ import type { CapturePlan } from "../check/environment.js";
 import type { Action } from "../check/action-columns.js";
 import type { Actions } from "../check/operations.js";
 import type { MethodSelection } from "../check/call-actions.js";
-import { type CoreDeclaration, type CoreId } from "../model/core.js";
+import { type CoreDeclaration, type CoreId } from "../names/core.js";
 import { type ContextId, sameTypeId, type TypeId, type ContextDomain } from "../base/ids.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId } from "../syntax/node.js";

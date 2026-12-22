@@ -1,4 +1,5 @@
-import { type Kind, type NumericDomain } from "../model/type-kinds.js";
+import { libraryKind, scalarDomain, type Kind, convertIntegerModulo, convertPreserve, type ConversionRule } from "../types/domains.js";
+import { libraryFin, libraryFixedArray, type NumericDomain } from "../names/standard.js";
 import { actArrayName, actArrayTarget, type ActionKind } from "./action-kinds.js";
 import type { CapturePlan } from "./environment.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -7,11 +8,11 @@ import type { ResultMode } from "../types/origins.js";
 import { type ConstantValue, publishedConstant } from "../types/value.js";
 import type { Place } from "./places.js";
 import { type PassingMode } from "../types/type-rows.js";
-import { convertIntegerModulo, convertPreserve, type CoreDeclaration, type CoreId, type ConversionRule } from "../model/core.js";
+import { type CoreDeclaration, type CoreId } from "../names/core.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
-import { type ArithmeticPolicy, modeExact, modeWrapping, modeChecked, modeIEEE } from "../model/operators.js";
+import { type ArithmeticPolicy, modeExact, modeWrapping, modeChecked, modeIEEE } from "../types/operators.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 
 export class StaticRead {
@@ -169,7 +170,7 @@ export class ResourceBuild implements ImplicitlyCopyable {
 
     constructor(resource: CoreDeclaration, signature: TypeId) {
         this.resource = resource.id;
-        this.resourceKind = resource.resourceKind();
+        this.resourceKind = libraryKind(resource);
         this.signature = signature;
     }
 }
@@ -228,7 +229,7 @@ export class ArrayBuild implements ImplicitlyCopyable {
     readonly requiredExtent: uint32 | null;
 
     constructor(collection: CoreDeclaration, requiredExtent: uint32 | null) {
-        if (!collection.isCollection() || collection.name !== "FixedArray") throw new Error("Expected fixed array");
+        if (!collection.isCollection() || !collection.denotes(libraryFixedArray)) throw new Error("Expected fixed array");
         this.collection = collection.id;
         this.requiredExtent = requiredExtent;
     }
@@ -243,7 +244,7 @@ export class CollectionHead implements ImplicitlyCopyable {
         this.kind = kind;
         this.type = type;
         const array = kind.same(actArrayName) || kind.same(actArrayTarget);
-        if (!collection.isCollection() || collection.name !== (array ? "FixedArray" : "Fin")) throw new Error("Wrong collection");
+        if (!collection.isCollection() || !collection.denotes(array ? libraryFixedArray : libraryFin)) throw new Error("Wrong collection");
         this.collection = collection.id;
     }
 }
@@ -316,7 +317,7 @@ export class ConversionTarget implements ImplicitlyCopyable {
         this.rule = rule;
         this.type = signature;
         this.scalar = scalar.id;
-        this.domain = scalar.domain();
+        this.domain = scalarDomain(scalar);
     }
 }
 

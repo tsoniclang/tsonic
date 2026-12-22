@@ -1,5 +1,5 @@
 import { legacyArgument, legacyConstantValue, legacyFirstArgument, legacyStringValue, legacyUngroup } from "../syntax/legacy.js";
-import { numeric } from "../model/type-kinds.js";
+import { numeric } from "../types/domains.js";
 import { actAbsence, actAndThen, actArithmetic, actBindLocal, actCheckOverflow, actClosure, actCoalesce, actCompound,
     actComptime, actConditional, actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite,
     actConstantRead, actConstruct, actConvert, actDeclareLocal, actDiscard, actEqual, actExplicitCopy,
@@ -21,7 +21,7 @@ import { instanceKey, type InstanceId, type WitnessId } from "../base/ids.js";
 import { type NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { comparison } from "../syntax/operators.js";
-import { faultThrow } from "../model/operators.js";
+import { faultThrow } from "../types/operators.js";
 import { EvaluationSite } from "../diagnostics/trail.js";
 import { Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { editRow, type List } from "../platform/list.js";

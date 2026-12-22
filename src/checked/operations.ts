@@ -7,7 +7,7 @@ import { legacyArgument, legacyArrowBody, legacyArrowResult, legacyIsTemplate, l
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { kindBoolean, kindCallable, kindError, kindGuard, kindInterface, kindNever, kindStaticValue, kindUnion,
-    kindVoid } from "../model/type-kinds.js";
+    kindVoid } from "../types/domains.js";
 import { actAcknowledgement, actAndThen, actArrowParameter, actArrowParameterName, actBindLocal, actBranch, actCatch,
     actCatchParameter, actClosure, actCoalesce, actConditional, actConditionalParameterWrite, actConstantRead,
     actDeclareLocal, actExplicitMove, actExternalCall, actFieldCopy, actFieldPlace, actFieldRead, actFinally,

@@ -5,8 +5,8 @@ import { legacyDecorator, legacyDefinitionName, legacyFieldType, legacyFunctionM
 import { Id } from "../base/id.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueBIND01, issueDROP01, issueFINISH01, issueOP02, issueOP03 } from "../diagnostics/codes.js";
-import { kindNominal, kindVoid } from "../model/type-kinds.js";
-import type { ThreadCapability } from "../model/core.js";
+import { kindNominal, kindVoid } from "../types/domains.js";
+import type { ThreadCapability } from "../names/standard.js";
 import type { Span } from "../source/span.js";
 import { supportsThread, type ThreadUse } from "./threads.js";
 import { checkExternal, ExternalBindings } from "./external.js";

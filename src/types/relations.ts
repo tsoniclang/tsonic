@@ -1,14 +1,29 @@
+import type { Types } from "./formation.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { IdList } from "../base/id-list.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
 import { kindAbsence, kindBoolean, kindFin, kindNever, kindNominal, kindShared, kindString, kindUnion, kindVariable,
-    kindVoid, kindWeak } from "../model/type-kinds.js";
-import { grantsTransfer, type CopyRequirement } from "../model/core.js";
+    kindVoid, kindWeak } from "./domains.js";
+import { type TransferCapability, copyable, implicitlyCopyable } from "../names/standard.js";
 import { type TypeId, type TypeDomain } from "../base/ids.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
-import type { mut, uint32 } from "../platform/core.js";
 
-import type { Types } from "./formation.js";
+export class CopyRequirement implements ImplicitlyCopyable {
+    readonly grant: TransferCapability;
+
+    constructor(grant: TransferCapability) {
+        if (grant.moveOnly()) throw new Error("Expected copy capability");
+        this.grant = grant;
+    }
+}
+
+export const explicitCopy = new CopyRequirement(copyable);
+export const implicitCopy = new CopyRequirement(implicitlyCopyable);
+
+export function grantsTransfer(offered: TransferCapability | null, required: TransferCapability): boolean {
+    return offered !== null && (required.moveOnly() || offered.implicit() || offered.same(required));
+}
 
 export function accepts(types: Types, expected: TypeId, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
     if (expected.position === actual.position || types.kind(actual).same(kindNever)) return true;

@@ -7,7 +7,7 @@ import { legacyArgument, legacyArrowBody, legacyArrowResult, legacyFirstArgument
     formUninitializedLet, formUsing, formWhile, formYield } from "../syntax/legacy.js";
 import { chargeCandidate, chargeFlow, chargeLiteral } from "../diagnostics/dimensions.js";
 import { issueFINISH02, issueLOCK01, issueUNSAFE02 } from "../diagnostics/codes.js";
-import { kindNever } from "../model/type-kinds.js";
+import { kindNever } from "../types/domains.js";
 import { actArithmetic, actAwait, actBindLocal, actClosure, actCompound, actComptime, actConvert, actDiscard,
     actExternalCall, actFieldPlace, actFixedArrayElements, actIndexPlace, actLocalPlace, actOperatorUpdate,
     actParameterPlace, actResourceCall, actThrow, actYield } from "./action-kinds.js";
@@ -27,7 +27,7 @@ import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { shift } from "../syntax/operators.js";
-import { modeChecked } from "../model/operators.js";
+import { modeChecked } from "../types/operators.js";
 import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { OperandExits } from "./operand-exits.js";

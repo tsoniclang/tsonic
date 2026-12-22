@@ -1,9 +1,10 @@
-import { kindAbsence, kindBoolean, type Kind, type NumericDomain } from "../model/type-kinds.js";
+import { Kind, kindAbsence, kindBoolean } from "./domains.js";
+import { type NumericDomain } from "../names/standard.js";
 import { onLeft, projectLeft, projectRight, variantLeft, variantRight, type Variant } from "../platform/choice.js";
 import { type CaptureId, type InstanceId, type TypeId, type WitnessId } from "../base/ids.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type NodeId } from "../syntax/node.js";
-import type { Fault } from "../model/operators.js";
+import type { Fault } from "./operators.js";
 import type { Span } from "../source/span.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
@@ -20,7 +21,7 @@ export class Scalar implements ImplicitlyCopyable {
         this.bits = bits;
     }
 
-    static number(domain: NumericDomain, bits: NumericBits): Scalar { return new Scalar(domain.kind, bits); }
+    static number(domain: NumericDomain, bits: NumericBits): Scalar { return new Scalar(new Kind(domain), bits); }
     static logical(value: boolean): Scalar { return new Scalar(kindBoolean, value ? new NumericBits(0, 1) : zeroBits); }
     static absent(): Scalar { return new Scalar(kindAbsence, zeroBits); }
 

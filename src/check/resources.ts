@@ -1,12 +1,15 @@
+import { implicitCopy, supportsCopy } from "../types/relations.js";
+import { libraryKind, atomicDomain, kindAbsence, kindAtomic, kindGuard, kindMutex, kindShared, kindString,
+    kindVoid, kindWeak } from "../types/domains.js";
+import { libraryAtomic, libraryError } from "../names/standard.js";
 import { legacyArgumentCount, legacySpelling } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
 import { issueBODY04, issueBODY05, issueCALL02, issueFIELD04, issueFIELD06, issueLOCK01, issueRESOURCE01,
     issueSIG03 } from "../diagnostics/codes.js";
-import { atomicDomain, kindAbsence, kindAtomic, kindGuard, kindMutex, kindShared, kindString, kindVoid, kindWeak } from "../model/type-kinds.js";
-import { typeName } from "../model/type-names.js";
+import { typeName } from "../types/type-names.js";
 import { actLocalRead, actPayloadCopy, actPayloadPlace, actPayloadRead, actResourceConstructor, actResourceName } from "./action-kinds.js";
 import type { ExpressionPosition } from "./position.js";
-import { implicitCopy, type CoreDeclaration } from "../model/core.js";
+import { type CoreDeclaration } from "../names/core.js";
 import { type NodeId } from "../syntax/node.js";
 import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -16,7 +19,6 @@ import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ownedPassing, readPassing, ParameterList } from "../types/type-rows.js";
 import type { Types } from "../types/formation.js";
-import { supportsCopy } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import type { Action } from "./action-columns.js";
@@ -39,20 +41,20 @@ export function constructResource(syntax: Syntax, headers: mut<Headers>, builder
     }
     let inputs = new IdList<TypeDomain>();
     let parameters = new ParameterList();
-    if (resource.name === "Error") {
+    if (resource.denotes(libraryError)) {
         parameters.append(headers.editTypes().primitive(kindString), ownedPassing);
     } else {
         const argument = syntax.child(target, 1);
         const payload = headers.typeAt(argument);
         if (payload === null || !headers.requireInput(payload, reports, syntax.span(argument))) return null;
-        if (resource.name === "Atomic" && !atomicDomain(headers.types().kind(payload))) {
+        if (resource.denotes(libraryAtomic) && !atomicDomain(headers.types().kind(payload))) {
             reports.report(Finding.plain(issueRESOURCE01, syntax.span(argument), syntax.span(name)));
             return null;
         }
         inputs.append(payload);
         parameters.append(payload, ownedPassing);
     }
-    const type = headers.editTypes().library(resource.library(), inputs);
+    const type = headers.editTypes().library(libraryKind(resource), inputs);
     builder.decide(name, evaluation(actResourceName, type));
     builder.decide(target, evaluation(actResourceConstructor, type));
     const binding = headers.types().ownedBinding();

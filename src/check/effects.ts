@@ -1,6 +1,6 @@
 import { legacyArgument, legacyArgumentCount, legacyUngroup } from "../syntax/legacy.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
-import { kindNever } from "../model/type-kinds.js";
+import { kindNever } from "../types/domains.js";
 import { actExternalCall, actMethodCall, actOperatorUpdate } from "./action-kinds.js";
 import { payload, read, whole, type Write } from "../source/provider-effects.js";
 import type { Headers } from "../signatures/headers.js";

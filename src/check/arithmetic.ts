@@ -1,10 +1,11 @@
+import { Kind, kindBoolean, kindNever, kindNominal, kindUInt32, kindVoid, numeric, floating } from "../types/domains.js";
 import { legacyUngroup, type SyntaxForm, formAmpAssign, formMinusAssign, formPercentAssign, formPipeAssign,
     formPlusAssign, formShiftLeftAssign, formShiftRightAssign, formSlashAssign, formStarAssign,
     formXorAssign } from "../syntax/legacy.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { issueBODY02, issueBODY03, issueFIELD06, issueNUM04 } from "../diagnostics/codes.js";
-import { kindBoolean, kindNever, kindNominal, kindUInt32, kindVoid, numeric, type NumericDomain } from "../model/type-kinds.js";
-import { typeName } from "../model/type-names.js";
+import { type NumericDomain } from "../names/standard.js";
+import { typeName } from "../types/type-names.js";
 import { actArithmetic, actCompound, actFieldPlace, actIndexPlace, actLocalPlace, actOperatorCall, actOperatorUpdate,
     actParameterPlace, actPayloadPlace } from "./action-kinds.js";
 import { valueMode } from "../types/origins.js";
@@ -16,14 +17,13 @@ import { type PendingOperands, resolveOperands } from "./literals.js";
 import type { LocalFlow } from "./locals.js";
 import { type Alternatives, argumentsReady, Candidates, commitSelection, rankCandidates } from "./selection.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
-import { floating } from "../model/core.js";
 import { type NodeId } from "../syntax/node.js";
 import { type TypeId } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { comparison, integerOnly, type NumericOperator, operatorSlot, shift, type SlotOperator, opAdd, opSubtract,
     opMultiply, opDivide, opRemainder, opBitAnd, opBitOr, opBitXor, opShiftLeft, opShiftRight } from
-    "../model/operators.js";
+    "../types/operators.js";
 import { move, Error, type mut } from "../platform/core.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Types } from "../types/formation.js";
@@ -126,13 +126,13 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: m
             null, integerOnly(operator) ? "Integer" : "Numeric", typeName(firstKind)));
         return null;
     }
-    const required = shift(operator) ? kindUInt32 : domain.kind;
+    const required = shift(operator) ? kindUInt32 : new Kind(domain);
     if (second !== null && secondKind !== null && !secondKind.same(kindNever) && !secondKind.same(required)) {
         reports.report(Finding.difference(issueBODY03, syntax.span(second),
             syntax.span(first), typeName(required), typeName(secondKind)));
         return null;
     }
-    const result = update ? kindVoid : comparison(operator) ? kindBoolean : domain.kind;
+    const result = update ? kindVoid : comparison(operator) ? kindBoolean : new Kind(domain);
     return builder.output.ops.addArithmetic(update ? actCompound : actArithmetic, operator, domain, headers.editTypes().primitive(result), checked);
 }
 

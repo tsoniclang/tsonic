@@ -1,5 +1,5 @@
 import { legacyFunctionModifier, legacyKind, formConst } from "../syntax/legacy.js";
-import { kindAbsence, kindBoolean, kindError, kindString } from "../model/type-kinds.js";
+import { kindAbsence, kindBoolean, kindError, kindString } from "../types/domains.js";
 import { actAbsence, actAndThen, actArithmetic, actBindLocal, actCheckOverflow, actClosure, actCoalesce, actCompound,
     actComptime, actConditional, actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite,
     actConstantRead, actConstruct, actConvert, actDeclareLocal, actDiscard, actEqual, actExplicitCopy,

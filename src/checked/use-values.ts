@@ -13,7 +13,7 @@ import { issueCredential } from "../platform/identity.js";
 import { resultAccess } from "./type-observations.js";
 import type { ResultAccess } from "./observations.js";
 import { CheckedConstant } from "./constant.js";
-import { convertPreserve, convertIntegerModulo, convertRoundInteger, convertTruncateOrFault, convertRoundFloat } from "../model/core.js";
+import { convertPreserve, convertIntegerModulo, convertRoundInteger, convertTruncateOrFault, convertRoundFloat } from "../types/domains.js";
 import { instanceKey } from "../base/ids.js";
 import { Error } from "../platform/core.js";
 import type { NodeRef, TypeRef } from "./references.js";

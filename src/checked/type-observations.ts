@@ -1,13 +1,13 @@
 import { legacyIsTemplate } from "../syntax/legacy.js";
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { ThreadCapability, TransferCapability, ArgumentAccess, OriginShape, ResultAccess } from "../platform/vocabulary.js";
-import { type TypeKind, typeName } from "../model/type-names.js";
+import { type TypeKind, typeName } from "../types/type-names.js";
 import { issueCredential } from "../platform/identity.js";
 import type { ResultMode } from "../types/origins.js";
 import type { NumericBits } from "../platform/bits.js";
 import type { Bodies } from "../check/body-data.js";
 import type { Headers } from "../signatures/headers.js";
-import { sendable, shareable, type TransferCapability as Transfer } from "../model/core.js";
+import { sendable, shareable, type TransferCapability as Transfer } from "../names/standard.js";
 import { type TypeId } from "../base/ids.js";
 import { Error, type borrow, type owned, type uint32 } from "../platform/core.js";
 import { type PassingMode } from "../types/type-rows.js";

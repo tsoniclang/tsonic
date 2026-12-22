@@ -5,7 +5,7 @@ import { type TypeId } from "../base/ids.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { kindAbsence, kindApplication, kindBoolean, kindCallable, kindFixedArray, kindInterface,
-    kindNever, kindNominal, kindString, kindUnion, kindVariable, kindVoid } from "../model/type-kinds.js";
+    kindNever, kindNominal, kindString, kindUnion, kindVariable, kindVoid } from "./domains.js";
 import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";

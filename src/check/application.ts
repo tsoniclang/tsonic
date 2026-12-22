@@ -1,8 +1,8 @@
 import { legacyKind, legacyParameter, legacyParameterCount, legacyTypeParameters, formExternalFunction } from "../syntax/legacy.js";
-import { typeName } from "../model/type-names.js";
+import { typeName } from "../types/type-names.js";
 import { chargeSelection } from "../diagnostics/dimensions.js";
 import { issueENTRY01, issueENTRY02, issueENTRY03, issueENTRY04, issueENTRY05 } from "../diagnostics/codes.js";
-import { kindVoid } from "../model/type-kinds.js";
+import { kindVoid } from "../types/domains.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { Finding } from "../diagnostics/finding.js";

@@ -3,7 +3,7 @@ import { legacyArgument, legacyKind, legacyLoopBody, legacyLoopInitializer, lega
 import { attachRecord, readRecord, storeRecord, type PrivateRecord } from "../platform/private.js";
 import type { ConversionRule, ResourceOperation, UseKind, BranchOutcome, NumericOperator, ArithmeticPolicy,
     ReceiverAccess, InvocationEndpoint, ReleaseRole, IndexMode, CallableAccess, CallReceiver, PlacePart, LiveRole, CallArgument } from "../platform/vocabulary.js";
-import { numericName, type NumericKind } from "../model/type-names.js";
+import { numericName, type NumericKind } from "../types/type-names.js";
 import { actArithmetic, actBreak, actCoalesce, actCompound, actContinue, actConvert, actExplicitMove, actFieldPlace,
     actFixedArrayElements, actMethodCall, actMoveClosure, actNumeric, actPatternTarget, actPayloadCopy,
     actPayloadPlace, actPayloadRead, actStaticRead, actTypeTest } from "../check/action-kinds.js";

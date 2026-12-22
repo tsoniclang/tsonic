@@ -1,5 +1,6 @@
 import { Id } from "../base/id.js";
-import { copyable, implicitlyCopyable, movable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../model/core.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { movable, sendable, shareable, type ThreadCapability, type TransferCapability } from "../names/standard.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId, type TypeDomain } from "../base/ids.js";
 import { Error, type mut, type uint32 } from "../platform/core.js";
@@ -11,6 +12,7 @@ export class TypeBounds {
     private sends: PairIndex | null;
     private shares: PairIndex | null;
     private copyRights: PairIndex;
+    private claims: List<TransferCapability>;
 
     constructor() {
         this.kinds = new PairIndex();
@@ -18,6 +20,7 @@ export class TypeBounds {
         this.sends = null;
         this.shares = null;
         this.copyRights = new PairIndex();
+        this.claims = createList<TransferCapability>();
     }
 
     declareKind(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, arity: uint32): void {
@@ -41,13 +44,15 @@ export class TypeBounds {
 
     private transfer(owner: DeclarationId, key: uint32): TransferCapability | null {
         const claim = this.copyRights.lookup(owner.position, key);
-        if (claim === null) return null;
-        return claim === 2 ? implicitlyCopyable : claim === 1 ? copyable : movable;
+        return claim === null ? null : rowAt(this.claims, claim);
     }
 
     declareTransfer(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32 | null, capability: TransferCapability): void {
-        const level = capability.level;
-        if (this.copyRights.insert(owner.position, slot === null ? 0 : slot + 1, level) !== null) throw new Error("Duplicate transfer bound");
+        const key: uint32 = slot === null ? 0 : slot + 1;
+        if (this.copyRights.insert(owner.position, key, rowCount(this.claims)) !== null) {
+            throw new Error("Duplicate transfer bound");
+        }
+        appendRow(this.claims, capability);
     }
 
     declareThread(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {

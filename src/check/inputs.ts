@@ -1,6 +1,6 @@
 import { legacyFieldType, legacyKind, formField } from "../syntax/legacy.js";
 import { chargeAccess } from "../diagnostics/dimensions.js";
-import { kindNominal } from "../model/type-kinds.js";
+import { kindNominal } from "../types/domains.js";
 import type { Bindings } from "../binding/scopes.js";
 import { type NodeId } from "../syntax/node.js";
 import { type TypeId } from "../base/ids.js";

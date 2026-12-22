@@ -2,7 +2,7 @@ import { legacyArgument, legacyArgumentCount, legacyArrowBody, legacyArrowResult
     legacyParameter, legacyParameterCount, legacyTypeArguments, legacyUngroup, formArrow, formCall } from "../syntax/legacy.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { issueUNSAFE03 } from "../diagnostics/codes.js";
-import { numeric } from "../model/type-kinds.js";
+import { numeric } from "../types/domains.js";
 import type { ScalarFacts } from "../evaluate/constants.js";
 import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";

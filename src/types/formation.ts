@@ -1,20 +1,20 @@
+import { kindAbsence, kindApplication, kindBoolean, kindCallable, kindError, kindFin, kindFixedArray,
+    kindInterface, kindNever, kindNominal, kindSelf, kindStaticValue, kindString, kindTypeConstructor,
+    kindUInt32, kindUnion, kindVariable, kindVoid, kindWildcard, type Kind, libraryArity } from "./domains.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { OriginLayouts } from "./origin-projection.js";
 import { chargeAlternatives, chargeOrdering } from "../diagnostics/dimensions.js";
-import { primitiveCount, primitiveSlot, kindApplication, kindBoolean, kindCallable, kindError, kindFin, kindFixedArray,
-    kindInterface, kindNever, kindNominal, kindSelf, kindStaticValue, kindString,
-    kindTypeConstructor, kindUInt32, kindUnion, kindVariable, kindVoid, kindWildcard, type Kind } from "../model/type-kinds.js";
 import { type ResultBinding, type ResultBindingId, ResultBindings } from "./origins.js";
 import { LiteralValues, callable, constantAggregate, constantFin, constantScalar, constantValue, thrownError,
     type ConstantValue, type RuntimeValue, type Scalar, view } from "./value.js";
-import { libraryArity, type TransferCapability } from "../model/core.js";
+import { type TransferCapability } from "../names/standard.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { sameTypeId, type TypeId, type TypeDomain } from "../base/ids.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { nextMergeWidth, OrderedPositions } from "../base/order.js";
 import type { Span } from "../source/span.js";
-import { move, Error, Fin, FixedArray, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, isUint32, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
@@ -37,7 +37,8 @@ export class Types {
     private instances: List<Nominal>;
     private ranges: List<TypeRange>;
     private hole: TypeId | null;
-    private primitives: FixedArray<uint32, primitiveCount>;
+    private primitives: TypeList;
+    private families: List<Kind>;
     private variables: PairIndex;
     private constructors: PairIndex;
     private applications: PairIndex;
@@ -93,7 +94,8 @@ export class Types {
         this.storageHead = 0;
         this.unions = new PairIndex();
         this.slots = new IdList<TypeDomain>();
-        this.primitives = new FixedArray<uint32, primitiveCount>();
+        this.primitives = new IdList<TypeDomain>();
+        this.families = createList<Kind>();
     }
 
     count(): uint32 { return rowCount(this.rows); }
@@ -146,9 +148,23 @@ export class Types {
         return this.slots.at(signature.start + position);
     }
 
-    private knownPrimitive(slot: Fin<primitiveCount>): TypeId | null {
-        const end = this.primitives[slot];
-        return end === 0 ? null : new Id<TypeDomain>(end - 1);
+    // The primitive vocabulary and library families are small and closed.
+    // Their order of first appearance affects neither equality nor their meaning.
+    private knownPrimitive(kind: Kind): TypeId | null {
+        for (let position: uint32 = 0; position < this.primitives.count(); position += 1) {
+            const id = this.primitives.at(position);
+            if (this.kind(id).same(kind)) return id;
+        }
+        return null;
+    }
+
+    private family(this: mut<Types>, kind: Kind): uint32 {
+        const count = rowCount(this.families);
+        for (let position: uint32 = 0; position < count; position += 1) {
+            if (rowAt(this.families, position).same(kind)) return position;
+        }
+        appendRow(this.families, kind);
+        return count;
     }
 
     valueType(value: RuntimeValue): TypeId {
@@ -167,19 +183,19 @@ export class Types {
         if (bounded !== null) return bounded.type;
         const scalar = constantScalar(value);
         const kind = scalar === null ? kindString : scalar.kind;
-        const id = this.knownPrimitive(primitiveSlot(kind.ordinal()));
+        const id = this.knownPrimitive(kind);
         if (id === null) throw new Error("Missing constant domain");
         return id;
     }
 
     primitive(this: mut<Types>, kind: Kind): TypeId {
-        const ordinal = kind.ordinal();
-        const slot = primitiveSlot(ordinal);
-        const known = this.knownPrimitive(slot);
+        if (!kind.numeric() && !kind.same(kindBoolean) && !kind.same(kindString) && !kind.same(kindAbsence)
+            && !kind.same(kindVoid) && !kind.same(kindNever)) throw new Error("Expected primitive");
+        const known = this.knownPrimitive(kind);
         if (known !== null) return known;
         const id = new Id<TypeDomain>(this.count());
-        appendRow(this.rows, new TypeRow(kind, ordinal));
-        this.primitives[slot] = rowCount(this.rows);
+        appendRow(this.rows, new TypeRow(kind, this.primitives.count()));
+        this.primitives.append(id);
         return id;
     }
 
@@ -415,7 +431,8 @@ export class Types {
         }
         const domain = this.internSequence(actuals);
         const index = this.count();
-        const prior = this.libraries.insert(kind.librarySlot(), domain, index);
+        const family = this.family(kind);
+        const prior = this.libraries.insert(family, domain, index);
         if (prior !== null) return new Id<TypeDomain>(prior);
         const range = this.retain(domain, actuals);
         appendRow(this.rows, new TypeRow(kind, rowCount(this.ranges)));

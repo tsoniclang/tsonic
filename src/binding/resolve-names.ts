@@ -10,7 +10,7 @@ import { chargeBinding } from "../diagnostics/dimensions.js";
 import { issueBIND01, issueBIND02, issueOP01, issueSIG08, issueSIG10 } from "../diagnostics/codes.js";
 
 import { coreModule } from "../names/standard.js";
-import { typeRole } from "../model/core.js";
+import { typeRole } from "../names/core.js";
 import { type DeclarationId, type Declaration } from "../names/declaration.js";
 import { type NodeId, type Node } from "../syntax/node.js";
 import { operatorKey } from "../syntax/operators.js";

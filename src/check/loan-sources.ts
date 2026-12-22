@@ -1,10 +1,10 @@
+import { implicitCopy, supportsCopy } from "../types/relations.js";
 import { legacyArgument, legacyArgumentCount, legacyKind, legacyUngroup, formArrowParameter, formLet,
     formMethod, formParameter, formUsing } from "../syntax/legacy.js";
 import { IdList } from "../base/id-list.js";
 import { chargeAccess } from "../diagnostics/dimensions.js";
 import { issueARROW02, issueLOAN01 } from "../diagnostics/codes.js";
-import { kindAbsence, kindApplication, kindCallable, kindInterface, kindNever, kindUnion, kindVariable } from "../model/type-kinds.js";
-import { implicitCopy } from "../model/core.js";
+import { kindAbsence, kindApplication, kindCallable, kindInterface, kindNever, kindUnion, kindVariable } from "../types/domains.js";
 import { actBindLocal, actClosure, actCoalesce, actConditional, actConstantRead, actConstruct, actExplicitCopy,
     actExplicitMove, actExternalValue, actFieldCopy, actFieldRead, actFixedArrayElements, actFixedArrayZero,
     actFunctionValue, actIndexCopy, actIndexRead, actLocalCopy, actMethodCall, actMoveClosure, actOperatorUpdate,
@@ -23,7 +23,6 @@ import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../pl
 import { PairIndex } from "../base/pair-index.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { supportsCopy } from "../types/relations.js";
 import type { Types } from "../types/formation.js";
 import { readMode, valueMode, type ResultMode, type ResultBinding, type ResultBindingId } from "../types/origins.js";
 import type { BodyBuilder } from "./contexts.js";

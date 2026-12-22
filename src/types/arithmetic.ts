@@ -1,7 +1,7 @@
-import { domainFloat32, type NumericDomain } from "../model/type-kinds.js";
-import { floating } from "../model/core.js";
+import { domainFloat32, type NumericDomain } from "../names/standard.js";
+import { floating } from "./domains.js";
 import { type ArithmeticPolicy, type Fault, faultOverflow, faultConversionRange, faultShiftRange,
-    faultZeroDivisor, faultBounds, modeChecked } from "../model/operators.js";
+    faultZeroDivisor, faultBounds, modeChecked } from "./operators.js";
 import { type NumericOperator, opAdd, opSubtract, opMultiply, opDivide, opRemainder, opBitAnd, opBitOr,
     opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual, opGreater, opGreaterEqual, opPositive, opNegate,
     opComplement } from "../syntax/operators.js";
