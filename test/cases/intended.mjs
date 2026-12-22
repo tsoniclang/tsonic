@@ -4,6 +4,7 @@ const escapes = "0.2.0 accepts an unknown escape in a text. The language refuses
 
 const brace = "0.2.0 reports FIELD01 and FINISH02 for the whole block. The place is the closing brace (high-level design, section 11).";
 const types = "0.2.0 also reports ownership in a function with a type error (high-level design, section 11).";
+const depth = "0.2.0 has no ceiling for written nesting. The ceiling is 128 (high-level design, section 11).";
 const fields = "classes/fields:constructor-completion-read-authority-visibility-";
 const branches = "functions/branches:constructor-field-order-read-permission-";
 const terminal = "ownership/terminal-ownership:";
@@ -16,4 +17,12 @@ export const intended = new Map([
     ...[fields + "2", fields + "4", branches + "4", branches + "7", "functions/loops:zero-iterations-continue-step-constructor-10",
         terminal + "mandatory-owner-cannot-be-abandoned", terminal + "terminal-receiver-must-discharge-nested-1"].map(name => [name, brace]),
     ...[fields + "5", fields + "7", fields + "12"].map(name => [name, types]),
+    ...["classes/fields:schema-recursion-distinct-from-deep-12", "functions/branches:deep-chain-selections-uses-source",
+        "functions/calls:nested-calls-use-explicit-stacks-1", "functions/return-expressions:bounded-descent-source-order-union-1",
+        "generics/aliases:deeply-nested-applications-use-explicit", "generics/aliases:deep-shared-template-graphs-rebuild",
+        "generics/annotation-types:right-nested-signatures-resolve-on", "generics/type-constructors:deep-constructor-application-shares-each",
+        "modules/block-scopes:one-terminal-shared-by-deep", "modules/block-scopes:nested-scopes-see-contiguous-suffix",
+        "modules/locals:deep-block-checking-uses-bounded-1", "numbers/arithmetic:all-count-work-cuts-stop-2",
+        "syntax/groups:large-type-nesting-does-not", "limits/budgets:parentheses-of-a-type-129", "limits/budgets:blocks-129",
+        "limits/budgets:parentheses-of-a-value-129"].map(name => [name, depth]),
 ]);

@@ -70,6 +70,7 @@ classes/fields:constructor-completion-read-authority-visibility-9
 classes/fields:constructor-field-namespace-not-module
 classes/fields:field-of-the-argument
 classes/fields:schema-recursion-distinct-from-deep-1
+classes/fields:schema-recursion-distinct-from-deep-12
 classes/fields:schema-recursion-distinct-from-deep-2
 classes/fields:schema-recursion-distinct-from-deep-3
 classes/fields:schema-recursion-distinct-from-deep-4
@@ -202,6 +203,7 @@ functions/branches:constructor-field-order-read-permission-4
 functions/branches:constructor-field-order-read-permission-5
 functions/branches:constructor-field-order-read-permission-7
 functions/branches:dangling-else-belongs-nearest-unmatched
+functions/branches:deep-chain-selections-uses-source
 functions/branches:each-arm-writes-or-returns
 functions/branches:end-of-a-body-with-a-result
 functions/branches:end-of-a-body-without-room-for-a-diagnostic
@@ -252,6 +254,7 @@ functions/calls:call-no-normal-result-prevents-4
 functions/calls:call-no-normal-result-prevents-5
 functions/calls:call-no-normal-result-prevents-8
 functions/calls:call-no-normal-result-prevents-9
+functions/calls:nested-calls-use-explicit-stacks-1
 functions/calls:nested-calls-use-explicit-stacks-2
 functions/calls:recursive-module-pair-links-both-1
 functions/calls:recursive-module-pair-links-both-2
@@ -314,6 +317,7 @@ functions/parameters:illicit-parameter-root-forms-cannot-7
 functions/parameters:illicit-parameter-root-forms-cannot-8
 functions/parameters:illicit-parameter-root-forms-cannot-9
 functions/parameters:overload-identity-uses-ordered-input-1
+functions/return-expressions:bounded-descent-source-order-union-1
 functions/return-expressions:bounded-descent-source-order-union-2
 functions/return-expressions:bounded-descent-source-order-union-3
 functions/return-expressions:explicit-bare-return-differs-from-1
@@ -362,6 +366,8 @@ functions/return-expressions:unreachable-statements-unchosen-operands-checked-6
 functions/return-expressions:unreachable-statements-unchosen-operands-checked-8
 functions/return-expressions:unreachable-statements-unchosen-operands-checked-9
 generics/aliases:alias-substitution-respects-lexical-binders
+generics/aliases:deep-shared-template-graphs-rebuild
+generics/aliases:deeply-nested-applications-use-explicit
 generics/aliases:environment-hit-pays-key-lookup
 generics/aliases:invalid-generic-declarations-applications-report-1
 generics/aliases:invalid-generic-declarations-applications-report-10
@@ -391,6 +397,7 @@ generics/annotation-types:invalid-signature-prerequisites-do-not-6
 generics/annotation-types:invalid-signature-prerequisites-do-not-7
 generics/annotation-types:invalid-signature-prerequisites-do-not-8
 generics/annotation-types:invalid-signature-prerequisites-do-not-9
+generics/annotation-types:right-nested-signatures-resolve-on
 generics/annotation-types:union-construction-flattens-deduplicates-never
 generics/calls:constructor-identities-survive-equal-expanded-4
 generics/capabilities:change-of-a-copy
@@ -511,6 +518,7 @@ generics/type-constructors:constructor-arity-explicit-positive-core-6
 generics/type-constructors:constructor-arity-explicit-positive-core-7
 generics/type-constructors:constructor-arity-explicit-positive-core-8
 generics/type-constructors:constructor-arity-explicit-positive-core-9
+generics/type-constructors:deep-constructor-application-shares-each
 generics/type-constructors:finite-containment-follows-actual-constructors-1
 generics/type-constructors:finite-containment-follows-actual-constructors-10
 generics/type-constructors:finite-containment-follows-actual-constructors-4
@@ -571,6 +579,8 @@ interfaces/interfaces:one-requirement-specializes-independently-for-9
 interfaces/values:interface-value-cannot-hide-concrete
 interfaces/values:interface-value-cannot-hide-generic
 limits/budgets:accepted-program
+limits/budgets:blocks-128
+limits/budgets:blocks-129
 limits/budgets:decode-charge-for-entire-view-1
 limits/budgets:decode-charge-for-entire-view-2
 limits/budgets:decode-charge-for-entire-view-3
@@ -582,6 +592,10 @@ limits/budgets:exact-module-source-node-requirements-2
 limits/budgets:exact-module-source-node-requirements-3
 limits/budgets:first-unpaid-operation-wins-before-1
 limits/budgets:first-unpaid-operation-wins-before-3
+limits/budgets:parentheses-of-a-type-128
+limits/budgets:parentheses-of-a-type-129
+limits/budgets:parentheses-of-a-value-128
+limits/budgets:parentheses-of-a-value-129
 limits/budgets:refused-program
 limits/work:all-four-source-passes-selection
 limits/work:short-alias-can-expand-many
@@ -673,6 +687,8 @@ modules/aliases:cycles-missing-names-rejected-bodies-2
 modules/aliases:forward-alias-references-retain-each
 modules/block-scopes:branches-close-before-their-enclosing
 modules/block-scopes:later-enclosing-declaration-not-duplicate-3
+modules/block-scopes:nested-scopes-see-contiguous-suffix
+modules/block-scopes:one-terminal-shared-by-deep
 modules/block-scopes:two-sibling-lexical-blocks-have
 modules/entries:diagnostic-that-does-not-fit
 modules/entries:empty-module
@@ -768,6 +784,7 @@ modules/locals:binder-predeclares-each-whole-block-8
 modules/locals:binder-predeclares-each-whole-block-9
 modules/locals:declaration-storage-no-inhabitants-not-1
 modules/locals:declaration-storage-no-inhabitants-not-2
+modules/locals:deep-block-checking-uses-bounded-1
 modules/locals:deep-block-checking-uses-bounded-2
 modules/locals:local-slots-distinguish-declared-storage
 modules/locals:nested-scopes-shadow-names-only
@@ -834,6 +851,7 @@ numbers/arithmetic:adjacent-angles-compose-only-infix-4
 numbers/arithmetic:adjacent-angles-compose-only-infix-5
 numbers/arithmetic:adjacent-angles-compose-only-infix-6
 numbers/arithmetic:all-count-work-cuts-stop-1
+numbers/arithmetic:all-count-work-cuts-stop-2
 numbers/arithmetic:integer-floating-operators-select-one-1
 numbers/arithmetic:integer-floating-operators-select-one-10
 numbers/arithmetic:integer-floating-operators-select-one-100
@@ -1664,6 +1682,7 @@ syntax/groups:depth-active-nodes-cumulative-neither-2
 syntax/groups:depth-active-nodes-cumulative-neither-3
 syntax/groups:depth-active-nodes-cumulative-neither-4
 syntax/groups:depth-active-nodes-cumulative-neither-5
+syntax/groups:large-type-nesting-does-not
 syntax/groups:missing-closer-invalid-return-retain-1
 syntax/groups:source-reader-retains-type-group
 syntax/index-errors:malformed-index-elements-report-precise-1

@@ -199,6 +199,89 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "written nesting ends at 128, also with a larger limit",
+      "cases": [
+        {
+          "name": "parentheses-of-a-type-128",
+          "source": {
+            "parts": [
+              "export function main():",
+              { "repeat": "(", "times": 128 },
+              "void",
+              { "repeat": ")", "times": 128 },
+              "{}"
+            ]
+          },
+          "accepted": true
+        },
+        {
+          "name": "parentheses-of-a-type-129",
+          "source": {
+            "parts": [
+              "export function main():",
+              { "repeat": "(", "times": 129 },
+              "void",
+              { "repeat": ")", "times": 129 },
+              "{}"
+            ]
+          },
+          "limited": { "dimension": "depth" }
+        },
+        {
+          "name": "blocks-128",
+          "source": {
+            "parts": [
+              "export function main():void{",
+              { "repeat": "{", "times": 128 },
+              "return;",
+              { "repeat": "}", "times": 128 },
+              "}"
+            ]
+          },
+          "accepted": true
+        },
+        {
+          "name": "blocks-129",
+          "source": {
+            "parts": [
+              "export function main():void{",
+              { "repeat": "{", "times": 129 },
+              "return;",
+              { "repeat": "}", "times": 129 },
+              "}"
+            ]
+          },
+          "limited": { "dimension": "depth" }
+        },
+        {
+          "name": "parentheses-of-a-value-128",
+          "source": {
+            "parts": [
+              "export function main():void{const x:int32=",
+              { "repeat": "(", "times": 128 },
+              "1",
+              { "repeat": ")", "times": 128 },
+              ";}"
+            ]
+          },
+          "accepted": true
+        },
+        {
+          "name": "parentheses-of-a-value-129",
+          "source": {
+            "parts": [
+              "export function main():void{const x:int32=",
+              { "repeat": "(", "times": 129 },
+              "1",
+              { "repeat": ")", "times": 129 },
+              ";}"
+            ]
+          },
+          "limited": { "dimension": "depth" }
+        }
+      ]
     }
   ]
 }

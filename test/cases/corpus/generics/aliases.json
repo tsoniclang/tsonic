@@ -106,7 +106,7 @@
       ]
     },
     {
-      "rule": "an alias can be applied to itself thousands of times",
+      "rule": "an alias that is applied to itself thousands of times stops with the depth",
       "cases": [
         {
           "name": "deeply-nested-applications-use-explicit",
@@ -120,8 +120,7 @@
             ]
           },
           "limits": { "depth": 8192 },
-          "cuts": ["depth"],
-          "accepted": true
+          "limited": { "dimension": "depth" }
         }
       ]
     },
@@ -151,7 +150,7 @@
       ]
     },
     {
-      "rule": "deep and shared template graphs rebuild once per distinct type in an environment",
+      "rule": "a function type of thousands of levels stops with the depth",
       "cases": [
         {
           "name": "deep-shared-template-graphs-rebuild",
@@ -165,7 +164,7 @@
             ]
           },
           "limits": { "depth": 1000000 },
-          "accepted": true
+          "limited": { "dimension": "depth" }
         }
       ]
     }

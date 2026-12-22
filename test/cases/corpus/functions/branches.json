@@ -300,7 +300,7 @@
       ]
     },
     {
-      "rule": "selections can be nested thousands of times",
+      "rule": "selections that are nested thousands of times stop with the depth",
       "cases": [
         {
           "name": "deep-chain-selections-uses-source",
@@ -312,8 +312,7 @@
             ]
           },
           "limits": { "depth": 5000 },
-          "cuts": ["depth"],
-          "accepted": true
+          "limited": { "dimension": "depth" }
         }
       ]
     },
