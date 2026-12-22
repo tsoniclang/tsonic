@@ -10,8 +10,8 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| flow/facts (not written yet) | Sparse facts, undo marks and changes since a mark | Meaning of a fact |
-| flow/paths (not written yet) | Fork, join of continuing paths, collection of exits and loop rounds | Core operations |
+| flow/facts | Sparse facts, undo marks and changes since a mark | Meaning of a fact |
+| flow/paths | Fork, join of continuing paths, collection of exits and loop rounds | Core operations |
 | typing/expressions (not written yet) | Typed values, places and selected operations | Syntax productions |
 | typing/statements (not written yet) | Typed actions, branches, jumps and loop phases | Core blocks |
 | typing/body (not written yet) | Body arenas, lists, parameters and locals | Program storage |
