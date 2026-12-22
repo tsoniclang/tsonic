@@ -113,6 +113,23 @@ export function checkCollections(check, accepted) {
         ok(prefix + "use(x??y,z);}");
     });
 
+    test("an index holds its array and a write holds only the enclosing place", () => {
+        const matrix = collections + "type Row=FixedArray<int32,2>;" +
+            "function edit(r:mut<Row>):uint32{r[0]=2;return 1;}" +
+            "export function f(a:mut<FixedArray<Row,2>>):int32{";
+        ok(matrix + "return a[0][edit(a[1])];}");
+        assert.deepEqual(codes(matrix + "return a[0][edit(a[0])];}"), ["ACCESS03"]);
+        const point = "class P{x:int32;y:int32;constructor(){this.x=1;this.y=2;}}" +
+            "function change(n:mut<int32>):int32{n=3;return 4;}" +
+            "function reset(p:mut<P>):int32{p=new P();return 5;}" +
+            "export function f(p:mut<P>):void{";
+        ok(point + "p.x=change(p.y);p.x=change(p.x);}");
+        const text = point + "p.x=reset(p);}";
+        const span = site => text.slice(site.start, site.end);
+        assert.deepEqual(run(text).diagnostics.map(d => [d.code, span(d.site), d.related.map(span)]),
+            [["ACCESS03", "p", ["p.x"]]]);
+    });
+
     test("a member needs one possible receiver and a test refines only stable storage", () => {
         const prefix = "class A{n:int32;constructor(){this.n=1;}}class B{n:int32;constructor(){this.n=2;}}" +
             "export function f(x:A|B|null):int32{";

@@ -18,7 +18,7 @@ The same storage can be seen as a union or as the arm that a test established. A
 | lowering/tasks | Pending evaluations, projections, branch destinations and incoming values | Choosing which expression to evaluate next |
 | lowering/unions | Test, payload step and widening | Selection of a source arm |
 | lowering/coalesce | Single evaluation and conditional result of coalescing | Type inference |
-| lowering/pins (not written yet) | Hold the parent of a computed destination or an array during evaluation of an operand | Deciding whether an access conflicts |
+| lowering/pins | Hold the parent of a computed destination or an array during evaluation of an operand | Deciding whether an access conflicts |
 | lowering/arrays | Creation, index snapshot, bound and element step | Proof of bounds |
 | program/targets | Read-only target queries during lowering for a reserved instance | Discovery of new instances |
 

@@ -1,14 +1,17 @@
 import { Arena } from "../base/arena.js";
+import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Slot } from "../core/slot.js";
 import type { Block } from "../core/block.js";
 import type { Taken } from "../core/place.js";
 import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { appendRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { type PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
-import { Present, Transfer, Choice, type ExpressionId } from "../typing/expressions.js";
+import { Element, Present, Projection, Transfer, Choice, type ExpressionId, type TypedExpression, View } from "../typing/expressions.js";
 import { Snapshot } from "./arrays.js";
 import { takePresent } from "./coalesce.js";
+import { ArrayPin, arrayPath } from "./pins.js";
 import { named, Segment } from "./places.js";
 import { deliver, explicit, read } from "./transfers.js";
 import { Fork } from "./conditions.js";
@@ -108,4 +111,48 @@ export class ConvertInput implements ImplicitlyCopyable {
     }
 }
 
-export type Task = Snapshot | ConvertInput | Visit | Finish | Arm | Project | Selection | Computed;
+export class IndexInput implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+    readonly element: Element;
+    private readonly pin: ArrayPin;
+
+    constructor(id: ExpressionId, element: Element, pin: ArrayPin) {
+        this.id = id;
+        this.element = element;
+        this.pin = pin;
+    }
+
+    begin(frame: mut<Frame>, rows: TypedRows, segments: Arena<Segment>, values: List<Taken | null>): Snapshot {
+        const root = rowAt(values, rowCount(values) - 1);
+        const hold = this.pin.hold(frame, rows, segments, root);
+        return new Snapshot(this.id, this.element, hold);
+    }
+}
+
+// A segment follows the selected branch of a choice. Schedule outer indices last.
+export function scheduleIndices(rows: TypedRows, segments: mut<Arena<Segment>>, path: Segment, tasks: mut<List<Task>>): void {
+    let leaves = new IdList<TypedExpression>();
+    leaves.append(path.leaf);
+    let next = path.next;
+    while (next !== null) {
+        const part = segments.at(next);
+        leaves.append(part.leaf);
+        next = part.next;
+    }
+    while (leaves.count() !== 0) {
+        let current = leaves.pop();
+        while (true) {
+            const row = rows.expressions.at(current);
+            const op = row.meaning;
+            if (is<Projection>(op)) current = op.base;
+            else if (is<View>(op)) current = op.base;
+            else if (is<Element>(op)) {
+                const prefix = arrayPath(rows, segments, leaves, op.base, op.index);
+                appendRow<Task>(tasks, new IndexInput(current, op, new ArrayPin(row.node, prefix)));
+                current = op.base;
+            } else break;
+        }
+    }
+}
+
+export type Task = IndexInput | Snapshot | ConvertInput | Visit | Finish | Arm | Project | Selection | Computed;
