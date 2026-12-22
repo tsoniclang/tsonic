@@ -85,6 +85,8 @@ class Code {
     break(mark) { client.breaks(this.draft, mark); return this.last(); }
     continue(mark) { client.continues(this.draft, mark); return this.last(); }
 
+    // How many operations are written.
+    count() { return client.operationCount(this.draft); }
     // The number of the operation that was written last.
     last() { return client.lastOperation(this.draft); }
     scope(body) {

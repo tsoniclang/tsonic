@@ -534,6 +534,7 @@ export function protects(draft: mut<Draft>, error: uint32, pending: uint32): voi
 }
 export function raises(draft: mut<Draft>, error: uint32): void { add(draft, new Leave(new ThrowExit(slotAt(error)))); }
 export function errorSlot(draft: mut<Draft>, type: uint32): uint32 { return addSlot(draft, new SlotUse("error"), type, 2).position; }
+export function operationCount(draft: Draft): uint32 { return draft.code.operations.count(); }
 export function lastOperation(draft: Draft): uint32 { return draft.code.operations.count() - 1; }
 
 // `flag` is one more than a flag, or zero. An arm is one more than a type, and `union` the place that has it.

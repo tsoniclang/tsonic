@@ -1,0 +1,233 @@
+import assert from "node:assert/strict";
+import { before, test } from "node:test";
+import { element, field, load, Program, target } from "./build.mjs";
+import { Log } from "./log.mjs";
+
+before(load);
+
+// The cost of a body, without the operation that is always there and the frame.
+function cost(write) {
+    const program = new Program(), code = program.code();
+    code.writeConstant([code.local(program.int32)], program.number(0));
+    const setup = write(code, program), evaluation = program.evaluate(code.done("start"));
+    evaluation.run();
+    const [steps, frames, bytes] = evaluation.used();
+    assert.equal(frames, 0);
+    return [steps - 1, bytes - 64 - 16 * code.types.length, evaluation.outcome, setup];
+}
+const point = program => program.record("Point", { x: program.int32, y: program.int32 });
+const made = (code, type) => {
+    const it = code.begin(code.temporary(type));
+    for (const at of [0, 1]) code.writeConstant([it, field(at, code.program.int32)], code.program.number(at));
+    code.complete(it);
+    return it;
+};
+
+test("each action has its cost", () => {
+    const cases = {
+        "a number": [code => code.compute(code.temporary(code.program.int32), "Add", 1, 2), 1, 0],
+        "a text": [code => code.writeConstant([code.local(code.program.text)], code.program.textValue("long text")), 1, 0],
+        "an object": [(code, program) => made(code, point(program)), 4, 32 + 32],
+        "a copy of an object": [(code, program) => { const type = point(program), it = made(code, type); code.copy(code.temporary(type), [it]); }, 4 + 1 + 2, 64 + 64],
+        "a move": [(code, program) => { const type = point(program), it = made(code, type); code.move(code.temporary(type), [it]); }, 5, 64],
+        "a filled array": [(code, program) => code.fill(code.temporary(program.array(program.int32, 1_000_000))), 1, 48],
+        "elements that are written": [(code, program) => {
+            const type = program.array(program.int32, 1_000_000), it = code.fill(code.temporary(type)), at = code.local(program.uint32);
+            code.writeConstant([at], program.number(5, "uint32"));
+            for (const _ of [1, 2]) code.writeConstant([it, element(at, program.int32)], program.number(5));
+            code.copy(code.temporary(program.int32), [it, element(at, program.int32)]);
+            code.copy(code.temporary(type), [it]);
+        }, 6 + 1, 48 + 32 + 48 + 32],
+        "a constant of a class": [(code, program) => {
+            const type = point(program);
+            code.writeConstant([code.local(type)], program.aggregate(type, [1, 2].map(value => program.number(value))));
+        }, 1 + 2, 64],
+        "a round": [(code, program) => {
+            const { int32, truth } = program, rounds = code.local(int32);
+            code.writeConstant([rounds], program.number(0));
+            code.loop(mark => {
+                code.choose([code.compare(code.temporary(truth), "equal", [rounds], 3)], () => code.break(mark));
+                code.write([rounds], code.compute(code.temporary(int32), "Add", [rounds], 1));
+            });
+        }, 1 + 1 + 3 * 4 + 3 + 3, 0],
+        "a call": [(code, program) => {
+            const inner = program.code(), it = inner.input(program.int32), out = inner.output(program.int32);
+            inner.leave(out, inner.copy(inner.temporary(program.int32), [it]));
+            code.call(inner.done("inner", out), [{ constant: program.number(1) }], code.temporary(program.int32));
+        }, 1 + 3, 64 + 16 * 3],
+        "a closure": [(code, program) => {
+            const type = program.callable([]), body = program.code(), slots = [1, 2].map(() => { const it = code.local(program.int32); code.writeConstant([it], program.number(1)); return it; });
+            for (const _ of slots) body.captured(program.int32);
+            code.close(code.temporary(type), body.doneClosure(), slots.map(it => [code.copy(code.temporary(program.int32), [it]), [it]]));
+        }, 5, 32 + 32],
+        "an error": [(code, program) => { const type = program.failure(); code.raise(code.builtIn("error", type, [{ constant: program.textValue("x") }], code.temporary(type))); }, 2, 32 + 8],
+        "a fault": [code => code.compute(code.temporary(code.program.int32), "Divide", 2, 0), 1, 32 + 8],
+    };
+    for (const [name, [write, steps, bytes]] of Object.entries(cases)) assert.deepEqual(cost(write).slice(0, 2), [steps, bytes], name);
+});
+
+// Uses everything that costs something. Gives a function that evaluates it once more.
+function whole(limits) {
+    const program = new Program(), log = new Log(program, 128), { int32, truth, absence } = program, maybe = program.union(log.owner, absence), pair = program.array(maybe, 20);
+    program.cleanup(maybe, [["arm", log.owner]]);
+    program.cleanup(pair, [["elements", maybe]]);
+    const call = program.callable([int32]), row = program.record("Row", { x: int32, y: int32 });
+    const known = program.constant("known", row, program.aggregate(row, [3, 4].map(value => program.number(value))));
+    const down = program.code(), list = down.input(log.type, "change"), n = down.input(int32);
+    log.note(down, [list, target(log.type)], [n]);
+    down.choose([down.compare(down.temporary(truth), "equal", [n], 0)], () => down.compute(down.temporary(int32), "Divide", [n], [n]));
+    down.call(1, [down.lend(down.temporary(log.type, "change"), [list, target(log.type)]), down.compute(down.temporary(int32), "Subtract", [n], 1)]);
+    const recursion = down.done("down");
+    const body = program.code(), by = body.input(int32), own = body.captured(log.owner), at = body.captured(log.type, "change");
+    log.note(body, [at, target(log.type)], [own, field(0, int32)]);
+    log.note(body, [at, target(log.type)], [by]);
+    const closure = body.doneClosure(), code = program.code(), out = code.output(log.type), local = log.begin(code), place = [local];
+    let held, array, last;
+    const inside = code.scope(() => {
+        const owner = log.own(code, place, 50);
+        array = code.local(pair);
+        held = code.local(call);
+        code.write([array], code.fill(code.temporary(pair)));
+        const position = code.local(program.uint32);
+        code.writeConstant([position], program.number(11, "uint32"));
+        code.write([array, element(position, maybe)], code.widen(code.temporary(maybe), log.owner, log.make(code, place, 60)));
+        code.write([held], code.close(code.temporary(call), closure, [[code.move(code.temporary(log.owner), [owner]), [owner]], [code.loan(place, log.type), place]]));
+        const copy = code.copy(code.temporary(row), code.constantPlace(known, row));
+        code.callValue(held, [code.copy(code.temporary(int32), [copy, field(1, int32)])]);
+        code.protect(() => code.call(recursion, [code.loan(place, log.type), { constant: program.number(5) }]), () => log.note(code, place, -1), () => log.note(code, place, -2));
+        last = code.last();
+    });
+    code.leave(out, code.move(code.temporary(log.type), [local]));
+    code.facts({ exits: [[], [[last, "completed", [{ place: [held], type: call }, { place: [array], type: pair }]]]].slice(0, inside + 1) });
+    return program.evaluate(code.done("whole", out), limits);
+}
+const events = [50, 4, 5, 4, 3, 2, 1, 0, -1, -2, 50, 60];
+const eventsOf = evaluation => { const [count, items] = evaluation.value(); return (items.filled ? Array.from({ length: count }, (_, at) => items.filled[at] ?? 0) : items).slice(0, count); };
+
+test("the exact amount is enough, and one less is refused with the resource and the place", () => {
+    const full = whole({});
+    assert.equal(full.run(), "produced");
+    const [steps, , bytes] = full.used();
+    assert.deepEqual(eventsOf(full), events);
+    // The recursion has six bodies inside the first one.
+    const frames = 7, exact = whole({ steps, frames, bytes });
+    assert.equal(exact.run(), "produced");
+    assert.deepEqual(exact.used(), [steps, 0, bytes]);
+    for (const [name, less] of [["steps", { steps: steps - 1, frames, bytes }], ["frames", { steps, frames: frames - 1, bytes }], ["bytes", { steps, frames, bytes: bytes - 1 }]]) {
+        const evaluation = whole(less);
+        assert.equal(evaluation.run(), "refused: " + name);
+        assert.equal(evaluation.requested(), name === "bytes" ? 32 : 1);
+        assert.equal(evaluation.trail().length, { steps: 1, frames: 6, bytes: 2 }[name], name);
+        assert.equal(evaluation.used()[1], 0);
+    }
+});
+
+test("every smaller number of steps is refused at another place, and never charged beyond the limit", () => {
+    const full = whole({});
+    full.run();
+    const [most] = full.used();
+    let last = "";
+    const places = new Set();
+    for (let steps = 0; steps < most; steps += 1) {
+        const evaluation = whole({ steps });
+        assert.equal(evaluation.run(), "refused: steps", String(steps));
+        assert.ok(evaluation.used()[0] <= steps);
+        places.add(String(evaluation.trail()));
+    }
+    assert.ok(places.size > 60, String(places.size));
+});
+
+test("bytes are refused before the object is made", () => {
+    const full = whole({});
+    full.run();
+    const most = full.used()[2];
+    for (let bytes = 0; bytes < most; bytes += 8) {
+        const evaluation = whole({ bytes });
+        assert.equal(evaluation.run(), "refused: bytes");
+        assert.equal(evaluation.used()[1], 0);
+        assert.ok(evaluation.used()[2] <= bytes && evaluation.used()[2] + evaluation.requested() > bytes, String(bytes));
+    }
+});
+
+test("making the constant of a result has a cost and a limit", () => {
+    const make = limits => {
+        const program = new Program(), type = program.record("Point", { x: program.int32, y: program.int32 }), outer = program.array(type, 2), code = program.code(), out = code.output(outer);
+        code.leave(out, code.items(code.temporary(outer), [made(code, type), made(code, type)]));
+        return program.evaluate(code.done("start", out), limits);
+    };
+    const full = make({});
+    assert.equal(full.run(), "produced");
+    const before = full.used();
+    assert.deepEqual(full.value(), [[0, 1], [0, 1]]);
+    const after = full.used();
+    assert.deepEqual([after[0] - before[0], after[2] - before[2]], [2 + 4, 64 + 128]);
+    const exact = make({ steps: after[0], bytes: after[2] });
+    exact.run();
+    assert.deepEqual(exact.value(), [[0, 1], [0, 1]]);
+    for (const [name, less] of [["steps", { steps: after[0] - 1 }], ["bytes", { bytes: after[2] - 1 }]]) {
+        const evaluation = make(less);
+        assert.equal(evaluation.run(), "produced");
+        assert.equal(evaluation.value(), "refused", name);
+        assert.deepEqual(evaluation.trail(), []);
+    }
+});
+
+test("a loop without operations ends at the limit", () => {
+    const program = new Program(), code = program.code();
+    code.loop(() => {});
+    const evaluation = program.evaluate(code.done("start"), { steps: 100_000 });
+    assert.equal(evaluation.run(), "refused: steps");
+    assert.deepEqual(evaluation.trail(), [code.first]);
+});
+
+test("an evaluation that waits goes on where it was, with the same result, cost and trail", () => {
+    const full = whole({}), waiting = whole({ lazy: true });
+    full.run();
+    assert.equal(waiting.run(), "produced");
+    assert.deepEqual(waiting.used(), full.used());
+    assert.deepEqual(eventsOf(waiting), events);
+    // The constant, the recursion, and the hook of the owner, each once and when it is reached.
+    assert.deepEqual(waiting.asked, ["constant 0", "instance 1", "instance 0"]);
+    const [steps, , bytes] = full.used();
+    for (const limits of [{ steps: steps - 1 }, { bytes: bytes - 1 }, { frames: 4 }, { steps: Math.floor(steps / 2) }]) {
+        const [ready, asking] = [whole(limits), whole({ ...limits, lazy: true })];
+        assert.equal(asking.run(), ready.run());
+        assert.deepEqual([asking.used(), asking.trail(), asking.requested()], [ready.used(), ready.trail(), ready.requested()]);
+    }
+});
+
+test("an error has the trail of the place where it was thrown first", () => {
+    const program = new Program(), failure = program.failure(), inner = program.code();
+    const error = inner.builtIn("error", failure, [{ constant: program.textValue("x") }], inner.temporary(failure));
+    inner.raise(error);
+    const thrower = inner.done("inner"), middle = program.code();
+    middle.protect(() => middle.call(thrower, []), caught => middle.raise(caught), () => {});
+    const outer = middle.done("middle"), start = program.code();
+    start.call(outer, []);
+    const evaluation = program.evaluate(start.done("start"));
+    assert.equal(evaluation.run(), "escaped: Throw");
+    assert.deepEqual(evaluation.trail(), [inner.first + 1, middle.first, start.first]);
+});
+
+test("a hook that fails has the operation whose edge released the value in its trail", () => {
+    const program = new Program(), log = new Log(program), { int32 } = program, broken = program.record("Broken", { number: int32, log: [log.type, "change"] });
+    let divide;
+    program.cleanup(broken, [], log.closes(broken, code => { code.compute(code.temporary(int32), "Divide", 1, 0); divide = code.first + code.last(); }));
+    const code = program.code(), it = log.begin(code), owner = code.local(broken);
+    let last;
+    code.scope(() => { code.write([owner], log.make(code, [it], 1, broken)); log.note(code, [it], 2); last = code.last(); });
+    code.facts({ exits: [[], [[last, "completed", [{ place: [owner], type: broken }]]]] });
+    const evaluation = program.evaluate(code.done("start"));
+    assert.equal(evaluation.run(), "escaped: ZeroDivisor");
+    assert.deepEqual(evaluation.trail(), [divide, code.first + last]);
+});
+
+test("the first fault ends the evaluation", () => {
+    const program = new Program(), { int32 } = program, code = program.code();
+    code.compute(code.temporary(int32), "Add", 1, 1);
+    code.compute(code.temporary(int32), "Add", 2147483647, 1);
+    code.compute(code.temporary(int32), "Divide", 1, 0);
+    const evaluation = program.evaluate(code.done("start"));
+    assert.equal(evaluation.run(), "escaped: Overflow");
+    assert.deepEqual(evaluation.trail(), [code.first + 1]);
+});
