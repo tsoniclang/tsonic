@@ -2,7 +2,9 @@ import type { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
+import type { Target } from "../core/call.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../core/constant.js";
+import type { InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
 import type { Origin } from "../core/origin.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
@@ -16,8 +18,8 @@ import type { Node } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ungroup } from "../typing/calls.js";
 import type { TypeId } from "../types/type-rows.js";
-import type { Duty, Evidence } from "../verify/evidence.js";
-import type { Layouts } from "./layouts.js";
+import type { Duty, Evidence, LoanPosition, OriginPromise } from "../verify/evidence.js";
+import type { Demand } from "./demand.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { Module, Site } from "./boundary.js";
 
@@ -42,12 +44,14 @@ export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, re
 export class BodyEvidence implements Evidence {
     private readonly syntax: borrow<Syntax, syntax>;
     private readonly constants: borrow<Arena<Constant>, constants>;
-    private readonly layouts: borrow<Layouts, layouts>;
+    private readonly demand: borrow<Demand, demand>;
+    private readonly self: InstanceId;
     private readonly finishing: boolean;
 
-    constructor(syntax: Syntax, constants: Arena<Constant>, layouts: Layouts, declaration: DeclarationId) {
-        this.layouts = layouts;
-        this.finishing = layouts.terminal(declaration);
+    constructor(syntax: Syntax, constants: Arena<Constant>, demand: Demand, declaration: DeclarationId) {
+        this.demand = demand;
+        this.self = demand.instance(declaration);
+        this.finishing = demand.layouts.terminal(declaration);
         this.syntax = syntax;
         this.constants = constants;
     }
@@ -95,8 +99,37 @@ export class BodyEvidence implements Evidence {
         return value;
     }
 
+    index(constant: ConstantId): uint32 {
+        const row = this.constants.at(constant);
+        if (!is<ScalarConstant>(row)) throw new Error("Non-scalar index");
+        return row.value.bits.low;
+    }
+
+    loanCount(type: TypeId): uint32 { return this.demand.promises.loans.count(type); }
+
+    loan(type: TypeId, position: uint32): LoanPosition {
+        return this.demand.promises.loans.at(type).at(position);
+    }
+
+    loanField(type: TypeId, position: uint32, depth: uint32): uint32 {
+        return this.demand.promises.loans.at(type).field(position, depth);
+    }
+
+    promiseCount(target: Target, callee: TypeId | null): uint32 {
+        if (is<Id<InstanceKey>>(target)) return this.demand.promises.count(target);
+        throw new Error("Unresolved call in a direct body");
+    }
+
+    promise(target: Target, callee: TypeId | null, position: uint32): OriginPromise {
+        if (is<Id<InstanceKey>>(target)) return this.demand.promises.at(target, position);
+        throw new Error("Unresolved call in a direct body");
+    }
+
+    ownPromiseCount(): uint32 { return this.demand.promises.count(this.self); }
+    ownPromise(position: uint32): OriginPromise { return this.demand.promises.at(this.self, position); }
+
     terminal(): boolean { return this.finishing; }
-    duty(type: TypeId): Duty { return this.layouts.duty(type); }
-    fieldCount(type: TypeId): uint32 { return this.layouts.fieldCount(type); }
-    field(type: TypeId, position: uint32): Field { return this.layouts.field(type, position); }
+    duty(type: TypeId): Duty { return this.demand.layouts.duty(type); }
+    fieldCount(type: TypeId): uint32 { return this.demand.layouts.fieldCount(type); }
+    field(type: TypeId, position: uint32): Field { return this.demand.layouts.field(type, position); }
 }

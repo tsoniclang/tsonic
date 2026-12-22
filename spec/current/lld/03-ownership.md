@@ -313,8 +313,8 @@ A hook or a finish method cannot replace its whole receiver, also not through a 
 | lowering/places | One evaluation of a root, field positions and steps through a loan | Access checks |
 | lowering/transfers | Preparation of inputs, loans, moves and copies from the selected use | Selection of a grant |
 | lowering/construction | Start and completion of the result object | Whether completion is legal |
-| program/loans (not written yet) | Numbered loan positions of a closed type, field positions and hooks that can reach a loan | Active loans at a point |
-| program/promises (not written yet) | Signature origins projected to numbered input and result positions for each instance | Body analysis |
+| program/loans | Numbered loan positions of a closed type, field positions and hooks that can reach a loan | Active loans at a point |
+| program/promises | Signature origins projected to numbered input and result positions for each instance | Body analysis |
 | program/layouts | Reachable layouts, fields, hooks and cleanup parts in the program | Physical representation |
 
 These extend the [scalar stages](02-functions.md). The same body checker, expression stack, lowering frame, demand queue and verifier serve ordinary functions, methods and constructors. A class with no type parameters has one closed type. Part 5 supplies the substitutions for an applied class.

@@ -43,7 +43,7 @@ function verified(context: Context, body: TypedBody, demand: mut<Demand>, report
         if (result === null) throw new Error("Missing result");
         summaries.declare(!demand.kind(result).same(kindNever));
     }
-    const evidence = new BodyEvidence(context.bindings.syntax(), constants, demand.layouts, context.declaration);
+    const evidence = new BodyEvidence(context.bindings.syntax(), constants, demand, context.declaration);
     if (!scan(summaries, instance, lowered, evidence, reports)) throw new Error("Stopped collecting effects");
     const effects = solve(move(summaries));
     const checked = verify(move(lowered), effects, evidence, reports);
@@ -104,7 +104,17 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
     return typeName(headers.types().kind(rows.expressions.at(id).type));
 }
 
-export function expression(bytes: owned<InputBytes>): string {
+class Input {
+    readonly bindings: Bindings;
+    reports: Reports;
+
+    constructor(bindings: owned<Bindings>, reports: owned<Reports>) {
+        this.bindings = move(bindings);
+        this.reports = move(reports);
+    }
+}
+
+export function readSource(bytes: owned<InputBytes>): Input {
     let project = createProject(false, true);
     limitSource(project, 1, 0xffff_ffff, 1000000, 1000);
     limitAnalysis(project, 128, 100000000, 1000);
@@ -125,6 +135,11 @@ export function expression(bytes: owned<InputBytes>): string {
     if (syntax === null) throw new Error("Discovery failed");
     const bindings = bindProject(move(syntax), closure, true, reports);
     if (bindings === null) throw new Error("Binding failed");
-    if (reports.hasErrors()) return reports.latestCode().name;
-    return check(bindings, reports);
+    return new Input(move(bindings), move(reports));
+}
+
+export function expression(bytes: owned<InputBytes>): string {
+    let source = readSource(move(bytes));
+    if (source.reports.hasErrors()) return source.reports.latestCode().name;
+    return check(source.bindings, source.reports);
 }
