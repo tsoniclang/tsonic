@@ -8,7 +8,7 @@ import { type ConstantValue, publishedConstant } from "../types/value.js";
 import type { Span } from "../model/span.js";
 import type { Place } from "./places.js";
 import type { PassingMode, Partition, Environment } from "../types/formation.js";
-import type { Collection, Resource, ComptimeOperation, PatternOperation, CopyOperation, MoveOperation, UnsafeOperation, ConversionRule, NumericKind, OverflowScope, Scalar } from "../model/core.js";
+import type { CoreDeclaration, CoreId, ConversionRule, NumericKind, ResourceKind } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { type ArithmeticPolicy, type NumericOperator, type SlotOperator, policy } from "../model/operators.js";
 import { Error, type borrow, type ImplicitlyCopyable, invalidRange, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -204,12 +204,13 @@ export class StaticRead {
 
 export class ComptimeTarget implements ImplicitlyCopyable {
     readonly kind: "ComptimeTarget";
-    readonly operation: ComptimeOperation;
+    readonly operation: CoreId;
     readonly type: TypeId;
 
-    constructor(operation: ComptimeOperation, type: TypeId) {
+    constructor(operation: CoreDeclaration, type: TypeId) {
         this.kind = "ComptimeTarget";
-        this.operation = operation;
+        if (!operation.isComptimeOperation()) throw new Error("Invalid ComptimeOperation identity");
+        this.operation = operation.id;
         this.type = type;
     }
 }
@@ -424,13 +425,15 @@ export class Initializer implements ImplicitlyCopyable {
 export class ResourceBuild implements ImplicitlyCopyable {
     readonly kind: "ResourceBuild";
     readonly type: TypeId;
-    readonly resource: Resource;
+    readonly resource: CoreId;
+    readonly resourceKind: ResourceKind;
     readonly signature: TypeId;
 
-    constructor(type: TypeId, resource: Resource, signature: TypeId) {
+    constructor(type: TypeId, resource: CoreDeclaration, signature: TypeId) {
         this.kind = "ResourceBuild";
         this.type = type;
-        this.resource = resource;
+        this.resource = resource.id;
+        this.resourceKind = resource.resourceKind();
         this.signature = signature;
     }
 }
@@ -483,12 +486,13 @@ export class PayloadSelection implements ImplicitlyCopyable {
 export class ArrayBuild implements ImplicitlyCopyable {
     readonly kind: "FixedArrayZero" | "FixedArrayElements";
     readonly type: TypeId;
-    readonly collection: Collection;
+    readonly collection: CoreId;
     readonly requiredExtent: uint32 | null;
 
-    constructor(type: TypeId, collection: Collection, requiredExtent: uint32 | null) {
+    constructor(type: TypeId, collection: CoreDeclaration, requiredExtent: uint32 | null) {
         this.type = type;
-        this.collection = collection;
+        if (!collection.isCollection() || collection.name !== "FixedArray") throw new Error("Expected fixed array");
+        this.collection = collection.id;
         this.requiredExtent = requiredExtent;
         this.kind = requiredExtent === null || requiredExtent === 0 ? "FixedArrayZero" : "FixedArrayElements";
     }
@@ -499,12 +503,14 @@ type CollectionRole = "ArrayName" | "ArrayTarget" | "FinQualifier" | "FinFactory
 export class CollectionHead implements ImplicitlyCopyable {
     readonly kind: CollectionRole;
     readonly type: TypeId;
-    readonly collection: Collection;
+    readonly collection: CoreId;
 
-    constructor(kind: CollectionRole, type: TypeId, collection: Collection) {
+    constructor(kind: CollectionRole, type: TypeId, collection: CoreDeclaration) {
         this.kind = kind;
         this.type = type;
-        this.collection = collection;
+        const array = kind === "ArrayName" || kind === "ArrayTarget";
+        if (!collection.isCollection() || collection.name !== (array ? "FixedArray" : "Fin")) throw new Error("Wrong collection");
+        this.collection = collection.id;
     }
 }
 
@@ -571,12 +577,13 @@ export class Arithmetic {
 
 export class OverflowAction implements ImplicitlyCopyable {
     readonly kind: "OverflowTarget" | "CheckOverflow";
-    readonly scope: OverflowScope;
+    readonly scope: CoreId;
     readonly type: TypeId;
 
-    constructor(kind: "OverflowTarget" | "CheckOverflow", scope: OverflowScope, type: TypeId) {
+    constructor(kind: "OverflowTarget" | "CheckOverflow", scope: CoreDeclaration, type: TypeId) {
         this.kind = kind;
-        this.scope = scope;
+        if (!scope.isOverflowScope()) throw new Error("Expected overflow scope");
+        this.scope = scope.id;
         this.type = type;
     }
 }
@@ -648,13 +655,14 @@ export class NamedFunction implements ImplicitlyCopyable {
 export class PatternTarget implements ImplicitlyCopyable {
     readonly kind: "PatternTarget";
     readonly type: TypeId;
-    readonly operation: PatternOperation;
+    readonly operation: CoreId;
     readonly pattern: TypeId;
 
-    constructor(signature: TypeId, operation: PatternOperation, pattern: TypeId) {
+    constructor(signature: TypeId, operation: CoreDeclaration, pattern: TypeId) {
         this.kind = "PatternTarget";
         this.type = signature;
-        this.operation = operation;
+        if (!operation.isPatternOperation()) throw new Error("Invalid PatternOperation identity");
+        this.operation = operation.id;
         this.pattern = pattern;
     }
 }
@@ -676,12 +684,13 @@ export class TypeTest {
 export class MoveTarget implements ImplicitlyCopyable {
     readonly kind: "MoveTarget";
     readonly type: TypeId;
-    readonly operation: MoveOperation;
+    readonly operation: CoreId;
 
-    constructor(type: TypeId, operation: MoveOperation) {
+    constructor(type: TypeId, operation: CoreDeclaration) {
         this.kind = "MoveTarget";
         this.type = type;
-        this.operation = operation;
+        if (!operation.isMoveOperation()) throw new Error("Invalid MoveOperation identity");
+        this.operation = operation.id;
     }
 }
 
@@ -714,12 +723,13 @@ export class MoveClosure {
 export class CopyTarget implements ImplicitlyCopyable {
     readonly kind: "CopyTarget";
     readonly type: TypeId;
-    readonly operation: CopyOperation;
+    readonly operation: CoreId;
 
-    constructor(signature: TypeId, operation: CopyOperation) {
+    constructor(signature: TypeId, operation: CoreDeclaration) {
         this.kind = "CopyTarget";
         this.type = signature;
-        this.operation = operation;
+        if (!operation.isCopyOperation()) throw new Error("Invalid CopyOperation identity");
+        this.operation = operation.id;
     }
 }
 
@@ -738,14 +748,16 @@ export class ExplicitCopy {
 export class ConversionTarget implements ImplicitlyCopyable {
     readonly kind: "ConversionTarget";
     readonly type: TypeId;
-    readonly scalar: Scalar;
+    readonly scalar: CoreId;
+    readonly domain: NumericKind;
     readonly rule: ConversionRule;
 
-    constructor(signature: TypeId, scalar: Scalar, rule: ConversionRule) {
+    constructor(signature: TypeId, scalar: CoreDeclaration, rule: ConversionRule) {
         this.kind = "ConversionTarget";
         this.rule = rule;
         this.type = signature;
-        this.scalar = scalar;
+        this.scalar = scalar.id;
+        this.domain = scalar.domain();
     }
 }
 
@@ -767,12 +779,13 @@ export class Conversion {
 export class UnsafeAction implements ImplicitlyCopyable {
     readonly kind: "Unsafe" | "UnsafeTarget";
     readonly type: TypeId;
-    readonly operation: UnsafeOperation;
+    readonly operation: CoreId;
 
-    constructor(kind: "Unsafe" | "UnsafeTarget", type: TypeId, operation: UnsafeOperation) {
+    constructor(kind: "Unsafe" | "UnsafeTarget", type: TypeId, operation: CoreDeclaration) {
         this.kind = kind;
         this.type = type;
-        this.operation = operation;
+        if (!operation.isUnsafeOperation()) throw new Error("Invalid UnsafeOperation identity");
+        this.operation = operation.id;
     }
 }
 

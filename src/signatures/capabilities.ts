@@ -35,7 +35,8 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
             const claimSite = syntax.child(list, slot);
             const name = syntax.constraintHead(claimSite);
             const role = bindings.coreType(name);
-            if (role === null || role.kind !== "Capability" || role.name === "Sendable" || role.name === "Shareable") {
+            const requirement = role !== null && role.isCapability() ? role.requirement() : null;
+            if (role === null || requirement === null || requirement === "Sendable" || requirement === "Shareable") {
                 const source = bindings.sourceType(name);
                 if (role === null && (source === null || syntax.kind(source.site) === "Interface")) continue;
                 const origin = source === null ? null : syntax.span(source.site);
@@ -46,12 +47,12 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
                 if (!reports.report(Finding.notConstructor(syntax.span(name), null))) return null;
                 continue;
             }
-            const previous = first.insert(index, role.position, slot);
+            const previous = first.insert(index, role.id.position, slot);
             if (previous !== null) {
                 if (!reports.report(Finding.duplicate(syntax.span(name), syntax.span(syntax.child(list, previous))))) return null;
                 continue;
             }
-            if (role.name === "Movable") continue;
+            if (requirement === "Movable") continue;
             let decorator = syntax.decorator(definition);
             for (let member = index + 1; decorator === null && member < bindings.count()
                 && syntax.belongsTo(member, index); member += 1) {
@@ -61,7 +62,7 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
                 if (!reports.report(Finding.capability("CAP02", syntax.span(name), syntax.span(decorator)))) return null;
                 continue;
             }
-            if (claim === null || !grantsTransfer(claim.requirement, role.name)) claim = new Claim(index, name, role.name);
+            if (claim === null || !grantsTransfer(claim.requirement, requirement)) claim = new Claim(index, name, requirement);
         }
         if (claim !== null) {
             types.declareTransfer(owner, null, claim.requirement);

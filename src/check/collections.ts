@@ -1,5 +1,5 @@
 import { valueMode } from "../types/origins.js";
-import type { Collection } from "../model/core.js";
+import type { CoreDeclaration } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
@@ -22,7 +22,7 @@ export function checkArrayShape(types: Types, extent: TypeId, required: uint32 |
 }
 
 export function arrayTarget(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
-    collection: Collection, reports: mut<Reports>): ArrayBuild | null {
+    collection: CoreDeclaration, reports: mut<Reports>): ArrayBuild | null {
     const target = syntax.child(node, 0);
     const name = syntax.child(target, 0);
     const supplied = syntax.childCount(target) - 1;
@@ -85,7 +85,7 @@ export function checkArray(syntax: Syntax, headers: mut<Headers>, builder: mut<B
 }
 
 export function checkFactory(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, call: NodeId,
-    collection: Collection, literals: PendingOperands | null, reports: mut<Reports>): FinFrom | null {
+    collection: CoreDeclaration, literals: PendingOperands | null, reports: mut<Reports>): FinFrom | null {
     const callee = syntax.child(call, 0);
     const list = syntax.typeArguments(call);
     if (list === null || syntax.childCount(list) !== 1) {

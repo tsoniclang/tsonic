@@ -38,34 +38,6 @@ export function libraryArity(kind: LibraryKind): uint32 {
     return kind === "FixedArray" ? 2 : kind === "Error" ? 0 : 1;
 }
 
-export class Resource implements ImplicitlyCopyable {
-    readonly kind: "Resource";
-    readonly name: ResourceKind;
-    readonly position: uint32;
-
-    constructor(position: uint32, name: ResourceKind) {
-        this.kind = "Resource";
-        this.name = name;
-        this.position = position;
-    }
-
-    arity(): uint32 { return libraryArity(this.name); }
-}
-
-export class Collection implements ImplicitlyCopyable {
-    readonly kind: "Collection";
-    readonly name: CollectionKind;
-    readonly position: uint32;
-
-    constructor(position: uint32, name: CollectionKind) {
-        this.kind = "Collection";
-        this.name = name;
-        this.position = position;
-    }
-
-    arity(): uint32 { return libraryArity(this.name); }
-}
-
 export type DefaultNumericKind = "Int32" | "Float64";
 export type NumericKind = DefaultNumericKind | "Int8" | "Int16" | "Int64" | "UInt8" | "UInt16" | "UInt32" | "UInt64" | "Float32";
 
@@ -85,105 +57,7 @@ export function conversionRule(source: NumericKind, destination: NumericKind): C
     return floating(destination) ? "RoundInteger" : "IntegerModulo";
 }
 
-export class Scalar implements ImplicitlyCopyable {
-    readonly kind: "Scalar";
-    readonly position: uint32;
-    readonly name: string;
-    readonly domain: NumericKind;
-
-    constructor(position: uint32, name: string, domain: NumericKind) {
-        this.kind = "Scalar";
-        this.position = position;
-        this.name = name;
-        this.domain = domain;
-    }
-}
-
-export class ComptimeOperation implements ImplicitlyCopyable {
-    readonly kind: "ComptimeOperation";
-    readonly name: "comptime";
-    readonly position: uint32;
-
-    constructor(position: uint32) {
-        this.kind = "ComptimeOperation";
-        this.name = "comptime";
-        this.position = position;
-    }
-}
-
-export class OverflowScope implements ImplicitlyCopyable {
-    readonly kind: "OverflowScope";
-    readonly name: "checked";
-    readonly position: uint32;
-
-    constructor(position: uint32) {
-        this.kind = "OverflowScope";
-        this.name = "checked";
-        this.position = position;
-    }
-}
-
 export type DecoratorKind = "ReferenceDecorator" | "DropDecorator" | "FinishDecorator";
-
-export class CoreDecorator implements ImplicitlyCopyable {
-    readonly kind: DecoratorKind;
-    readonly name: "reference" | "drop" | "finish";
-    readonly position: uint32;
-
-    constructor(position: uint32, name: "reference" | "drop" | "finish") {
-        this.position = position;
-        this.name = name;
-        this.kind = name === "reference" ? "ReferenceDecorator" : name === "drop" ? "DropDecorator" : "FinishDecorator";
-    }
-}
-
-export class MutableAccess implements ImplicitlyCopyable {
-    readonly kind: "MutableAccess";
-    readonly name: "mut";
-    readonly position: uint32;
-
-    constructor(position: uint32) {
-        this.kind = "MutableAccess";
-        this.name = "mut";
-        this.position = position;
-    }
-}
-
-export class OriginContract implements ImplicitlyCopyable {
-    readonly kind: "OriginContract";
-    readonly name: "origins";
-    readonly position: uint32;
-
-    constructor(position: uint32) {
-        this.kind = "OriginContract";
-        this.name = "origins";
-        this.position = position;
-    }
-}
-
-export class BorrowAccess implements ImplicitlyCopyable {
-    readonly kind: "BorrowAccess";
-    readonly name: "borrow";
-    readonly position: uint32;
-
-    constructor(position: uint32) {
-        this.kind = "BorrowAccess";
-        this.name = "borrow";
-        this.position = position;
-    }
-}
-
-export class OwnedAccess implements ImplicitlyCopyable {
-    readonly kind: "OwnedAccess";
-    readonly name: "owned";
-    readonly position: uint32;
-
-    constructor(position: uint32) {
-        this.kind = "OwnedAccess";
-        this.name = "owned";
-        this.position = position;
-    }
-}
 
 export type ThreadCapability = "Sendable" | "Shareable";
 export type CopyRequirement = "Copyable" | "ImplicitlyCopyable";
@@ -193,109 +67,175 @@ export function grantsTransfer(offered: TransferCapability | null, required: Tra
     return offered !== null && (required === "Movable" || offered === required || offered === "ImplicitlyCopyable");
 }
 
-export class Capability implements ImplicitlyCopyable {
-    readonly kind: "Capability";
-    readonly name: TransferCapability | ThreadCapability;
+export class CoreId implements ImplicitlyCopyable {
     readonly position: uint32;
 
-    constructor(position: uint32, name: TransferCapability | ThreadCapability) {
-        this.kind = "Capability";
-        this.position = position;
+    constructor(position: uint32) { this.position = position; }
+    same(other: CoreId): boolean { return this.position === other.position; }
+}
+
+export class CoreDeclaration implements ImplicitlyCopyable {
+    readonly id: CoreId;
+    readonly name: string;
+    private readonly role: uint32;
+    private readonly numeric: NumericKind | null;
+    private readonly storage: ResourceKind | CollectionKind | null;
+    private readonly bound: TransferCapability | ThreadCapability | null;
+
+    private constructor(position: uint32, name: string, role: uint32, numeric: NumericKind | null,
+        storage: ResourceKind | CollectionKind | null, bound: TransferCapability | ThreadCapability | null) {
+        this.id = new CoreId(position);
         this.name = name;
+        this.role = role;
+        this.numeric = numeric;
+        this.storage = storage;
+        this.bound = bound;
+    }
+
+    static scalar(position: uint32, name: string, domain: NumericKind): CoreDeclaration {
+        return new CoreDeclaration(position, name, 0, domain, null, null);
+    }
+
+    static collection(position: uint32, name: CollectionKind): CoreDeclaration {
+        return new CoreDeclaration(position, name, 1, null, name, null);
+    }
+
+    static resource(position: uint32, name: ResourceKind): CoreDeclaration {
+        return new CoreDeclaration(position, name, 2, null, name, null);
+    }
+
+    static capability(position: uint32, name: TransferCapability | ThreadCapability): CoreDeclaration {
+        return new CoreDeclaration(position, name, 3, null, null, name);
+    }
+
+    isScalar(): boolean { return this.numeric !== null; }
+    isCollection(): boolean { return this.role === 1; }
+    isResource(): boolean { return this.role === 2; }
+    isCapability(): boolean { return this.bound !== null; }
+
+    domain(): NumericKind {
+        if (this.numeric === null) throw new Error("Not a scalar");
+        return this.numeric;
+    }
+
+    library(): ResourceKind | CollectionKind {
+        if (this.storage === null) throw new Error("Not a library type");
+        return this.storage;
+    }
+
+    resourceKind(): ResourceKind {
+        const kind = this.library();
+        if (kind === "Fin" || kind === "FixedArray") throw new Error("Not a resource");
+        return kind;
+    }
+
+    arity(): uint32 { return libraryArity(this.library()); }
+
+    requirement(): TransferCapability | ThreadCapability {
+        if (this.bound === null) throw new Error("Not a capability");
+        return this.bound;
+    }
+
+    static comptimeOperation(position: uint32): CoreDeclaration {
+        return new CoreDeclaration(position, "comptime", 4, null, null, null);
+    }
+    isComptimeOperation(): boolean { return this.role === 4; }
+
+    static overflowScope(position: uint32): CoreDeclaration {
+        return new CoreDeclaration(position, "checked", 5, null, null, null);
+    }
+    isOverflowScope(): boolean { return this.role === 5; }
+
+    static mutableAccess(position: uint32): CoreDeclaration {
+        return new CoreDeclaration(position, "mut", 6, null, null, null);
+    }
+    isMutableAccess(): boolean { return this.role === 6; }
+
+    static originContract(position: uint32): CoreDeclaration {
+        return new CoreDeclaration(position, "origins", 7, null, null, null);
+    }
+    isOriginContract(): boolean { return this.role === 7; }
+
+    static borrowAccess(position: uint32): CoreDeclaration {
+        return new CoreDeclaration(position, "borrow", 8, null, null, null);
+    }
+    isBorrowAccess(): boolean { return this.role === 8; }
+
+    static ownedAccess(position: uint32): CoreDeclaration {
+        return new CoreDeclaration(position, "owned", 9, null, null, null);
+    }
+    isOwnedAccess(): boolean { return this.role === 9; }
+
+    static operatorTable(position: uint32): CoreDeclaration {
+        return new CoreDeclaration(position, "operators", 10, null, null, null);
+    }
+    isOperatorTable(): boolean { return this.role === 10; }
+
+    static constructorBound(position: uint32): CoreDeclaration {
+        return new CoreDeclaration(position, "typefn", 11, null, null, null);
+    }
+    isConstructorBound(): boolean { return this.role === 11; }
+
+    static patternOperation(position: uint32): CoreDeclaration {
+        return new CoreDeclaration(position, "is", 12, null, null, null);
+    }
+    isPatternOperation(): boolean { return this.role === 12; }
+
+    static unsafeOperation(position: uint32): CoreDeclaration {
+        return new CoreDeclaration(position, "unsafe", 13, null, null, null);
+    }
+    isUnsafeOperation(): boolean { return this.role === 13; }
+
+    static moveOperation(position: uint32): CoreDeclaration {
+        return new CoreDeclaration(position, "move", 14, null, null, null);
+    }
+    isMoveOperation(): boolean { return this.role === 14; }
+
+    static copyOperation(position: uint32): CoreDeclaration {
+        return new CoreDeclaration(position, "copy", 15, null, null, null);
+    }
+    isCopyOperation(): boolean { return this.role === 15; }
+
+    static referenceDecorator(position: uint32): CoreDeclaration {
+        return new CoreDeclaration(position, "reference", 16, null, null, null);
+    }
+    isReferenceDecorator(): boolean { return this.role === 16; }
+
+    static dropDecorator(position: uint32): CoreDeclaration {
+        return new CoreDeclaration(position, "drop", 17, null, null, null);
+    }
+    isDropDecorator(): boolean { return this.role === 17; }
+
+    static finishDecorator(position: uint32): CoreDeclaration {
+        return new CoreDeclaration(position, "finish", 18, null, null, null);
+    }
+    isFinishDecorator(): boolean { return this.role === 18; }
+
+    decorator(): DecoratorKind | null {
+        if (this.isReferenceDecorator()) return "ReferenceDecorator";
+        if (this.isDropDecorator()) return "DropDecorator";
+        return this.isFinishDecorator() ? "FinishDecorator" : null;
     }
 }
-
-export class OperatorTable implements ImplicitlyCopyable {
-    readonly kind: "OperatorTable";
-    readonly name: "operators";
-    readonly position: uint32;
-
-    constructor(position: uint32) {
-        this.kind = "OperatorTable";
-        this.name = "operators";
-        this.position = position;
-    }
-}
-
-export class ConstructorBound implements ImplicitlyCopyable {
-    readonly kind: "ConstructorBound";
-    readonly name: "typefn";
-    readonly position: uint32;
-
-    constructor(position: uint32) {
-        this.kind = "ConstructorBound";
-        this.name = "typefn";
-        this.position = position;
-    }
-}
-
-export class PatternOperation implements ImplicitlyCopyable {
-    readonly kind: "PatternOperation";
-    readonly name: "is";
-    readonly position: uint32;
-
-    constructor(position: uint32) {
-        this.kind = "PatternOperation";
-        this.name = "is";
-        this.position = position;
-    }
-}
-
-export class UnsafeOperation implements ImplicitlyCopyable {
-    readonly kind: "UnsafeOperation";
-    readonly name: "unsafe";
-    readonly position: uint32;
-
-    constructor(position: uint32) {
-        this.kind = "UnsafeOperation";
-        this.name = "unsafe";
-        this.position = position;
-    }
-}
-
-export class MoveOperation implements ImplicitlyCopyable {
-    readonly kind: "MoveOperation";
-    readonly name: "move";
-    readonly position: uint32;
-
-    constructor(position: uint32) {
-        this.kind = "MoveOperation";
-        this.name = "move";
-        this.position = position;
-    }
-}
-
-export class CopyOperation implements ImplicitlyCopyable {
-    readonly kind: "CopyOperation";
-    readonly name: "copy";
-    readonly position: uint32;
-
-    constructor(position: uint32) {
-        this.kind = "CopyOperation";
-        this.name = "copy";
-        this.position = position;
-    }
-}
-
-export type CoreType = Resource | Collection | ComptimeOperation | ConstructorBound | Scalar | MutableAccess | OwnedAccess | BorrowAccess | OriginContract | Capability;
-export type CoreDeclaration = CoreValue | CoreType;
-export type CoreValue = Resource | Collection | ComptimeOperation | OperatorTable | PatternOperation | CopyOperation | MoveOperation | UnsafeOperation | Scalar | OverflowScope | CoreDecorator;
 
 export function definingModule(binding: CoreDeclaration): StandardModule {
-    if (binding.kind === "Resource") return resourcesModule;
-    return binding.kind === "Collection" ? collectionsModule : coreModule;
+    if (binding.isResource()) return resourcesModule;
+    return binding.isCollection() ? collectionsModule : coreModule;
 }
 
-export function typeRole(binding: CoreDeclaration | null): CoreType | null {
+export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | null {
     if (binding === null) return null;
-    return binding.kind === "Resource" || binding.kind === "Collection" || binding.kind === "ComptimeOperation" || binding.kind === "ConstructorBound" || binding.kind === "Scalar" || binding.kind === "MutableAccess" || binding.kind === "OwnedAccess" || binding.kind === "BorrowAccess" || binding.kind === "OriginContract" || binding.kind === "Capability" ? binding : null;
+    return binding.isResource() || binding.isCollection() || binding.isComptimeOperation()
+        || binding.isConstructorBound() || binding.isScalar() || binding.isMutableAccess()
+        || binding.isOwnedAccess() || binding.isBorrowAccess() || binding.isOriginContract()
+        || binding.isCapability() ? binding : null;
 }
 
-export function valueRole(binding: CoreDeclaration | null): CoreValue | null {
-    if (binding !== null && binding.kind === "Resource" && (binding.name === "Task" || binding.name === "Sequence" || binding.name === "Weak")) return null;
-    return binding !== null && (binding.kind === "ConstructorBound" || binding.kind === "MutableAccess"
-               || binding.kind === "OwnedAccess" || binding.kind === "BorrowAccess"
-               || binding.kind === "OriginContract" || binding.kind === "Capability") ? null : binding;
+export function valueRole(binding: CoreDeclaration | null): CoreDeclaration | null {
+    if (binding === null) return null;
+    if (binding.isResource() && (binding.name === "Task" || binding.name === "Sequence" || binding.name === "Weak")) return null;
+    return binding.isConstructorBound() || binding.isMutableAccess() || binding.isOwnedAccess()
+        || binding.isBorrowAccess() || binding.isOriginContract() || binding.isCapability() ? null : binding;
 }
 
 export class CoreCatalog {
@@ -308,50 +248,50 @@ export class CoreCatalog {
         this.declarations = createList<CoreDeclaration>();
         this.prelude = prelude;
         let next: uint32 = 0;
-        next = this.declare(new Scalar(next, "int8", "Int8"));
-        next = this.declare(new Scalar(next, "int16", "Int16"));
-        next = this.declare(new Scalar(next, "int32", "Int32"));
-        next = this.declare(new Scalar(next, "int64", "Int64"));
-        next = this.declare(new Scalar(next, "uint8", "UInt8"));
-        next = this.declare(new Scalar(next, "uint16", "UInt16"));
-        next = this.declare(new Scalar(next, "uint32", "UInt32"));
-        next = this.declare(new Scalar(next, "uint64", "UInt64"));
-        next = this.declare(new Scalar(next, "float32", "Float32"));
-        next = this.declare(new Scalar(next, "float64", "Float64"));
-        next = this.declare(new OverflowScope(next));
-        next = this.declare(new CoreDecorator(next, "reference"));
-        next = this.declare(new CoreDecorator(next, "drop"));
-        next = this.declare(new CoreDecorator(next, "finish"));
-        next = this.declare(new MutableAccess(next));
-        next = this.declare(new Capability(next, "Movable"));
-        next = this.declare(new Capability(next, "Copyable"));
-        next = this.declare(new Capability(next, "ImplicitlyCopyable"));
-        next = this.declare(new CopyOperation(next));
-        next = this.declare(new PatternOperation(next));
-        next = this.declare(new ConstructorBound(next));
-        next = this.declare(new OperatorTable(next));
-        next = this.declare(new ComptimeOperation(next));
-        next = this.declare(new MoveOperation(next));
-        next = this.declare(new Collection(next, "FixedArray"));
-        next = this.declare(new Collection(next, "Fin"));
-        next = this.declare(new OwnedAccess(next));
-        next = this.declare(new BorrowAccess(next));
-        next = this.declare(new OriginContract(next));
-        next = this.declare(new UnsafeOperation(next));
-        next = this.declare(new Resource(next, "Shared"));
-        next = this.declare(new Resource(next, "Weak"));
-        next = this.declare(new Resource(next, "Mutex"));
-        next = this.declare(new Resource(next, "Atomic"));
-        next = this.declare(new Resource(next, "Task"));
-        next = this.declare(new Resource(next, "Sequence"));
-        next = this.declare(new Resource(next, "Error"));
-        next = this.declare(new Capability(next, "Sendable"));
-        this.declare(new Capability(next, "Shareable"));
+        next = this.declare(CoreDeclaration.scalar(next, "int8", "Int8"));
+        next = this.declare(CoreDeclaration.scalar(next, "int16", "Int16"));
+        next = this.declare(CoreDeclaration.scalar(next, "int32", "Int32"));
+        next = this.declare(CoreDeclaration.scalar(next, "int64", "Int64"));
+        next = this.declare(CoreDeclaration.scalar(next, "uint8", "UInt8"));
+        next = this.declare(CoreDeclaration.scalar(next, "uint16", "UInt16"));
+        next = this.declare(CoreDeclaration.scalar(next, "uint32", "UInt32"));
+        next = this.declare(CoreDeclaration.scalar(next, "uint64", "UInt64"));
+        next = this.declare(CoreDeclaration.scalar(next, "float32", "Float32"));
+        next = this.declare(CoreDeclaration.scalar(next, "float64", "Float64"));
+        next = this.declare(CoreDeclaration.overflowScope(next));
+        next = this.declare(CoreDeclaration.referenceDecorator(next));
+        next = this.declare(CoreDeclaration.dropDecorator(next));
+        next = this.declare(CoreDeclaration.finishDecorator(next));
+        next = this.declare(CoreDeclaration.mutableAccess(next));
+        next = this.declare(CoreDeclaration.capability(next, "Movable"));
+        next = this.declare(CoreDeclaration.capability(next, "Copyable"));
+        next = this.declare(CoreDeclaration.capability(next, "ImplicitlyCopyable"));
+        next = this.declare(CoreDeclaration.copyOperation(next));
+        next = this.declare(CoreDeclaration.patternOperation(next));
+        next = this.declare(CoreDeclaration.constructorBound(next));
+        next = this.declare(CoreDeclaration.operatorTable(next));
+        next = this.declare(CoreDeclaration.comptimeOperation(next));
+        next = this.declare(CoreDeclaration.moveOperation(next));
+        next = this.declare(CoreDeclaration.collection(next, "FixedArray"));
+        next = this.declare(CoreDeclaration.collection(next, "Fin"));
+        next = this.declare(CoreDeclaration.ownedAccess(next));
+        next = this.declare(CoreDeclaration.borrowAccess(next));
+        next = this.declare(CoreDeclaration.originContract(next));
+        next = this.declare(CoreDeclaration.unsafeOperation(next));
+        next = this.declare(CoreDeclaration.resource(next, "Shared"));
+        next = this.declare(CoreDeclaration.resource(next, "Weak"));
+        next = this.declare(CoreDeclaration.resource(next, "Mutex"));
+        next = this.declare(CoreDeclaration.resource(next, "Atomic"));
+        next = this.declare(CoreDeclaration.resource(next, "Task"));
+        next = this.declare(CoreDeclaration.resource(next, "Sequence"));
+        next = this.declare(CoreDeclaration.resource(next, "Error"));
+        next = this.declare(CoreDeclaration.capability(next, "Sendable"));
+        this.declare(CoreDeclaration.capability(next, "Shareable"));
     }
 
     private declare(this: mut<CoreCatalog>, value: CoreDeclaration): uint32 {
         const slot = this.names.intern(value.name);
-        if (slot !== rowCount(this.declarations) || slot !== value.position) throw new Error("Duplicate core declaration");
+        if (slot === null || slot !== rowCount(this.declarations) || slot !== value.id.position) throw new Error("Duplicate core declaration");
         appendRow(this.declarations, value);
         return rowCount(this.declarations);
     }

@@ -1,4 +1,4 @@
-import type { CoreType } from "../model/core.js";
+import type { CoreDeclaration } from "../model/core.js";
 import { NodeList } from "../model/id-lists.js";
 import { conventionRoot, LoanPositions, resultBinding } from "./origins.js";
 import { staticLiteral } from "./static.js";
@@ -66,9 +66,8 @@ export class Annotations {
         const head = syntax.child(application, 0);
         const binding = bindings.coreType(head);
         if (binding === null) return;
-        const kind = binding.kind;
-        if (kind === "MutableAccess" || kind === "OwnedAccess") {
-            this.conventions.insert(application.index(), kind === "MutableAccess" ? 0 : 1, parameter.index());
+        if (binding.isMutableAccess() || binding.isOwnedAccess()) {
+            this.conventions.insert(application.index(), binding.isMutableAccess() ? 0 : 1, parameter.index());
         }
     }
 
@@ -379,10 +378,10 @@ export class SignatureFormation {
         return null;
     }
 
-    private standard(this: mut<SignatureFormation>, syntax: Syntax, node: NodeId, head: NodeId, target: CoreType,
+    private standard(this: mut<SignatureFormation>, syntax: Syntax, node: NodeId, head: NodeId, target: CoreDeclaration,
         types: mut<Types>, application: boolean, reports: mut<Reports>): TypeId | null {
         if (this.pending === null) throw new Error("Signature formation already closed");
-        if (target.kind === "ComptimeOperation" || target.kind === "ConstructorBound" || target.kind === "Capability") {
+        if (target.isComptimeOperation() || target.isConstructorBound() || target.isCapability()) {
             reports.report(Finding.capability("CAP01", syntax.span(head), null));
             return null;
         }
@@ -392,19 +391,19 @@ export class SignatureFormation {
             if (type === null || !this.pending.substitutions.requirements().value(types, type, inputPosition, reports, syntax.span(referent))) return null;
             return type;
         }
-        if (target.kind === "OriginContract" || target.kind === "BorrowAccess" || target.kind === "MutableAccess" || target.kind === "OwnedAccess") {
-            if (!application || syntax.childCount(node) !== 2 || target.kind === "BorrowAccess" || target.kind === "OriginContract" || !this.annotations.permits(node, target.kind === "MutableAccess")) {
+        if (target.isOriginContract() || target.isBorrowAccess() || target.isMutableAccess() || target.isOwnedAccess()) {
+            if (!application || syntax.childCount(node) !== 2 || target.isBorrowAccess() || target.isOriginContract() || !this.annotations.permits(node, target.isMutableAccess())) {
                 reports.report(Finding.simple("SIG08", syntax.span(node)));
                 return null;
             }
             return this.annotations.get(syntax.child(node, 1));
         }
-        if (target.kind === "Scalar") {
-            if (!application) return types.primitive(target.domain);
+        if (target.isScalar()) {
+            if (!application) return types.primitive(target.domain());
             reports.report(Finding.notConstructor(syntax.span(head), null));
             return null;
         }
-        if (target.kind === "Collection" || target.kind === "Resource") {
+        if (target.isCollection() || target.isResource()) {
             const count = application ? syntax.childCount(node) - 1 : 0;
             if (count !== target.arity()) {
                 reports.report(Finding.arity(syntax.span(node), null, target.arity(), count));
@@ -419,10 +418,10 @@ export class SignatureFormation {
                     reports.report(Finding.resource("RESOURCE01", syntax.span(argument), syntax.span(head)));
                     return null;
                 }
-                if ((target.kind === "Collection" ? index !== count : target.name !== "Task") && !this.pending.substitutions.requirements().value(types, actual, inputPosition, reports, syntax.span(argument))) return null;
+                if ((target.isCollection() ? index !== count : target.name !== "Task") && !this.pending.substitutions.requirements().value(types, actual, inputPosition, reports, syntax.span(argument))) return null;
                 this.pending.items.append(actual);
             }
-            return types.library(target.name, this.pending.items);
+            return types.library(target.library(), this.pending.items);
         }
         throw new Error("Unknown standard type");
     }
@@ -439,7 +438,7 @@ export class SignatureFormation {
         const target = bindings.sourceType(head);
         if (target === null) {
             const role = bindings.coreType(head);
-            if (role === null || (hasValue && role.kind !== "Scalar")) return null;
+            if (role === null || (hasValue && !role.isScalar())) return null;
             return this.standard(syntax, node, head, role, types, application, reports);
         }
         const contract = syntax.kind(target.site) === "Interface";
@@ -614,7 +613,7 @@ export class SignatureFormation {
                 const name = syntax.ungroup(syntax.child(target, 0));
                 if (syntax.kind(name) === "ValueName") {
                     const value = bindings.coreValue(bindings.callTarget(id, target));
-                    if (value !== null && value.kind === "PatternOperation") pattern = syntax.typeArguments(target);
+                    if (value !== null && value.isPatternOperation()) pattern = syntax.typeArguments(target);
                 }
             }
             if (form === "Arrow") {

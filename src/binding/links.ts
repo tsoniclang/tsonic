@@ -1,4 +1,4 @@
-import { type StandardModule, CoreCatalog, type CoreType, type CoreValue, typeRole, valueRole } from "../model/core.js";
+import { type StandardModule, CoreCatalog, type CoreDeclaration, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -66,7 +66,7 @@ export class ValueBinding implements ImplicitlyCopyable {
     static functions(family: Family): ValueBinding { return new ValueBinding(0, family.first.index(), family); }
     static classValue(owner: DeclarationId): ValueBinding { return new ValueBinding(1, owner.index(), null); }
     static moduleConstant(owner: DeclarationId): ValueBinding { return new ValueBinding(2, owner.index(), null); }
-    static standard(value: CoreValue): ValueBinding { return new ValueBinding(3, value.position, null); }
+    static standard(value: CoreDeclaration): ValueBinding { return new ValueBinding(3, value.id.position, null); }
     static absent(): ValueBinding { return new ValueBinding(4, 0, null); }
     static localValue(site: NodeId): ValueBinding { return new ValueBinding(5, site.index(), null); }
     static parameter(slot: uint32): ValueBinding { return new ValueBinding(6, slot, null); }
@@ -126,7 +126,7 @@ export class Heads {
         return prefix + rowCount(this.types);
     }
 
-    coreType(code: uint32): CoreType | null {
+    coreType(code: uint32): CoreDeclaration | null {
         if (code === 0 || code > this.core.count()) return null;
         const role = typeRole(this.core.at(code - 1));
         if (role === null) throw new Error("Value-only compiler operation");
@@ -147,7 +147,7 @@ export class Heads {
         const binding = this.core.lookup(module, name);
         if (binding === null) return null;
         const value = valueRole(binding);
-        return new Targets(typeRole(binding) === null ? 0 : binding.position + 1, value === null ? null : ValueBinding.standard(value));
+        return new Targets(typeRole(binding) === null ? 0 : binding.id.position + 1, value === null ? null : ValueBinding.standard(value));
     }
 
     declare(this: mut<Heads>, syntax: Syntax, name: NameId, id: DeclarationId): DeclarationId | null {

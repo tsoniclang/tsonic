@@ -189,11 +189,11 @@ export class CheckedUse {
         if (this.#role === "Decorator" || this.#role === "DecoratorName") {
             const role = this.#data.bindings.decorator(this.#owner.declaration);
             if (role === null) throw new Error("Missing decorator");
-            return issueCredential(this.#data.refs.core, role.position);
+            return issueCredential(this.#data.refs.core, role.id.position);
         }
         if (this.#role === "TypeName" || this.#role === "TypeHead") {
             const binding = this.#data.bindings.coreType(this.#node);
-            return binding !== null ? issueCredential(this.#data.refs.core, binding.position) : null;
+            return binding !== null ? issueCredential(this.#data.refs.core, binding.id.position) : null;
         }
         const action = this.#data.bodies.actionAt(this.#node);
         if (action === null) return null;

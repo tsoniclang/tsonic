@@ -704,8 +704,8 @@ export class BodyBuilder {
                     }
                     const first = syntax.child(bound, 1);
                     const role = this.bindings.coreType(syntax.child(bound, 0));
-                    const constructor = role !== null && role.kind === "ConstructorBound";
-                    this.associate(bound, constructor ? "ConstructorBound" : role !== null && role.kind === "ComptimeOperation" ? "StaticBound"
+                    const constructor = role !== null && role.isConstructorBound();
+                    this.associate(bound, constructor ? "ConstructorBound" : role !== null && role.isComptimeOperation() ? "StaticBound"
                         : "ConstraintApplication", declaration, null);
                     this.associate(syntax.child(bound, 0), "TypeHead", declaration, null);
                     if (constructor) this.associate(first, "ArityLiteral", declaration, null);

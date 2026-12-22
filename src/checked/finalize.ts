@@ -97,7 +97,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                         throw new Error("Invalid static binder");
                     }
                     const operation = bindings.coreType(head);
-                    if (operation === null || operation.kind !== "ComptimeOperation"
+                    if (operation === null || !operation.isComptimeOperation()
                         || !sameTypeId(headers.typeAt(argument), domain)) throw new Error("Invalid static binder");
                     checkAnnotation(bindings, headers, bodies, argument, syntax.subtreeEnd(bound), context, null, domain);
                 } else if (headers.types().constructorArity(type) !== 0) {
@@ -109,7 +109,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                         throw new Error("Invalid constructor binder");
                     }
                     const operation = bindings.coreType(head);
-                    if (operation === null || operation.kind !== "ConstructorBound" || bodies.useAt(argument, context) !== "ArityLiteral"
+                    if (operation === null || !operation.isConstructorBound() || bodies.useAt(argument, context) !== "ArityLiteral"
                         || headers.types().threadConstrained(declaration, slot) || headers.types().transferBound(declaration, slot) !== null) throw new Error("Invalid constructor binder");
                 } else {
                     for (let index: uint32 = 1; index < syntax.childCount(binder); index += 1) {
@@ -117,9 +117,10 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
                         const owner = checkContract(syntax, bindings, headers, bodies, context, bound);
                         if (owner === null) {
                             const capability = bindings.coreType(syntax.constraintHead(bound));
-                            if (capability === null || capability.kind !== "Capability") throw new Error("Missing capability");
-                            if (capability.name === "Sendable" || capability.name === "Shareable") {
-                                if (!headers.types().threadBound(declaration, slot, capability.name)) throw new Error("Missing thread bound");
+                            if (capability === null || !capability.isCapability()) throw new Error("Missing capability");
+                            const requirement = capability.requirement();
+                            if (requirement === "Sendable" || requirement === "Shareable") {
+                                if (!headers.types().threadBound(declaration, slot, requirement)) throw new Error("Missing thread bound");
                             } else if (headers.types().transferBound(declaration, slot) === null) throw new Error("Missing transfer bound");
                         } else {
                             const head = syntax.constraintHead(bound);
@@ -141,9 +142,8 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
             const site = syntax.child(decorator, 0);
             const resolved = bindings.coreValue(bindings.moduleValue(site));
             if (bodies.useAt(decorator, context) !== "Decorator" || bodies.useAt(site, context) !== "DecoratorName"
-                || role === null || resolved === null || resolved.kind !== role.kind
-                || resolved.position !== role.position
-                || (role.kind === "ReferenceDecorator" ? syntax.kind(definition) !== "Class" : syntax.kind(definition) !== "Method")) {
+                || role === null || resolved === null || !resolved.id.same(role.id)
+                || (role.isReferenceDecorator() ? syntax.kind(definition) !== "Class" : syntax.kind(definition) !== "Method")) {
                 throw new Error("Invalid declaration decorator");
             }
         }
@@ -220,7 +220,7 @@ export function finish(roots: owned<Uint32Vector>, bindings: owned<Bindings>, he
             const slot = bindings.operatorMethod(declaration);
             const table = bindings.coreValue(bindings.moduleValue(base));
             if (parent === null || slot === null || !bindings.hasOperator(parent, slot)
-                || table === null || table.kind !== "OperatorTable" || table.position !== slot.tablePosition
+                || table === null || !table.isOperatorTable() || table.id.position !== slot.tablePosition
                 || bodies.useAt(key, context) !== "OperatorKey"
                 || bodies.useAt(base, context) !== "OperatorBase") throw new Error("Invalid operator key");
         } else if ((form === "Requirement" || form === "Method" || form === "StaticMethod") && (parent === null

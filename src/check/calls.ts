@@ -4,7 +4,7 @@ import { arrayTarget, checkArray, checkFactory } from "./collections.js";
 import type { LocalFlow } from "./locals.js";
 import { partition } from "../types/patterns.js";
 import type { Bindings } from "../binding/scopes.js";
-import { unreachable, conversionRule, type CoreValue, type Collection, type ComptimeOperation, type CopyOperation, type MoveOperation, type UnsafeOperation, type OverflowScope, type PatternOperation, type Scalar } from "../model/core.js";
+import { conversionRule, type CoreDeclaration } from "../model/core.js";
 import { type DeclarationId, type NodeId, sameDeclarationId, type TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -18,7 +18,7 @@ import type { PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
 import { type ResourceBuild, ResourceCall, type ArrayBuild, type FinFrom, CollectionHead, Comptime, ComptimeTarget, Construction, CopyTarget, ExplicitCopy, ExplicitMove, MoveClosure, MoveTarget, Conversion, ConversionTarget, EvaluationAction, Initializer, MethodCall, MethodSelection, NamedFunction, OverflowAction, PatternTarget, TypeTest, ExternalCall, UnsafeAction, SourceCall, ValueCall } from "./operations.js";
 
-export type Intrinsic = UnsafeOperation | ComptimeOperation | PatternOperation | CopyOperation | MoveOperation | Scalar | OverflowScope | Collection;
+export type Intrinsic = CoreDeclaration;
 
 export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId, headers: mut<Headers>,
     builder: mut<BodyBuilder>, reports: mut<Reports>): Construction | ArrayBuild | ResourceBuild | null {
@@ -27,10 +27,10 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
     const binding = bindings.expressionValue(owner, name);
     if (binding === null) return bindings.missingValue(name, reports);
     const value = bindings.coreValue(binding);
-    if (value !== null && value.kind === "Resource") {
+    if (value !== null && value.isResource()) {
         return constructResource(syntax, headers, builder, node, value, reports);
     }
-    if (value !== null && value.kind === "Collection" && value.name === "FixedArray") {
+    if (value !== null && value.isCollection() && value.name === "FixedArray") {
         return arrayTarget(syntax, headers, builder, node, value, reports);
     }
     const classOwner = binding.classOwner();
@@ -122,26 +122,21 @@ export function checkConstruction(syntax: Syntax, bindings: Bindings, headers: m
     return target;
 }
 
-export function intrinsicCallee(binding: CoreValue | null): Intrinsic | null {
+export function intrinsicCallee(binding: CoreDeclaration | null): Intrinsic | null {
     if (binding === null) return null;
-    if (binding.kind === "Scalar" || binding.kind === "PatternOperation" || binding.kind === "CopyOperation"
-        || binding.kind === "MoveOperation" || binding.kind === "ComptimeOperation" || binding.kind === "OverflowScope"
-        || binding.kind === "UnsafeOperation") {
+    if (binding.isScalar() || binding.isPatternOperation() || binding.isCopyOperation()
+        || binding.isMoveOperation() || binding.isComptimeOperation() || binding.isOverflowScope()
+        || binding.isUnsafeOperation()) {
         return binding;
     }
-    if (binding.kind === "Collection"
-        || binding.kind === "Resource" || binding.kind === "OperatorTable" || binding.kind === "ReferenceDecorator"
-        || binding.kind === "DropDecorator" || binding.kind === "FinishDecorator") {
-        return null;
-    }
-    return unreachable(binding.kind);
+    return null;
 }
 
 export function fixedInput(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, call: NodeId, callee: Intrinsic | null,
     candidates: Candidates | null, child: uint32, reports: mut<Reports>): TypeId | null {
     if (child === 0) return null;
     let signature: TypeId;
-    if (callee !== null) return callee.kind === "Collection" ? headers.editTypes().primitive("UInt32") : null;
+    if (callee !== null) return callee.isCollection() ? headers.editTypes().primitive("UInt32") : null;
     if (candidates === null) {
         const value = builder.action(syntax.child(call, 0));
         if (value === null || headers.types().kind(value.type) !== "Callable") return null;
@@ -184,7 +179,7 @@ function checkValue(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, hea
     return new ValueCall(result, signature);
 }
 
-function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: mut<Types>, operation: Scalar | CopyOperation,
+function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, types: mut<Types>, operation: CoreDeclaration,
     literals: PendingOperands | null, reports: mut<Reports>): ConversionTarget | CopyTarget | null {
     const count = syntax.argumentCount(call);
     if (!reports.admitWork("candidate", 1, syntax.span(call))) return null;
@@ -195,13 +190,13 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
     const node = syntax.child(call, 1);
     if (literals !== null && literals.hasLiteral(1)) {
         const literal = literals.literal(1);
-        const input = operation.kind === "Scalar" ? types.primitive(literal.conversionInput(operation.domain)) : null;
+        const input = operation.isScalar() ? types.primitive(literal.conversionInput(operation.domain())) : null;
         if (!literal.commit(syntax, builder, types, node, input, reports)) return null;
     }
     const argument = argumentType(builder, node);
     let parameters = new ParameterList();
     parameters.append(argument, readPassing);
-    if (operation.kind === "CopyOperation") {
+    if (operation.isCopyOperation()) {
         if (!builder.preparation.trial() && !supportsCopy(types, argument, "Copyable", reports, syntax.span(node))) {
             if (!reports.stopped()) reports.report(Finding.capability("CAP04", syntax.span(node), syntax.span(syntax.child(call, 0))));
             return null;
@@ -215,14 +210,14 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
         reports.report(Finding.mismatch("CALL03", syntax.span(node), syntax.span(syntax.child(call, 0)), "Numeric", kind));
         return null;
     }
-    const target = types.primitive(operation.domain);
+    const target = types.primitive(operation.domain());
     const binding = types.ownedBinding();
     const signature = types.callable(parameters, target, binding);
-    return new ConversionTarget(signature, operation, conversionRule(source, operation.domain));
+    return new ConversionTarget(signature, operation, conversionRule(source, operation.domain()));
 }
 
 function typeTest(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, call: NodeId,
-    operation: PatternOperation, literals: PendingOperands | null, reports: mut<Reports>): TypeTest | null {
+    operation: CoreDeclaration, literals: PendingOperands | null, reports: mut<Reports>): TypeTest | null {
     if (!reports.admitWork("candidate", 1, syntax.span(call))) return null;
     const count = syntax.argumentCount(call);
     const callee = syntax.span(syntax.child(call, 0));
@@ -324,7 +319,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
     named: Intrinsic | null, candidates: Candidates | null, acknowledgement: NodeId | null, literals: PendingOperands | null,
     expected: TypeId | null, checked: boolean, protectedOperation: boolean,
     alternatives: mut<Alternatives | null>, locals: mut<LocalFlow>, reports: mut<Reports>): Comptime | TypeTest | ResourceCall | ExternalCall | UnsafeAction | SourceCall | MethodCall | ValueCall | ExplicitCopy | ExplicitMove | MoveClosure | Conversion | OverflowAction | FinFrom | null {
-    if (named !== null && named.kind === "UnsafeOperation") {
+    if (named !== null && named.isUnsafeOperation()) {
         let input = syntax.argument(call, 0);
         const arrow = syntax.ungroup(input);
         const body = syntax.ungroup(syntax.arrowBody(arrow));
@@ -344,7 +339,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         return new UnsafeAction("Unsafe", result, named);
     }
     if (!argumentsReady(syntax, call, builder, literals)) return null;
-    if (named !== null && named.kind === "Collection") {
+    if (named !== null && named.isCollection()) {
         const factory = checkFactory(syntax, headers, builder, call, named, literals, reports);
         if (factory === null) return null;
         const member = syntax.ungroup(syntax.child(call, 0));
@@ -353,7 +348,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         commitCallee(syntax, call, builder, factory.target);
         return factory;
     }
-    if (named !== null && named.kind === "PatternOperation") return typeTest(syntax, headers, builder, call, named, literals, reports);
+    if (named !== null && named.isPatternOperation()) return typeTest(syntax, headers, builder, call, named, literals, reports);
     if (candidates !== null) {
         return checkOverload(syntax, bindings, headers, builder, call, candidates, acknowledgement, literals, alternatives, locals, reports);
     }
@@ -369,7 +364,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         const target = builder.action(syntax.ungroup(syntax.child(call, 0)));
         return target !== null && target.kind === "ResourceTarget" ? new ResourceCall(value.type, target) : value;
     }
-    if (named.kind === "OverflowScope" || named.kind === "ComptimeOperation" || named.kind === "MoveOperation") {
+    if (named.isOverflowScope() || named.isComptimeOperation() || named.isMoveOperation()) {
         const count = syntax.argumentCount(call);
         if (!reports.admitWork("candidate", 1, syntax.span(call))) return null;
         if (count !== 1) {
@@ -377,7 +372,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
             return null;
         }
         const input = syntax.argument(call, 0);
-        if (named.kind === "MoveOperation") {
+        if (named.isMoveOperation()) {
             const slot = syntax.firstArgument(call);
             const trial = builder.preparation.trial();
             if (trial && literals !== null && literals.hasLiteral(slot)
@@ -411,7 +406,7 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
             commitCallee(syntax, call, builder, target);
             return new ExplicitMove(target, locals.writes.live());
         }
-        if (named.kind === "ComptimeOperation") {
+        if (named.isComptimeOperation()) {
             const slot = syntax.firstArgument(call);
             if (literals !== null && literals.hasLiteral(slot)
                 && !literals.literal(slot).commit(syntax, builder, headers.editTypes(), input, expected, reports)) return null;

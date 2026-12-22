@@ -242,7 +242,7 @@ class FailureGraph {
         if (action.kind === "Convert" && action.policy === "Checked") {
             const from = numeric(types.kind(types.parameterType(action.target.type, 0)));
             if (from === null) throw new Error("Missing integer conversion source");
-            const to = action.target.scalar.domain;
+            const to = action.target.domain;
             if (signedInteger(from) === signedInteger(to) ? widthOf(from) <= widthOf(to)
                 : signedInteger(to) && widthOf(from) < widthOf(to)) return null;
         }

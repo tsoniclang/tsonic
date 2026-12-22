@@ -63,6 +63,12 @@ function standardName(library: Library): StandardModule {
     throw new Error("Unknown standard module");
 }
 
+type CoreKind = "Scalar" | "Resource" | "Collection" | "Capability"
+    | "ComptimeOperation" | "OverflowScope" | "MutableAccess" | "OriginContract"
+    | "BorrowAccess" | "OwnedAccess" | "OperatorTable" | "ConstructorBound"
+    | "PatternOperation" | "UnsafeOperation" | "MoveOperation" | "CopyOperation"
+    | "ReferenceDecorator" | "DropDecorator" | "FinishDecorator";
+
 export class CheckedCore {
     readonly #definition: CoreDeclaration;
 
@@ -70,11 +76,29 @@ export class CheckedCore {
 
     name(): string { return this.#definition.name; }
     module(): StandardModule { return standardName(definingModule(this.#definition)); }
-    kind(): CoreDeclaration["kind"] { return this.#definition.kind; }
-    domain(): NumericKind {
-        if (this.#definition.kind !== "Scalar") throw new Error("Not a scalar");
-        return this.#definition.domain;
+    kind(): CoreKind {
+        if (this.#definition.isScalar()) return "Scalar";
+        if (this.#definition.isResource()) return "Resource";
+        if (this.#definition.isCollection()) return "Collection";
+        if (this.#definition.isCapability()) return "Capability";
+        if (this.#definition.isComptimeOperation()) return "ComptimeOperation";
+        if (this.#definition.isOverflowScope()) return "OverflowScope";
+        if (this.#definition.isMutableAccess()) return "MutableAccess";
+        if (this.#definition.isOriginContract()) return "OriginContract";
+        if (this.#definition.isBorrowAccess()) return "BorrowAccess";
+        if (this.#definition.isOwnedAccess()) return "OwnedAccess";
+        if (this.#definition.isOperatorTable()) return "OperatorTable";
+        if (this.#definition.isConstructorBound()) return "ConstructorBound";
+        if (this.#definition.isPatternOperation()) return "PatternOperation";
+        if (this.#definition.isUnsafeOperation()) return "UnsafeOperation";
+        if (this.#definition.isMoveOperation()) return "MoveOperation";
+        if (this.#definition.isCopyOperation()) return "CopyOperation";
+        if (this.#definition.isReferenceDecorator()) return "ReferenceDecorator";
+        if (this.#definition.isDropDecorator()) return "DropDecorator";
+        if (this.#definition.isFinishDecorator()) return "FinishDecorator";
+        throw new Error("Unknown core role");
     }
+    domain(): NumericKind { return this.#definition.domain(); }
 }
 
 export class CheckedLink {
@@ -99,7 +123,7 @@ export class CheckedLink {
 
     typeCore(): CoreRef | null {
         const binding = this.#data.bindings.linkCore(this.#binding);
-        return binding !== null ? issueCredential(this.#data.refs.core, binding.position) : null;
+        return binding !== null ? issueCredential(this.#data.refs.core, binding.id.position) : null;
     }
 
     valueCore(): CoreRef | null {

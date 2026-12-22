@@ -66,8 +66,8 @@ export class Headers {
         const syntax = bindings.syntax();
         const definition = bindings.definition(method);
         const decorator = syntax.decorator(definition);
-        if (parent === null || decorator === null || role.kind === "ReferenceDecorator") throw new Error("Invalid resource method");
-        const drop = role.kind === "DropDecorator";
+        if (parent === null || decorator === null || role.isReferenceDecorator()) throw new Error("Invalid resource method");
+        const drop = role.isDropDecorator();
         const index = parent.index();
         const existing = this.hooks.lookup(index, drop ? 1 : 0);
         const duplicate = this.hooks.insert(index, drop ? 0 : 1, method.index());

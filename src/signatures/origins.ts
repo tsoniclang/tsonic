@@ -27,11 +27,11 @@ export class LoanPositions {
         const application = conventionRoot(syntax, annotation);
         if (syntax.kind(application) !== "TypeApplication") return;
         const role = bindings.coreType(syntax.child(application, 0));
-        if (role !== null && role.kind === "OriginContract") {
+        if (role !== null && role.isOriginContract()) {
             if (result) this.positions.insert(application.index(), 0, 2);
             return;
         }
-        if (role === null || (role.kind !== "BorrowAccess" && role.kind !== "MutableAccess")) return;
+        if (role === null || (!role.isBorrowAccess() && !role.isMutableAccess())) return;
         this.positions.insert(application.index(), 0, result ? 1 : 0);
     }
 
@@ -47,7 +47,7 @@ export class LoanPositions {
         const position = this.positions.lookup(application.index(), 0);
         if (position === null || position === 2) return valueMode;
         const binding = bindings.coreType(syntax.child(application, 0));
-        return binding !== null && binding.kind === "MutableAccess" ? mutableMode : readMode;
+        return binding !== null && binding.isMutableAccess() ? mutableMode : readMode;
     }
 }
 

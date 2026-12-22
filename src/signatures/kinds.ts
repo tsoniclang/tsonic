@@ -13,7 +13,7 @@ function readArity(syntax: Syntax, bindings: Bindings, bound: NodeId, reports: m
     const head = syntax.constraintHead(bound);
     const binding = bindings.coreType(head);
     if (binding === null) return 0;
-    if (binding.kind === "ConstructorBound" && syntax.childCount(bound) === 2) {
+    if (binding.isConstructorBound() && syntax.childCount(bound) === 2) {
         const argument = syntax.child(bound, 1);
         if (syntax.kind(argument) === "IntegerArgument") {
             const span = syntax.span(argument);
@@ -84,25 +84,26 @@ export class Kinds {
                         else if (!reports.report(Finding.kindBound(syntax.span(bound)))) return false;
                         continue;
                     }
-                    if (role.kind === "ComptimeOperation" && syntax.childCount(binder) === 2) continue;
-                    if (role.kind === "ConstructorBound" && syntax.childCount(binder) === 2) {
+                    if (role.isComptimeOperation() && syntax.childCount(binder) === 2) continue;
+                    if (role.isConstructorBound() && syntax.childCount(binder) === 2) {
                         arity = readArity(syntax, bindings, bound, reports);
                         if (reports.stopped()) return false;
                         if (arity > 0) types.declareKind(owner, position, arity);
                         continue;
                     }
-                    if (role.kind !== "Capability" || head.index() !== bound.index()) {
+                    if (!role.isCapability() || head.index() !== bound.index()) {
                         if (!reports.report(Finding.kindBound(syntax.span(bound)))) return false;
                         continue;
                     }
-                    const previous = this.first.insert(binder.index(), role.position, head.index());
+                    const previous = this.first.insert(binder.index(), role.id.position, head.index());
                     if (previous !== null && !reports.report(Finding.duplicate(syntax.span(head), syntax.span(new NodeId(previous))))) return false;
-                    if (role.name === "Sendable" || role.name === "Shareable") {
+                    const requirement = role.requirement();
+                    if (requirement === "Sendable" || requirement === "Shareable") {
                         this.constrained.insert(owner.index(), 0, 0);
-                        types.declareThread(owner, position, role.name);
+                        types.declareThread(owner, position, requirement);
                         continue;
                     }
-                    if (!grantsTransfer(transfer, role.name)) transfer = role.name;
+                    if (!grantsTransfer(transfer, requirement)) transfer = requirement;
                 }
                 if (transfer !== null) {
                     this.constrained.insert(owner.index(), 0, 0);

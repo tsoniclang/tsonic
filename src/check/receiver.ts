@@ -303,7 +303,7 @@ class ReplacementGraph {
                 const definition = bindings.definition(owner);
                 const role = bindings.decorator(owner);
                 if (path.whole() && role !== null) {
-                    return reports.report(Finding.release(role.kind === "DropDecorator" ? "DROP03" : "FINISH03",
+                    return reports.report(Finding.release(role.isDropDecorator() ? "DROP03" : "FINISH03",
                         syntax.span(site), syntax.span(definition)));
                 }
                 if (!this.through(syntax, definition, path, reports)) return false;

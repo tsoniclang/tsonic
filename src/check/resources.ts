@@ -1,5 +1,5 @@
 import type { ExpressionPosition } from "./position.js";
-import type { Resource } from "../model/core.js";
+import type { CoreDeclaration } from "../model/core.js";
 import type { NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import type { mut } from "../platform/core.js";
@@ -12,7 +12,7 @@ import type { Initialization } from "./initialization.js";
 import { type Action, EvaluationAction, PayloadSelection, ResourceBuild, type ResourceOperation, ResourceTarget } from "./operations.js";
 
 export function constructResource(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
-    resource: Resource, reports: mut<Reports>): ResourceBuild | null {
+    resource: CoreDeclaration, reports: mut<Reports>): ResourceBuild | null {
     const target = syntax.child(node, 0);
     const name = syntax.child(target, 0);
     const supplied = syntax.childCount(target) - 1;
@@ -39,7 +39,7 @@ export function constructResource(syntax: Syntax, headers: mut<Headers>, builder
         inputs.append(payload);
         parameters.append(payload, ownedPassing);
     }
-    const type = headers.editTypes().library(resource.name, inputs);
+    const type = headers.editTypes().library(resource.library(), inputs);
     builder.decide(name, new EvaluationAction("ResourceName", type));
     builder.decide(target, new EvaluationAction("ResourceConstructor", type));
     const binding = headers.types().ownedBinding();

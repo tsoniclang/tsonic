@@ -117,8 +117,8 @@ export class Visit {
         if (kind === "Index" && this.next === 1) return headers.editTypes().primitive("UInt32");
         if (kind === "Coalesce") return this.expected ?? this.present;
         if (kind === "Throw" || kind === "Return" || kind === "Yield" || kind === "Let" || kind === "Const" || kind === "GroupedExpression" || (kind === "Conditional" && this.next !== 0)
-            || (this.intrinsic !== null && (this.intrinsic.kind === "OverflowScope" || this.intrinsic.kind === "ComptimeOperation"
-                || this.intrinsic.kind === "MoveOperation"))) return this.expected;
+            || (this.intrinsic !== null && (this.intrinsic.isOverflowScope() || this.intrinsic.isComptimeOperation()
+                || this.intrinsic.isMoveOperation()))) return this.expected;
         if (this.dependent !== null && this.next === 1) {
             const types = headers.types();
             const slot = operatorSlot(this.operator);

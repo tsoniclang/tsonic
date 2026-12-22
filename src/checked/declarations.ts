@@ -91,7 +91,7 @@ export function checkContract(syntax: Syntax, bindings: Bindings, headers: Heade
     const head = syntax.constraintHead(claim);
     if (bodies.useAt(head, context) !== "TypeHead") throw new Error("Missing constraint head");
     const role = bindings.coreType(head);
-    if (role !== null && role.kind === "Capability" && head.index() === claim.index()) return null;
+    if (role !== null && role.isCapability() && head.index() === claim.index()) return null;
     const binding = bindings.sourceType(head);
     if (binding === null || syntax.kind(binding.site) !== "Interface") throw new Error("Invalid constraint");
     if (claim.index() !== head.index()) {

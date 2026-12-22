@@ -88,7 +88,7 @@ export class Retention {
 
 function destination(syntax: Syntax, builder: BodyBuilder, node: NodeId, action: Action,
     reports: mut<Reports>): InvocationTarget | null {
-    if (action.kind === "ResourceBuild") return action.resource.name === "Shared" || action.resource.name === "Mutex" ? opaqueTarget : null;
+    if (action.kind === "ResourceBuild") return action.resourceKind === "Shared" || action.resourceKind === "Mutex" ? opaqueTarget : null;
     return invokedDefinition(syntax, builder, node, action, reports);
 }
 

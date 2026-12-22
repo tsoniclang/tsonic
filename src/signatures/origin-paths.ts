@@ -199,12 +199,12 @@ export function loanPaths(syntax: Syntax, bindings: Bindings, annotation: NodeId
                     } else if (!descend(syntax, bindings, target.owner, scope, cursor.opaque, walk, reports)) return null;
                     continue;
                 }
-            } else if (role !== null && (role.kind === "BorrowAccess" || role.kind === "MutableAccess")) {
-                access = role.kind === "MutableAccess" ? mutableMode : readMode;
-            } else if (role !== null && (role.kind === "OriginContract" || role.kind === "OwnedAccess")
-                || (role !== null && role.kind === "Collection" && role.name === "FixedArray")) {
+            } else if (role !== null && (role.isBorrowAccess() || role.isMutableAccess())) {
+                access = role.isMutableAccess() ? mutableMode : readMode;
+            } else if (role !== null && (role.isOriginContract() || role.isOwnedAccess())
+                || (role !== null && role.isCollection() && role.name === "FixedArray")) {
                 if (syntax.childCount(node) > 1) {
-                    walk.visit(syntax.child(node, 1), null, actuals, cursor.opaque || role.kind === "Collection");
+                    walk.visit(syntax.child(node, 1), null, actuals, cursor.opaque || role.isCollection());
                 }
                 continue;
             } else continue;

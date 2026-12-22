@@ -573,7 +573,7 @@ export class Frame {
             const source = builder.decision(syntax.child(this.node, 1));
             const domain = numeric(types.kind(source.type));
             if (domain === null || right === null) throw new Error("Missing numeric source");
-            return result(types, action, convert(number(right), domain, action.target.scalar.domain, action.policy, codec));
+            return result(types, action, convert(number(right), domain, action.target.domain, action.policy, codec));
         }
         if (action.kind === "Compound" || action.kind === "Arithmetic") {
             if (left === null || right === null) throw new Error("Missing arithmetic operand");
@@ -594,7 +594,7 @@ export function scalarOwner(syntax: Syntax, types: Types, action: LocalAction, i
 }
 
 export function eligible(syntax: Syntax, types: Types, action: Action, required: boolean, executing: boolean, instances: Instances, instance: InstanceId | null): boolean {
-    if (action.kind === "ResourceBuild") return required && action.resource.name === "Error";
+    if (action.kind === "ResourceBuild") return required && action.resourceKind === "Error";
     if (action.kind === "FixedArrayElements" || action.kind === "FixedArrayZero" || action.kind === "FinFrom") return required;
     if (action.kind === "TypeTest") {
         return instance !== null || (!types.open(action.target.pattern) && !types.open(action.partition.matched));

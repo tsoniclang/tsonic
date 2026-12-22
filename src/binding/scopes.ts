@@ -1,9 +1,9 @@
 import { NodeList } from "../model/id-lists.js";
-import { coreModule, unreachable, type Collection, type CoreCatalog, type CoreDecorator, type DecoratorKind, type CoreType, type CoreValue, typeRole, valueRole } from "../model/core.js";
+import { coreModule, unreachable, type CoreDeclaration, type CoreCatalog, type DecoratorKind, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId, ScopeId } from "../model/ids.js";
 import { operatorKey, type SlotOperator } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, isUint32, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -119,9 +119,9 @@ export class Bindings {
     private readonly symbols: Links;
 
     private constructor(syntax: owned<Syntax>, rows: owned<BindingRows>, symbols: owned<Links>) {
-        this.tree = syntax;
-        this.rows = rows;
-        this.symbols = symbols;
+        this.tree = move(syntax);
+        this.rows = move(rows);
+        this.symbols = move(symbols);
     }
 
     syntax(): borrow<Syntax> { return this.tree; }
@@ -267,7 +267,7 @@ export class Bindings {
         if (syntax.childCount(binder) !== 2) return null;
         const bound = syntax.child(binder, 1);
         const binding = this.coreType(syntax.constraintHead(bound));
-        return binding !== null && binding.kind === "ComptimeOperation" ? bound : null;
+        return binding !== null && binding.isComptimeOperation() ? bound : null;
     }
 
     valueParameter(owner: DeclarationId, name: NameId): NodeId | null {
@@ -316,7 +316,7 @@ export class Bindings {
         return this.rows.heads.sourceAt(this.typeCode(site));
     }
 
-    coreType(site: NodeId): CoreType | null {
+    coreType(site: NodeId): CoreDeclaration | null {
         return this.rows.heads.coreType(this.typeCode(site));
     }
 
@@ -324,7 +324,7 @@ export class Bindings {
         return this.rows.heads.sourceAt(link.type);
     }
 
-    linkCore(link: NamedLink): CoreType | null {
+    linkCore(link: NamedLink): CoreDeclaration | null {
         return this.rows.heads.coreType(link.type);
     }
 
@@ -345,14 +345,14 @@ export class Bindings {
 
     hasDecorator(id: DeclarationId, kind: DecoratorKind): boolean {
         const binding = this.decorator(id);
-        return binding !== null && binding.kind === kind;
+        return binding !== null && binding.decorator() === kind;
     }
 
-    decorator(id: DeclarationId): CoreDecorator | null {
+    decorator(id: DeclarationId): CoreDeclaration | null {
         const position = this.rows.decorators.lookup(id.index(), 0);
         if (position === null) return null;
         const value = this.core().at(position);
-        if (value.kind === "ReferenceDecorator" || value.kind === "DropDecorator" || value.kind === "FinishDecorator") return value;
+        if (value.isReferenceDecorator() || value.isDropDecorator() || value.isFinishDecorator()) return value;
         throw new Error("Invalid decorator binding");
     }
 
@@ -371,14 +371,14 @@ export class Bindings {
         return syntax.kind(name) === "ValueName" ? this.expressionValue(owner, name) : null;
     }
 
-    finFactory(owner: DeclarationId, call: NodeId): Collection | null {
+    finFactory(owner: DeclarationId, call: NodeId): CoreDeclaration | null {
         const syntax = this.syntax();
         const member = syntax.ungroup(syntax.child(call, 0));
         if (syntax.kind(member) !== "Member" || syntax.spelling(syntax.child(member, 1)) !== "from") return null;
         const base = syntax.ungroup(syntax.child(member, 0));
         if (syntax.kind(base) !== "ValueName") return null;
         const value = this.coreValue(this.expressionValue(owner, base));
-        return value !== null && value.kind === "Collection" && value.name === "Fin" ? value : null;
+        return value !== null && value.isCollection() && value.name === "Fin" ? value : null;
     }
 
     expressionValue(owner: DeclarationId, node: NodeId): ValueBinding | null {
@@ -409,7 +409,7 @@ export class Bindings {
         return parameter === null ? this.moduleValue(node) : ValueBinding.staticParameter(parameter.site);
     }
 
-    coreValue(binding: ValueBinding | null): CoreValue | null {
+    coreValue(binding: ValueBinding | null): CoreDeclaration | null {
         const position = binding === null ? null : binding.corePosition();
         if (position === null) return null;
         const value = valueRole(this.core().at(position));
@@ -435,7 +435,7 @@ export class Bindings {
     }
 
     static resolve(syntax: owned<Syntax>, rows: owned<BindingRows>, symbols: owned<Links>, reports: mut<Reports>): Bindings | null {
-        let owner = new Bindings(syntax, rows, symbols);
+        let owner = new Bindings(move(syntax), move(rows), move(symbols));
         return owner.resolveNames(reports) ? owner : null;
     }
 
@@ -450,7 +450,7 @@ export class Bindings {
             return !reports.stopped();
         }
         const table = this.coreValue(binding);
-        if (table === null || table.kind !== "OperatorTable") {
+        if (table === null || !table.isOperatorTable()) {
             const first = binding.firstSource();
             const original = first === null ? null : this.nameNode(first);
             return reports.report(Finding.operator("OP01", this.tree.span(base), original === null ? null : this.tree.span(original)));
@@ -459,10 +459,10 @@ export class Bindings {
         if (slot === null) return reports.report(Finding.operator("OP01", this.tree.span(name), this.tree.span(base)));
         const next = rowCount(this.rows.operatorGroups);
         const known = this.rows.operators.insert(owner.index(), operatorPosition(slot), next);
-        if (known === null) appendRow(this.rows.operatorGroups, new OperatorGroup(table.position, slot, Family.single(method)));
+        if (known === null) appendRow(this.rows.operatorGroups, new OperatorGroup(table.id.position, slot, Family.single(method)));
         else {
             const extended = this.rows.heads.extend(rowAt(this.rows.operatorGroups, known).family, method, this.tree.definitionCount());
-            replaceRow(this.rows.operatorGroups, known, new OperatorGroup(table.position, slot, extended));
+            replaceRow(this.rows.operatorGroups, known, new OperatorGroup(table.id.position, slot, extended));
         }
         this.rows.operatorMethods.insert(method.index(), 0, known ?? next);
         return true;
@@ -545,7 +545,7 @@ export class Bindings {
                 && this.tree.kind(this.tree.ungroup(this.tree.argument(node, 0))) === "Arrow") inlineCall = node;
             if (kind === "Arrow") {
                 const target = inlineCall === null ? null : this.coreValue(this.callTarget(this.declarationAt(next - 1), inlineCall));
-                if (target === null || target.kind !== "UnsafeOperation" || this.tree.parameterCount(node) !== 0) pendingArrow = node;
+                if (target === null || !target.isUnsafeOperation() || this.tree.parameterCount(node) !== 0) pendingArrow = node;
                 inlineCall = null;
             }
             if (kind === "Catch") pendingCatch = node;
@@ -590,9 +590,9 @@ export class Bindings {
                 const value = this.coreValue(binding);
                 const name = this.tree.nameId(node);
                 const target = this.tree.kind(this.tree.definition(next - 1));
-                if (value !== null && ((value.kind === "ReferenceDecorator" && target === "Class")
-                    || ((value.kind === "DropDecorator" || value.kind === "FinishDecorator") && target === "Method"))) {
-                    this.rows.decorators.insert(next - 1, 0, value.position);
+                if (value !== null && ((value.isReferenceDecorator() && target === "Class")
+                    || ((value.isDropDecorator() || value.isFinishDecorator()) && target === "Method"))) {
+                    this.rows.decorators.insert(next - 1, 0, value.id.position);
                 } else if (!this.broken(name, false)) {
                     const first = binding === null ? null : binding.firstSource();
                     const origin = first !== null ? this.nameNode(first)
@@ -611,7 +611,7 @@ export class Bindings {
                 const owner = this.declarationAt(next - 1);
                 const binding = this.callTarget(owner, pendingCall);
                 const value = this.coreValue(binding);
-                if (value !== null && value.kind === "PatternOperation") {
+                if (value !== null && value.isPatternOperation()) {
                     patternCall = pendingCall;
                     patternEnd = this.tree.subtreeEnd(node);
                 }
@@ -644,7 +644,7 @@ export class Bindings {
                 let target = this.variable(declaration, name) ?? this.symbols.type(this.rows.heads, name);
                 if (target === 0 && !this.symbols.broken(name, false) && this.core().prelude) {
                     const core = typeRole(this.core().lookup(coreModule, this.tree.spelling(node)));
-                    if (core !== null) target = core.position + 1;
+                    if (core !== null) target = core.id.position + 1;
                 }
                 this.rows.resolutions.append(target);
                 if (target === 0 && !this.symbols.broken(name, false)) {
@@ -655,8 +655,8 @@ export class Bindings {
                     const application = new NodeId(position - 1);
                     const role = this.rows.heads.coreType(target);
                     if (this.tree.kind(application) !== "TypeApplication") continue;
-                    if (role !== null && (role.kind === "BorrowAccess" || role.kind === "MutableAccess"
-                        || role.kind === "OriginContract") && this.tree.childCount(application) >= 3) {
+                    if (role !== null && (role.isBorrowAccess() || role.isMutableAccess()
+                        || role.isOriginContract()) && this.tree.childCount(application) >= 3) {
                         const first = this.tree.child(application, 2).index();
                         const end = this.tree.subtreeEnd(application);
                         if (!reports.admitWork("binding", end - first, this.tree.span(application))) return false;
@@ -669,7 +669,7 @@ export class Bindings {
                             const owner = this.declarationAt(declaration);
                             this.bindInputs(locals, owner, application, parameters);
                         }
-                    } else if (role !== null && role.kind === "Collection"
+                    } else if (role !== null && role.isCollection()
                         && this.tree.childCount(application) === role.arity() + 1) {
                         const owner = this.declarationAt(declaration);
                         this.bindExtent(locals, owner, application);
@@ -694,7 +694,7 @@ export class Bindings {
                     if (declared !== null) {
                         const parameters = this.tree.typeParameters(this.definition(declared));
                         if (parameters !== null) this.bindInputs(locals, owner, new NodeId(position - 1), parameters);
-                    } else if (role !== null && role.kind === "Collection") {
+                    } else if (role !== null && role.isCollection()) {
                         const application = new NodeId(position - 1);
                         if (this.tree.childCount(application) === role.arity() + 1) {
                             this.bindExtent(locals, owner, application);
@@ -793,5 +793,5 @@ export function bindProject(closure: owned<Closure>, prelude: boolean, reports: 
     if (!heads(closure.syntax, rows, reports)) return null;
     const symbols = Links.bind(closure, rows.heads, reports);
     if (symbols === null) return null;
-    return Bindings.resolve(closure.syntax, rows, symbols, reports);
+    return Bindings.resolve(closure.syntax, move(rows), move(symbols), reports);
 }

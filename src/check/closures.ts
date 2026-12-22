@@ -1,5 +1,5 @@
 import type { Bindings } from "../binding/scopes.js";
-import type { MoveOperation } from "../model/core.js";
+import type { CoreDeclaration } from "../model/core.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -101,9 +101,9 @@ export function closureAction(syntax: Syntax, builder: mut<BodyBuilder>, types: 
 
 export class PendingArrow implements ImplicitlyCopyable {
     readonly site: NodeId;
-    readonly movement: MoveOperation | null;
+    readonly movement: CoreDeclaration | null;
 
-    constructor(site: NodeId, movement: MoveOperation | null) {
+    constructor(site: NodeId, movement: CoreDeclaration | null) {
         this.movement = movement;
         this.site = site;
     }
@@ -137,10 +137,10 @@ export class PendingArrow implements ImplicitlyCopyable {
 
 export function contextualArrow(syntax: Syntax, bindings: Bindings, owner: DeclarationId, node: NodeId): PendingArrow | null {
     let site = syntax.ungroup(node);
-    let movement: MoveOperation | null = null;
+    let movement: CoreDeclaration | null = null;
     if (syntax.kind(site) === "Call" && syntax.typeArguments(site) === null && syntax.argumentCount(site) === 1) {
         const operation = bindings.coreValue(bindings.callTarget(owner, site));
-        if (operation === null || operation.kind !== "MoveOperation") return null;
+        if (operation === null || !operation.isMoveOperation()) return null;
         movement = operation;
         site = syntax.ungroup(syntax.argument(site, 0));
     }

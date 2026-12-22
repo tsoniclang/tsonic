@@ -177,7 +177,7 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
     let parent = editLast(cursor.pending);
     const kind = syntax.kind(parent.node);
     if (kind === "GroupedExpression" || kind === "Conditional" || kind === "Coalesce" || kind === "Member"
-        || parent.intrinsic !== null && parent.intrinsic.kind === "UnsafeOperation") {
+        || parent.intrinsic !== null && parent.intrinsic.isUnsafeOperation()) {
         parent.obligation = source;
         return true;
     }
@@ -214,7 +214,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
         if (inspecting && !reports.admitWork("candidate", 1, syntax.span(node))) return null;
         const kind = syntax.kind(node);
         if (kind === "Call" && current.next === 1) {
-            if (current.intrinsic !== null && current.intrinsic.kind === "UnsafeOperation" && inlineOperand(syntax, node) === null) {
+            if (current.intrinsic !== null && current.intrinsic.isUnsafeOperation() && inlineOperand(syntax, node) === null) {
                 reports.report(Finding.external("UNSAFE02", syntax.span(node), null));
                 return null;
             }
@@ -240,7 +240,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 if (reports.stopped() || builder.preparation.pending()) return null;
             }
             composed = null;
-            const child = current.intrinsic !== null && current.intrinsic.kind === "UnsafeOperation"
+            const child = current.intrinsic !== null && current.intrinsic.isUnsafeOperation()
                 ? syntax.arrowBody(syntax.ungroup(syntax.argument(node, 0))) : syntax.child(node, current.slot(current.next));
             const position = kind === "Member" ? receiverPosition
                 : kind === "Assign" && current.next === 0 ? writePosition
@@ -255,7 +255,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 || kind === "Throw" || (kind === "Return" && cursor.returnsValue(headers))
                 || ((kind === "Let" || kind === "Const") && (annotation === null || headers.loanAccess(bindings, annotation).value()))
                 || (kind === "Assign" && current.next === 1 && !loanField) || (current.resultPosition
-                && (current.intrinsic !== null && current.intrinsic.kind === "UnsafeOperation" || kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && current.next !== 0)));
+                && (current.intrinsic !== null && current.intrinsic.isUnsafeOperation() || kind === "Coalesce" || kind === "GroupedExpression" || (kind === "Conditional" && current.next !== 0)));
             let expected = current.childType(syntax, bindings, headers, builder, reports);
             if (reports.stopped() || builder.preparation.pending()) return null;
             current.next += 1;
@@ -283,13 +283,13 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (current.blocked) locals.writes.enter(false);
             if (!prepareInputs(syntax, bindings, headers, builder, locals, child, reports)) return null;
             let operand = new Visit(syntax, bindings, owner, child, result, expected,
-                current.checked || current.intrinsic !== null && current.intrinsic.kind === "OverflowScope", position, headers, builder, reports);
+                current.checked || current.intrinsic !== null && current.intrinsic.isOverflowScope(), position, headers, builder, reports);
             operand.deferJoin = deferJoin;
-            operand.moving = current.intrinsic !== null && current.intrinsic.kind === "MoveOperation" || (kind === "GroupedExpression" && current.moving);
-            if (current.intrinsic !== null && current.intrinsic.kind === "UnsafeOperation") operand.acknowledgement = node;
+            operand.moving = current.intrinsic !== null && current.intrinsic.isMoveOperation() || (kind === "GroupedExpression" && current.moving);
+            if (current.intrinsic !== null && current.intrinsic.isUnsafeOperation()) operand.acknowledgement = node;
             else if (kind === "GroupedExpression") operand.acknowledgement = current.acknowledgement;
             operand.inactiveRoot = current.operandRegion(child);
-            operand.runtime = current.runtime && !current.blocked && (current.intrinsic === null || current.intrinsic.kind !== "ComptimeOperation");
+            operand.runtime = current.runtime && !current.blocked && (current.intrinsic === null || !current.intrinsic.isComptimeOperation());
             appendRow(cursor.pending, operand);
             if (reports.stopped()) return null;
             continue;
@@ -563,7 +563,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             visit.candidates = null;
             if (methods !== null) parent.selectMethods(move(methods));
         }
-        if ((visit.intrinsic === null || visit.intrinsic.kind !== "OverflowScope") && (visit.protectedOperation || checked)) {
+        if ((visit.intrinsic === null || !visit.intrinsic.isOverflowScope()) && (visit.protectedOperation || checked)) {
             parent.protectedOperation = true;
         }
         if (visit.conditionalExit && syntax.kind(parent.node) === "GroupedExpression") parent.conditionalExit = true;
