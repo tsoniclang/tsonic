@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { test } from "node:test";
+import * as host from "@tsonic/host";
+import { build } from "../cases/current.mjs";
+import { cases } from "./cases.mjs";
+import { chosen } from "./catalog.mjs";
+import { projectOfCommand } from "./command.mjs";
+import { reasonFor } from "./intended.mjs";
+import { judge } from "./judge.mjs";
+import { runAll } from "./output.mjs";
+import { divided, owners } from "./profile.mjs";
+import { counts, growthTable } from "./report.mjs";
+import { samples } from "./samples.mjs";
+import { shape, shapeNames, shapeSize } from "./shapes.mjs";
+
+const made = { outcome: { accepted: true }, output: { files: 1, bytes: 9 }, exports: [], runs: [{ status: 0, output: "1\n", error: null }] };
+const finding = (code, start) => ({ code, module: ["app", "a"], start, end: start + 1, related: [], expected: null });
+
+test("a result is one of five, and the first difference is named", () => {
+    assert.equal(judge(made, made, null).result, "agree");
+    assert.equal(judge(made, { unwritten: "Unimplemented body form" }, null).result, "not written yet");
+    assert.equal(judge({ failed: "Error" }, made, null).result, "not comparable");
+    assert.deepEqual(judge(made, { failed: "Error: x" }, "known"), { result: "differ", text: "Error: x" });
+    const other = { ...made, runs: [{ status: 0, output: "2\n", error: null }] };
+    assert.match(judge(made, other, null).text, /^run 1: .*1\\n.* was, .*2\\n.* is$/);
+    assert.deepEqual(judge(made, other, "known"), { result: "intended", text: "known" });
+    assert.match(judge(made, made, "known").text, /still listed/);
+    const one = { outcome: { refused: [finding("BODY02", 1), finding("BODY02", 4)] } }, two = { outcome: { refused: [finding("BODY02", 1), finding("BODY02", 5)] } };
+    assert.match(judge(one, two, null).text, /^finding 2: /);
+    assert.match(judge(made, one, null).text, /^accepted was, refused with .*BODY02/);
+    assert.equal(judge(one, { outcome: { refused: one.outcome.refused.map(row => ({ ...row, expected: "Int32" })) } }, null).result, "agree");
+});
+
+test("the words of a command become a project, and a missing file is no project", () => {
+    const words = ["--diagnostics", "3", "--out", "out", "--library", "a.ts", "--export", "f", "--export", "g", "b.ts"];
+    const project = projectOfCommand(words, { "a.ts": "1", "b.ts": { base64: "/w==" } });
+    assert.deepEqual([project.library, project.exports, project.roots, project.limits.diagnostics], [true, ["f", "g"], [["project", "a.ts"]], 3]);
+    assert.deepEqual(project.modules.map(row => [row.module, [...row.bytes]]), [["a.ts", [49]], ["b.ts", [255]]]);
+    assert.equal(projectOfCommand(words, { "a.ts": "1" }), null);
+});
+
+test("every case and every sample of the handbook is a project, and names choose groups and files", async () => {
+    const projects = new Map([...await cases(), ...await samples()]), names = [...projects.keys()];
+    assert.ok(chosen(names, ["handbook/example"]).length === 1 && chosen(names, ["cases/numbers"]).length > 100);
+    assert.throws(() => chosen(names, ["handbook/exampl"]), /No such project/);
+    assert.equal(reasonFor("cases/syntax/source-surfaces:unknown-escapes-have-exact-source-1")?.includes("escape"), true);
+    for (const name of [...chosen(names, ["handbook"]), "cases/failure/order:owners-end-between-error-handler"]) {
+        const { modules, roots, files, runs } = await projects.get(name)();
+        assert.ok(modules.length > 0 && roots.length > 0, name);
+        for (const { arguments: words } of runs) assert.ok(files[words[0]] !== undefined || words[0].startsWith("out/"), name);
+    }
+});
+
+// A shape with a mistake would measure the refusal. Some need parts of the compiler that are not written yet.
+test("every shape is a correct program, except the one with findings", () => {
+    for (const name of shapeNames) {
+        assert.ok(shapeSize(name) > 0);
+        let result;
+        try {
+            result = host.checkSource(build(host, shape(name, 10)));
+        } catch (error) {
+            assert.match(error.message, /Unimplemented/, name);
+            continue;
+        }
+        assert.deepEqual([result.issue, result.limit], [null, null], name);
+        assert.deepEqual(result.diagnostics.map(row => row.code), name === "findings" ? Array(10).fill("BODY02") : [], name);
+    }
+});
+
+test("a module belongs to the file with all its functions, and a sample to the first stage on its stack", () => {
+    const sources = [{ stage: "base", names: new Set(["same"]) }, { stage: "verify", names: new Set(["walk", "same"]) }, { stage: "names", names: new Set(["bind"]) }];
+    const text = names => names.map(name => "function " + name + "() {}").join("\n");
+    const stageOf = owners([{ path: "m0.mjs", text: text(["same", "$function1"]) }, { path: "m1.mjs", text: text(["walk", "same$2"]) }, { path: "m2.mjs", text: text(["$function2"]) }], sources);
+    assert.deepEqual([...stageOf], [["m0.mjs", "base"], ["m1.mjs", "verify"]]);
+    const node = (id, functionName, url, children) => ({ id, callFrame: { functionName, url }, children });
+    const nodes = [node(1, "(root)", "", [2, 4, 5]), node(2, "walk", "file:///x/m1.mjs", [3]), node(3, "same", "file:///x/m0.mjs"), node(4, "same", "file:///x/m0.mjs"), node(5, "(garbage collector)", "")];
+    assert.deepEqual(divided({ nodes, samples: [2, 3, 4, 5], timeDeltas: [1000, 2000, 3000, 4000] }, stageOf), { verify: 3, other: 3, "garbage collection": 4 });
+});
+
+test("growth is judged on the last doubling, and only where it can be measured", () => {
+    const row = verify => ({ outcome: { accepted: true }, stages: { names: 10, verify } });
+    const text = growthTable([{ name: "square 5", results: [2, 8, 32, 128].map(row) }, { name: "small 5", results: [1, 1, 1, 4].map(row) }]);
+    assert.match(text, /square 5 .* 1\.72 !\s+verify 2\.0 \(128\)/);
+    assert.match(text, /small 5 .*-/);
+    assert.match(counts([{ name: "a/b", result: "agree" }]), /a\s+1\s+0\s+0\s+0\s+0/);
+});
+
+test("an output runs with the files beside it, and the name of the first module is filled in", async () => {
+    await mkdir(".temp", { recursive: true });
+    const folder = await mkdtemp(resolve(".temp/output-"));
+    await mkdir(join(folder, "out"));
+    await writeFile(join(folder, "out/manifest.json"), JSON.stringify({ entries: [{ name: "f", module: "module7.mjs" }] }));
+    await writeFile(join(folder, "out/module7.mjs"), "export const f = () => 42;\n");
+    const files = { "a.mjs": 'import { f } from "./out/@entry"; console.log(f());', "b.mjs": 'throw new RangeError("no");' };
+    const runs = await runAll(folder, { files, runs: [{ arguments: ["a.mjs"] }, { arguments: ["b.mjs"] }] });
+    assert.deepEqual(runs, [{ status: 0, output: "42\n", error: null }, { status: 1, output: "", error: "RangeError: no" }]);
+});
