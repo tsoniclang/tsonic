@@ -159,7 +159,7 @@ A full expression that owns temporaries has a `Scope` of its own.
 
 `ScopeExit { scope, edge, releases }`. There is one for each scope and each edge that goes out of it. An operation that can fail before `tx` is acquired and one that can fail after it have different exits. Equal lists of releases are stored once, so a target can compare them by identity and print one cleanup for many edges.
 
-An edge that goes out of several scopes has one exit for each, inside out. A finalizer between two of them runs between their releases. `closed` does not enter a handler. So the `failed` and the `closed` edge of the same operation can have different lists, and a target compares them for each scope. A target with `finally` and a target with jumps read the same table.
+An edge that goes out of several scopes has one exit for each, inside out. A finalizer between two of them runs between their releases. `closed` does not enter a handler. So the `closed` edge of an operation can leave scopes that its `failed` edge does not leave. A target with `finally` and a target with jumps read the same table.
 
 **Releases that fail.** A cleanup method cannot let an error out. Closing a task or a sequence can still end with an error, from a written finalizer or from a task that the platform supplies. The error goes the way of any other failure: the rest of the same list is released, then the scopes around it, and a handler of the source catches it.
 
@@ -176,6 +176,16 @@ The `released` edge describes this. An operation has one if control continues no
 If the last operation of a scope is a `Write` whose own releases can fail as well, the exit of that scope is for the first of the two points. For the scopes around it the lists are equal. A failure that is already on its way needs no edge: the lists of its `failed` edge stay valid, and the new error takes the place of the old one.
 
 A release can fail if the cleanup of its type reaches a task, a sequence, a function, an interface value or an open type. A target skips the edge if the closed type has nothing to close. `fails(operation)` says it separately, because the rule for cleanup methods looks at written failures only.
+
+**Closing.** A body that is closed while it waits cannot go on. The `closed` edge goes out of all scopes and enters no handler around the suspension. This stays so if something on the way fails:
+
+- An error of a release, or an error that a finalizer lets out, takes the place of the one before. It passes the handlers around the suspension as well. The remaining finalizers and releases run, and the last error arrives at whoever closed the body.
+- A `try` with a handler that is inside a running finalizer works as always, because the suspension is not in it.
+- A finalizer around a suspension can therefore let an error out while the body is closed. Its operations that can fail have exits for all scopes around it, also for those outside of a handler that catches the error at other times.
+- The `failed` and the `closed` edge of one operation have the same list in every scope that both leave, because in both cases the operation has taken its inputs and given no result.
+
+        try { using child = start(); await other(); } catch (error) { note(1); }
+        await last();      // not reached while closing, also if closing `child` fails
 
 **Finalizers.** `continuations(protect)` lists the edges that wait while the finalizer runs, each with the slot that holds its value, and where each goes afterwards. If the finalizer leaves by itself, the exits of that `Leave` contain the release of the waiting value.
 
