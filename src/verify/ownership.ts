@@ -172,7 +172,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (missing === null) return target;
         const direct = this.records.subjects.object(missing).same(start);
         const origin = this.body.rows.operations.at(operation).origin;
-        const site = early && direct ? this.records.evidence.member(origin, 0) : this.records.evidence.span(origin);
+        const site = early && direct ? this.records.evidence.member(origin, 0) : this.records.evidence.place(origin);
         this.refuse(early && direct ? issueFIELD05 : issueMOVE02, site, missing);
         return target;
     }
@@ -208,7 +208,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const missing = present(stateOf(this.records.subjects, held, target.subject))
             ? hole(this.records.subjects, held, target.subject) : null;
         if (missing !== null) {
-            const site = this.records.span(operation);
+            const site = this.records.evidence.place(this.body.rows.operations.at(operation).origin);
             this.refuse(issueMOVE02, site, missing);
             return;
         }

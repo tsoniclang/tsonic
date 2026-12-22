@@ -1,3 +1,4 @@
+import { PairIndex } from "../base/pair-index.js";
 import { IdList } from "../base/id-list.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -13,7 +14,7 @@ import { partition } from "../types/patterns.js";
 import { kindNever } from "../types/domains.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
-import { type ExpressionId, Negation, Tested, View } from "./expressions.js";
+import { type ExpressionId, Negation, Read, Tested, View } from "./expressions.js";
 
 type States = Facts<Region, TypeRow>;
 export type Exits = Paths<Region, TypeRow>;
@@ -78,6 +79,8 @@ class Answer {
 
 export class Narrowing {
     facts: States;
+    // Only local declarations that also occur as possible static arguments.
+    inputs: PairIndex;
     private latest: List<Answer>;
     // The places whose fact a change has removed while a finalizer is open, and where each open finalizer starts.
     written: IdList<Region>;
@@ -85,6 +88,7 @@ export class Narrowing {
 
     constructor() {
         this.facts = new Facts<Region, TypeRow>();
+        this.inputs = new PairIndex();
         this.latest = createList<Answer>();
         this.written = new IdList<Region>();
         this.watches = createList<uint32>();
@@ -109,12 +113,12 @@ export class Narrowing {
         return place === null ? null : this.facts.get(place);
     }
 
-    // A fact with the type of the place itself is about a function. Nobody can store another kind of function there.
+    // A fact with the declared type of a local is about a function. Nobody can store another kind of function there.
     exclusive(this: mut<Narrowing>, rows: mut<TypedRows>, id: ExpressionId, site: Span, reports: mut<Reports>): void {
         rows.write(id);
-        const fact = this.current(rows, id);
-        if (fact !== null && fact.same(rows.expressions.at(id).type)) return;
         const view = rows.expressions.at(id).meaning;
+        const fact = is<Read>(view) ? this.current(rows, id) : null;
+        if (fact !== null && is<Read>(view) && fact.same(rows.locals.at(view.local).type)) return;
         this.remove(rows, id, is<View>(view) && view.payload, site, reports);
     }
 

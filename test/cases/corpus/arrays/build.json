@@ -155,7 +155,7 @@
           "name": "only-length-decided-at-specialization-7",
           "source": "import {FixedArray,Fin} from \"tsonic/collections\";function build<T,N extends comptime<uint32>>():void{new FixedArray<T,N>();}function run():void{build<string,0>();}export function main(): void {}",
           "refused": [
-            { "code": "FINISH02", "at": "new FixedArray<T,N>();", "start": 102, "end": 124, "related": [{ "at": "new FixedArray<T,N>()", "start": 102, "end": 123 }] }
+            { "code": "FINISH02", "at": "new FixedArray<T,N>()", "start": 102, "end": 123, "related": [{ "at": "new FixedArray<T,N>()", "start": 102, "end": 123 }] }
           ]
         },
         {

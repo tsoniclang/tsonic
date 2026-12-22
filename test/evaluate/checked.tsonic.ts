@@ -39,6 +39,7 @@ class Answers implements Evidence {
         return row.value.bits.low;
     }
     filled(origin: Origin): Span { return this.span(origin); }
+    place(origin: Origin): Span { return this.span(origin); }
     root(origin: Origin): Span { return this.span(origin); }
     member(origin: Origin, depth: uint32): Span { return this.span(origin); }
     method(origin: Origin): Span | null { return null; }

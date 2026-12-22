@@ -1,3 +1,4 @@
+import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { Leave, ReturnExit } from "../core/control.js";
@@ -5,7 +6,7 @@ import { type Edge, wayCompleted } from "../core/edge.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
 import type { PlaceId } from "../core/place.js";
-import { InputSlot } from "../core/slot.js";
+import { InputSlot, Slot } from "../core/slot.js";
 import { issueFINISH02, issueMOVE02 } from "../diagnostics/codes.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -265,7 +266,9 @@ export function replacedPart(records: mut<Records>, place: PlaceId, operation: O
     const duty = records.evidence.duty(records.body.rows.places.at(place).type);
     if (duty.same(dutyNothing)) return noReleases();
     if (!duty.same(dutyFinish)) return records.lists.part(place, duty.same(dutyPlain));
+    const root = records.body.rows.places.at(place).root;
     const site = records.span(operation);
-    records.blame(new Misuse(issueFINISH02, site, site));
+    const related = is<Id<Slot>>(root) ? records.source(records.subjects.slot(root), site) : site;
+    records.blame(new Misuse(issueFINISH02, site, related));
     return noReleases();
 }

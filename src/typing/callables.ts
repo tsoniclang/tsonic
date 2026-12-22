@@ -54,6 +54,16 @@ export function noteFunction(context: Context, rows: mut<TypedRows>, id: Express
     return id;
 }
 
+// The arm of a choice that can change a capture, or the expression itself.
+function changing(rows: TypedRows, id: ExpressionId): ExpressionId {
+    let current = id;
+    while (true) {
+        const form = rows.expressions.at(current).meaning;
+        if (!is<Choice>(form)) return current;
+        current = rows.changes(form.yes) ? form.yes : form.no;
+    }
+}
+
 // The arrow, or the declaration of the local that holds it.
 function origin(context: Context, rows: TypedRows, id: ExpressionId): NodeId {
     let current = id;
@@ -61,7 +71,7 @@ function origin(context: Context, rows: TypedRows, id: ExpressionId): NodeId {
         const value = rows.expressions.at(current);
         const form = value.meaning;
         if (is<Transfer>(form)) current = form.operand;
-        else if (is<Choice>(form)) current = rows.changes(form.yes) ? form.yes : form.no;
+        else if (is<Choice>(form)) current = changing(rows, current);
         else if (is<ArrowValue>(form)) return form.arrow;
         else {
             if (!is<Read>(form) || !rows.locals.at(form.local).content.owned()) return value.node;
@@ -75,8 +85,9 @@ function origin(context: Context, rows: TypedRows, id: ExpressionId): NodeId {
 export function settled(context: Context, rows: TypedRows, id: ExpressionId, reports: mut<Reports>): boolean {
     if (!rows.changes(id)) return true;
     const syntax = context.bindings.syntax();
-    const site = syntax.span(rows.expressions.at(id).node);
-    reports.report(Finding.plain(issueARROW02, site, syntax.span(origin(context, rows, id))));
+    const arm = changing(rows, id);
+    const site = syntax.span(rows.expressions.at(arm).node);
+    reports.report(Finding.plain(issueARROW02, site, syntax.span(origin(context, rows, arm))));
     return false;
 }
 

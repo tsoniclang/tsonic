@@ -14,11 +14,12 @@ import { Locations, type Sites } from "../instances/checks.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
 import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
-import { ClassHeader, type Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
+import { ClassHeader } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
 import { Call, Construct, Index, Member } from "../syntax/expression.js";
-import { Assignment, Local, Uninitialized } from "../syntax/statement.js";
+import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statement.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ungroup } from "../typing/calls.js";
@@ -97,8 +98,14 @@ export class BodyEvidence implements Evidence {
 
     private syntax(): borrow<Syntax, this> { return this.demand.bindings.syntax(); }
 
+    // The operand of an explicit transfer, or the assignment of a statement without the semicolon.
     private operand(origin: Origin): NodeId {
-        if (!origin.role.same(roleTransfer)) return origin.node;
+        if (!origin.role.same(roleTransfer)) {
+            const statement = this.syntax().production(origin.node);
+            if (!is<Evaluation>(statement)) return origin.node;
+            const written = statement.expression.of(origin.node);
+            return is<Assignment>(this.syntax().production(written)) ? written : origin.node;
+        }
         const call = this.syntax().production(origin.node);
         if (!is<Call>(call)) throw new Error("Missing explicit transfer");
         return ungroup(this.syntax(), this.syntax().child(origin.node, call.inputs.first));
@@ -124,6 +131,12 @@ export class BodyEvidence implements Evidence {
         if (depth === null) return node.same(origin.node) ? this.span(origin) : this.syntax().span(node);
         if (depth >= names.count()) return this.span(origin);
         return this.syntax().span(names.at(names.count() - 1 - depth));
+    }
+
+    place(origin: Origin): Span {
+        const node = this.operand(origin);
+        const written = this.syntax().production(node);
+        return is<Assignment>(written) ? this.syntax().span(written.target.of(node)) : this.span(origin);
     }
 
     filled(origin: Origin): Span {

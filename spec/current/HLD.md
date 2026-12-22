@@ -243,6 +243,10 @@ Example of the intended style (lowering/coalesce.ts):
 - A captured value that is missing at the end of an arrow is ARROW02 at the closing brace, not at the whole body. A moving arrow inside an arrow that does not move is ARROW02 at the captured value, because the outer arrow cannot give it. The previous compiler reported the hole at the end of the outer arrow.
 - If an arrow has a finding, the name that it would have been stored in gives no LOCAL01.
 - Returning an arrow that changes a local is ARROW02, not ORIGIN02. Taking a value that has to be finished into a closure is only ARROW02, without the FINISH02 that follows from it.
+- FINISH02 for a value that is overwritten is at the assignment, without its semicolon, and relates to the declaration of the destination. For a field it relates to the field. The previous compiler related the write, the method or the constructor.
+- DROP03 for a hook that hands its receiver on is at the argument or the arrow that carries it, for example at `other` in `let other = reborrow(this); reset(other);`. If the hook can also fail, that is a finding of its own.
+- A hole in the receiver of a method call is at the receiver, without the name of the method. The place of an argument does not include the parentheses around it.
+- An access in a branch that never returns does not conflict with an argument that is already prepared, because the call is never made: `write(value, flag ? stop(value) : 0)`. The same holds for a call behind `true ||`.
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
 ## 12. Order of work

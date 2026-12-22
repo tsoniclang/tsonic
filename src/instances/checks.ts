@@ -10,7 +10,8 @@ import type { OperationRow } from "../core/operation.js";
 import { issueCALL02, issueINDEX01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, is, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList } from "../platform/list.js";
+import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation.js";
 import { partition } from "../types/patterns.js";
@@ -70,7 +71,7 @@ export class Dimensions {
         if (size === null) throw new Error("Open array length");
         if (size === op.elements.count) return true;
         const site = this.sites.array(origin);
-        reports.report(Finding.difference(issueCALL02, site, this.site, size, op.elements.count));
+        reports.report(Finding.difference(issueCALL02, site, null, size, op.elements.count));
         return false;
     }
 }
@@ -78,6 +79,7 @@ export class Dimensions {
 // The open partition says what could match. Only the applied pattern decides what does match.
 export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, dimensions: Dimensions,
     reports: mut<Reports>): boolean {
+    const first = reports.findingCount();
     const site = dimensions.site;
     let valid = true;
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
@@ -95,6 +97,11 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
         const split = partition(types, source, pattern, reports, site);
         if (split === null) return false;
         map.matches.insert(op.result.position, 0, split.matched.position);
+    }
+    if (!valid && !reports.stopped()) {
+        let requests = createList<Span>();
+        appendRow(requests, site);
+        reports.attachRequests(first, move(requests));
     }
     return valid;
 }

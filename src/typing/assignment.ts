@@ -23,6 +23,7 @@ import { Request } from "./operands.js";
 import { arithmetic, ArithmeticRequest, shiftInRange } from "./operators.js";
 import { rights, writable } from "./places.js";
 import { Grant, lasting } from "./transfers.js";
+import { remember, resolve } from "./static.js";
 import { checkExpression } from "./spine.js";
 import { Declaration, Store, Update } from "./statements.js";
 
@@ -49,9 +50,10 @@ function declaredType(context: Context, annotation: NodeId): TypeId {
 export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Binding | Uninitialized,
     reports: mut<Reports>): Declaration | null {
     if (!is<Binding>(data)) {
+        const annotation = data.annotation.of(node);
+        if (!resolve(context, annotation, reports)) return null;
         const syntax = context.bindings.syntax();
         const name = data.name.of(node);
-        const annotation = data.annotation.of(node);
         const type = declaredType(context, annotation);
         if (!context.headers.loanAccess(annotation).value()) {
             reports.report(Finding.plain(issueLOAN01, syntax.span(node), null));
@@ -64,6 +66,7 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     const name = data.name.of(node);
     const source = data.value.of(node);
     const annotation = data.annotation === null ? null : data.annotation.of(node);
+    if (annotation !== null && !resolve(context, annotation, reports)) return null;
     const required = annotation === null ? null : declaredType(context, annotation);
     const expression = checkExpression(context, rows, new Request(source, required, false), reports);
     if (expression === null) return null;
@@ -89,7 +92,10 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     const local = new Local(name, spelling(syntax, name), type, mode, mutable);
     const id = rows.locals.declare(node, local);
     if (mutable) declareFunction(context, rows, id, expression);
-    else rows.known.bind(id, expression);
+    else {
+        rows.known.bind(id, expression);
+        if (mode.owned()) remember(context, rows, id, node, expression);
+    }
     return new Declaration(id, input);
 }
 
@@ -135,5 +141,6 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
         rows.fail(expression);
         fail(context, site, reports);
     }
+    context.flow.exclusive(rows, id, context.bindings.syntax().span(target), reports);
     return new Update(id, selected, expression, fails);
 }

@@ -8,7 +8,7 @@ import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { is, move, type mut, type owned } from "../platform/core.js";
 import type { List } from "../platform/list.js";
-import type { Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
 import { Constructor, Routine } from "../syntax/declaration.js";
 import { routineFunction, routineMethod, routineStaticMethod } from "../syntax/declaration-roles.js";
 import type { TypedBody } from "../typing/body.js";

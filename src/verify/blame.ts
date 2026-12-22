@@ -13,7 +13,7 @@ import { everything, type Recording } from "./recording.js";
 import { Endings, Search, Window } from "./uses.js";
 
 export function spanOf(ledger: Ledger, operation: OperationId): Span {
-    return ledger.evidence.span(ledger.body.rows.operations.at(operation).origin);
+    return ledger.evidence.place(ledger.body.rows.operations.at(operation).origin);
 }
 
 function named(ledger: Ledger, slot: SlotId): boolean { return ledger.body.rows.slots.at(slot).name !== null; }
@@ -72,7 +72,7 @@ export class Blame {
             return false;
         }
         const related = filledAt(ledger, slot, site);
-        this.overlapping(ledger, held, cause, related);
+        this.overlapping(ledger, held, cell, cause, related);
         const support = ledger.supportOf(held, cause);
         const whole = ledger.supports.whole(support);
         ledger.store(held, cause, whole);
@@ -86,16 +86,17 @@ export class Blame {
         const window = new Window(ledger.scopes.filler(pin), operation);
         if (!this.search.alone(ledger, held, this.endings, cell, window)) return;
         const related = filledAt(ledger, pin, spanOf(ledger, operation));
-        this.overlapping(ledger, held, cell, related);
+        this.overlapping(ledger, held, cell, cell, related);
     }
 
-    // Each operation that has broken the loan of a temporary before its use.
-    private overlapping(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, cause: RegionId, related: Span): void {
+    // Each operation that has broken the loan of a temporary before its use. `cause` is the loan that it broke first.
+    private overlapping(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, cell: RegionId, cause: RegionId,
+        related: Span): void {
         const support = ledger.supportOf(held, cause);
         const breaks = ledger.supports.at(support).breaks;
         for (let position: uint32 = 0; position < ledger.supports.operations.count(breaks); position += 1) {
             const by = ledger.supports.operations.at(breaks, position);
-            const maker = ledger.maker(cause, by);
+            const maker = ledger.maker(cause, by) ?? ledger.maker(cell, by);
             const source = maker === null ? related : ledger.evidence.filled(ledger.body.rows.operations.at(maker).origin);
             this.add(new Misuse(issueACCESS03, spanOf(ledger, by), source));
         }
@@ -149,7 +150,7 @@ export class Blame {
             if (named(ledger, root) || lost) this.add(new Misuse(issueLOAN02, site, declared(ledger, root, site)));
             else {
                 const related = filledAt(ledger, slot, site);
-                this.overlapping(ledger, held, cause, related);
+                this.overlapping(ledger, held, cells.at(position), cause, related);
             }
         }
     }

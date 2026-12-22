@@ -8,6 +8,7 @@ import type { RegionId, Regions } from "../flow/regions.js";
 import { LocalValue, ParameterValue } from "../names/symbol.js";
 import { Error, type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
+import { Literal } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Id } from "../base/id.js";
 import { kindNominal, kindUnion } from "../types/domains.js";
@@ -203,7 +204,9 @@ function declaration(context: Context, rows: TypedRows, place: ExpressionId): No
         if (is<Projection>(part)) current = part.base;
         else if (is<Element>(part)) current = part.base;
         else {
-            const name = context.bindings.value(row.node);
+            // `this` has no name to look up.
+            const self = is<Literal>(context.bindings.syntax().production(row.node));
+            const name = self ? null : context.bindings.value(row.node);
             if (is<LocalValue>(name)) return name.site;
             if (!is<Read>(part)) throw new Error("Expected a name from outside");
             return rows.locals.at(part.local).site;

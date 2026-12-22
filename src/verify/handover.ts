@@ -13,6 +13,7 @@ import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { Ledger, Lending, Reach } from "./access.js";
+import { dutyFinish } from "./evidence.js";
 import { captureNumber, closureOwner, type DemandId, type Demands, type Owner, ownerOf, partBehind, partFirst,
     partLoan } from "./demands.js";
 import { Misuse } from "./journal.js";
@@ -157,7 +158,9 @@ export class Handover {
         return null;
     }
 
+    // Nobody can replace a value that has to be finished. The write itself is refused.
     wrote(this: mut<Handover>, ledger: mut<Ledger>, reach: Reach, operation: OperationId): void {
+        if (ledger.evidence.duty(reach.type).same(dutyFinish)) return;
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const region = rowAt(reach.ends, position).region;
             this.record(ledger, region, null, operation);

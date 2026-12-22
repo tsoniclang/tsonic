@@ -256,7 +256,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "t = new Tx()", "start": 210, "end": 222, "related": [{ "at": "t = new Tx();", "start": 210, "end": 223 }] }
+            { "code": "FINISH02", "at": "t = new Tx()", "start": 210, "end": 222, "related": [{ "at": "t: mut<Tx>", "start": 190, "end": 200 }] }
           ]
         },
         {
@@ -269,7 +269,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "t = new Tx()", "start": 257, "end": 269, "related": [{ "at": "t = new Tx();", "start": 257, "end": 270 }] }
+            { "code": "FINISH02", "at": "t = new Tx()", "start": 257, "end": 269, "related": [{ "at": "t: mut<Tx>", "start": 237, "end": 247 }] }
           ]
         }
       ]

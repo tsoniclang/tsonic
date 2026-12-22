@@ -61,6 +61,8 @@ export interface Evidence {
     span(origin: Origin): Span;
     // Where a value came from. For a written move or copy that is the whole call and not only its operand.
     filled(origin: Origin): Span;
+    // The destination of an assignment. For any other origin the same as `span`.
+    place(origin: Origin): Span;
     // The name in the source at the root of the place that the origin names, and the name of the field at this depth
     // below the root. If there is none, the same as `span`.
     root(origin: Origin): Span;

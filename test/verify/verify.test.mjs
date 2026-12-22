@@ -40,7 +40,7 @@ function check(body, instances = [], work = most) {
         const code = client.codeAt(answer, i);
         assert.equal(client.foundLength(answer, i), { LOCAL01: 1, FIELD05: 2 }[code] ?? 0, code);
         const related = label(client.declaredAt(answer, i));
-        assert.equal(client.declaredLength(answer, i), code === "FINISH02" && related.startsWith("s") ? 3 : 0, code);
+        assert.equal(client.declaredLength(answer, i), ["FINISH02", "ARROW02"].includes(code) && related.startsWith("s") ? 3 : 0, code);
         finds.push([code, label(client.foundAt(answer, i)), related].join(" "));
     }
     const result = { answer, stopped: client.stopped(answer), finds: finds.sort(), exits: null };
@@ -556,7 +556,7 @@ test("accepted random bodies with protected regions release each owner once and 
 test("a captured value is whole when the closure ends", () => {
     // Type 4 owns two parts. The capture is slot 0.
     const slots = [{ kind: "capture", type: 4 }, { kind: "temporary", type: 1 }, { kind: "temporary", type: 1 }, { kind: "temporary", type: 0 }];
-    const run = (operations, extra = {}) => check({ slots, operations, ...extra }).finds;
+    const run = (operations, extra = {}) => check({ slots, operations, ...extra }, instances).finds;
     const move = { kind: "move", to: 1, from: [0, 1] }, fill = { kind: "write", value: 2, to: [0, 1] };
     const make = instance => ({ kind: "call", to: 2, instance, inputs: [] });
     assert.deepEqual(run([move]), ["ARROW02 1 s0"]);

@@ -363,8 +363,9 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const region = rowAt(reach.ends, 0).region;
         if (this.body.rows.slots.at(this.ledger.rootOf(region)).name !== null) return;
         const cells = this.ledger.storage.all(region, reach.type, reach.content.owned());
+        const sources = this.ledger.storage.ofSlot(value);
         for (let position: uint32 = 0; position < rowCount(this.moved); position += 1) {
-            this.ledger.made(cells.at(position), rowAt(this.moved, position), by);
+            this.ledger.made(cells.at(position), rowAt(this.moved, position), sources.at(position), by);
         }
     }
 

@@ -19,6 +19,7 @@ import { conversion } from "./conversions.js";
 import { Element, type ExpressionId, Faulty, FinFrom, Rights, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { rights } from "./places.js";
+import { resolve } from "./static.js";
 import { Grant } from "./transfers.js";
 
 export class Collection implements ImplicitlyCopyable {
@@ -71,22 +72,24 @@ export function array(context: mut<Context>, node: NodeId, target: NodeId, count
         return null;
     }
     const first = syntax.child(target, 1);
+    const second = syntax.child(target, 2);
+    if (!resolve(context, first, reports) || !resolve(context, second, reports)) return null;
     const element = context.headers.typeAt(first);
-    const extent = context.headers.typeAt(syntax.child(target, 2));
+    const extent = context.headers.typeAt(second);
     if (element === null || extent === null) return null;
     const types = context.headers.types();
     const kind = types.kind(element);
     if (kind.same(kindVoid)) {
-        reports.report(Finding.plain(issueSIG01, syntax.span(first), null));
+        reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(first), null));
         return null;
     }
-    const site = syntax.span(node);
+    const site = context.bindings.syntax().span(node);
     const size = types.size(extent);
     const fill = count === 0 && !types.emptyExtent(extent) && (kind.numeric() || kind.same(kindBoolean)
         || accepts(types, element, types.existingPrimitive(kindAbsence), reports, site));
     if (reports.stopped()) return null;
     if (!fill && size !== null && size !== count) {
-        reports.report(Finding.difference(issueCALL02, site, syntax.span(target), size, count));
+        reports.report(Finding.difference(issueCALL02, site, context.bindings.syntax().span(target), size, count));
         return null;
     }
     let inputs = new IdList<TypeRow>();
@@ -104,7 +107,9 @@ export function factory(context: mut<Context>, node: NodeId, callee: NodeId, lis
         reports.report(Finding.difference(issueSIG03, syntax.span(list ?? callee), null, 1, count));
         return null;
     }
-    const extent = context.headers.typeAt(syntax.child(list, 0));
+    const argument = syntax.child(list, 0);
+    if (!resolve(context, argument, reports)) return null;
+    const extent = context.headers.typeAt(argument);
     if (extent === null) return null;
     let inputs = new IdList<TypeRow>();
     inputs.append(extent);
@@ -112,7 +117,7 @@ export function factory(context: mut<Context>, node: NodeId, callee: NodeId, lis
     let arms = new IdList<TypeRow>();
     arms.append(finite);
     arms.append(context.headers.types().existingPrimitive(kindAbsence));
-    const result = context.headers.editTypes().union(arms, reports, syntax.span(node));
+    const result = context.headers.editTypes().union(arms, reports, context.bindings.syntax().span(node));
     if (result === null) return null;
     const input = context.headers.types().existingPrimitive(kindUInt32);
     return new Collection(Destination.parameter(input, callee), result, false, finite);

@@ -53,6 +53,8 @@ A direct literal in a call has no default type. Decode it under the selected sta
 5. Reject outstanding holes and recheck static domains and all restrictions on the complete vector. Check arguments in source order with their instantiated expectations. Preserve exclusive effects inside the trial for later arguments. Grade each argument as exact or inclusion. A deferred choice that succeeds counts as inclusion. One candidate wins if it is no worse everywhere and better somewhere than every other candidate. Equal or incomparable best candidates are ambiguous. Ownership cannot break a tie.
 6. Append the winner's rows once and commit its facts and grants. Discard the other overlays. On failure keep the applicable reason and related declaration or parameter sites in source order. For a compound operator take the original place and indices once, check the chosen result against the destination and write it back.
 
+A local with a known immutable scalar has a flow fact on the root of its storage. A move invalidates that fact and an incoming path without the fact precludes static use at a join. A static use of a moved local gives LOCAL01 with the name at the declaration. A runtime parameter or an unknown scalar cannot supply a static argument and gives KIND03.
+
 An immutable scalar initializer supplies its known value on paths where the local is live. Its value ends at a move. Join by agreement on every incoming path. A moved static argument rules out that interpretation alone. Body annotations, constructor heads and patterns consult the same environment. A module constant or an open evaluation request uses the contract of [part 7](07-evaluation.md).
 
 ## 4. Loops
@@ -85,7 +87,7 @@ A value of an unknown type `T` or an application `F<T>` might need explicit comp
 
 ### Lengths and indices
 
-In `a[0]` on `FixedArray<int32, N>`, the open body compares an ordinary index with a `StaticConstant(uint32, N)`. The same length operand serves `Fin.from<N>(i)`. Neither test can assume the length. Resolve the operand against the applied environment, then check the known index and the size of every explicit initializer. For `N = 0`, the first example gives INDEX01 on `0` with `a` as the related place. For `N = 1` the index is in range. A runtime index still needs a check. Only a scalar constant can enter the program for this term.
+In `a[0]` on `FixedArray<int32, N>`, the open body compares an ordinary index with a `StaticConstant(uint32, N)`. The same length operand serves `Fin.from<N>(i)`. Neither test can assume the length. Resolve the operand against the applied environment, then check the known index and the size of every explicit initializer. For `N = 0`, the first example gives INDEX01 on `0` with `a` and the call that supplied the length as the related sites, in that order. For `N = 1` the index is in range. A runtime index still needs a check. Only a scalar constant can enter the program for this term.
 
 For a count mismatch that depends on specialization, CALL02 points at the construction and relates the first call that requested that closed key. Carry this site across forwarding in a template. It has no part in key equality. A count already known in the source continues to relate the constructor head.
 

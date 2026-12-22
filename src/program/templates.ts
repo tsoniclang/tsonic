@@ -12,7 +12,7 @@ import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, type List, rowAt, rowCount } from "../platform/list.js";
-import type { Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
 import { Demands } from "../verify/demands.js";
 import { Demand } from "./demand.js";
 import { Groups } from "./groups.js";

@@ -14,7 +14,7 @@ import { Conversion, type GroupCode, type References, type Template } from "../i
 import { Arrows } from "../lowering/closures.js";
 import { Error, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt } from "../platform/list.js";
-import type { Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
 import type { Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation.js";

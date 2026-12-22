@@ -8,7 +8,7 @@ import type { Verified } from "../core/verified.js";
 import { spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { move, type mut, type owned, type uint32 } from "../platform/core.js";
-import type { Headers } from "../signatures/publication.js";
+import type { Headers } from "../signatures/completed.js";
 import type { ModuleKey } from "../source/project.js";
 import type { NodeId } from "../syntax/node.js";
 import { PassingMode, type TypeId } from "../types/type-rows.js";

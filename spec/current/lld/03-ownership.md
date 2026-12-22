@@ -96,6 +96,8 @@ An unfinished object is one owner from the moment the last field is filled, not 
 
 Each edge gives at most one MOVE02: for the first owner in the order of release, with its first hole in order of declaration, from outside to inside. FINISH02 comes once for each owner on each edge. An owner with a hole is reported only for the hole. A temporary has no brace: at a `completed` edge its finding is at the operation that filled it, and at every other edge this operation is the related position.
 
+An assignment has two positions. `Evidence.span` is the whole assignment without the semicolon, for a value that is lost by it (FINISH02). `Evidence.place` is its destination, for everything that is wrong with the way to it (MOVE02, LOAN02, ACCESS03). For any other operation both are the same.
+
 Three differences from 0.2.0 are intended. It puts FINISH02 and FIELD01 at the normal end of a block on the opening brace, and MOVE02 on the closing one. Here all of them are on the closing brace, where the owner is lost. It also does not report a hole on a `failed` edge if the body has another finding. Here both are reported. And if two owners are not finished at one edge, it reports only the first one.
 
 ## 3. Releases
@@ -254,13 +256,13 @@ If this fails, one loan is the **cause**: the nearest one, from the used loan ou
 | a named slot | LOAN02 with the declaration of this slot. The position is the use. If a temporary is used, it is the operation that filled it. |
 | a temporary | ACCESS03 at each operation that broke it, with the operation that filled the used slot |
 
-A temporary was filled after a use of everything it depends on. So for its use only the breaks between these two operations count. The others have a finding already. After ACCESS03 the breaks are removed, so it comes once. Several uses of a named loan give several findings, as in 0.2.0. A refused operation gives its result no loans, and a refused write leaves its place as it is.
+A temporary was filled after a use of everything it depends on. So for its use only the breaks between these two operations count. The others have a finding already. If the arms of a choice have put different loans into the used slot, the related site is the arm whose loan is broken: `x` for `two(b ? x : y, x)`. An arm that is a choice again passes on the site of its own arm, and `x ?? y` counts as a choice. After ACCESS03 the breaks are removed, so it comes once. Several uses of a named loan give several findings, as in 0.2.0. A refused operation gives its result no loans, and a refused write leaves its place as it is.
 
     two(x, x)                    // ACCESS03: the second x breaks the first loan, and the call uses it
     see(mk(x).v) + x             // allowed: nothing uses the temporary view after `x` is read
     g(q.n, p.n)                  // q is mut<P> = p: LOAN02 at `q.n`, with the declaration of q
 
-**The end of a scope.** Slots end in the order of release: temporaries, then names, the last one first. The hook of an owner is a use after everything before it in this order has ended. So the rule marks for each edge which slots have ended on it already. A cleanup that needs one of them, or a broken loan, is LOAN02 at the edge, or at the closing brace. It comes once for each owner. This finds more than 0.2.0:
+**The end of a scope.** Slots end in the order of release: temporaries, then names, the last one first. The hook of an owner is a use after everything before it in this order has ended. So the rule marks for each edge which slots have ended on it already. A cleanup that needs one of them, or a broken loan, is LOAN02 at the edge, or at the closing brace. A function value or an interface value does not say by its type what its release uses. `ClosureBuild` and `InterfaceBuild` mark the entries of its loans (`cleans`) if a captured or contained value has such a hook, and then the release uses every loan of the value. It comes once for each owner. This finds more than 0.2.0:
 
     let g: H; let r = new R(1); g = new H(r);    // LOAN02: r ends first, and the hook of g reads it
 

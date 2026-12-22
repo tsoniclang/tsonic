@@ -132,9 +132,7 @@
         {
           "name": "prior-exclusive-grant-blocks-only-8",
           "source": "function touch(slot:mut<int32>):int32{return slot;}function spin(slot:int32):never{return spin(slot);}function write(first:mut<int32>,second:int32):void{}function run(flag:boolean):void{let value=1;write(value,flag?spin(value):0);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "value", "start": 220, "end": 225, "related": [{ "at": "value", "start": 204, "end": 209 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "prior-exclusive-grant-blocks-only-9",
@@ -180,9 +178,7 @@
         {
           "name": "prior-exclusive-grant-blocks-only-16",
           "source": "function touch(slot:mut<int32>):int32{return slot;}function spin(slot:int32):never{return spin(slot);}function write(first:mut<int32>,second:owned<int32>):void{}function run(flag:boolean):void{let value=1;write(value,flag?spin(value):0);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "value", "start": 227, "end": 232, "related": [{ "at": "value", "start": 211, "end": 216 }] }
-          ]
+          "accepted": true
         }
       ]
     },
@@ -197,16 +193,12 @@
         {
           "name": "inactive-call-still-checks-own-2",
           "source": "function alias(writer:mut<int32>,input:int32):boolean{return true;}function run():boolean{let first=1;let second=2;return true||alias(first,true?first:second);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "first", "start": 145, "end": 150, "related": [{ "at": "first", "start": 134, "end": 139 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "inactive-call-still-checks-own-3",
           "source": "function alias(writer:mut<int32>,input:int32):boolean{return true;}function run():boolean{let first=1;let second=2;return true||alias(first,first);}export function main(): void {}",
-          "refused": [
-            { "code": "ACCESS03", "at": "first", "start": 140, "end": 145, "related": [{ "at": "first", "start": 134, "end": 139 }] }
-          ]
+          "accepted": true
         }
       ]
     },

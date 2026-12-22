@@ -261,10 +261,12 @@ export class Ledger {
         }
     }
 
-    // One arm of a choice stores its loan in the cell.
-    made(this: mut<Ledger>, cell: RegionId, support: SupportId, by: OperationId): void {
+    // One arm of a choice stores its loan in the cell. The arm can be a choice again: `source` is its cell.
+    made(this: mut<Ledger>, cell: RegionId, support: SupportId, source: RegionId, by: OperationId): void {
         for (let position: uint32 = 0; position < this.supports.entryCount(support); position += 1) {
-            this.makers.insert(cell.position, this.supports.entryAt(support, position).region.position, by.position);
+            const region = this.supports.entryAt(support, position).region.position;
+            const inner = this.makers.lookup(source.position, region);
+            this.makers.insert(cell.position, region, inner === null ? by.position : inner);
         }
     }
 

@@ -181,6 +181,7 @@ class Answers implements Evidence, SourceIndex {
 
     // The length says which one it was.
     filled(origin: Origin): Span { return this.span(origin); }
+    place(origin: Origin): Span { return this.span(origin); }
     root(origin: Origin): Span { return this.wide(origin, 1); }
     member(origin: Origin, depth: uint32): Span { return this.wide(origin, 2 + depth); }
 

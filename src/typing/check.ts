@@ -40,11 +40,14 @@ class Checker {
     rows: TypedRows;
     readonly annotation: NodeId;
     readonly output: BodyResult;
+    // The findings before the body.
+    readonly before: uint32;
 
-    constructor(annotation: NodeId, rows: owned<TypedRows>, output: BodyResult) {
+    constructor(annotation: NodeId, rows: owned<TypedRows>, output: BodyResult, before: uint32) {
         this.rows = move(rows);
         this.output = output;
         this.annotation = annotation;
+        this.before = before;
     }
 
     private test(this: mut<Checker>, context: mut<Context>, node: NodeId,
@@ -85,6 +88,8 @@ class Checker {
         let header = exits(mark);
         context.flow.collect(header, context.headers.editTypes(), site, reports);
         const boundary = this.rows.boundary();
+        const annotations = context.headers.annotationMark();
+        const inputs = context.flow.inputs.count();
         while (!reports.stopped()) {
             header.resume(context.flow.facts);
             const findings = reports.beginFlow();
@@ -105,6 +110,8 @@ class Checker {
             if (context.exits.active && context.flow.collect(header, context.headers.editTypes(), site, reports)) {
                 reports.discardFlow(findings);
                 this.rows.rewind(boundary);
+                context.headers.rewindAnnotations(annotations);
+                while (context.flow.inputs.count() > inputs) context.flow.inputs.pop();
                 context.exits.closeLoop(context.flow.facts, true);
                 context.flow.forgetAnswer();
                 continue;
@@ -260,8 +267,8 @@ class Checker {
     }
 }
 
-// What holds at the end of every body. `before` is the number of findings before it.
-function completed(context: mut<Context>, checker: owned<Checker>, body: NodeId, root: StatementId | null, before: uint32,
+// What holds at the end of every body.
+function completed(context: mut<Context>, checker: owned<Checker>, body: NodeId, root: StatementId | null,
     reports: mut<Reports>): TypedBody | null {
     if (root === null || reports.stopped()) return null;
     const kind = context.headers.types().kind(context.result);
@@ -271,7 +278,7 @@ function completed(context: mut<Context>, checker: owned<Checker>, body: NodeId,
         const closing = new Span(span.key(), span.end() - 1, span.end());
         reports.report(Finding.difference(issueBODY01, closing, written.span(checker.annotation), typeName(kind), "Fallthrough"));
     }
-    if (reports.stopped() || reports.findingCount() !== before) return null;
+    if (reports.stopped() || reports.findingCount() !== checker.before) return null;
     // A refused readonly store leaves other paths to check for uninitialized fields.
     if (checker.output.constructing && !installations(context, checker.rows, root, reports)) return null;
     if (reports.stopped()) return null;
@@ -291,11 +298,10 @@ export class ArrowBodies implements Bodies {
         if (node === null || !is<Arrow>(data)) throw new Error("Expected an arrow");
         const body = data.body.of(node);
         const annotation = data.annotation === null ? node : data.annotation.of(node);
-        let checker = new Checker(annotation, move(inputs), output);
-        const before = reports.findingCount();
+        let checker = new Checker(annotation, move(inputs), output, reports.findingCount());
         const root = is<Block>(syntax.production(body)) ? checker.statement(context, body, reports)
             : checker.expression(context, node, body, reports);
-        return completed(context, move(checker), body, root, before, reports);
+        return completed(context, move(checker), body, root, reports);
     }
 }
 
@@ -310,8 +316,7 @@ export function checkBody(context: mut<Context>, reports: mut<Reports>): TypedBo
     const annotation = is<Routine>(data) ? data.result.of(definition) : data.name.of(definition);
     let inputs = new TypedRows();
     const output = bindInputs(context, data, inputs);
-    let checker = new Checker(annotation, move(inputs), output);
-    const before = reports.findingCount();
+    let checker = new Checker(annotation, move(inputs), output, reports.findingCount());
     const root = checker.statement(context, body, reports);
-    return completed(context, move(checker), body, root, before, reports);
+    return completed(context, move(checker), body, root, reports);
 }
