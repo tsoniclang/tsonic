@@ -2,7 +2,7 @@ import { Id } from "../../src/base/id.js";
 import type { Body } from "../../src/core/body.js";
 import type { Target } from "../../src/core/call.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../../src/core/constant.js";
-import type { InstanceKey } from "../../src/core/key.js";
+import type { BodyId, InstanceKey } from "../../src/core/key.js";
 import type { Field } from "../../src/core/layout.js";
 import type { OperationRow } from "../../src/core/operation.js";
 import type { Origin } from "../../src/core/origin.js";
@@ -15,12 +15,12 @@ import type { ProgramRows } from "../../src/program/program.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../../src/source/limits.js";
 import { ModuleKey } from "../../src/source/project.js";
 import { Span } from "../../src/source/span.js";
-import type { TypeId } from "../../src/types/type-rows.js";
+import type { Input, TypeId } from "../../src/types/type-rows.js";
 import { solve, Summaries } from "../../src/verify/effects.js";
 import { type Duty, dutyNothing, dutyPlain, dutyRelease, type Evidence, type LoanPosition,
     type OriginPromise } from "../../src/verify/evidence.js";
 import { Handover } from "../../src/verify/handover.js";
-import { instanceOwner, Replacements } from "../../src/verify/replacement.js";
+import { Demands, instanceOwner } from "../../src/verify/demands.js";
 import { verify } from "../../src/verify/verify.js";
 
 class Answers implements Evidence {
@@ -29,11 +29,11 @@ class Answers implements Evidence {
     constructor(rows: ProgramRows) { this.rows = rows; }
 
     span(origin: Origin): Span { return new Span(new ModuleKey("app", "a"), origin.node.position, origin.node.position); }
-    truth(constant: ConstantId): boolean {
+    truth(constant: ConstantId): boolean | null {
         const row: Constant = this.rows.constants.at(constant);
         return is<ScalarConstant>(row) && row.value.bits.low === 1;
     }
-    index(constant: ConstantId): uint32 {
+    index(constant: ConstantId): uint32 | null {
         const row: Constant = this.rows.constants.at(constant);
         if (!is<ScalarConstant>(row)) throw new Error("The index is not a number");
         return row.value.bits.low;
@@ -53,8 +53,13 @@ class Answers implements Evidence {
     loanCount(type: TypeId): uint32 { return 0; }
     loan(type: TypeId, position: uint32): LoanPosition { throw new Error("The type has no loans"); }
     loanField(type: TypeId, position: uint32, depth: uint32): uint32 { throw new Error("The type has no loans"); }
-    promiseCount(target: Target, callee: TypeId | null): uint32 { return 0; }
-    promise(target: Target, callee: TypeId | null, position: uint32): OriginPromise { throw new Error("The call has no origins"); }
+    promiseCount(target: Target | null, callee: TypeId | null): uint32 { return 0; }
+    promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise { throw new Error("The call has no origins"); }
+    reference(type: TypeId): boolean { return false; }
+    inputCount(type: TypeId): uint32 { throw new Error("The type is not a function"); }
+    input(type: TypeId, position: uint32): Input { throw new Error("The type is not a function"); }
+    parameter(body: BodyId, position: uint32): Span { throw new Error("The body has no declaration"); }
+    returns(target: Target, callee: TypeId | null): boolean { return true; }
     ownPromiseCount(): uint32 { return 0; }
     ownPromise(position: uint32): OriginPromise { throw new Error("The body has no origins"); }
 
@@ -91,14 +96,14 @@ export function checked(body: owned<Body>, rows: ProgramRows): Verified {
     const limits = new ProjectLimits(new SourceLimits(most, most, most, most), new AnalysisLimits(128, most, most),
         new EvaluationLimits(most, most, most));
     let reports = new Reports(limits, new Counter(budgetWork, most));
-    let summaries = new Summaries();
+    let summaries = new Summaries(rows.instances.count() + 64);
     const known = rows.instances.count();
     for (let instance: uint32 = 0; instance < known + 64; instance += 1) {
         summaries.declare(true);
-        if (instance >= known || failing(rows.instances.at(new Id<InstanceKey>(instance)).code)) summaries.effects.fail(new Id<InstanceKey>(instance));
+        if (instance >= known || failing(rows.instances.at(new Id<InstanceKey>(instance)).code)) summaries.fail(new Id<InstanceKey>(instance));
     }
-    let replacements = new Replacements();
-    let handover = new Handover(instanceOwner(new Id<InstanceKey>(known)), replacements);
+    let demands = new Demands();
+    let handover = new Handover(instanceOwner(new Id<InstanceKey>(known)), demands);
     const verified = verify(move(body), solve(move(summaries)), new Answers(rows), handover, reports);
     if (verified === null) throw new Error(refusal(reports));
     return move(verified);

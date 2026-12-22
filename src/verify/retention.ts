@@ -2,13 +2,13 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { ClosureBuild } from "../core/build.js";
 import { type Call, SlotTarget, type Target, ValueTarget } from "../core/call.js";
-import { type BodyId, type InstanceId, InstanceKey } from "../core/key.js";
+import { type BodyId, InstanceKey } from "../core/key.js";
 import type { OperationId } from "../core/operation.js";
 import type { Taken } from "../core/place.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../core/slot.js";
 import { issueORIGIN02 } from "../diagnostics/codes.js";
 import type { RegionId } from "../flow/regions.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { TypeId } from "../types/type-rows.js";
@@ -163,19 +163,6 @@ export function passed(handover: mut<Handover>, ledger: mut<Ledger>, held: Lendi
         const slot: Slot = ledger.body.rows.slots.at(value);
         if (!slot.content.owned() || covered(ledger.evidence, target, callee, position, slot.type)) continue;
         given(handover, ledger, held, value, null);
-    }
-}
-
-// A declared function as a value of a function type.
-export class Conversion implements ImplicitlyCopyable {
-    readonly target: InstanceId;
-    readonly type: TypeId;
-    readonly site: Span;
-
-    constructor(target: InstanceId, type: TypeId, site: Span) {
-        this.target = target;
-        this.type = type;
-        this.site = site;
     }
 }
 

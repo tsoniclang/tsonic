@@ -19,7 +19,7 @@ import type { TypedBody, TypedRows } from "../typing/body.js";
 import { Building, DirectCall, FunctionReference, type TypedExpression } from "../typing/expressions.js";
 import type { Local } from "../typing/locals.js";
 import { declaredOwner, Selected } from "../typing/targets.js";
-import { Conversion } from "../verify/retention.js";
+import { Conversion } from "../instances/template.js";
 import { signature } from "./applications.js";
 import { Layouts } from "./layouts.js";
 import type { ProgramRows } from "./program.js";

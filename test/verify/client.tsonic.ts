@@ -4,12 +4,12 @@ import { IdList } from "../../src/base/id-list.js";
 import type { Block } from "../../src/core/block.js";
 import type { Body } from "../../src/core/body.js";
 import { Builder } from "../../src/core/builder.js";
-import { ArrayBuild, Begin, Complete } from "../../src/core/build.js";
+import { ArrayBuild, Begin, Capture, ClosureBuild, Complete } from "../../src/core/build.js";
 import { Call, type Target, ValueTarget } from "../../src/core/call.js";
 import { Arithmetic, Test } from "../../src/core/compute.js";
 import type { Constant, ConstantId } from "../../src/core/constant.js";
 import { BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, returnExit, Scope, ThrowExit } from "../../src/core/control.js";
-import type { InstanceKey } from "../../src/core/key.js";
+import { type BodyId, ClosureKey, type ClosureId, InstanceKey } from "../../src/core/key.js";
 import { Field } from "../../src/core/layout.js";
 import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operation.js";
@@ -37,12 +37,12 @@ import { Span } from "../../src/source/span.js";
 import type { Node } from "../../src/syntax/node.js";
 import { opAdd } from "../../src/syntax/operators.js";
 import { modeChecked, modeWrapping, NumericOperation } from "../../src/types/operators.js";
-import { mutablePassing, ownedPassing, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../src/types/type-rows.js";
+import { type Input, mutablePassing, ownedPassing, type PassingMode, readPassing, type TypeId, type TypeRow } from "../../src/types/type-rows.js";
 import { type Effects, solve, Summaries } from "../../src/verify/effects.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease, type Evidence, LoanPosition,
     OriginPromise } from "../../src/verify/evidence.js";
 import { Handover } from "../../src/verify/handover.js";
-import { instanceOwner, Replacements } from "../../src/verify/replacement.js";
+import { Demands, instanceOwner, ownerOf } from "../../src/verify/demands.js";
 import { scan } from "../../src/verify/scan.js";
 import { verify } from "../../src/verify/verify.js";
 
@@ -225,25 +225,30 @@ class Answers implements Evidence, SourceIndex {
         return instance < rowCount(this.types.promises) ? rowCount(rowAt(this.types.promises, instance)) : 0;
     }
 
-    promiseCount(target: Target, callee: TypeId | null): uint32 {
+    promiseCount(target: Target | null, callee: TypeId | null): uint32 {
         return is<Id<InstanceKey>>(target) ? this.rows(target.position) : 0;
     }
 
-    promise(target: Target, callee: TypeId | null, position: uint32): OriginPromise {
+    promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise {
         if (!is<Id<InstanceKey>>(target)) throw new Error("No promises");
         return rowAt(rowAt(this.types.promises, target.position), position);
     }
 
     ownPromiseCount(): uint32 { return this.rows(own); }
     ownPromise(position: uint32): OriginPromise { return rowAt(rowAt(this.types.promises, own), position); }
-    index(constant: ConstantId): uint32 { return constant.position; }
+    reference(type: TypeId): boolean { return false; }
+    inputCount(type: TypeId): uint32 { return 0; }
+    input(type: TypeId, position: uint32): Input { throw new Error("The type is not a function"); }
+    parameter(body: BodyId, position: uint32): Span { return this.span(at(names + position)); }
+    returns(target: Target, callee: TypeId | null): boolean { return true; }
+    index(constant: ConstantId): uint32 | null { return constant.position; }
 
     field(type: TypeId, position: uint32): Field {
         const origin = at(fields + 20 * type.position + position);
         const member = rowAt(this.shape(type).fields, position);
         return new Field(origin, "f", member.type, member.content);
     }
-    truth(constant: ConstantId): boolean { return constant.position === yes; }
+    truth(constant: ConstantId): boolean | null { return constant.position === yes; }
     location(span: Span): Location { return new Location(span, this.unit, new Position(1, 1)); }
 }
 
@@ -252,6 +257,7 @@ export class Draft {
     blocks: Arena<Block>;
     current: IdList<OperationRow>;
     taken: IdList<Taken>;
+    captures: IdList<Capture>;
     result: SlotId | null;
     // The place that the next operation uses.
     root: SlotId;
@@ -263,6 +269,7 @@ export class Draft {
         this.blocks = new Arena<Block>();
         this.current = new IdList<OperationRow>();
         this.taken = new IdList<Taken>();
+        this.captures = new IdList<Capture>();
         this.result = null;
         this.root = slotAt(0);
         this.steps = new IdList<Step>();
@@ -431,8 +438,27 @@ export function callInstance(draft: mut<Draft>, result: uint32 | null, instance:
     call(draft, result === null ? null : slotAt(result), new Id<InstanceKey>(instance));
 }
 
-export function callValue(draft: mut<Draft>, result: uint32 | null, callee: uint32): void {
-    call(draft, result === null ? null : slotAt(result), new ValueTarget(slotAt(callee)));
+// `known` is the number of a closure that the value is known to be.
+export function callValue(draft: mut<Draft>, result: uint32 | null, callee: uint32, known: uint32 | null): void {
+    const body = known === null ? null : new Id<ClosureKey>(known);
+    call(draft, result === null ? null : slotAt(result), new ValueTarget(slotAt(callee), body));
+}
+
+export function capture(draft: mut<Draft>, type: uint32, content: string): void {
+    const name = draft.name();
+    draft.builder.capture(typeAt(type), modeOf(content), name);
+}
+
+// The next capture gets the value of the slot. It came from the current place.
+export function keep(draft: mut<Draft>, slot: uint32): void {
+    const source = current(draft);
+    draft.captures.append(draft.builder.rows.captures.add(new Capture(slotAt(slot), source)));
+}
+
+export function buildClosure(draft: mut<Draft>, result: uint32, closure: uint32): void {
+    const captures = draft.builder.rows.pool.run(draft.captures);
+    draft.captures.clear();
+    draft.add(new ClosureBuild(slotAt(result), new Id<ClosureKey>(closure), captures));
 }
 
 function blockAt(draft: Draft, position: uint32): Block { return draft.blocks.at(new Id<Block>(position)); }
@@ -501,7 +527,7 @@ function createReports(work: uint32): Reports {
 }
 
 // Effects.
-export function createSummaries(): Summaries { return new Summaries(); }
+export function createSummaries(instances: uint32): Summaries { return new Summaries(instances); }
 export function declare(summaries: mut<Summaries>, completes: boolean): void { summaries.declare(completes); }
 
 export function scanBody(summaries: mut<Summaries>, instance: uint32, body: Body, types: Types): boolean {
@@ -527,10 +553,10 @@ export class Answer {
 
 export function check(body: owned<Body>, effects: Effects, types: Types, role: string, work: uint32, text: string): Answer {
     let reports = createReports(work);
-    let replacements = new Replacements();
-    let handover = new Handover(instanceOwner(new Id<InstanceKey>(0)), replacements);
+    let demands = new Demands();
+    let handover = new Handover(instanceOwner(new Id<InstanceKey>(0)), demands);
     const verified = verify(move(body), effects, new Answers(text, types, role), handover, reports);
-    const whole = replacements.solve(reports);
+    const whole = demands.solve(reports);
     const stopped = reports.stopped();
     const findings = stopped || !reports.hasErrors() ? null : reports.rejection(new Answers(text, types, role));
     if (!whole) return new Answer(null, move(findings), stopped);
@@ -540,25 +566,29 @@ export function check(body: owned<Body>, effects: Effects, types: Types, role: s
 // Several bodies that call each other.
 export class Group {
     reports: Reports;
-    replacements: Replacements;
+    demands: Demands;
 
     constructor() {
         this.reports = createReports(0xffff_ffff);
-        this.replacements = new Replacements();
+        this.demands = new Demands();
     }
 }
 
 export function createGroup(): Group { return new Group(); }
 
-export function include(group: mut<Group>, body: owned<Body>, instance: uint32, effects: Effects, evidence: Answers): void {
-    let handover = new Handover(instanceOwner(new Id<InstanceKey>(instance)), group.replacements);
+// The body of an instance, or of a closure.
+export function include(group: mut<Group>, body: owned<Body>, id: BodyId, effects: Effects, evidence: Answers): void {
+    let handover = new Handover(ownerOf(id), group.demands);
     const verified = verify(move(body), effects, evidence, handover, group.reports);
 }
+
+export function instanceAt(position: uint32): BodyId { return new Id<InstanceKey>(position); }
+export function closureAt(position: uint32): BodyId { return new Id<ClosureKey>(position); }
 
 export function answersFor(text: string, types: Types, role: string): origins<Answers, types> { return new Answers(text, types, role); }
 
 export function close(group: owned<Group>, evidence: Answers): Answer {
-    group.replacements.solve(group.reports);
+    group.demands.solve(group.reports);
     const findings = group.reports.hasErrors() ? group.reports.rejection(evidence) : null;
     return new Answer(null, move(findings), false);
 }

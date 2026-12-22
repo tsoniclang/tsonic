@@ -9,13 +9,14 @@ import { AbsentConstant, CallableConstant, type Constant, ScalarConstant, Static
 import type { InstanceKey } from "../core/key.js";
 import type { Operation, OperationRow } from "../core/operation.js";
 import { type Place, type Step, stepType } from "../core/place.js";
+import type { InstanceId } from "../core/key.js";
 import type { Run } from "../core/run.js";
 import type { Slot } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { type List, popRow, rowAt, rowCount } from "../platform/list.js";
-import type { TypeRow } from "../types/type-rows.js";
-import type { Conversion } from "../verify/retention.js";
+import type { Span } from "../source/span.js";
+import type { TypeId, TypeRow } from "../types/type-rows.js";
 
 // Only ids used by this body need translation, even in a mutually recursive group.
 export class References {
@@ -80,6 +81,19 @@ export class GroupCode {
 
     // The function first, then each arrow.
     take(this: mut<GroupCode>): Verified { return popRow(this.codes); }
+}
+
+// A declared function as a value of a function type.
+export class Conversion implements ImplicitlyCopyable {
+    readonly target: InstanceId;
+    readonly type: TypeId;
+    readonly site: Span;
+
+    constructor(target: InstanceId, type: TypeId, site: Span) {
+        this.target = target;
+        this.type = type;
+        this.site = site;
+    }
 }
 
 // The closures and the constants of a group in the graph of the templates.

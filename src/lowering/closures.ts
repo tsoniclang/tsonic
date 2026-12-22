@@ -104,7 +104,7 @@ function captured(frame: mut<Frame>, rows: TypedRows, leaf: ExpressionId): Place
     return projected(frame, rows, leaf, slot, false);
 }
 
-// A finding about a loan is at the arrow, one about a taken place at its first use.
+// Every finding is at the arrow, also one about `move(arrow)`.
 export function close(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, arrow: ArrowValue): SlotId {
     let captures = new IdList<Capture>();
     for (let i: uint32 = 0; i < arrow.count; i += 1) {
@@ -114,13 +114,14 @@ export function close(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, 
         const place = captured(frame, rows, is<Transfer>(form) ? form.operand : capture.source);
         const scope = frame.scope();
         const value = frame.builder.loan(source.type, capture.access, scope);
-        if (arrow.moving) frame.emit(new Origin(source.node, roleWritten), new Move(value, place));
-        else frame.emit(new Origin(arrow.arrow, roleWritten), new Borrow(value, place, capture.access));
+        const origin = new Origin(arrow.arrow, roleWritten);
+        if (arrow.moving) frame.emit(origin, new Move(value, place));
+        else frame.emit(origin, new Borrow(value, place, capture.access));
         captures.append(frame.builder.rows.captures.add(new Capture(value, place)));
     }
     const run = frame.builder.rows.pool.run(captures);
     const result = frame.temporary(row.type);
     const body = frame.closure(arrow.arrow);
-    frame.emit(new Origin(row.node, roleWritten), new ClosureBuild(result, body, run));
+    frame.emit(new Origin(arrow.arrow, roleWritten), new ClosureBuild(result, body, run));
     return result;
 }

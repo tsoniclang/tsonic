@@ -78,15 +78,8 @@ class Expressions {
         }
         this.push(new Finish(visit));
         if (is<ValueCall>(op)) this.schedule(frame, rows, op);
-        else if (is<DirectCall>(op)) {
-            for (let i: uint32 = op.count; i > 0; i -= 1) {
-                const mode = frame.targets.access(op.target, i - 1);
-                const id = rows.argument(op.first, i - 1);
-                const to = frame.targets.parameter(op.target, i - 1);
-                if (to !== null && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to));
-                this.push(new Visit(id, mode));
-            }
-        } else if (is<ArrayValue>(op)) {
+        else if (is<DirectCall>(op)) this.inputs(frame, rows, op);
+        else if (is<ArrayValue>(op)) {
             for (let i = op.count; i > 0; i -= 1) {
                 const id = rows.argument(op.first, i - 1);
                 this.push(new ConvertInput(id, op.element));
@@ -102,6 +95,16 @@ class Expressions {
         else if (is<Negation>(op)) this.push(new Visit(op.operand, ownedPassing));
         else if (is<ErrorValue>(op)) this.push(new Visit(op.text, ownedPassing));
         else throw new Error("Fault in a checked body");
+    }
+
+    private inputs(this: mut<Expressions>, frame: Frame, rows: TypedRows, call: DirectCall): void {
+        for (let i: uint32 = call.count; i > 0; i -= 1) {
+            const mode = frame.targets.access(call.target, i - 1);
+            const id = rows.argument(call.first, i - 1);
+            const to = frame.targets.parameter(call.target, i - 1);
+            if (to !== null && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to));
+            this.push(new Visit(id, mode));
+        }
     }
 
     // The function comes first and is held until the call.

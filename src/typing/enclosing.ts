@@ -5,7 +5,7 @@ import type { Bindings } from "../names/scopes.js";
 import { LocalValue, ParameterValue } from "../names/symbol.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { Parameter } from "../syntax/declaration.js";
-import { Arrow } from "../syntax/expression.js";
+import { Arrow, Literal } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
 import { TypedRows } from "./body.js";
@@ -45,6 +45,8 @@ export function openArrow(context: Context, outer: TypedRows, node: NodeId, type
     const bindings: borrow<Bindings> = context.bindings;
     for (let position: uint32 = 0; position < bindings.captureCount(node); position += 1) {
         const use = bindings.capture(node, position);
+        // `this` is there already.
+        if (is<Literal>(bindings.syntax().production(use.occurrence))) continue;
         if (seen.insert(use.root.position, 0, 0) !== null) continue;
         const value = bindings.value(use.occurrence);
         if (!is<LocalValue>(value) && !is<ParameterValue>(value)) throw new Error("Expected a captured local");

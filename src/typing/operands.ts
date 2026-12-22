@@ -105,7 +105,8 @@ export class Request implements ImplicitlyCopyable {
         if (family.count() !== 1 || !is<CallableHeader>(header) || header.external !== null) return unwritten(this.node);
         const syntax = context.bindings.syntax();
         if (typeParameterCount(syntax, context.bindings.definition(family.first)) !== 0) {
-            reports.report(Finding.expected(issueBODY05, syntax.span(this.node), null, "Callable"));
+            const name = syntax.span(context.bindings.nameNode(family.first));
+            reports.report(Finding.expected(issueBODY05, syntax.span(this.node), name, "Callable"));
             return faulty(context, rows, this.node);
         }
         const target = new Selected(family.first, null, noArguments, header);

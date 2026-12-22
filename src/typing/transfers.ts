@@ -11,7 +11,7 @@ import { typeName } from "../types/type-names.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Present, Projection, Read, Transfer, ValueCall, View, type TypedExpression } from "./expressions.js";
+import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Present, Projection, Read, Transfer, ValueCall, View, type TypedExpression } from "./expressions.js";
 import { calledSignature, rights } from "./places.js";
 
 export class Explicit implements ImplicitlyCopyable {
@@ -208,7 +208,7 @@ export class Grant implements ImplicitlyCopyable {
             return false;
         }
         if (this.mode.read()) return true;
-        if (access.writable && value.type.same(this.type)) return true;
+        if (value.type.same(this.type) && (access.writable || is<ArrowValue>(meaning))) return true;
         const issue = access.writable ? issueACCESS02 : issueACCESS01;
         reports.report(Finding.plain(issue, site, related));
         return false;

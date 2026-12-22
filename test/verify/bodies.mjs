@@ -27,7 +27,7 @@ export function build(client, known, body) {
     for (let i = 1; i < (body.scopes ?? 1); i += 1) client.scope(draft);
     for (let i = 0; i < (body.loops ?? 0); i += 1) client.loop(draft);
     for (const { kind, type = 0, scope = 0, content = kind === "loan" ? "read" : "owned" } of body.slots) {
-        if (kind === "input" || kind === "result") client[kind](draft, type, content);
+        if (kind === "input" || kind === "result" || kind === "capture") client[kind](draft, type, content);
         else if (kind === "temporary") client.temporary(draft, type, scope);
         else if (kind === "error" || kind === "pending") client.error(draft, type, scope, kind === "error");
         else client[kind](draft, type, scope, content);
@@ -63,7 +63,12 @@ export function build(client, known, body) {
         complete: row => client.complete(draft, row.to),
         sum: row => client.sum(draft, row.to, row.left, row.right, row.checked ?? false),
         call: row => { inputs(row.inputs); client.callInstance(draft, row.to ?? null, row.instance); },
-        value: row => { inputs(row.inputs); client.callValue(draft, row.to ?? null, row.callee); },
+        value: row => { inputs(row.inputs); client.callValue(draft, row.to ?? null, row.callee, row.known ?? null); },
+        // Each capture is the slot with its value and the place where that came from.
+        close: row => {
+            for (const [slot, from] of row.captures) { place(from); client.keep(draft, slot); }
+            client.buildClosure(draft, row.to, row.closure);
+        },
         array: row => { inputs(row.inputs); client.buildArray(draft, row.to); },
         scope: row => client.inScope(draft, row.mark, block(row.body)),
         choose: row => { const yes = block(row.yes), no = block(row.no); client.choose(draft, row.test, yes, no); },
