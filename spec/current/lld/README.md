@@ -4,7 +4,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 
 | Part | Contents | File | State |
 | ---: | --- | --- | --- |
-| 0 | core and `Program`: the types between all later stages and the backends | 00-core-and-program.md | in review |
+| 0 | core and `Program`: the types between all later stages and the backends | [00-core-and-program.md](00-core-and-program.md) | agreed |
 | 1 | base, source, diagnostics, syntax, names, types, signatures | [01-source-to-signatures.md](01-source-to-signatures.md) | agreed |
 | 2 | functions, numbers, strings, locals, branches, loops | 02-functions.md | |
 | 3 | classes, moves, copies, borrows, origins, releases | 03-ownership.md | |

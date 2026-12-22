@@ -23,6 +23,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/body | `Body`: slots, places, operations, blocks | facts found by verify |
 | core/builder | the only way to write a `Body` | |
 | core/walk | execution order | |
+| core/edge | `Edge { operation, way }` | |
 | core/release | `Release`, `ReleaseStep`, `ScopeExit`, `Flag` | computing them |
 | core/verified | `Verified`: a body with the facts of section 6 | computing them |
 | program/instance | `Instance`, `Signature`, `Input` | templates |
@@ -60,7 +61,7 @@ A **place** is a root and steps: `Place { root, steps, type }`. The root is a sl
 
 There are two kinds of input to an operation:
 
-- `Operand`: a place or a constant. The operation reads it.
+- `Operand`: a place or a constant. The operation reads it at the moment when it runs.
 - `Taken`: a temporary or a constant. The operation takes it: an owner in it now belongs to the operation, a loan in it is used. A named place is never taken directly; a `Move`, `Copy` or `Borrow` into a temporary comes first.
 
 A temporary is written once on every path and taken once at most.
@@ -71,8 +72,8 @@ A temporary is written once on every path and taken once at most.
 
 | Operation | Fields | Effect | May fail |
 | --- | --- | --- | --- |
-| `Move` | result, place | takes the value; the place is empty afterwards | |
-| `Copy` | result, place | an independent value, or one more owner of a `Shared` | |
+| `Move` | result, place | takes the value; the place is empty afterwards. If the place ends in an `ArmStep`, the place of the union is empty, also if it is a field of an object that keeps its other fields. | |
+| `Copy` | result, place, written | an independent value, or one more owner of a `Shared`; the closed type decides. `written` tells `copy(x)` from an implicit copy, because the two have different requirements. | |
 | `Borrow` | result, place, access | a loan of the place | |
 | `Write` | place, value: Taken | stores; verify says what happens to a previous value | |
 | `Arithmetic` | result, operator, domain, policy, left, right | two operands of one domain. The right operand of a shift has its own domain. | checked policy, division, shift |
@@ -86,16 +87,16 @@ A temporary is written once on every path and taken once at most.
 | `Complete` | slot | all fields are written: from here it is one object | |
 | `ArrayBuild` | result, type, elements | | |
 | `ArrayFill` | result, type | every element has the zero value of its type | |
-| `ClosureBuild` | result, body, captures | each `Capture` is a place with `read`, `mut` or `owned` | |
+| `ClosureBuild` | result, body, captures | `Capture { value: Taken, source: Place }`: the value came from the source by `Move`, `Copy` or `Borrow` | |
 | `InterfaceBuild` | result, delivery, value, access | the value itself or a loan of it, seen through the interface | |
 | `Widen` | result, from, to, value | puts a value or a smaller union into a union | |
-| `Call` | result or null, target, inputs: Run of Taken | the receiver is the first input | by target |
+| `Call` | result or null, target, inputs: Run of Taken | the receiver is the first input. The target is evaluated before the inputs. | by target |
 | `Await` | result or null, task: Taken | | yes |
 | `Yield` | value: Taken | | |
 | `Scope` | body: Block | owns the slots that name it. Every way out releases what is still owned. | |
 | `Choose` | test: Operand, yes, no | both write the result slot, if there is one | |
 | `Loop` | body, step | repeats until a `Leave` | |
-| `Protect` | body, handler or null, finalizer or null | the handler has an `ErrorSlot` | |
+| `Protect` | body, handler or null, finalizer or null, pending | the handler has an `ErrorSlot`. With a finalizer, `pending` is a slot of the scope outside: it owns an error while the finalizer runs. A pending return value is in the result slot, which is outside as well. | |
 | `Leave` | exit | `ReturnExit`, `BreakExit(loop)`, `ContinueExit(loop)`, `ThrowExit(value)`. A return value was written to the result slot before. | throw |
 
 Not in core: a load of a constant, because a constant is an operand; `while`, `for`, `??`, `&&`, `||`, compound assignment, `using`, field initialization and default constructors, because lowering finishes them.
@@ -106,14 +107,17 @@ Not in core: a load of a constant, because a constant is an operand; `while`, `f
 | --- | --- |
 | `InstanceTarget` | a closed function, method, constructor or operator |
 | `SlotTarget` | position in the interface of the first input |
-| `ValueTarget` | the place of a function value |
+| `ValueTarget` | a function value, as `Taken`. Lowering reads the place before it evaluates the inputs, because they could change it. |
 | `ExternalTarget` | the external operation |
 | `BuiltInTarget` | one of the constants below, with the type it works on |
-| `OpenTarget` | a requirement or an evaluation that depends on open types. Only in templates; `instances` replaces it. |
+| `RequirementTarget` | declaration and member of a requirement on an open type |
+| `EvaluationTarget` | a compile-time request that depends on open types |
 
 Built in: create `Shared`, `Atomic`, `Mutex` and `Error`; `weaken`, `upgrade`, `load`, `store`, `lock`. Releasing a guard or an owner is not a call but part of a release.
 
-`OpenTarget` is the only thing in core that a closed body cannot contain.
+`RequirementTarget` and `EvaluationTarget` form the union `OpenTarget`. They occur only in templates; `instances` replaces them. They are the only operations that a closed body cannot contain. Open types, holes and constants without a value do not occur in it either.
+
+A function that is used as a value is a constant: `CallableValue` of an instance or an external operation.
 
 **Example.** `combine(first, await second())` with `first` read and the second input owned:
 
@@ -132,21 +136,27 @@ A full expression that owns temporaries has a `Scope` of its own.
 
 ## 5. Releases
 
+**Edges.** Control leaves an operation by an `Edge { operation, way }`. The ways are `completed`, `failed`, `closed` while suspended, `left` for a `Leave`, and `yes` and `no` into the blocks of a `Choose`. The end of a scope is the `completed` edge of its last operation. Everything that depends on how control got somewhere names edges, not operations: a call that failed did not produce its result, and a branch can end without having stored anything.
+
 `Release { place, type, when, plain }`
 
 | `when` | Meaning |
 | --- | --- |
-| `always` | the owner is there on every path to this point |
-| `ByArm(place)` | the active arm of a union decides |
-| `ByFlag(flag)` | a `Flag` decides. The flag lists the operations that set and clear it. |
+| `always` | the owner is there |
+| `ByArm(place, arms)` | it is there if one of these arms is active |
+| `ByFlag(flag)` | a `Flag` decides. The flag lists the edges that set it and the edges that clear it. |
 
 `plain` is true if the release does nothing except to give the storage back. A target with a garbage collector skips it.
 
-`ReleaseStep` is a `Release`, or `Either(flag, first, second)` if two paths acquired owners in a different order.
+`ReleaseStep` is a `Release`, or `Either(flag, first, second)` if two paths acquired owners in a different order. The edges of the flag tell the two apart.
 
-`ScopeExit { scope, way, releases }`. The ways are the end of the scope, a failure, a close while suspended, and each `Leave` that leaves the scope. A leave through several scopes has one `ScopeExit` for each, inside out. A finalizer between two of them runs between their releases. So a target with `finally` and a target with jumps read the same table.
+`ScopeExit { scope, edge, releases }`. There is one for each scope and each edge that goes out of it. An operation that can fail before `tx` is acquired and one that can fail after it have different exits. Equal lists of releases are stored once, so a target can compare them by identity and print one cleanup for many edges.
 
-A target can use an unusual value of the place itself as the flag, if it has one. The set and clear operations are exactly the writes and moves of the place.
+An edge that goes out of several scopes has one exit for each, inside out. A finalizer between two of them runs between their releases. `closed` does not enter a handler. So a target with `finally` and a target with jumps read the same table.
+
+**Finalizers.** `continuations(protect)` lists the edges that wait while the finalizer runs, each with the slot that holds its value, and where each goes afterwards. If the finalizer leaves by itself, the exits of that `Leave` contain the release of the waiting value.
+
+A target can use an unusual value of the place itself as the flag, if it has one.
 
 ## 6. Verified bodies
 
@@ -155,12 +165,13 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | Query | Answer |
 | --- | --- |
 | `exits(scope)` | its `ScopeExit` rows |
+| `continuations(protect)` | the edges that wait for its finalizer |
 | `replaced(write)` | first store, or the release steps for the previous value |
-| `flags()` | all flags with the operations that set and clear them |
-| `fails(operation)` | can this operation leave through the error edge, with the effects of the called function included |
+| `flags()` | all flags with the edges that set and clear them |
+| `fails(operation)` | can this operation leave through the error edge, with the effects of the called function included. An operation that cannot fail can still be followed by a cleanup: on normal ends, on every `Leave` and on close. |
 | `finishes(block)` | can the end of the block be reached |
 | `suspension(operation)` | places that live across it, and whether each is an owner |
-| `capture(closure, position)` | is it read, written or owned |
+| `capture(closure, position)` | what the body of the closure does with it: read or written. Whether the closure owns it is in the `Capture`. |
 | `escapes(closure)` | can the environment outlive the frame that made it |
 
 ## 7. Program
@@ -174,7 +185,7 @@ Read only. All lists have a stable order that depends only on the sources.
 | `class(type)` | `ClassLayout { fields, reference, name }`; a field has name, type and content |
 | `cleanup(type)` | `Cleanup { hook or null, parts }` in release order, or null if a release is plain. A part is a step and its type; an array has one part for all elements, last first. |
 | `constants()`, `constant(id)` | module, name, type and value of a module constant |
-| `value(id)` | scalar with domain and bits, text, absence, or aggregate with components |
+| `value(id)` | scalar with domain and bits, text, absence, aggregate with components, or `CallableValue` |
 | `instances()`, `instance(id)` | `Instance { module, name, form, signature, body }`. The form is ordinary, task or sequence. |
 | `closure(id)` | signature, form and body of an arrow |
 | `delivery(id)` | class type, interface type, and one instance for each slot of the interface |
@@ -185,7 +196,9 @@ Read only. All lists have a stable order that depends only on the sources.
 | `name(id)` | the written name of a slot |
 | `nested(body, temporary)` | see below |
 
-`Signature { inputs, result, resultContent }`, and `Input { type, content }` with the same `Content` as a slot.
+`Signature { inputs, result, resultContent, origins }`, and `Input { type, content }` with the same `Content` as a slot. `origins` is the result binding of the declaration, for clients that show or check the contract.
+
+Instances, classes, fields, module constants and externals have an `origin`: their declaration. `site(origin)` works for them as for operations.
 
 A closed instance appears once for each distinct declaration, owner type and arguments. Only what a root can reach is in the program.
 
@@ -198,7 +211,7 @@ A closed instance appears once for each distinct declaration, owner type and arg
 | type | slots, places, signatures, layouts. A client never forms a type. |
 | slot, place, operation, flag | the body that contains them. They mean nothing in another body. |
 | field | its position in `ClassLayout`. No declaration identity leaves the frontend. |
-| origin | an operation. `site(origin)` is the only thing to ask about it. |
+| origin | an operation or a declaration. `site(origin)` is the only thing to ask about it. The instance it belongs to is the one that owns the body. |
 
 **Nesting.** A temporary can be written at its use, if
 1. it is written by one operation and taken or read once, in the same block;
@@ -226,13 +239,15 @@ The third rule makes the answer correct for a target that reads its operands lat
 
 ## 10. Differences from sections 5 and 8 of the high-level design
 
+The high-level design is changed in the same commit.
+
 - No operation for constants. A constant is an operand.
 - `Test`, `Bound` and `Compute` are separate classes in one file, because their data differs.
 - `Verified` is a class that owns a `Body`, not a body with a type argument that marks its phase.
 - The receiver is input 0.
 - `cleanup(type)` is part of `Program`, because every backend needs the order of parts.
 
-## 11. Open
+## 11. Decisions
 
-1. Are `Copy` of a value and `Copy` of a `Shared` different enough for two operations? Proposal: no, the type decides.
-2. Does verify need `Choose` with more than two blocks for unions with many arms? Proposal: no, a chain is enough, and a backend can find a switch.
+- One `Copy`. The closed type decides what it does, and `written` keeps the difference that templates need.
+- `Choose` has two blocks. A chain is walked by a loop, and a backend can print a switch.
