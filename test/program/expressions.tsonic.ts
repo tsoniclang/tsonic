@@ -1,3 +1,5 @@
+import { Id } from "../../src/base/id.js";
+import type { InstanceKey } from "../../src/core/key.js";
 import { Uint32Vector } from "../../src/base/uint32-vector.js";
 import { Problems } from "../../src/diagnostics/admission.js";
 import { Reports } from "../../src/diagnostics/reports.js";
@@ -14,6 +16,8 @@ import { typeName } from "../../src/types/type-names.js";
 import type { TypedRows } from "../../src/typing/body.js";
 import { checkBody } from "../../src/typing/check.js";
 import { Context, preparePrimitives } from "../../src/typing/context.js";
+import { DirectCall, Read } from "../../src/typing/expressions.js";
+import { SourceFacts } from "../../src/typing/observations.js";
 import { Return, Sequence } from "../../src/typing/statements.js";
 
 // Inspect the last routine so preceding declarations are available to calls.
@@ -41,6 +45,23 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
     const last = rows.statements.at(rows.child(block, block.count - 1)).action;
     if (!is<Return>(last) || last.value === null) return "ok";
     const id = last.value;
+    let facts = new SourceFacts<InstanceKey>(syntax.count());
+    facts.record(bindings, rows);
+    const row = rows.expressions.at(id);
+    const observed = facts.typeAt(row.node);
+    if (observed === null || !observed.same(row.type)) throw new Error("Missing expression type");
+    const meaning = row.meaning;
+    const definition = facts.definitionAt(row.node);
+    if (is<Read>(meaning) && (definition === null || !definition.same(rows.locals.at(meaning.local).site))) {
+        throw new Error("Wrong local declaration");
+    }
+    if (is<DirectCall>(meaning)) {
+        if (definition === null || !definition.same(bindings.definition(meaning.target))) throw new Error("Wrong callee");
+        if (facts.selectedAt(row.node) !== null) throw new Error("Premature instance");
+        facts.select(row.node, new Id<InstanceKey>(3));
+        const selected = facts.selectedAt(row.node);
+        if (selected === null || selected.position !== 3) throw new Error("Missing published instance");
+    }
     const value = rows.known.test(rows.expressions, id);
     if (value !== null) return value ? "true" : "false";
     return typeName(headers.types().kind(rows.expressions.at(id).type));

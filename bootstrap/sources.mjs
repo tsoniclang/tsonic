@@ -46,8 +46,8 @@ export const sources = [
     "types/type-rows.ts", "types/unions.ts", "types/value.ts",
     "typing/assignment.ts", "typing/body.ts", "typing/calls.ts", "typing/check.ts", "typing/conditions.ts",
     "typing/context.ts", "typing/conversions.ts", "typing/expressions.ts", "typing/findings.ts",
-    "typing/known.ts", "typing/literals.ts", "typing/locals.ts", "typing/loops.ts", "typing/operands.ts",
-    "typing/operators.ts", "typing/spine.ts", "typing/statements.ts",
+    "typing/known.ts", "typing/literals.ts", "typing/locals.ts", "typing/loops.ts", "typing/observations.ts",
+    "typing/operands.ts", "typing/operators.ts", "typing/spine.ts", "typing/statements.ts",
     "verify/effects.ts", "verify/evidence.ts", "verify/exits.ts", "verify/forward.ts",
     "verify/initialization.ts", "verify/outcome.ts", "verify/rule.ts", "verify/scan.ts", "verify/verify.ts",
 ];
