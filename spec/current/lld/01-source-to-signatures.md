@@ -218,8 +218,11 @@ For every closed value type that reaches a body or the program boundary, publish
 | File | Data and work | Excludes |
 | --- | --- | --- |
 | signatures/headers | `Headers` construction, declaration order and pass boundaries | checking a function body |
-| signatures/inputs | Header tasks and ordered prerequisites on constants or other headers | evaluating a constant |
+| signatures/inputs | Typed task identities, states, ordered prerequisites and validated answers | evaluating a constant |
+| signatures/publication (not written yet) | Completed declaration records and the immutable view of the results | queue operations and pending state |
+| signatures/named-types (not written yet) | Constructor arguments, built-in and declared type applications from a resolved head | scheduling annotation ranges |
 | signatures/annotations | Form annotations from resolved sites under an owner, receiver and allowed role | inferring a call |
+| signatures/requests (not written yet) | A written range, its context, its delayed static arguments and their active trial | classifying a named application |
 | signatures/type-syntax | Translate primitive, named, grouped, union and callable syntax | looking up raw names |
 | signatures/kinds | Constructor arity, binder sorts, shape and restrictions | value argument inference |
 | signatures/static | Typed static literal or a prerequisite | reading runtime values |
@@ -227,11 +230,22 @@ For every closed value type that reaches a body or the program boundary, publish
 | signatures/origins | Eligible source positions, complete maps and result bindings | inferring an ambiguous source |
 | signatures/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |
 | signatures/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
-| signatures/contracts | Claims, groups, applications and bound entailment | implicit structural opt-in |
+| signatures/contracts | Claims, groups and bound entailment | implicit structural opt-in |
+| signatures/applications (not written yet) | Validate applications under the required claims and thread bounds | collecting claims or selecting an overload |
 | signatures/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |
 | signatures/overloads | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |
 | signatures/threads | Collect declaration requirements and propagate demands through fields | a second closed-type transfer algorithm |
 | signatures/external | Match operation offsets and validate modes, writes, callbacks, retention and conditions | loading providers |
+
+### Construction and queries
+
+A declaration and a binder domain are different subjects of a header task. A task id indexes a single row. The current state owns the position of the next prerequisite or the terminal answer. Each request identifies the task, the input position, the source site and one prerequisite. An answer to a constant request supplies a static term of the required domain. An answer to a header dependency refers to the completed prerequisite. A failed answer propagates the original cause. The driver retains the active demand stack and gives a cycle its diagnostic. It cannot edit a task row. Completing a task validates the current request first. A stale answer, a mismatched prerequisite or an attempt to publish twice is an internal error.
+
+Header construction owns the type store, open annotation work, declarations and the task queue. A completed record refers to its declaration and its type facts by identity. A building header cannot be read as a completed record. The same table backs reads during construction and after publication. Closing construction checks that every required task has an answer and every trial has closed. The completed set gives access to the finished records and canonical types. A query never restarts construction.
+
+An annotation request records a range, the self type in scope, and the use that decides its value restrictions. A delayed request retains the same range and an ordered run of static inputs. Forming a named application has its own owner because the same binder checks apply after a delay. A callable groups its parameter list, receiver and result at the written signature. Origin selection uses that group and one path at a time. Conformance compares a required and supplied member under a particular pair of environments. Application checks consume these facts after collection. Helpers that take bindings obtain syntax from those bindings.
+
+### Task protocol
 
 A header task has a declaration and a list of prerequisites. Resolve declaration heads before their applications. Schedule alias dependencies before expansion. Keep header and domain completion separate when a constant is required. Complete a task once. An unavailable prerequisite has a source site and a reason. It never silently substitutes a default value.
 
