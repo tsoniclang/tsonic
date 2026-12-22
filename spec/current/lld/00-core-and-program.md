@@ -156,7 +156,7 @@ A full expression that owns temporaries has a `Scope` of its own.
 
 `plain` is true if the release does nothing except to give the storage back. A target with a garbage collector skips it. A value of an implicitly copyable type has no release at all: it owns nothing, and its storage is that of the slot.
 
-`Flag { scope, set, clear }` remembers how control got here. It is clear when control enters the scope, also in a later round of a loop. `set` and `clear` are lists of `FlagChange { edge, unless }`. If `unless` names another flag, the change happens only if that flag was not set before the operation of the edge.
+`Flag { scope, start, set, clear }` remembers how control got here. It has the value `start` when control enters the scope, also in a later round of a loop. `start` is true only for an owner that is there from the beginning: an owned input. `set` and `clear` are lists of `FlagChange { edge, unless }`. If `unless` names another flag, the change happens only if that flag was not set before the operation of the edge.
 
 `ReleaseStep` is a `Release`, or `Either(flag, first, second)` if two paths acquired owners in a different order. The edges of the flag tell the two apart.
 
