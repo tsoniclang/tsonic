@@ -4,7 +4,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
 import { parameters, typeParameterCount } from "../names/inputs.js";
-import { libraryFixedArray } from "../names/standard.js";
+import { libraryError, libraryFixedArray } from "../names/standard.js";
 import { ClassValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
@@ -23,6 +23,7 @@ import type { TypedRows } from "./body.js";
 import { type Context, unwritten } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { DefaultObject, type ExpressionId } from "./expressions.js";
+import { NewError } from "./errors.js";
 import { Destination } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
 import type { Locals } from "./locals.js";
@@ -77,7 +78,7 @@ export class CheckedCall implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Selection = Collection | DeclaredCall | ScalarCall | CheckedCall | Explicit | Pattern;
+export type Selection = Collection | NewError | DeclaredCall | ScalarCall | CheckedCall | Explicit | Pattern;
 
 export function ungroup(syntax: Syntax, site: NodeId): NodeId {
     let node = site;
@@ -165,7 +166,7 @@ export class Invocation implements ImplicitlyCopyable {
         return factory(context, this.node, callee, list, reports);
     }
 
-    construct(context: mut<Context>, data: Construct, reports: mut<Reports>): DeclaredCall | DefaultObject | Collection | null {
+    construct(context: mut<Context>, data: Construct, reports: mut<Reports>): DeclaredCall | DefaultObject | Collection | NewError | null {
         const syntax = context.bindings.syntax();
         const target = data.target.of(this.node);
         const name = syntax.child(target, 0);
@@ -176,6 +177,7 @@ export class Invocation implements ImplicitlyCopyable {
             reports.report(Finding.expectedName(issueCALL05, syntax.span(name), null, "Constructor", spelling(syntax, name)));
             return null;
         }
+        if (is<CoreDeclaration>(value) && value.denotes(libraryError)) return this.error(context, target, reports);
         if (!is<ClassValue>(value) || syntax.childCount(target) !== 1) return unwritten(name);
         const header = context.headers.at(value.owner);
         if (!is<ClassHeader>(header)) throw new Error("Missing class header");
@@ -183,6 +185,17 @@ export class Invocation implements ImplicitlyCopyable {
         if (constructor !== null) return this.declared(context, constructor, null, header.type, reports);
         if (!this.arity(syntax, context.bindings.nameNode(value.owner), 0, reports)) return null;
         return new DefaultObject(value.owner);
+    }
+
+    private error(context: mut<Context>, target: NodeId, reports: mut<Reports>): NewError | null {
+        const syntax = context.bindings.syntax();
+        const types = syntax.childCount(target) - 1;
+        if (types !== 0) {
+            reports.report(Finding.difference(issueSIG03, syntax.span(target), null, 0, types));
+            return null;
+        }
+        if (!this.arity(syntax, target, 1, reports)) return null;
+        return NewError.select(context);
     }
 
     select(context: Context, locals: Locals, callee: NodeId, reports: mut<Reports>): Selection | null {

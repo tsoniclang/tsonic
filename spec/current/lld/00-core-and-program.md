@@ -93,7 +93,7 @@ A temporary is written once on every path and taken once at most.
 | `Bound` | index, length | continues only if the index is below the length | yes |
 | `Test` | result, place, arms | is one of the arms active | |
 | `Begin` | result: Slot, type | an object under construction. The first write of a field is a place with the result as root and one field step. A longer place is part of an object that is already complete. | |
-| `Complete` | slot | all fields must be written before the whole object can be used | |
+| `Complete` | slot | ends the construction of a temporary: all its fields are written and the whole object can be used | |
 | `ArrayBuild` | result, type, elements | | |
 | `ArrayFill` | result, type | every element has the zero value of its type | |
 | `ClosureBuild` | result, body, captures | `Capture { value: Taken, source: Place }`: the value came from the source by `Move`, `Copy` or `Borrow` | |
@@ -121,7 +121,7 @@ A compound assignment uses a `Borrow` for change. Evaluate each index into a slo
 
 and `a[index]` is `Pin(a)`, the index, `Unpin`, `Bound`, then the access. There is no pin for a place without a field or an element, and none if what comes between is a literal, a name or a field of a name, because it cannot change anything. A compound assignment has its loan.
 
-`Complete` permits use of the whole object. Release of the whole object, including its hook, is already due on failure after the last field was installed.
+`Complete` permits use of the whole object. The object that a constructor builds is its result and has no `Complete`: it is finished when a `Leave` with a return has left the body, after every finalizer on the way. Release of the whole object, including its hook, is already due on failure after the last field was installed.
 
 Not in core: a load of a constant, because a constant is an operand; `while`, `for`, `??`, `&&`, `||`, compound assignment, `using`, field initialization and default constructors, because lowering finishes them.
 

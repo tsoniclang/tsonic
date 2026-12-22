@@ -127,6 +127,11 @@ export function owners(body, instances, answer = null) {
         else found.list.push([duty(value.type) === "plain" ? "plain" : "release", ...place]);
     }
 
+    // A new object is finished with all its fields.
+    function lacks(state, slot, row) {
+        state.slots[slot].fields.forEach((field, i) => { if (field === null) find("FIELD01", row.id, site.field(slots[slot].type, i)); });
+    }
+
     // The owners of a scope: temporaries from the last one that was filled to the first one, then the named ones.
     function owned(state, scope, returning) {
         const own = slot => slots[slot].scope === scope && state.slots[slot] !== null && slots[slot].kind !== "loan";
@@ -141,6 +146,7 @@ export function owners(body, instances, answer = null) {
             exits.add([mark, row.id, way].join(" "));
             for (const state of states.all()) {
                 const found = { list: [], holes: [], unfinished: [] };
+                if (returning && body.building && slots[result].scope === mark) lacks(state, result, row);
                 if (abandons && state.slots[result] !== null) release(state.slots[result], [result], found);
                 owned(state, mark, returning).forEach(slot => {
                     const before = found.holes.length;
@@ -297,9 +303,7 @@ export function owners(body, instances, answer = null) {
         if (row.from !== undefined || stored) refused = examine(states, row, list(place), stored) || refused;
         if (stored && !refused) refused = overwrite(states, row, list(row.to));
         if (row.kind === "complete") {
-            for (const state of states.all()) {
-                state.slots[row.to].fields.forEach((field, i) => { if (field === null) find("FIELD01", row.id, site.field(slots[row.to].type, i)); });
-            }
+            for (const state of states.all()) lacks(state, row.to, row);
         }
         states = each(states, state => { for (const slot of taken(row)) put(state, [slot], null); });
         if (row.kind === "move") states = each(states, state => {

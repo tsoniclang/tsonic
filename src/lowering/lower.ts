@@ -1,20 +1,24 @@
 import type { Arena } from "../base/arena.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
-import { Choose, Loop as Repeat, Scope } from "../core/control.js";
+import type { Block } from "../core/block.js";
+import { Choose, Finalizer, Handler as Caught, Leave, Loop as Repeat, Protect as Guard, returnExit, Scope } from "../core/control.js";
 import { Origin, roleClosing, roleCondition, roleResult, roleWritten } from "../core/origin.js";
 import type { Operand } from "../core/place.js";
+import type { SlotId } from "../core/slot.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
 import type { ExpressionId } from "../typing/expressions.js";
-import { Branch, Break, Continue, Declaration, Evaluation, Loop, Return, Sequence, type StatementId, Store,
-    Update } from "../typing/statements.js";
-import { begin, complete } from "./construction.js";
+import { Branch, Break, Continue, Declaration, Evaluation, type Handler, Loop, Protect, Return, Sequence, type StatementId,
+    Store, Throw, Update } from "../typing/statements.js";
+import { begin } from "./construction.js";
 import { assign } from "./assignment.js";
 import { predicate } from "./conditions.js";
 import { discard, expression, granted } from "./expressions.js";
+import { caught, thrown } from "./failure.js";
 import { Frame, type Targets } from "./frame.js";
 import { guard, jump } from "./loops.js";
 import { widen } from "./unions.js";
@@ -84,6 +88,53 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
     frame.emit(origin, new Scope(scope, block));
 }
 
+// A part of a protected region is one scope.
+function part(frame: mut<Frame>, rows: TypedRows, id: StatementId): Block {
+    frame.arm();
+    statement(frame, rows, id);
+    return frame.end();
+}
+
+function handled(frame: mut<Frame>, rows: TypedRows, action: Handler, type: TypeId): Caught | null {
+    const row = rows.statements.at(action.body);
+    const group = row.action;
+    if (!is<Sequence>(group)) throw new Error("Missing block of a handler");
+    if (!frame.admit(row.node)) return null;
+    const loop = frame.loop();
+    frame.arm();
+    const scope = frame.builder.scope();
+    frame.begin(scope, loop);
+    const error = caught(frame, rows, action, type);
+    sequence(frame, rows, group);
+    if (frame.stopped()) return null;
+    const block = frame.end();
+    frame.emit(new Origin(row.node, roleWritten), new Scope(scope, block));
+    const outer = frame.end();
+    return new Caught(error, outer);
+}
+
+function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Protect): void {
+    const origin = new Origin(node, roleWritten);
+    const last = action.finalizer;
+    let pending: SlotId | null = null;
+    // Whatever leaves the finalizer also leaves the scope of the waiting error.
+    if (last !== null) {
+        frame.beginExpression();
+        pending = frame.temporary(action.error);
+    }
+    const body = part(frame, rows, action.body);
+    const handler = frame.stopped() || action.handler === null ? null : handled(frame, rows, action.handler, action.error);
+    if (frame.stopped()) return;
+    if (last === null || pending === null) {
+        frame.emit(origin, new Guard(body, handler, null));
+        return;
+    }
+    const block = part(frame, rows, last);
+    if (frame.stopped()) return;
+    frame.emit(origin, new Guard(body, handler, new Finalizer(pending, block)));
+    frame.endExpression(origin);
+}
+
 function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Return): void {
     const origin = new Origin(node, roleResult);
     frame.beginExpression();
@@ -97,7 +148,7 @@ function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Retu
         const result = frame.result;
         install(frame, origin, result, value);
     }
-    complete(frame, origin);
+    frame.emit(origin, new Leave(returnExit));
     frame.endExpression(origin);
 }
 
@@ -122,6 +173,8 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
     else if (is<Return>(action)) returned(frame, rows, row.node, action);
     else if (is<Branch>(action)) branch(frame, rows, action);
     else if (is<Loop>(action)) iteration(frame, rows, row.node, action);
+    else if (is<Throw>(action)) thrown(frame, rows, row.node, action);
+    else if (is<Protect>(action)) guarded(frame, rows, row.node, action);
     else if (is<Break>(action)) jump(frame, row.node, true);
     else if (is<Continue>(action)) jump(frame, row.node, false);
     else throw new Error("Unknown typed statement");
@@ -137,6 +190,6 @@ export function lower(body: TypedBody, targets: Targets, constants: mut<Arena<Co
     begin(frame, root.node);
     sequence(frame, body.rows, group);
     if (frame.stopped()) return null;
-    if (body.fallsThrough) complete(frame, new Origin(root.node, roleClosing));
+    if (body.fallsThrough) frame.emit(new Origin(root.node, roleClosing), new Leave(returnExit));
     return move(frame).finish();
 }

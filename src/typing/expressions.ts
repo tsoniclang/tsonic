@@ -248,13 +248,19 @@ export class Choice implements ImplicitlyCopyable {
     }
 }
 
+export class ErrorValue implements ImplicitlyCopyable {
+    readonly text: ExpressionId;
+
+    constructor(text: ExpressionId) { this.text = text; }
+}
+
 export class Faulty implements ImplicitlyCopyable {
     constructor() {}
 }
 
 export type Meaning = Scalar | string | Read | Building | Projection | DefaultObject | Transfer
     | Element | ArrayValue | FinFrom | DirectCall | Conversion | UnaryCalculation | Calculation
-    | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | Faulty;
+    | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | ErrorValue | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {
     readonly node: NodeId;

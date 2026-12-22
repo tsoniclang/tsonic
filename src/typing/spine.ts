@@ -1,3 +1,4 @@
+import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeCandidate, chargeExpression } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -9,7 +10,7 @@ import { Binary, Call, Conditional, Construct, Index, Member, Unary } from "../s
 import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryLogicalNot } from "../syntax/operation-roles.js";
 import { Identifier } from "../syntax/production.js";
 import { comparison, shift } from "../syntax/operators.js";
-import { kindFloat64, kindInt32, kindUInt32 } from "../types/domains.js";
+import { kindFloat64, kindInt32, kindNever, kindUInt32 } from "../types/domains.js";
 import { modeChecked } from "../types/operators.js";
 import type { TypedRows } from "./body.js";
 import { Collection, Subscript } from "./arrays.js";
@@ -17,6 +18,8 @@ import { coalesce } from "./coalesce.js";
 import { CheckedCall, DeclaredCall, Invocation, LiteralInput, type Selection, ungroup } from "./calls.js";
 import { type Context, type Expectation } from "./context.js";
 import { ScalarCall } from "./conversions.js";
+import { canFail, NewError } from "./errors.js";
+import { fail } from "./exits.js";
 import { Calculation, Conversion, DefaultObject, type ExpressionId, Faulty, type TypedExpression,
     UnaryCalculation } from "./expressions.js";
 import { refine } from "./places.js";
@@ -33,12 +36,14 @@ class Spine {
     private results: IdList<TypedExpression>;
     private checks: uint32;
     private forks: List<Arms>;
+    private failing: boolean;
 
     constructor() {
         this.pending = createList<Task>();
         this.results = new IdList<TypedExpression>();
         this.forks = createList<Arms>();
         this.checks = 0;
+        this.failing = false;
     }
 
     private push(this: mut<Spine>, task: Task): void { appendRow(this.pending, task); }
@@ -165,8 +170,8 @@ class Spine {
         for (let remaining = invocation.count(); remaining > 0; remaining -= 1) {
             const node = invocation.argument(context.bindings.syntax(), remaining - 1);
             if (is<Collection>(target)) this.push(new Request(node, target.input.type, invocation.checked));
-            else if (is<DeclaredCall>(target)) {
-                const input = target.input(context, remaining - 1);
+            else if (is<DeclaredCall | NewError>(target)) {
+                const input = is<NewError>(target) ? target.input : target.input(context, remaining - 1);
                 const literal = writtenNumber(context.bindings.syntax(), node);
                 if (literal === null) this.push(new Request(node, input.type, invocation.checked));
                 else this.push(new LiteralInput(node, input, literal));
@@ -248,6 +253,23 @@ class Spine {
         return result;
     }
 
+    // What the completed operation means for control. An operand that never returns ends the path.
+    private reach(this: mut<Spine>, context: mut<Context>, rows: TypedRows, before: uint32, result: ExpressionId,
+        reports: mut<Reports>): void {
+        let fails = false;
+        for (let i = before; i < rows.expressions.count(); i += 1) {
+            if (canFail(rows.expressions.at(new Id<TypedExpression>(i)).meaning)) fails = true;
+        }
+        const value: TypedExpression = rows.expressions.at(result);
+        if (fails && context.exits.active) {
+            const site = context.bindings.syntax().span(value.node);
+            this.failing = true;
+            fail(context, site, reports);
+        }
+        if (is<Faulty>(value.meaning) || !context.headers.types().kind(value.type).same(kindNever)) return;
+        context.exits.active = false;
+    }
+
     run(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, request: Request,
         reports: mut<Reports>): ExpressionId | null {
         this.push(request);
@@ -277,6 +299,7 @@ class Spine {
             } else {
                 const before = rows.expressions.count();
                 const result = this.finish(context, rows, task, reports);
+                this.reach(context, rows, before, result, reports);
                 const meaning = rows.expressions.at(result).meaning;
                 if (result.position >= before && is<Calculation>(meaning) && meaning.operation.policy.same(modeChecked)) this.checks += 1;
                 if (result.position >= before && is<UnaryCalculation>(meaning) && meaning.operation.policy.same(modeChecked)) this.checks += 1;
@@ -286,7 +309,9 @@ class Spine {
             if (reports.stopped()) return null;
         }
         if (this.results.count() !== 1) throw new Error("Expression did not produce one typed result");
-        return this.results.pop();
+        const result = this.results.pop();
+        if (this.failing) rows.fail(result);
+        return result;
     }
 }
 

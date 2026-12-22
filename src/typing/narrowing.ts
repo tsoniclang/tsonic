@@ -34,9 +34,9 @@ export class Union implements Merge<Region, TypeRow>, Passage<Region, TypeRow> {
 
     admit(this: mut<Union>, work: uint32): boolean { return this.reports.admitWork(chargeFlow, work, this.site); }
 
-    both(this: mut<Union>, _key: RegionId, path: TypeId, end: TypeId): TypeId | null {
+    both(this: mut<Union>, _key: RegionId, path: TypeId, end: TypeId): TypeId {
         const split = partition(this.types, path, end, this.reports, this.site);
-        return split === null || this.types.kind(split.matched).same(kindNever) ? null : split.matched;
+        return split === null || this.types.kind(split.matched).same(kindNever) ? end : split.matched;
     }
 
     merge(this: mut<Union>, _key: RegionId, left: TypeId | null, right: TypeId | null): TypeId | null {
@@ -112,6 +112,13 @@ export class Narrowing {
     exclusive(this: mut<Narrowing>, rows: TypedRows, id: ExpressionId, site: Span, reports: mut<Reports>): void {
         const view = rows.expressions.at(id).meaning;
         this.remove(rows, id, is<View>(view) && view.payload, site, reports);
+    }
+
+    // A place that has just got a value has the arms of that value.
+    assign(this: mut<Narrowing>, rows: TypedRows, id: ExpressionId, type: TypeId, site: Span, reports: mut<Reports>): void {
+        this.invalidate(rows, id, site, reports);
+        const place = rows.places.stable(id);
+        if (place !== null && !type.same(rows.expressions.at(id).type)) this.facts.set(place, type);
     }
 
     // A write to a field cannot change its containing union's active arm.

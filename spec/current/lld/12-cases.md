@@ -43,6 +43,7 @@ The cases come from the tests of the frontend before the redesign. Those tests c
 | `constants` | module constants, `comptime`, evaluation |
 | `loans` | mutable access, conflicts, origins, returned locations |
 | `ownership` | moves, holes, restoration, owned inputs, finishing |
+| `failure` | `throw`, `try`, `catch`, `finally`, errors, what holds in a handler and after a finalizer, cleanup on a failure |
 | `concurrency` | locks, shared values, tasks, sequences, external modules |
 | `limits` | resource limits |
 

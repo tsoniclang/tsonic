@@ -2,7 +2,7 @@ import { issueLOOP01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type Route, routeBreak, routeContinue, routeError } from "../flow/routes.js";
-import type { mut } from "../platform/core.js";
+import type { mut, uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import { exitBreak, type LoopExit } from "../syntax/leaves.js";
 import type { Context } from "./context.js";
@@ -53,7 +53,7 @@ export function openFinalizer(context: mut<Context>, site: Span, reports: mut<Re
 }
 
 export function closeGuard(context: mut<Context>, finalizer: boolean, site: Span, reports: mut<Reports>): void {
-    const from = finalizer ? context.flow.watched() : 0;
+    const from: uint32 = finalizer ? context.flow.watched() : 0;
     let union = new Union(context.headers.editTypes(), reports, site);
     context.exits.closeGuard(context.flow.facts, union, context.flow.written, from);
     if (finalizer) context.flow.unwatch();

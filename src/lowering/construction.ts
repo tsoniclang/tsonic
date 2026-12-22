@@ -1,5 +1,4 @@
 import { Begin, Complete } from "../core/build.js";
-import { Leave, returnExit } from "../core/control.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import type { SlotId } from "../core/slot.js";
 import { Error, type mut } from "../platform/core.js";
@@ -16,14 +15,6 @@ export function begin(frame: mut<Frame>, node: NodeId): void {
     if (!frame.output.constructing) return;
     const start = new Begin(building(frame), frame.output.type);
     frame.emit(new Origin(node, roleWritten), start);
-}
-
-export function complete(frame: mut<Frame>, origin: Origin): void {
-    if (frame.output.constructing) {
-        const object = building(frame);
-        frame.emit(origin, new Complete(object));
-    }
-    frame.emit(origin, new Leave(returnExit));
 }
 
 export function emptyObject(frame: mut<Frame>, row: TypedExpression): SlotId {
