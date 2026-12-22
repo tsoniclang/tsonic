@@ -1,0 +1,21 @@
+import { Id } from "../base/id.js";
+import type { IdList } from "../base/id-list.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
+import type { mut, uint32 } from "../platform/core.js";
+import { Run } from "./run.js";
+
+// Stores lists of identities of any row type. The run remembers the type.
+export class Pool {
+    private positions: Uint32Vector;
+
+    constructor() { this.positions = new Uint32Vector(0xffff_ffff); }
+
+    run<Row>(this: mut<Pool>, ids: IdList<Row>): Run<Row> {
+        const first = this.positions.count();
+        const count = ids.count();
+        for (let position: uint32 = 0; position < count; position += 1) this.positions.append(ids.at(position).position);
+        return new Run<Row>(first, count);
+    }
+
+    at<Row>(run: Run<Row>, position: uint32): Id<Row> { return new Id<Row>(this.positions.at(run.first + position)); }
+}

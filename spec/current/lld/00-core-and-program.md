@@ -10,9 +10,12 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| core/run | `Run<Row>` and the pool behind it | meaning of a row |
+| core/run, core/pool | `Run<Row>`, and `Pool`, which stores lists of identities of any row type | meaning of a row |
+| core/marks | `ScopeMark`, `LoopMark`: identities of scopes and loops | |
+| core/key | `InstanceKey`, `ClosureKey`, `DeliveryKey`, `ExternalKey`, `ModuleConstantKey`: what a body refers to outside itself | what they stand for, which is in `Program` |
+| core/constant | the union `Constant`: scalar, text, absence, aggregate, callable | literals without a type |
 | core/origin | `Origin { node, role }`: the syntax an operation comes from | positions in text |
-| core/slot | `Slot`, `Content` | releases |
+| core/slot | `Slot`, `SlotRole` | releases |
 | core/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
 | core/transfer | `Move`, `Copy`, `Borrow`, `Write` | |
 | core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test` | arithmetic itself, which is in `types` |
@@ -20,18 +23,19 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/call | `Call`, the union `Target`, `BuiltIn` | choosing a target |
 | core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Await`, `Yield` | |
 | core/operation | the union `Operation`, and which operation can fail by itself | |
-| core/body | `Body`: slots, places, operations, blocks | facts found by verify |
-| core/builder | the only way to write a `Body` | |
+| core/block | `Block`: operations in order | |
+| core/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
+| core/builder | helpers of lowering that write common rows | |
 | core/walk | execution order | |
 | core/edge | `Edge { operation, way }` | |
 | core/release | `Release`, `ReleaseStep`, `ScopeExit`, `Flag` | computing them |
-| core/verified | `Verified`: a body with the facts of section 6 | computing them |
-| program/instance | `Instance`, `Signature`, `Input` | templates |
-| program/layout | `ClassLayout`, `Cleanup` | sizes and representation |
-| program/delivery | `Delivery` of a class as an interface | |
-| program/external | `External` | loading an implementation |
+| core/verified | `Facts`, and `Verified`: a body with the facts of section 6 | computing them |
+| program/signature | `CallSignature`, `Input` | |
+| program/function | `Instance`, `Closure`, `BodyForm` | templates |
+| program/layout | `ClassLayout`, `Field`, `Cleanup` and its parts | sizes and representation |
+| program/boundary | `Delivery`, `External`, `ModuleConstant`, `Entry`, `Module`, `Site` | loading an implementation |
 | program/nesting | which temporaries can be written at their use | |
-| program/program | `Program` and its queries | |
+| program/program | `ProgramRows`, which are filled once, and `Program`, which owns them | |
 
 ## 2. Slots and places
 
@@ -41,7 +45,7 @@ A **slot** is storage of one body.
 | --- | --- |
 | role | `InputSlot(position)`, `LocalSlot`, `TemporarySlot`, `CaptureSlot(position)`, `ResultSlot` or `ErrorSlot` of a handler |
 | type | type of the value, or of the referent if the slot holds a loan |
-| content | `ownedContent`, `readLoan` or `mutLoan` |
+| content | the passing mode of part 1: owned, or a loan for reading or for changing |
 | name | written name, or null |
 | scope | the scope that owns it |
 
@@ -57,7 +61,7 @@ A **place** is a root and steps: `Place { root, steps, type }`. The root is a sl
 | `TargetStep` | slot or field that holds a loan | the referent |
 | `PayloadStep` | `Shared` or guard | the value inside |
 
-`x: mut<int32>` is a slot with content `mutLoan` and type `int32`. `x += 1` reads and writes the place `x` followed by `TargetStep`.
+`x: mut<int32>` is a slot with content `mut` and type `int32`. `x += 1` reads and writes the place `x` followed by `TargetStep`.
 
 There are two kinds of input to an operation:
 
@@ -169,14 +173,16 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | `replaced(write)` | first store, or the release steps for the previous value |
 | `flags()` | all flags with the edges that set and clear them |
 | `fails(operation)` | can this operation leave through the error edge, with the effects of the called function included. An operation that cannot fail can still be followed by a cleanup: on normal ends, on every `Leave` and on close. |
-| `finishes(block)` | can the end of the block be reached |
-| `suspension(operation)` | places that live across it, and whether each is an owner |
+| `completes(operation)` | can control reach what follows it |
+| `live(operation)` | places that live across a suspension, and whether each is an owner |
 | `capture(closure, position)` | what the body of the closure does with it: read or written. Whether the closure owns it is in the `Capture`. |
 | `escapes(closure)` | can the environment outlive the frame that made it |
 
+A body is not written twice. Lowering fills `BodyRows`; `Body` takes them over, and whoever has a `Body` can only read it. The same holds for `Facts` and `Verified`, and for `ProgramRows` and `Program`.
+
 ## 7. Program
 
-Read only. All lists have a stable order that depends only on the sources.
+Read only. All lists have a stable order that depends only on the sources. The names below describe the queries; lists are the public tables of `ProgramRows`.
 
 | Query | Answer |
 | --- | --- |

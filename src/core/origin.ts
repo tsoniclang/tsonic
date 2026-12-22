@@ -1,0 +1,31 @@
+import type { ImplicitlyCopyable } from "../platform/core.js";
+import type { NodeId } from "../syntax/node.js";
+
+// What the operation does for the syntax it comes from.
+class OriginRole implements ImplicitlyCopyable {
+    readonly label: string;
+
+    constructor(label: string) { this.label = label; }
+    same(other: OriginRole): boolean { return this.label === other.label; }
+}
+
+export type { OriginRole };
+
+export const roleWritten = new OriginRole("written");
+export const roleImplicitCopy = new OriginRole("implicit copy");
+export const roleTemporary = new OriginRole("temporary");
+export const roleArgument = new OriginRole("argument");
+export const roleReceiver = new OriginRole("receiver");
+export const roleResult = new OriginRole("result");
+export const roleCondition = new OriginRole("condition");
+export const roleCleanup = new OriginRole("cleanup");
+
+export class Origin implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly role: OriginRole;
+
+    constructor(node: NodeId, role: OriginRole) {
+        this.node = node;
+        this.role = role;
+    }
+}
