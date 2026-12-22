@@ -23,6 +23,7 @@ The caller owns the pixel. The helper changes its red field in place. Follow thi
 
 Use Node 26.13.1 on Linux x64 for the compiler build. Set
 `TSONIC_BOOTSTRAP` to the [verified local archive](docs/guide/rebuild.md#starting-compiler).
+A fresh clone cannot build without this file. It is currently available only as a local archive.
 The resulting package runs without the archive or any compiler dependencies.
 
 ```sh

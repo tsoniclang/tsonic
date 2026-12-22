@@ -26,12 +26,12 @@ const write = parameter("Contents", false);
 
 function coreBinding() {
     const library = new Library('import type { uint32 } from "tsonic/core";\n'
-        + 'export type { uint32, int32, float64, borrow, mut, owned, origins, ImplicitlyCopyable } from "tsonic/core";\n'
+        + 'export type { uint32, int32, float64, borrow, mut, owned, origins, comptime, ImplicitlyCopyable } from "tsonic/core";\n'
         + 'export { move } from "tsonic/core";\n'
         + 'export { Error } from "tsonic/resources";\n');
     library.operation("export declare function isUint32(value: uint32): boolean;", [read], "Never");
     library.operation("export declare function invalidRange(message: string): never;", [read], "MayFail");
-    return library.input("platform/core.ts", "platform-core-5");
+    return library.input("platform/core.ts", "platform-core-6");
 }
 
 function defaultsBinding() {

@@ -36,6 +36,7 @@ export class ActionKind {
 }
 export class Actions {
     private readonly brand: void; constructor();
+    addStaticRead(this: mut<Actions>, type: TypeId, variable: TypeId): Action;
     addNumericAction(this: mut<Actions>, type: TypeId, bits: NumericBits): Action;
     mark(): uint32;
     number: Column;

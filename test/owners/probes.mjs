@@ -96,7 +96,7 @@ export async function probes(map) {
             m.result = "Origin";
             lines.push("export function " + symbol(m) + "(view: ResultBinding, position: uint32): Origin { return new Origin(view, position); }");
         } else lines.push(body(m,new Set())
-            .replace("view: Column,", "view: Column<NumericAction>,"));
+            .replace("view: Column,", "view: NumericColumn,"));
     }
     return {methods, fields, text:lines.join("\n") + "\n"};
 }

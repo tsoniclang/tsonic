@@ -20,6 +20,9 @@ test("discarded numeric operations release their rows and leave earlier decision
     const type = new Types().primitive(kindInt32);
     const put = (i: number) => actions.addNumericAction(type, new NumericBits(0, i));
     const kept = put(42);
+    const other = actions.addStaticRead(type, type);
+    assert.equal(other.position, kept.position);
+    assert.throws(() => actions.number.get(other), /Wrong operation projection/);
     const mark = actions.mark();
     for (let trial = 0; trial < 3; trial++) {
         const rows = Array.from({ length: 4096 }, (_, i) => put(i));

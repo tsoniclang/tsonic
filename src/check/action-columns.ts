@@ -1,7 +1,7 @@
 import type { ActionKind } from "./action-kinds.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { TypeId } from "../model/ids.js";
-import { Error, type borrow, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type borrow, type comptime, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 
 export class Action implements ImplicitlyCopyable {
     readonly kind: ActionKind;
@@ -17,20 +17,14 @@ export class Action implements ImplicitlyCopyable {
 
 // The common header stays small. Only operations with a payload reserve a
 // row in one of these typed columns. A projection borrows the stored row.
-export class Column<Value> {
-    private readonly first: ActionKind;
-    private readonly last: ActionKind;
+export class Column<Value, First extends comptime<uint32>, Last extends comptime<uint32>> {
     private rows: List<Value> | null;
 
-    constructor(first: ActionKind, last: ActionKind) {
-        this.first = first;
-        this.last = last;
-        this.rows = null;
-    }
+    constructor() { this.rows = null; }
 
-    accepts(kind: ActionKind): boolean { return kind.between(this.first, this.last); }
+    accepts(kind: ActionKind): boolean { return kind.inRange(First, Last); }
 
-    prepare(this: mut<Column<Value>>, kind: owned<ActionKind>): mut<List<Value>> {
+    prepare(this: mut<Column<Value, First, Last>>, kind: owned<ActionKind>): mut<List<Value>> {
         if (!this.accepts(kind)) throw new Error("Wrong operation family");
         if (this.rows === null) this.rows = createList<Value>();
         return this.rows;
@@ -41,12 +35,12 @@ export class Column<Value> {
         return rowAt(this.rows, action.position);
     }
 
-    edit(this: mut<Column<Value>>, action: owned<Action>): mut<Value> {
+    edit(this: mut<Column<Value, First, Last>>, action: owned<Action>): mut<Value> {
         if (this.rows === null || !this.accepts(action.kind)) throw new Error("Wrong operation edit");
         return editRow(this.rows, action.position);
     }
 
-    takeLast(this: mut<Column<Value>>): Value {
+    takeLast(this: mut<Column<Value, First, Last>>): Value {
         if (this.rows === null) throw new Error("Missing operation column");
         return popRow(this.rows);
     }
