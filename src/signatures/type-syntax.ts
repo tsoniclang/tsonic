@@ -19,7 +19,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { armPosition, inputPosition, ValueRequirements } from "../types/substitution.js";
+import { armPosition, inputPosition, ValueRequirements } from "../types/requirements.js";
 
 export class Annotations {
     private rows: Uint32Vector;

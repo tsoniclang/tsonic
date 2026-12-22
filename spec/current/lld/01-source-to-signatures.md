@@ -164,7 +164,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | types/formation | `Types` owns the arena, canonical keys and primitive identities | interpreting annotations |
 | types/unions | Flatten, remove bottom, order and deduplicate arms | permitting void in a written union |
 | types/environments | Substitution environments keyed by owner, self and ordered actuals | lexical scopes |
-| types/requirements (not written yet) | Value-position obligations, pending forwarding edges and rollback of speculative obligations | type construction |
+| types/requirements | Value-position obligations, pending forwarding edges and rollback of speculative obligations | type construction |
 | types/substitution | Bind, expand, specialize and rename domains with an explicit work list | reranking a selected function |
 | types/bounds | Binder constraints and implication | collecting source claims |
 | types/origins | Result modes, source terms and interned result bindings | guessing a caller's place |

@@ -76,22 +76,11 @@ export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId
                 continue;
             }
             if (kind.same(kindUnion) || kind.same(kindNominal)) {
-                let count: uint32 = 0;
-                if (kind.same(kindUnion)) count = types.alternativeCount(type);
-                else {
-                    const owner = types.nominalOwner(type);
-                    if (layouts.empty(owner)) continue;
-                    const width = layouts.pathCount(owner);
-                    if (width === null) return null;
-                    count = width;
-                }
+                const count = widthOf(layouts, types, type);
+                if (count === null) return null;
                 if (!reports.admitWork(chargeSubstitution, count, site)) return null;
-                for (let i = count; i > 0; i -= 1) {
-                    const next = kind.same(kindUnion)
-                        ? new Projection(types.alternative(type, i - 1), null, fields.count(), true)
-                        : new Projection(type, i - 1, fields.count(), step.opaque);
-                    appendRow(pending, next);
-                }
+                const container = new Projection(type, null, fields.count(), step.opaque);
+                container.schedule(types, count, pending);
                 continue;
             }
             if (!kind.same(kindCallable) && !kind.same(kindInterface)) return null;
@@ -105,6 +94,12 @@ export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId
     return move(result);
 }
 
+function widthOf(layouts: OriginLayouts, types: Types, type: TypeId): uint32 | null {
+    if (types.kind(type).same(kindUnion)) return types.alternativeCount(type);
+    const owner = types.nominalOwner(type);
+    return layouts.empty(owner) ? 0 : layouts.pathCount(owner);
+}
+
 class Projection implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly row: uint32 | null;
@@ -116,6 +111,16 @@ class Projection implements ImplicitlyCopyable {
         this.row = row;
         this.depth = depth;
         this.opaque = opaque;
+    }
+
+    schedule(types: Types, count: uint32, pending: mut<List<Projection>>): void {
+        const union = types.kind(this.type).same(kindUnion);
+        for (let i = count; i > 0; i -= 1) {
+            const next = union
+                ? new Projection(types.alternative(this.type, i - 1), null, this.depth, true)
+                : new Projection(this.type, i - 1, this.depth, this.opaque);
+            appendRow(pending, next);
+        }
     }
 }
 
@@ -139,8 +144,10 @@ export function inputDepth(types: Types, receiver: DeclarationId | null, fields:
 
 // Each path owns an ordered provider set. Expand the path first, then
 // repeat the whole set for each resulting leaf, including its input depth.
-function specialize(types: Types, parameters: ParameterList, result: TypeId, binding: ResultBinding,
+function specialize(types: Types, parameters: ParameterList, output: ResultProjection,
     reports: mut<Reports>, site: Span): ResultBinding | null {
+    const binding = types.resultBinding(output.signature);
+    const result = output.result;
     let retained = new ResultBinding(binding.access);
     let fields = new IdList<Declaration>();
     let start: uint32 = 0;
@@ -189,11 +196,21 @@ function specialize(types: Types, parameters: ParameterList, result: TypeId, bin
     return move(retained);
 }
 
-export function projectedBinding(types: mut<Types>, signature: TypeId, parameters: ParameterList, result: TypeId,
+export class ResultProjection implements ImplicitlyCopyable {
+    readonly signature: TypeId;
+    readonly result: TypeId;
+
+    constructor(signature: TypeId, result: TypeId) {
+        this.signature = signature;
+        this.result = result;
+    }
+}
+
+export function projectedBinding(types: mut<Types>, output: ResultProjection, parameters: ParameterList,
     reports: mut<Reports>, site: Span): ResultBindingId | null {
-    const id = types.resultBindingId(signature);
-    if (id.same(types.ownedBinding()) || types.resultType(signature).position === result.position || !types.binding(id).access.value()) return id;
-    const projected = specialize(types, parameters, result, types.binding(id), reports, site);
+    const id = types.resultBindingId(output.signature);
+    if (id.same(types.ownedBinding()) || types.resultType(output.signature).same(output.result) || !types.binding(id).access.value()) return id;
+    const projected = specialize(types, parameters, output, reports, site);
     if (reports.stopped()) return null;
     return projected === null ? id : types.internBinding(move(projected));
 }

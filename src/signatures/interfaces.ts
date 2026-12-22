@@ -14,7 +14,7 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import type { ValueRequirements } from "../types/substitution.js";
+import type { ValueRequirements } from "../types/requirements.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 

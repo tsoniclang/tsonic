@@ -33,7 +33,8 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { Kinds } from "./kinds.js";
-import { inputPosition, storagePosition, Substitutions, ValueRequirements } from "../types/substitution.js";
+import { inputPosition, storagePosition, ValueRequirements } from "../types/requirements.js";
+import { Substitutions } from "../types/substitution.js";
 import { Annotations, callable, resolve } from "./type-syntax.js";
 
 class AnnotationRole implements ImplicitlyCopyable {

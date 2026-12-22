@@ -61,6 +61,7 @@ export const modules = {
     "types/numbers.ts": "encodeLiteral",
     "types/origin-projection.ts": "expandOrigins",
     "types/origins.ts": "LoanPath OriginLayouts OriginExtent ResultBinding ResultBindingId ResultMode",
-    "types/substitution.ts": "Substitutions ValueRequirements",
+    "types/substitution.ts": "Substitutions",
+    "types/requirements.ts": "ValueRequirements",
     "types/type-rows.ts": "TypeRow TypeId ParameterList PassingMode TypeList mutablePassing readPassing",
 };

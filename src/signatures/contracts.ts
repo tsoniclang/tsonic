@@ -24,7 +24,8 @@ import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
-import { inputPosition, type Substitutions } from "../types/substitution.js";
+import { inputPosition } from "../types/requirements.js";
+import { type Substitutions } from "../types/substitution.js";
 import type { Annotations } from "./type-syntax.js";
 import type { SignatureFormation } from "./annotations.js";
 

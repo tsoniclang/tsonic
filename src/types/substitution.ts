@@ -1,168 +1,22 @@
 import { sameTypeId, type TypeId, type TypeRow, ParameterList, type TypeList } from "./type-rows.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { projectedBinding } from "./origin-projection.js";
+import { projectedBinding, ResultProjection } from "./origin-projection.js";
 import { chargeSubstitution } from "../diagnostics/dimensions.js";
-import { issueSIG01, issueSIG02, issueSIG05, issueSIG10 } from "../diagnostics/codes.js";
-import { kindApplication, kindAtomic, kindCallable, kindError, kindFin, kindFixedArray, kindGuard, kindInterface,
-    kindMutex, kindNominal, kindSelf, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindVoid, kindWeak,
-    kindWildcard } from "./domains.js";
+import { issueSIG10 } from "../diagnostics/codes.js";
+import { kindApplication, kindAtomic, kindCallable, kindError, kindFin, kindFixedArray, kindGuard,
+    kindInterface, kindMutex, kindNominal, kindSelf, kindSequence, kindShared, kindTask, kindUnion,
+    kindVariable, kindWeak, kindWildcard } from "./domains.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { type Environment } from "./environments.js";
 import type { Types } from "./formation.js";
-
-class ValuePosition implements ImplicitlyCopyable {
-    private readonly role: uint32;
-
-    constructor(role: uint32) {
-        if (role > 2) throw new Error("Invalid value position");
-        this.role = role;
-    }
-
-    missing(site: Span): Finding {
-        if (this.role === 0) return Finding.plain(issueSIG01, site, null);
-        if (this.role === 1) return Finding.plain(issueSIG02, site, null);
-        return Finding.plain(issueSIG05, site, null);
-    }
-}
-
-export type { ValuePosition };
-
-export const inputPosition = new ValuePosition(0);
-export const armPosition = new ValuePosition(1);
-export const storagePosition = new ValuePosition(2);
-
-export class SubstitutionMark implements ImplicitlyCopyable {
-    readonly images: uint32;
-    readonly required: uint32;
-    readonly pending: uint32;
-    readonly ready: uint32;
-
-    constructor(images: uint32, required: uint32, pending: uint32, ready: uint32) {
-        this.images = images;
-        this.required = required;
-        this.pending = pending;
-        this.ready = ready;
-    }
-}
-
-export class ValueRequirements {
-    private required: PairIndex;
-    private reasons: List<ValuePosition>;
-    private dependencies: PairIndex;
-    private waiting: List<List<Forward>>;
-    private ready: TypeList;
-    private pending: List<Forward>;
-
-    constructor() {
-        this.required = new PairIndex();
-        this.reasons = createList<ValuePosition>();
-        this.dependencies = new PairIndex();
-        this.waiting = createList<List<Forward>>();
-        this.ready = new IdList<TypeRow>();
-        this.pending = createList<Forward>();
-    }
-
-    get(owner: DeclarationId, slot: uint32): ValuePosition | null {
-        const row = this.required.lookup(owner.position, slot);
-        return row === null ? null : rowAt(this.reasons, row);
-    }
-
-    private require(this: mut<ValueRequirements>, owner: DeclarationId, slot: uint32, reason: ValuePosition): boolean {
-        if (this.required.insert(owner.position, slot, rowCount(this.reasons)) !== null) return false;
-        appendRow(this.reasons, reason);
-        return true;
-    }
-
-    value(this: mut<ValueRequirements>, types: Types, type: TypeId, reason: ValuePosition,
-        reports: mut<Reports>, site: Span): boolean {
-        const kind = types.kind(type);
-        if (kind.same(kindVoid)) {
-            reports.report(reason.missing(site));
-            return false;
-        }
-        if (kind.same(kindVariable)) {
-            const variable = types.variable(type);
-            if (this.require(variable.declaration, variable.position, reason)
-                && this.dependencies.lookup(variable.declaration.position, variable.position) !== null) this.ready.append(type);
-        }
-        return true;
-    }
-
-    forward(this: mut<ValueRequirements>, types: Types, owner: DeclarationId, slot: uint32, actual: TypeId, site: Span): void {
-        const kind = types.kind(actual);
-        if (!kind.same(kindVariable) && !kind.same(kindVoid)) return;
-        appendRow(this.pending, new Forward(owner, slot, actual, site));
-    }
-
-    mark(images: uint32): SubstitutionMark {
-        return new SubstitutionMark(images, this.required.count(), rowCount(this.pending), this.ready.count());
-    }
-
-    rewind(this: mut<ValueRequirements>, mark: SubstitutionMark): void {
-        while (rowCount(this.pending) > mark.pending) popRow(this.pending);
-        while (this.ready.count() > mark.ready) this.ready.pop();
-        while (this.required.count() > mark.required) {
-            this.required.pop();
-            popRow(this.reasons);
-        }
-    }
-
-    finishRequirements(this: mut<ValueRequirements>, types: Types, reports: mut<Reports>): boolean {
-        for (let index: uint32 = 0; index < rowCount(this.pending); index += 1) {
-            const edge: Forward = rowAt(this.pending, index);
-            const reason = this.get(edge.owner, edge.slot);
-            if (reason !== null) {
-                if (!reports.admitWork(chargeSubstitution, 1, edge.site)) return false;
-                this.value(types, edge.actual, reason, reports, edge.site);
-                if (reports.stopped()) return false;
-                continue;
-            }
-            const position = rowCount(this.waiting);
-            const previous = this.dependencies.insert(edge.owner.position, edge.slot, position);
-            if (previous === null) appendRow(this.waiting, createList<Forward>());
-            appendRow(editRow(this.waiting, previous ?? position), edge);
-        }
-        if (rowCount(this.pending) !== 0) this.pending = createList<Forward>();
-        for (let index: uint32 = 0; index < this.ready.count(); index += 1) {
-            const variable = types.variable(this.ready.at(index));
-            const owner = variable.declaration;
-            const slot = variable.position;
-            const row = this.dependencies.lookup(owner.position, slot);
-            const reason = this.get(owner, slot);
-            if (row === null || reason === null) throw new Error("Missing type obligation");
-            const count = rowCount(rowAt(this.waiting, row));
-            for (let position: uint32 = 0; position < count; position += 1) {
-                const edge: Forward = rowAt(rowAt(this.waiting, row), position);
-                if (!reports.admitWork(chargeSubstitution, 1, edge.site)) return false;
-                this.value(types, edge.actual, reason, reports, edge.site);
-                if (reports.stopped()) return false;
-            }
-        }
-        this.ready.clear();
-        return true;
-    }
-}
-
-class Forward implements ImplicitlyCopyable {
-    readonly owner: DeclarationId;
-    readonly slot: uint32;
-    readonly actual: TypeId;
-    readonly site: Span;
-
-    constructor(owner: DeclarationId, slot: uint32, actual: TypeId, site: Span) {
-        this.owner = owner;
-        this.slot = slot;
-        this.actual = actual;
-        this.site = site;
-    }
-}
+import type { SubstitutionMark, ValuePosition, ValueRequirements } from "./requirements.js";
 
 class Step implements ImplicitlyCopyable {
     readonly context: Environment;
@@ -233,7 +87,7 @@ function rebuild(types: mut<Types>, type: TypeId, scope: uint32, cache: PairInde
             parameters.append(mapped(cache, scope, original), types.parameterAccess(type, slot));
         }
         const result = mapped(cache, scope, types.resultType(type));
-        const binding = projectedBinding(types, type, parameters, result, reports, site);
+        const binding = projectedBinding(types, new ResultProjection(type, result), parameters, reports, site);
         return binding === null ? null : types.callable(parameters, result, binding);
     }
     for (let index: uint32 = 0; index < width; index += 1) {
@@ -270,14 +124,16 @@ export class Substitutions {
         return this.obligations;
     }
 
-    mark(): SubstitutionMark {
+    mark(this: mut<Substitutions>): SubstitutionMark {
         if (this.obligations === null) throw new Error("Missing signature obligations");
         return this.obligations.mark(this.cache.count());
     }
 
     rewind(this: mut<Substitutions>, mark: SubstitutionMark): void {
-        while (this.cache.count() > mark.images) this.cache.pop();
-        this.requirements().rewind(mark);
+        // A cached image would skip validation when the same application is
+        // tried again. Discard the lookups but keep every interned type id.
+        const images = this.requirements().rewind(mark);
+        while (this.cache.count() > images) this.cache.pop();
     }
 
     member(this: mut<Substitutions>, types: mut<Types>, receiver: TypeId, template: TypeId,

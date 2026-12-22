@@ -29,7 +29,8 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Environment } from "../types/environments.js";
 import { Types } from "../types/formation.js";
-import { inputPosition, type SubstitutionMark, type Substitutions, type ValuePosition } from "../types/substitution.js";
+import { inputPosition, type SubstitutionMark, type ValuePosition } from "../types/requirements.js";
+import { type Substitutions } from "../types/substitution.js";
 import { type HeaderId, HeaderInputs } from "./inputs.js";
 import { checkInterfaces, checkMember, Conformance } from "./interfaces.js";
 import { checkApplications, type Contract, Contracts, findClaim, matchingClaim } from "./contracts.js";
@@ -43,9 +44,9 @@ export class HeaderMark implements ImplicitlyCopyable {
 
     readonly threadUses: uint32;
 
-    constructor(formation: SignatureFormation, uses: uint32) {
+    constructor(formation: mut<SignatureFormation>, uses: uint32) {
         this.threadUses = uses;
-        this.obligations = formation.work().substitutions.mark();
+        this.obligations = formation.editWork().substitutions.mark();
         this.annotations = formation.mark();
     }
 }
@@ -151,7 +152,10 @@ export class Headers {
         this.signatures.editWork().substitutions.requirements().forward(this.table, owner, slot, actual, site);
     }
 
-    mark(): HeaderMark { return new HeaderMark(this.formation(), rowCount(this.threadUses)); }
+    mark(this: mut<Headers>): HeaderMark {
+        const uses = rowCount(this.threadUses);
+        return new HeaderMark(this.editFormation(), uses);
+    }
 
     rewind(this: mut<Headers>, mark: HeaderMark): void {
         while (rowCount(this.threadUses) > mark.threadUses) popRow(this.threadUses);

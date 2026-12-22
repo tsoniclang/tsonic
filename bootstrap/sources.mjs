@@ -37,6 +37,7 @@ export const sources = [
     "syntax/type-syntax.ts", "syntax/types.ts",
     "types/arithmetic.ts", "types/bounds.ts", "types/domains.ts", "types/environments.ts", "types/formation.ts",
     "types/literals.ts", "types/numbers.ts", "types/operators.ts", "types/origin-projection.ts",
-    "types/origins.ts", "types/patterns.ts", "types/properties.ts", "types/relations.ts", "types/sequences.ts",
-    "types/substitution.ts", "types/type-names.ts", "types/type-rows.ts", "types/unions.ts", "types/value.ts",
+    "types/origins.ts", "types/patterns.ts", "types/properties.ts", "types/relations.ts",
+    "types/requirements.ts", "types/sequences.ts", "types/substitution.ts", "types/type-names.ts",
+    "types/type-rows.ts", "types/unions.ts", "types/value.ts",
 ];
