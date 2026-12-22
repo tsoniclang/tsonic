@@ -207,3 +207,40 @@ test("a hook can only read a loan while its backing is alive", () => {
     assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related.map(s => s.start)]),
         [["LOAN02", text.lastIndexOf("}"), [text.indexOf("let h")]]]);
 });
+
+test("only storage that lasts can support a local loan", () => {
+    const prefix = "class P{n:int32;constructor(n:int32){this.n=n;}}" +
+        "class W{p:P;constructor(){this.p=new P(1);}}" +
+        "function see(x:int32):void{} function g(p:P):borrow<int32>{return p.n;}" +
+        "function first(p:mut<P>):mut<int32>{return p.n;}" +
+        "export function run(flag:boolean):void{let p=new P(1);";
+    const run = body => check({ "entry.ts": prefix + body + "}" });
+    for (const [body, code, site] of [
+        ["const m:borrow<P> = new P(1);see(m.n);", "LOAN01", "new P(1)"],
+        ["const m:mut<int32> = first(new P(1));m=3;", "ACCESS01", "new P(1)"],
+        ["const m:borrow<P> = new W().p;see(m.n);", "LOAN01", "new W()"],
+        ["const m:borrow<int32> = g(new P(1));see(m);", "LOAN01", "new P(1)"],
+        ["const m=g(new P(1));", "LOAN01", "new P(1)"],
+        ["const m:borrow<int32> = flag ? p.n : g(new P(1));", "LOAN01", "new P(1)"],
+        ["const m:borrow<P> = new P(1);m();", "LOAN01", "new P(1)"],
+    ]) {
+        const text = prefix + body + "}";
+        assert.deepEqual(run(body).diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]), [[code, site]], body);
+    }
+    accepted(run("see(g(new P(1)));see(new W().p.n);"));
+    accepted(run("const m=g(p);see(m);"));
+    accepted(run("const m:borrow<int32> = flag ? p.n : g(p);see(m);"));
+});
+
+test("a transfer blames the rejected input or the escaping expression", () => {
+    const box = "class D{a:mut<int32,a>;b:mut<int32,b>;constructor(a:mut<int32>,b:mut<int32>){this.a=a;this.b=b;}}";
+    for (const [text, code, site] of [
+        [box + "export function f(d:mut<D>,e:owned<D>):void{d=move(e);}", "ORIGIN02", "move(e)"],
+        ["export function f():void{let x:int32;move(x);}", "LOCAL01", "x"],
+        ["class P{n:int32;constructor(){this.n=1;}} export function f():void{" +
+            "let p=new P();move(p.n);move(p.n);p.n=1;}", "MOVE02", "p.n"],
+    ]) {
+        const result = check({ "entry.ts": text });
+        assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]), [[code, site]]);
+    }
+});

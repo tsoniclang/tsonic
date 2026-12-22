@@ -66,6 +66,7 @@ export class Request implements ImplicitlyCopyable {
         if (!is<LocalValue>(value) && !is<ParameterValue>(value)) return unwritten(this.node);
         const local = rows.locals.resolve(value);
         if (local === null) {
+            if (rows.locals.refused(value)) return faulty(context, rows, this.node);
             const related = is<LocalValue>(value) ? syntax.span(syntax.child(value.site, 0)) : null;
             reports.report(Finding.plain(issueLOCAL01, syntax.span(this.node), related));
             return faulty(context, rows, this.node);

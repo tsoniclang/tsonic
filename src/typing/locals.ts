@@ -60,6 +60,14 @@ export class Locals {
         return id;
     }
 
+    refuse(this: mut<Locals>, statement: NodeId): void {
+        this.declarations.insert(statement.position, 1, 0);
+    }
+
+    refused(value: LocalValue | ParameterValue): boolean {
+        return is<LocalValue>(value) && this.declarations.lookup(value.site.position, 1) !== null;
+    }
+
     resolve(value: LocalValue | ParameterValue): LocalId | null {
         if (is<LocalValue>(value)) {
             const position = this.declarations.lookup(value.site.position, 0);

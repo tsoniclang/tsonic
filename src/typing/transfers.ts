@@ -1,8 +1,11 @@
+import { PairIndex } from "../base/pair-index.js";
 import { IdList } from "../base/id-list.js";
 import { issueACCESS01, issueACCESS02, issueBODY04, issueCAP04, issueFINISH03, issueLOAN01, issueMOVE01 } from "../diagnostics/codes.js";
+import { chargeAccess } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { CallableHeader } from "../signatures/publication.js";
 import type { NodeId } from "../syntax/node.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
 import { typeName } from "../types/type-names.js";
@@ -70,6 +73,51 @@ function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, r
             "ImplicitlyCopyable", typeName(types.kind(value.type))));
     }
     return false;
+}
+
+// Only a direct origin needs the input's own storage. A carried origin refers to a loan inside it.
+export function lasting(context: Context, rows: TypedRows, source: ExpressionId, reports: mut<Reports>): boolean {
+    let pending = new IdList<TypedExpression>();
+    let seen = new PairIndex();
+    pending.append(source);
+    while (pending.count() !== 0) {
+        const id = pending.pop();
+        if (seen.insert(id.position, 0, 0) !== null) continue;
+        const value = rows.expressions.at(id);
+        const site = context.bindings.syntax().span(value.node);
+        if (!reports.admitWork(chargeAccess, 1, site)) return false;
+        const form = value.meaning;
+        if (is<Read | Building>(form)) continue;
+        if (is<Projection>(form)) {
+            pending.append(form.base);
+            continue;
+        }
+        if (is<Choice>(form)) {
+            const test = rows.known.test(rows.expressions, form.test);
+            if (test === null || !test) pending.append(form.no);
+            if (test === null || test) pending.append(form.yes);
+            continue;
+        }
+        if (is<DirectCall>(form)) {
+            const header = context.headers.at(form.target);
+            if (!is<CallableHeader>(header)) throw new Error("Missing loan signature");
+            const binding = context.headers.types().resultBinding(header.signature);
+            if (!binding.access.value()) {
+                if (!reports.admitWork(chargeAccess, binding.count(), site)) return false;
+                for (let n = binding.count(); n > 0; n -= 1) {
+                    const origin = binding.at(n - 1);
+                    if (origin.carried) continue;
+                    const input = origin.parameter;
+                    const slot: uint32 = input === null ? 0 : header.receiver === null ? input : input + 1;
+                    pending.append(rows.argument(form, slot));
+                }
+                continue;
+            }
+        }
+        reports.report(Finding.plain(issueLOAN01, site, null));
+        return false;
+    }
+    return true;
 }
 
 export class Grant implements ImplicitlyCopyable {

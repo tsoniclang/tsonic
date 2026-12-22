@@ -185,6 +185,7 @@ export class Invocation implements ImplicitlyCopyable {
             return new ScalarCall(this.node, callee, scalarDomain(value), this.checked);
         }
         if (is<LocalValue>(value) || is<ParameterValue>(value)) {
+            if (locals.refused(value)) return null;
             const local = locals.resolve(value);
             if (local === null) reports.report(Finding.plain(issueLOCAL01, syntax.span(name), null));
             else {

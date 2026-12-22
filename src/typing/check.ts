@@ -147,7 +147,11 @@ class Checker {
             path.active = false;
             return this.returned(context, node, data, reports);
         }
-        if (is<Binding | Uninitialized>(data)) return declare(context, this.rows, node, data, reports);
+        if (is<Binding | Uninitialized>(data)) {
+            const binding = declare(context, this.rows, node, data, reports);
+            if (binding === null) this.rows.locals.refuse(node);
+            return binding;
+        }
         if (is<Evaluate>(data)) return this.evaluate(context, node, data, reports);
         return unwritten(node);
     }

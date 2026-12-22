@@ -12,6 +12,7 @@ class OriginRole implements ImplicitlyCopyable {
 export type { OriginRole };
 
 export const roleWritten = new OriginRole("written");
+export const roleTransfer = new OriginRole("explicit transfer");
 export const roleImplicitCopy = new OriginRole("implicit copy");
 export const roleTemporary = new OriginRole("temporary");
 export const roleArgument = new OriginRole("argument");

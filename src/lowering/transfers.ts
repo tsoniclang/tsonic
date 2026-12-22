@@ -1,5 +1,5 @@
 import { Id } from "../base/id.js";
-import { Origin, roleArgument, roleImplicitCopy, roleWritten } from "../core/origin.js";
+import { Origin, roleArgument, roleImplicitCopy, roleTransfer } from "../core/origin.js";
 import type { PlaceId, Taken } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move } from "../core/transfer.js";
@@ -25,7 +25,7 @@ export function read(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: Pass
 export function explicit(frame: mut<Frame>, node: NodeId, place: PlaceId, moving: boolean): SlotId {
     const type: TypeId = frame.builder.rows.places.at(place).type;
     const result = frame.temporary(type);
-    const origin = new Origin(node, roleWritten);
+    const origin = new Origin(node, roleTransfer);
     if (moving) frame.emit(origin, new Move(result, place));
     else frame.emit(origin, new Copy(result, place, true));
     return result;

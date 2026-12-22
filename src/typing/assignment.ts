@@ -19,7 +19,7 @@ import { Local } from "./locals.js";
 import { Request } from "./operands.js";
 import { arithmetic, ArithmeticRequest, shiftInRange } from "./operators.js";
 import { rights, writable } from "./places.js";
-import { Grant } from "./transfers.js";
+import { Grant, lasting } from "./transfers.js";
 import { checkExpression } from "./spine.js";
 import { Declaration, Store, Update } from "./statements.js";
 
@@ -76,6 +76,7 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     const mode = annotation !== null ? new PassingMode(context.headers.loanAccess(annotation))
         : is<DirectCall>(value.meaning) ? rights(context, rows, value).content : ownedPassing;
     if (!new Grant(mode, type, null).accepts(context, rows, value, reports)) return null;
+    if (!mode.owned() && !lasting(context, rows, expression, reports)) return null;
     const mutable = data.role.same(localLet) && !mode.read();
     const local = new Local(name, spelling(syntax, name), type, mode, mutable);
     const id = rows.locals.declare(node, local);

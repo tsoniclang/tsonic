@@ -67,8 +67,9 @@ class Project implements ImplicitlyCopyable {
         const node = rows.expressions.at(this.path.leaf).node;
         const transfer = this.transfer;
         if (transfer !== null) {
-            const result = explicit(frame, node, place, transfer.moving);
-            return deliver(frame, node, result, this.visit.mode);
+            const call = rows.expressions.at(this.visit.id).node;
+            const result = explicit(frame, call, place, transfer.moving);
+            return deliver(frame, call, result, this.visit.mode);
         }
         const mode = this.visit.mode;
         if (mode === null) throw new Error("A named place needs an access");
