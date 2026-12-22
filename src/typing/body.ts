@@ -13,7 +13,7 @@ import { Places } from "./paths.js";
 import { type Action, Sequence, type StatementId, TypedStatement } from "./statements.js";
 import type { Selected } from "./targets.js";
 
-class Boundary implements ImplicitlyCopyable {
+export class Boundary implements ImplicitlyCopyable {
     readonly locals: uint32;
     readonly declarations: uint32;
     readonly expressions: uint32;

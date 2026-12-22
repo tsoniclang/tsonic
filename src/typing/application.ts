@@ -5,6 +5,8 @@ import type { Reports } from "../diagnostics/reports.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import type { TypedRows } from "./body.js";
 import { Collection } from "./arrays.js";
+import { Family } from "../names/symbol.js";
+import { choose } from "./candidates.js";
 import { emptied, FunctionValue, noteFunction, settled } from "./callables.js";
 import { PartialCall } from "./callee.js";
 import { Solution } from "./solutions.js";
@@ -75,10 +77,12 @@ export class Apply implements ImplicitlyCopyable {
             return converted === null ? faulty(context, rows, node) : converted;
         }
         let given = new IdList<TypedExpression>();
-        if (is<PartialCall>(target)) {
-            let pending = new Solution(this.invocation, target);
+        if (is<PartialCall | Family>(target)) {
+            let pending = new Solution(this.invocation);
             pending.collect(context, results);
-            const resolved = pending.solve(context, rows, given, reports);
+            const candidate = is<Family>(target) ? choose(context, rows, pending, target, reports) : target;
+            if (candidate === null) return faulty(context, rows, node);
+            const resolved = pending.solve(context, rows, candidate, given, reports);
             if (resolved === null) return faulty(context, rows, node);
             return this.direct(context, rows, resolved, given, reports);
         }

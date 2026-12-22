@@ -2,7 +2,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeCandidate, chargeExpression } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { ClassValue, LocalValue, ParameterValue } from "../names/symbol.js";
+import { ClassValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
 import { Arrow, Binary, Call, Conditional, Construct, Index, Member, Unary } from "../syntax/expression.js";
@@ -205,10 +205,10 @@ class Spine {
         for (let remaining = invocation.count(); remaining > 0; remaining -= 1) {
             const node = invocation.argument(context.bindings.syntax(), remaining - 1);
             const position = remaining - 1;
-            if (is<PartialCall>(target)) {
+            if (is<PartialCall | Family>(target)) {
                 if (writtenNumber(context.bindings.syntax(), node) !== null) continue;
-                const pattern = target.input(context, position);
-                const known = context.headers.types().open(pattern) ? null : pattern;
+                const pattern = is<PartialCall>(target) ? target.input(context, position) : null;
+                const known = pattern === null || context.headers.types().open(pattern) ? null : pattern;
                 this.push(new Request(node, known, invocation.checked));
             } else if (is<Collection>(target)) this.push(new Request(node, target.input.type, invocation.checked));
             else if (is<DeclaredCall | FunctionValue | NewError>(target)) {

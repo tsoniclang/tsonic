@@ -21,14 +21,14 @@ This part covers `async`, `await`, `function*`, `yield`, the types of `tsonic/re
 
 **Entry points in files of other parts**
 
-| Where | What is added |
+| What is added | Where |
 | --- | --- |
-| typing/spine | an `await` goes to `awaited`, a call of the core operation `unsafe` to `acknowledged` |
-| typing/check | `yield` goes to `yielded`, `using` to `guarded`; the result of an async body is the argument of its `Task`, the one of a generator is void |
-| typing/callee, typing/calls | a member of a library type goes to `resourceMember`, `new` of one to `constructResource`; a chosen external operation goes through `permitted` |
-| typing/application | the change of a `mut` input is that of the contract |
-| typing/expressions, typing/statements | the variants of section 2 |
-| program/demand, program/targets | an external operation gets its id |
+| an `await` goes to `awaited`, a call of the core operation `unsafe` to `acknowledged` | typing/spine |
+| `yield` goes to `yielded`, `using` to `guarded`; the result of an async body is the argument of its `Task`, the one of a generator is void | typing/check |
+| a member of a library type goes to `resourceMember`, `new` of one to `constructResource`; a chosen external operation goes through `permitted` | typing/callee, typing/calls |
+| the change of a `mut` input is that of the contract | typing/application |
+| the variants of section 2 | typing/expressions, typing/statements |
+| an external operation gets its id | program/demand, program/targets |
 
 ## 2. Data
 
