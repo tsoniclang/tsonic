@@ -70,6 +70,27 @@ export function utf8Binding(packageInstance: string): SourceInput {
     return library.input(packageInstance, "platform/utf8.ts", "platform-utf8-1");
 }
 
+export function privateBinding(packageInstance: string): SourceInput {
+    const library = new Library('import type { ImplicitlyCopyable, origins } from "tsonic/core";\n'
+        + 'export class PrivateValue<Value extends ImplicitlyCopyable> implements ImplicitlyCopyable {\n'
+        + '    private readonly value: Value;\n'
+        + '    private constructor(value: Value) { this.value = value; }\n'
+        + '}\n');
+    const bound = "Value extends ImplicitlyCopyable";
+    library.operation("export declare function protect<" + bound
+        + ">(domain: string, value: Value): origins<PrivateValue<Value>, value>;",
+        [read, read], "MayFail");
+    library.operation("export declare function attach<Owner, " + bound + ">(owner: Owner, slot: PrivateValue<Value>): void;",
+        [read, read], "MayFail");
+    library.operation("export declare function attached<Owner, " + bound + ">(owner: Owner, slot: PrivateValue<Value>): boolean;",
+        [read, read], "Never");
+    library.operation("export declare function present<Owner>(owner: Owner, domain: string): boolean;", [read, read], "Never");
+    library.operation("export declare function inspect<Owner, " + bound
+        + ">(owner: Owner, slot: PrivateValue<Value>, domain: string): origins<Value, slot>;",
+        [read, read, read], "MayFail");
+    return library.input(packageInstance, "platform/private.ts", "platform-private-1");
+}
+
 export function identityBinding(packageInstance: string): SourceInput {
     const library = new Library('import type { ImplicitlyCopyable, borrow, owned, uint32 } from "tsonic/core";\n'
         + 'import { reference } from "tsonic/core";\n'
@@ -397,7 +418,7 @@ export function readFrontend(packageInstance: string, sourceDirectory: string, l
     const libraries = [
         choiceBinding(packageInstance), coreBinding(packageInstance), floatBinding(packageInstance),
         identityBinding(packageInstance), inputBinding(packageInstance), listBinding(packageInstance),
-        nameBinding(packageInstance), stringBinding(packageInstance), unicodeBinding(packageInstance),
+        nameBinding(packageInstance), privateBinding(packageInstance), stringBinding(packageInstance), unicodeBinding(packageInstance),
         utf8Binding(packageInstance), wideBinding(packageInstance), wordBinding(packageInstance),
     ];
     for (const library of libraries) roots.push(library.key());

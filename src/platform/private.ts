@@ -1,0 +1,49 @@
+import { invalidRange, type ImplicitlyCopyable } from "./core.js";
+
+// A slot is not a reader. Only the functions closed over this class can
+// project the value. No authority or accessor is a property of the slot.
+const seal = Symbol();
+const receivers = new WeakMap<object, Slot<unknown>>();
+
+export let attach: <Owner extends object, Value>(owner: Owner, slot: Slot<Value>) => void;
+export function attached<Owner extends object, Value>(owner: Owner, slot: Slot<Value>): boolean {
+    return receivers.has(owner) && receivers.get(owner) === slot;
+}
+
+export let present: <Owner extends object>(owner: Owner, domain: string) => boolean;
+export let inspect: <Owner extends object, Value>(owner: Owner, slot: Slot<Value>, domain: string) => Value;
+
+class Slot<out Value> {
+    readonly #value: Value;
+    readonly #domain: string;
+    #attached: boolean;
+
+    constructor(key: symbol, domain: string, value: Value) {
+        if (key !== seal) invalidRange("Invalid private record");
+        this.#domain = domain;
+        this.#value = value;
+        this.#attached = false;
+    }
+
+    static {
+        attach = (owner, slot) => {
+            if (receivers.has(owner) || slot.#attached) invalidRange("Repeated private record");
+            slot.#attached = true;
+            receivers.set(owner, slot);
+        };
+        present = (owner, domain) => {
+            const record = receivers.get(owner);
+            return record !== undefined && record.#domain === domain;
+        };
+        inspect = (owner, slot, domain) => {
+            if (receivers.get(owner) !== slot || slot.#domain !== domain) invalidRange("Invalid private access");
+            return slot.#value;
+        };
+    }
+}
+
+export type PrivateValue<Value extends ImplicitlyCopyable> = Slot<Value>;
+
+export function protect<Value extends ImplicitlyCopyable>(domain: string, value: Value): PrivateValue<Value> {
+    return new Slot<Value>(seal, domain, value);
+}

@@ -430,6 +430,20 @@ scanned limit of zero.
 Add exact literal magnitudes, work stacks and output storage at their first
 real consumers. They are not dependencies of the cursor or name index.
 
+Use the private storage binding for typed records that cross the seed
+boundary. For a copyable record the sole slot holds one private value
+of that same type. Protect the value at construction and attach the
+slot once the receiver is initialized. Reject a second attachment, an
+unknown receiver, a substituted slot or a different record domain.
+Before reading an untrusted input, check membership before inspecting
+its slot. The seed keeps that association in a weak table and stores the
+actual payload in a private field. Only module functions can inspect it.
+No reader, constructor or property reveals an accessor for private data.
+No table entry is needed for an internal source row or copied ordinal.
+On a host with private value storage, the slot is the value itself and
+a valid typed copy preserves its domain. The record carries the origins
+of its payload alone. Branding never changes an origin.
+
 Supply `identityBinding(packageInstance)` with the choice library for
 the private issuer operations in [Publication](implementation/P01/PUBLICATION.md).
 A credential is a read view of one domain authority with a position.
