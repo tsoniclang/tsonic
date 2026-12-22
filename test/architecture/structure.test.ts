@@ -71,3 +71,16 @@ test("standard spellings and their public domain labels are unique", () => {
     assert.throws(() => inspect(source, module + module), /Duplicate/);
     assert.throws(() => inspect("names/core.ts", module), /belongs to/);
 });
+
+test("signature dependencies run from validation through collection to formation", () => {
+    for (const [source, dependency] of [
+        ["applications", "contracts"], ["contracts", "annotations"],
+        ["annotations", "named-types"], ["annotations", "requests"],
+        ["named-types", "kinds"], ["requests", "publication"],
+    ]) {
+        const file = (name: string) => "signatures/" + name + ".ts";
+        const reference = (name: string) => 'import type { Value } from "./' + name + '.js";';
+        inspect(file(source), reference(dependency));
+        assert.throws(() => inspect(file(dependency), reference(source)), /imports/);
+    }
+});

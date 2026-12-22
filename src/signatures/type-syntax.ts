@@ -1,4 +1,4 @@
-import { is, type owned, Error, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, type owned, Error, type mut, type uint32 } from "../platform/core.js";
 import { TypeApplication, GroupedType, UnionType, FunctionType } from "../syntax/type-syntax.js";
 import { type Primitive, primitiveVoidType, primitiveBooleanType, primitiveStringType, primitiveNeverType,
     primitiveNullType, primitiveUndefinedType } from "../syntax/leaves.js";
@@ -112,8 +112,21 @@ function inputRoot(syntax: Syntax, parameter: NodeId): NodeId {
     return conventionRoot(syntax, syntax.child(parameter, 1));
 }
 
-export function callable(syntax: Syntax, bindings: Bindings, node: NodeId, types: mut<Types>, annotations: Annotations,
-    reports: mut<Reports>, owner: DeclarationId | null): TypeId | null {
+export class CallableSite implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly owner: DeclarationId | null;
+
+    constructor(node: NodeId, owner: DeclarationId | null) {
+        this.node = node;
+        this.owner = owner;
+    }
+}
+
+export function callable(bindings: Bindings, site: CallableSite, types: mut<Types>, annotations: Annotations,
+    reports: mut<Reports>): TypeId | null {
+    const syntax = bindings.syntax();
+    const node = site.node;
+    const owner = site.owner;
     const data = syntax.production(node);
     const inputs = inputRange(syntax, node);
     if (inputs === null) throw new Error("Expected callable");
@@ -152,38 +165,57 @@ export function callable(syntax: Syntax, bindings: Bindings, node: NodeId, types
     return types.callable(items, result, binding);
 }
 
-function union(syntax: Syntax, node: NodeId, types: mut<Types>, annotations: Annotations,
-    items: mut<TypeList>, requirements: mut<ValueRequirements>, reports: mut<Reports>): TypeId | null {
-    items.clear();
-    for (let arm: uint32 = 0; arm < syntax.childCount(node); arm += 1) {
-        const member = syntax.child(node, arm);
-        const type = annotations.get(member);
-        if (type === null) continue;
-        if (requirements.value(types, type, armPosition, reports, syntax.span(member))) items.append(type);
-        if (reports.stopped()) return null;
-    }
-    if (items.count() !== syntax.childCount(node)) return null;
-    return items.count() === 1 ? items.at(0) : types.union(items, reports, syntax.span(node));
-}
+export class TypeReader {
+    private readonly bindings: borrow<Bindings, bindings>;
+    private annotations: mut<Annotations, annotations>;
+    private items: mut<TypeList, items>;
+    private requirements: mut<ValueRequirements, requirements>;
 
-export function resolve(syntax: Syntax, bindings: Bindings, node: NodeId, types: mut<Types>, annotations: mut<Annotations>,
-    items: mut<TypeList>, requirements: mut<ValueRequirements>, reports: mut<Reports>): TypeId | null {
-    const kind = syntax.production(node);
-    if ((is<Primitive>(kind) && kind.same(primitiveVoidType))) return types.primitive(kindVoid);
-    if ((is<Primitive>(kind) && kind.same(primitiveBooleanType))) return types.primitive(kindBoolean);
-    if ((is<Primitive>(kind) && kind.same(primitiveStringType))) return types.primitive(kindString);
-    if ((is<Primitive>(kind) && kind.same(primitiveNeverType))) return types.primitive(kindNever);
-    if ((is<Primitive>(kind) && kind.same(primitiveNullType)) || (is<Primitive>(kind) && kind.same(primitiveUndefinedType))) return types.primitive(kindAbsence);
-    if (is<GroupedType>(kind)) return annotations.get(syntax.child(node, 0));
-    if (is<Parameter>(kind) && kind.annotation !== null) {
-        const annotation = kind.annotation.of(node);
-        const type = annotations.get(annotation);
-        if (type === null) return null;
-        if (!requirements.value(types, type, inputPosition, reports, syntax.span(annotation))) return null;
-        annotations.assign(kind.name.of(node), type);
-        return type;
+    constructor(bindings: Bindings, annotations: mut<Annotations>, items: mut<TypeList>, requirements: mut<ValueRequirements>) {
+        this.bindings = bindings;
+        this.annotations = annotations;
+        this.items = items;
+        this.requirements = requirements;
     }
-    if (is<FunctionType>(kind)) return callable(syntax, bindings, node, types, annotations, reports, null);
-    if (is<UnionType>(kind)) return union(syntax, node, types, annotations, items, requirements, reports);
-    throw new Error("Unexpected type syntax");
+
+    private union(this: mut<TypeReader>, node: NodeId, types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        const syntax = this.bindings.syntax();
+        const annotations: borrow<Annotations> = this.annotations;
+        let items: mut<TypeList> = this.items;
+        let requirements: mut<ValueRequirements> = this.requirements;
+        items.clear();
+        for (let arm: uint32 = 0; arm < syntax.childCount(node); arm += 1) {
+            const member = syntax.child(node, arm);
+            const type = annotations.get(member);
+            if (type === null) continue;
+            if (requirements.value(types, type, armPosition, reports, syntax.span(member))) items.append(type);
+            if (reports.stopped()) return null;
+        }
+        if (items.count() !== syntax.childCount(node)) return null;
+        return items.count() === 1 ? items.at(0) : types.union(items, reports, syntax.span(node));
+    }
+
+    resolve(this: mut<TypeReader>, node: NodeId, types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        const syntax = this.bindings.syntax();
+        const kind = syntax.production(node);
+        if (is<Primitive>(kind)) {
+            if (kind.same(primitiveVoidType)) return types.primitive(kindVoid);
+            if (kind.same(primitiveBooleanType)) return types.primitive(kindBoolean);
+            if (kind.same(primitiveStringType)) return types.primitive(kindString);
+            if (kind.same(primitiveNeverType)) return types.primitive(kindNever);
+            if (kind.same(primitiveNullType) || kind.same(primitiveUndefinedType)) return types.primitive(kindAbsence);
+        }
+        if (is<GroupedType>(kind)) return this.annotations.get(kind.inner.of(node));
+        if (is<Parameter>(kind) && kind.annotation !== null) {
+            const annotation = kind.annotation.of(node);
+            const type = this.annotations.get(annotation);
+            if (type === null) return null;
+            if (!this.requirements.value(types, type, inputPosition, reports, syntax.span(annotation))) return null;
+            this.annotations.assign(kind.name.of(node), type);
+            return type;
+        }
+        if (is<FunctionType>(kind)) return callable(this.bindings, new CallableSite(node, null), types, this.annotations, reports);
+        if (is<UnionType>(kind)) return this.union(node, types, reports);
+        throw new Error("Unexpected type syntax");
+    }
 }

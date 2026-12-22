@@ -9,11 +9,26 @@ function stage(path: string): number {
     return stages.indexOf(path.slice(0, path.indexOf("/")));
 }
 
+// Section 7 of the signature design. Peers at the same level do not
+// import one another. Type-only imports and re-exports use this check too.
+const signatureOrder = [
+    ["publication"],
+    ["kinds"],
+    ["named-types", "requests"],
+    ["annotations"],
+    ["contracts"],
+    ["applications"],
+].flatMap((group, level) => group.map(name => ["signatures/" + name + ".ts", level] as const));
+const signatureLevel = new Map(signatureOrder);
+
 function edge(source: string, path: string): string {
     const target = posix.normalize(posix.join(posix.dirname(source), path)).replace(/\.js$/, ".ts");
     if (!target.startsWith("platform/")) {
         assert.ok(stage(target) >= 0 && stage(target) <= stage(source), source + " imports " + target);
     }
+    const from = signatureLevel.get(source);
+    const to = signatureLevel.get(target);
+    if (from !== undefined && to !== undefined) assert.ok(to < from, source + " imports " + target);
     return target;
 }
 
@@ -75,7 +90,7 @@ const choices = new Map([
     ["ConversionRule", "types/domains.ts"],
     ["ArithmeticPolicy", "types/operators.ts"],
     ["Fault", "types/operators.ts"],
-    ["AnnotationRole", "signatures/annotations.ts"],
+    ["AnnotationRole", "signatures/requests.ts"],
     ["OriginExtent", "types/origins.ts"],
     ["ResultMode", "types/origins.ts"],
     ["BuiltIn", "core/call.ts"],

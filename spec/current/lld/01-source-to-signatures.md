@@ -220,9 +220,9 @@ For every closed value type that reaches a body or the program boundary, publish
 | signatures/headers | `Headers` construction, declaration order and pass boundaries | checking a function body |
 | signatures/inputs | Typed task identities, states, ordered prerequisites and validated answers | evaluating a constant |
 | signatures/publication (not written yet) | Completed declaration records and the immutable view of the results | queue operations and pending state |
-| signatures/named-types (not written yet) | Constructor arguments, built-in and declared type applications from a resolved head | scheduling annotation ranges |
+| signatures/named-types | Constructor arguments, built-in and declared type applications from a resolved head | scheduling annotation ranges |
 | signatures/annotations | Form annotations from resolved sites under an owner, receiver and allowed role | inferring a call |
-| signatures/requests (not written yet) | A written range, its context, its delayed static arguments and their active trial | classifying a named application |
+| signatures/requests | A written range, its context, its delayed static arguments and their active trial | classifying a named application |
 | signatures/type-syntax | Translate primitive, named, grouped, union and callable syntax | looking up raw names |
 | signatures/kinds | Constructor arity, binder sorts, shape and restrictions | value argument inference |
 | signatures/static | Typed static literal or a prerequisite | reading runtime values |

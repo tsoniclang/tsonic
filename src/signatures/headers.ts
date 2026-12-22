@@ -36,7 +36,8 @@ import { checkInterfaces, checkMember, Conformance } from "./interfaces.js";
 import { checkApplications, type Contract, Contracts, findClaim, matchingClaim } from "./contracts.js";
 import { checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
 import { Storage } from "./storage.js";
-import { type BodyAnnotation, SignatureFormation } from "./annotations.js";
+import type { BodyAnnotation } from "./requests.js";
+import { SignatureFormation } from "./annotations.js";
 
 export class HeaderMark implements ImplicitlyCopyable {
     readonly obligations: SubstitutionMark;
@@ -125,7 +126,7 @@ export class Headers {
     }
 
     resumeAnnotation(this: mut<Headers>, bindings: Bindings, range: BodyAnnotation, reports: mut<Reports>): boolean {
-        return this.signatures.resume(bindings.syntax(), bindings, this.table, range, reports);
+        return this.signatures.resume(bindings, this.table, range, reports);
     }
 
     checkWitness(this: mut<Headers>, bindings: Bindings, claim: Contract, member: DeclarationId, reports: mut<Reports>): boolean {
@@ -180,7 +181,7 @@ export class Headers {
             }
             this.signatures.binders(syntax, definition, id, this.table);
             if (is<Aggregate>(data)) {
-                if (!this.signatures.declareAggregate(syntax, bindings, definition, id, this.table, reports)) return false;
+                if (!this.signatures.declareAggregate(bindings, definition, id, this.table, reports)) return false;
             }
         }
         if (!declareLayouts(bindings, this.table.layouts, reports)) return false;

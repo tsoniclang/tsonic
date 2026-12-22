@@ -118,7 +118,7 @@ export class Contracts {
         const declaring = variable === null ? null : syntax.production(bindings.definition(variable.declaration));
         const self = parent !== null && !(is<Routine>(declaring) && declaring.modifiers.role.same(routineStaticMethod))
             ? formation.annotations.get(bindings.definition(parent)) : null;
-        const argumentsList = formation.constraintArguments(syntax, bindings, types, claim, self, reports);
+        const argumentsList = formation.constraintArguments(bindings, types, claim, self, reports);
         if (argumentsList === null) return !reports.stopped();
         const contract = formation.annotations.get(typeSource(role).site);
         if (contract === null) throw new Error("Missing interface header");
