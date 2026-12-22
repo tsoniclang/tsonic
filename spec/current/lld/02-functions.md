@@ -36,14 +36,15 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | lowering/assignment (not written yet) | First store and compound read, compute and write | Deciding releases |
 | lowering/loops (not written yet) | Initializer, guarded body, step and targeted exits | Loop analysis |
 | lowering/lower (not written yet) | Typed body traversal, scopes, returns and body construction | Syntax |
-| verify/evidence (not written yet) | `Evidence`: what verify asks about the source and about constants | Reports |
-| verify/effects (not written yet) | Own failures and calls of each body, and the summary for each instance | Target code |
-| verify/outcome (not written yet) | Whether one operation can fail and whether it can complete, given the effects | Reachability |
-| verify/rule (not written yet) | What a rule does when an operation takes its inputs, gives its result, or control leaves a scope | Order of operations |
-| verify/forward (not written yet) | One walk along control: joins, rounds of loops, ends of scopes | Decisions of a rule |
-| verify/initialization (not written yet) | Which slots hold a value, and LOCAL01 | Mutability |
-| verify/exits (not written yet) | The releases for each scope and each edge out of it | Whether a read is legal |
-| verify/verify (not written yet) | Run the walk, complete the facts and make the `Verified` | Publishing a program |
+| verify/evidence | `Evidence`: what verify asks about the source and about constants | Reports |
+| verify/effects | The summary for each instance, and how a failure gets from callee to caller | Target code |
+| verify/outcome | Whether one operation can fail and whether it can complete, given the effects | Reachability |
+| verify/scan | Notes the own failures and the calls of one body | Propagation |
+| verify/rule | What a rule does when an operation takes its inputs, gives its result, or control leaves a scope | Order of operations |
+| verify/forward | One walk along control: joins, rounds of loops, ends of scopes | Decisions of a rule |
+| verify/initialization | Which slots hold a value, and LOCAL01 | Mutability |
+| verify/exits | The releases for each scope and each edge out of it | Whether a read is legal |
+| verify/verify | Run the walk, complete the facts and make the `Verified` | Publishing a program |
 | program/entries (not written yet) | Application main and library exports | Repeating name resolution |
 | program/demand (not written yet) | Stable instance identities, queue and reachability | Overload ranking |
 | program/sites (not written yet) | Module rows and source locations for origins | Writing diagnostics |
@@ -104,7 +105,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 - A `Leave` with `ReturnExit` follows the write of the result slot, if there is one. A body with a result does not reach the end of its root block. Typing has reported BODY01 for a source that does, together with the other errors of that body: it follows reachability for narrowing already.
 - If typing knows the value of a test, the test is a constant operand. What the test reads or does otherwise runs once before the `Choose`. For verify, only one arm of such a `Choose` is reachable. Typing and verify therefore agree on what can be reached: `if (true) return 1;` returns on every path.
 - Each read of a named place in the source is an operation with the origin of that read: a `Copy`, `Move` or `Borrow` into a temporary, or a `Test`. The operands of computations are temporaries and constants. `y + y` contains two reads with two positions.
-- A scope starts empty. Its slots hold nothing when control enters it again.
+- A scope is entered again only through a loop. The state at the start of a loop is joined with the entry, where the slots of the scopes inside hold nothing. So a scope starts empty each time, and nothing has to clear its slots.
 - The end of a loop's body and step, of an arm and of a scope is the end of a block. No `Leave` stands for it.
 
 **The walk.** `Forward` goes along control once, with one frame for each open operation that has blocks, so the depth of the source does not use the stack of the host. It asks `outcome` whether an operation fails and completes. For each operation that is reached it calls the rule:
@@ -112,10 +113,9 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 | Call | State | Used for |
 | --- | --- | --- |
 | `take(facts, operation)` | before the operation; afterwards as on its `failed` edge | reads, inputs that are taken over |
-| `give(facts, operation)` | as on its `completed` edge | the result |
-| `leave(facts, scope, edge)` | on an edge out of the scope, from inside out | releases |
-| `forget(facts, scope)` | where control goes on outside the scope | its slots hold nothing |
-| `merge(key, left, right)` | where paths meet | |
+| `give(facts, operation)` | as on its `completed` edge. Not for an operation with blocks and not for a `Leave`. | the result |
+| `leave(facts, scope, edge)` | on an edge out of the scope, from inside out. It does not change the state. | releases |
+| `merge(key, left, right)` | where paths meet | the `Merge` of `flow`, which the same class implements |
 
 `Facts` and `Paths` of `flow` keep the state and join it. The walk contains no second join. An arm that ends in a `Leave` contributes only to the destination of that `Leave`.
 
@@ -142,7 +142,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 
 Floating point arithmetic never fails. An operation completes unless it is a `Leave`, a call of a target that does not complete, or a control operation whose blocks do not reach its end. An operation that is not reached neither fails nor completes, and it adds nothing to the summary.
 
-**Exits.** For each edge out of a scope there is one row in that scope, also if it releases nothing: `failed` for an operation that can fail, `left` for a `Leave` that goes out of it, `completed` of the last operation if the end of the block is reached. An empty block has no last operation and no exit. A row is found by scope and edge while the walk runs, because a later round replaces it. At the end the rows are laid out by scope, in the order of the operations. Equal lists of releases are the same run. A value whose type is implicitly copyable has no release step, not even a plain one: it owns nothing, and its storage is that of the slot. In this part all types are of that kind.
+**Exits.** For each edge out of a scope there is one row in that scope, also if it releases nothing: `failed` for an operation that can fail, `left` for a `Leave` that goes out of it, `completed` of the last operation if the end of the block is reached. An empty block has no last operation and no exit. A row is found by scope and edge while the walk runs, because a later round replaces it. At the end the rows are laid out by scope, in the order in which control first left by them. Equal lists of releases are the same run. A value whose type is implicitly copyable has no release step, not even a plain one: it owns nothing, and its storage is that of the slot. In this part all types are of that kind.
 
 **Work.** Each visit of an operation charges one unit at its origin, and each scope that an edge leaves one more.
 

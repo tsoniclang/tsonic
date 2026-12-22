@@ -134,10 +134,10 @@ Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, `using`, con
 
 ## 6. Verification
 
-    interface Rule<K, V> extends Merge<K, V> {            // merge(key, left, right), from flow
+    interface Rule<K, V> {            // a rule implements Merge<K, V> of flow as well
         take(facts: mut<Facts<K, V>>, operation: OperationId): void;   // state on the error edge
         give(facts: mut<Facts<K, V>>, operation: OperationId): void;   // state after a normal end
-        leave(facts: mut<Facts<K, V>>, scope: ScopeId, edge: Edge): void;
+        leave(facts: Facts<K, V>, scope: ScopeId, edge: Edge): void;
     }
 
 The state is `Facts<K, V>` of `flow`: values by key with an undo log. A fork is a mark in the log, a join is a `Paths`. So the state of a long body is not copied at a branch, and typing and verify join in the same way. `V` is an id of a row that the rule owns.
