@@ -4,7 +4,7 @@ import type { NumericDomain } from "../names/standard.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { ArithmeticPolicy, CompareSubject, NumericOperation, Relation } from "../types/operators.js";
-import type { TypeId } from "../types/type-rows.js";
+import type { PassingMode, TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
 import type { LocalId } from "./locals.js";
 
@@ -14,6 +14,58 @@ export class Read implements ImplicitlyCopyable {
     readonly local: LocalId;
 
     constructor(local: LocalId) { this.local = local; }
+}
+
+// The object being initialized lives in the result slot, outside the list of inputs.
+export class Building implements ImplicitlyCopyable {}
+
+export class Rights implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly content: PassingMode;
+    readonly writable: boolean;
+    readonly movable: boolean;
+
+    constructor(site: NodeId, content: PassingMode, writable: boolean, movable: boolean) {
+        this.site = site;
+        this.content = content;
+        this.writable = writable;
+        this.movable = movable;
+    }
+
+    project(site: NodeId, content: PassingMode, frozen: boolean): Rights {
+        const writable = this.writable && !frozen && !content.read();
+        return new Rights(site, content, writable, writable && this.movable && content.owned());
+    }
+}
+
+export class Projection implements ImplicitlyCopyable {
+    readonly base: ExpressionId;
+    readonly field: DeclarationId;
+    readonly position: uint32;
+    readonly rights: Rights;
+
+    constructor(base: ExpressionId, field: DeclarationId, position: uint32, rights: Rights) {
+        this.base = base;
+        this.field = field;
+        this.position = position;
+        this.rights = rights;
+    }
+}
+
+export class Transfer implements ImplicitlyCopyable {
+    readonly operand: ExpressionId;
+    readonly moving: boolean;
+
+    constructor(operand: ExpressionId, moving: boolean) {
+        this.operand = operand;
+        this.moving = moving;
+    }
+}
+
+export class DefaultObject implements ImplicitlyCopyable {
+    readonly owner: DeclarationId;
+
+    constructor(owner: DeclarationId) { this.owner = owner; }
 }
 
 export class DirectCall implements ImplicitlyCopyable {
@@ -113,7 +165,8 @@ export class Faulty implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Meaning = Scalar | string | Read | DirectCall | Conversion | UnaryCalculation | Calculation
+export type Meaning = Scalar | string | Read | Building | Projection | DefaultObject | Transfer
+    | DirectCall | Conversion | UnaryCalculation | Calculation
     | Comparison | Negation | ShortCircuit | Choice | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {

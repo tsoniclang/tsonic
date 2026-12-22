@@ -5,11 +5,12 @@ import { NumericDomain } from "../names/standard.js";
 import { Error, is, type mut } from "../platform/core.js";
 import { opGreater, opGreaterEqual, opLess, opLessEqual, type NumericOperator } from "../syntax/operators.js";
 import { Calculation as Arithmetic } from "../types/arithmetic.js";
-import { type NumericOperation, type Relation, relationEqual, relationNotEqual, relationLess, relationLessEqual, relationGreater,
-    relationGreaterEqual } from "../types/operators.js";
+import { type NumericOperation, type Relation, relationEqual, relationNotEqual, relationLess,
+    relationLessEqual, relationGreater, relationGreaterEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
-import { Calculation, Choice, Comparison, Conversion, DirectCall, type ExpressionId, Faulty, type Meaning,
-    Negation, Read, ShortCircuit, type TypedExpression, UnaryCalculation } from "./expressions.js";
+import { type Building, type Projection, type DefaultObject, type Transfer, Calculation, Choice, Comparison,
+    Conversion, DirectCall, type ExpressionId, Faulty, type Meaning, Negation, Read, ShortCircuit,
+    type TypedExpression, UnaryCalculation } from "./expressions.js";
 import type { Local, LocalId } from "./locals.js";
 
 type Value = Scalar | string | null;
@@ -50,7 +51,7 @@ function calculate(operation: NumericOperation, left: Scalar, right: Scalar | nu
     return result === null ? null : Scalar.number(operation.domain, result);
 }
 
-function unknown(_operation: DirectCall | Faulty): null { return null; }
+function unknown(_operation: DirectCall | Building | Projection | DefaultObject | Transfer | Faulty): null { return null; }
 
 // Facts refer to the initializer in this same body, so a local and its initializer cannot disagree.
 export class Known {

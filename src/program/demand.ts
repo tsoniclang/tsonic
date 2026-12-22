@@ -11,7 +11,7 @@ import { CallableHeader, type Headers } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Kind } from "../types/domains.js";
-import type { PassingMode, TypeId } from "../types/type-rows.js";
+import { PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
 import { DirectCall, type TypedExpression } from "../typing/expressions.js";
 
@@ -69,7 +69,16 @@ export class Demand implements Targets {
     access(declaration: DeclarationId, position: uint32): PassingMode {
         const header = this.headers.at(declaration);
         if (!is<CallableHeader>(header)) throw new Error("No callable signature for target");
-        return this.headers.types().parameterAccess(header.signature, position);
+        const mode = header.receiver;
+        if (mode !== null && position === 0) return mode;
+        const index = mode === null ? position : position - 1;
+        return this.headers.types().parameterAccess(header.signature, index);
+    }
+
+    resultAccess(declaration: DeclarationId): PassingMode {
+        const header = this.headers.at(declaration);
+        if (!is<CallableHeader>(header)) throw new Error("Missing callable result");
+        return new PassingMode(this.headers.types().resultBinding(header.signature).access);
     }
 
     kind(type: TypeId): Kind { return this.headers.types().kind(type); }

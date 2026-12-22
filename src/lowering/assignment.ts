@@ -7,7 +7,9 @@ import type { TypedRows } from "../typing/body.js";
 import { Declaration, Store, type Update } from "../typing/statements.js";
 import { expression } from "./expressions.js";
 import type { Frame } from "./frame.js";
-import { operand, read } from "./values.js";
+import { ownedPassing } from "../types/type-rows.js";
+import { read } from "./transfers.js";
+import { operand } from "./values.js";
 
 export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Declaration | Store | Update): void {
     const origin = new Origin(node, roleWritten);
@@ -28,7 +30,7 @@ export function assign(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
         return;
     }
     const place = frame.place(action.local);
-    const previous = read(frame, action.target, place, false);
+    const previous = read(frame, action.target, place, ownedPassing);
     const value = expression(frame, rows, action.value);
     if (value === null) return;
     const left = operand(frame, previous);

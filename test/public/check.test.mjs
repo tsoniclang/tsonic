@@ -39,3 +39,13 @@ test("a source diagnostic and a resource refusal are different results", () => {
     assert.deepEqual([refused.program, refused.issue, refused.diagnostics], [null, null, []]);
     assert.equal(refused.limit.dimension, "bytes");
 });
+
+test("a type mismatch covers the written value including grouping", () => {
+    for (const body of ["return (false);", "return run((false));", "let k: int32 = (false); return 2;",
+        "let k: int32; k = (false); return 1;"]) {
+        const text = "export function run(x: int32): int32 { " + body + " }";
+        const diagnostics = check(text).diagnostics;
+        assert.deepEqual(diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),
+            [[body.includes("run(") ? "CALL03" : "BODY02", "(false)"]]);
+    }
+});

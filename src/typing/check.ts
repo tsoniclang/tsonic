@@ -3,52 +3,38 @@ import { issueBODY01, issueBODY02 } from "../diagnostics/codes.js";
 import { chargeStatement } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { spelling } from "../names/declaration.js";
-import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
-import { CallableHeader } from "../signatures/publication.js";
+import { is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Span } from "../source/span.js";
-import { Parameter, Routine } from "../syntax/declaration.js";
+import { Constructor, Routine } from "../syntax/declaration.js";
 import { LoopExit } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
 import { evaluateForUpdate, evaluateStatement } from "../syntax/operation-roles.js";
-import { Assignment, Block, Branch as If, Evaluation as Evaluate, ForLoop, Local as Binding, Return as Returning,
-    Uninitialized, WhileLoop } from "../syntax/statement.js";
+import { Assignment, Block, Branch as If, Evaluation as Evaluate, ForLoop, Local as Binding,
+    Return as Returning, Uninitialized, WhileLoop } from "../syntax/statement.js";
 import { kindNever, kindVoid } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
 import { assign, declare } from "./assignment.js";
-import { TypedBody, TypedRows } from "./body.js";
+import { type BodyResult, TypedBody, TypedRows } from "./body.js";
+import { Grant } from "./transfers.js";
+import { bindInputs } from "./construction.js";
 import { condition } from "./conditions.js";
 import { type Context, unwritten } from "./context.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
-import { Local } from "./locals.js";
 import { Reach } from "./loops.js";
 import { Request } from "./operands.js";
 import { checkExpression } from "./spine.js";
-import { type Action, Branch, Declaration, Evaluation, Loop, Return, type StatementId, Store, type TypedStatement,
-    Update } from "./statements.js";
-
-function parameters(context: Context, definition: NodeId, data: Routine, rows: mut<TypedRows>): void {
-    const syntax = context.bindings.syntax();
-    const header = context.headers.at(context.declaration);
-    if (!is<CallableHeader>(header)) throw new Error("Missing routine signature");
-    const inputs = data.parameters.inputs;
-    for (let i: uint32 = 0; i < inputs.count; i += 1) {
-        const site = syntax.child(definition, inputs.first + i);
-        const parameter = syntax.production(site);
-        if (!is<Parameter>(parameter)) throw new Error("Missing routine parameter");
-        const input = context.headers.types().input(header.signature, i);
-        const name = spelling(syntax, parameter.name.of(site));
-        rows.locals.input(new Local(site, name, input.type, input.access, !input.access.read()));
-    }
-}
+import { type Action, Branch, Declaration, Evaluation, Loop, Return, type StatementId, Store,
+    type TypedStatement, Update } from "./statements.js";
 
 class Checker {
     rows: TypedRows;
     private readonly annotation: NodeId;
+    private readonly output: BodyResult;
 
-    constructor(annotation: NodeId) {
-        this.rows = new TypedRows();
+    constructor(annotation: NodeId, rows: owned<TypedRows>, output: BodyResult) {
+        this.rows = move(rows);
+        this.output = output;
         this.annotation = annotation;
     }
 
@@ -118,7 +104,9 @@ class Checker {
         const id = checkExpression(context, this.rows, request, reports);
         if (id === null) return null;
         const value: TypedExpression = this.rows.expressions.at(id);
-        if (!is<Faulty>(value.meaning)) Destination.value(context.result, this.annotation).fits(context, value, reports);
+        if (new Grant(this.output.access, context.result, null).accepts(context, this.rows, value, reports)) {
+            Destination.value(context.result, this.annotation).fits(context, request.node, value.type, reports);
+        }
         return new Return(id);
     }
 
@@ -178,11 +166,14 @@ export function checkBody(context: Context, reports: mut<Reports>): TypedBody | 
     const syntax = context.bindings.syntax();
     const definition = context.bindings.definition(context.declaration);
     const data = syntax.production(definition);
-    if (!is<Routine>(data) || data.body === null) return unwritten(definition);
-    const body = data.body.of(definition);
-    const annotation = data.result.of(definition);
-    let checker = new Checker(annotation);
-    parameters(context, definition, data, checker.rows);
+    if (!is<Routine>(data) && !is<Constructor>(data)) return unwritten(definition);
+    const body = is<Constructor>(data) ? data.body.of(definition)
+        : data.body === null ? null : data.body.of(definition);
+    if (body === null) return unwritten(definition);
+    const annotation = is<Routine>(data) ? data.result.of(definition) : data.name.of(definition);
+    let inputs = new TypedRows();
+    const output = bindInputs(context, data, inputs);
+    let checker = new Checker(annotation, move(inputs), output);
     const before = reports.findingCount();
     let path = new Reach(true, false);
     const root = checker.statement(context, body, path, reports);
@@ -197,5 +188,5 @@ export function checkBody(context: Context, reports: mut<Reports>): TypedBody | 
     const empty = new TypedRows();
     const rows = move(checker.rows);
     checker.rows = move(empty);
-    return new TypedBody(move(rows), root, context.result, path.active);
+    return new TypedBody(move(rows), root, output, path.active);
 }

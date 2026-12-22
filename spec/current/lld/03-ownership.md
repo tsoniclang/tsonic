@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Core and Program](00-core-and-program.md) · [Functions and scalar values](02-functions.md)
 
-A project with classes can run: construction, fields, methods, moves, copies, borrows, results with origins, and cleanup with `@drop` and `@finish`. This file describes the verify part. Typing and lowering of classes are added before that work starts.
+A project with classes can run: construction, fields, methods, moves, copies, borrows, results with origins, and cleanup with `@drop` and `@finish`. Sections 1–6 describe verification. Sections 7–9 describe the source, lowering and publication.
 
 ## 1. Files
 
@@ -241,6 +241,69 @@ If the place is certainly one whole slot or field, the new entries replace the o
 - Classes with one field in all of these: moved as a whole and by its field, on one path or on both, refilled, and written as a whole over a hole.
 - Deliberate breaks of the join, the order, the flags, the overlap and the proof of section 4.
 
-## 7. Open questions
+## 7. Places and transfers in a checked body
 
-None in the verify part.
+| File | Owns | Excludes |
+| --- | --- | --- |
+| typing/places | Source places, roots, projections and the rights of the last step | Which fields have values |
+| typing/members | Field and method selection from a class and its published header | Instance numbering |
+| typing/transfers | Selection of a move, a copy or a loan for a given use | Conflicts between two uses |
+| typing/construction | Constructor selection, receiver and result context | Field initialization on a path |
+| typing/installation (not written yet) | First stores to direct readonly fields and loan fields across branches and loops | Values of other fields, conflicts |
+| lowering/places | One evaluation of a root, field positions and steps through a loan | Access checks |
+| lowering/transfers | Preparation of inputs, loans, moves and copies from the selected use | Selection of a grant |
+| lowering/construction | Start and completion of the result object | Whether completion is legal |
+| program/layouts (not written yet) | Reachable layouts, fields, hooks and cleanup parts in the program | Physical representation |
+
+These extend the [scalar stages](02-functions.md). The same body checker, expression stack, lowering frame, demand queue and verifier serve ordinary functions, methods and constructors. A class with no type parameters has one closed type. Part 5 supplies the substitutions for an applied class.
+
+### Source places
+
+A place identifies storage before an operation acts on it. A local, a receiver, an object under construction or a computed value can be its root. A field projection records its base, selected field declaration, field position, referent type and content mode. Each step points back to the previous one. Construct a path in constant work per step. Walk it iteratively from the root when needed. Keep the source node of each projection. A use of a place selects an action. Selecting a field does not read the receiver as a whole.
+
+`Bindings` supplies the declaration and field position. `Headers.component` supplies the field type. The field header supplies its content mode. A read-only or inaccessible projection cannot gain rights by grouping it or passing through another name. For direct readonly and loan fields of a constructor, typing tracks whether no path, some paths or every path has filled the field. A first store installs the cell. After a join or loop, writing a possibly filled readonly field is FIELD06 and ambiguous loan installation is LOAN01. A definitely filled mutable loan is written through. Verification checks the selected operation independently. A constructor cannot take a field out. A terminal method can.
+
+For a loan, distinguish the cell holding the loan from the place it denotes. Installing a parameter, a local loan or a loan field writes the cell. Reading or assigning through that loan uses a `TargetStep`. A store through a mutable view can change the referent. Replacing an object that contains a loan also has to satisfy the lifetime of its destination, including the origins of a returned mutable place. Section 5 gives the two independent checks.
+
+### Selecting the action
+
+Resolve the callee before deciding the input modes. Each argument, including an instance receiver, carries its selected use. `supportsCopy` checks implicit and explicit copies separately. The core declarations for `move` and `copy` determine their meaning, including through imports. Neither a method name nor a spelling in the backend makes that choice.
+
+| Use | Action |
+| --- | --- |
+| Value of a named place in arithmetic, a return by value, an owned argument or an ordinary initializer | Copy when implicitly copyable. Require an explicit transfer otherwise |
+| Written `copy(p)` | Check explicit copy permission and preserve `Copy.written` |
+| Written `move(p)` | Check that this place can be taken and use `Move`, even for a scalar |
+| Fresh owned value | Hand over its temporary once |
+| Read input | Lend the place for reading, pass a constant directly or lend the temporary of a computed value |
+| Mutable input | Lend a writable place for change |
+| Result by loan | Install the selected loan in the result slot and check its support before return |
+
+The value of an arithmetic operand is captured before later operands run. In `x + update(x)`, where `update` changes its argument, the addition uses the original value of `x`. For `pair(x, x)` with a second parameter of type `mut<int32>`, a first parameter of type `owned<int32>` gets an independent copy. A first parameter of type `int32` borrows `x` and the second argument conflicts with it. Both cases are in the reference. A copy cannot be introduced solely to make conflicting loans disappear.
+
+## 8. From places to operations
+
+A prepared place has a root and a run of steps in the body pool. Evaluate a computed root once. Map fields to `FieldStep(position, type)`. Follow a stored loan with a `TargetStep(type)` exactly when the source use goes through it. A read or transfer uses the origin of that use. A `Borrow` into a named loan uses the declaration as the related site for later diagnostics.
+
+- A simple assignment prepares its destination, evaluates the value, then writes it. It does not lend the whole destination for the duration of the value.
+- A compound assignment borrows the destination for change in the scope of the full expression. Copy the old value through that temporary, evaluate the right side, compute and write through the same temporary. Only paths through the temporary use the loan. No operation takes it. The loan ends on leaving the scope. `x += x` conflicts. `x = update(x)` does not.
+- For a method, evaluate the receiver before the written arguments. It is input zero of the core signature, slots and call. A static method has no receiver. Named inputs belong to the root scope in signature order. A terminal receiver is owned.
+- A full expression with temporary owners or temporary loans has a scope. Install the result in its destination before leaving. For a return, write the result then leave through the return edge. The scope and the root use that same edge.
+
+### Construction
+
+The grammar rejects field initializers in a class declaration (SYN03). A class with fields must have a constructor (FIELD01). An explicit constructor is a callable returning an owned instance of its class. It takes its written parameters. The caller uses an ordinary direct call. Inside the constructor the result slot is the root of `this`. Start with `Begin(result, type)`. For `this.f = value` the destination is the result with the field step for `f`. While installing a loan field stop at that cell. On every normal return emit `Complete(result)` then `Leave(ReturnExit)`. An implicit return uses the closing brace. A fieldless default construction needs only `Begin` and `Complete` on its temporary at the use. No invented declaration enters the instance queue.
+
+The last field can arrive before the `Complete` operation. The verifier decides when the object has a whole-object release. A failing edge out of construction never transfers the result to the caller.
+
+### Publication and evidence
+
+For each reachable class publish one layout by closed type. Use the declared order, field names, types and content modes. Reserve a drop hook in the same queue as other calls. A cleanup contains the hook and the owned parts in release order. A finish obligation stays distinct from a release. A borrowed field does not own its referent. The layout description used by verification and the one published to the backend share the same field decisions. Private checking can read the same declarations without adding layouts or hooks to the public program.
+
+## 9. Source and target checks
+
+Use the public project entry and real emitted modules for construction, reads and writes through methods, direct and nested projections, copied and moved arguments and returned loans. Check the source positions of access errors, a moved only field, a move repaired on both branches, a failed operation with an open hole, a temporary passed to a read input, a field backed by a shorter-lived local and a replacement through a returned view. Compare release order and counts on early returns, normal exit and failure. Retain the independent checks of section 6.
+
+## 10. Open questions
+
+None.

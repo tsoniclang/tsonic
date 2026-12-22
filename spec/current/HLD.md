@@ -237,7 +237,7 @@ Part 1 removes the previous checker, checked reader, evaluator and all adapters 
 Before part 2 runs, verify production sources with 0.2.0 and run the stage and architecture tests. Preserve every whole-program acceptance and rejection case, expected code and position. Count them as outstanding until the new pipeline runs them. From part 2 each part goes through all stages to running JavaScript.
 
 1. base, source, diagnostics, syntax, names, types, signatures: complete
-2. functions, numbers, strings, locals, branches, loops -> running
+2. functions, numbers, strings, locals, branches, loops: public library and application running
 3. classes, fields, constructors, moves, copies, borrows, origins, releases
 4. unions, narrowing, coalescing, fixed arrays
 5. generics, interfaces, instances, overloads, operators

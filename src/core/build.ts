@@ -16,7 +16,7 @@ export class Begin implements ImplicitlyCopyable {
     }
 }
 
-// All fields are written. From here the object has one owner.
+// Permit whole-object use. Release already covers the object as soon as all fields are written.
 export class Complete implements ImplicitlyCopyable {
     readonly object: SlotId;
 

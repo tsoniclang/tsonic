@@ -5,7 +5,7 @@ import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../pl
 import type { Node, NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
-import { DirectCall, Read, type TypedExpression } from "./expressions.js";
+import { DirectCall, Projection, Read, type TypedExpression } from "./expressions.js";
 import type { Local } from "./locals.js";
 
 class Observation<K> implements ImplicitlyCopyable {
@@ -38,6 +38,7 @@ export class SourceFacts<K> {
             const row = rows.expressions.at(new Id<TypedExpression>(i));
             const meaning = row.meaning;
             const definition = is<Read>(meaning) ? rows.locals.at(meaning.local).site
+                : is<Projection>(meaning) ? bindings.nameNode(meaning.field)
                 : is<DirectCall>(meaning) ? bindings.definition(meaning.target) : null;
             this.nodes.exchange(row.node, new Observation<K>(row.type, definition, null));
         }
