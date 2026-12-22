@@ -13,7 +13,7 @@ import { Children, type Completions } from "./events.js";
 import { binding, failure, unsupported, keyword, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 import { readResult, readType, readTypeArgument } from "./types.js";
-import { allowsArrow, prefix, type Operation } from "./precedence.js";
+import { ArrowHead, allowsArrow, prefix, type Operation } from "./precedence.js";
 
 function literal(kind: Terminal): boolean {
     return kind.same(tokenString) || kind.same(tokenInteger) || kind.same(tokenFloat);
@@ -111,30 +111,41 @@ export function construction(scanner: mut<Scanner>, events: mut<Completions>, de
     return scanner.scan(reports);
 }
 
-export function arrowInputs(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32, reports: mut<Reports>): boolean {
-    if (!scanner.scan(reports)) return false;
+export function arrowInputs(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32, reports: mut<Reports>): ArrowHead | null {
+    const start = events.count();
+    if (!scanner.scan(reports)) return null;
     while (!scanner.kind().same(tokenRParen)) {
         const first = events.count();
         const name = scanner.span();
-        if (!reports.admitNodes(chargeParameter, 2, name) || !binding(scanner, events, reports)) return false;
+        if (!reports.admitNodes(chargeParameter, 2, name) || !binding(scanner, events, reports)) return null;
         if (scanner.kind().same(tokenColon)) {
             if (!reports.admitNodes(chargeType, 1, scanner.span()) || !scanner.scan(reports)
-                || !readType(scanner, events, reports, "Parameters", depth)) return false;
+                || !readType(scanner, events, reports, "Parameters", depth)) return null;
         }
         const end = events.lastEnd();
         const data = parameter(new Children(events, first), arrowParameterRole);
         events.close(data, scanner.range(name.start(), end), first);
         if (!scanner.kind().same(tokenComma)) break;
-        if (!scanner.scan(reports)) return false;
+        if (!scanner.scan(reports)) return null;
     }
-    if (!scanner.kind().same(tokenRParen)) return failure(scanner, reports, "RParen", "Parameters");
-    if (!scanner.scan(reports)) return false;
-    if (scanner.kind().same(tokenColon)) {
+    if (!scanner.kind().same(tokenRParen)) {
+        failure(scanner, reports, "RParen", "Parameters");
+        return null;
+    }
+    if (!scanner.scan(reports)) return null;
+    const inputs = new Children(events, start).from(0);
+    const annotation = scanner.kind().same(tokenColon) ? events.nextChild(start) : null;
+    if (annotation !== null) {
         if (!reports.admitNodes(chargeType, 1, scanner.span()) || !scanner.scan(reports)
-            || !readResult(scanner, events, reports, depth)) return false;
+            || !readResult(scanner, events, reports, depth)) return null;
     }
-    const arrow = scanner.kind().same(tokenArrow);
-    if (!arrow) return failure(scanner, reports, "Arrow", "Expression");
-    if (scanner.lineBefore()) return unsupported(scanner, reports, "Expression");
-    return scanner.scan(reports);
+    if (!scanner.kind().same(tokenArrow)) {
+        failure(scanner, reports, "Arrow", "Expression");
+        return null;
+    }
+    if (scanner.lineBefore()) {
+        unsupported(scanner, reports, "Expression");
+        return null;
+    }
+    return scanner.scan(reports) ? new ArrowHead(inputs, annotation) : null;
 }

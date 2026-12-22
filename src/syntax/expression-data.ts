@@ -1,32 +1,11 @@
 import { Literal, integerLiteral, floatLiteral } from "./leaves.js";
-import { arrowParameterRole, sequenceTypeArguments } from "./declaration-roles.js";
 import { UnaryOperator, unaryAwait, unaryLogicalNot, BinaryOperator, binaryAdd, binarySubtract,
     binaryMultiply, binaryDivide, binaryRemainder, binaryBitAnd, binaryBitOr, binaryBitXor, binaryShiftLeft,
     binaryShiftRight } from "./operation-roles.js";
 import { is, type uint32 } from "../platform/core.js";
-import { Siblings } from "./children.js";
-import { Parameter } from "./declaration.js";
 import type { Children } from "./events.js";
 import { Arrow, Binary, Call, Conditional, Construct, Index, Member, Unary, type Expression } from "./expression.js";
-import { matches, openArrow, openCall, openConstruct, openIndex, type Operation } from "./precedence.js";
-import { TypeSequence } from "./type-syntax.js";
-
-function input(parts: Children, slot: uint32): boolean {
-    const data = parts.data(slot);
-    return is<Parameter>(data) && data.role.same(arrowParameterRole);
-}
-
-function arrow(parts: Children): Arrow {
-    const explicit = parts.count > 1 && !input(parts, parts.count - 2);
-    const count = parts.count - (explicit ? 2 : 1);
-    return new Arrow(new Siblings(0, count), explicit ? parts.at(count) : null, parts.last());
-}
-
-function call(parts: Children): Call {
-    const second = parts.data(1);
-    const types = is<TypeSequence>(second) && second.role.same(sequenceTypeArguments) ? parts.at(1) : null;
-    return new Call(parts.at(0), types, parts.from(types === null ? 1 : 2));
-}
+import { matches, ArrowHead, CallHead, openConstruct, openIndex, type Operation } from "./precedence.js";
 
 function literal(parts: Children, slot: uint32): boolean {
     const data = parts.data(slot);
@@ -54,9 +33,12 @@ export function expression(operation: Operation, parts: Children): Expression {
         const constant = !operation.same(unaryLogicalNot) && !operation.same(unaryAwait) && literal(parts, 0);
         return new Unary(operation, parts.at(0), constant);
     }
-    if (matches(operation, openCall)) return call(parts);
+    if (is<CallHead>(operation)) {
+        const types = operation.types;
+        return new Call(parts.at(0), types, parts.from(types === null ? 1 : 2));
+    }
+    if (is<ArrowHead>(operation)) return new Arrow(operation.parameters, operation.annotation, parts.last());
     if (matches(operation, openConstruct)) return new Construct(parts.at(0), parts.from(1));
     if (matches(operation, openIndex)) return new Index(parts.at(0), parts.at(1));
-    if (matches(operation, openArrow)) return arrow(parts);
     return new Conditional(parts.at(0), parts.at(1), parts.at(2));
 }

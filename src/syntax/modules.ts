@@ -117,7 +117,8 @@ export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder
     if (!scanner.kind().same(tokenRBrace)) return failure(scanner, reports, "RBrace", "ModuleList");
     let end = scanner.end();
     if (!scanner.scan(reports)) return false;
-    if (keyword(scanner, "from")) {
+    const path = keyword(scanner, "from") ? events.nextChild(0) : null;
+    if (path !== null) {
         if (!scanner.scan(reports)) return false;
         if (!scanner.kind().same(tokenString)) return failure(scanner, reports, "String", "ModuleList");
         if (!reports.admitNodes(chargeLink, 1, scanner.span())) return false;
@@ -129,7 +130,7 @@ export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder
     if (!semicolon && !scanner.kind().same(tokenEnd) && !scanner.lineBefore()) {
         return failure(scanner, reports, "Semicolon", "ModuleList");
     }
-    const data = moduleList(new Children(events, 0), form);
+    const data = moduleList(new Children(events, 0), form, path);
     events.close(data, scanner.range(start, semicolon ? scanner.end() : end), 0);
     if (!builder.appendItem(move(events), reports)) return false;
     return !semicolon || scanner.scan(reports);

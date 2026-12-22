@@ -3,7 +3,8 @@ import { UnaryOperator, unaryAwait, unaryGroupedExpression, unaryLogicalNot, una
     binaryBitAnd, binaryBitOr, binaryBitXor, binaryShiftLeft, binaryShiftRight, binaryLess, binaryLessEqual,
     binaryGreater, binaryGreaterEqual, binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual,
     binaryStrictNotEqual } from "./operation-roles.js";
-import { NodeKind } from "./../platform/vocabulary.js";
+import type { NodeKind } from "../platform/vocabulary.js";
+import type { Child, Siblings } from "./children.js";
 import { type Terminal, tokenAmp, tokenAnd, tokenBang, tokenCoalesce, tokenEqual, tokenGreater,
     tokenGreaterEqual, tokenLParen, tokenLess, tokenLessEqual, tokenMinus, tokenNotEqual, tokenOr,
     tokenPercent, tokenPipe, tokenPlus, tokenShiftLeft, tokenShiftRight, tokenSlash, tokenStar, tokenTilde,
@@ -19,12 +20,26 @@ class Delimiter implements ImplicitlyCopyable {
     same(other: Delimiter): boolean { return this.label === other.label; }
 }
 
-export const openCall = new Delimiter("Call");
+export class CallHead implements ImplicitlyCopyable {
+    readonly types: Child | null;
+
+    constructor(types: Child | null) { this.types = types; }
+}
+
+export class ArrowHead implements ImplicitlyCopyable {
+    readonly parameters: Siblings;
+    readonly annotation: Child | null;
+
+    constructor(parameters: Siblings, annotation: Child | null) {
+        this.parameters = parameters;
+        this.annotation = annotation;
+    }
+}
+
 export const openConstruct = new Delimiter("Construct");
 export const openIndex = new Delimiter("Index");
-export const openArrow = new Delimiter("Arrow");
 export const openConditional = new Delimiter("Conditional");
-export type Operation = UnaryOperator | BinaryOperator | Delimiter;
+export type Operation = UnaryOperator | BinaryOperator | Delimiter | CallHead | ArrowHead;
 
 export function matches(operation: Operation, delimiter: Delimiter): boolean {
     return is<Delimiter>(operation) && operation.same(delimiter);
@@ -54,7 +69,9 @@ export function binary(kind: Terminal): BinaryOperator | null {
 }
 
 export function priority(form: Operation): uint32 {
-    if (is<Delimiter>(form)) return form.same(openArrow) || form.same(openConditional) ? 1 : 0;
+    if (is<CallHead>(form)) return 0;
+    if (is<ArrowHead>(form)) return 1;
+    if (is<Delimiter>(form)) return form.same(openConditional) ? 1 : 0;
     if (is<UnaryOperator>(form)) return form.same(unaryGroupedExpression) ? 0 : 12;
     if (form.same(binaryCoalesce) || form.same(binaryLogicalOr)) return 2;
     if (form.same(binaryLogicalAnd)) return 3;

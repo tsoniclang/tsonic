@@ -3,8 +3,9 @@ import { catchParameterRole } from "./declaration-roles.js";
 import { localLet, localConst, localUsing, evaluateStatement, evaluateThrow, evaluateYield, evaluateForUpdate } from "./operation-roles.js";
 import { parameter as catchInput } from "./declaration-data.js";
 import { Child } from "./children.js";
-import { forLoop, protection, localBinding, write } from "./statement-data.js";
-import { Block, Branch, Evaluation, Finalizer, Handler, Local, Return, Statement, Uninitialized, WhileLoop } from "./statement.js";
+import { localBinding, write } from "./statement-data.js";
+import { Block, Branch, Evaluation, ForLoop, Protected, Finalizer, Handler, Local, Return, Statement,
+    Uninitialized, WhileLoop } from "./statement.js";
 import { ModuleConstant } from "./declaration.js";
 import { chargeExpression, chargeStatement, chargeType } from "../diagnostics/dimensions.js";
 import { type Production } from "../platform/vocabulary.js";
@@ -243,15 +244,17 @@ class Body {
         const mark = this.start();
         if (!this.reports.enter(chargeStatement, depth, this.scanner.span()) || !this.next()) return false;
         if (!this.protectedBlock(depth + 1, "Try")) return false;
-        const handler = keyword(this.scanner, "catch");
-        if (handler && !this.handler(depth + 1)) return false;
+        const handler = keyword(this.scanner, "catch") ? this.events.nextChild(mark.first) : null;
+        if (handler !== null && !this.handler(depth + 1)) return false;
+        let last: Child | null = null;
         if (keyword(this.scanner, "finally")) {
+            last = this.events.nextChild(mark.first);
             const finalizer = this.start();
             if (!this.reports.enter(chargeStatement, depth + 1, this.scanner.span()) || !this.next()) return false;
             if (!this.protectedBlock(depth + 2, "Finally")) return false;
             this.close(new Finalizer(new Child(1)), finalizer);
-        } else if (!handler) return failure(this.scanner, this.reports, "CatchOrFinally", "Try");
-        const data = protection(new Children(this.events, mark.first));
+        } else if (handler === null) return failure(this.scanner, this.reports, "CatchOrFinally", "Try");
+        const data = new Protected(new Child(1), handler, last);
         this.close(data, mark);
         return true;
     }
@@ -272,16 +275,25 @@ class Body {
         return this.terminated(form, mark, "For");
     }
 
-    private forHeader(this: mut<Body>, depth: uint32): boolean {
-        if (!this.initializer(depth)) return false;
-        if (!this.scanner.kind().same(tokenSemicolon) && !this.expression(depth)) return false;
+    private forLoop(this: mut<Body>, mark: Start, depth: uint32): boolean {
+        if (!this.openControl(depth, "For")) return false;
+        const initial = this.scanner.kind().same(tokenSemicolon) ? null : this.events.nextChild(mark.first);
+        if (!this.initializer(depth + 1)) return false;
+        const test = this.scanner.kind().same(tokenSemicolon) ? null : this.events.nextChild(mark.first);
+        if (test !== null && !this.expression(depth + 1)) return false;
         if (!this.scanner.kind().same(tokenSemicolon)) return failure(this.scanner, this.reports, "Semicolon", "For");
         if (!this.next()) return false;
-        if (this.scanner.kind().same(tokenRParen)) return true;
-        const mark = this.start();
-        if (!startsExpression(this.scanner)) return failure(this.scanner, this.reports, "Expression", "For");
-        if (!this.update(depth, mark)) return false;
-        this.close(new Evaluation(evaluateForUpdate, new Child(1)), mark);
+        let step: Child | null = null;
+        if (!this.scanner.kind().same(tokenRParen)) {
+            step = this.events.nextChild(mark.first);
+            const update = this.start();
+            if (!startsExpression(this.scanner)) return failure(this.scanner, this.reports, "Expression", "For");
+            if (!this.update(depth + 1, update)) return false;
+            this.close(new Evaluation(evaluateForUpdate, new Child(1)), update);
+        }
+        const body = this.events.nextChild(mark.first);
+        if (!this.controlBody(depth, "For")) return false;
+        this.close(new ForLoop(initial, test, step, body), mark);
         return true;
     }
 
@@ -309,12 +321,7 @@ class Body {
 
     private control(this: mut<Body>, depth: uint32): boolean {
         const mark = this.start();
-        if (keyword(this.scanner, "for")) {
-            if (!this.openControl(depth, "For") || !this.forHeader(depth + 1) || !this.controlBody(depth, "For")) return false;
-            const loop = forLoop(new Children(this.events, mark.first));
-            this.close(loop, mark);
-            return true;
-        }
+        if (keyword(this.scanner, "for")) return this.forLoop(mark, depth);
         const branch = keyword(this.scanner, "if");
         const production: Production = branch ? "If" : "While";
         if (!this.openControl(depth, production) || !this.expression(depth + 1) || !this.controlBody(depth, production)) return false;

@@ -1,7 +1,8 @@
 import { routineFunction, routineExternalFunction, contractClass, contractInterface, moduleImport,
     moduleTypeImport, moduleExportList, moduleTypeExport, sequenceImplements } from "./declaration-roles.js";
 import { sequence } from "./type-data.js";
-import { alias, group } from "./declaration-data.js";
+import { plain } from "./declaration-data.js";
+import { TypeAlias, Contract, ContractHeader } from "./declaration.js";
 import { Members, Opening } from "./members.js";
 import { issueBIND01, issueSYN05 } from "../diagnostics/codes.js";
 import { chargeClass, chargeModule, chargeType } from "../diagnostics/dimensions.js";
@@ -55,13 +56,15 @@ class Parser {
             if (reports.report(move(issue))) this.scanner.scan(reports);
             return false;
         }
-        if (!binding(this.scanner, events, reports)) return false;
-        return !this.scanner.kind().same(tokenLess) || typeParameters(this.scanner, events, reports);
+        return binding(this.scanner, events, reports);
     }
 
     private alias(this: mut<Parser>, builder: mut<SyntaxBuilder>, start: uint32, exported: boolean, reports: mut<Reports>): boolean {
         let events = new Completions();
+        const name = events.nextChild(0);
         if (!this.typeHead(events, reports)) return false;
+        const types = this.scanner.kind().same(tokenLess) ? events.nextChild(0) : null;
+        if (types !== null && !typeParameters(this.scanner, events, reports)) return false;
         if (!this.scanner.kind().same(tokenAssign)) return failure(this.scanner, reports, "Assign", "TypeAlias");
         if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "TypeAlias", 0)) return false;
         const terminated = this.scanner.kind().same(tokenSemicolon);
@@ -69,7 +72,7 @@ class Parser {
             return failure(this.scanner, reports, "Semicolon", "TypeAlias");
         }
         const end = terminated ? this.scanner.end() : events.lastEnd();
-        const data = alias(new Children(events, 0), exported);
+        const data = new TypeAlias(name, types, new Children(events, 0).last(), exported);
         events.close(data, this.scanner.range(start, end), 0);
         if (!builder.appendItem(move(events), reports)) return false;
         return !terminated || this.scanner.scan(reports);
@@ -115,8 +118,14 @@ class Parser {
         }
         if (!this.scanner.scan(reports)) return false;
         if (contract && this.scanner.lineBefore()) return failure(this.scanner, reports, "BindingName", "Interface");
+        const name = events.nextChild(0);
         if (!this.typeHead(events, reports)) return false;
-        if (!contract && keyword(this.scanner, "implements") && !this.implementations(events, reports)) return false;
+        const types = this.scanner.kind().same(tokenLess) ? events.nextChild(0) : null;
+        if (types !== null && !typeParameters(this.scanner, events, reports)) return false;
+        const claims = !contract && keyword(this.scanner, "implements") ? events.nextChild(0) : null;
+        if (claims !== null && !this.implementations(events, reports)) return false;
+        const head = new ContractHeader(name, types, claims);
+        const first = events.rootCount();
         if (!this.scanner.kind().same(tokenLBrace)) return failure(this.scanner, reports, "LBrace", form);
         this.depth = 1;
         if (!this.scanner.scan(reports)) return false;
@@ -133,7 +142,8 @@ class Parser {
                 return false;
             }
         }
-        const data = group(contract ? contractInterface : contractClass, new Children(events, 0), exported);
+        const members = new Children(events, 0).from(first);
+        const data = new Contract(contract ? contractInterface : contractClass, head, members, exported);
         events.close(data, this.scanner.range(start, this.scanner.end()), 0);
         return builder.appendItem(move(events), reports) && this.scanner.scan(reports);
     }
@@ -193,7 +203,7 @@ class Parser {
         if (!binding(this.scanner, events, reports)) return false;
         let reader = new Members(this.scanner);
         const form = external ? routineExternalFunction : routineFunction;
-        if (!reader.callable(form, new Opening(start, 0, exported, modifier), name, events, reports)) {
+        if (!reader.callable(form, new Opening(start, 0, plain, exported, modifier), name, events, reports)) {
             this.depth = reader.unclosed;
             return false;
         }

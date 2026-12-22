@@ -44,6 +44,7 @@ export class Completions {
     count(): uint32 { return rowCount(this.events); }
     at(position: uint32): Completion { return rowAt(this.events, position); }
     lastEnd(): uint32 { return this.at(this.count() - 1).span.end(); }
+    nextChild(first: uint32): Child { return new Child(this.count() - first + 1); }
     rootCount(): uint32 { return rowCount(this.roots); }
     root(slot: uint32): uint32 { return rowAt(this.roots, slot); }
 

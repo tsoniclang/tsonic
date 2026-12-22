@@ -1,3 +1,4 @@
+import { Child, Siblings } from "./children.js";
 import { bindingNameRole } from "./leaves.js";
 import { arrowParameterRole } from "./declaration-roles.js";
 import { UnaryOperator, unaryGroupedExpression, BinaryOperator } from "./operation-roles.js";
@@ -13,7 +14,7 @@ import { appendRow, popRow, rowAt, rowCount, type List } from "../platform/list.
 import { Children, Spelling, type Completion, type Completions } from "./events.js";
 import { failure, unsupported, keyword, memberName } from "./grammar.js";
 import type { Scanner } from "./scan.js";
-import { type Operation, matches, openArrow, openCall, openConditional, openConstruct, openIndex, allowsArrow,
+import { type Operation, matches, ArrowHead, CallHead, openConditional, openConstruct, openIndex, allowsArrow,
     binary, mixedCoalescing, prefix, priority } from "./precedence.js";
 import { arrowInputs, callAngles, construction, operand } from "./operands.js";
 
@@ -50,13 +51,13 @@ function bindingName(event: Completion): boolean {
 }
 
 function call(form: Operation): boolean {
-    return matches(form, openCall) || matches(form, openConstruct);
+    return is<CallHead>(form) || matches(form, openConstruct);
 }
 
 function reduces(top: Operation, infix: BinaryOperator | null, token: Terminal): boolean {
     if (priority(top) === 0) return false;
     if (infix !== null && priority(top) < priority(infix)) return false;
-    return !token.same(tokenQuestion) || (!matches(top, openConditional) && !matches(top, openArrow));
+    return !token.same(tokenQuestion) || (!matches(top, openConditional) && !is<ArrowHead>(top));
 }
 
 class ExpressionParser {
@@ -102,8 +103,10 @@ class ExpressionParser {
         if (form.same(unaryGroupedExpression) && allowsArrow(open)) {
             const nested = this.underQuestion();
             if (nested ? arrowBeforeAlternative(this.scanner) : beginsArrow(this.scanner)) {
-                appendRow(this.pending, new Operator(openArrow, first, start, nested));
-                return arrowInputs(this.scanner, this.events, depth + 1, this.reports);
+                const arrow = arrowInputs(this.scanner, this.events, depth + 1, this.reports);
+                if (arrow === null) return false;
+                appendRow(this.pending, new Operator(arrow, first, start, nested));
+                return true;
             }
         }
         appendRow(this.pending, new Operator(form, first, start, false));
@@ -140,7 +143,8 @@ class ExpressionParser {
         if (!this.reports.enter(chargeExpression, depth, name)
             || !this.reports.admitNodes(chargeParameter, 1, name)) return false;
         const nested = this.underQuestion();
-        appendRow(this.pending, new Operator(openArrow, first, name.start(), nested));
+        const arrow = new ArrowHead(new Siblings(0, 1), null);
+        appendRow(this.pending, new Operator(arrow, first, name.start(), nested));
         const data = parameter(new Children(this.events, first), arrowParameterRole);
         this.events.close(data, name, first);
         return this.next();
@@ -193,7 +197,7 @@ class ExpressionParser {
                 if (!this.primary()) return false;
                 if (this.needOperand && this.scanner.kind().same(tokenLBrace)) {
                     const top = this.open();
-                    if (top !== null && matches(top.form, openArrow)) return true;
+                    if (top !== null && is<ArrowHead>(top.form)) return true;
                 }
                 continue;
             }
@@ -208,7 +212,9 @@ class ExpressionParser {
             const applied = !blockEnd && token.same(tokenLess) && callAngles(this.scanner, this.events, depth, this.reports);
             if (this.reports.stopped()) return false;
             if (!blockEnd && (token.same(tokenLParen) || token.same(tokenLBracket) || applied)) {
-                if (!this.extend(end, token.same(tokenLBracket) ? openIndex : openCall)) return false;
+                const types = applied ? new Child(this.events.at(end - 1).width + 1) : null;
+                const operation: Operation = token.same(tokenLBracket) ? openIndex : new CallHead(types);
+                if (!this.extend(end, operation)) return false;
                 continue;
             }
             const infix = blockEnd ? null : binary(token);

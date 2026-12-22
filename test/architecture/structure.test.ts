@@ -59,5 +59,5 @@ test("each syntax choice has a unique reader label", () => {
             labels.add(label);
         }
     }
-    assert.equal(labels.size, 105);
+    assert.equal(labels.size, 103);
 });
