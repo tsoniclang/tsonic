@@ -16,6 +16,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 9 | tasks, sequences, locks, thread transfer, external modules | 09-concurrency.md | |
 | 10 | the compiler compiles itself | 10-self-build.md | |
 | 2 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) | in review |
+| | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) | in review |
 | | JavaScript tree, printer, runtime, project | `docs/design/output.md` in tsonic-javascript | |
 
 ## Contents of a file
