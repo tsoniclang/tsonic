@@ -9,14 +9,17 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | File | Owns | Excludes |
 | --- | --- | --- |
 | types/faults | Whether a numeric operation can fail, given what is known about its operands | Computing the result |
-| typing/failure (not written yet) | `throw`, the parts of a `try`, `new Error(text)` | Where control goes |
-| lowering/failure (not written yet) | `Protect`, its scopes and slots, and `ThrowExit` | Releases |
+| flow/routes | The open loops and protected regions, where each way out arrives, and what waits for a finalizer | Meaning of a fact |
+| typing/errors | The type `Error`, `new Error(text)`, and which typed expressions can fail | Where control goes |
+| typing/failure | `throw` and the error of a handler | Where control goes |
+| lowering/errors | The call that creates an `Error` | `throw` |
+| lowering/failure | `ThrowExit` and the error of a handler | Releases |
 | flow/deltas | What is different now from the facts at an earlier point, and whether two such differences are the same | Joining |
 | verify/frames | The open scopes, choices, loops and protected regions of a walk | Going along control |
 | verify/waiting | What waits for one finalizer: the edges, grouped by equal state | Decisions of a rule |
 | verify/recording | Whether a walk writes down findings, facts or both | What they are |
 
-`typing/check` checks the phases of a loop. It opens one frame in `typing/exits` for each round. The same stack will hold protected regions.
+`typing/check` checks the phases of a loop and of a `try`, and `lowering/lower` builds them, because both contain statements. `flow/routes` has one stack for loops and protected regions. Two walks use it, each with its own facts: `typing/exits` for the types of places, and `typing/installation` for the fields that a constructor has stored. An open loop has one frame for each round.
 
 ## 2. Which operations can fail
 
@@ -45,31 +48,43 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 
 ## 3. Typing
 
-`Throw { value }`, and `Protect { body, handler or null, finalizer or null }` with `Handler { error, body }`. `error` is a `Local` that is owned and constant, or null for `catch { … }`.
+`Throw { value }`, and `Protect { body, handler or null, finalizer or null }` with `Handler { error, body }`. `error` is a `Local` that is owned and can be assigned, or null for `catch { … }`.
 
 - The operand of `throw` has the type `Error` and is owned. Another type is BODY02 at the operand, related to the statement. An `Error` in a place needs `move`, as in every other owned position (BODY04). A `throw` has no next statement.
 - `new Error(text)` takes one string. It is a call of the built-in operation `create Error` and cannot fail.
 
-**Exits.** `typing/exits` has a stack of open destinations: the step and the end of each loop, each handler, each finalizer. A destination collects the state of every path that arrives. A state is whether control gets there, and the facts of part 4. The checker calls
+**Exits.** `flow/routes` has a stack of open destinations: the step and the end of each loop, each handler, each finalizer. A destination collects the state of every path that arrives. A state is whether control gets there, and the facts of the walk. A `Route` is the kind of a path: `next`, `break`, `continue`, `return` or `error`.
 
-| Function | When |
+| Function of `Routes` | When |
 | --- | --- |
-| `fail()` | after what the operation does to its inputs, also to those that it can change, and before its result is stored. For each expression that can fail by section 2, with every call taken as one that can. |
-| `jump(exit)` | at `break` and `continue` |
-| `leave()` | at `return` and after the operand of `throw`. A `throw` goes to a handler, a `return` does not. |
-| `open(…)`, `close()` | around a loop, a protected body, a handler and a finalizer |
+| `go(route)` | A path branches off here. For an error: after what the operation does to its inputs, also to those that it can change, and before its result is stored. For each expression that can fail by section 2, with every call taken as one that can. |
+| `leave(route)` | the same, and control does not go on here: at `break`, `continue`, `return`, and after the operand of `throw` |
+| `openLoop`, `step`, `closeLoop` | around a round of a loop |
+| `openGuard`, `handler`, `finalizer`, `closeGuard` | around a protected region, and between its parts |
 
-A path that crosses a finalizer waits there, together with its destination. When the finalizer has ended, each waiting path goes on from its own state, changed by what the finalizer did. If the end of the finalizer is not reached, nothing goes on.
+An operand that never returns ends the path too. What follows it in the expression cannot fail. The other arm of a choice is not affected.
+
+    function f(b: boolean): int32 { stop() && b; }    // accepted
+    function f(b: boolean): int32 { b && stop(); }    // BODY01
+
+A path that crosses a finalizer waits there, one state for each route. When the finalizer has ended, each waiting state goes on to its destination, changed by what the finalizer did. If the end of the finalizer is not reached, nothing goes on.
 
     while (true) { try { break; } finally { return 1; } }    // no BODY01: the break never arrives
     try { return 1; } catch (e) { }                          // no BODY01: nothing in the body can fail
 
-The finalizer is checked once, with the join of all waiting states. So an expression in it has one type. For a place that the finalizer changes, by an assignment, a move or a call that can change it, a waiting path takes over the fact at its end. That includes a place about which the join had no fact. For a place that it only tests, both facts hold. The other places keep the fact of the path.
+The finalizer is checked once, with the join of all waiting states. So an expression in it has one type. For a place that the finalizer changes, by an assignment, a move or a call that can change it, a waiting path takes over the fact at its end. That includes a place about which the join had no fact. For a place that it only tests, both facts hold. If no value fits both, the path ends in the finalizer. The other places keep the fact of the path. `typing/narrowing` notes each place whose fact a change removes while a finalizer is open. The tested places are the other facts that differ from the start of the finalizer.
 
     if (v !== null) { try { step(); v = null; } catch (e) { see(v); } }    // v is a number: only step() can fail
     if (v !== null) { try { v = null; step(); } catch (e) { see(v); } }    // v is null
 
 A handler that no path reaches is checked with the facts at the start of the `try`, so that its mistakes are found. Paths from it do not count.
+
+A round of a loop that is repeated can have sent paths to a handler or a finalizer outside the loop. They stay. The facts at the start of a later round are never narrower, so the last round sends all of them again.
+
+**Constructors.** The first store to a readonly field or a loan field installs it, a second one is FIELD06 or LOAN01. So `typing/installation` has to know whether a handler can be reached after a store. `TypedRows` notes the root of each expression that can fail and is reached. The error leaves with the fields stored before the statement of that expression. A store in a finalizer counts for each waiting path.
+
+    try { this.x = read(); } catch (e) { this.x = 0; }             // accepted: x is not stored yet
+    try { this.x = read(); note(); } catch (e) { this.x = 0; }     // FIELD06
 
 ## 4. Lowering
 
@@ -165,7 +180,7 @@ The return ends the scopes around it before the finalizer runs. That does not br
 
 | Code | Rule | Where |
 | --- | --- | --- |
-| BODY01 | the end of a body with a result can be reached | typing/exits |
+| BODY01 | the end of a body with a result can be reached | flow/routes, typing/check |
 | BODY02 | only an `Error` can be thrown | typing/failure |
 | BODY04 | an `Error` in a place needs `move` | typing/transfers |
 | SYN03 | a `try` has a `catch` or a `finally` | syntax |
@@ -180,7 +195,6 @@ The return ends the scopes around it before the finalizer runs. That does not br
 - [Core](00-core-and-program.md): `fails` on the three operations of section 2, the shape of section 4, and the sentence about flags.
 - `verify/outcome` takes no policy of an operator into account any more.
 - The interpreter and the JavaScript backend clear a flag as in section 6.
-- The handbook says that `catch` needs a name. It does not.
 
 ## 9. Tests
 

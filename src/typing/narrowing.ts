@@ -3,11 +3,14 @@ import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Facts } from "../flow/facts.js";
 import { type Merge, Paths } from "../flow/paths.js";
+import type { Passage } from "../flow/routes.js";
 import type { Region, RegionId } from "../flow/regions.js";
-import { is, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
+import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation.js";
+import { partition } from "../types/patterns.js";
+import { kindNever } from "../types/domains.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { type ExpressionId, Negation, Tested, View } from "./expressions.js";
@@ -18,7 +21,7 @@ export type Exits = Paths<Region, TypeRow>;
 export function exits(mark: uint32): Exits { return new Paths<Region, TypeRow>(mark); }
 
 // No fact means that every arm of the storage type is possible.
-class Union implements Merge<Region, TypeRow> {
+export class Union implements Merge<Region, TypeRow>, Passage<Region, TypeRow> {
     private types: mut<Types, types>;
     private reports: mut<Reports, reports>;
     private readonly site: Span;
@@ -27,6 +30,13 @@ class Union implements Merge<Region, TypeRow> {
         this.types = types;
         this.reports = reports;
         this.site = site;
+    }
+
+    admit(this: mut<Union>, work: uint32): boolean { return this.reports.admitWork(chargeFlow, work, this.site); }
+
+    both(this: mut<Union>, _key: RegionId, path: TypeId, end: TypeId): TypeId | null {
+        const split = partition(this.types, path, end, this.reports, this.site);
+        return split === null || this.types.kind(split.matched).same(kindNever) ? null : split.matched;
     }
 
     merge(this: mut<Union>, _key: RegionId, left: TypeId | null, right: TypeId | null): TypeId | null {
@@ -69,10 +79,25 @@ class Answer {
 export class Narrowing {
     facts: States;
     private latest: List<Answer>;
+    // The places whose fact a change has removed while a finalizer is open, and where each open finalizer starts.
+    written: IdList<Region>;
+    private watches: List<uint32>;
 
     constructor() {
         this.facts = new Facts<Region, TypeRow>();
         this.latest = createList<Answer>();
+        this.written = new IdList<Region>();
+        this.watches = createList<uint32>();
+    }
+
+    watch(this: mut<Narrowing>): void { appendRow(this.watches, this.written.count()); }
+
+    watched(): uint32 { return rowAt(this.watches, rowCount(this.watches) - 1); }
+
+    // An outer finalizer also sees what the inner one has changed.
+    unwatch(this: mut<Narrowing>): void {
+        popRow(this.watches);
+        if (rowCount(this.watches) === 0) this.written.truncate(0);
     }
 
     forgetAnswer(this: mut<Narrowing>): void {
@@ -86,21 +111,20 @@ export class Narrowing {
 
     exclusive(this: mut<Narrowing>, rows: TypedRows, id: ExpressionId, site: Span, reports: mut<Reports>): void {
         const view = rows.expressions.at(id).meaning;
-        if (!is<View>(view) || !view.payload) {
-            this.invalidate(rows, id, site, reports);
-            return;
-        }
-        const place = rows.places.at(id);
-        if (place === null) return;
-        const previous = this.facts.get(place);
-        this.invalidate(rows, id, site, reports);
-        this.facts.set(place, previous);
+        this.remove(rows, id, is<View>(view) && view.payload, site, reports);
     }
 
     // A write to a field cannot change its containing union's active arm.
     invalidate(this: mut<Narrowing>, rows: TypedRows, id: ExpressionId, site: Span, reports: mut<Reports>): void {
+        this.remove(rows, id, false, site, reports);
+    }
+
+    // `payload` says that the place keeps its own arm.
+    private remove(this: mut<Narrowing>, rows: TypedRows, id: ExpressionId, payload: boolean, site: Span,
+        reports: mut<Reports>): void {
         const place = rows.places.at(id);
-        if (place === null || this.facts.mark() === 0) return;
+        const watching = rowCount(this.watches) !== 0;
+        if (place === null || (this.facts.mark() === 0 && !watching)) return;
         const destination = rows.places.regions.at(place);
         let pending = new IdList<Region>();
         pending.append(rows.places.anchor(place));
@@ -108,7 +132,11 @@ export class Narrowing {
             const current = pending.pop();
             if (!reports.admitWork(chargeFlow, destination.uncertain ? destination.depth + 1 : 1, site)) return;
             if (destination.uncertain && !rows.places.regions.overlaps(place, current)) continue;
-            if (rows.places.regions.at(current).depth >= destination.depth) this.facts.set(current, null);
+            const inside = rows.places.regions.at(current).depth >= destination.depth;
+            if (inside && !(payload && current.same(place))) {
+                this.facts.set(current, null);
+                if (watching) this.written.append(current);
+            }
             let child = rows.places.regions.firstBelow(current);
             while (child !== null) {
                 pending.append(child);

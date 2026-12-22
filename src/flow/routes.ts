@@ -1,0 +1,264 @@
+import type { Id } from "../base/id.js";
+import type { IdList } from "../base/id-list.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { type Facts, sameFact } from "./facts.js";
+import { type Merge, Paths } from "./paths.js";
+
+// How control leaves a statement.
+class Route implements ImplicitlyCopyable {
+    private readonly label: string;
+
+    constructor(label: string) { this.label = label; }
+    same(other: Route): boolean { return this.label === other.label; }
+}
+
+export type { Route };
+
+const routeNext = new Route("next");
+export const routeBreak = new Route("break");
+export const routeContinue = new Route("continue");
+export const routeReturn = new Route("return");
+export const routeError = new Route("error");
+
+export interface Passage<K, V> {
+    // The work for one more path.
+    admit(this: mut<this>, work: uint32): boolean;
+    // The fact of a place that a finalizer has only tested. Null if no value fits both.
+    both(this: mut<this>, key: Id<K>, path: Id<V>, end: Id<V>): Id<V> | null;
+}
+
+function gather<K, V, R extends Merge<K, V> & Passage<K, V>>(paths: mut<Paths<K, V>>, facts: Facts<K, V>,
+    rule: mut<R>): void {
+    if (rule.admit(paths.cost(facts))) paths.collect(facts, rule);
+}
+
+class LoopRoutes<K, V> {
+    // Whether control reached the loop.
+    readonly entry: boolean;
+    breaks: Paths<K, V>;
+    continues: Paths<K, V>;
+
+    constructor(entry: boolean, mark: uint32) {
+        this.entry = entry;
+        this.breaks = new Paths<K, V>(mark);
+        this.continues = new Paths<K, V>(mark);
+    }
+}
+
+class Way<K, V> {
+    readonly route: Route;
+    paths: Paths<K, V>;
+
+    constructor(route: Route, mark: uint32) {
+        this.route = route;
+        this.paths = new Paths<K, V>(mark);
+    }
+}
+
+class GuardRoutes<K, V> {
+    readonly mark: uint32;
+    // The body is open and there is a handler.
+    handles: boolean;
+    // There is a finalizer and it is not open yet.
+    waits: boolean;
+    // Where the finalizer starts in the trail of the facts.
+    start: uint32 | null;
+    caught: Paths<K, V>;
+    // One state for each route that has reached the end of the part or waits for the finalizer.
+    ways: List<Way<K, V>>;
+
+    constructor(mark: uint32, handles: boolean, waits: boolean) {
+        this.mark = mark;
+        this.handles = handles;
+        this.waits = waits;
+        this.start = null;
+        this.caught = new Paths<K, V>(mark);
+        this.ways = createList<Way<K, V>>();
+    }
+
+    collect<R extends Merge<K, V> & Passage<K, V>>(this: mut<GuardRoutes<K, V>>, route: Route, facts: Facts<K, V>,
+        rule: mut<R>): void {
+        for (let i: uint32 = 0; i < rowCount(this.ways); i += 1) {
+            let way = editRow(this.ways, i);
+            if (!way.route.same(route)) continue;
+            gather<K, V, R>(way.paths, facts, rule);
+            return;
+        }
+        let way = new Way<K, V>(route, this.mark);
+        gather<K, V, R>(way.paths, facts, rule);
+        appendRow(this.ways, move(way));
+    }
+}
+
+type Frame<K, V> = LoopRoutes<K, V> | GuardRoutes<K, V>;
+
+// What a finalizer did, to be repeated for each path that waited.
+class Ending<K, V> {
+    private keys: List<Id<K>>;
+    private values: List<Id<V> | null>;
+    // The first rows are places that it changed, the others are places that it tested.
+    private readonly changed: uint32;
+
+    constructor(facts: Facts<K, V>, start: uint32, written: IdList<K>, from: uint32) {
+        let keys = createList<Id<K>>();
+        let values = createList<Id<V> | null>();
+        for (let i = from; i < written.count(); i += 1) {
+            const key = written.at(i);
+            appendRow(keys, key);
+            appendRow(values, facts.get(key));
+        }
+        this.changed = rowCount(keys);
+        for (let i = start; i < facts.mark(); i += 1) {
+            const key = facts.keyAt(i);
+            const value = facts.get(key);
+            if (sameFact<V>(facts.before(i), value)) continue;
+            appendRow(keys, key);
+            appendRow(values, value);
+        }
+        this.keys = move(keys);
+        this.values = move(values);
+    }
+
+    // False if the path ends in the finalizer.
+    apply<R extends Merge<K, V> & Passage<K, V>>(facts: mut<Facts<K, V>>, rule: mut<R>): boolean {
+        if (!rule.admit(rowCount(this.keys))) return false;
+        for (let i: uint32 = 0; i < rowCount(this.keys); i += 1) {
+            const key: Id<K> = rowAt(this.keys, i);
+            const end: Id<V> | null = rowAt(this.values, i);
+            const path = facts.get(key);
+            if (i < this.changed || path === null) {
+                if (i < this.changed || end !== null) facts.set(key, end);
+            } else if (end !== null && !path.same(end)) {
+                const value = rule.both(key, path, end);
+                if (value === null) return false;
+                facts.set(key, value);
+            }
+        }
+        return true;
+    }
+}
+
+// The open loops and protected regions of one walk. Each way out arrives at the innermost one that takes it.
+export class Routes<K, V> {
+    // Whether control gets here.
+    active: boolean;
+    private frames: List<Frame<K, V>>;
+    private loops: uint32;
+
+    constructor() {
+        this.active = true;
+        this.frames = createList<Frame<K, V>>();
+        this.loops = 0;
+    }
+
+    looping(): boolean { return this.loops !== 0; }
+
+    go<R extends Merge<K, V> & Passage<K, V>>(this: mut<Routes<K, V>>, route: Route, facts: Facts<K, V>,
+        rule: mut<R>): void {
+        if (!this.active) return;
+        for (let at = rowCount(this.frames); at > 0; at -= 1) {
+            let frame: mut<Frame<K, V>> = editRow(this.frames, at - 1);
+            if (is<LoopRoutes<K, V>>(frame)) {
+                const breaking = route.same(routeBreak);
+                if (!breaking && !route.same(routeContinue)) continue;
+                if (breaking) gather<K, V, R>(frame.breaks, facts, rule);
+                else gather<K, V, R>(frame.continues, facts, rule);
+                return;
+            }
+            if (frame.handles && route.same(routeError)) {
+                gather<K, V, R>(frame.caught, facts, rule);
+                return;
+            }
+            if (frame.waits) {
+                frame.collect<R>(route, facts, rule);
+                return;
+            }
+        }
+    }
+
+    leave<R extends Merge<K, V> & Passage<K, V>>(this: mut<Routes<K, V>>, route: Route, facts: Facts<K, V>,
+        rule: mut<R>): void {
+        this.go<R>(route, facts, rule);
+        this.active = false;
+    }
+
+    openLoop(this: mut<Routes<K, V>>, mark: uint32): void {
+        appendRow(this.frames, new LoopRoutes<K, V>(this.active, mark));
+        this.loops += 1;
+    }
+
+    // The body has ended. The paths of a `continue` join it.
+    step<R extends Merge<K, V> & Passage<K, V>>(this: mut<Routes<K, V>>, facts: mut<Facts<K, V>>, rule: mut<R>): void {
+        this.go<R>(routeContinue, facts, rule);
+        const frame: Frame<K, V> = rowAt(this.frames, rowCount(this.frames) - 1);
+        if (!is<LoopRoutes<K, V>>(frame)) throw new Error("Expected an open loop");
+        this.active = frame.continues.resume(facts);
+    }
+
+    // The next round starts from the entry again. Otherwise control goes on after the loop.
+    closeLoop(this: mut<Routes<K, V>>, facts: mut<Facts<K, V>>, retry: boolean): void {
+        const frame = popRow(this.frames);
+        if (!is<LoopRoutes<K, V>>(frame)) throw new Error("Expected an open loop");
+        this.loops -= 1;
+        this.active = retry ? frame.entry : frame.breaks.resume(facts);
+    }
+
+    openGuard(this: mut<Routes<K, V>>, mark: uint32, handler: boolean, finalizer: boolean): void {
+        appendRow(this.frames, new GuardRoutes<K, V>(mark, handler, finalizer));
+    }
+
+    private guard(this: mut<Routes<K, V>>): mut<GuardRoutes<K, V>, this> {
+        let frame: mut<Frame<K, V>> = editRow(this.frames, rowCount(this.frames) - 1);
+        if (!is<GuardRoutes<K, V>>(frame)) throw new Error("Expected a protected region");
+        return frame;
+    }
+
+    // The body has ended, and the handler starts. Without an error it starts with the facts of the entry.
+    handler<R extends Merge<K, V> & Passage<K, V>>(this: mut<Routes<K, V>>, facts: mut<Facts<K, V>>, rule: mut<R>): void {
+        const active = this.active;
+        let frame = this.guard();
+        if (active) frame.collect<R>(routeNext, facts, rule);
+        frame.handles = false;
+        const reached = frame.caught.resume(facts);
+        this.active = reached;
+    }
+
+    // The finalizer starts with the join of everything that waits.
+    finalizer<R extends Merge<K, V> & Passage<K, V>>(this: mut<Routes<K, V>>, facts: mut<Facts<K, V>>, rule: mut<R>): void {
+        const active = this.active;
+        let frame = this.guard();
+        if (active) frame.collect<R>(routeNext, facts, rule);
+        frame.waits = false;
+        let joined = new Paths<K, V>(frame.mark);
+        for (let i: uint32 = 0; i < rowCount(frame.ways); i += 1) {
+            const way: Way<K, V> = rowAt(frame.ways, i);
+            if (way.paths.resume(facts)) gather<K, V, R>(joined, facts, rule);
+        }
+        const reached = joined.resume(facts);
+        frame.start = facts.mark();
+        this.active = reached;
+    }
+
+    // `written` has the places whose fact a change has removed. Those of the finalizer start at `from`.
+    closeGuard<R extends Merge<K, V> & Passage<K, V>>(this: mut<Routes<K, V>>, facts: mut<Facts<K, V>>, rule: mut<R>,
+        written: IdList<K>, from: uint32): void {
+        const active = this.active;
+        if (active && this.guard().start === null) this.guard().collect<R>(routeNext, facts, rule);
+        const frame = popRow(this.frames);
+        if (!is<GuardRoutes<K, V>>(frame)) throw new Error("Expected a protected region");
+        const start = frame.start;
+        const ending = start === null ? null : new Ending<K, V>(facts, start, written, from);
+        let after = new Paths<K, V>(frame.mark);
+        for (let i: uint32 = 0; i < rowCount(frame.ways); i += 1) {
+            const way: Way<K, V> = rowAt(frame.ways, i);
+            if (ending !== null && !active) break;
+            if (!way.paths.resume(facts)) continue;
+            if (ending !== null && !ending.apply<R>(facts, rule)) continue;
+            this.active = true;
+            if (way.route.same(routeNext)) gather<K, V, R>(after, facts, rule);
+            else this.go<R>(way.route, facts, rule);
+        }
+        this.active = after.resume(facts);
+    }
+}

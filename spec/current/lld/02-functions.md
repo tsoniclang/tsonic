@@ -24,7 +24,7 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | typing/calls | Selection of a declared function and input expectations | Runtime dispatch |
 | typing/conditions | Boolean contexts, conditional arms and short circuit facts | Ownership validity |
 | typing/assignment | Destination, compound operation and result check | Write order |
-| typing/exits | Continuing paths and the destinations of jumps | Back edge of a core loop |
+| typing/exits | The ways out of a statement with the narrowed types of places | Which destination takes a way out |
 | typing/findings | Body diagnostic details and related sites | Sorting |
 | typing/known | Closed scalar facts for tests, shifts and immutable locals | Executing a user function |
 | typing/operands | Complete a typed expression from its checked children | Traversal of syntax |
