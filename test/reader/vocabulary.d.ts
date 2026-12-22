@@ -10,7 +10,7 @@ export type TypeKind = NumericKind | "Boolean" | "String" | "Never" | "Absence" 
 export type Dimension = "modules" | "bytes" | "nodes" | "diagnostics" | "depth" | "work" | "instances"
     | "evaluationSteps" | "evaluationFrames" | "evaluationBytes";
 export type SourceCode = "SYN01" | "SYN02" | "SYN03" | "SYN04" | "SYN05" | "SYN06" | "SYN07" | "SYN08" | "SYN09"
-    | "SYN10" | "BIND01" | "BIND02" | "BIND03" | "BIND04" | "SIG01" | "SIG02" | "SIG03" | "SIG04" | "ENTRY01"
+    | "SYN10" | "SYN11" | "SYN12" | "BIND01" | "BIND02" | "BIND03" | "BIND04" | "SIG01" | "SIG02" | "SIG03" | "SIG04" | "ENTRY01"
     | "ENTRY02" | "ENTRY03" | "ENTRY04" | "ENTRY05" | "BODY01" | "BODY02" | "BODY03" | "BODY04" | "BODY05"
     | "LINK01" | "LINK02" | "LINK03" | "LINK04" | "LINK05" | "LINK06" | "CALL01" | "CALL02" | "CALL03" | "CALL04"
     | "NUM01" | "NUM02" | "NUM03" | "NUM04" | "BIND05" | "CALL05" | "SIG05" | "SIG06" | "FIELD01" | "FIELD02"

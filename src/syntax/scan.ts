@@ -1,9 +1,9 @@
-import { issueSYN01, issueSYN02, issueSYN07, issueSYN08, issueSYN09, issueSYN10, type LexicalCode } from "../model/codes.js";
+import { issueSYN01, issueSYN02, issueSYN07, issueSYN08, issueSYN09, issueSYN10, issueSYN11, type LexicalCode } from "../model/codes.js";
 import { type Token, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenEnd, tokenError, tokenExport,
     tokenFloat, tokenFunction, tokenGreater, tokenInteger, tokenLBrace, tokenLBracket, tokenLParen,
     tokenLess, tokenPipe, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon, tokenString,
     tokenVoid, tokenWord } from "../model/token.js";
-import { Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { unitLength } from "../platform/strings.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { SourceText } from "../platform/text.js";
@@ -12,7 +12,7 @@ import type { SourceCursor } from "../model/source.js";
 import type { Reports } from "../model/issues.js";
 import { Span } from "../model/span.js";
 import { decimal, identifierPart, identifierStart } from "./characters.js";
-import { escapedName, quotedText } from "./escapes.js";
+import { escapedName, quotedText, UnknownEscape } from "./escapes.js";
 import { floatingToken } from "./numbers.js";
 import { angleOperator, punctuation } from "./punctuation.js";
 
@@ -259,12 +259,14 @@ export class Scanner {
         if (reports.stopped()) return false;
         const failure = this.readToken();
         if (failure === null) return true;
-        if (!reports.lexical(failure, this.range(this.tokenStart, this.end()))) return false;
+        if (is<UnknownEscape>(failure)) {
+            if (!reports.lexical(issueSYN11, this.range(failure.start, failure.end))) return false;
+        } else if (!reports.lexical(failure, this.span())) return false;
         this.current = tokenError;
         return true;
     }
 
-    private readToken(this: mut<Scanner>): LexicalCode | null {
+    private readToken(this: mut<Scanner>): LexicalCode | UnknownEscape | null {
         if (this.current !== null && this.current.same(tokenEnd)) return null;
         this.decoded = null;
         this.breakBefore = false;
@@ -300,6 +302,7 @@ export class Scanner {
             } else if (scalar === 0x27 || scalar === 0x22) {
                 const quoted = quotedText(this.source, this.cursor, scalar);
                 if (quoted === null) return issueSYN09;
+                if (is<UnknownEscape>(quoted)) return quoted;
                 if (quoted.value === null) return issueSYN10;
                 this.decoded = quoted.value;
                 this.current = tokenString;

@@ -38,3 +38,18 @@ test("line breaks inside comments terminate return but do not discard a later re
         assert.equal(text.slice(span.start(), span.end()), position === 0 ? "return" : "return;");
     }
 });
+
+test("bare return leaves the next statement intact at an unambiguous boundary", () => {
+    for (const pair of [
+        "return\nconst x = 1;", "return\nlet x = 1;", "return\nif (flag) return;",
+        "return\nusing guard = box.lock();", "return\n{}", "return;\nrun();", "return\n; x = 1;",
+    ]) {
+        const { syntax, reports } = parsed("function test(): void {" + pair + "}");
+        assert.equal(reports.errorCount(), 0, pair);
+        const block = syntax.body(syntax.child(syntax.file(0).root(), 0));
+        assert.equal(syntax.childCount(block), 2, pair);
+        const statement = syntax.child(block, 0);
+        assert.deepEqual(syntax.kind(statement), formReturn);
+        assert.equal(syntax.childCount(statement), 0, pair);
+    }
+});

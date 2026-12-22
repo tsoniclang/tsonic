@@ -1,6 +1,6 @@
 import { digit } from "../model/digits.js";
 import type { SourceCursor } from "../model/source.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { appendScalar, appendText, createText, finishText } from "../platform/unicode.js";
 import { decimal, identifierPart, identifierStart } from "./characters.js";
@@ -66,7 +66,19 @@ export function escapedName(source: SourceText, cursor: mut<SourceCursor>, start
     }
 }
 
-function stringEscape(source: SourceText, cursor: mut<SourceCursor>, value: uint32): uint32 | null {
+export class UnknownEscape implements ImplicitlyCopyable {
+    readonly start: uint32;
+    readonly end: uint32;
+
+    constructor(start: uint32, end: uint32) {
+        this.start = start;
+        this.end = end;
+    }
+}
+
+function stringEscape(source: SourceText, cursor: mut<SourceCursor>, start: uint32,
+    value: uint32): uint32 | UnknownEscape | null {
+    if (value === 0x22 || value === 0x27 || value === 0x5c) return value;
     if (value === 0x78) return fixedHex(source, cursor, 2);
     if (value === 0x75) return unicode(source, cursor);
     if (value === 0x6e) return 10;
@@ -76,7 +88,8 @@ function stringEscape(source: SourceText, cursor: mut<SourceCursor>, value: uint
     if (value === 0x66) return 12;
     if (value === 0x76) return 11;
     if (value === 0x30) return decimal(source.scalarAt(cursor.position())) ? null : 0;
-    return decimal(value) ? null : value;
+    if (decimal(value)) return null;
+    return new UnknownEscape(start, cursor.position());
 }
 
 export class QuotedText {
@@ -96,7 +109,7 @@ function delimiter(source: SourceText, cursor: mut<SourceCursor>, quote: uint32)
     }
 }
 
-export function quotedText(source: SourceText, cursor: mut<SourceCursor>, quote: uint32): QuotedText | null {
+export function quotedText(source: SourceText, cursor: mut<SourceCursor>, quote: uint32): QuotedText | UnknownEscape | null {
     let begin = cursor.position();
     const first = delimiter(source, cursor, quote);
     if (first === null) return null;
@@ -104,17 +117,22 @@ export function quotedText(source: SourceText, cursor: mut<SourceCursor>, quote:
 
     let output = createText();
     let malformed = false;
+    let unsupported: UnknownEscape | null = null;
     let high: uint32 | null = null;
     while (true) {
-        if (!malformed) appendText(output, range(source, begin, cursor.position() - 1));
+        const slash = cursor.position() - 1;
+        if (!malformed) appendText(output, range(source, begin, slash));
         const escape = cursor.read();
         if (escape === null) return null;
         if (escape === 10 || escape === 13 || escape === 0x2028 || escape === 0x2029) {
             if (escape === 13 && source.hasScalar(cursor.position(), 10)) cursor.read();
         } else if (!malformed) {
-            const scalar = stringEscape(source, cursor, escape);
+            const scalar = stringEscape(source, cursor, slash, escape);
             if (scalar === null) malformed = true;
-            else if (high !== null) {
+            else if (is<UnknownEscape>(scalar)) {
+                unsupported = scalar;
+                malformed = true;
+            } else if (high !== null) {
                 if (scalar < 0xdc00 || scalar > 0xdfff) malformed = true;
                 else appendScalar(output, 0x10000 + (high - 0xd800) * 1024 + (scalar - 0xdc00));
                 high = null;
@@ -128,6 +146,7 @@ export function quotedText(source: SourceText, cursor: mut<SourceCursor>, quote:
         const end = cursor.position() - 1;
         if (high !== null && end !== begin) malformed = true;
         if (next === quote) {
+            if (unsupported !== null) return unsupported;
             if (malformed || high !== null) return new QuotedText(null);
             appendText(output, range(source, begin, end));
             return new QuotedText(finishText(output));

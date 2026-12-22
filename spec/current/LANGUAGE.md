@@ -137,11 +137,9 @@ duplicates and incompatible placements. These annotations belong to the
 The following is the positive syntax inventory. Standard TypeScript token
 boundaries, grouping, precedence, associativity, generic angle brackets,
 comments and line-terminator restrictions apply. No TSX, new tokens or
-source prepass. Use ordinary explicit statement terminators; accept ordinary
-TypeScript automatic termination at a valid boundary. Preserve restricted
-productions, e.g. `return` followed by a line break returns no expression.
-A token that cannot continue an expression does not turn adjacent expressions
-into a new operator.
+source prepass. Semicolons are optional at valid automatic termination
+boundaries, subject to the return rule below. A token that cannot continue
+an expression does not turn adjacent expressions into a new operator.
 
 | Position | Forms and restrictions |
 | --- | --- |
@@ -166,6 +164,45 @@ This is **not** a promise of every TypeScript form. Reject other forms at
 their narrowest source position; do not forward them to a target as untyped
 code. Richer libraries and syntax can be considered only with their own
 semantics and study. No grammar-compliance service in the compiler.
+
+### Return boundaries
+
+A return value must start on the same line as `return`. A line terminator
+(LF, CR, CRLF, U+2028 or U+2029) in intervening whitespace or comments
+followed by an expression starter is an error (`SYN12`) at that token.
+The decision uses tokens alone, even in a `void` function.
+
+Expression starters are names, string and numeric literals, `true`, `false`,
+`null`, `this`, `new`, `await`, `(`, `!`, `~`, `+` and `-`. Apply the usual
+contextual declaration rule first. Plain `using` followed on the same line
+by a binding name begins a declaration, while `using(` starts an expression.
+
+A bare `return` may end before `}` or on a line break before another
+statement such as `const` or `if`. An explicit `return;` ends the statement
+even if an expression follows. Once a value starts, normal expression
+continuation applies, so `return (` may introduce a multiline value.
+
+### Quoted strings
+
+Single- and double-quoted strings, including module specifiers, accept
+only the escapes below. Each `H` is one hexadecimal digit.
+
+| Source after a backslash | Meaning |
+| --- | --- |
+| `'`, `"`, `\` | The indicated quote or backslash |
+| `b`, `f`, `n`, `r`, `t`, `v` | Backspace, form feed, line feed, carriage return, horizontal tab, vertical tab |
+| `0` without a following decimal digit | U+0000 |
+| `xHH` | Character with the given two-digit value |
+| `uHHHH` | One UTF-16 code unit |
+| `u{H…}` | One or more hexadecimal digits with value at most U+10FFFF |
+| Physical LF, CR, CRLF, U+2028 or U+2029 | Line continuation contributing no character |
+
+Decoded text consists of Unicode scalars. A pair such as `\uD83D\uDE00`
+produces 😀. Unpaired surrogates, malformed hex or Unicode escapes,
+decimal escapes other than the allowed zero, and octal escapes are errors
+(`SYN10`). An unknown escape such as `\q`, `\z` or `\/` is an error
+(`SYN11`) spanning the backslash and the following character.
+Use `/` directly or `\\` for a literal backslash.
 
 ## Execution
 

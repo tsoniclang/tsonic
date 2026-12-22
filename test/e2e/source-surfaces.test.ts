@@ -50,6 +50,25 @@ test("malformed tokens keep the original UTF-16 column after a CRLF and an astra
     }
 });
 
+test("unknown escapes have exact source ranges in values and module specifiers", () => {
+    for (const [prefix, escape] of [
+        ['const s = "first\\\r\n🚀', "\\z"],
+        ['import { tick } from ".', "\\/"],
+        ['function label(): string { return "prefix', "\\q"],
+    ] as const) {
+        const text = prefix + escape + 'tail";' + (prefix.startsWith("function") ? "}" : "") + good;
+        const result = check(text);
+        assert.equal(result.kind(), Rejected);
+        const issue = result.diagnostics().at(0);
+        assert.equal(issue.code(), "SYN11");
+        assert.equal(issue.line(), prefix.includes("\n") ? 1 : 0);
+        assert.equal(issue.column(), prefix.length - prefix.lastIndexOf("\n") - 1);
+        assert.equal(issue.span().start(), prefix.length);
+        assert.equal(issue.span().end(), prefix.length + escape.length);
+        assert.throws(() => result.program());
+    }
+});
+
 test("decorator identity and legal sites exclude runtime, repeated and legacy syntax", () => {
     for (const [text, code, site] of [
         ["function runtime(): void {} @runtime class A {}", "BIND05", "runtime class"],
