@@ -4,7 +4,7 @@ import { Identifier } from "../syntax/production.js";
 import { TypeAlias, ModuleConstant } from "../syntax/declaration.js";
 import { bodyOf } from "../names/locals.js";
 import { typeParameters } from "../names/inputs.js";
-import { is, Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { type ConstantValue, type TypeBinder, typeSource } from "../names/symbol.js";
 import { Id } from "../base/id.js";
 import { chargeDependency } from "../diagnostics/dimensions.js";
@@ -16,103 +16,209 @@ import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../p
 import { PairIndex } from "../base/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 
-export class HeaderId implements ImplicitlyCopyable {
-    private readonly position: uint32;
-    constructor(position: uint32) { this.position = position; }
-    index(): uint32 { return this.position; }
+import type { DiagnosticCode } from "../diagnostics/detail.js";
+import type { Dimension } from "../platform/vocabulary.js";
+import type { TypeId } from "../types/type-rows.js";
+
+export type HeaderId = Id<HeaderTask>;
+
+export class BinderDomain implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+
+    constructor(declaration: DeclarationId) { this.declaration = declaration; }
 }
 
-class Prerequisite implements ImplicitlyCopyable {
-    readonly site: NodeId;
-    readonly constant: DeclarationId | null;
-    readonly header: HeaderId | null;
+export class DeclarationHeader implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
 
-    constructor(site: NodeId, constant: DeclarationId | null, header: HeaderId | null) {
-        if ((constant === null) === (header === null)) throw new Error("Invalid signature prerequisite");
+    constructor(declaration: DeclarationId) { this.declaration = declaration; }
+}
+
+export type Subject = BinderDomain | DeclarationHeader;
+
+export function ownerOf(subject: Subject): DeclarationId {
+    if (is<BinderDomain>(subject)) return subject.declaration;
+    return subject.declaration;
+}
+
+export class NeedConstant implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly constant: DeclarationId;
+
+    constructor(site: NodeId, constant: DeclarationId) {
         this.site = site;
         this.constant = constant;
+    }
+}
+
+export class NeedHeader implements ImplicitlyCopyable {
+    readonly site: NodeId;
+    readonly header: HeaderId;
+
+    constructor(site: NodeId, header: HeaderId) {
+        this.site = site;
         this.header = header;
     }
 }
 
-export class HeaderTask {
-    readonly id: HeaderId;
-    readonly declaration: DeclarationId;
-    readonly domain: boolean;
-    inputs: List<Prerequisite>;
-    next: uint32;
-    done: boolean;
-    failed: boolean;
-    depth: uint32 | null;
+export type Prerequisite = NeedConstant | NeedHeader;
 
-    constructor(id: HeaderId, declaration: DeclarationId, domain: boolean) {
-        this.id = id;
-        this.inputs = createList<Prerequisite>();
-        this.next = 0;
-        this.done = false;
-        this.failed = false;
-        this.depth = null;
+export class Pending implements ImplicitlyCopyable {
+    readonly task: HeaderId;
+    readonly position: uint32;
+    readonly input: Prerequisite;
+
+    constructor(task: HeaderId, position: uint32, input: Prerequisite) {
+        this.task = task;
+        this.position = position;
+        this.input = input;
+    }
+
+    site(): NodeId {
+        const input = this.input;
+        if (is<NeedConstant>(input)) return input.site;
+        return input.site;
+    }
+}
+
+export class Finished implements ImplicitlyCopyable {
+    readonly header: Subject;
+
+    constructor(header: Subject) { this.header = header; }
+}
+
+export class Refused implements ImplicitlyCopyable {
+    readonly dimension: Dimension;
+
+    constructor(dimension: Dimension) { this.dimension = dimension; }
+}
+
+export class Failed implements ImplicitlyCopyable {
+    readonly reason: DiagnosticCode | Refused;
+    readonly site: NodeId;
+
+    constructor(reason: DiagnosticCode | Refused, site: NodeId) {
+        this.reason = reason;
+        this.site = site;
+    }
+}
+
+export type HeaderState = Pending | Finished | Failed;
+
+export class ConstantAnswer implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly term: TypeId;
+
+    constructor(declaration: DeclarationId, term: TypeId) {
         this.declaration = declaration;
-        this.domain = domain;
+        this.term = term;
+    }
+}
+
+export type Answer = ConstantAnswer | HeaderId | Failed;
+
+export class PrerequisiteAnswer implements ImplicitlyCopyable {
+    readonly request: Pending;
+    readonly answer: Answer;
+
+    constructor(request: Pending, answer: Answer) {
+        this.request = request;
+        this.answer = answer;
+    }
+}
+
+export class HeaderTask {
+    readonly subject: Subject;
+    inputs: List<Prerequisite>;
+    state: HeaderState;
+
+    constructor(id: HeaderId, subject: Subject, input: Prerequisite) {
+        this.subject = subject;
+        this.inputs = createList<Prerequisite>();
+        this.state = new Pending(id, 0, input);
     }
 }
 
 export class HeaderInputs {
     private tasks: List<HeaderTask>;
-    private byOwner: PairIndex;
+    private declarations: PairIndex;
+    private binders: PairIndex;
 
     constructor() {
         this.tasks = createList<HeaderTask>();
-        this.byOwner = new PairIndex();
+        this.declarations = new PairIndex();
+        this.binders = new PairIndex();
     }
 
     count(): uint32 { return rowCount(this.tasks); }
 
-    at(position: owned<uint32>): borrow<HeaderTask> { return rowAt(this.tasks, position); }
+    state(id: HeaderId): HeaderState { return rowAt(this.tasks, id.position).state; }
+    subject(id: HeaderId): Subject { return rowAt(this.tasks, id.position).subject; }
 
-    task(id: owned<HeaderId>): borrow<HeaderTask> { return rowAt(this.tasks, id.index()); }
-
-    edit(this: mut<HeaderInputs>, id: owned<HeaderId>): mut<HeaderTask> { return editRow(this.tasks, id.index()); }
-
-    current(id: HeaderId): Prerequisite | null {
-        const task = this.task(id);
-        return task.next === rowCount(task.inputs) ? null : rowAt(task.inputs, task.next);
+    private lookup(subject: Subject): HeaderId | null {
+        const owner = ownerOf(subject).position;
+        const index = is<BinderDomain>(subject) ? this.binders.lookup(owner, 0) : this.declarations.lookup(owner, 0);
+        return index === null ? null : new Id<HeaderTask>(index);
     }
 
-    private lookup(id: DeclarationId, domain: boolean): HeaderId | null {
-        const index = this.byOwner.lookup(id.position, domain ? 1 : 0);
-        return index === null ? null : rowAt(this.tasks, index).id;
-    }
-
-    failed(id: DeclarationId): boolean {
-        const key = this.forDeclaration(id);
-        return key !== null && this.task(key).failed;
-    }
-
-    finish(this: mut<HeaderInputs>): void {
-        if (rowCount(this.tasks) === 0) return;
-        this.tasks = createList<HeaderTask>();
-        this.byOwner = new PairIndex();
-    }
-
-    forDeclaration(id: DeclarationId): HeaderId | null {
-        return rowCount(this.tasks) === 0 ? null : this.lookup(id, false);
-    }
+    forDeclaration(id: DeclarationId): HeaderId | null { return this.lookup(new DeclarationHeader(id)); }
 
     pending(id: DeclarationId): boolean {
         const key = this.forDeclaration(id);
-        return key !== null && !this.task(key).done;
+        return key !== null && is<Pending>(this.state(key));
     }
 
-    private add(this: mut<HeaderInputs>, id: DeclarationId, domain: boolean, input: Prerequisite): void {
-        const next = rowCount(this.tasks);
-        const prior = this.byOwner.insert(id.position, domain ? 1 : 0, next);
-        if (prior === null) appendRow(this.tasks, new HeaderTask(new HeaderId(next), id, domain));
+    require(request: Pending): Prerequisite {
+        const current = this.state(request.task);
+        if (!is<Pending>(current) || current.position !== request.position || !current.site().same(request.site())) {
+            throw new Error("Stale header answer");
+        }
+        return current.input;
+    }
+
+    fail(this: mut<HeaderInputs>, request: Pending, cause: Failed): Failed {
+        this.require(request);
+        editRow(this.tasks, request.task.position).state = cause;
+        return cause;
+    }
+
+    advance(this: mut<HeaderInputs>, request: Pending): Pending | null {
+        this.require(request);
+        let task = editRow(this.tasks, request.task.position);
+        const next = request.position + 1;
+        if (next === rowCount(task.inputs)) return null;
+        const result = new Pending(request.task, next, rowAt(task.inputs, next));
+        task.state = result;
+        return result;
+    }
+
+    finish(this: mut<HeaderInputs>, request: Pending): Finished {
+        this.require(request);
+        let task = editRow(this.tasks, request.task.position);
+        if (request.position + 1 !== rowCount(task.inputs)) throw new Error("Unanswered header prerequisite");
+        const result = new Finished(task.subject);
+        task.state = result;
+        return result;
+    }
+
+    assertComplete(): void {
+        for (let index: uint32 = 0; index < this.count(); index += 1) {
+            if (!is<Finished>(rowAt(this.tasks, index).state)) throw new Error("Incomplete header task");
+        }
+    }
+
+    private add(this: mut<HeaderInputs>, subject: Subject, input: Prerequisite): void {
+        const next = this.count();
+        const owner = ownerOf(subject).position;
+        const prior = is<BinderDomain>(subject) ? this.binders.insert(owner, 0, next) : this.declarations.insert(owner, 0, next);
+        if (prior === null) appendRow(this.tasks, new HeaderTask(new Id<HeaderTask>(next), subject, input));
         appendRow(editRow(this.tasks, prior ?? next).inputs, input);
     }
 
-    private collect(this: mut<HeaderInputs>, syntax: Syntax, bindings: Bindings, id: DeclarationId,
-        domain: boolean, first: uint32, end: uint32, reports: mut<Reports>): boolean {
+    private collect(this: mut<HeaderInputs>, bindings: Bindings, subject: Subject, first: uint32,
+        end: uint32, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const id = ownerOf(subject);
         if (!reports.admitWork(chargeDependency, end - first, syntax.span(bindings.nameNode(id)))) return false;
         const definition = bindings.definition(id);
         const kind = syntax.production(definition);
@@ -121,21 +227,21 @@ export class HeaderInputs {
         for (let position = first; position < end; position += 1) {
             const site = new Id<Node>(position);
             const form = syntax.production(site);
-            if (!domain && is<TypeParameter>(form) && bindings.staticBound(site) !== null) {
+            if (is<DeclarationHeader>(subject) && is<TypeParameter>(form) && bindings.staticBound(site) !== null) {
                 position = syntax.subtreeEnd(site) - 1;
                 continue;
             }
             if (!is<Identifier>(form) || (!form.role.same(typeNameRole) && !form.role.same(typeHeadName))) continue;
             if (bindings.staticInput(site) !== null) {
                 const source = bindings.inputSource(site);
-                if (position < body && is<ConstantValue>(source)) this.add(id, domain, new Prerequisite(site, source.owner, null));
+                if (position < body && is<ConstantValue>(source)) this.add(subject, new NeedConstant(site, source.owner));
                 continue;
             }
             const target = bindings.sourceType(site);
             if (target === null || is<TypeBinder>(target)) continue;
-            const dependency = is<TypeAlias>(syntax.production(typeSource(target).site)) ? this.lookup(typeSource(target).owner, false)
-                : this.lookup(typeSource(target).owner, true);
-            if (dependency !== null) this.add(id, domain, new Prerequisite(site, null, dependency));
+            const dependency = is<TypeAlias>(syntax.production(typeSource(target).site)) ? this.forDeclaration(typeSource(target).owner)
+                : this.lookup(new BinderDomain(typeSource(target).owner));
+            if (dependency !== null) this.add(subject, new NeedHeader(site, dependency));
         }
         return true;
     }
@@ -147,17 +253,17 @@ export class HeaderInputs {
         for (let slot: uint32 = 0; slot < syntax.childCount(list); slot += 1) {
             const bound = bindings.staticBound(syntax.child(list, slot));
             if (bound === null || syntax.childCount(bound) !== 2) continue;
-            if (!this.collect(syntax, bindings, id, true, syntax.child(bound, 1).position, syntax.subtreeEnd(bound), reports)) return false;
+            if (!this.collect(bindings, new BinderDomain(id), syntax.child(bound, 1).position, syntax.subtreeEnd(bound), reports)) return false;
         }
         return true;
     }
 
-    waitsForDomain(id: DeclarationId): boolean { return this.lookup(id, true) !== null; }
+    waitsForDomain(id: DeclarationId): boolean { return this.lookup(new BinderDomain(id)) !== null; }
 
     declaration(this: mut<HeaderInputs>, syntax: Syntax, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         if (!bindings.hasInputCandidates()) return true;
-        const domain = this.lookup(id, true);
-        if (domain !== null) this.add(id, false, new Prerequisite(bindings.nameNode(id), null, domain));
-        return this.collect(syntax, bindings, id, false, bindings.definition(id).position, bindings.extent(id), reports);
+        const domain = this.lookup(new BinderDomain(id));
+        if (domain !== null) this.add(new DeclarationHeader(id), new NeedHeader(bindings.nameNode(id), domain));
+        return this.collect(bindings, new DeclarationHeader(id), bindings.definition(id).position, bindings.extent(id), reports);
     }
 }

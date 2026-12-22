@@ -1,6 +1,7 @@
 // Reports collects findings, charges limits and publishes ordered diagnostics.
 // A finding holds the source detail. A diagnostic adds line positions and related locations.
 // Problems keeps the first refusal while the project inputs are being admitted.
+import type { Dimension } from "../platform/vocabulary.js";
 import { OrderedPositions } from "../base/order.js";
 import { move, Error, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -132,6 +133,16 @@ export class Reports {
 
     stopped(): boolean {
         return this.refusal !== null;
+    }
+
+    latestCode(): DiagnosticCode {
+        const count = rowCount(this.findings);
+        if (count === 0) throw new Error("Missing failure diagnostic");
+        return rowAt(this.findings, count - 1).code();
+    }
+
+    refusedDimension(): Dimension | null {
+        return this.refusal === null ? null : this.refusal.dimension();
     }
 
     hasErrors(): boolean { return rowCount(this.findings) !== 0; }
