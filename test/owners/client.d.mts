@@ -6,6 +6,7 @@ import type { Choice, List } from "./providers.mjs";
 export { Accepted, Diagnostics, EvaluationLimits, InputIssue, LimitIssue, Location, ModuleKey, ModuleMapping, ProjectLimits, ProjectRoot, Rejected, SourceInput, SourceProject, Span } from "../reader/client.mjs";
 export type { TokenKind } from "../reader/vocabulary.js";
 export * from "./constants.mjs";
+export * from "./headers.mjs";
 export * from "./providers.mjs";
 type uint32 = number;
 type int32 = number;
@@ -112,18 +113,6 @@ export class Finding {
     static fallthrough(span: Span, result: Span, expected: Kind): Finding;
     static entryResult(span: Span, actual: Kind): Finding;
     static duplicate(span: Span, first: Span): Finding;
-}
-export class HeaderTasks {
-    private constructor(); private readonly brand: void;
-    callableType(syntax: Syntax, id: DeclarationId): TypeId;
-    resultType(syntax: Syntax, id: DeclarationId): TypeId;
-    count(): uint32;
-    types(): borrow<Types>;
-    annotation(syntax: Syntax, id: DeclarationId): NodeId;
-    implementation(head: NodeId, requirement: DeclarationId): DeclarationId | null;
-    declaredType(syntax: Syntax, id: DeclarationId): TypeId;
-    resolved(syntax: Syntax, id: DeclarationId): boolean;
-    editTypes(this: mut<HeaderTasks>): borrow<Types>;
 }
 export class Kind {
     private constructor(); private readonly brand: void;
@@ -405,7 +394,6 @@ export function newSpan(key: ModuleKey, start: uint32, end: uint32): Span;
 export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): ParsedFile | null;
 export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy;
 export function readLiteral(value: mut<Literal>, source: SourceText, span: Span): boolean;
-export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): HeaderTasks | null;
 export function selectRoots(input: AdmittedProject, issues: mut<Problems>): Uint32Vector | null;
 export function shift(operator: NumericOperator): boolean;
 export function tokenName(token: Terminal): TokenKind;

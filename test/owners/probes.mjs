@@ -2,6 +2,7 @@
 // The package-only test process never loads this client or its mappings.
 import { readFile } from "node:fs/promises";
 import ts from "typescript";
+import { headerProbe } from "./headers.mjs";
 import { syntaxProbe } from "./syntax.mjs";
 import { modules } from "./modules.mjs";
 import { operation, body, symbol } from "../reader/operations.mjs";
@@ -53,12 +54,16 @@ function free(m) {
 
 export async function probes(map) {
     const methods = [], fields = {};
-    const lines = ['import { is, move, type int32, type uint32, type owned, type mut, type borrow } from "tsonic/core";'];
+    const lines = ['import { is, move, type int32, type uint32, type owned, type mut, type borrow, type origins } from "tsonic/core";'];
     lines.push('import { Error, invalidRange } from "@platform/core";',
         'import type { Literal as SyntaxLiteral } from "@syntax/leaves";');
     map("@platform/core", "platform/core.ts");
-    const values = new Set(["nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02", "issueBIND01", "chooseLeft", "chooseRight", "SourcePaths", "Id", "IdList", "Span", "Location"]);
-    for (const file of ["client.d.mts", "constants.d.mts"]) {
+    const values = new Set([
+        "nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02",
+        "issueBIND01", "chooseLeft", "chooseRight", "SourcePaths", "Id", "IdList", "Span", "Location",
+        "ConstantAnswer", "ownerOf", "Scalar",
+    ]);
+    for (const file of ["client.d.mts", "constants.d.mts", "headers.d.mts"]) {
         const text = await readFile(new URL(file,import.meta.url), "utf8");
         const tree = ts.createSourceFile(file,text,ts.ScriptTarget.Latest);
         for (const node of tree.statements) {
@@ -77,7 +82,7 @@ export async function probes(map) {
                 }
             } else if (ts.isFunctionDeclaration(node)) {
                 const op = operation("",node,tree);
-                if (!["unitRejection", "newSpan"].includes(op.name)) values.add(op.name);
+                if (!["unitRejection", "newSpan", "numericTerm"].includes(op.name)) values.add(op.name);
                 methods.push({...op, factory:true});
             } else if (ts.isVariableStatement(node)) {
                 for (const v of node.declarationList.declarations) {
@@ -96,11 +101,12 @@ export async function probes(map) {
     }
     lines.push(helpers);
     for (const m of methods) {
-        if (!m.owner) lines.push(free(m));
-        else if (m.owner === "Syntax" && syntaxProbe(m.name)) {
-            const signature = body(m, new Set()).split(" { ")[0];
-            lines.push(signature + " { " + syntaxProbe(m.name) + " }");
-        } else if (m.owner === "ValueBinding") {
+        const query = m.owner === "Syntax" ? syntaxProbe(m.name) : headerProbe(m);
+        if (query) {
+            const signature = (m.owner ? body(m, new Set()) : free(m)).split(" { ")[0];
+            lines.push(signature + " { " + query + " }");
+        } else if (!m.owner) lines.push(free(m));
+        else if (m.owner === "ValueBinding") {
             const query = {
                 absence: "is<Absence>(view)",
                 slot: "is<ParameterValue>(view) ? view.slot : null",

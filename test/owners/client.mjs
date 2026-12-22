@@ -2,7 +2,7 @@ import { owners } from "../reader/client.mjs";
 export { ModuleKey, ProjectLimits, ProjectRoot, SourceInput, SourceProject } from "../reader/client.mjs";
 
 export const {
-    Calculation, Charge, Closure, Components, Counter, DeclarationId, Finding, Literal, ModuleId,
+    PrerequisiteAnswer, numericTerm, Calculation, Charge, Closure, Components, Counter, DeclarationId, Finding, Literal, ModuleId,
     ModulePaths, NodeId, NumericBits, OrderedPositions, PairIndex, ParameterList, Problems, Reports, Scanner,
     SourceCursor, Substitutions, Syntax, TextIndex, TypeId, TypeList, Types, Uint32Vector, UnitSource, admit,
     appendRow, attach, attached, bindProject, budgetBytes, budgetDiagnostics, budgetModules, budgetNodes,
