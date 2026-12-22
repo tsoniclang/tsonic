@@ -616,7 +616,7 @@ export class BodyBuilder {
     private sites: Sites;
     readonly bindings: borrow<Bindings>;
 
-    constructor(nodes: uint32, bindings: Bindings) {
+    constructor(nodes: owned<uint32>, bindings: Bindings) {
         this.constants = AggregateTable.constants();
         this.preparation = new Preparation();
         this.failures = new FailureChecks();
