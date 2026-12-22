@@ -492,7 +492,7 @@ export class Frame {
             const binding = base.binding(position);
             if (this.demand.needsCell()) {
                 if (!reports.admitEvaluationBytes(this.site, base.fill === null ? 16 : 48)) return null;
-                this.cell = binding ?? new Location(id, position);
+                this.cell = binding ?? Location.element(id, position);
             }
             return binding === null ? base.direct(position) : calls.readAt(builder.constants, binding);
         }

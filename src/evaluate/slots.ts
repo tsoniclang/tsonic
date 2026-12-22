@@ -71,19 +71,16 @@ export class Calls {
     }
 
     readAt(constants: AggregateTable, address: Location): RuntimeValue | null {
-        const owner = address.owner;
         const position = address.position;
-        if (owner.kind === "Activation") return readDirect(this.at(owner).stored(position));
-        if (owner.kind === "CapturedCells") {
-            if (this.captures === null) throw new Error("Missing capture storage");
-            return this.captures.read(position);
+        if (address.call !== null) return readDirect(this.at(address.call).stored(position));
+        if (address.view !== null) return address.view;
+        const owner = address.component;
+        if (owner !== null) {
+            const base: borrow<Aggregate> = owner.published ? constants.at(owner) : this.products.at(owner);
+            return base.direct(position);
         }
-        if (owner.kind === "Interface") {
-            if (position !== 0) throw new Error("Invalid interface view");
-            return owner;
-        }
-        const base: borrow<Aggregate> = owner.published ? constants.at(owner) : this.products.at(owner);
-        return base.direct(position);
+        if (this.captures === null) throw new Error("Missing capture storage");
+        return this.captures.read(position);
     }
 
     read(constants: AggregateTable, value: Stored): RuntimeValue | null {
@@ -93,23 +90,22 @@ export class Calls {
 
     take(this: mut<Calls>, address: Location): RuntimeValue | null {
         const position = address.position;
-        if (address.owner.kind === "Activation") return this.edit(address.owner).take(position);
-        if (address.owner.kind === "CapturedCells") {
-            if (this.captures === null) throw new Error("Missing capture storage");
-            return this.captures.take(position);
-        }
-        if (address.owner.kind === "Interface") throw new Error("Read-only interface view");
-        return this.products.edit(address.owner).take(position);
+        if (address.call !== null) return this.edit(address.call).take(position);
+        if (address.view !== null) throw new Error("Read-only interface view");
+        if (address.component !== null) return this.products.edit(address.component).take(position);
+        if (this.captures === null) throw new Error("Missing capture storage");
+        return this.captures.take(position);
     }
 
     write(this: mut<Calls>, address: Location, value: owned<Stored>, retain: boolean): void {
         const position = address.position;
-        if (address.owner.kind === "Activation") this.edit(address.owner).write(position, value, retain);
-        else if (address.owner.kind === "CapturedCells") {
+        if (address.call !== null) this.edit(address.call).write(position, value, retain);
+        else if (address.view !== null) throw new Error("Read-only interface view");
+        else if (address.component !== null) this.products.edit(address.component).write(position, value, retain);
+        else {
             if (this.captures === null) throw new Error("Missing capture storage");
             this.captures.write(position, value, retain);
-        } else if (address.owner.kind === "Interface") throw new Error("Read-only interface view");
-        else this.products.edit(address.owner).write(position, value, retain);
+        }
     }
 
     private update(this: mut<Calls>, id: CallId, slot: uint32, value: owned<RuntimeValue>): void {
@@ -232,7 +228,7 @@ export class CallStorage {
         const slot = this.direct(action);
         const value = rowAt(this.slots, slot);
         if (value === null) throw new Error("Borrow of uninitialized place");
-        return storedLocation(value) ?? new Location(this.id, slot);
+        return storedLocation(value) ?? Location.activation(this.id, slot);
     }
 
     stored(slot: owned<uint32>): borrow<Stored> { return rowAt(this.slots, slot); }

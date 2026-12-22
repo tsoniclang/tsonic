@@ -590,7 +590,7 @@ export class ScalarFacts {
                 if (payload === null || payload.type.index() !== witness.source.index()) throw new Error("Crossed interface delivery");
                 if (!reports.admitEvaluationBytes(frame.site, frame.cell === null ? 16 : 32)) return null;
                 value = new InterfaceValue(witness.destination, payload, id);
-                if (frame.cell !== null) frame.cell = new Location(value, 0);
+                if (frame.cell !== null) frame.cell = Location.interfaceView(value);
             }
             if (frame.role === "FixedArrayElements" && !frame.commit(run.temporaries, reports)) return null;
             if (frame.replacement()) {

@@ -76,12 +76,10 @@ export class DefaultValue implements ImplicitlyCopyable {
 export type Stored = RuntimeValue | Location | null;
 
 export class CallId implements ImplicitlyCopyable {
-    readonly kind: "Activation";
     private readonly position: uint32;
     private readonly ordinal: uint32;
 
     constructor(position: uint32, ordinal: uint32) {
-        this.kind = "Activation";
         this.position = position;
         this.ordinal = ordinal;
     }
@@ -93,25 +91,36 @@ export class CallId implements ImplicitlyCopyable {
     }
 }
 
-class CapturedCells implements ImplicitlyCopyable {
-    readonly kind: "CapturedCells";
-
-    constructor() { this.kind = "CapturedCells"; }
-}
-
-export const capturedCells = new CapturedCells();
-
-type SlotOwner = CallId | CapturedCells | AggregateId | InterfaceValue;
-
 export class Location implements ImplicitlyCopyable {
     readonly kind: "Location";
-    readonly owner: SlotOwner;
     readonly position: uint32;
+    readonly call: CallId | null;
+    readonly component: AggregateId | null;
+    readonly view: InterfaceValue | null;
 
-    constructor(owner: SlotOwner, position: uint32) {
+    private constructor(position: uint32, call: CallId | null, component: AggregateId | null, view: InterfaceValue | null) {
         this.kind = "Location";
-        this.owner = owner;
         this.position = position;
+        this.call = call;
+        this.component = component;
+        this.view = view;
+    }
+
+    static activation(call: CallId, position: uint32): Location {
+        return new Location(position, call, null, null);
+    }
+
+    static element(owner: AggregateId, position: uint32): Location {
+        return new Location(position, null, owner, null);
+    }
+
+    static interfaceView(value: InterfaceValue): Location {
+        return new Location(0, null, null, value);
+    }
+
+    // Captures are addressed directly in the current evaluation's capture store.
+    static capture(position: uint32): Location {
+        return new Location(position, null, null, null);
     }
 }
 

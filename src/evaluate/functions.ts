@@ -9,7 +9,7 @@ import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../p
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { aggregate, type Aggregate, Callable, type CallId, capturedCells, Location, readDirect, type RuntimeValue, type Stored,
+import { aggregate, type Aggregate, Callable, type CallId, Location, readDirect, type RuntimeValue, type Stored,
     storedLocation, takeStored } from "../types/value.js";
 import type { Calls } from "./slots.js";
 import type { Frame } from "./frame.js";
@@ -64,7 +64,7 @@ export class CaptureStore {
     address(id: CaptureId, slot: uint32): Location {
         const position = rowAt(this.creations, id.index()).positions.at(slot);
         const value = rowAt(this.cells, position).value;
-        return storedLocation(value) ?? new Location(capturedCells, position);
+        return storedLocation(value) ?? Location.capture(position);
     }
 
     withdraw(this: mut<CaptureStore>, id: CaptureId, slot: uint32): RuntimeValue | null {
@@ -140,7 +140,7 @@ function root(calls: Calls, builder: BodyBuilder, node: NodeId, capture: Capture
             if (value.fill !== null && !reports.admitEvaluationBytes(site, 32)) return null;
             position = step.index;
         } else throw new Error("Missing retained projection");
-        place = value.binding(position) ?? new Location(id, position);
+        place = value.binding(position) ?? Location.element(id, position);
     }
     return place;
 }
