@@ -775,14 +775,11 @@
           "name": "closure-sees-variable-not-copy-4",
           "source": [
             "import { move } from \"tsonic/core\";",
-            "function adder(a: int32): (b: int32) => int32 { return move((b) => a + b); }",
+            "function adder(a: owned<int32>): (b: int32) => int32 { return move((b) => a + b); }",
             "export function f(a: int32): int32 { const x = adder(a); const y = adder(10); return x(1) * 100 + y(2); }"
           ],
           "library": true,
-          "refused": [
-            {"code":"ARROW02","at":"a","start":103,"end":104,"related":[{"at":"a: int32","start":51,"end":59}]},
-            {"code":"LOAN01","at":"10","start":186,"end":188,"related":[]}
-          ],
+          "accepted": ["f"],
           "calls": [
             {"call":"f","with":[3],"gives":412}
           ]
