@@ -9,7 +9,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | File | Owns | Excludes |
 | --- | --- | --- |
 | verify/paths (not written yet) | The places of a body as a tree: slot, field, element, referent. Whether two of them overlap | State |
-| verify/ownership (not written yet) | What each slot and field holds, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05. Replaces `verify/initialization` | Loans |
+| verify/ownership (not written yet) | What each slot and field holds, and whether an object is unfinished, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05. Replaces `verify/initialization` | Loans |
 | verify/arrival (not written yet) | Which field of an unfinished object can have arrived before which, and the release order that follows | Named owners |
 | verify/release (not written yet) | The release steps of one edge, and FINISH02 | When an edge exists |
 | verify/flags (not written yet) | The edges that set and clear a flag | Who needs a flag |
@@ -23,43 +23,57 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 
 ## 2. What a place holds
 
-The state of a slot or a field says which cases are possible on the paths that reach this point.
+A slot, and each field of an object that is taken apart, has a state. It says which cases are possible on the paths that reach this point.
 
 | State | Possible | Read, move, borrow |
 | --- | --- | --- |
 | `Empty` | there is no value | finding |
 | `Full` | there is a value | allowed |
 | `Maybe` | both | finding |
-| `Parts` | an object whose fields have a state each | see below |
 
 `Empty` and `Full` do not compare; both are below `Maybe`. A join is the union of the possible cases. This replaces the state `Ready` of part 2: a slot was ready if it is `Full`.
 
-**Parts.** An object is either whole (`Empty`, `Full`, `Maybe`) or in `Parts`. `Maybe` for a whole object means all fields or none. In `Parts` each field has its own row, and a field can be in `Parts` again. There is one form for each meaning:
+**An object and its fields are independent.** The state of a slot says whether the object is there. The state of a field says whether this part is there, *if* the object is there. So these two are different, also for a class with one field:
 
-- If all fields are `Full`, the object is `Full`. If all are `Empty`, it is `Empty`. An object with one field has the state of this field.
-- A whole object in state `S` that is joined with one in `Parts` counts as `Parts` in which each field has `S`. The result is brought into its one form.
-- A slot without a row is `Empty`. A field without a row has the state of the object around it; there are rows for fields exactly if the object is in `Parts`.
+    move(x);          // x is Empty. Nothing is owed at the end.
+    move(x.value);    // x is Full, x.value is Empty. The object is there and has a hole: MOVE02 at the end.
 
-So two states are the same if their rows are equal, key by key, and the walk compares nothing else. `Full` and `Maybe` count as "can be there" below.
+- A slot without a row is `Empty`. A field without a row is `Full`. A row with this default is removed, so equal states have equal rows, and the walk compares nothing else. A join works key by key.
+- When a slot or a field becomes `Empty` or gets a new value as a whole, the rows below it are removed.
+- An object has a **hole** if a field at any depth can be `Empty`. If one path moves the whole object and another one moves a field, the object is `Maybe` and the field can be `Empty`. So the hole is still seen at the end, and it is MOVE02 because of the second path.
+
+**Rules for places**
 
 - `Move` of a slot makes it `Empty`. A later read is LOCAL01 at the read, with the declaration of the slot.
-- `Move` of a field makes a hole. The first hole brings it into `Parts`, with all other fields `Full`. When the hole is filled again it is `Full` as a whole.
-- A read, move or borrow of a place needs the place itself, everything it is inside of, and everything inside it. A missing part is MOVE02 with the declaration of the field. Siblings of a hole can be used.
-- An edge that releases an object with a hole is MOVE02 at the operation of the edge. This includes the `failed` edges: a hole has to be filled before something can fail.
+- `Move` of a field makes a hole.
+- A read, move or borrow of a place needs the slot, every field on the way, the place itself, and everything inside it. If the slot is missing, it is LOCAL01. If a part is missing, it is MOVE02 with the declaration of the field. Siblings of a hole can be used.
+- A write to a field needs the slot and every field on the way, but not the field itself. It fills the hole. A write of the whole object needs that the old one has no hole, because the old one is released: `x = new Box(2)` after `move(x.value)` is MOVE02. The hole stays after this finding, so the end of the scope reports it as well.
+- An edge that releases an object with a hole is MOVE02. This includes the `failed` edges: a hole has to be filled before something can fail.
 - A value of an implicitly copyable type can be moved as well. It becomes `Empty` like any other, and it has no release.
 
-**Construction.** `Begin` starts with an object that is `Empty`. An object without fields is `Full` at once. A write to a field that can be empty is a first store on the paths where it is. A constructor cannot move a field out of its object (MOVE01), so fields only arrive. `Complete` needs all fields `Full`: otherwise FIELD01 at the operation, for each field, with its declaration. A read of a field that is not `Full` is FIELD05. A use of the whole object before `Complete` is FIELD03.
+**Construction.** `Begin` starts an unfinished object: its slot is `Full` and has the mark `unfinished`, and each field has the row `Empty`. A write to a field that can be empty is a first store on the paths where it is. A constructor cannot move a field out of its object (MOVE01), so fields only arrive. `Complete` removes the mark. It needs all fields `Full`: otherwise FIELD01 for each missing field, with its declaration. A read of a field that is not `Full` is FIELD05. A use of the whole object before `Complete` is FIELD03. Lowering never joins a path on which the object is unfinished with one on which it is complete.
 
-The object is one owner from the moment the last field is filled, not from `Complete` on. If a check after that fails, the hook of the class runs. So the release of an open object depends on what is `Full`:
+An unfinished object is one owner from the moment the last field is filled, not from `Complete` on. If a check after that fails, the hook of the class runs. So its release depends on what is there:
 
 | Fields | Release |
 | --- | --- |
-| all `Full` | the object: hook, then fields in reverse order of declaration |
-| some `Empty` | the full fields in reverse order of arrival. No hook. |
+| all `Full`, or no fields at all | the object: hook, then fields in reverse order of declaration |
+| one is `Empty` | the fields that can be there, in reverse order of arrival. No hook. |
 | all can be there, some are `Maybe` | `Either` with the flag of the first such field in order of declaration; each side is decided again with this field `Full` or `Empty` |
-| `Maybe` as a whole | the object, by the flag of the slot |
 
-**Terminal methods.** The body of a `@finish` method opens its receiver at the start with all fields `Full`. Its fields are released one by one, the hook never runs, and an empty field at the end is not a hole.
+**Terminal methods.** The body of a `@finish` method has its receiver as an unfinished object with all fields `Full` from the start, and never completes it. Its fields are released one by one, the hook never runs, and an empty field at the end is not a hole.
+
+**Where a finding is.**
+
+| Edge | Position |
+| --- | --- |
+| `left` | the operation that leaves. For the `Leave` at the end of a function without a result this is the closing brace. |
+| `failed` | the operation that can fail |
+| `completed`, the normal end of a scope | the closing brace of the block. `Evidence` answers `end(origin)` for the origin of the `Scope`. |
+
+Each edge gives at most one MOVE02: for the first owner in the order of release, with its first hole in order of declaration, from outside to inside. FINISH02 comes once for each owner. If the owner is a temporary, it is at the operation that filled it.
+
+Two differences from 0.2.0 are intended. It puts FINISH02 and FIELD01 at the normal end of a block on the opening brace, and MOVE02 on the closing one. Here all of them are on the closing brace, where the owner is lost. It also does not report a hole on a `failed` edge if the body has another finding. Here both are reported.
 
 ## 3. Releases
 
@@ -138,7 +152,7 @@ A **visit** is one walk of a loop at one static position, including the continua
     start(key) = join(entry(key), changes(key))    if the key is in the changes
     start(key) = entry(key)                        otherwise
 
-A key without a row in the entry has the value that section 2 gives for a missing row. A field in the changes whose object is whole in the entry brings the object into `Parts` first. If the entry of a visit is not reachable, the loop is not walked and the changes stay as they are. This is not the same as an entry with no rows, which is reachable and has only empty slots.
+A key without a row in the entry has the value that section 2 gives for a missing row: `Empty` for a slot, `Full` for a field. If the entry of a visit is not reachable, the loop is not walked and the changes stay as they are. This is not the same as an entry with no rows, which is reachable and has only empty slots.
 
 *Claim.* The rounds end with the same facts as from `entry` alone.
 
@@ -211,9 +225,10 @@ If the place is certainly one whole slot or field, the new entries replace the o
 - Each row of the tables above, and each code with its position and related position from 0.2.0.
 - Random bodies against a second implementation that follows every path: it executes the body with all choices up to a bound, with real owners and real loans. Every owner is released exactly once on each path, in the order that the text of the language gives. A finding exists exactly if some path reads an empty place, leaves a hole or uses a broken loan.
 - The release order against the same reference with up to four fields and all orders of arrival, including the cycle of section 3 and a field that is written again.
-- Nested loops with and without the changes of the previous visit give the same facts, findings and lists: a changed entry with a key that the previous visit did not have, a whole object that is joined with one in `Parts`, an inner loop that is not reached in one round, a loop in a finalizer (part 8). The number of walks for 20 nested loops.
+- Nested loops with and without the changes of the previous visit give the same facts, findings and lists: a changed entry with a key that the previous visit did not have, an object with a hole on one path only, an inner loop that is not reached in one round, a loop in a finalizer (part 8). The number of walks for 20 nested loops.
 - A view that comes from two loans on two paths, a provider that is replaced while its view is used later, a loan installed through a view, and two loans in one object.
 - Two missing fields at one `Complete` give two findings, also after a loop.
+- Classes with one field in all of these: moved as a whole and by its field, on one path or on both, refilled, and written as a whole over a hole.
 - Deliberate breaks of the join, the order, the flags, the overlap and the proof of section 4.
 
 ## 7. Open questions

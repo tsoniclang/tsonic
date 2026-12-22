@@ -101,7 +101,7 @@ The input is a finished `Body`, the output a `Verified`. Verify knows no syntax 
 2. When every body exists: `scan(summaries, instance, body, evidence, reports): boolean` for each. It keeps the own failures and the calls of the body, not the body. Then `solve(summaries): Effects`, which takes the summaries over. Only failure is propagated. A body whose calls never return because they are recursive still completes: only a declaration says that a function does not.
 3. `verify(body, effects, evidence, reports): Verified | null`, which takes the body over. Null after a finding or a refused charge.
 
-`Effects` answers `fails(instance)` and `completes(instance)`. `Evidence` is an interface with two queries: `span(origin): Span`, and `truth(constant): boolean` for a test that is a constant. The same object serves both calls.
+`Effects` answers `fails(instance)` and `completes(instance)`. `Evidence` is an interface with two queries: `span(origin): Span`, and `truth(constant): boolean` for a test that is a constant. [03](03-ownership.md#2-what-a-place-holds) adds `end(origin)`. The same object serves both calls.
 
 **What lowering promises.** Verify relies on these and does not test them again. A broken promise is a fault of the compiler, not a finding.
 
