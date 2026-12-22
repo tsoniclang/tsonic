@@ -50,10 +50,11 @@ export async function buildClient(clients, compiled, { contracts = [] } = {}) {
     return writeCompiler(compiled, output, provider);
 }
 
-export async function compileClient(client, options) {
+// `roots` are further modules of the package whose exported functions the client uses from Node.
+export async function compileClient(client, { roots = [], ...options } = {}) {
     await mkdir(resolve(".temp"), { recursive: true });
     const compiled = join(await mkdtemp(resolve(".temp/client-")), "output");
-    const entries = await buildClient([client], compiled, options);
+    const entries = await buildClient([client, ...roots], compiled, options);
     const exports = {};
     for (const { module, name } of entries) exports[name] = (await import(pathToFileURL(join(compiled, module))))[name];
     return exports;
