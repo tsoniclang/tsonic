@@ -2,8 +2,8 @@ import { chargeExpression, chargeStatement, chargeType } from "../diagnostics/ch
 import { type SyntaxForm, formArrow, formBlock, formBreak, formCatch, formCatchParameter, formConst, formContinue,
     formExpressionStatement, formFinally, formFor, formForUpdate, formIf, formLet, formModuleConstant, formReturn,
     formThrow, formTry, formUninitializedLet, formUsing, formWhile, formYield } from "./forms.js";
-import { type Production, tokenAssign,
-    tokenColon, tokenEnd, tokenLBrace, tokenLParen, tokenRBrace, tokenRParen, tokenSemicolon } from "../model/token.js";
+import { type Production } from "../platform/vocabulary.js";
+import { tokenAssign, tokenColon, tokenEnd, tokenLBrace, tokenLParen, tokenRBrace, tokenRParen, tokenSemicolon } from "./terminals.js";
 import { issueSYN12 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -152,8 +152,8 @@ class Protected {
 
 function usingDeclaration(scanner: mut<Scanner>): boolean {
     if (!keyword(scanner, "using")) return false;
-    const next = scanner.followingWord(false);
-    return next !== null && word(next);
+    const next = scanner.followingWord();
+    return next !== null && !next.lineBefore && word(next.terminal);
 }
 
 class Body {

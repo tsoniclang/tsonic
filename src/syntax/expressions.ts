@@ -1,3 +1,4 @@
+import { arrowBeforeAlternative, beginsArrow } from "./arrow-lookahead.js";
 import { chargeExpression, chargeParameter, chargeType } from "../diagnostics/charges.js";
 import { type SyntaxForm, formAdd, formArrow, formArrowParameter, formAwait, formBindingName, formBitAnd, formBitOr,
     formBitXor, formCall, formCoalesce, formComplement, formConditional, formConstruct, formConstructorName,
@@ -6,11 +7,11 @@ import { type SyntaxForm, formAdd, formArrow, formArrowParameter, formAwait, for
     formLogicalOr, formMember, formMultiply, formNullLiteral, formRemainder, formShiftLeft, formShiftRight,
     formStrictEqual, formStrictNotEqual, formStringLiteral, formSubtract, formThis, formTrueLiteral,
     formTypeArguments, formUnaryMinus, formUnaryPlus, formValueName } from "./forms.js";
-import { type Token, tokenAmp, tokenAnd, tokenArrow, tokenBang, tokenCoalesce, tokenColon, tokenComma, tokenDot,
+import { type Terminal, tokenAmp, tokenAnd, tokenArrow, tokenBang, tokenCoalesce, tokenColon, tokenComma, tokenDot,
     tokenEqual, tokenFloat, tokenGreater, tokenGreaterEqual, tokenInteger, tokenLBrace, tokenLBracket, tokenLParen,
     tokenLess, tokenLessEqual, tokenMinus, tokenNotEqual, tokenOr, tokenPercent, tokenPipe, tokenPlus, tokenQuestion,
     tokenRBracket, tokenRParen, tokenShiftLeft, tokenShiftRight, tokenSlash, tokenStar, tokenString, tokenTilde,
-    tokenXor, tokenName } from "../model/token.js";
+    tokenXor, tokenName } from "./terminals.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -19,7 +20,7 @@ import { binding, failure, keyword, memberName, reserved, word } from "./grammar
 import type { Scanner } from "./scan.js";
 import { readType } from "./types.js";
 
-function binary(kind: Token): SyntaxForm | null {
+function binary(kind: Terminal): SyntaxForm | null {
     if (kind.same(tokenPlus)) return formAdd;
     if (kind.same(tokenMinus)) return formSubtract;
     if (kind.same(tokenStar)) return formMultiply;
@@ -86,7 +87,7 @@ function prefix(scanner: Scanner): SyntaxForm | null {
     return null;
 }
 
-function literal(kind: Token): boolean {
+function literal(kind: Terminal): boolean {
     return kind.same(tokenString) || kind.same(tokenInteger) || kind.same(tokenFloat);
 }
 
@@ -238,7 +239,7 @@ export function readExpression(scanner: mut<Scanner>, events: mut<Completions>, 
                 if (!reports.enter(chargeExpression, outer + rowCount(pending), scanner.span())) return false;
                 const arrow = kind.same(tokenLParen) && allowsArrow;
                 const nested = arrow && underQuestion(pending);
-                if (arrow && scanner.beginsArrow(nested)) {
+                if (arrow && (nested ? arrowBeforeAlternative(scanner) : beginsArrow(scanner))) {
                     appendRow(pending, new Operator(formArrow, events.count(), scanner.start(), nested));
                     if (!arrowInputs(scanner, events, outer + rowCount(pending), reports)) return false;
                     if (scanner.kind().same(tokenLBrace)) return true;

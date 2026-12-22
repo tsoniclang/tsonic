@@ -43,7 +43,7 @@ export const modules = {
     "source/cursor.ts": "SourceCursor",
     "source/position.ts": "LineLookup Position BeyondScan",
     "source/span.ts": "Span",
-    "model/token.ts": "Token tokenName",
+    "syntax/terminals.ts": "Terminal tokenName",
     "model/type-kinds.ts": "Kind NumericDomain domainFloat32 domainFloat64 domainInt16 domainInt32 domainInt64 domainInt8 domainUInt16 domainUInt32 domainUInt64 domainUInt8 kindBoolean kindGuard kindInt16 kindInt32 kindInt8 kindNever kindString kindVoid",
     "model/type-names.ts": "typeName",
     "platform/bits.ts": "NumericBits",

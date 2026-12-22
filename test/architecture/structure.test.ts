@@ -35,3 +35,15 @@ test("reject raw discriminants while allowing a typed payload", () => {
     ]) assert.throws(() => inspect("base/a.ts", source));
     inspect("base/a.ts", "type Term = Literal | Call; class Literal { value:uint32; }");
 });
+
+test("terminal labels are unique and belong to the terminal vocabulary", () => {
+    const token = 'const plus = new Terminal("Plus");';
+    inspect("syntax/terminals.ts", token);
+    assert.throws(() => inspect("syntax/terminals.ts", token + 'const other = new Terminal("Plus");'), /Duplicate/);
+    assert.throws(() => inspect("syntax/scan.ts", token));
+});
+
+test("a new identity needs the row it indexes", () => {
+    assert.throws(() => inspect("names/symbol.ts", "class SymbolDomain {}"), /row type/);
+    assert.throws(() => inspect("base/ids.ts", ""), /obsolete/);
+});

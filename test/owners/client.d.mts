@@ -321,7 +321,7 @@ export class ResultMode {
 export class Scanner {
     private readonly brand: void; constructor(key: owned<ModuleKey>, source: owned<SourceText>, cursor: mut<SourceCursor>);
     scan(this: mut<Scanner>, reports: mut<Reports>): boolean;
-    kind(): Token;
+    kind(): Terminal;
     start(): uint32;
     end(): uint32;
     stringValue(): string;
@@ -412,9 +412,9 @@ export class TextIndex {
     key(index: uint32): string;
     count(): uint32;
 }
-export class Token {
+export class Terminal {
     private constructor(); private readonly brand: void;
-    same(other: Token): boolean;
+    same(other: Terminal): boolean;
 }
 export class TypeId {
     constructor(ordinal: uint32); private readonly brand: void;
@@ -486,7 +486,7 @@ export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): Heade
 export function selectApplication(syntax: Syntax, file: SyntaxFile, bindings: Bindings, headers: Headers, reports: mut<Reports>): DeclarationId | null;
 export function selectRoots(input: AdmittedProject, issues: mut<Problems>): Uint32Vector | null;
 export function shift(operator: NumericOperator): boolean;
-export function tokenName(token: Token): TokenKind;
+export function tokenName(token: Terminal): TokenKind;
 export function typeName(kind: Kind): TypeKind;
 export function useKind(bodies: Bodies, site: NodeId, context: ContextId): UseKind | null;
 export function validate(authority: Authority<NodeId>, reference: Credential<NodeId>, count: uint32): uint32 | ReferenceIssue;

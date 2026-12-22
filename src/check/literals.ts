@@ -11,7 +11,7 @@ import { type NodeId, type TypeId } from "../base/ids.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { comparison, type NumericOperator, shift } from "../model/operators.js";
-import type { NumericToken } from "../model/token.js";
+import type { NumericToken } from "../platform/vocabulary.js";
 import type { Span } from "../source/span.js";
 import { move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";

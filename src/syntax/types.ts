@@ -4,9 +4,10 @@ import { type SyntaxForm, formBindingName, formBooleanType, formFalseArgument, f
     formOriginMap, formSelfType, formSignatureInput, formStringType, formTrueArgument, formTypeApplication,
     formTypeHead, formTypeName, formTypeParameter, formTypeParameters, formUndefinedType, formUnionType,
     formVoidType } from "./forms.js";
-import { type TypeProduction, tokenName, tokenAmp, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenGreater,
-    tokenInteger, tokenLBrace, tokenLParen, tokenLess, tokenMinus, tokenPipe, tokenRBrace, tokenRParen, tokenSemicolon,
-    tokenVoid, tokenWord } from "../model/token.js";
+import { type TypeProduction } from "../platform/vocabulary.js";
+import { tokenName, tokenAmp, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenGreater, tokenInteger,
+    tokenLBrace, tokenLParen, tokenLess, tokenMinus, tokenPipe, tokenRBrace, tokenRParen, tokenSemicolon,
+    tokenVoid, tokenWord } from "./terminals.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";

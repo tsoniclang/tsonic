@@ -31,7 +31,7 @@ export type { ChargeSite } from "./diagnostics/site.js";
 export type { Dimension, SourceCode } from "./platform/vocabulary.js";
 export type { LimitIssue } from "./diagnostics/limits.js";
 export type { Span } from "./source/span.js";
-export type { Expectation, Production, TokenKind } from "./model/token.js";
+export type { Expectation, Production, TokenKind } from "./platform/vocabulary.js";
 export type { ConversionRule } from "./checked/use.js";
 export type { NumericKind, TypeKind } from "./model/type-names.js";
 export type { ThreadCapability, TransferCapability } from "./checked/observations.js";

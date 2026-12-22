@@ -6,7 +6,7 @@ import { type SyntaxForm, formClass, formConstructor, formDecorator, formDecorat
     formTypeImport } from "./forms.js";
 import { tokenAssign, tokenAt, tokenColon, tokenComma, tokenDot, tokenEnd, tokenExport, tokenFunction, tokenLBrace,
     tokenLBracket, tokenLParen, tokenLess, tokenOther, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon,
-    tokenStar, tokenWord } from "../model/token.js";
+    tokenStar, tokenWord } from "./terminals.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { SourceCursor } from "../source/cursor.js";
@@ -23,9 +23,14 @@ import { readBlock, readConstant } from "./statements.js";
 import { FunctionModifier, SyntaxBuilder, type TreeRows } from "./builder.js";
 import { ParsedFile } from "./tree.js";
 
-function memberFollows(scanner: mut<Scanner>, allowLineBreak: boolean): boolean {
-    const next = scanner.followingWord(allowLineBreak);
-    return next !== null && (word(next) || next.same(tokenLBracket));
+function sameLineMember(scanner: mut<Scanner>): boolean {
+    const next = scanner.followingWord();
+    return next !== null && !next.lineBefore && (word(next.terminal) || next.terminal.same(tokenLBracket));
+}
+
+function staticMember(scanner: mut<Scanner>): boolean {
+    const next = scanner.followingWord();
+    return next !== null && (word(next.terminal) || next.terminal.same(tokenLBracket));
 }
 
 class Parser {
@@ -174,14 +179,14 @@ class Parser {
                 return false;
             }
         }
-        const restricted = keyword(this.scanner, "private") && memberFollows(this.scanner, false);
-        if (restricted || (keyword(this.scanner, "public") && memberFollows(this.scanner, false))) {
+        const restricted = keyword(this.scanner, "private") && sameLineMember(this.scanner);
+        if (restricted || (keyword(this.scanner, "public") && sameLineMember(this.scanner))) {
             if (!reports.admitNodes(chargeClass, 1, this.scanner.span())) return false;
             events.leaf(restricted ? formPrivate : formPublic, this.scanner.span());
             if (!this.scanner.scan(reports)) return false;
         }
-        const shared = keyword(this.scanner, "static") && memberFollows(this.scanner, true);
-        const frozen = keyword(this.scanner, "readonly") && memberFollows(this.scanner, false);
+        const shared = keyword(this.scanner, "static") && staticMember(this.scanner);
+        const frozen = keyword(this.scanner, "readonly") && sameLineMember(this.scanner);
         if (decorated && (shared || frozen)) {
             return failure(this.scanner, reports, "BindingName", "Decorator", true);
         }

@@ -1,6 +1,7 @@
 import { formBindingName, formMemberName } from "./forms.js";
-import { type Expectation, type Production, type Token, tokenName, tokenBooleanType, tokenError, tokenExport,
-    tokenFunction, tokenOther, tokenVoid, tokenWord } from "../model/token.js";
+import { type Expectation, type Production } from "../platform/vocabulary.js";
+import { type Terminal, tokenName, tokenBooleanType, tokenError, tokenExport, tokenFunction, tokenOther, tokenVoid,
+    tokenWord } from "./terminals.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { move, type mut } from "../platform/core.js";
@@ -82,7 +83,7 @@ export function reserved(scanner: Scanner): boolean {
     return false;
 }
 
-export function word(kind: Token): boolean {
+export function word(kind: Terminal): boolean {
     return kind.same(tokenWord) || kind.same(tokenFunction) || kind.same(tokenExport)
         || kind.same(tokenVoid) || kind.same(tokenBooleanType);
 }

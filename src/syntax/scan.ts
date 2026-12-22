@@ -1,9 +1,9 @@
 import { issueSYN01, issueSYN02, issueSYN07, issueSYN08, issueSYN09, issueSYN10, issueSYN11, type LexicalCode } from "../diagnostics/codes.js";
-import { type Token, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenEnd, tokenError, tokenExport,
-    tokenFloat, tokenFunction, tokenGreater, tokenInteger, tokenLBrace, tokenLBracket, tokenLParen,
-    tokenLess, tokenPipe, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon, tokenString,
-    tokenVoid, tokenWord } from "../model/token.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type Terminal, tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenEnd, tokenError, tokenExport,
+    tokenFloat, tokenFunction, tokenGreater, tokenInteger, tokenLBrace, tokenLParen,
+    tokenLess, tokenPipe, tokenRBrace, tokenSemicolon,
+    tokenVoid, tokenWord } from "./terminals.js";
+import { Error, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { unitLength } from "../platform/strings.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { SourceText } from "../platform/text.js";
@@ -14,40 +14,30 @@ import { Span } from "../source/span.js";
 import { decimal, identifierPart, identifierStart } from "./characters.js";
 import { escapedName, quotedText, UnknownEscape } from "./escapes.js";
 import { floatingToken } from "./numbers.js";
-import { angleOperator, punctuation } from "./punctuation.js";
+import { EscapedName, QuotedString, terminal, type Token } from "./token.js";
+import { greaterOperator, lessOperator, punctuation } from "./punctuation.js";
 
-class ArrowHead implements ImplicitlyCopyable {
-    private readonly code: uint32;
+export class Following {
+    readonly terminal: Terminal;
+    readonly lineBefore: boolean;
 
-    constructor(code: uint32) {
-        if (code > 3) throw new Error("Unknown arrow head");
-        this.code = code;
+    constructor(terminal: Terminal, lineBefore: boolean) {
+        this.terminal = terminal;
+        this.lineBefore = lineBefore;
     }
-
-    open(): boolean { return this.code === 0; }
-    single(): boolean { return this.code === 1; }
-    inputs(): boolean { return this.code === 2; }
-    beforeBody(): boolean { return this.code === 3; }
 }
-
-const openHead = new ArrowHead(0);
-const singleHead = new ArrowHead(1);
-const inputHead = new ArrowHead(2);
-const otherHead = new ArrowHead(3);
 
 export class Bookmark implements ImplicitlyCopyable {
     readonly cursor: CursorMark;
     readonly start: uint32;
     readonly lineBefore: boolean;
     readonly token: Token;
-    readonly spelling: string | null;
 
-    constructor(cursor: CursorMark, start: uint32, lineBefore: boolean, token: Token, spelling: string | null) {
+    constructor(cursor: CursorMark, start: uint32, lineBefore: boolean, token: Token) {
         this.cursor = cursor;
         this.start = start;
         this.lineBefore = lineBefore;
         this.token = token;
-        this.spelling = spelling;
     }
 }
 
@@ -56,7 +46,6 @@ export class Scanner {
     private readonly source: SourceText;
     private cursor: mut<SourceCursor>;
     private current: Token | null;
-    private decoded: string | null;
     private tokenStart: uint32;
     private breakBefore: boolean;
     private angleFloor: uint32;
@@ -66,17 +55,17 @@ export class Scanner {
         this.source = source;
         this.cursor = cursor;
         this.current = null;
-        this.decoded = null;
         this.tokenStart = 0;
         this.breakBefore = false;
         this.angleFloor = 0;
     }
 
-    kind(): Token {
+    private token(): Token {
         if (this.current === null) throw new Error("No current token");
         return this.current;
     }
 
+    kind(): Terminal { return terminal(this.token()); }
     start(): uint32 { return this.tokenStart; }
     end(): uint32 { return this.cursor.position(); }
     lineBefore(): boolean { return this.breakBefore; }
@@ -96,7 +85,8 @@ export class Scanner {
     }
 
     decodedName(): string | null {
-        return this.kind().same(tokenWord) ? this.decoded : null;
+        const token = this.token();
+        return is<EscapedName>(token) ? token.text : null;
     }
 
     wordLength(): uint32 {
@@ -110,96 +100,31 @@ export class Scanner {
     }
 
     stringValue(): string {
-        if (!this.kind().same(tokenString)) throw new Error("Expected string literal");
-        const value = this.decoded;
-        if (value === null) throw new Error("Expected string literal");
-        return value;
+        const token = this.token();
+        if (!is<QuotedString>(token)) throw new Error("Expected string literal");
+        return token.text;
     }
 
-    infixKind(this: mut<Scanner>): Token {
+    infixKind(this: mut<Scanner>): Terminal {
         const initial = this.kind();
-        if (!initial.same(tokenLess) && !initial.same(tokenGreater)) return initial;
-        this.current = angleOperator(this.source, this.cursor, initial.same(tokenLess));
-        return this.current;
+        if (initial.same(tokenLess)) this.current = lessOperator(this.source, this.cursor);
+        if (initial.same(tokenGreater)) this.current = greaterOperator(this.source, this.cursor);
+        return this.kind();
     }
 
-    followingWord(this: mut<Scanner>, allowLineBreak: boolean): Token | null {
-        if (!this.kind().same(tokenWord) || this.decoded !== null) throw new Error("Expected plain word");
+    preview(this: mut<Scanner>): boolean {
+        return this.readToken() === null;
+    }
+
+    followingWord(this: mut<Scanner>): Following | null {
         const saved = this.bookmark();
-        const following: Token | null = this.readToken() === null && (allowLineBreak || !this.lineBefore()) ? this.kind() : null;
+        const following = this.preview() ? new Following(this.kind(), this.lineBefore()) : null;
         this.restore(saved);
-        return following;
-    }
-
-    beginsArrow(this: mut<Scanner>, consequent: boolean): boolean {
-        if (!this.kind().same(tokenLParen)) throw new Error("Expected opening parenthesis");
-        const saved = this.bookmark();
-        const arrow = this.parameterHead(consequent);
-        this.restore(saved);
-        return arrow;
-    }
-
-    private parameterHead(this: mut<Scanner>, consequent: boolean): boolean {
-        if (this.readToken() !== null) return false;
-        if (this.kind().same(tokenRParen)) return true;
-        while (!this.kind().same(tokenRParen)) {
-            if (!this.kind().same(tokenWord) && !this.kind().same(tokenBooleanType)) return false;
-            if (this.readToken() !== null) return false;
-            if (this.kind().same(tokenColon)) return true;
-            if (!this.kind().same(tokenComma)) break;
-            if (this.readToken() !== null) return false;
-        }
-        if (!this.kind().same(tokenRParen) || this.readToken() !== null) return false;
-        if (this.kind().same(tokenArrow)) return !this.lineBefore();
-        return this.kind().same(tokenColon) && (!consequent || this.returnBeforeAlternative());
-    }
-
-    private returnBeforeAlternative(this: mut<Scanner>): boolean {
-        let depth: uint32 = 0;
-        let angles: uint32 = 0;
-        let comma = false;
-        let questions: uint32 = 0;
-        let body = false;
-        let head = otherHead;
-        while (this.readToken() === null) {
-            const kind = this.kind();
-            if (kind.same(tokenEnd)) return false;
-            if (depth === 1 && head.open()) {
-                if (kind.same(tokenRParen)) head = inputHead;
-                else head = kind.same(tokenBooleanType) || (kind.same(tokenWord) && !this.wordIs("null")) ? singleHead : otherHead;
-            } else if (depth === 1 && head.single() && !kind.same(tokenRParen)) {
-                head = kind.same(tokenColon) || kind.same(tokenComma) ? inputHead : otherHead;
-            }
-            if (kind.same(tokenLParen) || kind.same(tokenLBracket) || kind.same(tokenLBrace)) {
-                if (depth === 0) head = kind.same(tokenLParen) ? openHead : otherHead;
-                depth += 1;
-            } else if (kind.same(tokenRParen) || kind.same(tokenRBracket) || kind.same(tokenRBrace)) {
-                if (depth === 0) return false;
-                depth -= 1;
-            } else if (depth === 0) {
-                if (kind.same(tokenSemicolon) || (kind.same(tokenComma) && angles === 0)) return false;
-                if (kind.same(tokenComma)) comma = true;
-                if (kind.same(tokenColon) && (comma || (!body && head.inputs()))) return false;
-                if (!body && kind.same(tokenQuestion)) return false;
-                if (kind.same(tokenLess)) angles += 1;
-                if (kind.same(tokenGreater) && angles !== 0) {
-                    angles -= 1;
-                    if (angles === 0) comma = false;
-                }
-                if (kind.same(tokenArrow) && head.beforeBody() && angles === 0) body = true;
-                if (kind.same(tokenQuestion)) questions += 1;
-                if (kind.same(tokenColon) && !head.inputs()) {
-                    if (questions === 0) return body;
-                    questions -= 1;
-                }
-                head = otherHead;
-            }
-        }
-        return false;
+        return move(following);
     }
 
     bookmark(): Bookmark {
-        return new Bookmark(this.cursor.mark(), this.tokenStart, this.breakBefore, this.kind(), this.decoded);
+        return new Bookmark(this.cursor.mark(), this.tokenStart, this.breakBefore, this.token());
     }
 
     restore(this: mut<Scanner>, saved: Bookmark): void {
@@ -207,7 +132,6 @@ export class Scanner {
         this.current = saved.token;
         this.tokenStart = saved.start;
         this.breakBefore = saved.lineBefore;
-        this.decoded = saved.spelling;
     }
 
     beginCallAngles(this: mut<Scanner>): boolean {
@@ -262,69 +186,81 @@ export class Scanner {
     }
 
     private readToken(this: mut<Scanner>): LexicalCode | UnknownEscape | null {
-        if (this.current !== null && this.current.same(tokenEnd)) return null;
-        this.decoded = null;
+        if (this.current !== null && this.kind().same(tokenEnd)) return null;
         this.breakBefore = false;
         while (true) {
             this.tokenStart = this.cursor.position();
             const scalar = this.cursor.read();
             if (scalar === null) {
                 this.current = tokenEnd;
-            } else if (this.isLineBreak(scalar)) {
+                return null;
+            }
+            if (this.isLineBreak(scalar)) {
                 this.breakBefore = true;
                 continue;
-            } else if (this.isTrivia(scalar)) {
-                continue;
-            } else if (scalar === 0x2f) {
+            }
+            if (this.isTrivia(scalar)) continue;
+            if (scalar === 0x2f) {
                 const next = this.peek();
                 if (next !== null && next === 0x2f) {
-                    this.cursor.read();
-                    let following = this.peek();
-                    while (following !== null && !this.isLineBreak(following)) {
-                        this.cursor.read();
-                        following = this.peek();
-                    }
+                    this.lineComment();
                     continue;
                 }
                 if (next !== null && next === 0x2a) {
                     this.cursor.read();
-                    if (this.blockComment()) continue;
-                    return issueSYN01;
+                    if (!this.blockComment()) return issueSYN01;
+                    continue;
                 }
-                this.current = punctuation(this.source, this.cursor, scalar);
-            } else if (scalar === 0) {
-                return issueSYN02;
-            } else if (scalar === 0x27 || scalar === 0x22) {
-                const quoted = quotedText(this.source, this.cursor, scalar);
-                if (quoted === null) return issueSYN09;
-                if (is<UnknownEscape>(quoted)) return quoted;
-                if (quoted.value === null) return issueSYN10;
-                this.decoded = quoted.value;
-                this.current = tokenString;
-            } else if (decimal(scalar) || (scalar === 0x2e && decimal(this.peek()))) {
-                const floating = floatingToken(this.source, this.cursor, scalar);
-                if (floating === null) return issueSYN08;
-                this.current = floating ? tokenFloat : tokenInteger;
-            } else if (scalar === 0x5c || identifierStart(scalar)) {
-                if (scalar !== 0x5c) {
-                    let following = this.peek();
-                    while (following !== null && identifierPart(following)) {
-                        this.cursor.read();
-                        following = this.peek();
-                    }
-                    if (following === null || following !== 0x5c) {
-                        this.current = this.word();
-                        return null;
-                    }
-                    this.cursor.read();
-                }
-                this.decoded = escapedName(this.source, this.cursor, this.tokenStart);
-                if (this.decoded === null) return issueSYN07;
-                this.current = tokenWord;
-            } else {
-                this.current = punctuation(this.source, this.cursor, scalar);
             }
-            return null;
+            return this.readSignificant(scalar);
+        }
+    }
+
+    private readSignificant(this: mut<Scanner>, scalar: uint32): LexicalCode | UnknownEscape | null {
+        if (scalar === 0) return issueSYN02;
+        if (scalar === 0x27 || scalar === 0x22) {
+            const quoted = quotedText(this.source, this.cursor, scalar);
+            if (quoted === null) return issueSYN09;
+            if (is<UnknownEscape>(quoted)) return quoted;
+            if (quoted.value === null) return issueSYN10;
+            this.current = new QuotedString(quoted.value);
+        } else if (decimal(scalar) || (scalar === 0x2e && decimal(this.peek()))) {
+            const floating = floatingToken(this.source, this.cursor, scalar);
+            if (floating === null) return issueSYN08;
+            this.current = floating ? tokenFloat : tokenInteger;
+        } else if (scalar === 0x5c || identifierStart(scalar)) {
+            return this.readIdentifier(scalar);
+        } else {
+            this.current = punctuation(this.source, this.cursor, scalar);
+        }
+        return null;
+    }
+
+    private readIdentifier(this: mut<Scanner>, initial: uint32): LexicalCode | null {
+        if (initial !== 0x5c) {
+            let following = this.peek();
+            while (following !== null && identifierPart(following)) {
+                this.cursor.read();
+                following = this.peek();
+            }
+            if (following === null || following !== 0x5c) {
+                this.current = this.word();
+                return null;
+            }
+            this.cursor.read();
+        }
+        const text = escapedName(this.source, this.cursor, this.tokenStart);
+        if (text === null) return issueSYN07;
+        this.current = new EscapedName(text);
+        return null;
+    }
+
+    private lineComment(this: mut<Scanner>): void {
+        this.cursor.read();
+        let following = this.peek();
+        while (following !== null && !this.isLineBreak(following)) {
+            this.cursor.read();
+            following = this.peek();
         }
     }
 
@@ -344,7 +280,7 @@ export class Scanner {
         }
     }
 
-    private word(): Token {
+    private word(): Terminal {
         if (this.source.matches(this.tokenStart, this.end(), "export")) return tokenExport;
         if (this.source.matches(this.tokenStart, this.end(), "function")) return tokenFunction;
         if (this.source.matches(this.tokenStart, this.end(), "void")) return tokenVoid;

@@ -4,9 +4,9 @@ import { type SyntaxForm, formAdd, formAmpAssign, formAssign, formBitAnd, formBi
     formOriginMap, formPercentAssign, formPipeAssign, formPlusAssign, formRemainder, formReturn, formShiftLeft,
     formShiftLeftAssign, formShiftRight, formShiftRightAssign, formSlashAssign, formStarAssign, formSubtract,
     formUnaryMinus, formUnaryPlus, formXorAssign } from "./forms.js";
-import { type Token, tokenAssign, tokenPlusAssign, tokenMinusAssign, tokenStarAssign, tokenSlashAssign,
+import { type Terminal, tokenAssign, tokenPlusAssign, tokenMinusAssign, tokenStarAssign, tokenSlashAssign,
     tokenPercentAssign, tokenXorAssign, tokenAmpAssign, tokenPipeAssign, tokenShiftLeftAssign,
-    tokenShiftRightAssign } from "../model/token.js";
+    tokenShiftRightAssign } from "./terminals.js";
 import { comparison, type NumericOperator, opAdd, opSubtract, opMultiply, opDivide, opRemainder, opBitAnd, opBitOr,
     opBitXor, opShiftLeft, opShiftRight, opLess, opLessEqual, opGreater, opGreaterEqual, opPositive, opNegate,
     opComplement } from "../model/operators.js";
@@ -14,7 +14,7 @@ import type { Span } from "../source/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 
-export function assignment(token: Token): SyntaxForm | null {
+export function assignment(token: Terminal): SyntaxForm | null {
     if (token.same(tokenAssign)) return formAssign;
     if (token.same(tokenPlusAssign)) return formPlusAssign;
     if (token.same(tokenMinusAssign)) return formMinusAssign;

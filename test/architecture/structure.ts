@@ -4,6 +4,14 @@ import ts from "typescript";
 
 const stages = ["base", "source", "diagnostics", "syntax", "names", "types", "signatures"];
 
+// Each domain leaves this list when its row type becomes the key. Empty by slice 10.
+const temporaryDomains = new Map<string, Set<string>>([
+    ["base/ids.ts", new Set([
+        "CaptureDomain", "WitnessDomain", "InstanceDomain", "NodeDomain", "NameDomain",
+        "DeclarationDomain", "ScopeDomain", "TypeDomain", "EntryDomain", "ContextDomain",
+    ])],
+]);
+
 // The external declarations are supplied by the reviewed bootstrap package.
 function stage(path: string): number {
     return stages.indexOf(path.slice(0, path.indexOf("/")));
@@ -61,7 +69,19 @@ function checkKind(tree: ts.SourceFile, node: ts.Node): void {
 export function inspect(file: string, source: string): string[] {
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
     const dependencies: string[] = [];
+    const domains = new Set(temporaryDomains.get(file));
+    const labels = new Set<string>();
     function visit(node: ts.Node): void {
+        if (ts.isClassDeclaration(node) && node.name && node.name.text.endsWith("Domain") && !node.members.length) {
+            assert.ok(domains.delete(node.name.text), file + " needs an actual row type for " + node.name.text);
+        }
+        if (ts.isNewExpression(node) && node.expression.getText(tree) === "Terminal") {
+            assert.equal(file, "syntax/terminals.ts");
+            const label = node.arguments?.[0];
+            assert.ok(label && ts.isStringLiteral(label), "Each terminal needs a literal diagnostic label");
+            assert.ok(!labels.has(label.text), "Duplicate terminal label " + label.text);
+            labels.add(label.text);
+        }
         if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
             if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
                 dependencies.push(edge(file, node.moduleSpecifier.text));
@@ -72,6 +92,7 @@ export function inspect(file: string, source: string): string[] {
         ts.forEachChild(node, visit);
     }
     visit(tree);
+    assert.equal(domains.size, 0, "Remove obsolete exceptions " + [...domains].join(", "));
     return dependencies;
 }
 
