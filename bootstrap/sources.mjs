@@ -11,6 +11,7 @@ export const sources = [
     "diagnostics/detail.ts", "diagnostics/diagnostics.ts", "diagnostics/dimensions.ts",
     "diagnostics/finding.ts", "diagnostics/input.ts", "diagnostics/location.ts", "diagnostics/refusal.ts",
     "diagnostics/related.ts", "diagnostics/reports.ts", "diagnostics/site.ts", "diagnostics/trail.ts",
+    "flow/facts.ts", "flow/paths.ts",
     "names/captures.ts", "names/closure.ts", "names/components.ts", "names/core.ts", "names/declaration.ts",
     "names/heads.ts", "names/inputs.ts", "names/links.ts", "names/locals.ts", "names/members.ts",
     "names/modules.ts", "names/paths.ts", "names/relative.ts", "names/resolve-names.ts", "names/scopes.ts",
