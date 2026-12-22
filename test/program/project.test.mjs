@@ -1,3 +1,4 @@
+import { checkInference } from "./inference.mjs";
 import { checkTemplates } from "./templates.mjs";
 import { checkCollections } from "./collections.mjs";
 import assert from "node:assert/strict";
@@ -263,3 +264,4 @@ test("a transfer blames the rejected input or the escaping expression", () => {
 checkCollections(check, accepted);
 
 checkTemplates(() => api, check, accepted);
+checkInference(() => api, check, accepted);

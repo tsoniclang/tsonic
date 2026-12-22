@@ -28,7 +28,7 @@ import { Destination } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
 import type { Locals } from "./locals.js";
 import { Pattern } from "./patterns.js";
-import { Callee, constructed } from "./callee.js";
+import { Callee, constructed, PartialCall } from "./callee.js";
 import { declaredOwner, type Selected } from "./targets.js";
 import { Grant, Explicit } from "./transfers.js";
 
@@ -89,7 +89,7 @@ export class CheckedCall implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Selection = Collection | NewError | DeclaredCall | ScalarCall | CheckedCall | Explicit | Pattern;
+export type Selection = PartialCall | Collection | NewError | DeclaredCall | ScalarCall | CheckedCall | Explicit | Pattern;
 
 export function ungroup(syntax: Syntax, site: NodeId): NodeId {
     let node = site;
@@ -150,7 +150,7 @@ export class Invocation implements ImplicitlyCopyable {
     }
 
     declared(context: mut<Context>, id: DeclarationId, receiver: Receiver | null, constructed: TypeId | null,
-        reports: mut<Reports>): DeclaredCall | null {
+        reports: mut<Reports>): DeclaredCall | PartialCall | null {
         const syntax = context.bindings.syntax();
         const definition = context.bindings.definition(id);
         const header = context.headers.at(id);
@@ -167,10 +167,11 @@ export class Invocation implements ImplicitlyCopyable {
         const owner = receiver === null ? constructed ?? declaredOwner(context.bindings, context.headers, id) : receiver.type;
         const callee = new Callee(id, owner, header);
         const supplied = this.supplied === null ? null : this.supplied.of(this.node);
-        const selected = callee.select(context, this.node, supplied, reports);
-        if (selected === null) return null;
+        const input = receiver === null ? null : receiver.id;
+        const selected = callee.select(context, this.node, supplied, input, reports);
+        if (selected === null || is<PartialCall>(selected)) return selected;
         const result = constructed ?? context.headers.types().resultType(selected.header.signature);
-        return new DeclaredCall(selected, result, receiver === null ? null : receiver.id);
+        return new DeclaredCall(selected, result, input);
     }
 
     factory(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Collection | null {
@@ -183,7 +184,7 @@ export class Invocation implements ImplicitlyCopyable {
         return factory(context, this.node, callee, list, reports);
     }
 
-    construct(context: mut<Context>, data: Construct, reports: mut<Reports>): DeclaredCall | DefaultObject | Collection | NewError | null {
+    construct(context: mut<Context>, data: Construct, reports: mut<Reports>): DeclaredCall | PartialCall | DefaultObject | Collection | NewError | null {
         const syntax = context.bindings.syntax();
         const target = data.target.of(this.node);
         const name = syntax.child(target, 0);

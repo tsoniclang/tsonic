@@ -15,6 +15,7 @@ import type { TypedRows } from "./body.js";
 import { Collection, Subscript } from "./arrays.js";
 import { coalesce } from "./coalesce.js";
 import { CheckedCall, DeclaredCall, Invocation, LiteralInput, Receiver, type Selection, ungroup } from "./calls.js";
+import { PartialCall } from "./callee.js";
 import { type Context, type Expectation } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { canFail, NewError } from "./errors.js";
@@ -167,7 +168,12 @@ class Spine {
         this.push(new Apply(invocation, target, prior));
         for (let remaining = invocation.count(); remaining > 0; remaining -= 1) {
             const node = invocation.argument(context.bindings.syntax(), remaining - 1);
-            if (is<Collection>(target)) this.push(new Request(node, target.input.type, invocation.checked));
+            if (is<PartialCall>(target)) {
+                if (writtenNumber(context.bindings.syntax(), node) !== null) continue;
+                const pattern = target.input(context, remaining - 1);
+                const known = context.headers.types().open(pattern) ? null : pattern;
+                this.push(new Request(node, known, invocation.checked));
+            } else if (is<Collection>(target)) this.push(new Request(node, target.input.type, invocation.checked));
             else if (is<DeclaredCall | NewError>(target)) {
                 const input = is<NewError>(target) ? target.input : target.input(context, remaining - 1);
                 const literal = writtenNumber(context.bindings.syntax(), node);
