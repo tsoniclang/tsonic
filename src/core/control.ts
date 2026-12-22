@@ -108,6 +108,12 @@ export class Leave implements ImplicitlyCopyable {
     constructor(exit: Exit) { this.exit = exit; }
 }
 
+// The caller owns a sequence before it asks for the first value.
+// Closing it here releases the inputs without entering the source body.
+export class Start implements ImplicitlyCopyable {
+    constructor() {}
+}
+
 export class Await implements ImplicitlyCopyable {
     readonly result: SlotId | null;
     readonly task: Taken;
@@ -124,4 +130,4 @@ export class Yield implements ImplicitlyCopyable {
     constructor(value: Taken) { this.value = value; }
 }
 
-export type Control = Scope | Choose | Loop | Protect | Leave | Await | Yield;
+export type Control = Scope | Choose | Loop | Protect | Leave | Start | Await | Yield;
