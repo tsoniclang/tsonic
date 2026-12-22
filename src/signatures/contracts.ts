@@ -14,10 +14,12 @@ import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../p
 import { Uint32Vector } from "../platform/uint32-vector.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import { type Environment, TypeList, type Types } from "../types/formation.js";
+import { type Environment, TypeList } from "../types/type-rows.js";
+import type { Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import { inputPosition, type Substitutions } from "../types/substitution.js";
-import type { Annotations, SignatureFormation } from "./annotations.js";
+import type { Annotations } from "./type-syntax.js";
+import type { SignatureFormation } from "./annotations.js";
 
 export class Contract implements ImplicitlyCopyable {
     readonly site: NodeId;
@@ -203,9 +205,9 @@ export function matchingClaim(types: mut<Types>, substitutions: mut<Substitution
 
 export function permitsThread(syntax: Syntax, types: Types, annotations: Annotations, owner: DeclarationId, slot: uint32,
     actual: TypeId, uses: mut<List<ThreadUse>>, reports: mut<Reports>, site: Span): boolean {
-    if (types.threadBound(owner, slot, sendable)
+    if (types.bounds.threadBound(owner, slot, sendable)
         && !supportsThread(syntax, types, annotations, actual, sendable, uses, reports, site)) return false;
-    return !types.threadBound(owner, slot, shareable)
+    return !types.bounds.threadBound(owner, slot, shareable)
         || supportsThread(syntax, types, annotations, actual, shareable, uses, reports, site);
 }
 
@@ -236,9 +238,9 @@ export function checkApplications(syntax: Syntax, types: mut<Types>, formation: 
         if (actuals.count() !== count) continue;
         let context: Environment | null = null;
         for (let slot: uint32 = 0; slot < count; slot += 1) {
-            const transfer = types.transferBound(owner, slot);
+            const transfer = types.bounds.transferBound(owner, slot);
             const group = claims.groupIndex(types.parameter(owner, slot));
-            if (transfer === null && group === null && !types.threadConstrained(owner, slot)) continue;
+            if (transfer === null && group === null && !types.bounds.threadConstrained(owner, slot)) continue;
             const binder = syntax.child(parameters, slot);
             const site = syntax.span(syntax.child(target, slot + 1));
             const actual = actuals.at(slot);

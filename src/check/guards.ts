@@ -1,7 +1,7 @@
 import { chargeAccess } from "../model/charges.js";
 import { issueLOCK01, issueLOCK02 } from "../model/codes.js";
 import { actResourceCall } from "./action-kinds.js";
-import { resourceLock } from "./operations.js";
+import { resourceLock } from "./storage-actions.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -12,7 +12,8 @@ import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
 import { readAccess } from "./operands.js";
-import { Loans, dependencies, Requirements } from "./loans.js";
+import { Loans } from "./loans.js";
+import { dependencies, Requirements } from "./loan-sources.js";
 import type { Place } from "./places.js";
 
 class Held {

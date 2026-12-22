@@ -8,7 +8,8 @@ import { type SyntaxForm, formAmpAssign, formMinusAssign, formPercentAssign, for
     formShiftLeftAssign, formShiftRightAssign, formSlashAssign, formStarAssign, formXorAssign } from "../syntax/forms.js";
 import { valueMode } from "../types/origins.js";
 import type { Family } from "../binding/links.js";
-import { type Bindings, sameOperatorFamily } from "../binding/scopes.js";
+import type { Bindings } from "../binding/scopes.js";
+import { sameOperatorFamily } from "../binding/binding-rows.js";
 import type { Headers } from "../signatures/headers.js";
 import { type PendingOperands, resolveOperands } from "./literals.js";
 import type { LocalFlow } from "./locals.js";
@@ -25,7 +26,7 @@ import type { Syntax } from "../syntax/tree.js";
 import { type Types } from "../types/formation.js";
 import { widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
-import { type Action } from "./operations.js";
+import type { Action } from "./action-columns.js";
 
 export function updateOperator(kind: SyntaxForm): NumericOperator | null {
     if (kind.same(formPlusAssign)) return opAdd;

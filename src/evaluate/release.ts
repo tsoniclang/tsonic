@@ -14,7 +14,8 @@ import type { Syntax } from "../syntax/tree.js";
 import { aggregate, callable, composite, direct, type AggregateId, type LanguageError, type RuntimeValue, view } from "../types/value.js";
 import type { Calls } from "./slots.js";
 import { Activation } from "./execute.js";
-import { type Frame, frameBytes, type Temporary } from "./frame.js";
+import type { Frame } from "./frame.js";
+import { frameBytes, type Temporary } from "./operands.js";
 
 export class Steps {
     private expressions: List<Frame>;

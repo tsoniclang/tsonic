@@ -8,7 +8,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import { Completions } from "./events.js";
 import { failure, keyword, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
-import type { SyntaxBuilder } from "./tree.js";
+import type { SyntaxBuilder } from "./builder.js";
 
 function item(scanner: mut<Scanner>, events: mut<Completions>, importing: boolean, allTypes: boolean,
     reports: mut<Reports>): boolean {

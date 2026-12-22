@@ -12,7 +12,8 @@ import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { ParameterList, PassingMode, Types } from "../types/formation.js";
+import type { ParameterList, PassingMode } from "../types/type-rows.js";
+import type { Types } from "../types/formation.js";
 import { mutableMode, readMode, valueMode, type ResultMode, ResultBinding, type ResultBindingId } from "../types/origins.js";
 
 export function conventionRoot(syntax: Syntax, annotation: NodeId): NodeId {

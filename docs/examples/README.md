@@ -1,0 +1,129 @@
+# A pixel from source to Node
+
+[Compiler guide](../README.md) / First program
+
+A pixel starts with a red channel of 41. A helper accepts a writable integer and increments it. Follow that one write through the frontend and into the JavaScript that a caller receives.
+
+| File | Role |
+| --- | --- |
+| [tick.ts](tick.ts) | Library containing the value class, private helper and public operation |
+| [main.ts](main.ts) | Application root that imports the library |
+| [inspect.mjs](inspect.mjs) | Node client of the frontend that prints entry and exit facts |
+| [call.mjs](call.mjs) | Node client of the emitted library that reads its manifest |
+
+## 1. Read the source
+
+```ts
+export class Pixel {
+    red: int32;
+
+    constructor(red: int32) {
+        this.red = red;
+    }
+}
+
+function advance(target: mut<int32>): void {
+    target += 1;
+}
+
+export function tick(pixel: mut<Pixel>): int32 {
+    advance(pixel.red);
+    return pixel.red;
+}
+```
+
+`mut<int32>` gives `advance` exclusive access to the caller's integer. The argument is written `pixel.red`. The call changes that field in place. The result of `tick` is an independent integer.
+
+[main.ts](main.ts) imports `"./tick.js"`. Supply the source file `tick.ts` in the project. The frontend resolves the logical name before any output file exists.
+
+## 2. Inspect the application
+
+Use Node 22.18 or newer. Run these commands from the frontend repository root. The scripts use the local package's own `@tsonic/host` export.
+
+```sh
+npm ci --ignore-scripts
+npm run build
+node docs/examples/inspect.mjs
+```
+
+The reader supplies both files with the same package identity, selects `main.ts` as the root and calls `checkSource`. **Expected** first line follows.
+
+```text
+Entry main returns Void
+```
+
+The remaining lines name concrete entries, count exits and cleanup actions, and identify writable arguments. Look for these two expected observations, in whichever order the entries are visited.
+
+```text
+main -> tick pixel MutArgument Whole
+tick -> advance pixel.red MutArgument Whole
+```
+
+The second line shows that the entire **selected field** is writable. The argument text comes from the original span. The grant and the distinction between a whole place and a narrowed union payload come from the checked use. The frontend does not yet decide whether JavaScript needs a selector argument.
+
+The script also shows how to report a malformed project, exhausted budget or source error. See [the API walkthrough](../guide/frontend.md) for what can be read from each result.
+
+## 3. Emit a library
+
+Use sibling checkouts called `tsonic` and [`tsonic-javascript`](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/README.md). Build the frontend first. Install the target after that build because it copies the host package. Keep the current directory at the frontend root.
+
+```sh
+npm --prefix ../tsonic-javascript ci --ignore-scripts
+npm --prefix ../tsonic-javascript run build
+node ../tsonic-javascript/dist/driver.js --out .temp/pixel-lib \
+  --library docs/examples/tick.ts --export tick
+```
+
+Use a fresh destination each time. Here only `tick.ts` is needed. The manifest from the equivalent [target example](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/tick.ts) contains this entry.
+
+```json
+{
+  "module": "module0.mjs",
+  "name": "tick",
+  "parameters": ["Direct"],
+  "result": "Direct"
+}
+```
+
+The earlier emitted module shows how the field reaches the helper. The module name and private helper spelling are implementation details.
+
+```js
+function tick(pixel) {
+    advance(pixel);
+    return pixel["red"];
+}
+
+function advance(target) {
+    target["red"] = ((target["red"] + 1) | 0);
+}
+
+export { tick };
+```
+
+The compiler knows every call to this helper selects `red`. It passes the pixel directly and uses the known key. The final `| 0` implements wrapping signed 32-bit addition. [Levels](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/levels.ts) shows the case where the key depends on a runtime comparison.
+
+## 4. Call the export
+
+```sh
+node docs/examples/call.mjs .temp/pixel-lib
+```
+
+The caller resolves the emitted module relative to `manifest.json` and passes `{ red: 41 }`. **Expected** console output follows.
+
+```text
+{ result: 42, red: 42 }
+```
+
+## 5. Emit an application
+
+```sh
+node ../tsonic-javascript/dist/driver.js --out .temp/pixel-app \
+  --app docs/examples/main.ts docs/examples/tick.ts
+node .temp/pixel-app/start.mjs
+```
+
+Here the launcher calls `main`, which discards the return value. Expect no console output. A library has no launcher. Its consumer decides when to call each export.
+
+> The module and manifest excerpts come from an earlier emission of the same source. The reader and caller are documentation examples. Their execution remains deferred. [What was run](../guide/rebuild.md)
+
+[Next · Values and control flow →](../guide/language.md) · [All examples](../guide/examples.md)

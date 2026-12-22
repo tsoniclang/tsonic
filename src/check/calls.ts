@@ -20,13 +20,16 @@ import { Finding, type Reports } from "../model/issues.js";
 import { move, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { readPassing, ParameterList, TypeList, type Types } from "../types/formation.js";
+import { readPassing, ParameterList, TypeList } from "../types/type-rows.js";
+import type { Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import { type Alternatives, argumentType, argumentsReady, type Candidates, commitArguments, commitSelection, mismatch, rankCandidates } from "./selection.js";
 import type { Candidate } from "./inference.js";
 import type { PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
-import { type Action, CollectionHead, ComptimeTarget, CopyTarget, MoveTarget, ConversionTarget, evaluation, Initializer, MethodSelection, NamedFunction, PatternTarget, type ResourceTarget, ValueCall } from "./operations.js";
+import type { Action } from "./action-columns.js";
+import { CollectionHead, ComptimeTarget, CopyTarget, MoveTarget, ConversionTarget, Initializer, type ResourceTarget } from "./storage-actions.js";
+import { evaluation, MethodSelection, NamedFunction, PatternTarget, ValueCall } from "./call-actions.js";
 
 export type Intrinsic = CoreDeclaration;
 
@@ -83,7 +86,7 @@ export function constructionTarget(syntax: Syntax, bindings: Bindings, owner: De
         for (let index: uint32 = 0; index < supplied; index += 1) {
             const argument = headers.typeAt(syntax.child(target, index + 1));
             if (argument === null) return null;
-            if (headers.types().constructorArity(argument) !== headers.types().binderArity(classOwner, index)) return null;
+            if (headers.types().constructorArity(argument) !== headers.types().bounds.binderArity(classOwner, index)) return null;
             const reason = headers.requirement(classOwner, index);
             if (reason !== null && headers.types().kind(argument).same(kindVoid)) {
                 reports.report(reason.missing(syntax.span(syntax.child(target, index + 1))));
@@ -295,7 +298,7 @@ function commitOverload(syntax: Syntax, bindings: Bindings, headers: mut<Headers
         for (let slot: uint32 = 0; slot < syntax.childCount(supplied); slot += 1) {
             const term = syntax.child(supplied, slot);
             if (syntax.staticLiteral(term) || builder.inputSource(term) !== null) {
-                const role = headers.types().binderDomain(declaration, slot) === null ? actTypeName : actStaticArgument;
+                const role = headers.types().bounds.binderDomain(declaration, slot) === null ? actTypeName : actStaticArgument;
                 builder.decide(term, evaluation(role, headers.types().substitutionArgument(winner.actuals, slot)));
             }
         }

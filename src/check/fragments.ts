@@ -9,7 +9,7 @@ import type { Span } from "../model/span.js";
 import type { ImplicitlyCopyable, borrow, mut, owned, uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/headers.js";
-import type { Action } from "./operations.js";
+import type { Action } from "./action-columns.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Place, PlaceId, Places } from "./places.js";

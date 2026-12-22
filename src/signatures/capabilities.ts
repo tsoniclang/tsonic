@@ -10,7 +10,7 @@ import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
-import type { Annotations } from "./annotations.js";
+import type { Annotations } from "./type-syntax.js";
 
 export class Claim {
     readonly owner: uint32;
@@ -69,7 +69,7 @@ export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: m
             }
         }
         if (claim !== null) {
-            types.declareTransfer(owner, null, claim.requirement.grant);
+            types.bounds.declareTransfer(owner, null, claim.requirement.grant);
             appendRow(claims, move(claim));
         }
     }

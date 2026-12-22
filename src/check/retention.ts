@@ -22,8 +22,9 @@ import type { BodyBuilder } from "./contexts.js";
 import { type InvocationTarget, invokedDefinition, opaqueTarget } from "./failures.js";
 import type { Initialization } from "./initialization.js";
 import type { Place } from "./places.js";
-import { Loans, carriedOrigins, dependencies, readCallable, Requirements, ResultDestination, type Support } from "./loans.js";
-import type { Action } from "./operations.js";
+import { Loans, readCallable, ResultDestination, type Support } from "./loans.js";
+import { carriedOrigins, dependencies, Requirements } from "./loan-sources.js";
+import type { Action } from "./action-columns.js";
 
 class Edge implements ImplicitlyCopyable {
     readonly formal: NodeId | null;

@@ -7,7 +7,8 @@ import type { Span } from "../model/span.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { Partition, TypeList, type Types } from "./formation.js";
+import { Partition, TypeList } from "./type-rows.js";
+import type { Types } from "./formation.js";
 
 function arm(types: Types, root: TypeId, index: uint32): TypeId {
     return types.kind(root).same(kindUnion) ? types.alternative(root, index) : root;

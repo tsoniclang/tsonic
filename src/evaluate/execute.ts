@@ -11,7 +11,7 @@ import { editLast } from "../platform/stack.js";
 import type { Syntax } from "../syntax/tree.js";
 import { direct, errorValue, indirect, logical, readDirect, releaseStored, storedLocation, thrownError, type CallId,
     type LanguageError, type Location, type RuntimeValue, type Stored } from "../types/value.js";
-import { jumpKind } from "../check/operations.js";
+import { jumpKind } from "../check/flow-actions.js";
 import type { Calls, CallStorage } from "./slots.js";
 
 class Resume {

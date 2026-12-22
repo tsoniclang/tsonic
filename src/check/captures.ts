@@ -18,7 +18,9 @@ import type { Syntax } from "../syntax/tree.js";
 import type { BodyBuilder } from "./contexts.js";
 import { Capture, CapturePlan } from "./environment.js";
 import type { LocalFlow } from "./locals.js";
-import { selectedSignature, type Action, type Actions } from "./operations.js";
+import { selectedSignature } from "./call-targets.js";
+import type { Action } from "./action-columns.js";
+import type { Actions } from "./operations.js";
 import { type Place, Places } from "./places.js";
 
 class Demand {

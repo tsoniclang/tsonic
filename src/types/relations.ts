@@ -6,7 +6,8 @@ import type { TypeId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { TypeList, type Types } from "./formation.js";
+import { TypeList } from "./type-rows.js";
+import type { Types } from "./formation.js";
 
 export function accepts(types: Types, expected: TypeId, actual: TypeId, reports: mut<Reports>, site: Span): boolean {
     if (expected.index() === actual.index() || types.kind(actual).same(kindNever)) return true;
@@ -41,7 +42,7 @@ function copyArm(types: Types, type: TypeId, requirement: CopyRequirement): bool
     const kind = types.kind(type);
     if (kind.same(kindNominal) || kind.same(kindVariable)) {
         const variable = kind.same(kindVariable) ? types.variable(type) : null;
-        const offered = variable === null ? types.nominalCapability(type) : types.transferBound(variable.declaration, variable.position);
+        const offered = variable === null ? types.nominalCapability(type) : types.bounds.transferBound(variable.declaration, variable.position);
         return grantsTransfer(offered, requirement.grant);
     }
     if (kind.same(kindShared) || kind.same(kindWeak)) return !requirement.grant.implicit();

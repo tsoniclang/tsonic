@@ -1,4 +1,4 @@
-import { kindAbsence, kindBoolean, kindError, kindString, kindUnion, numeric } from "../model/type-kinds.js";
+import { numeric } from "../model/type-kinds.js";
 import { actAbsence, actAndThen, actArithmetic, actBindLocal, actCheckOverflow, actClosure, actCoalesce, actCompound,
     actComptime, actConditional, actConditionalFieldWrite, actConditionalLocalWrite, actConditionalParameterWrite,
     actConstantRead, actConstruct, actConvert, actDeclareLocal, actDiscard, actEqual, actExplicitCopy,
@@ -9,112 +9,27 @@ import { actAbsence, actAndThen, actArithmetic, actBindLocal, actCheckOverflow, 
     actOperatorUpdate, actOrElse, actParameterCopy, actParameterPlace, actParameterRead, actReceiver, actReceiverCopy,
     actReplaceField, actReplaceIndex, actReplaceLocal, actReplaceParameter, actResourceBuild, actSourceCall,
     actStaticRead, actString, actTrue, actTypeTest, actValueCall, type ActionKind } from "../check/action-kinds.js";
-import { formConst } from "../syntax/forms.js";
-import type { Instances } from "../check/instances.js";
 import { fromIndex } from "./collections.js";
 import { Activation } from "./execute.js";
 import type { Calls } from "./slots.js";
 import type { CapturePlan } from "../check/environment.js";
 import type { BodyBuilder } from "../check/contexts.js";
-import { type Action, type Actions, type LocalAction } from "../check/operations.js";
-import { instanceKey, type InstanceId, type NodeId, type TypeId, type WitnessId } from "../model/ids.js";
+import type { Action } from "../check/action-columns.js";
+import type { Actions } from "../check/operations.js";
+import { instanceKey, type InstanceId, type NodeId, type WitnessId } from "../model/ids.js";
 import type { Reports } from "../model/issues.js";
 import { comparison, faultThrow } from "../model/operators.js";
 import { EvaluationSite } from "../model/limits.js";
 import { Error, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
-import { editRow, rowCount, type List } from "../platform/list.js";
+import { editRow, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Calculation } from "../types/arithmetic.js";
 import { type Types } from "../types/formation.js";
-import type { NumericBits } from "../platform/bits.js";
-import { LanguageError, Location, absent, aggregate, callable, callableValue, composite, constantFin,
-    constantText, constantValue, direct, errorValue, indirect, logical, numericValue, runtime, scalar,
-    scalarConstant, textValue, thrownError, type Aggregate, type CallId, type Callable, type RuntimeValue, view } from "../types/value.js";
-
-export class InputMode implements ImplicitlyCopyable {
-    private readonly code: uint32;
-
-    constructor(code: uint32) {
-        if (code > 6) throw new Error("Unknown evaluation input");
-        this.code = code;
-    }
-
-    owning(): boolean { return this.code === 1; }
-    needsCell(): boolean { return this.code >= 2; }
-    location(): boolean { return this.code >= 3; }
-    argument(): boolean { return this.code === 4 || this.code === 5; }
-    exclusive(): boolean { return this.code === 5; }
-    installation(): boolean { return this.code === 6; }
-
-    forwarded(): InputMode { return this.location() ? locationInput : this; }
-}
-
-export const valueInput = new InputMode(0);
-export const ownerInput = new InputMode(1);
-const projectionInput = new InputMode(2);
-const locationInput = new InputMode(3);
-export const readInput = new InputMode(4);
-export const mutableInput = new InputMode(5);
-export const bindingInput = new InputMode(6);
-
-function number(value: RuntimeValue): NumericBits {
-    const item = scalar(value);
-    if (item === null || !item.kind.numeric()) throw new Error("Expected numeric operand");
-    return item.bits;
-}
-
-function equal(calls: Calls, types: Types, first: Action, left: RuntimeValue, right: RuntimeValue, calculation: mut<Calculation>): boolean {
-    if (absent(left)) return absent(right);
-    const test = logical(left);
-    if (test !== null) {
-        const other = logical(right);
-        return other !== null && test === other;
-    }
-    if (absent(right) || logical(right) !== null) return false;
-    const item = constantValue(left);
-    const text = item === null ? null : constantText(item);
-    if (text !== null) {
-        const peer = constantValue(right);
-        const other = peer === null ? null : constantText(peer);
-        return other !== null && text === other;
-    }
-    const a = aggregate(left);
-    const b = aggregate(right);
-    if (a !== null && !a.array && b !== null && !b.array) return calls.products.at(a).sameIdentity(calls.products.at(b));
-    const domain = numeric(types.kind(first.type));
-    if (domain === null) throw new Error("Wrong equality operands");
-    return calculation.equal(number(left), number(right), domain);
-}
-
-function matches(types: Types, matched: TypeId, value: RuntimeValue, site: EvaluationSite, reports: mut<Reports>): boolean | null {
-    const actual = types.valueType(value);
-    if (!types.kind(matched).same(kindUnion)) return matched.index() === actual.index();
-    for (let index: uint32 = 0; index < types.alternativeCount(matched); index += 1) {
-        if (!reports.admitOperation(site)) return null;
-        if (types.alternative(matched, index).index() === actual.index()) return true;
-    }
-    return false;
-}
-
-export const scalarBytes: uint32 = 16;
-export const frameBytes: uint32 = 16 + 3 * scalarBytes;
-export const scratchBytes: uint32 = 8 * scalarBytes;
-
-export class Temporary {
-    readonly source: NodeId;
-    value: RuntimeValue | null;
-    prepared: uint32 | null;
-
-    constructor(source: NodeId, value: RuntimeValue) {
-        this.prepared = null;
-        this.source = source;
-        this.value = value;
-    }
-}
-
-export function temporaryCount(rows: List<Temporary> | null): uint32 {
-    return rows === null ? 0 : rowCount(rows);
-}
+import { LanguageError, Location, absent, aggregate, callable, callableValue, composite, constantFin, constantText,
+    constantValue, direct, errorValue, indirect, logical, numericValue, runtime, scalarConstant, textValue,
+    thrownError, type Aggregate, type CallId, type Callable, type RuntimeValue, view } from "../types/value.js";
+import { type InputMode, valueInput, ownerInput, projectionInput, locationInput, number, equal, matches, scalarBytes,
+    type Temporary } from "./operands.js";
 
 class Resume implements ImplicitlyCopyable {
     private readonly code: uint32;
@@ -622,51 +537,4 @@ export class Frame {
         }
         throw new Error("Nonconstant operation");
     }
-}
-
-export function scalarOwner(syntax: Syntax, types: Types, action: LocalAction, instances: Instances, instance: InstanceId | null): boolean {
-    if (!syntax.kind(action.local).same(formConst) || !action.access.value()) return false;
-    const kind = types.kind(instance === null ? action.storage : instances.request(instance).type(types, action.storage));
-    return kind.numeric() || kind.same(kindString) || kind.same(kindBoolean) || kind.same(kindAbsence);
-}
-
-export function eligible(ops: Actions, syntax: Syntax, types: Types, action: Action, required: boolean, executing: boolean, instances: Instances, instance: InstanceId | null): boolean {
-    if (action.kind.same(actResourceBuild)) return required && ops.resource.get(action).resourceKind.same(kindError);
-    if (action.kind.same(actFixedArrayElements) || action.kind.same(actFixedArrayZero) || action.kind.same(actFinFrom)) return required;
-    if (action.kind.same(actTypeTest)) {
-        return instance !== null || (!types.open(ops.test.get(action).target.pattern) && !types.open(ops.test.get(action).partition.matched));
-    }
-    if (action.kind.same(actSourceCall) || action.kind.same(actFunctionValue)) {
-        const target = action.kind.same(actSourceCall) ? ops.sourceCall.get(action).target : ops.named.get(action);
-        return required && syntax.functionModifier(syntax.definition(target.declaration.index())) === null;
-    }
-    if (action.kind.same(actClosure) || action.kind.same(actMoveClosure) || action.kind.same(actValueCall)
-        || action.kind.same(actMethodCall) || action.kind.same(actOperatorCall)
-        || action.kind.same(actConstruct) || action.kind.same(actFieldRead) || action.kind.same(actFieldCopy)
-        || action.kind.same(actIndexRead) || action.kind.same(actIndexCopy)) return required;
-    if (executing) {
-        if (action.kind.same(actOperatorUpdate) || action.kind.same(actReceiver) || action.kind.same(actReceiverCopy)
-            || action.kind.same(actInitializeField) || action.kind.same(actConditionalFieldWrite)
-            || action.kind.same(actReplaceField) || action.kind.same(actFieldPlace) || action.kind.same(actIndexPlace)
-            || action.kind.same(actReplaceIndex) || action.kind.same(actDiscard) || action.kind.same(actExplicitMove)
-            || action.kind.same(actBindLocal) || action.kind.same(actDeclareLocal) || action.kind.same(actInitializeLocal)
-            || action.kind.same(actConditionalLocalWrite) || action.kind.same(actReplaceLocal) || action.kind.same(actCompound)
-            || action.kind.same(actInitializeParameter) || action.kind.same(actConditionalParameterWrite)
-            || action.kind.same(actReplaceParameter) || action.kind.same(actParameterPlace) || action.kind.same(actParameterRead)
-            || action.kind.same(actParameterCopy) || action.kind.same(actLocalPlace) || action.kind.same(actLocalRead)
-            || action.kind.same(actLocalCopy)) {
-            return true;
-        }
-    }
-    if (action.kind.same(actLocalRead) || action.kind.same(actLocalCopy)) return scalarOwner(syntax, types, ops.local.get(action), instances, instance);
-    if (action.kind.same(actComptime) || action.kind.same(actStaticRead) || action.kind.same(actConstantRead)
-        || action.kind.same(actNumeric) || action.kind.same(actTrue) || action.kind.same(actFalse) || action.kind.same(actString)
-        || action.kind.same(actAbsence) || action.kind.same(actGroup) || action.kind.same(actLiteralSign)
-        || action.kind.same(actExplicitCopy) || action.kind.same(actCheckOverflow) || action.kind.same(actConditional)
-        || action.kind.same(actCoalesce) || action.kind.same(actAndThen) || action.kind.same(actOrElse) || action.kind.same(actNot)
-        || action.kind.same(actEqual) || action.kind.same(actNotEqual) || action.kind.same(actConvert)
-        || action.kind.same(actArithmetic)) {
-        return true;
-    }
-    return false;
 }

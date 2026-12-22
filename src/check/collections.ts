@@ -11,11 +11,14 @@ import type { Span } from "../model/span.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { readPassing, ParameterList, TypeList, type Types } from "../types/formation.js";
+import { readPassing, ParameterList, TypeList } from "../types/type-rows.js";
+import type { Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { PendingOperands } from "./literals.js";
-import { type Action, CollectionHead, evaluation, FinFrom } from "./operations.js";
+import type { Action } from "./action-columns.js";
+import { CollectionHead, FinFrom } from "./storage-actions.js";
+import { evaluation } from "./call-actions.js";
 
 export function checkArrayShape(types: Types, extent: TypeId, required: uint32 | null, site: Span,
     origin: Span, reports: mut<Reports>): boolean {

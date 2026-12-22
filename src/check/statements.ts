@@ -15,13 +15,13 @@ import { PreparedInputs, producesObligation, releaseFailure } from "./release.js
 import { continuation, suspendFinalizers } from "./transport.js";
 import { acquireGuard } from "./guards.js";
 import { checkConditions, inlineOperand } from "./external.js";
-import { bindLoan, resultNeedsCopy } from "./loans.js";
+import { bindLoan, resultNeedsCopy } from "./loan-sources.js";
 import type { ResultBindingId } from "../types/origins.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId, TypeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { shift, modeChecked } from "../model/operators.js";
-import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { OperandExits } from "./operand-exits.js";
 import { editLast } from "../platform/stack.js";
@@ -36,12 +36,13 @@ import { applyAlternatives, forgetReplacements, knownEffects } from "./effects.j
 import { assignedCase } from "./refinement.js";
 import { checkResult, decide, Visit } from "./expressions.js";
 import { PendingLiteral, resolveOperands } from "./literals.js";
-import { Initialization } from "./initialization.js";
-import type { Invocation } from "./invocation.js";
 import { LocalFlow } from "./locals.js";
-import { Completion } from "./contexts.js";
+import { Completion } from "./scope-exits.js";
 import { disposalRisk, failureEdge } from "./failures.js";
-import { type Action, type Branch, resourceLock, selectedSignature } from "./operations.js";
+import type { Action } from "./action-columns.js";
+import type { Branch } from "./flow-actions.js";
+import { resourceLock } from "./storage-actions.js";
+import { selectedSignature } from "./call-targets.js";
 import { Alternatives, argumentsReady, rankCandidates } from "./selection.js";
 import { prepareInputs } from "./static-inputs.js";
 
@@ -84,56 +85,6 @@ export class Statement {
     returnsValue(headers: Headers): boolean {
         return this.contract !== null && headers.types().binding(this.contract).access.value();
     }
-}
-
-export function inspectArguments(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
-    builder: mut<BodyBuilder>, frame: owned<Invocation>, reports: mut<Reports>): Invocation {
-    frame.cursor.failed = true;
-    const call = popRow(frame.cursor.pending);
-    const root = call.node;
-    const site = syntax.span(root);
-    // A deferred range can span gaps in the saved operand prefix.
-    if (!reports.admitWork(chargeCandidate, call.next, site)) return move(frame);
-    const next = call.next;
-    const blocked = call.blocked;
-    const protectedOperation = call.protectedOperation;
-    const prefix = call.literals === null ? null : call.literals.mark();
-    const established = frame.locals.writes.hasPlaces();
-    let trial = new LocalFlow(syntax, null, frame.locals.arrow);
-    frame = Initialization.preview(move(frame), trial.writes, site, reports);
-    if (reports.stopped()) return move(frame);
-    const mark = builder.mark();
-    const obligations = headers.mark();
-    const findings = reports.beginFlow();
-    let inquiry = new Statement(false);
-    inquiry.preview = new Alternatives();
-    appendRow(inquiry.pending, move(call));
-    builder.preparation.beginArguments();
-    const result = walk(syntax, bindings, headers, owner, builder, root, trial, inquiry, reports);
-    if (established) frame.locals.writes.restorePlaces(move(trial));
-    builder.preparation.endArguments();
-    if (reports.stopped() || builder.preparation.pending()) return move(frame);
-    if (!reports.admitWork(chargeCandidate, builder.since(mark), site)) return move(frame);
-    builder.rewind(mark);
-    headers.rewind(obligations);
-    if (!reports.settleFlow(findings, result === null) || result === null) return move(frame);
-    if (inquiry.preview === null || inquiry.preview.selected === null) throw new Error("Missing contextual signature");
-    if (!frame.locals.writes.live() || !frame.locals.writes.openChoice(root)) inquiry.preview.viable = null;
-    let completed = popRow(inquiry.pending);
-    if (completed.node.index() !== root.index() || rowCount(inquiry.pending) !== 0) throw new Error("Wrong preview root");
-    completed.next = next;
-    completed.blocked = blocked;
-    completed.protectedOperation = protectedOperation;
-    if (prefix === null) completed.literals = null;
-    else {
-        if (completed.literals === null) throw new Error("Missing operand prefix");
-        completed.literals.rewind(prefix);
-    }
-    completed.alternatives = move(inquiry.preview);
-    inquiry.preview = null;
-    appendRow(frame.cursor.pending, move(completed));
-    frame.cursor.failed = false;
-    return move(frame);
 }
 
 export function checkStatement(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
@@ -207,7 +158,7 @@ function deliver(syntax: Syntax, headers: Headers, cursor: mut<Statement>, sourc
     return false;
 }
 
-function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId, builder: mut<BodyBuilder>,
+export function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId, builder: mut<BodyBuilder>,
     root: NodeId, locals: mut<LocalFlow>, cursor: mut<Statement>, reports: mut<Reports>): ExitReason | null {
     const definition = bindings.definition(owner);
     const initializer = cursor.initializer;
@@ -497,11 +448,11 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             locals.writes.observe(builder.output.ops, syntax, definition, node, action, reports);
             if (reports.stopped()) return null;
             if (handler !== null && action.kind.same(actExternalCall)) {
-                const mark = locals.writes.mark();
+                const mark = locals.writes.journal.mark();
                 if (!forgetReplacements(syntax, headers, builder, definition, locals.writes, node, action, reports, true)
                     || !locals.handlers.edit(handler).route(syntax, headers, locals.writes, new Completion(exitThrow, node, null),
                         reports, locals.exits, failure)
-                    || !locals.writes.rewind(mark, syntax.span(node), reports)) return null;
+                    || !locals.writes.journal.rewind(mark, syntax.span(node), reports)) return null;
             }
             let effect = knownEffects;
             if (visit.alternatives !== null && visit.alternatives.viable !== null) {

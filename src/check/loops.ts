@@ -10,9 +10,11 @@ import type { Bindings } from "../binding/scopes.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Feedback } from "./dependencies.js";
 import { type Control, exitBreak, exitContinue, exitNoReturn, eitherArm } from "./control.js";
-import { type BodyBuilder, type BodyMark, Completion, type ExitStreamId } from "./contexts.js";
+import type { BodyBuilder } from "./contexts.js";
+import type { BodyMark } from "./body-mark.js";
+import { Completion, type ExitStreamId } from "./scope-exits.js";
 import { checkStatement, type Statement } from "./statements.js";
-import { Incoming } from "./initialization.js";
+import { Incoming } from "./flow-facts.js";
 import type { LocalFlow } from "./locals.js";
 import { applyEdge } from "./refinement.js";
 
@@ -81,7 +83,7 @@ export class Repetition {
             this.valid = this.initialValid;
             if (this.initialStop !== null && control.live()) builder.editScopes().record(this.exits, new Completion(exitNoReturn, this.initialStop,
                 null));
-            if (!locals.writes.beginIteration(syntax.loopBody(node), site, reports)) return false;
+            if (!locals.writes.journal.beginIteration(syntax.loopBody(node), site, reports)) return false;
             this.round = new Round(builder, headers, reports, locals);
             locals.writes.enter(reached);
         }
@@ -95,11 +97,11 @@ export class Repetition {
         const outcome = action !== null && action.kind.same(actBranch) ? builder.output.ops.branch.get(action).outcome : eitherArm;
         control.open(syntax, this.initialStop !== null, outcome, locals.pendingTruth());
         if (control.skips()) {
-            const mark = locals.writes.mark();
+            const mark = locals.writes.journal.mark();
             if (action !== null && action.kind.same(actBranch)
                 && !applyEdge(locals.writes, headers.types(), builder.output.ops.branch.get(action).refinement, false, site, reports)) return false;
-            if (!locals.writes.arrive(this.round.exits, headers.editTypes(), site, reports)
-                || !locals.writes.rewind(mark, site, reports)) return false;
+            if (!locals.writes.journal.arrive(this.round.exits, headers.editTypes(), site, reports)
+                || !locals.writes.journal.rewind(mark, site, reports)) return false;
         }
         return action === null || !action.kind.same(actBranch)
             || applyEdge(locals.writes, headers.types(), builder.output.ops.branch.get(action).refinement, true, site, reports);
@@ -109,8 +111,8 @@ export class Repetition {
         reports: mut<Reports>): boolean {
         if (this.round === null) throw new Error("Transfer outside an iteration");
         const site = syntax.span(jump.source);
-        return jump.kind.same(exitBreak) ? locals.writes.arrive(this.round.exits, headers.editTypes(), site, reports)
-            : locals.writes.arrive(this.round.steps, headers.editTypes(), site, reports);
+        return jump.kind.same(exitBreak) ? locals.writes.journal.arrive(this.round.exits, headers.editTypes(), site, reports)
+            : locals.writes.journal.arrive(this.round.steps, headers.editTypes(), site, reports);
     }
 
     finish(this: mut<Repetition>, syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId,
@@ -119,8 +121,8 @@ export class Repetition {
         if (this.round === null) throw new Error("Missing iteration");
         const site = syntax.span(this.node);
         if (!cursor.paused()) {
-            if (control.live() && !locals.writes.arrive(this.round.steps, headers.editTypes(), site, reports)) return null;
-            if (!locals.writes.rewindIteration(site, reports) || !locals.writes.resume(this.round.steps, headers.editTypes(), site, reports)) return null;
+            if (control.live() && !locals.writes.journal.arrive(this.round.steps, headers.editTypes(), site, reports)) return null;
+            if (!locals.writes.journal.rewindIteration(site, reports) || !locals.writes.journal.resume(this.round.steps, headers.editTypes(), site, reports)) return null;
         }
         let backLive = control.stepLive();
         const step = syntax.loopStep(this.node);
@@ -135,16 +137,16 @@ export class Repetition {
             }
         }
         let back = new Incoming();
-        if (backLive && !locals.writes.arrive(back, headers.editTypes(), site, reports)) return null;
-        if (!locals.writes.rewindIteration(site, reports)) return null;
-        const status = locals.writes.feedback(back, headers.editTypes(), site, reports);
+        if (backLive && !locals.writes.journal.arrive(back, headers.editTypes(), site, reports)) return null;
+        if (!locals.writes.journal.rewindIteration(site, reports)) return null;
+        const status = locals.writes.journal.feedback(back, headers.editTypes(), site, reports);
         if (status === null || !reports.settleFlow(this.round.diagnostics, status.stable())) return null;
         if (status.cycle()) {
             this.valid = false;
-            if (!locals.writes.diagnoseChoices(reports)) return null;
+            if (!locals.writes.journal.diagnoseChoices(reports)) return null;
         }
-        if (status.stable() && !locals.writes.resume(this.round.exits, headers.editTypes(), site, reports)) return null;
-        if (!locals.writes.endIteration(syntax.loopBody(this.node), status.repeat(), site, reports)) return null;
+        if (status.stable() && !locals.writes.journal.resume(this.round.exits, headers.editTypes(), site, reports)) return null;
+        if (!locals.writes.journal.endIteration(syntax.loopBody(this.node), status.repeat(), site, reports)) return null;
         if (status.repeat()) {
             const end = syntax.subtreeEnd(this.node);
             if (!reports.admitWork(chargeFlow, end - this.node.index(), site)) return null;
@@ -176,7 +178,7 @@ export class Repetition {
                 locals.resources === null ? null : locals.resources.leave(this.node));
         }
         control.close(false);
-        if (scope !== null && control.live() && !locals.writes.leaveScope(syntax, this.node, reports)) {
+        if (scope !== null && control.live() && !locals.writes.journal.leaveScope(syntax, this.node, reports)) {
             if (reports.stopped()) return null;
             this.valid = false;
         }

@@ -21,7 +21,7 @@ import type { NumericBits } from "../platform/bits.js";
 import { encodeLiteral } from "../types/numbers.js";
 import type { PendingArrow } from "./closures.js";
 import type { BodyBuilder } from "./contexts.js";
-import { evaluation } from "./operations.js";
+import { evaluation } from "./call-actions.js";
 
 class Fit implements ImplicitlyCopyable {
     readonly domain: NumericDomain;

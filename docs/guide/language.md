@@ -1,0 +1,105 @@
+# Values and control flow
+
+[Compiler guide](../README.md) / Write Tsonic
+
+Tsonic uses TypeScript syntax with its own rules for types, storage and execution. The simplest way to see the difference is to ask what a binding holds and who may change it.
+
+## Modules and names
+
+```ts
+// audio.ts
+export { balance } from "./levels.js";
+export { block128 as renderBlock, sampleAt } from "./ramp.js";
+```
+
+A module can declare classes, interfaces, aliases, functions, compile-time constants and contracted external operations. Named imports, named re-exports, aliases and type-only imports preserve declaration identity. An `import type` cannot supply a constructor call, decorator or operation value.
+
+- An **application** selects a module exporting one concrete `main(): void`. A **library** selects one or more roots without an implicit call.
+- A module key combines a package instance and module identity. Relative `.js` paths resolve against the logical source directory. Bare names use explicit mappings in the importing instance. Include each required source once.
+- Importing a module establishes bindings. There is no module startup code, mutable global state or dynamic import. Helpers in reached modules are checked even when private.
+- The default prelude supplies core vocabulary. With the prelude disabled, write imports such as `import { int32 as Word, mut } from "tsonic/core"`. A similarly named local declaration has its own identity.
+
+[Application source](../examples/main.ts) · [Re-exported library](https://github.com/tsoniclang/tsonic-javascript/blob/26a67fee0a5214f8301a53a1660e70b194325fdc/examples/audio.ts) · [Project contracts](../../spec/current/LANGUAGE.md#project-and-names)
+
+## The value vocabulary
+
+| Family | Meaning |
+| --- | --- |
+| `boolean`, `string` | Boolean conditions and text values. Comparisons use strict equality. |
+| `int8`, `int16`, `int32`, `int64` | Signed integers with fixed width |
+| `uint8`, `uint16`, `uint32`, `uint64` | Unsigned integers with fixed width |
+| `float32`, `float64` | IEEE binary floating point with rounding at each operation |
+| `null`, `undefined` | Two spellings of one absence case |
+| `void`, `never` | No result value, or no normal continuation |
+| Classes, interfaces, callables and unions | Named storage and identity, declared method contracts, fixed signatures and closed alternatives |
+
+A literal carries its spelling until a context selects a type. Whole numbers default to `int32`. A decimal point or exponent gives a `float64` default. Binary, hexadecimal and explicit octal integer forms are available. A literal must fit the chosen domain. Assigning the result to a binding fixes its type.
+
+```ts
+function bytes(count: uint32): uint64 {
+    const stride: uint64 = 4;
+    return uint64(count) * stride;
+}
+
+function next(x: uint8): uint8 { return x + 1; }
+function nextOrFail(x: uint8): uint8 { return checked(x + 1); }
+```
+
+At 255, `next` wraps to zero. `nextOrFail` requests an overflow fault. The literal `1` fits the selected `uint8` domain. The already typed `count` needs an explicit conversion even though the destination is wider.
+
+### Arithmetic at a glance
+
+| Expression | Rule |
+| --- | --- |
+| Integer addition, subtraction, multiplication and negation | Wrap to the selected width by default. `checked` requests overflow checking. |
+| Integer division and remainder | Divide toward zero. Zero divisor faults. Under wrapping, signed minimum divided by −1 gives the minimum, with remainder zero. |
+| Bitwise AND, OR, XOR and complement | Operate on exactly the chosen integer width. |
+| `x << n`, `x >> n` | `n` is a `uint32` below the width. A known bad count is an error. An invalid dynamic count faults. Signed right shift extends the sign. |
+| Float arithmetic | Preserve IEEE behavior including signed zeros, infinities and NaNs. |
+| Integer to integer | Use destination width and signedness, with wrapping or checked overflow as selected. |
+| Integer to float, float to float | Round directly to the requested precision. |
+| Float to integer | Truncate toward zero. Nonfinite or out-of-range results fault. |
+
+`===` and `!==` compare compatible scalar values, identity or absence. Ordering requires matching numeric types. There is no truthiness conversion, loose equality, aggregate bit comparison or general unchecked cast. [Precise numeric rules](../../spec/current/VALUES.md)
+
+## Closed alternatives
+
+A union records the possible source types even when JavaScript uses the same carrier for two of them. Test the actual case with `is<T>`.
+
+```ts
+function percent(reading: int32 | float64): float64 {
+    if (is<int32>(reading)) return float64(reading);
+    return reading * 100.0;
+}
+
+function size(value: uint32 | null): uint32 {
+    return value ?? 4;
+}
+```
+
+The first return sees an integer. The remainder of the function sees a floating value. A present zero in `size` stays zero because only absence selects the fallback.
+
+- A pattern such as `is<Pair<int32, _>>(value)` accepts any second argument of that declaration. The narrowed result contains actual input alternatives. The wildcard exists only in the pattern.
+- A test on `pair.left.value` applies to that stable path. It establishes nothing about `pair.right.value` or a repeated function call.
+- A write to the whole slot or a containing field can invalidate the test. A write through the selected payload may leave the case intact. [See the difference](ownership.md#payload-or-whole-slot).
+
+## Bindings, branches and loops
+
+```ts
+function sumTo(limit: uint32): uint32 {
+    let total: uint32 = 0;
+    for (let i: uint32 = 0; i < limit; i += 1) {
+        if (i === 2) continue;
+        total += i;
+    }
+    return total;
+}
+```
+
+Each block has lexical scope. Use `let` for a writable binding and `const` for fixed access. A deferred local must be initialized on every path reaching a read. An arm that returns contributes no state to a later read. Compound assignment reads before it writes.
+
+Conditions require booleans. Short-circuit AND, OR, the conditional operator and coalescing evaluate only their selected operands. Both arms must still check. A loop joins the initial state with the paths that can return to its test. A classic `for` runs the step on `continue`. A `while` goes back to its test. A `break` leaves the innermost loop. A value-returning function must account for every normal path.
+
+For exceptional control flow, scoped cleanup and suspension see [Resources](resources.md). The [syntax inventory](../../spec/current/LANGUAGE.md#syntax-boundary) defines the supported forms. It excludes arbitrary JavaScript objects, prototype mutation, `any`, class inheritance, optional/rest arguments and ambient external declarations.
+
+[← First program](../examples/README.md) · [Next · Calls, types and specialization →](types.md)

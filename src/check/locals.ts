@@ -21,7 +21,8 @@ import type { Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import { Initialization } from "./initialization.js";
 import type { BodyBuilder } from "./contexts.js";
-import { type Action, selectedSignature } from "./operations.js";
+import type { Action } from "./action-columns.js";
+import { selectedSignature } from "./call-targets.js";
 
 export function declareLocal(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
     reports: mut<Reports>): Action | null {

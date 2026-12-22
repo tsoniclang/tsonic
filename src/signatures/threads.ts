@@ -12,7 +12,7 @@ import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } fr
 import { PairIndex } from "../platform/pair-index.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import type { Annotations } from "./annotations.js";
+import type { Annotations } from "./type-syntax.js";
 import { conventionRoot } from "./origins.js";
 
 export class ThreadUse implements ImplicitlyCopyable {
@@ -132,7 +132,7 @@ class Derivation {
         let owner = editRow(this.classes, demand.receiver.position);
         const variable = types.variable(demand.type);
         if (owner.declaration === null || owner.declaration.index() !== variable.declaration.index()) {
-            return types.threadBound(variable.declaration, variable.position, demand.capability);
+            return types.bounds.threadBound(variable.declaration, variable.position, demand.capability);
         }
         if (owner.required.insert(variable.position, key(demand.capability), 0) !== null) return true;
         const count = rowCount(owner.callers);

@@ -4,8 +4,10 @@ import { move, type borrow, type origins, type owned } from "../platform/core.js
 import { issueCredential } from "../platform/identity.js";
 import { ContextId, type DeclarationId, EntryId, type ModuleId, NodeId, ScopeId, TypeId } from "../model/ids.js";
 import type { ProgramData } from "./data.js";
-import { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot, CheckedType } from "./observations.js";
-import { CheckedUse, useKind } from "./use.js";
+import { CheckedCore, CheckedDeclaration, CheckedEntry, CheckedLink, CheckedRoot } from "./observations.js";
+import { CheckedType } from "./type-observations.js";
+import { CheckedUse } from "./use.js";
+import { useKind } from "./use-kinds.js";
 import { ExitRange } from "./exits.js";
 import { type CoreRef, type ContextRange, type ContextRef, type DeclarationRange, type DeclarationRef, type EntryRange, type EntryRef,
     type ModuleRange, type ModuleRef, type NodeRef, Read, ReferenceRange, validate, type ScopeRef, type TypeRef } from "./references.js";

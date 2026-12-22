@@ -9,11 +9,15 @@ import { Finding, type Reports } from "../model/issues.js";
 import type { mut } from "../platform/core.js";
 import type { Headers } from "../signatures/headers.js";
 import type { Syntax } from "../syntax/tree.js";
-import { ownedPassing, readPassing, atomicDomain, ParameterList, TypeList, type Types } from "../types/formation.js";
+import { ownedPassing, readPassing, ParameterList, TypeList } from "../types/type-rows.js";
+import { atomicDomain, type Types } from "../types/formation.js";
 import { supportsCopy } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
-import { type Action, evaluation, type ResourceOperation, resourceWeaken, resourceUpgrade, resourceLock, resourceLoad, resourceStore, ResourceTarget } from "./operations.js";
+import type { Action } from "./action-columns.js";
+import { evaluation } from "./call-actions.js";
+import { type ResourceOperation, resourceWeaken, resourceUpgrade, resourceLock, resourceLoad, resourceStore,
+    ResourceTarget } from "./storage-actions.js";
 
 export function constructResource(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
     resource: CoreDeclaration, reports: mut<Reports>): Action | null {

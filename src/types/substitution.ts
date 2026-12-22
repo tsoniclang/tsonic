@@ -9,7 +9,8 @@ import type { Span } from "../model/span.js";
 import { move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
-import { ParameterList, TypeList, type Environment, type Types } from "./formation.js";
+import { ParameterList, TypeList, type Environment } from "./type-rows.js";
+import type { Types } from "./formation.js";
 
 class ValuePosition implements ImplicitlyCopyable {
     private readonly role: uint32;
@@ -311,8 +312,8 @@ export class Substitutions {
     private accepts(this: mut<Substitutions>, types: Types, owner: DeclarationId, slot: uint32, actual: TypeId,
         reports: mut<Reports>, site: Span): boolean {
         if (types.kind(actual).same(kindWildcard)) return true;
-        if (types.constructorArity(actual) !== types.binderArity(owner, slot)
-            || !sameTypeId(types.staticDomain(actual), types.binderDomain(owner, slot))) return false;
+        if (types.constructorArity(actual) !== types.bounds.binderArity(owner, slot)
+            || !sameTypeId(types.staticDomain(actual), types.bounds.binderDomain(owner, slot))) return false;
         if (this.obligations === null) return true;
         const reason = this.obligations.get(owner, slot);
         if (reason === null) this.obligations.forward(types, owner, slot, actual, site);

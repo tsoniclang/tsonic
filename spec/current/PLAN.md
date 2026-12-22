@@ -21,20 +21,21 @@ review per changed repository only after P12 integrated acceptance.
 ## JavaScript build status
 
 On 2026-12-22 the emitted compiler rebuilt the frontend and JavaScript
-target together. The result reproduced all 182 files byte for byte on
-two further builds outside the repositories. **Release acceptance remains
-open.** The [rebuild commands](https://github.com/tsoniclang/tsonic-javascript/blob/feat/javascript-emission/README.md#rebuild-the-javascript-compiler)
-describe the seed and clean builds.
+target together. The first recorded run reproduced 182 files. After the
+[source split](../../docs/architecture/source-review.md), the seed output,
+first self-build and two clean rebuilds matched across all 224 files.
+**Release acceptance remains open.** The [rebuild guide](../../docs/guide/rebuild.md)
+records both sets of revisions, commands and the scope of the comparisons.
 
-| Work | Evidence at frontend `3eb015979` and target `da58915` | Remaining |
+| Work | Evidence at frontend `dc10c8428` and target `8168f7c` | Remaining |
 | --- | --- | --- |
 | P09 and G04 | The combined compiler accepted the full frontend inventory through the public API. The JS emitter consumed the checked program. | G04.17 changed-body rejection, independent client checks, resource and language case matrix. |
 | P10 | Installed packages produced standalone ESM. The pinned Node provider passed an isolated import. All 102 functions matched the declared physical arities. | Execute the multi-module and mutation examples, including exceptional writes, single evaluation and provider refusal. |
 | P11 | The generated compiler used 101 provider bindings and executed its own checking and emission paths. | Verify the remaining B–F cases, including arithmetic, ownership, failure cleanup, suspension, worker behavior and costs. Worker mutex layouts are limited to the documented finite representations. |
 | P12 and G05 | The seed output, first self-build and two clean rebuilds matched. The clean builds used the emitted compiler, its providers and Node file IO with no installed compiler packages or TypeScript toolchain. | Compare changed-input diagnostics, accepted and rejected applications, runtime traces and costs. Complete independent review before retiring the seed. |
 
-Each generation accepted 191 source modules, 7,175 declarations and
-3,963 entries, then emitted 166 JavaScript modules. The remaining
+After the split each generation accepted 233 source modules, 7,217 declarations
+and 4,001 entries, then emitted 208 JavaScript modules. The remaining
 16 files are the manifest and provider closure. The manifest SHA-256 was
 `c40e29e652597d657bf10d94638355ef43f898303fa63d4c69f9dc3d819f82f3`
 on Linux x64 with Node v26.13.1. The runtime witness includes the Node
