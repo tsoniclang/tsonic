@@ -9,7 +9,8 @@ import { ownedPassing, readPassing, atomicDomain, ParameterList, TypeList, type 
 import { supportsCopy } from "../types/relations.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization } from "./initialization.js";
-import { type Action, EvaluationAction, PayloadSelection, ResourceBuild, type ResourceOperation, ResourceTarget } from "./operations.js";
+import { type Action, EvaluationAction, PayloadSelection, ResourceBuild, type ResourceOperation,
+    resourceWeaken, resourceUpgrade, resourceLock, resourceLoad, resourceStore, ResourceTarget } from "./operations.js";
 
 export function constructResource(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilder>, node: NodeId,
     resource: CoreDeclaration, reports: mut<Reports>): ResourceBuild | null {
@@ -81,11 +82,11 @@ export function resourceMember(syntax: Syntax, types: mut<Types>, owner: NodeId,
         return payloadValue(syntax, types, owner, node, base, subject, trial, writes, position, owned, reports);
     }
     const receiver = syntax.child(node, 0);
-    const operation: ResourceOperation | null = family === "Shared" && key === "weak" ? "Weaken"
-        : family === "Weak" && key === "upgrade" ? "Upgrade"
-        : family === "Mutex" && key === "lock" ? "Lock"
-        : family === "Atomic" && key === "load" ? "Load"
-        : family === "Atomic" && key === "store" ? "Store" : null;
+    const operation: ResourceOperation | null = family === "Shared" && key === "weak" ? resourceWeaken
+        : family === "Weak" && key === "upgrade" ? resourceUpgrade
+        : family === "Mutex" && key === "lock" ? resourceLock
+        : family === "Atomic" && key === "load" ? resourceLoad
+        : family === "Atomic" && key === "store" ? resourceStore : null;
     if (operation === null || !position.callee()) {
         reports.report(operation === null ? Finding.member("FIELD04", syntax.span(name), null) : Finding.unselected(syntax.span(name), null));
         return null;
@@ -93,15 +94,15 @@ export function resourceMember(syntax: Syntax, types: mut<Types>, owner: NodeId,
     const input = types.argument(base.type, 0);
     let parameters = new ParameterList();
     let result: TypeId;
-    if (operation === "Load") result = input;
-    else if (operation === "Store") {
+    if (operation.same(resourceLoad)) result = input;
+    else if (operation.same(resourceStore)) {
         parameters.append(input, readPassing);
         result = types.primitive("Void");
     } else {
         let inputs = new TypeList();
         inputs.append(input);
-        result = types.library(operation === "Weaken" ? "Weak" : operation === "Lock" ? "Guard" : "Shared", inputs);
-        if (operation === "Upgrade") {
+        result = types.library(operation.same(resourceWeaken) ? "Weak" : operation.same(resourceLock) ? "Guard" : "Shared", inputs);
+        if (operation.same(resourceUpgrade)) {
             inputs.clear();
             inputs.append(result);
             inputs.append(types.primitive("Absence"));

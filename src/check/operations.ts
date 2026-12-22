@@ -435,7 +435,22 @@ export class ResourceBuild implements ImplicitlyCopyable {
     }
 }
 
-export type ResourceOperation = "Weaken" | "Upgrade" | "Lock" | "Load" | "Store";
+export class ResourceOperation implements ImplicitlyCopyable {
+    private readonly code: uint32;
+
+    constructor(code: uint32) {
+        if (code > 4) throw new Error("Unknown resource operation");
+        this.code = code;
+    }
+
+    same(other: ResourceOperation): boolean { return this.code === other.code; }
+}
+
+export const resourceWeaken = new ResourceOperation(0);
+export const resourceUpgrade = new ResourceOperation(1);
+export const resourceLock = new ResourceOperation(2);
+export const resourceLoad = new ResourceOperation(3);
+export const resourceStore = new ResourceOperation(4);
 
 export class ResourceTarget implements ImplicitlyCopyable {
     readonly kind: "ResourceTarget";

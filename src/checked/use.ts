@@ -17,7 +17,7 @@ import type { Bodies, CheckedContext } from "../check/contexts.js";
 import type { Capture, CapturePlan } from "../check/environment.js";
 import type { ReleaseSlot } from "../check/release.js";
 import { type ReleaseKind, releaseName } from "./exits.js";
-import { type Closure, type MethodSelection, type Suspension, type Protection, type IndexSelection, type ResourceOperation, selectedSignature, selectedTypeArguments, sourceDeclaration, type ActionKind, type ValueCall } from "../check/operations.js";
+import { type Closure, type MethodSelection, type Suspension, type Protection, type IndexSelection, resourceWeaken, resourceUpgrade, resourceLock, resourceLoad, resourceStore, selectedSignature, selectedTypeArguments, sourceDeclaration, type ActionKind, type ValueCall } from "../check/operations.js";
 import { type ConversionRule, type NumericKind } from "../model/core.js";
 import type { ContextId, DeclarationId, NodeId, TypeId, WitnessId } from "../model/ids.js";
 import { type ArithmeticPolicy as ArithmeticPolicyKey, type NumericOperator as NumericOperatorKey, opAdd, opSubtract,
@@ -29,6 +29,8 @@ import type { Syntax } from "../syntax/tree.js";
 import type { PassingMode, Environment } from "../types/formation.js";
 import type { ProgramData } from "./data.js";
 import type { CoreRef, ContextRef, DeclarationRef, EntryRef, NodeRef, ScopeRef, TypeRef } from "./references.js";
+
+export type ResourceOperation = "Weaken" | "Upgrade" | "Lock" | "Load" | "Store";
 
 export type UseKind = ActionKind | "Method" | "MethodTemplate" | "StaticMethod" | "StaticMethodTemplate" |
     "Constructor" | "ConstructorTemplate" | "Function" | "FunctionTemplate" | "ExternalFunction" | "Interface" |
@@ -664,9 +666,16 @@ export class CheckedUse {
 
     resourceOperation(): ResourceOperation {
         const action = this.#data.bodies.actionAt(this.#node);
-        if (action !== null && action.kind === "ResourceCall") return action.target.operation;
-        if (action !== null && action.kind === "ResourceTarget") return action.operation;
-        throw new Error("Not a resource operation");
+        if (action === null || (action.kind !== "ResourceCall" && action.kind !== "ResourceTarget")) {
+            throw new Error("Not a resource operation");
+        }
+        const operation = action.kind === "ResourceCall" ? action.target.operation : action.operation;
+        if (operation.same(resourceWeaken)) return "Weaken";
+        if (operation.same(resourceUpgrade)) return "Upgrade";
+        if (operation.same(resourceLock)) return "Lock";
+        if (operation.same(resourceLoad)) return "Load";
+        if (operation.same(resourceStore)) return "Store";
+        throw new Error("Unknown resource operation");
     }
 
     payloadGuard(): NodeRef | null {

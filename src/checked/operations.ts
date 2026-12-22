@@ -10,8 +10,8 @@ import type { Bindings } from "../binding/scopes.js";
 import { updateOperator } from "../check/arithmetic.js";
 import type { Bodies, CheckedBody } from "../check/contexts.js";
 import type { CapturePlan } from "../check/environment.js";
-import type { Action, Comptime, Conversion, ExplicitCopy, ExplicitMove, ExternalCall, FinFrom,
-    MethodCall, MethodSelection, MoveClosure, ResourceCall, SourceCall, TypeTest } from "../check/operations.js";
+import { resourceLock, type Action, type Comptime, type Conversion, type ExplicitCopy, type ExplicitMove, type ExternalCall, type FinFrom,
+    type MethodCall, type MethodSelection, type MoveClosure, type ResourceCall, type SourceCall, type TypeTest } from "../check/operations.js";
 import { type CoreDeclaration, type CoreId, unreachable } from "../model/core.js";
 import { ContextId, type DeclarationId, NodeId, sameDeclarationId, sameTypeId, type TypeId } from "../model/ids.js";
 import { Error, type borrow, type uint32 } from "../platform/core.js";
@@ -124,7 +124,7 @@ function sameCallee(actual: Action | null, call: MethodCall | SourceCall | Exter
             && actual.declaration.index() === call.target.declaration.index() && actual.slot === call.target.slot
             && sameArguments(actual.actuals, call.target.actuals);
     }
-    if (call.kind === "ResourceCall") return actual.kind === "ResourceTarget" && actual.operation === call.target.operation
+    if (call.kind === "ResourceCall") return actual.kind === "ResourceTarget" && actual.operation.same(call.target.operation)
         && actual.base.index() === call.target.base.index();
     if (call.kind === "TypeTest") return actual.kind === "PatternTarget" && actual.operation.same(call.target.operation)
         && actual.pattern.index() === call.target.pattern.index();
@@ -394,7 +394,7 @@ export function checkOperations(syntax: Syntax, bindings: Bindings, headers: Hea
             }
             if (form.same(formUsing)) {
                 const lock = bodies.actionAt(syntax.ungroup(syntax.child(site, 1)));
-                if (lock === null || lock.kind !== "ResourceCall" || lock.target.operation !== "Lock"
+                if (lock === null || lock.kind !== "ResourceCall" || !lock.target.operation.same(resourceLock)
                     || headers.types().kind(operation.type) !== "Guard") throw new Error("Invalid guard source");
             }
             const annotation = syntax.localType(site);

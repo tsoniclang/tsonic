@@ -16,7 +16,7 @@ export type { CheckedExit, ExitKind, ExitRange } from "./checked/exits.js";
 export type { CoreRef, ContextRange, ContextRef, DeclarationRange, DeclarationRef, EntryRange, EntryRef, ModuleRange, ModuleRef,
     NodeRef, Read, ReferenceCode, ReferenceIssue, ScopeRef, TypeRef } from "./checked/references.js";
 export type { CheckedNode, ChildRange, NodeKind, NodeRange, SourceUnit } from "./checked/source.js";
-export type { ResourceOperation } from "./check/operations.js";
+export type { ResourceOperation } from "./checked/use.js";
 export type { InputCode, InputIssue } from "./model/admission.js";
 export type { Actual, Diagnostic, Diagnostics, Expected, Location, RelatedSites } from "./model/issues.js";
 export type { ChargeSite, Dimension, LimitIssue, SourceCode } from "./model/limits.js";

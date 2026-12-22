@@ -15,7 +15,7 @@ import { compareWide, negateWide, signedWide, wideInteger, wideWord } from "../p
 import { numeric } from "../types/formation.js";
 import { signedInteger, widthOf } from "../types/numbers.js";
 import type { BodyBuilder } from "./contexts.js";
-import type { Action } from "./operations.js";
+import { type Action, resourceLock } from "./operations.js";
 
 class Effect implements ImplicitlyCopyable {
     private readonly code: uint32;
@@ -37,7 +37,7 @@ function effect(syntax: Syntax, headers: Headers, action: Action): Effect | null
     if (action.kind === "Throw") return directEffect;
     if (action.kind === "Construct") return action.initializer === null ? null : invocationEffect;
     if (action.kind === "OperatorCall" || action.kind === "OperatorUpdate") return invocationEffect;
-    if (action.kind === "ResourceCall") return action.target.operation === "Lock" ? directEffect : null;
+    if (action.kind === "ResourceCall") return action.target.operation.same(resourceLock) ? directEffect : null;
     if (action.kind === "ExternalCall") {
         const external = headers.external.selected(syntax, action.target.declaration);
         return syntax.external(external).failure() === "Never" ? null : directEffect;

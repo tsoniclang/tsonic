@@ -1,3 +1,4 @@
+import { resourceLock } from "./operations.js";
 import type { Bindings } from "../binding/scopes.js";
 import type { DeclarationId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
@@ -58,7 +59,7 @@ export function acquireGuard(syntax: Syntax, bindings: Bindings, headers: mut<He
     owner: DeclarationId, writes: mut<Initialization>, node: NodeId, reports: mut<Reports>): boolean {
     const call = syntax.ungroup(syntax.child(node, 1));
     const action = builder.action(call);
-    if (action === null || action.kind !== "ResourceCall" || action.target.operation !== "Lock") {
+    if (action === null || action.kind !== "ResourceCall" || !action.target.operation.same(resourceLock)) {
         if (action !== null) reports.report(Finding.resource("LOCK01", syntax.span(call), syntax.span(node)));
         return false;
     }

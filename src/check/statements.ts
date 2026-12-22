@@ -35,7 +35,7 @@ import type { Invocation } from "./invocation.js";
 import { LocalFlow } from "./locals.js";
 import { Completion } from "./contexts.js";
 import { disposalRisk, failureEdge } from "./failures.js";
-import { type Action, selectedSignature } from "./operations.js";
+import { type Action, resourceLock, selectedSignature } from "./operations.js";
 import { Alternatives, argumentsReady, rankCandidates } from "./selection.js";
 import { prepareInputs } from "./static-inputs.js";
 
@@ -383,7 +383,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
                 continue;
             }
         }
-        if (!trial && fresh !== null && fresh.kind === "ResourceCall" && fresh.target.operation === "Lock"
+        if (!trial && fresh !== null && fresh.kind === "ResourceCall" && fresh.target.operation.same(resourceLock)
             && (!form.same(formUsing) || syntax.ungroup(syntax.child(root, 1)).index() !== node.index())) {
             reports.report(Finding.resource("LOCK01", syntax.span(node), null));
             return null;
