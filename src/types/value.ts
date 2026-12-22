@@ -445,11 +445,23 @@ export class Callable implements ImplicitlyCopyable {
 
 export class FailureOrigin {
     readonly first: Span;
-    readonly trail: List<Span>;
+    private trail: List<Span> | null;
 
     constructor(first: Span, trail: owned<List<Span>>) {
         this.first = first;
         this.trail = move(trail);
+    }
+
+    count(): uint32 {
+        if (this.trail === null) throw new Error("Missing failure trail");
+        return rowCount(this.trail);
+    }
+
+    takeTrail(this: owned<FailureOrigin>): List<Span> {
+        const trail = move(this.trail);
+        this.trail = null;
+        if (trail === null) throw new Error("Missing failure trail");
+        return move(trail);
     }
 }
 

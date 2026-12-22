@@ -10,7 +10,7 @@ import type { Span } from "../model/span.js";
 import type { Fault } from "../model/operators.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { FailureOrigin, LanguageError } from "../types/value.js";
@@ -36,7 +36,10 @@ export function failure(syntax: Syntax, request: NodeId, site: NodeId, stack: St
     cause: EvaluationFailureCode, reports: mut<Reports>): null {
     const primary = syntax.span(request);
     const trace = origin(syntax, primary, site, stack, reports);
-    if (trace !== null) reports.report(Finding.constant(cause.evaluationFailure, primary, trace.first, trace.trail, null));
+    if (trace !== null) {
+        const first = trace.first;
+        reports.report(Finding.constant(cause.evaluationFailure, primary, first, move(trace).takeTrail(), null));
+    }
     return null;
 }
 
@@ -80,7 +83,7 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
         if (problem !== null && problem.origin !== null) error = problem;
         else {
             if (fresh === null) throw new Error("Missing first failure");
-            if (!reports.admitEvaluationBytes(originSite, 48 + rowCount(fresh.trail) * 16)) return false;
+            if (!reports.admitEvaluationBytes(originSite, 48 + fresh.count() * 16)) return false;
             const id = calls.retainFailure(move(fresh));
             error = problem === null ? new LanguageError(types.errorType(), reason, null, id)
                 : new LanguageError(problem.type, reason, problem.text, id);
@@ -95,7 +98,8 @@ function unwind(syntax: Syntax, types: mut<Types>, request: NodeId, site: NodeId
 }
 
 function escaped(primary: Span, trace: owned<FailureOrigin>, reason: Fault, reports: mut<Reports>): boolean {
-    reports.report(Finding.constant(issueCONST04, primary, trace.first, trace.trail, reason));
+    const first = trace.first;
+    reports.report(Finding.constant(issueCONST04, primary, first, move(trace).takeTrail(), reason));
     return false;
 }
 

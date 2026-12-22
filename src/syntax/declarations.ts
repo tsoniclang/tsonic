@@ -9,7 +9,8 @@ import { tokenAssign, tokenAt, tokenColon, tokenComma, tokenDot, tokenEnd, token
     tokenStar, tokenWord } from "../model/token.js";
 import { Finding, type Reports } from "../model/issues.js";
 import { SourceCursor } from "../model/source.js";
-import type { UnitSource } from "../model/project.js";
+import type { SourceText } from "../platform/text.js";
+import type { ModuleKey, UnitSource } from "../model/project.js";
 import { Span } from "../model/span.js";
 import { move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Completions } from "./events.js";
@@ -27,28 +28,26 @@ function memberFollows(scanner: mut<Scanner>, allowLineBreak: boolean): boolean 
 
 class Parser {
     private scanner: Scanner;
-    private builder: SyntaxBuilder;
     private depth: uint32;
 
-    constructor(unit: owned<UnitSource>, cursor: mut<SourceCursor>) {
+    constructor(key: ModuleKey, source: SourceText, cursor: mut<SourceCursor>) {
         this.depth = 0;
-        this.scanner = new Scanner(unit.key(), unit.text(), cursor);
-        this.builder = new SyntaxBuilder(move(unit));
+        this.scanner = new Scanner(key, source, cursor);
     }
 
-    parse(this: owned<Parser>, reports: mut<Reports>): TreeRows | null {
+    parse(this: owned<Parser>, builder: owned<SyntaxBuilder>, reports: mut<Reports>): TreeRows | null {
         let complete = true;
         if (!this.scanner.scan(reports)) return null;
         while (!this.scanner.kind().same(tokenEnd)) {
             this.depth = 0;
-            if (!this.declaration(reports)) {
+            if (!this.declaration(builder, reports)) {
                 if (reports.stopped()) return null;
                 complete = false;
                 if (!this.recover(reports)) break;
             }
         }
         if (reports.stopped()) return null;
-        return this.builder.finish(complete);
+        return move(builder).finish(complete);
     }
 
     private parameters(this: mut<Parser>, events: mut<Completions>, receiver: boolean, reports: mut<Reports>): boolean {
@@ -87,7 +86,7 @@ class Parser {
         return !this.scanner.kind().same(tokenLess) || typeParameters(this.scanner, events, reports);
     }
 
-    private alias(this: mut<Parser>, start: uint32, exported: boolean, reports: mut<Reports>): boolean {
+    private alias(this: mut<Parser>, builder: mut<SyntaxBuilder>, start: uint32, exported: boolean, reports: mut<Reports>): boolean {
         let events = new Completions();
         if (!this.typeHead(events, reports)) return false;
         if (!this.scanner.kind().same(tokenAssign)) return failure(this.scanner, reports, "Assign", "TypeAlias", false);
@@ -98,7 +97,7 @@ class Parser {
         }
         const end = terminated ? this.scanner.end() : events.lastEnd();
         events.close(formTypeAlias, this.scanner.range(start, end), 0);
-        if (!this.builder.appendItem(exported, events, reports, null)) return false;
+        if (!builder.appendItem(exported, events, reports, null)) return false;
         return !terminated || this.scanner.scan(reports);
     }
 
@@ -264,7 +263,7 @@ class Parser {
         return this.callable(formRequirement, name.start(), first, name, events, reports);
     }
 
-    private aggregate(this: mut<Parser>, start: uint32, leadingExport: boolean, reports: mut<Reports>): boolean {
+    private aggregate(this: mut<Parser>, builder: mut<SyntaxBuilder>, start: uint32, leadingExport: boolean, reports: mut<Reports>): boolean {
         let exported = leadingExport;
         let events = new Completions();
         const contract = keyword(this.scanner, "interface");
@@ -298,37 +297,37 @@ class Parser {
             } else if (!this.member(events, reports)) return false;
         }
         events.close(contract ? formInterface : formClass, this.scanner.range(start, this.scanner.end()), 0);
-        return this.builder.appendItem(exported, events, reports, null) && this.scanner.scan(reports);
+        return builder.appendItem(exported, events, reports, null) && this.scanner.scan(reports);
     }
 
-    private declaration(this: mut<Parser>, reports: mut<Reports>): boolean {
+    private declaration(this: mut<Parser>, builder: mut<SyntaxBuilder>, reports: mut<Reports>): boolean {
         const start = this.scanner.start();
         if (keyword(this.scanner, "import")) {
             if (!this.scanner.scan(reports)) return false;
             const types = keyword(this.scanner, "type");
             if (types && !this.scanner.scan(reports)) return false;
-            return readModuleList(this.scanner, this.builder, start, types ? formTypeImport : formImport, reports);
+            return readModuleList(this.scanner, builder, start, types ? formTypeImport : formImport, reports);
         }
         const exported = this.scanner.kind().same(tokenExport);
         if (exported && !this.scanner.scan(reports)) return false;
         if (keyword(this.scanner, "interface") || keyword(this.scanner, "class") || this.scanner.kind().same(tokenAt)) {
-            return this.aggregate(start, exported, reports);
+            return this.aggregate(builder, start, exported, reports);
         }
         if (keyword(this.scanner, "const")) {
             let events = new Completions();
             const unmatched = readConstant(this.scanner, events, start, reports);
-            if (unmatched === null) return this.builder.appendItem(exported, events, reports, null);
+            if (unmatched === null) return builder.appendItem(exported, events, reports, null);
             this.depth = unmatched;
             return false;
         }
         const types = keyword(this.scanner, "type");
         if (types && !this.scanner.scan(reports)) return false;
         if (exported && this.scanner.kind().same(tokenLBrace)) {
-            return readModuleList(this.scanner, this.builder, start, types ? formTypeExport : formExportList, reports);
+            return readModuleList(this.scanner, builder, start, types ? formTypeExport : formExportList, reports);
         }
         if (types) {
             if (this.scanner.lineBefore()) return failure(this.scanner, reports, "BindingName", "Declaration", false);
-            return this.alias(start, exported, reports);
+            return this.alias(builder, start, exported, reports);
         }
         const external = keyword(this.scanner, "declare");
         let modifier: FunctionModifier | null = null;
@@ -349,7 +348,7 @@ class Parser {
         const name = this.scanner.span();
         if (!binding(this.scanner, events, reports)) return false;
         if (!this.callable(external ? formExternalFunction : formFunction, start, 0, name, events, reports)) return false;
-        if (!this.builder.appendItem(exported, events, reports, modifier)) return false;
+        if (!builder.appendItem(exported, events, reports, modifier)) return false;
         return (external && !this.scanner.kind().same(tokenSemicolon)) || this.scanner.scan(reports);
     }
 
@@ -376,7 +375,7 @@ class Parser {
 export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): ParsedFile | null {
     if (!reports.admitNodes(chargeModule, 1, new Span(unit.key(), 0, 0))) return null;
     let cursor = new SourceCursor(unit.text());
-    const rows = new Parser(move(unit), cursor).parse(reports);
+    const rows = new Parser(unit.key(), unit.text(), cursor).parse(new SyntaxBuilder(move(unit)), reports);
     if (rows === null) return null;
     while (cursor.read() !== null) continue;
     return new ParsedFile(move(rows), move(cursor));

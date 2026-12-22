@@ -4,7 +4,7 @@ import { formClass, formExportList, formExternalFunction, formFunction, formImpo
 import { type StandardModule, CoreCatalog, type CoreDeclaration, typeRole, valueRole } from "../model/core.js";
 import { DeclarationId, type NameId, NodeId } from "../model/ids.js";
 import { Finding, type Reports } from "../model/issues.js";
-import { move, Error, invalidRange, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../platform/pair-index.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
@@ -338,19 +338,19 @@ export class Links {
         this.resolved = createList<NamedLink>();
     }
 
-    static bind(closure: Closure, heads: Heads, reports: mut<Reports>): Links | null {
+    static bind(syntax: Syntax, closure: Closure, heads: Heads, reports: mut<Reports>): Links | null {
         let links = new Links();
-        const order = new Components(closure);
+        const order = new Components(syntax, closure);
         for (let component: uint32 = 0; component < order.count(); component += 1) {
             const start = rowCount(links.groups);
             for (let index = order.start(component); index < order.end(component); index += 1) {
-                links.collect(closure, heads, order.file(index));
+                links.collect(syntax, closure, heads, order.file(index));
             }
             const end = rowCount(links.groups);
             if (start === end) continue;
             let stack = new Uint32Vector(end - start);
             for (let position = start; position < end; position += 1) {
-                if (rowAt(links.groups, position).waiting() && !links.resolve(closure.syntax, heads, position, stack, reports)) return null;
+                if (rowAt(links.groups, position).waiting() && !links.resolve(syntax, heads, position, stack, reports)) return null;
             }
         }
         return move(links);
@@ -360,8 +360,7 @@ export class Links {
         return this.index.lookup(name.index(), external ? 1 : 0);
     }
 
-    private collect(this: mut<Links>, closure: Closure, heads: Heads, position: uint32): void {
-        const syntax: borrow<Syntax> = closure.syntax;
+    private collect(this: mut<Links>, syntax: Syntax, closure: Closure, heads: Heads, position: uint32): void {
         const file = syntax.file(position);
         const root = file.root();
         let path: uint32 = 0;

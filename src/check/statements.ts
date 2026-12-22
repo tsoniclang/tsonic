@@ -33,7 +33,7 @@ import { checkCount } from "./arithmetic.js";
 import { contextualArrow } from "./closures.js";
 import type { BodyBuilder } from "./contexts.js";
 import { applyAlternatives, forgetReplacements, knownEffects } from "./effects.js";
-import { assignedCase, type Edges } from "./refinement.js";
+import { assignedCase } from "./refinement.js";
 import { checkResult, decide, Visit } from "./expressions.js";
 import { PendingLiteral, resolveOperands } from "./literals.js";
 import { Initialization } from "./initialization.js";
@@ -41,7 +41,7 @@ import type { Invocation } from "./invocation.js";
 import { LocalFlow } from "./locals.js";
 import { Completion } from "./contexts.js";
 import { disposalRisk, failureEdge } from "./failures.js";
-import { type Action, resourceLock, selectedSignature } from "./operations.js";
+import { type Action, type Branch, resourceLock, selectedSignature } from "./operations.js";
 import { Alternatives, argumentsReady, rankCandidates } from "./selection.js";
 import { prepareInputs } from "./static-inputs.js";
 
@@ -218,7 +218,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
     const annotation = form.same(formLet) || form.same(formConst) ? syntax.localType(root) : null;
     const destination = rowAt(cursor.pending, 0).expected;
     const returnsValue = form.same(formReturn) && cursor.returnsValue(headers);
-    let composed: Edges | null = null;
+    let composed: Branch | null = null;
     while (rowCount(cursor.pending) !== 0) {
         const depth = rowCount(cursor.pending);
         let current = editLast(cursor.pending);
@@ -311,7 +311,7 @@ function walk(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: 
             if (reports.stopped()) return null;
             continue;
         }
-        let branch: Edges | null = null;
+        let branch: Branch | null = null;
         if (kind.same(formLogicalAnd) || kind.same(formLogicalOr)) {
             composed = current.compose(syntax, builder, definition, headers, locals, move(composed), reports);
             if (composed === null) return null;

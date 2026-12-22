@@ -1,7 +1,8 @@
 import { chargePublication } from "../model/charges.js";
 import { move, type owned } from "../platform/core.js";
 import { isLeft, takeLeft, takeRight } from "../platform/choice.js";
-import { discover } from "../binding/closure.js";
+import { Uint32Vector } from "../platform/uint32-vector.js";
+import { Closure } from "../binding/closure.js";
 import { ModulePaths } from "../binding/paths.js";
 import { selectRoots } from "../binding/modules.js";
 import { bindProject } from "../binding/scopes.js";
@@ -32,9 +33,11 @@ export function checkSource(project: SourceProject): Outcome {
     let reports = new Reports(input.limits(), problems.takeWork());
     const prelude = input.prelude;
     const application = input.isApplication();
-    const discovered = discover(move(input), roots, paths, reports);
+    let closure = new Closure();
+    let positions = new Uint32Vector(input.rootCount());
+    const discovered = closure.discover(move(input), roots, paths, positions, reports);
     if (discovered === null) return Outcome.limited(move(reports).limit());
-    const bindings = bindProject(discovered.closure, prelude, reports);
+    const bindings = bindProject(move(discovered), closure, prelude, reports);
     if (bindings === null) return Outcome.limited(move(reports).limit());
     const syntax = bindings.syntax();
     let headers = resolveHeaders(bindings, reports);
@@ -43,11 +46,11 @@ export function checkSource(project: SourceProject): Outcome {
     if (bodies === null) return Outcome.limited(move(reports).limit());
     let selected: DeclarationId | null = null;
     if (application) {
-        selected = selectApplication(syntax, syntax.file(discovered.roots.at(0)), bindings, headers, reports);
+        selected = selectApplication(syntax, syntax.file(positions.at(0)), bindings, headers, reports);
         if (reports.stopped()) return Outcome.limited(move(reports).limit());
         if (selected === null) return Outcome.rejected(reports.rejection(syntax));
     }
     if (reports.hasErrors()) return Outcome.rejected(reports.rejection(syntax));
     if (!syntax.admitPass(chargePublication, reports)) return Outcome.limited(move(reports).limit());
-    return Outcome.accepted(finish(discovered.roots, move(bindings), move(headers), move(bodies), selected));
+    return Outcome.accepted(finish(move(positions), move(bindings), move(headers), move(bodies), selected));
 }

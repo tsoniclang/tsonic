@@ -15,7 +15,7 @@ import type { Partition, Types } from "../types/formation.js";
 import type { BodyBuilder } from "./contexts.js";
 import type { Initialization, Split } from "./initialization.js";
 import type { LocalFlow } from "./locals.js";
-import { Refinement, Refinements } from "./operations.js";
+import { Branch, Refinement, Refinements } from "./operations.js";
 
 export function installedType(syntax: Syntax, builder: BodyBuilder, assignment: NodeId): TypeId {
     const source = syntax.child(assignment, syntax.childCount(assignment) - 1);
@@ -41,29 +41,19 @@ export function assignedCase(syntax: Syntax, builder: BodyBuilder, owner: NodeId
     return true;
 }
 
-export class Edges {
-    readonly outcome: BranchOutcome;
-    readonly refinement: Refinements | null;
-
-    constructor(outcome: BranchOutcome, refinement: owned<Refinements | null>) {
-        this.outcome = outcome;
-        this.refinement = move(refinement);
-    }
-}
-
 function edges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types,
-    subject: NodeId, partition: Partition, positive: boolean, writes: mut<Initialization>): Edges {
+    subject: NodeId, partition: Partition, positive: boolean, writes: mut<Initialization>): Branch {
     const whenTrue = positive ? partition.matched : partition.remaining;
     const whenFalse = positive ? partition.remaining : partition.matched;
     const outcome = types.kind(whenTrue).same(kindNever) ? elseOnly : types.kind(whenFalse).same(kindNever) ? thenOnly : eitherArm;
     const place = writes.locate(builder.ops, syntax, owner, builder.action(syntax.ungroup(subject)));
-    if (place === null || place.uncertain !== null) return new Edges(outcome, null);
+    if (place === null || place.uncertain !== null) return new Branch(outcome, null);
     const proof = syntax.span(subject);
-    return new Edges(outcome, new Refinements(new Refinement(place, whenTrue, whenFalse, proof, proof)));
+    return new Branch(outcome, new Refinements(new Refinement(place, whenTrue, whenFalse, proof, proof)));
 }
 
 function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: mut<Types>, test: NodeId,
-    composed: owned<Edges | null>, writes: mut<Initialization>, reports: mut<Reports>): Edges | null {
+    composed: owned<Branch | null>, writes: mut<Initialization>, reports: mut<Reports>): Branch | null {
     let node = syntax.ungroup(test);
     let positive = true;
     while (syntax.kind(node).same(formLogicalNot)) {
@@ -83,10 +73,10 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
             else reversed.prepend(move(opposite));
         }
         const truth = composed.outcome;
-        return new Edges(branchOutcome(truth.second, truth.first), move(reversed));
+        return new Branch(branchOutcome(truth.second, truth.first), move(reversed));
     }
     if (action !== null && (action.kind.same(actTrue) || action.kind.same(actFalse))) {
-        return new Edges((action.kind.same(actTrue)) === positive ? thenOnly : elseOnly, null);
+        return new Branch((action.kind.same(actTrue)) === positive ? thenOnly : elseOnly, null);
     }
     if (action !== null && action.kind.same(actTypeTest)) {
         return edges(syntax, builder, owner, types, syntax.argument(node, 0), builder.ops.test.get(action).partition, positive, writes);
@@ -106,14 +96,14 @@ function partitionEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, typ
 }
 
 export function testEdges(syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>, test: NodeId,
-    composed: owned<Edges | null>, locals: mut<LocalFlow>, reports: mut<Reports>): Edges | null {
+    composed: owned<Branch | null>, locals: mut<LocalFlow>, reports: mut<Reports>): Branch | null {
     const action = builder.action(test);
     if (action === null || !headers.types().kind(action.type).same(kindBoolean)) return null;
     const result = partitionEdges(syntax, builder, owner, headers.editTypes(), test, move(composed), locals.writes, reports);
     if (result !== null || reports.stopped() || !locals.writes.live()) return move(result);
     const truth = locals.constants().truth(syntax, builder, headers, test, reports);
     if (truth === null) return null;
-    return new Edges(truth, null);
+    return new Branch(truth, null);
 }
 
 export function applyEdge(writes: mut<Initialization>, types: Types, refinement: Refinements | null, first: boolean,
@@ -179,7 +169,7 @@ function evaluatedLeft(left: Refinements | null, right: Refinements | null, writ
 
 function logicalResult(types: mut<Types>, writes: Initialization, and: boolean, additions: Refinements | null,
     rightFacts: Refinements | null, right: BranchOutcome, runs: boolean, skips: boolean, site: Span,
-    reports: mut<Reports>): Edges | null {
+    reports: mut<Reports>): Branch | null {
     const direct = runs && right.allows(and);
     const indirect = runs && right.allows(!and);
     let combined: Refinements | null = null;
@@ -205,21 +195,21 @@ function logicalResult(types: mut<Types>, writes: Initialization, and: boolean, 
     }
     const positive = and ? direct : skips || indirect;
     const negative = and ? skips || indirect : direct;
-    return new Edges(branchOutcome(positive, negative), move(combined));
+    return new Branch(branchOutcome(positive, negative), move(combined));
 }
 
 export class ExpressionChoice {
     private readonly live: boolean;
     private split: Split;
     private readonly runs: boolean;
-    private readonly test: Refinements | null;
+    private readonly decision: Branch | null;
     private readonly site: Span;
     readonly order: ArmOrder;
     private first: boolean;
     private second: boolean;
     private inSecond: boolean;
 
-    constructor(order: ArmOrder, node: NodeId, site: Span, decision: owned<Edges | null>, writes: mut<Initialization>,
+    constructor(order: ArmOrder, node: NodeId, site: Span, decision: owned<Branch | null>, writes: mut<Initialization>,
         types: Types, reports: mut<Reports>) {
         this.inSecond = false;
         this.order = order;
@@ -231,9 +221,9 @@ export class ExpressionChoice {
         this.first = outcome.allows(taken);
         this.runs = this.first;
         this.second = outcome.allows(!taken);
-        this.test = decision === null ? null : decision.refinement;
+        this.decision = move(decision);
         writes.enter(this.live && this.first);
-        applyEdge(writes, types, this.test, taken, site, reports);
+        applyEdge(writes, types, this.decision === null ? null : this.decision.refinement, taken, site, reports);
     }
 
     stop(this: mut<ExpressionChoice>): void {
@@ -258,15 +248,15 @@ export class ExpressionChoice {
         this.inSecond = true;
         writes.enter(this.live && this.second);
         if (!this.runs && this.order.logical()) return true;
-        return applyEdge(writes, types, this.test, !this.order.firstWhenTrue(), this.site, reports);
+        return applyEdge(writes, types, this.decision === null ? null : this.decision.refinement, !this.order.firstWhenTrue(), this.site, reports);
     }
 
     compose(this: mut<ExpressionChoice>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, locals: mut<LocalFlow>,
-        headers: mut<Headers>, node: NodeId, composed: owned<Edges | null>, reports: mut<Reports>): Edges | null {
+        headers: mut<Headers>, node: NodeId, composed: owned<Branch | null>, reports: mut<Reports>): Branch | null {
         if (!this.order.logical()) throw new Error("Expected a logical choice");
         const right = testEdges(syntax, builder, owner, headers, syntax.child(node, 1), move(composed), locals, reports);
         if (reports.stopped()) return null;
-        const additions = evaluatedLeft(this.test, right === null ? null : right.refinement, locals.writes, this.site, reports);
+        const additions = evaluatedLeft(this.decision === null ? null : this.decision.refinement, right === null ? null : right.refinement, locals.writes, this.site, reports);
         if (reports.stopped() || !this.alternate(locals.writes, headers.types(), reports)) return null;
         return logicalResult(headers.editTypes(), locals.writes, this.order.firstWhenTrue(), additions,
             right === null ? null : right.refinement, right === null ? eitherArm : right.outcome,
@@ -287,6 +277,6 @@ export class ExpressionChoice {
 }
 
 export function absentEdges(syntax: Syntax, builder: BodyBuilder, owner: NodeId, types: Types,
-    test: NodeId, partition: Partition | null, writes: mut<Initialization>): Edges {
-    return partition === null ? new Edges(elseOnly, null) : edges(syntax, builder, owner, types, test, partition, true, writes);
+    test: NodeId, partition: Partition | null, writes: mut<Initialization>): Branch {
+    return partition === null ? new Branch(elseOnly, null) : edges(syntax, builder, owner, types, test, partition, true, writes);
 }

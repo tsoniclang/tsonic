@@ -911,6 +911,6 @@ export function bindLoan(syntax: Syntax, bindings: Bindings, owner: DeclarationI
     if (!writes.live()) return true;
     if (!Loans.acquire(syntax, writes, sources, syntax.span(operand), reports, null)) return false;
     if (local) Loans.bind(writes, node, access.mutable(), move(sources), node);
-    else if (returning && contract !== null) Loans.bind(writes, node, access.mutable(), protection ?? sources, scope);
+    else if (returning && contract !== null) Loans.bind(writes, node, access.mutable(), protection === null ? move(sources) : move(protection), scope);
     return true;
 }

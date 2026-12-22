@@ -998,8 +998,8 @@ export class Actions {
         return this.finFrom.add(this.history, actFinFrom, type, move(value));
     }
 
-    addBranch(this: mut<Actions>, type: TypeId, outcome: BranchOutcome, refinement: owned<Refinements | null>): Action {
-        return this.branch.add(this.history, actBranch, type, new Branch(outcome, move(refinement)));
+    addBranch(this: mut<Actions>, type: TypeId, value: owned<Branch>): Action {
+        return this.branch.add(this.history, actBranch, type, move(value));
     }
 
     addProtection(this: mut<Actions>, type: TypeId, catches: boolean, finalizes: boolean, resumes: boolean, continues: boolean): Action {

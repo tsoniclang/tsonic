@@ -29,7 +29,7 @@ import { numericOperator } from "../syntax/events.js";
 import type { Syntax } from "../syntax/tree.js";
 import { type Types } from "../types/formation.js";
 import { accepts, supportsCopy, joinAbsence } from "../types/relations.js";
-import { absentEdges, armOrder, Edges, ExpressionChoice, testEdges } from "./refinement.js";
+import { absentEdges, armOrder, ExpressionChoice, testEdges } from "./refinement.js";
 import { arithmetic, candidatesFor, updateOperator } from "./arithmetic.js";
 import { Alternatives, Candidates } from "./selection.js";
 import { valueMode, type ResultMode } from "../types/origins.js";
@@ -38,7 +38,7 @@ import { declareLocal, type LocalFlow } from "./locals.js";
 import { assignProjection, receiver, selectMember } from "./members.js";
 import { ChoiceArm, type PendingLiteral, PendingOperands } from "./literals.js";
 import type { BodyBuilder } from "./contexts.js";
-import { type Action, evaluation, NamedFunction } from "./operations.js";
+import { type Action, Branch, evaluation, NamedFunction } from "./operations.js";
 
 export class Visit {
     acknowledgement: NodeId | null;
@@ -204,7 +204,7 @@ export class Visit {
     }
 
     beforeArm(this: mut<Visit>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>,
-        locals: mut<LocalFlow>, composed: owned<Edges | null>, reports: mut<Reports>): void {
+        locals: mut<LocalFlow>, composed: owned<Branch | null>, reports: mut<Reports>): void {
         if (this.next === 2 && this.choice !== null && this.choice.order.conditional()) {
             this.choice.alternate(locals.writes, headers.types(), reports);
             return;
@@ -214,7 +214,7 @@ export class Visit {
         if (order === null) return;
         const test = syntax.child(this.node, 0);
         const site = syntax.span(this.node);
-        let decision: Edges | null;
+        let decision: Branch | null;
         if (order.coalescing()) {
             const subject = builder.action(test);
             const cases = subject === null ? null : partitionAbsence(headers.editTypes(), subject.type, reports, site);
@@ -225,12 +225,12 @@ export class Visit {
             decision = testEdges(syntax, builder, owner, headers, test, move(composed), locals, reports);
             if (reports.stopped()) return;
         }
-        if (this.blocked) decision = new Edges(neitherArm, null);
+        if (this.blocked) decision = new Branch(neitherArm, null);
         this.choice = new ExpressionChoice(order, this.node, site, move(decision), locals.writes, headers.types(), reports);
     }
 
     compose(this: mut<Visit>, syntax: Syntax, builder: mut<BodyBuilder>, owner: NodeId, headers: mut<Headers>,
-        locals: mut<LocalFlow>, composed: owned<Edges | null>, reports: mut<Reports>): Edges | null {
+        locals: mut<LocalFlow>, composed: owned<Branch | null>, reports: mut<Reports>): Branch | null {
         if (this.choice === null) throw new Error("Missing logical choice");
         return this.choice.compose(syntax, builder, owner, locals, headers, this.node, move(composed), reports);
     }
@@ -496,7 +496,7 @@ export function checkResult(syntax: Syntax, builder: mut<BodyBuilder>, headers: 
 }
 
 export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>, owner: DeclarationId, builder: mut<BodyBuilder>,
-    visit: mut<Visit>, locals: mut<LocalFlow>, composed: owned<Edges | null>, reports: mut<Reports>): Action | null {
+    visit: mut<Visit>, locals: mut<LocalFlow>, composed: owned<Branch | null>, reports: mut<Reports>): Action | null {
     const node = visit.node;
     const operator = visit.operator;
     if (operator !== null) {
@@ -509,12 +509,12 @@ export function decide(syntax: Syntax, bindings: Bindings, headers: mut<Headers>
     if (kind.same(formWhile) || kind.same(formFor) || kind.same(formIf)) {
         const test = kind.same(formIf) ? syntax.child(node, 0) : syntax.loopTest(node);
         const result = headers.editTypes().primitive(kindVoid);
-        if (test === null) return builder.ops.addBranch(result, thenOnly, null);
+        if (test === null) return builder.ops.addBranch(result, new Branch(thenOnly, null));
         if (!condition(syntax, builder, headers.types(), test, reports)) return null;
-        if (visit.blocked) return builder.ops.addBranch(result, neitherArm, null);
+        if (visit.blocked) return builder.ops.addBranch(result, new Branch(neitherArm, null));
         const edges = testEdges(syntax, builder, bindings.definition(owner), headers, test, move(composed), locals, reports);
         if (reports.stopped()) return null;
-        return builder.ops.addBranch(result, edges === null ? eitherArm : edges.outcome, edges === null ? null : edges.refinement);
+        return builder.ops.addBranch(result, edges === null ? new Branch(eitherArm, null) : move(edges));
     }
     if (kind.same(formTrueLiteral)) return evaluation(actTrue, headers.editTypes().primitive(kindBoolean));
     if (kind.same(formFalseLiteral)) return evaluation(actFalse, headers.editTypes().primitive(kindBoolean));

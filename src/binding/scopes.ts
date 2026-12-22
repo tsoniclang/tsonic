@@ -793,12 +793,12 @@ function bindParameters(syntax: Syntax, rows: mut<BindingRows>, declaration: Dec
     return true;
 }
 
-export function bindProject(closure: owned<Closure>, prelude: boolean, reports: mut<Reports>): Bindings | null {
+export function bindProject(syntax: owned<Syntax>, closure: Closure, prelude: boolean, reports: mut<Reports>): Bindings | null {
     if (reports.stopped()) return null;
-    if (!closure.syntax.admitPass(chargeBinding, reports)) return null;
-    let rows = new BindingRows(closure.syntax, prelude);
-    if (!heads(closure.syntax, rows, reports)) return null;
-    const symbols = Links.bind(closure, rows.heads, reports);
+    if (!syntax.admitPass(chargeBinding, reports)) return null;
+    let rows = new BindingRows(syntax, prelude);
+    if (!heads(syntax, rows, reports)) return null;
+    const symbols = Links.bind(syntax, closure, rows.heads, reports);
     if (symbols === null) return null;
-    return Bindings.resolve(closure.syntax, move(rows), move(symbols), reports);
+    return Bindings.resolve(move(syntax), move(rows), move(symbols), reports);
 }

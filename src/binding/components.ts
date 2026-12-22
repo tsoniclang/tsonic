@@ -2,6 +2,7 @@ import type { mut, uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import { editLast } from "../platform/stack.js";
 import { Uint32Vector } from "../platform/uint32-vector.js";
+import type { Syntax } from "../syntax/tree.js";
 import type { Closure } from "./closure.js";
 
 class Visit {
@@ -20,8 +21,8 @@ export class Components {
     private order: Uint32Vector;
     private limits: Uint32Vector;
 
-    constructor(closure: Closure) {
-        const count = closure.syntax.fileCount();
+    constructor(syntax: Syntax, closure: Closure) {
+        const count = syntax.fileCount();
         this.order = new Uint32Vector(count);
         this.limits = new Uint32Vector(count);
         let visits = createList<Visit>();
@@ -41,7 +42,7 @@ export class Components {
             appendRow(visits, new Visit(file, serial));
             while (rowCount(visits) !== 0) {
                 let visit = editLast(visits);
-                if (visit.edge < closure.syntax.file(visit.file).parsed.pathCount()) {
+                if (visit.edge < syntax.file(visit.file).parsed.pathCount()) {
                     const edge = closure.target(visit.file, visit.edge);
                     visit.edge += 1;
                     if (edge === null || edge.file === null) continue;
