@@ -12,6 +12,7 @@ import { appendRow, createList, editRow, type List, rowAt } from "../platform/li
 import { ClassHeader, FieldHeader, type Headers } from "../signatures/publication.js";
 import { kindNominal } from "../types/domains.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
+import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
 import type { ProgramRows } from "./program.js";
 
 // Follow all fields for layout. A cleanup reaches its containers only along owned fields.
@@ -37,6 +38,20 @@ export class Layouts {
     count(): uint32 { return this.order.count(); }
     at(position: uint32): TypeId { return this.order.at(position); }
     hook(type: TypeId): DeclarationId | null { return this.headers.dropHook(this.headers.types().nominalOwner(type)); }
+
+    terminal(declaration: DeclarationId): boolean {
+        const decorator = this.bindings.decorator(declaration);
+        return decorator !== null && decorator.isFinishDecorator();
+    }
+
+    duty(type: TypeId): Duty {
+        const types = this.headers.types();
+        if (!types.kind(type).same(kindNominal)) return dutyNothing;
+        const owner = types.nominalOwner(type);
+        if (this.headers.requiresFinish(owner)) return dutyFinish;
+        if (this.releasesValue(type)) return dutyRelease;
+        return types.nominalCapability(type).implicit() ? dutyNothing : dutyPlain;
+    }
 
     fieldCount(type: TypeId): uint32 {
         const types = this.headers.types();

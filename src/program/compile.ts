@@ -90,8 +90,9 @@ class Bodies {
             const body = rowAt(this.pending, i);
             if (body === null) continue;
             const instance = new Id<InstanceKey>(i);
-            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants)
-                : new BodyEvidence(syntax, this.privateConstants);
+            const id = demand.at(i);
+            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants, demand.layouts, id)
+                : new BodyEvidence(syntax, this.privateConstants, demand.layouts, id);
             if (!scan(summaries, instance, body, evidence, reports)) return null;
         }
         return solve(move(summaries));
@@ -105,8 +106,9 @@ class Bodies {
         for (let i: uint32 = 0; i < demand.count(); i += 1) {
             const body = exchangeRow<Body | null>(this.pending, i, null);
             if (body === null) continue;
-            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants)
-                : new BodyEvidence(syntax, this.privateConstants);
+            const id = demand.at(i);
+            const evidence = i < this.published ? new BodyEvidence(syntax, rows.constants, demand.layouts, id)
+                : new BodyEvidence(syntax, this.privateConstants, demand.layouts, id);
             const checked = verify(move(body), effects, evidence, reports);
             if (reports.stopped()) return;
             if (checked === null || i >= this.published || reports.hasErrors()) continue;

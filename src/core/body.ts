@@ -46,7 +46,8 @@ export class BodyRows {
 
 // The body of a function, of an arrow or of a constant that is evaluated by the compiler.
 export class Body {
-    readonly rows: BodyRows;
+    // Only verify still adds rows: the places that its releases name.
+    rows: BodyRows;
     readonly inputs: Run<Slot>;
     readonly captures: Run<Slot>;
     readonly result: SlotId | null;

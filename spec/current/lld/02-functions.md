@@ -45,8 +45,6 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | verify/scan | Notes the own failures and the calls of one body | Propagation |
 | verify/rule | What a rule does when an operation takes its inputs, gives its result, or control leaves a scope | Order of operations |
 | verify/forward | One walk along control: joins, rounds of loops, ends of scopes | Decisions of a rule |
-| verify/initialization | Which slots hold a value, and LOCAL01 | Mutability |
-| verify/exits | The releases for each scope and each edge out of it | Whether a read is legal |
 | verify/verify | Run the walk, complete the facts and make the `Verified` | Publishing a program |
 | program/entries | Application main and library exports | Repeating name resolution |
 | program/demand | Stable instance identities, queue and reachability | Overload ranking |

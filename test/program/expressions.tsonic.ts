@@ -43,7 +43,7 @@ function verified(context: Context, body: TypedBody, demand: mut<Demand>, report
         if (result === null) throw new Error("Missing result");
         summaries.declare(!demand.kind(result).same(kindNever));
     }
-    const evidence = new BodyEvidence(context.bindings.syntax(), constants);
+    const evidence = new BodyEvidence(context.bindings.syntax(), constants, demand.layouts, context.declaration);
     if (!scan(summaries, instance, lowered, evidence, reports)) throw new Error("Stopped collecting effects");
     const effects = solve(move(summaries));
     const checked = verify(move(lowered), effects, evidence, reports);

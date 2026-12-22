@@ -1,21 +1,21 @@
 import { Id } from "../base/id.js";
-import { Table } from "../base/table.js";
 import type { Block } from "../core/block.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import { BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, ThrowExit } from "../core/control.js";
 import { Edge, wayCompleted, wayFailed, wayLeft } from "../core/edge.js";
-import { rootScope, type ScopeId } from "../core/marks.js";
-import type { OperationId, OperationRow } from "../core/operation.js";
+import { rootScope } from "../core/marks.js";
+import type { OperationId } from "../core/operation.js";
 import { after as afterwards, afterLoop, control, Cursor, enterStep, last, loopBody, type LoopNext, type LoopPart, loopStep,
     propagate } from "../core/walk.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Facts } from "../flow/facts.js";
 import { type Merge, Paths } from "../flow/paths.js";
+import { type Changes, changes, seed } from "../flow/seeds.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned,
     type uint32 } from "../platform/core.js";
-import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, editRow, exchangeRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Effects } from "./effects.js";
 import type { Evidence } from "./evidence.js";
 import { nowhere, Outcome, outcomeOf } from "./outcome.js";
@@ -73,8 +73,10 @@ class LoopFrame<K, V> {
     after: Paths<K, V>;
     // A way back has changed the start of the body in this round.
     again: boolean;
+    // What the rule had recorded before the first round.
+    readonly recorded: uint32;
 
-    constructor(operation: OperationId, next: Cursor, loop: Loop, mark: uint32) {
+    constructor(operation: OperationId, next: Cursor, loop: Loop, mark: uint32, recorded: uint32) {
         this.operation = operation;
         this.next = next;
         this.loop = loop;
@@ -83,6 +85,12 @@ class LoopFrame<K, V> {
         this.step = new Paths<K, V>(mark);
         this.after = new Paths<K, V>(mark);
         this.again = false;
+        this.recorded = recorded;
+    }
+
+    cost(to: LoopNext, facts: Facts<K, V>): uint32 {
+        if (to.same(enterStep)) return this.step.cost(facts);
+        return to.same(afterwards) ? this.after.cost(facts) : this.head.cost(facts);
     }
 
     // Control arrives from inside the loop.
@@ -102,24 +110,34 @@ class LoopFrame<K, V> {
 
 type Frame<K, V> = ScopeFrame | ChooseFrame<K, V> | LoopFrame<K, V>;
 
+// Another path comes to a join.
+function admitJoin(course: Course, operation: OperationId, cost: uint32, reports: mut<Reports>): boolean {
+    if (cost === 0) return true;
+    return reports.admitWork(chargeFlow, cost, course.evidence.span(course.body.rows.operations.at(operation).origin));
+}
+
 // Goes along control and calls the rule. Open operations are frames, so nesting does not use the stack of the host.
 export class Forward<K, V> {
     facts: Facts<K, V>;
-    private outcomes: Table<OperationRow, Outcome>;
+    outcomes: List<Outcome>;
     private frames: List<Frame<K, V>>;
     private at: Cursor;
     private reached: boolean;
+    // What the last visit of each loop has learned.
+    private learned: List<Changes<K, V> | null>;
 
     constructor(body: Body) {
         this.facts = new Facts<K, V>();
-        this.outcomes = new Table<OperationRow, Outcome>();
+        this.outcomes = createList<Outcome>();
         this.frames = createList<Frame<K, V>>();
         this.at = new Cursor(body.root, 0);
         this.reached = true;
-        for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) this.outcomes.append(nowhere);
+        this.learned = createList<Changes<K, V> | null>();
+        for (let row: uint32 = 0; row < body.rows.operations.count(); row += 1) appendRow(this.outcomes, nowhere);
+        for (let loop: uint32 = 0; loop < body.rows.loops.count(); loop += 1) appendRow<Changes<K, V> | null>(this.learned, null);
     }
 
-    outcome(operation: OperationId): Outcome { return this.outcomes.at(operation); }
+    outcome(operation: OperationId): Outcome { return rowAt(this.outcomes, operation.position); }
 
     // False if the work is refused.
     run<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, rule: mut<R>,
@@ -128,8 +146,8 @@ export class Forward<K, V> {
             const operation = this.reached ? this.at.current(course.body) : null;
             if (operation !== null) {
                 if (!this.visit(course, operation, rule, reports)) return false;
-            } else if (rowCount(this.frames) !== 0) this.close(course, rule);
-            else break;
+            } else if (rowCount(this.frames) === 0) break;
+            else if (!this.close(course, rule, reports)) return false;
         }
         if (this.reached) throw new Error("Control passes the end of the root block");
         return true;
@@ -139,7 +157,7 @@ export class Forward<K, V> {
         rule: mut<R>, reports: mut<Reports>): boolean {
         const row = course.body.rows.operations.at(id);
         if (!reports.admitWork(chargeFlow, 1, course.evidence.span(row.origin))) return false;
-        rule.take(this.facts, id);
+        if (!rule.take(this.facts, id, reports)) return false;
         const form = control(row.operation);
         if (is<Leave>(form)) return this.jump(course, id, form.exit, rule, reports);
         if (is<Scope>(form)) {
@@ -152,24 +170,30 @@ export class Forward<K, V> {
             return true;
         }
         if (is<Loop>(form)) {
-            let frame = new LoopFrame<K, V>(id, this.at.next(), form, this.facts.mark());
-            frame.head.collect(this.facts, rule);
-            appendRow<Frame<K, V>>(this.frames, move(frame));
-            this.at = new Cursor(form.body, 0);
+            this.enter(id, form, rule);
             return true;
         }
         if (is<Protect>(form)) throw new Error("Protected regions come with failure");
         return this.pass(course, id, rule, reports);
     }
 
+    private enter<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, id: OperationId, loop: Loop, rule: mut<R>): void {
+        let frame = new LoopFrame<K, V>(id, this.at.next(), loop, this.facts.mark(), rule.mark());
+        const known: borrow<Changes<K, V> | null> = rowAt(this.learned, loop.mark.position);
+        if (known !== null) seed(known, this.facts, rule);
+        frame.head.collect(this.facts, rule);
+        appendRow<Frame<K, V>>(this.frames, move(frame));
+        this.at = new Cursor(loop.body, 0);
+    }
+
     // An operation without blocks.
     private pass<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, id: OperationId,
         rule: mut<R>, reports: mut<Reports>): boolean {
         const outcome = outcomeOf(course.body.rows.operations.at(id).operation, course.effects);
-        this.outcomes.exchange(id, outcome);
+        exchangeRow(this.outcomes, id.position, outcome);
         if (outcome.fails && !this.unwind(course, new Edge(id, wayFailed), rule, reports)) return false;
         if (outcome.completes) {
-            rule.give(this.facts, id);
+            if (!rule.give(this.facts, id, reports)) return false;
             this.at = this.at.next();
         } else this.reached = false;
         return true;
@@ -195,15 +219,14 @@ export class Forward<K, V> {
             const frame: borrow<Frame<K, V>> = rowAt(this.frames, depth - 1);
             if (!is<ScopeFrame>(frame)) continue;
             if (!reports.admitWork(chargeFlow, 1, span)) return false;
-            rule.leave(this.facts, frame.scope.mark, edge);
+            if (!rule.leave(this.facts, frame.scope.mark, edge, reports)) return false;
         }
-        rule.leave(this.facts, rootScope(), edge);
-        return true;
+        return rule.leave(this.facts, rootScope(), edge, reports);
     }
 
     private jump<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, id: OperationId, exit: Exit,
         rule: mut<R>, reports: mut<Reports>): boolean {
-        this.outcomes.exchange(id, new Outcome(is<ThrowExit>(exit), false));
+        exchangeRow(this.outcomes, id.position, new Outcome(is<ThrowExit>(exit), false));
         this.reached = false;
         const edge = new Edge(id, wayLeft);
         if (!is<BreakExit | ContinueExit>(exit)) return this.unwind(course, edge, rule, reports);
@@ -212,10 +235,12 @@ export class Forward<K, V> {
             let frame: mut<Frame<K, V>> = editRow(this.frames, depth - 1);
             if (is<ScopeFrame>(frame)) {
                 if (!reports.admitWork(chargeFlow, 1, span)) return false;
-                rule.leave(this.facts, frame.scope.mark, edge);
+                if (!rule.leave(this.facts, frame.scope.mark, edge, reports)) return false;
+                if (!rule.forget(this.facts, frame.scope.mark, id, reports)) return false;
             } else if (is<LoopFrame<K, V>>(frame)) {
                 const to = afterLoop(frame.loop, frame.part, exit);
                 if (to.same(propagate)) continue;
+                if (!admitJoin(course, id, frame.cost(to, this.facts), reports)) return false;
                 frame.arrive(to, this.facts, rule);
                 return true;
             }
@@ -224,24 +249,36 @@ export class Forward<K, V> {
     }
 
     // The end of a scope is the normal end of its last operation.
-    private end<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, scope: ScopeId, block: Block,
-        rule: mut<R>): void {
-        const operation = last(course.body, block);
-        if (operation !== null) rule.leave(this.facts, scope, new Edge(operation, wayCompleted));
+    private end<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, frame: ScopeFrame, rule: mut<R>,
+        reports: mut<Reports>): boolean {
+        const operation = last(course.body, frame.scope.body);
+        const scope = frame.scope.mark;
+        if (operation !== null && !rule.leave(this.facts, scope, new Edge(operation, wayCompleted), reports)) return false;
+        return rule.forget(this.facts, scope, frame.operation, reports);
     }
 
     // The current block of the innermost frame is done.
-    private close<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, rule: mut<R>): void {
+    private close<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, rule: mut<R>,
+        reports: mut<Reports>): boolean {
         let frame = popRow(this.frames);
         if (is<ScopeFrame>(frame)) {
-            if (this.reached) this.end(course, frame.scope.mark, frame.scope.body, rule);
+            if (this.reached && !this.end(course, frame, rule, reports)) return false;
             this.resume(frame.operation, frame.next);
-        } else if (is<ChooseFrame<K, V>>(frame)) this.closeArm(move(frame), rule);
-        else this.closePart(move(frame), rule);
+            return true;
+        }
+        if (is<ChooseFrame<K, V>>(frame)) {
+            if (this.reached && !admitJoin(course, frame.operation, frame.joined.cost(this.facts), reports)) return false;
+            this.closeArm(move(frame), rule);
+            return true;
+        }
+        const to = afterLoop(frame.loop, frame.part, null);
+        if (this.reached && !admitJoin(course, frame.operation, frame.cost(to, this.facts), reports)) return false;
+        this.closePart(move(frame), to, rule);
+        return true;
     }
 
     private resume(this: mut<Forward<K, V>>, operation: OperationId, next: Cursor): void {
-        this.outcomes.exchange(operation, new Outcome(false, this.reached));
+        exchangeRow(this.outcomes, operation.position, new Outcome(false, this.reached));
         this.at = next;
     }
 
@@ -262,8 +299,7 @@ export class Forward<K, V> {
     }
 
     private closePart<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, frame: owned<LoopFrame<K, V>>,
-        rule: mut<R>): void {
-        const to = afterLoop(frame.loop, frame.part, null);
+        to: LoopNext, rule: mut<R>): void {
         if (this.reached) frame.arrive(to, this.facts, rule);
         if (frame.part.same(loopBody)) {
             frame.part = loopStep;
@@ -271,9 +307,13 @@ export class Forward<K, V> {
             this.at = new Cursor(frame.loop.step, 0);
         } else if (frame.again) {
             frame.restart();
+            rule.rewind(frame.recorded);
             this.reached = frame.head.resume(this.facts);
             this.at = new Cursor(frame.loop.body, 0);
         } else {
+            this.facts.undo(frame.head.mark);
+            const known = changes(frame.head, this.facts);
+            exchangeRow<Changes<K, V> | null>(this.learned, frame.loop.mark.position, move(known));
             this.reached = frame.after.resume(this.facts);
             this.resume(frame.operation, frame.next);
             return;
