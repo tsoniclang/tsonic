@@ -67,7 +67,7 @@ export const sources = [
     "typing/installation.ts", "typing/known.ts", "typing/literals.ts", "typing/locals.ts", "typing/members.ts",
     "typing/narrowing.ts", "typing/observations.ts", "typing/operands.ts", "typing/operators.ts",
     "typing/paths.ts", "typing/patterns.ts", "typing/places.ts", "typing/spine.ts", "typing/statements.ts",
-    "typing/targets.ts", "typing/tasks.ts", "typing/transfers.ts",
+    "typing/static.ts", "typing/targets.ts", "typing/tasks.ts", "typing/transfers.ts",
     "verify/access.ts", "verify/arrival.ts", "verify/blame.ts", "verify/effects.ts", "verify/evidence.ts",
     "verify/forward.ts", "verify/frames.ts", "verify/handover.ts", "verify/holdings.ts", "verify/journal.ts",
     "verify/lists.ts", "verify/loans.ts", "verify/origins.ts", "verify/outcome.ts", "verify/ownership.ts",

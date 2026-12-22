@@ -16,7 +16,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/candidates (not written yet) | Enumerate a family including the operators of both owners, compare applicable candidates, explain failure | Checking a body |
 | typing/attempt (not written yet) | One trial, its local rows, findings and changes to facts, commit or discard | Ranking |
 | typing/inference (not written yet) | Equations, solutions and pending equations with the source of each | Checking a contextual body |
-| typing/static (not written yet) | Read an ordinary, constructor or static argument in the current context | Evaluating a fragment |
+| typing/static | Read an ordinary, constructor or static argument in the current context | Evaluating a fragment |
 | typing/dependencies (not written yet) | Provisional facts and their dependencies on selections at a loop header | Joining flow states |
 | typing/interfaces (not written yet) | Select a required member or an interface conversion and its access | Building a delivery table |
 | lowering/interfaces (not written yet) | Install the chosen conversion and receiver in core | Conformance |
@@ -39,6 +39,8 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 * `InstanceKey { declaration, owner, actuals }` uses the applied owning type for an instance method, constructor or hook. A free function and a static method have no receiver. For example, a call to `Q.show()` from `V<U>` does not supply `Q` with an argument. The actuals are those of the callable itself. Thus `Box<int32>.get` differs from `Box<string>.get` even when neither method declares a binder.
 * `specialize(headers, key, site, reports)` gives the signature, receiver mode and body result. Bind the receiver first, then the callable arguments in declaration order. Carry forward the published requirements on value positions, kinds, capabilities, origins and interface claims. Use the header's implementation evidence. Project member types, including fields, in that same environment. A constructor has a void source result. The binding of the constructed value names the field paths in the applied owner. Recompute those paths when forming its core signature, so `Box<int32>` has no loan for a field of type `int32` even if `Box<T>` could carry a loan there. Keep a mutable view of the type interner only during formation.
 * A direct target in typing holds this application and its signature. Other targets are a requirement on a type with its actuals, a slot of an interface or a previously evaluated callable. Each has just the data of that case. Bodies refer to these by id. `DirectCall` and a use as a function value share the selected application. The ordered runtime inputs include the receiver first when present.
+
+A direct literal in a call has no default type. Decode it under the selected static binder's domain with the same rules as a signature. Diagnose an invalid literal at its own span and relate the binder. A value read of a static binder has the domain as its expression type. Keep the term in a `StaticRead` and lower it into the same `StaticConstant` used for a symbolic length. Each closed instance supplies a scalar.
 
 ## 3. Select a call
 

@@ -85,4 +85,37 @@ export function checkTemplates(client, check, accepted) {
                 [["BOUND01", text.indexOf("<Item>") + 1, text.indexOf("T extends")]]);
         }
     });
+
+    test("a generic fixed index is checked against each concrete extent at the source index", () => {
+        const source = (length) => `
+            import { FixedArray } from "tsonic/collections";
+            function first<N extends comptime<uint32>>(a: FixedArray<int32, N>): int32 { return a[0]; }
+            export function run(a: FixedArray<int32, ${length}>): int32 { return first<${length}>(a); }
+        `;
+        const text = source(0);
+        const rejected = check({ "entry.ts": text });
+        const index = text.indexOf("a[0]");
+        assert.equal(rejected.program, null);
+        assert.deepEqual(rejected.diagnostics.map(d => [d.code, d.site.start, d.related[0].start, d.expected, d.actual]),
+            [["INDEX01", index + 2, index, 0, 0]]);
+        const acceptedOne = accepted(check({ "entry.ts": source(1) }));
+        assert.equal(client().instanceCount(acceptedOne), 2);
+    });
+
+    test("explicit static arguments use the binder domain and share identical closed applications", () => {
+        const source = (argument) => `
+            function number<N extends comptime<int8>>(): int8 { return N; }
+            function flag<B extends comptime<boolean>>(): boolean { return B; }
+            export function run(): int8 { return flag<false>() ? number<-128>() : number<${argument}>(); }
+        `;
+        const program = accepted(check({ "entry.ts": source("-128") }));
+        assert.equal(client().instanceCount(program), 3);
+        for (const argument of ["-129", "128", "true"]) {
+            const text = source(argument);
+            const rejected = check({ "entry.ts": text });
+            assert.equal(rejected.program, null);
+            assert.deepEqual(rejected.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
+                [["KIND03", text.lastIndexOf(argument), text.indexOf("N extends")]]);
+        }
+    });
 }
