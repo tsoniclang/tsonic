@@ -46,16 +46,16 @@ export class Destination implements ImplicitlyCopyable {
         reports.report(Finding.difference(this.code, syntax.span(node), origin, expected, floating ? "Float" : "Integer"));
     }
 
-    fits(context: Context, value: TypedExpression, reports: mut<Reports>): boolean {
+    fits(context: Context, node: NodeId, type: TypeId, reports: mut<Reports>): boolean {
         const syntax = context.bindings.syntax();
-        const site = syntax.span(value.node);
+        const site = syntax.span(node);
         const types = context.headers.types();
-        if (accepts(types, this.type, value.type, reports, site)) return true;
+        if (accepts(types, this.type, type, reports, site)) return true;
         if (reports.stopped()) return false;
         const related = this.related;
         const origin = related === null ? null : syntax.span(related);
         reports.report(Finding.difference(this.code, site, origin, typeName(types.kind(this.type)),
-            typeName(types.kind(value.type))));
+            typeName(types.kind(type))));
         return false;
     }
 }

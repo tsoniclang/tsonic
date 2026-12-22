@@ -196,7 +196,10 @@ class Spine {
         let valid = true;
         for (let i: uint32 = 0; i < count; i += 1) {
             const argument = rows.expressions.at(inputs.at(i));
-            if (is<Faulty>(argument.meaning) || !target.input(context, i).fits(context, argument, reports)) valid = false;
+            const source = call.invocation.argument(context.bindings.syntax(), i);
+            if (is<Faulty>(argument.meaning) || !target.input(context, i).fits(context, source, argument.type, reports)) {
+                valid = false;
+            }
             if (reports.stopped()) break;
         }
         if (!valid) return faulty(context, rows, node);

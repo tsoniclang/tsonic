@@ -69,7 +69,7 @@ export function declare(context: Context, rows: mut<TypedRows>, node: NodeId, da
         reports.report(Finding.plain(issueLOCAL03, syntax.span(source), syntax.span(name)));
         return null;
     }
-    if (required !== null && !Destination.value(required, annotation).fits(context, value, reports)) return null;
+    if (required !== null && !Destination.value(required, annotation).fits(context, source, value.type, reports)) return null;
     const mutable = data.role.same(localLet);
     const local = new Local(name, spelling(syntax, name), type, ownedPassing, mutable);
     const id = rows.locals.declare(node, local);
@@ -113,7 +113,7 @@ export function assign(context: Context, rows: mut<TypedRows>, node: NodeId, dat
     const value: TypedExpression = rows.expressions.at(expression);
     if (is<Faulty>(value.meaning)) return null;
     if (operator === null) {
-        if (!Destination.value(local.type, local.site).fits(context, value, reports)) return null;
+        if (!Destination.value(local.type, local.site).fits(context, data.value.of(node), value.type, reports)) return null;
         return new Store(id, expression);
     }
     const left = new TypedExpression(target, local.type, new Read(id));

@@ -118,7 +118,9 @@ class Checker {
         const id = checkExpression(context, this.rows, request, reports);
         if (id === null) return null;
         const value: TypedExpression = this.rows.expressions.at(id);
-        if (!is<Faulty>(value.meaning)) Destination.value(context.result, this.annotation).fits(context, value, reports);
+        if (!is<Faulty>(value.meaning)) {
+            Destination.value(context.result, this.annotation).fits(context, request.node, value.type, reports);
+        }
         return new Return(id);
     }
 
