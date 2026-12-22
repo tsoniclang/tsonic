@@ -264,8 +264,9 @@ export function checkBody(context: mut<Context>, reports: mut<Reports>): TypedBo
         reports.report(Finding.difference(issueBODY01, closing, written.span(annotation), typeName(kind), "Fallthrough"));
     }
     if (reports.stopped() || reports.findingCount() !== before) return null;
-    if (output.constructing) installations(context, checker.rows, root, reports);
-    if (reports.stopped() || reports.findingCount() !== before) return null;
+    // A refused readonly store leaves other paths to check for uninitialized fields.
+    if (output.constructing && !installations(context, checker.rows, root, reports)) return null;
+    if (reports.stopped()) return null;
     const empty = new TypedRows();
     const rows = move(checker.rows);
     checker.rows = move(empty);

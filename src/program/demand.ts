@@ -1,3 +1,4 @@
+import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import { Id } from "../base/id.js";
 import { type InstanceId, InstanceKey } from "../core/key.js";
@@ -8,11 +9,12 @@ import type { Bindings } from "../names/scopes.js";
 import { Error, is, type borrow, type origins, type mut, type uint32 } from "../platform/core.js";
 import type { CallableHeader, Headers } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
-import type { NodeId } from "../syntax/node.js";
+import { Call } from "../syntax/expression.js";
+import type { Node, NodeId } from "../syntax/node.js";
 import { kindNominal } from "../types/domains.js";
 import { noArguments } from "../types/type-rows.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
-import { DirectCall, type TypedExpression } from "../typing/expressions.js";
+import { Building, DirectCall, type TypedExpression } from "../typing/expressions.js";
 import type { Local } from "../typing/locals.js";
 import { declaredOwner, Selected } from "../typing/targets.js";
 import { signature } from "./applications.js";
@@ -30,6 +32,8 @@ export class Demand {
     layouts: origins<Layouts, bindings>;
     promises: Promises;
     private readonly symbolic: boolean;
+    private receivers: PairIndex;
+    private methods: PairIndex;
     private keys: Keys;
     private signatures: Table<InstanceKey, CallableHeader>;
     private published: uint32 | null;
@@ -39,6 +43,8 @@ export class Demand {
         this.bindings = bindings;
         this.layouts = new Layouts(bindings);
         this.promises = new Promises();
+        this.receivers = new PairIndex();
+        this.methods = new PairIndex();
         this.keys = new Keys();
         this.signatures = new Table<InstanceKey, CallableHeader>();
         this.published = null;
@@ -103,7 +109,19 @@ export class Demand {
             const row = rows.expressions.at(new Id<TypedExpression>(i));
             this.layouts.include(headers, row.type);
             const meaning = row.meaning;
-            if (is<DirectCall>(meaning) && this.reserve(selectedKey(meaning.target), reports) === null) return false;
+            if (!is<DirectCall>(meaning)) continue;
+            if (this.reserve(selectedKey(meaning.target), reports) === null) return false;
+            if (meaning.target.header.receiver !== null) {
+                const input = rows.expressions.at(rows.argument(meaning.first, 0));
+                if (!is<Building>(input.meaning)) continue;
+                const receiver = input.node;
+                const call = this.bindings.syntax().production(row.node);
+                if (!is<Call>(call)) throw new Error("Missing receiver call");
+                const callee = call.callee.of(row.node);
+                const method = this.bindings.nameNode(meaning.target.declaration);
+                this.receivers.insert(receiver.position, 0, callee.position);
+                this.methods.insert(callee.position, 0, method.position);
+            }
         }
         return this.expand(headers, declaration, start, reports);
     }
@@ -142,6 +160,18 @@ export class Demand {
         const instance = this.keys.lookup(key);
         if (instance === null) throw new Error("Call was not reserved");
         return instance;
+    }
+
+    // The grant names the whole callee. A related finding names the chosen declaration.
+    receiver(node: NodeId): NodeId | null {
+        const position = this.receivers.lookup(node.position, 0);
+        return position === null ? null : new Id<Node>(position);
+    }
+
+    method(callee: NodeId): Span {
+        const position = this.methods.lookup(callee.position, 0);
+        if (position === null) throw new Error("Missing selected method");
+        return this.span(new Id<Node>(position));
     }
 
     span(node: NodeId): Span { return this.bindings.syntax().span(node); }

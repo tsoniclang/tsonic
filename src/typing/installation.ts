@@ -50,16 +50,18 @@ class Installation {
     private readonly rows: borrow<TypedRows, rows>;
     private cells: mut<PairIndex, cells>;
     // The stores that are refused. Another round of a loop does not report them again.
-    private refused: PairIndex;
+    private refused: mut<PairIndex, refused>;
+    valid: boolean;
     private facts: Facts<Declaration, Fill>;
     private join: Join;
     private exits: Routes<Declaration, Fill>;
 
-    constructor(context: Context, rows: TypedRows, cells: mut<PairIndex>) {
+    constructor(context: Context, rows: TypedRows, cells: mut<PairIndex>, refused: mut<PairIndex>) {
         this.context = context;
         this.rows = rows;
         this.cells = cells;
-        this.refused = new PairIndex();
+        this.refused = refused;
+        this.valid = true;
         this.facts = new Facts<Declaration, Fill>();
         this.join = new Join();
         this.exits = new Routes<Declaration, Fill>();
@@ -80,7 +82,9 @@ class Installation {
             const field = syntax.production(this.context.bindings.definition(part.field));
             const frozen = is<Field>(field) && field.frozen;
             if (frozen || previous.same(partial()) || access.content.read()) {
-                const code = !frozen && previous.same(partial()) ? issueLOAN01 : issueFIELD06;
+                const uncertain = !frozen && previous.same(partial());
+                const code = uncertain ? issueLOAN01 : issueFIELD06;
+                if (uncertain) this.valid = false;
                 this.refused.insert(place, 0, place);
                 reports.report(Finding.plain(code, syntax.span(target.node), syntax.span(access.site)));
                 return;
@@ -89,6 +93,7 @@ class Installation {
         const mode = previous === null ? access.content : ownedPassing;
         const grant = new Grant(mode, target.type, null);
         if (!grant.accepts(this.context, rows, rows.expressions.at(action.value), reports)) {
+            this.valid = false;
             this.refused.insert(place, 0, place);
             return;
         }
@@ -205,9 +210,13 @@ class Installation {
     }
 }
 
-export function installations(context: Context, rows: mut<TypedRows>, root: StatementId, reports: mut<Reports>): void {
+export function installations(context: Context, rows: mut<TypedRows>, root: StatementId, reports: mut<Reports>): boolean {
     let cells = new PairIndex();
-    let check = new Installation(context, rows, cells);
+    let refused = new PairIndex();
+    let check = new Installation(context, rows, cells, refused);
     check.walk(root, reports);
+    const valid = check.valid;
     rows.installations = move(cells);
+    rows.refused = move(refused);
+    return valid;
 }

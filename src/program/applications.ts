@@ -5,7 +5,8 @@ import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, type Headers } from "../signatures/publication.js";
 import { Application, type Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
-import type { TypeRow } from "../types/type-rows.js";
+import { projectedBinding, ResultProjection } from "../types/origin-projection.js";
+import { ParameterList, type TypeId, type TypeRow } from "../types/type-rows.js";
 
 // Rebind the already selected callable. The arguments here belong to the caller.
 export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): Specialization | null {
@@ -14,12 +15,31 @@ export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, report
     return new Application(key.declaration, key.owner).bind(headers, inputs, site, reports);
 }
 
+// Constructors return void in source. Their result origins describe the constructed owner in core.
+function construction(headers: mut<Headers>, header: CallableHeader, owner: TypeId, site: Span,
+    reports: mut<Reports>): CallableHeader | null {
+    const type = header.signature;
+    let inputs = new ParameterList();
+    for (let i: uint32 = 0; i < headers.types().parameterCount(type); i += 1) {
+        const input = headers.types().input(type, i);
+        inputs.append(input.type, input.access);
+    }
+    const output = new ResultProjection(type, owner);
+    const binding = projectedBinding(headers.editTypes(), output, inputs, reports, site);
+    if (binding === null) return null;
+    const signature = headers.editTypes().callable(inputs, owner, binding);
+    return new CallableHeader(signature, null, header.bodyResult, header.external);
+}
+
 export function signature(headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): CallableHeader | null {
     const header = headers.at(key.declaration);
     if (!is<CallableHeader>(header)) throw new Error("Missing callable of a selected key");
     if (key.actuals.count === 0 && (key.owner === null || headers.types().argumentCount(key.owner) === 0)) return header;
     const application = bind(headers, key, site, reports);
-    return application === null ? null : application.signature(headers, header, site, reports);
+    if (application === null) return null;
+    const selected = application.signature(headers, header, site, reports);
+    if (selected === null || key.owner === null || selected.receiver !== null) return selected;
+    return construction(headers, selected, key.owner, site, reports);
 }
 
 export function project(headers: mut<Headers>, context: Specialization, key: InstanceKey, site: Span,

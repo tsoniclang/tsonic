@@ -28,7 +28,7 @@ import { Destination } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
 import type { Locals } from "./locals.js";
 import { Pattern } from "./patterns.js";
-import { Callee } from "./callee.js";
+import { Callee, constructed } from "./callee.js";
 import { declaredOwner, type Selected } from "./targets.js";
 import { Grant, Explicit } from "./transfers.js";
 
@@ -195,13 +195,15 @@ export class Invocation implements ImplicitlyCopyable {
             return null;
         }
         if (is<CoreDeclaration>(value) && value.denotes(libraryError)) return this.error(context, target, reports);
-        if (!is<ClassValue>(value) || syntax.childCount(target) !== 1) return unwritten(name);
+        if (!is<ClassValue>(value)) return unwritten(name);
         const header = context.headers.at(value.owner);
         if (!is<ClassHeader>(header)) throw new Error("Missing class header");
+        const type = constructed(context, value.owner, header.type, target, reports);
+        if (type === null) return null;
         const constructor = context.bindings.initializer(value.owner);
-        if (constructor !== null) return this.declared(context, constructor, null, header.type, reports);
-        if (!this.arity(syntax, context.bindings.nameNode(value.owner), 0, reports)) return null;
-        return new DefaultObject(value.owner);
+        if (constructor !== null) return this.declared(context, constructor, null, type, reports);
+        if (!this.arity(context.bindings.syntax(), context.bindings.nameNode(value.owner), 0, reports)) return null;
+        return new DefaultObject(type);
     }
 
     private error(context: mut<Context>, target: NodeId, reports: mut<Reports>): NewError | null {

@@ -26,6 +26,7 @@ function destination(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, cell:
 }
 
 function store(frame: mut<Frame>, rows: TypedRows, origin: Origin, action: Store): void {
+    if (rows.refused.lookup(action.target.position, 0) !== null) return;
     const destinationRow = rows.expressions.at(action.target);
     const target = destinationRow.meaning;
     const cell = rows.installations.lookup(action.target.position, 0) !== null;

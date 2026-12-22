@@ -20,6 +20,7 @@ export class ResolvedTargets implements Targets {
     }
 
     instance(target: Selected): InstanceId { return this.demand.instance(target); }
+    receiver(node: NodeId): NodeId | null { return this.demand.receiver(node); }
     span(node: NodeId): Span { return this.demand.span(node); }
 
     access(target: Selected, position: uint32): PassingMode {
