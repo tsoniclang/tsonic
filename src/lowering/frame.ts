@@ -9,8 +9,7 @@ import type { InstanceId } from "../core/key.js";
 import type { LoopId, ScopeId } from "../core/marks.js";
 import type { Operation, OperationRow } from "../core/operation.js";
 import { Origin, roleWritten } from "../core/origin.js";
-import { Place, type PlaceId, type Step, TargetStep } from "../core/place.js";
-import { Run } from "../core/run.js";
+import { Place, type PlaceId, TargetStep } from "../core/place.js";
 import { Slot, type SlotId, SlotName } from "../core/slot.js";
 import { chargeBodies } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -95,7 +94,7 @@ export class Frame {
         const row: Slot = this.builder.rows.slots.at(slot);
         if (row.content.owned()) return this.builder.place(slot);
         const step = this.builder.rows.steps.add(new TargetStep(row.type));
-        const path = new Run<Step>(step.position, 1);
+        const path = this.builder.rows.pool.single(step);
         return this.builder.rows.places.add(new Place(slot, path, row.type));
     }
 

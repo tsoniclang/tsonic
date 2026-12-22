@@ -21,7 +21,7 @@ export const sources = [
     "names/modules.ts", "names/paths.ts", "names/relative.ts", "names/resolve-names.ts", "names/scopes.ts",
     "names/standard.ts", "names/symbol.ts", "names/type-order.ts",
     "platform/bits.ts", "platform/text.ts",
-    "program/boundary.ts", "program/nesting.ts", "program/program.ts",
+    "program/boundary.ts", "program/demand.ts", "program/nesting.ts", "program/program.ts", "program/sites.ts",
     "project/contracts.ts", "project/input-data.ts", "project/input.ts",
     "public/check.ts", "public/diagnostic.ts", "public/issue.ts", "public/limit.ts", "public/program.ts",
     "signatures/annotations.ts", "signatures/applications.ts", "signatures/capabilities.ts",

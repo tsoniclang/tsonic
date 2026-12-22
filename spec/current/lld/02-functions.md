@@ -49,8 +49,8 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | verify/exits | The releases for each scope and each edge out of it | Whether a read is legal |
 | verify/verify | Run the walk, complete the facts and make the `Verified` | Publishing a program |
 | program/entries (not written yet) | Application main and library exports | Repeating name resolution |
-| program/demand (not written yet) | Stable instance identities, queue and reachability | Overload ranking |
-| program/sites (not written yet) | Module rows and source locations for origins | Writing diagnostics |
+| program/demand | Stable instance identities, queue and reachability | Overload ranking |
+| program/sites | Module rows and source locations for origins | Writing diagnostics |
 | program/declarations (not written yet) | Callable definitions, signatures and body annotations | Computing a type again |
 | program/compile (not written yet) | Sequence the stages, check every selected body and publish reachable instances | Admission |
 | project/check (not written yet) | Project admission through final outcome | Public host representation |

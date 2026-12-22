@@ -80,3 +80,25 @@ test("only a reachable break of this loop can end an unconditional loop", () => 
     assert.equal(routine("for (let i = 0; i < 3; i += 1) { continue; } return 1;"), "Int32");
     assert.equal(routine("let i = 0; for (i = 1; true; i += 1) { continue; }"), "ok");
 });
+
+test("verification sees exact reads and the continuing edges of lowered source", () => {
+    assert.equal(routine("let y: int32; return y;"), "LOCAL01");
+    assert.equal(routine("let y: int32; return y + y;"), "two findings");
+    assert.equal(routine("let y: int32; y += 1; return 0;"), "LOCAL01");
+    assert.equal(routine("let y: int32; if (flag) y = 1; return y;", "int32", "flag:boolean"), "LOCAL01");
+    assert.equal(routine("let y: int32; if (flag) y = 1; else return 2; return y;", "int32", "flag:boolean"), "Int32");
+    assert.equal(routine("let y: int32; for (;;) { y = 1; break; } return y;"), "Int32");
+    assert.equal(routine("let y: int32; for (;; y += 1) { break; } return 0;"), "Int32");
+    assert.equal(routine("let y: int32; for (;; y += 1) { continue; }"), "LOCAL01");
+    assert.equal(routine("let y: boolean; return false && y;", "boolean"), "false");
+    assert.equal(routine("let y: int32; return true ? 1 : y;"), "Int32");
+});
+
+test("direct calls accept a literal, a named place or a computed input", () => {
+    const widen = "function widen(x: int8): int16 { return int16(x); }\n";
+    assert.equal(check("int16", "widen(1)", widen), "Int16");
+    assert.equal(check("int16", "widen(int8(1) + 2)", widen), "Int16");
+    assert.equal(routine("if (flag) return x + y; return y + x;", "int32", "x:int32, y:int32, flag:boolean"), "Int32");
+    assert.equal(routine("return run(x);", "int32", "x: int32"), "Int32");
+    assert.equal(routine("let y: int32; return run(y);", "int32", "x: int32"), "LOCAL01");
+});

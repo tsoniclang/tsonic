@@ -11,7 +11,7 @@ import type { ClassLayout, Cleanup, CleanupPart, Field } from "../core/layout.js
 import type { Input } from "../core/signature.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "../core/key.js";
 import { Pool } from "../core/pool.js";
-import { type Origin, roleClosing } from "../core/origin.js";
+import type { Origin } from "../core/origin.js";
 import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { ModuleKey } from "../source/project.js";
 import type { Node } from "../syntax/node.js";
@@ -132,7 +132,6 @@ export class Program {
 
     site(origin: Origin): Site {
         const site = this.sites.at(origin.node);
-        if (origin.role.same(roleClosing)) return new Site(site.module, site.end - 1, site.end);
-        return site;
+        return new Site(site.module, origin.start(site.start, site.end), site.end);
     }
 }

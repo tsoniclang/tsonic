@@ -27,7 +27,7 @@ export const portable = [
     "names/modules.ts", "names/paths.ts", "names/relative.ts", "names/resolve-names.ts", "names/scopes.ts",
     "names/standard.ts", "names/symbol.ts", "names/type-order.ts",
     "platform/bits.ts", "platform/text.ts",
-    "program/boundary.ts", "program/nesting.ts", "program/program.ts",
+    "program/boundary.ts", "program/demand.ts", "program/nesting.ts", "program/program.ts", "program/sites.ts",
     "project/contracts.ts", "project/input-data.ts", "project/input.ts",
     "public/check.ts", "public/diagnostic.ts", "public/issue.ts", "public/limit.ts", "public/program.ts",
     "signatures/annotations.ts", "signatures/applications.ts", "signatures/capabilities.ts",
@@ -76,7 +76,7 @@ const layers = new Map<string, string[]>([
     ["core", ["platform", "base", "source", "syntax", "names", "types", "core"]],
     ["lowering", ["platform", "base", "source", "diagnostics", "syntax", "names", "types", "typing", "core", "lowering"]],
     ["verify", ["platform", "base", "source", "diagnostics", "syntax", "names", "types", "core", "flow", "verify"]],
-    ["program", ["platform", "base", "source", "syntax", "names", "types", "core", "program"]],
+    ["program", ["platform", "base", "source", "syntax", "names", "types", "signatures", "typing", "core", "lowering", "verify", "diagnostics", "program"]],
     ["public", ["platform", "base", "source", "diagnostics", "program", "public"]],
     ["index.ts", ["platform", "source", "program", "project", "public"]],
 ]);
