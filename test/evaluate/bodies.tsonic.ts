@@ -229,6 +229,8 @@ export class Draft {
     // 0 for an ordinary function, 1 for a task, 2 for a sequence.
     form: uint32;
     code: BodyRows;
+    // The scopes that are open now, from outside to inside.
+    scopes: IdList<ScopeMark>;
     steps: IdList<Step>;
     taken: IdList<Taken>;
     captured: IdList<Capture>;
@@ -271,7 +273,8 @@ export class Draft {
         this.operands = createList<Operand>();
         this.form = 0;
         this.code = new BodyRows();
-        this.code.scopes.add(new ScopeMark());
+        this.scopes = new IdList<ScopeMark>();
+        this.scopes.append(this.code.scopes.add(new ScopeMark()));
         this.steps = new IdList<Step>();
         this.taken = new IdList<Taken>();
         this.captured = new IdList<Capture>();
@@ -285,7 +288,8 @@ export function createDraft(first: uint32): Draft { return new Draft(first); }
 
 // Slots and places.
 function addSlot(draft: mut<Draft>, role: SlotRole, type: uint32, mode: uint32): Id<Slot> {
-    return draft.code.slots.add(new Slot(role, typeAt(type), passing(mode), null, new Id<ScopeMark>(0)));
+    const scope = draft.scopes.at(draft.scopes.count() - 1);
+    return draft.code.slots.add(new Slot(role, typeAt(type), passing(mode), null, scope));
 }
 
 export function input(draft: mut<Draft>, type: uint32, mode: uint32): uint32 {
@@ -522,9 +526,15 @@ export function shows(draft: mut<Draft>, result: uint32, delivery: uint32, mode:
 }
 
 // Scopes, and what they release.
-export function scope(draft: mut<Draft>): uint32 { return draft.code.scopes.add(new ScopeMark()).position; }
+export function scope(draft: mut<Draft>): uint32 {
+    const mark = draft.code.scopes.add(new ScopeMark());
+    draft.scopes.append(mark);
+    return mark.position;
+}
 export function scoped(draft: mut<Draft>, mark: uint32): void {
     const body = lastBlock(draft);
+    const outside = draft.scopes.count() - 1;
+    draft.scopes.truncate(outside);
     add(draft, new Scope(new Id<ScopeMark>(mark), body));
 }
 export function protects(draft: mut<Draft>, error: uint32, pending: uint32): void {
@@ -595,12 +605,12 @@ export function flagSet(draft: mut<Draft>): void {
     draft.set = draft.facts.pool.run(draft.changes);
     draft.changes.clear();
 }
-export function flagClear(draft: mut<Draft>, scope: uint32): void {
+export function flagClear(draft: mut<Draft>, scope: uint32, start: boolean): void {
     const clear = draft.facts.pool.run(draft.changes);
     draft.changes.clear();
     const set = draft.set;
     if (set === null) return;
-    draft.facts.flags.add(new Flag(new Id<ScopeMark>(scope), set, clear));
+    draft.facts.flags.add(new Flag(new Id<ScopeMark>(scope), start, set, clear));
 }
 export function operationFacts(draft: mut<Draft>, previous: uint32, completes: boolean): void {
     draft.byHand = true;
@@ -627,7 +637,7 @@ export function plainFacts(facts: mut<Facts>, count: uint32): void {
     while (facts.operations.count() < count) facts.operations.append(new OperationFacts(true, true, releases, live, continuations));
 }
 
-function finish(draft: owned<Draft>, result: uint32, constants: Arena<Constant>): Verified {
+function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows): Verified {
     const root = draft.code.block(draft.operations);
     const inputs = draft.code.pool.run(draft.inputSlots);
     const captures = draft.code.pool.run(draft.captureSlots);
@@ -635,7 +645,7 @@ function finish(draft: owned<Draft>, result: uint32, constants: Arena<Constant>)
     const code = move(draft.code);
     draft.code = move(empty);
     const body = new Body(move(code), inputs, captures, result === 0 ? null : slotAt(result - 1), root);
-    if (!draft.byHand) return checked(move(body), constants);
+    if (!draft.byHand) return checked(move(body), rows);
     const none = new Facts();
     let facts = move(draft.facts);
     draft.facts = move(none);
@@ -662,7 +672,7 @@ export function instance(builder: mut<Builder>, draft: owned<Draft>, name: strin
     const header = signature(builder, draft, type, mode);
     const position = builder.rows.instances.count();
     const named = definition(builder, name);
-    const code = finish(move(draft), result, builder.rows.constants);
+    const code = finish(move(draft), result, builder.rows);
     builder.rows.instances.append(new Instance(named, form, header, move(code)));
     return position;
 }
@@ -671,7 +681,7 @@ export function closure(builder: mut<Builder>, draft: owned<Draft>, result: uint
     const form = bodyForm(draft.form);
     const header = signature(builder, draft, type, mode);
     const position = builder.rows.closures.count();
-    const code = finish(move(draft), result, builder.rows.constants);
+    const code = finish(move(draft), result, builder.rows);
     builder.rows.closures.append(new Closure(origin(), form, header, move(code)));
     return position;
 }

@@ -21,13 +21,14 @@ const made = (code, type) => {
     return it;
 };
 
+// An owner of a class without a hook has a plain release at the end. This is one step.
 test("each action has its cost", () => {
     const cases = {
         "a number": [code => code.compute(code.temporary(code.program.int32), "Add", 1, 2), 1, 0],
         "a text": [code => code.writeConstant([code.local(code.program.text)], code.program.textValue("long text")), 1, 0],
-        "an object": [(code, program) => made(code, point(program)), 4, 32 + 32],
-        "a copy of an object": [(code, program) => { const type = point(program), it = made(code, type); code.copy(code.temporary(type), [it]); }, 4 + 1 + 2, 64 + 64],
-        "a move": [(code, program) => { const type = point(program), it = made(code, type); code.move(code.temporary(type), [it]); }, 5, 64],
+        "an object": [(code, program) => made(code, point(program)), 4 + 1, 32 + 32],
+        "a copy of an object": [(code, program) => { const type = point(program), it = made(code, type); code.copy(code.temporary(type), [it]); }, 4 + 1 + 2 + 2, 64 + 64],
+        "a move": [(code, program) => { const type = point(program), it = made(code, type); code.move(code.temporary(type), [it]); }, 5 + 1, 64],
         "an array": [(code, program) => code.items(code.temporary(program.array(program.int32, 3)), [1, 2, 3].map(value => ({ constant: program.number(value) }))), 1, 32 + 48],
         "an interface value with its object": [(code, program) => {
             const type = point(program), seen = program.view();
@@ -37,7 +38,7 @@ test("each action has its cost", () => {
             const type = point(program), seen = program.view(), it = made(code, type), own = code.local(type);
             code.write([own], it);
             code.show(code.temporary(seen, "change"), program.delivery(type, seen, []), code.loan([own], type));
-        }, 4 + 3, 64],
+        }, 4 + 3 + 1, 64],
         "a filled array": [(code, program) => code.fill(code.temporary(program.array(program.int32, 1_000_000))), 1, 48],
         "elements that are written": [(code, program) => {
             const type = program.array(program.int32, 1_000_000), it = code.fill(code.temporary(type)), at = code.local(program.uint32);
@@ -49,7 +50,7 @@ test("each action has its cost", () => {
         "a constant of a class": [(code, program) => {
             const type = point(program);
             code.writeConstant([code.local(type)], program.aggregate(type, [1, 2].map(value => program.number(value))));
-        }, 1 + 2, 64],
+        }, 1 + 2 + 1, 64],
         "a filled constant": [(code, program) => {
             const type = program.array(program.int32, 100);
             code.writeConstant([code.local(type)], program.filled(type, { 0: program.number(1), 7: program.number(2), 99: program.number(3) }));

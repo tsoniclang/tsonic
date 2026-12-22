@@ -212,6 +212,34 @@ test("the flags of a scope are clear whenever control enters it, and only those"
     }), [0, 1, 5, 2, 9, 6]);
 });
 
+test("a flag that starts as set is set again in each round, and in each call", () => {
+    const program = new Program(), log = new Log(program), { int32, truth } = program;
+    const callee = program.code(), list = callee.input(log.type, "change"), place = [list, target(log.type)], round = callee.local(int32), exits = [], flags = [];
+    const root = callee.local(log.owner);
+    callee.write([root], log.make(callee, place, 7));
+    callee.writeConstant([round], program.number(0));
+    callee.loop(mark => {
+        callee.choose([callee.compare(callee.temporary(truth), "equal", [round], 3)], () => callee.break(mark));
+        let it, choose;
+        const inside = callee.scope(() => {
+            it = callee.local(log.owner);
+            callee.write([it], log.make(callee, place, 5));
+            callee.choose([callee.compare(callee.temporary(truth), "equal", [round], 1)], () => callee.move(callee.temporary(log.owner), [it]));
+            choose = callee.last();
+            log.note(callee, place, [round]);
+        });
+        exits[inside] = [[callee.last() - 1, "completed", [{ place: [it], type: log.owner, flag: 0 }]]];
+        flags.push({ scope: inside, start: true, set: [], clear: [[choose, "yes"]] });
+        callee.write([round], callee.compute(callee.temporary(int32), "Add", [round], 1));
+    });
+    const end = callee.end();
+    flags.push({ start: true, set: [], clear: [] });
+    exits[0] = [[end, "left", [{ place: [root], type: log.owner, flag: 1 }]]];
+    callee.facts({ exits, flags });
+    const body = callee.done("body");
+    assert.deepEqual(log.events((code, at) => { for (const _ of [1, 2]) code.call(body, [code.loan(at, log.type)]); }), [0, 5, 1, 2, 5, 7, 0, 5, 1, 2, 5, 7]);
+});
+
 test("the flags of a body are clear each time it is called", () => {
     const program = new Program(), log = new Log(program), { int32, truth } = program;
     const callee = program.code(), list = callee.input(log.type, "change"), which = callee.input(int32), place = [list, target(log.type)], it = callee.local(log.owner);

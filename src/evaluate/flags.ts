@@ -49,14 +49,19 @@ class Changes {
     // One more than the first flag of a scope, and than the next flag of the same scope. Zero if there is none.
     private scopes: Uint32Vector;
     private others: Uint32Vector;
+    // One for each flag that begins as set.
+    private starts: Uint32Vector;
 
     constructor(facts: Facts) {
         this.rows = createList<Change>();
         this.first = zeros(facts.operations.count());
         this.scopes = zeros(facts.scopes.count());
         this.others = new Uint32Vector(0xffff_ffff);
+        this.starts = new Uint32Vector(0xffff_ffff);
         for (let position: uint32 = 0; position < facts.flags.count(); position += 1) {
-            const scope = facts.flags.at(new Id<Flag>(position)).scope.position;
+            const flag = facts.flags.at(new Id<Flag>(position));
+            const scope = flag.scope.position;
+            this.starts.append(flag.start ? 1 : 0);
             this.others.append(this.scopes.at(scope));
             this.scopes.replace(scope, position + 1);
         }
@@ -84,10 +89,10 @@ class Changes {
         }
     }
 
-    clear(states: mut<Uint32Vector>, base: uint32, scope: ScopeId): void {
+    begin(states: mut<Uint32Vector>, base: uint32, scope: ScopeId): void {
         let next = this.scopes.at(scope.position);
         while (next !== 0) {
-            states.replace(base + next - 1, 0);
+            states.replace(base + next - 1, this.starts.at(next - 1));
             next = this.others.at(next - 1);
         }
     }
@@ -159,7 +164,7 @@ export class Flags {
     // Control of the last body enters a scope.
     open(this: mut<Flags>, frame: Frame, scope: ScopeId): void {
         if (this.states.count() === frame.flags) return;
-        this.tables.at(this.table(frame)).clear(this.states, frame.flags, scope);
+        this.tables.at(this.table(frame)).begin(this.states, frame.flags, scope);
     }
 
     // Control of the last body goes over an edge.

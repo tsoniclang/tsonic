@@ -139,18 +139,18 @@ class Code {
         return this.lists.get(key);
     }
     // `exits` has a list of [operation, way, steps] for each scope, the root scope first.
-    // A flag is { scope, set, clear } with lists of [operation, way, unless]. Without a scope it belongs to the root.
+    // A flag is { scope, start, set, clear } with lists of [operation, way, unless]. Without a scope it belongs to the root.
     facts({ exits = [], flags = [], previous = new Map(), open = new Set() }) {
         for (const [mark, list] of exits.entries()) {
             for (const [operation, way, steps] of list) client.exit(this.draft, mark, operation, way, this.list(steps));
             client.exits(this.draft);
         }
-        for (const { scope = 0, set, clear } of flags) {
+        for (const { scope = 0, start = false, set, clear } of flags) {
             const change = ([operation, way, unless = -1]) => client.change(this.draft, operation, way, unless + 1);
             set.forEach(change);
             client.flagSet(this.draft);
             clear.forEach(change);
-            client.flagClear(this.draft, scope);
+            client.flagClear(this.draft, scope, start);
         }
         const last = this.last();
         for (let position = 0; position <= last; position += 1) {
