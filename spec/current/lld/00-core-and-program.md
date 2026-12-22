@@ -121,7 +121,7 @@ Not in core: a load of a constant, because a constant is an operand; `while`, `f
 
 | `Target` | Data |
 | --- | --- |
-| `InstanceTarget` | a closed function, method, constructor or operator |
+| `InstanceId` | a selected function, method, constructor or operator in the target table of the body |
 | `SlotTarget` | position in the interface of the first input |
 | `ValueTarget` | a function value, as `Taken`. Lowering reads the place before it evaluates the inputs, because they could change it. |
 | `ExternalTarget` | the external operation |
@@ -130,6 +130,8 @@ Not in core: a load of a constant, because a constant is an operand; `while`, `f
 | `EvaluationTarget` | a compile-time request that depends on open types |
 
 Built in: create `Shared`, `Atomic`, `Mutex` and `Error`; `weaken`, `upgrade`, `load`, `store`, `lock`. Releasing a guard or an owner is not a call but part of a release.
+
+The [template table](05-generics.md#5-from-a-template-to-an-instance) can hold a selected declaration applied to symbolic arguments. An instance substitutes those arguments and maps the id to the closed program table. An id in a published body always denotes a closed instance.
 
 `RequirementTarget` and `EvaluationTarget` form the union `OpenTarget`. They occur only in templates; `instances` replaces them. They are the only operations that a closed body cannot contain. Open types, holes and constants without a value do not occur in it either.
 
