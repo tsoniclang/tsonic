@@ -7,12 +7,27 @@ import type { PlaceId } from "./place.js";
 import type { Run } from "./run.js";
 import type { SlotId } from "./slot.js";
 
-// Remembers how control got here. A target can use an unusual value of the place instead of storage for the flag.
-export class Flag implements ImplicitlyCopyable {
-    readonly set: Run<Edge>;
-    readonly clear: Run<Edge>;
+// A flag changes on this edge, except if the flag `unless` was set before the operation.
+// The changes of a flag that is named here have no such condition themselves.
+export class FlagChange implements ImplicitlyCopyable {
+    readonly edge: Edge;
+    readonly unless: FlagId | null;
 
-    constructor(set: Run<Edge>, clear: Run<Edge>) {
+    constructor(edge: Edge, unless: FlagId | null) {
+        this.edge = edge;
+        this.unless = unless;
+    }
+}
+
+// Remembers how control got here. It is clear when control enters the scope, also in a later round of a loop.
+// A target can use an unusual value of the place instead of storage for the flag.
+export class Flag implements ImplicitlyCopyable {
+    readonly scope: ScopeId;
+    readonly set: Run<FlagChange>;
+    readonly clear: Run<FlagChange>;
+
+    constructor(scope: ScopeId, set: Run<FlagChange>, clear: Run<FlagChange>) {
+        this.scope = scope;
         this.set = set;
         this.clear = clear;
     }

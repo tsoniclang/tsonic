@@ -121,9 +121,6 @@ export class Forward<K, V> {
 
     outcome(operation: OperationId): Outcome { return this.outcomes.at(operation); }
 
-    // After the walk: can control reach the end of the root block?
-    ends(): boolean { return this.reached; }
-
     // False if the work is refused.
     run<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, rule: mut<R>,
         reports: mut<Reports>): boolean {
@@ -134,7 +131,7 @@ export class Forward<K, V> {
             } else if (rowCount(this.frames) !== 0) this.close(course, rule);
             else break;
         }
-        if (this.reached) this.end(course, rootScope(), course.body.root, rule);
+        if (this.reached) throw new Error("Control passes the end of the root block");
         return true;
     }
 
