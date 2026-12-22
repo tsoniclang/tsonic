@@ -5,6 +5,17 @@ import type { Scalar } from "../types/value.js";
 import type { ExternalId, InstanceId } from "./key.js";
 import type { Run } from "./run.js";
 
+// A symbolic scalar operand of a template. Only its domain is known until specialization.
+export class StaticConstant implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly term: TypeId;
+
+    constructor(type: TypeId, term: TypeId) {
+        this.type = type;
+        this.term = term;
+    }
+}
+
 // A number, a truth value or an index.
 export class ScalarConstant implements ImplicitlyCopyable {
     readonly type: TypeId;
@@ -71,5 +82,5 @@ export class CallableConstant implements ImplicitlyCopyable {
     }
 }
 
-export type Constant = ScalarConstant | TextConstant | AbsentConstant | AggregateConstant | FilledConstant | CallableConstant;
+export type Constant = StaticConstant | ScalarConstant | TextConstant | AbsentConstant | AggregateConstant | FilledConstant | CallableConstant;
 export type ConstantId = Id<Constant>;

@@ -1,5 +1,6 @@
 import { ArrayBuild, ArrayFill } from "../core/build.js";
 import { Bound, Compare, Convert } from "../core/compute.js";
+import { StaticConstant } from "../core/constant.js";
 import { Choose } from "../core/control.js";
 import { Origin, roleCondition, roleResult, roleWritten } from "../core/origin.js";
 import { ElementStep, type Taken } from "../core/place.js";
@@ -10,6 +11,7 @@ import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core
 import type { List } from "../platform/list.js";
 import { kindAbsence, kindBoolean, kindUInt32 } from "../types/domains.js";
 import { relationLess } from "../types/operators.js";
+import type { TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
 import type { ArrayValue, Element, ExpressionId, FinFrom, TypedExpression } from "../typing/expressions.js";
@@ -22,6 +24,15 @@ import { constant, install, operand } from "./values.js";
 function unsigned(frame: mut<Frame>, n: uint32): Taken {
     const type = frame.targets.primitive(kindUInt32);
     return constant(frame, type, Scalar.number(domainUInt32, new NumericBits(0, n)));
+}
+
+function lengthOf(frame: mut<Frame>, term: TypeId): Taken {
+    if (frame.targets.open(term)) {
+        const domain = frame.targets.primitive(kindUInt32);
+        return frame.constants.add(new StaticConstant(domain, term));
+    }
+    const size = frame.targets.size(term);
+    return unsigned(frame, size);
 }
 
 export function buildArray(frame: mut<Frame>, row: TypedExpression, array: ArrayValue,
@@ -55,11 +66,10 @@ export class Snapshot implements ImplicitlyCopyable {
         const index = part.known === null ? value : unsigned(frame, part.known);
         const bound = part.bound;
         if (bound !== null) {
-            const size = frame.targets.size(bound);
-            const length = unsigned(frame, size);
+            const length = lengthOf(frame, bound);
             const left = operand(frame, index);
             const right = operand(frame, length);
-            frame.emit(new Origin(row.node, roleWritten), new Bound(left, right));
+            frame.emit(new Origin(row.node, roleWritten), new Bound(left, right, true));
         }
         const step = frame.builder.rows.steps.add(new ElementStep(index, row.type));
         frame.remember(this.id, step);
@@ -69,8 +79,7 @@ export class Snapshot implements ImplicitlyCopyable {
 // The success edge proves the number is a Fin. On failure the factory returns absence.
 export function finite(frame: mut<Frame>, row: TypedExpression, from: FinFrom, value: Taken | null): Taken | null {
     if (value === null) return null;
-    const size = frame.targets.size(from.extent);
-    const length = unsigned(frame, size);
+    const length = lengthOf(frame, from.extent);
     const index = operand(frame, value);
     const limit = operand(frame, length);
     const logical = frame.targets.primitive(kindBoolean);

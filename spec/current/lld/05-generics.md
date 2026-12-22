@@ -77,6 +77,10 @@ Only a verified body can supply an instance. Use the body and discard the open p
 4. Revisit extents including zero, construction, fixed indices and shift counts using actual static inputs. Project storage, layouts, loan positions, declared origins, replacement contracts, hooks and child duties on the actual owner. Feed closed targets to the existing effect solver. When a previously unknown operand becomes constant, recompute a possible numeric fault with `types/faults`. An operation already proved safe stays safe. Verify the normalized body in full even when all union arms stay distinct. Report a finding with the same code, primary site and related sites once across instances of a declaration. A template error prevents instantiation.
 5. Drain requests in stable source and input order. Only executable roots and their dependencies reach the program. Publish each verified closed body with its signature, origins and effects. A library export of an open definition alone produces no executable specialization. Keep private checks and their constants separate.
 
+### Lengths and indices
+
+In `a[0]` on `FixedArray<int32, N>`, the open body compares an ordinary index with a `StaticConstant(uint32, N)`. The same length operand serves `Fin.from<N>(i)`. Neither test can assume the length. Resolve the operand against the applied environment, then check the known index and the size of every explicit initializer. For `N = 0`, the first example gives INDEX01 on `0` with `a` as the related place. For `N = 1` the index is in range. A runtime index still needs a check. Only a scalar constant can enter the program for this term.
+
 ## 6. Interface calls
 
 An implementation is the one proved for a particular claim and requirement by part 1. Bind the owner and actuals before projecting the implementation signature. A forwarded bound must entail the requested bound. There is no search for another member of the same name.

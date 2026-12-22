@@ -43,7 +43,11 @@ function operation(types: Types, map: Relocation, op: Operation, rows: mut<BodyR
         const conversion = new NumericConversion(op.from, op.to, op.policy);
         return new Convert(op.result, conversion, map.operand(op.operand), op.fails);
     }
-    if (is<Bound>(op)) return new Bound(map.operand(op.index), map.operand(op.length));
+    if (is<Bound>(op)) {
+        // checks has rejected any invalid constant pair.
+        const known = is<Id<Constant>>(op.index) && is<Id<Constant>>(op.length);
+        return new Bound(map.operand(op.index), map.operand(op.length), op.fails && !known);
+    }
     if (is<Test>(op)) return test(types, map, op, rows.pool);
     if (is<Begin>(op)) return new Begin(op.result, map.type(op.type));
     if (is<ArrayBuild>(op)) return new ArrayBuild(op.result, map.type(op.type), op.elements);
@@ -68,7 +72,7 @@ export function substitute(types: Types, template: Template, map: Relocation, co
     let result = new BodyRows();
     result.pool = rows.pool.copy();
     for (let i: uint32 = 0; i < template.constants.count; i += 1) {
-        output.add(map.value(constants.at(new Id<Constant>(template.constants.first + i))));
+        output.add(map.value(types, constants.at(new Id<Constant>(template.constants.first + i))));
     }
     for (let i: uint32 = 0; i < rows.slots.count(); i += 1) {
         const slot = rows.slots.at(new Id<Slot>(i));

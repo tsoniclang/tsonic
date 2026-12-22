@@ -25,7 +25,7 @@ function computeFails(operation: Compute): boolean {
     if (is<Arithmetic>(operation)) return operation.fails;
     if (is<Unary>(operation)) return operation.fails;
     if (is<Convert>(operation)) return operation.fails;
-    return is<Bound>(operation);
+    return is<Bound>(operation) && operation.fails;
 }
 
 function callOutcome(target: Target, effects: Effects): Outcome {
