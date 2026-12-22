@@ -9,6 +9,7 @@ import { compile } from "./compiler.mjs";
 export { loadCompiler } from "./load.mjs";
 export { verify } from "./integrity.mjs";
 export { compile } from "./compiler.mjs";
+export { compileClient } from "./client.mjs";
 export { check, frontend, describe } from "./project.mjs";
 
 async function index(staging, entries, target) {

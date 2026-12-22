@@ -1,0 +1,57 @@
+import { mkdir, mkdtemp, readFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { unpack } from "./archive.mjs";
+import { declarations } from "./declarations.mjs";
+import { emit, writeCompiler } from "./emit.mjs";
+import { loadCompiler } from "./load.mjs";
+import { contract, describe } from "./project.mjs";
+import { runtime } from "./runtime.mjs";
+
+const host = "@tsonic/host", owner = "client";
+const sources = fileURLToPath(new URL("../src/", import.meta.url));
+const imports = /(?:from|import) "([^"]+)"/g;
+
+// Compiles one client with only the files it imports, and loads what it exports. The rest of the compiler need not be complete.
+// A relative path belongs to the client's package. `@folder/name` is a file of the frontend.
+export async function compileClient(client, { contracts = [] } = {}) {
+    await mkdir(resolve(".temp"), { recursive: true });
+    const directory = await mkdtemp(resolve(".temp/client-"));
+    const archive = await unpack(directory);
+    const [api, provider] = await Promise.all([loadCompiler(archive), runtime(archive)]);
+    const externals = new Map(declarations().map(module => [join(sources, module.source), module]));
+    for (const module of contracts) externals.set(resolve(module.source), module);
+    const files = new Map(), mapped = new Map();
+    async function add(instance, path, location) {
+        const name = instance + " " + path;
+        if (files.has(name)) return;
+        const external = externals.get(location);
+        const bytes = external ? Buffer.from(external.text) : await readFile(location);
+        files.set(name, { instance, path, bytes, external });
+        for (const [, target] of bytes.toString().matchAll(imports)) {
+            if (target.startsWith(".")) {
+                const next = join(dirname(path), target).replace(/\.js$/, ".ts");
+                await add(instance, next, instance === host ? join(sources, next) : resolve(next));
+            } else if (target.startsWith("@")) {
+                const next = target.slice(1) + ".ts";
+                mapped.set(target, next);
+                await add(host, next, join(sources, next));
+            }
+        }
+    }
+    await add(owner, client, resolve(client));
+    const list = [...files.values()].sort((a, b) => a.instance + a.path < b.instance + b.path ? -1 : 1);
+    const keys = list.map(file => api.moduleKey(file.instance, file.path));
+    const inputs = list.map((file, i) => api.source(keys[i], file.path, file.bytes, contract(api, keys[i], file.external)));
+    const mappings = [...mapped].map(([name, path]) => api.mapModule(owner, name, api.moduleKey(host, path)));
+    const limits = api.projectLimits(4096, 67108864, 4000000, 10000, 512, 500000000, 100000, 10000000, 256, 33554432);
+    const result = api.checkSource(api.library(keys, inputs, mappings, limits, false));
+    if (api.outcomeKind(result) !== "Accepted") throw Error(describe(api, result));
+    const bridges = [list.findIndex(file => file.instance === owner && file.path === client)];
+    const output = emit(api, { result, bridges, target: null, hostRoot: null }, provider);
+    const compiled = join(directory, "output");
+    await writeCompiler(compiled, output, provider);
+    const exports = {};
+    for (const { module, name } of output.project.exports) exports[name] = (await import(pathToFileURL(join(compiled, module))))[name];
+    return exports;
+}
