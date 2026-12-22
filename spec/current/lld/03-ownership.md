@@ -206,7 +206,9 @@ The fact of a cell is a `Support { entries, breaks }`.
 - An **entry** is one thing that the loan depends on: a region, whether it is read or changed, and the set of cells through which the loan was made. For a borrow of `x.f` the region is `x.f` and the set is empty. For a borrow of `p.f` through a loan `p`, each entry of `p` gives one entry: its region with the step `f`, and its set with `p`.
 - `breaks` are the operations that have ended the loan. If there are none, it can be used. A loan that is broken already is not broken again.
 
-Entries, sets and supports are stored once, so a fact is an id. Two paths join by the union of both parts.
+Entries, sets and supports are stored once, so a fact is an id. Two paths join by the union of both parts. Entries with the same region and the same access are one entry, whose set is the union of their sets: a broken way breaks the loan, whichever way it is. So a loan that goes through `n` choices of the same variable has one entry and not one for each way.
+
+Most uses find nothing broken. `verify/access` keeps a list of the cells in open scopes whose loans have been broken. If none of them is broken now, a use ends there. Otherwise the use follows the sets, each cell once, and looks for the nearest cause only if it has reached a broken loan.
 
 A cell behind an input that nothing has written holds what the caller put there: one entry with the `target` of the cell. So nothing is listed at the start of a body.
 

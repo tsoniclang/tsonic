@@ -1,5 +1,6 @@
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { type IdSet, IdSets, noMembers, type SetId } from "../base/id-sets.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
@@ -50,6 +51,8 @@ export class Supports {
     private known: PairIndex;
     // For each support one more than the set of all loans through which it was made, or zero.
     private ways: Uint32Vector;
+    // While entries are put together: one more than the position of the entry for a region and an access, or zero.
+    private places: Uint32Vector;
 
     constructor() {
         this.cells = new IdSets<Region>();
@@ -61,6 +64,7 @@ export class Supports {
         this.rows = new Arena<Support>();
         this.known = new PairIndex();
         this.ways = new Uint32Vector(0xffff_ffff);
+        this.places = new Uint32Vector(0xffff_ffff);
         this.known.insert(0, 0, 0);
         this.rows.add(new Support(noMembers<Entry>(), noMembers<OperationRow>()));
     }
@@ -97,6 +101,41 @@ export class Supports {
         return known === null ? this.entryRows.add(row) : new Id<Entry>(known);
     }
 
+    // A broken way breaks the loan, so all ways to one region with one access are one entry.
+    private together(this: mut<Supports>, left: SetId<Entry>, right: SetId<Entry>): SetId<Entry> {
+        if (left.same(right) || this.entries.count(right) === 0) return left;
+        if (this.entries.count(left) === 0) return right;
+        let rows = new IdList<Entry>();
+        this.gather(rows, left);
+        this.gather(rows, right);
+        for (let position: uint32 = 0; position < rows.count(); position += 1) {
+            const row = this.entry(rows.at(position));
+            this.places.replace(placeOf(row), 0);
+        }
+        ascend(rows);
+        return this.entries.intern(rows);
+    }
+
+    private gather(this: mut<Supports>, rows: mut<IdList<Entry>>, set: SetId<Entry>): void {
+        const count = this.entries.count(set);
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const id = this.entries.at(set, position);
+            const row = this.entry(id);
+            const place = placeOf(row);
+            while (this.places.count() <= place) this.places.append(0);
+            const known = this.places.at(place);
+            if (known === 0) {
+                rows.append(id);
+                this.places.replace(place, rows.count());
+                continue;
+            }
+            const before = this.entry(rows.at(known - 1));
+            const all = this.cells.union(before.through, row.through);
+            const both = this.internEntry(new Entry(row.region, row.changes, all));
+            rows.replace(known - 1, both);
+        }
+    }
+
     intern(this: mut<Supports>, row: Support): SupportId {
         const next = this.rows.count();
         const known = this.known.insert(row.entries.position, row.breaks.position, next);
@@ -106,7 +145,8 @@ export class Supports {
     withEntry(this: mut<Supports>, id: SupportId, row: Entry): SupportId {
         const before = this.at(id);
         const entry = this.internEntry(row);
-        const entries = this.entries.add(before.entries, entry);
+        const other = this.entries.single(entry);
+        const entries = this.together(before.entries, other);
         return this.intern(new Support(entries, before.breaks));
     }
 
@@ -126,8 +166,27 @@ export class Supports {
         if (left.same(right)) return left;
         const first = this.at(left);
         const second = this.at(right);
-        const entries = this.entries.union(first.entries, second.entries);
+        const entries = this.together(first.entries, second.entries);
         const breaks = this.operations.union(first.breaks, second.breaks);
         return this.intern(new Support(entries, breaks));
+    }
+}
+
+function placeOf(row: Entry): uint32 {
+    const first = row.region.position * 2;
+    return row.changes ? first + 1 : first;
+}
+
+// The rows are nearly in order.
+function ascend(rows: mut<IdList<Entry>>): void {
+    for (let position: uint32 = 1; position < rows.count(); position += 1) {
+        const row = rows.at(position);
+        let at = position;
+        while (at > 0 && rows.at(at - 1).position > row.position) {
+            const later = rows.at(at - 1);
+            rows.replace(at, later);
+            at -= 1;
+        }
+        rows.replace(at, row);
     }
 }

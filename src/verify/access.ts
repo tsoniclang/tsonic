@@ -1,4 +1,5 @@
 import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { noMembers, type SetId } from "../base/id-sets.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";

@@ -140,7 +140,8 @@ function explained(ledger: mut<Ledger>, held: Lending, endings: Endings, support
     let all = noMembers<OperationRow>();
     let open = endings.needed(ledger, support);
     for (let position: uint32 = 0; position < count; position += 1) {
-        const other = ledger.supportOf(held, ledger.supports.cells.at(cells, position));
+        const near = ledger.supports.cells.at(cells, position);
+        const other = ledger.supportOf(held, near);
         if (endings.needed(ledger, other)) open = false;
         const breaks = ledger.supports.at(other).breaks;
         all = ledger.supports.operations.union(all, breaks);
@@ -161,7 +162,8 @@ function outside(ledger: mut<Ledger>, held: Lending, support: SupportId, pending
     let lengths = new Uint32Vector(0xffff_ffff);
     let order = new Uint32Vector(0xffff_ffff);
     for (let position: uint32 = 0; position < count; position += 1) {
-        const other = ledger.supportOf(held, ledger.supports.cells.at(cells, position));
+        const near = ledger.supports.cells.at(cells, position);
+        const other = ledger.supportOf(held, near);
         const way = ledger.supports.through(other);
         lengths.append(ledger.supports.cells.count(way));
         order.append(position);
