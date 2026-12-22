@@ -140,3 +140,15 @@ test("a local or returned loan checks each conditional arm independently", () =>
         "change(f?x:y);}";
     assert.deepEqual(check({ "entry.ts": changed }).diagnostics.map(d => d.code), ["ACCESS01"]);
 });
+
+test("materializing a call result respects the loan and copy modes", () => {
+    const read = "function read(x:int32):borrow<int32>{return x;}";
+    const change = "function change(x:mut<int32>):mut<int32>{return x;}";
+    const run = body => check({ "entry.ts": read + change + "export function run(x:mut<int32>):int32{" + body + "}" });
+    accepted(run("return read(x);"));
+    accepted(run("return copy(change(x));"));
+    accepted(run("const k=change(x);return k;"));
+    assert.deepEqual(run("return change(x);").diagnostics.map(d => d.code), ["LOAN01"]);
+    assert.deepEqual(run("const k=change(x);k+=1;return k;").diagnostics.map(d => d.code), ["LOCAL02"]);
+    assert.deepEqual(run("let k=read(x);k+=1;return k;").diagnostics.map(d => d.code), ["ACCESS01"]);
+});

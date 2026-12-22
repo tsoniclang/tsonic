@@ -9,7 +9,7 @@ import { typeName } from "../types/type-names.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { Building, Choice, type ExpressionId, Faulty, Projection, Read, Transfer, type TypedExpression } from "./expressions.js";
+import { Building, Choice, DirectCall, type ExpressionId, Faulty, Projection, Read, Transfer, type TypedExpression } from "./expressions.js";
 import { rights } from "./places.js";
 
 export class Explicit implements ImplicitlyCopyable {
@@ -59,6 +59,11 @@ function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, r
     const types = context.headers.types();
     const syntax = context.bindings.syntax();
     const site = syntax.span(value.node);
+    if (is<DirectCall>(form)) {
+        if (access.content.read() && supportsCopy(types, value.type, implicitCopy, reports, site)) return true;
+        if (!reports.stopped()) reports.report(Finding.plain(issueLOAN01, site, null));
+        return false;
+    }
     if (supportsCopy(types, value.type, implicitCopy, reports, site)) return true;
     if (!reports.stopped()) {
         reports.report(Finding.difference(issueBODY04, site, syntax.span(access.site),
