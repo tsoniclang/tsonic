@@ -63,9 +63,8 @@ function checkOperands(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyB
     const first = syntax.firstArgument(node);
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         const operand = syntax.child(node, first + slot);
-        const literal = literals === null ? null : literals.at(first + slot);
-        if (literal !== null) {
-            if (!literal.commit(syntax, builder, headers.editTypes(), operand, required, reports)) return false;
+        if (literals !== null && literals.hasLiteral(first + slot)) {
+            if (!literals.literal(first + slot).commit(syntax, builder, headers.editTypes(), operand, required, reports)) return false;
             continue;
         }
         const actual = builder.actionType(operand);

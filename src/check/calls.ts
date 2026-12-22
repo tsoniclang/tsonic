@@ -195,8 +195,8 @@ function scalarOrCopy(syntax: Syntax, call: NodeId, builder: mut<BodyBuilder>, t
         return null;
     }
     const node = syntax.child(call, 1);
-    const literal = literals === null ? null : literals.at(1);
-    if (literal !== null) {
+    if (literals !== null && literals.hasLiteral(1)) {
+        const literal = literals.literal(1);
         const input = operation.kind === "Scalar" ? types.primitive(literal.conversionInput(operation.domain)) : null;
         if (!literal.commit(syntax, builder, types, node, input, reports)) return null;
     }
@@ -246,8 +246,9 @@ function typeTest(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBuilde
         return null;
     }
     const node = syntax.argument(call, 0);
-    const literal = literals === null ? null : literals.at(syntax.firstArgument(call));
-    if (literal !== null && !literal.commit(syntax, builder, headers.editTypes(), node, null, reports)) return null;
+    const slot = syntax.firstArgument(call);
+    if (literals !== null && literals.hasLiteral(slot)
+        && !literals.literal(slot).commit(syntax, builder, headers.editTypes(), node, null, reports)) return null;
     const subject = argumentType(builder, node);
     if (headers.types().kind(subject) === "Void") {
         reports.report(Finding.mismatch("CALL03", syntax.span(node), callee, "Value", "Void"));
@@ -369,9 +370,10 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
         }
         const input = syntax.argument(call, 0);
         if (named.kind === "MoveOperation") {
-            const literal = literals === null ? null : literals.at(syntax.firstArgument(call));
+            const slot = syntax.firstArgument(call);
             const trial = builder.preparation.trial();
-            if (trial && literal !== null && !literal.commit(syntax, builder, headers.editTypes(), input, null, reports)) return null;
+            if (trial && literals !== null && literals.hasLiteral(slot)
+                && !literals.literal(slot).commit(syntax, builder, headers.editTypes(), input, null, reports)) return null;
             const operand = builder.action(syntax.ungroup(input));
             if (operand !== null && operand.kind === "Closure") {
                 const target = new MoveTarget(operand.type, named);
@@ -402,8 +404,9 @@ export function checkCall(syntax: Syntax, bindings: Bindings, headers: mut<Heade
             return new ExplicitMove(target, locals.writes.live());
         }
         if (named.kind === "ComptimeOperation") {
-            const literal = literals === null ? null : literals.at(syntax.firstArgument(call));
-            if (literal !== null && !literal.commit(syntax, builder, headers.editTypes(), input, expected, reports)) return null;
+            const slot = syntax.firstArgument(call);
+            if (literals !== null && literals.hasLiteral(slot)
+                && !literals.literal(slot).commit(syntax, builder, headers.editTypes(), input, expected, reports)) return null;
             const target = new ComptimeTarget(named, argumentType(builder, input));
             commitCallee(syntax, call, builder, target);
             return new Comptime(target);

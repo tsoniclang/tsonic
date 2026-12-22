@@ -214,15 +214,16 @@ class OperandRange<Value> {
         appendRow<Value | null>(this.values, move(value));
     }
 
-    rewind(this: mut<OperandRange<Value>>, limit: uint32): void {
-        const length = limit - this.first;
-        while (rowCount(this.values) > length) popRow(this.values);
+    extendsPast(limit: uint32): boolean { return rowCount(this.values) > limit - this.first; }
+
+    pop(this: mut<OperandRange<Value>>): Value | null { return popRow(this.values); }
+
+    covers(slot: uint32): boolean {
+        return slot >= this.first && slot - this.first < rowCount(this.values);
     }
 
     at(slot: owned<uint32>): borrow<Value | null> {
-        if (slot < this.first) return null;
-        const index = slot - this.first;
-        return index < rowCount(this.values) ? rowAt(this.values, index) : null;
+        return rowAt(this.values, slot - this.first);
     }
 }
 
@@ -271,33 +272,42 @@ export class PendingOperands {
         if (limit > this.end) throw new Error("Invalid operand prefix");
         if (this.literals !== null) {
             if (limit <= this.literals.first) this.literals = null;
-            else this.literals.rewind(limit);
+            else while (this.literals.extendsPast(limit)) this.literals.pop();
         }
         if (this.arrows !== null) {
             if (limit <= this.arrows.first) this.arrows = null;
-            else this.arrows.rewind(limit);
+            else while (this.arrows.extendsPast(limit)) this.arrows.pop();
         }
         if (this.choices !== null) {
             if (limit <= this.choices.first) this.choices = null;
-            else this.choices.rewind(limit);
+            else while (this.choices.extendsPast(limit)) this.choices.pop();
         }
         this.end = limit;
     }
 
-    at(slot: owned<uint32>): borrow<PendingLiteral | null> {
-        return this.literals === null ? null : this.literals.at(slot);
+    hasLiteral(slot: uint32): boolean {
+        return this.literals !== null && this.literals.covers(slot) && this.literals.at(slot) !== null;
+    }
+
+    literal(slot: owned<uint32>): borrow<PendingLiteral> {
+        if (this.literals === null) throw new Error("Missing literal range");
+        const value = this.literals.at(slot);
+        if (value === null) throw new Error("Missing pending literal");
+        return value;
     }
 
     arrow(slot: uint32): PendingArrow | null {
-        return this.arrows === null ? null : this.arrows.at(slot);
+        if (this.arrows === null || !this.arrows.covers(slot)) return null;
+        return this.arrows.at(slot);
     }
 
     choice(slot: uint32): ChoiceArm | null {
-        return this.choices === null ? null : this.choices.at(slot);
+        if (this.choices === null || !this.choices.covers(slot)) return null;
+        return this.choices.at(slot);
     }
 
     has(slot: uint32): boolean {
-        return this.at(slot) !== null || this.arrow(slot) !== null || this.choice(slot) !== null;
+        return this.hasLiteral(slot) || this.arrow(slot) !== null || this.choice(slot) !== null;
     }
 }
 
@@ -311,18 +321,17 @@ export function resolveOperands(syntax: Syntax, builder: mut<BodyBuilder>, types
     const shifted = operator !== null && shift(operator);
     if (operator !== null && context !== null && (comparison(operator) || numeric(types.kind(context)) === null)) context = null;
     if (equality || (kind === "Coalesce" && context === null) || (operator !== null && !shifted && count === 2)) {
-        const left = pending.at(0);
-        const right = pending.at(1);
-        if (left !== null && right !== null) {
-            if (context === null) context = types.primitive(left.form() === "Float" || right.form() === "Float" ? "Float64" : "Int32");
+        const left = pending.hasLiteral(0);
+        if (left && pending.hasLiteral(1)) {
+            if (context === null) context = types.primitive(pending.literal(0).form() === "Float" || pending.literal(1).form() === "Float" ? "Float64" : "Int32");
         } else {
-            const other = builder.action(syntax.child(site, left === null ? 0 : 1));
+            const other = builder.action(syntax.child(site, left ? 1 : 0));
             context = other !== null && numeric(types.kind(other.type)) !== null ? other.type : null;
         }
     }
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        const value = pending.at(slot);
-        if (value === null) continue;
+        if (!pending.hasLiteral(slot)) continue;
+        const value = pending.literal(slot);
         const target = (shifted || kind === "Index") && slot === 1 ? types.primitive("UInt32")
             : kind === "Conditional" && slot === 0 ? null : context;
         value.commit(syntax, builder, types, syntax.child(site, slot), target, reports);

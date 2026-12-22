@@ -124,8 +124,9 @@ function rank(syntax: Syntax, call: NodeId, builder: BodyBuilder, headers: mut<H
     }
     // Applicability has already checked both arms against this candidate.
     if (literals !== null && literals.choice(position) !== null) return 1;
-    const literal = literals === null ? null : literals.at(position);
-    if (literal !== null) return literal.rank(headers.types(), formal, reports, syntax.span(node));
+    if (literals !== null && literals.hasLiteral(position)) {
+        return literals.literal(position).rank(headers.types(), formal, reports, syntax.span(node));
+    }
     return formal.index() === argumentType(builder, node).index() ? 0 : 1;
 }
 
@@ -188,8 +189,8 @@ function wrongArgument(syntax: Syntax, call: NodeId, builder: BodyBuilder, types
     const position = syntax.firstArgument(call) + slot;
     const expected = types.kind(types.parameterType(signature, slot));
     if (literals !== null && literals.arrow(position) !== null) return new ArgumentMismatch(node, parameter, expected, "Callable");
-    const literal = literals === null ? null : literals.at(position);
-    const actual = literal === null ? types.kind(argumentType(builder, node)) : literal.form();
+    const actual = literals !== null && literals.hasLiteral(position)
+        ? literals.literal(position).form() : types.kind(argumentType(builder, node));
     return new ArgumentMismatch(node, parameter, expected, actual);
 }
 
@@ -388,11 +389,10 @@ export function commitArguments(syntax: Syntax, call: NodeId, builder: mut<BodyB
             arrow.commit(syntax, builder, headers.types(), syntax.child(call, slot), context);
             continue;
         }
-        const literal = literals === null ? null : literals.at(slot);
         const destination = headers.types().parameterType(signature, slot - first);
         const argument = syntax.child(call, slot);
-        if (literal !== null) {
-            if (!literal.commit(syntax, builder, headers.editTypes(), argument, destination, reports)) return false;
+        if (literals !== null && literals.hasLiteral(slot)) {
+            if (!literals.literal(slot).commit(syntax, builder, headers.editTypes(), argument, destination, reports)) return false;
             continue;
         }
         const actual = argumentType(builder, argument);

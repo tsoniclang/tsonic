@@ -271,9 +271,8 @@ class Solutions {
         const slot = variable.position;
         const known = rowAt(this.values, slot);
         if (known !== null && !known.defaulted) return true;
-        const literal = literals.at(position);
-        if (literal === null) return true;
-        const inferred = types.primitive(literal.defaultDomain());
+        if (!literals.hasLiteral(position)) return true;
+        const inferred = types.primitive(literals.literal(position).defaultDomain());
         if (known !== null) return known.type.index() === inferred.index();
         this.assign(new Solution(slot, inferred, site, true));
         return true;
@@ -460,7 +459,7 @@ export function infer(syntax: Syntax, headers: mut<Headers>, builder: mut<BodyBu
         let direct = new Match(false);
         let deferred: List<CallableEquation> | null = null;
         for (let slot: uint32 = 0; slot < inputs; slot += 1) {
-            if (literals !== null && (literals.at(first + slot) !== null || literals.choice(first + slot) !== null)) continue;
+            if (literals !== null && (literals.hasLiteral(first + slot) || literals.choice(first + slot) !== null)) continue;
             const node = syntax.child(call, first + slot);
             const arrow = literals === null ? null : literals.arrow(first + slot);
             const formal = headers.types().parameterType(domain, slot);

@@ -78,7 +78,7 @@ export function arithmetic(syntax: Syntax, builder: mut<BodyBuilder>, headers: m
     const first = syntax.child(node, 0);
     if (update) {
         const place = builder.action(syntax.ungroup(first));
-        if (place === null && (literals === null || literals.at(0) === null)) return null;
+        if (place === null && (literals === null || !literals.hasLiteral(0))) return null;
         if (!builder.preparation.trial() && (place === null || (place.kind !== "PayloadPlace" && place.kind !== "IndexPlace"
             && place.kind !== "LocalPlace" && place.kind !== "FieldPlace" && place.kind !== "ParameterPlace"))) {
             reports.report(Finding.member("FIELD06", syntax.span(first), null));
