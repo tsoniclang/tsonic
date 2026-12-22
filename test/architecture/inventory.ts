@@ -50,7 +50,7 @@ export const portable = [
     "names/closure.ts", "names/components.ts", "names/core.ts", "names/declaration.ts", "names/modules.ts",
     "names/paths.ts", "names/relative.ts", "names/standard.ts",
     "platform/bits.ts", "platform/text.ts",
-    "program/boundary.ts", "program/function.ts", "program/layout.ts", "program/program.ts",
+    "program/boundary.ts", "program/function.ts", "program/inputs.ts", "program/layout.ts", "program/nesting.ts", "program/program.ts",
     "program/signature.ts",
     "project/contracts.ts", "project/input-data.ts", "project/input.ts",
     "signatures/annotations.ts", "signatures/capabilities.ts", "signatures/contracts.ts",

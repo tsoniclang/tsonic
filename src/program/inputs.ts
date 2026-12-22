@@ -1,0 +1,164 @@
+import { Id } from "../base/id.js";
+import { ArrayBuild, ArrayFill, Begin, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "../core/build.js";
+import type { BodyRows } from "../core/body.js";
+import { Call, ValueTarget } from "../core/call.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Not, Test, Unary } from "../core/compute.js";
+import type { Constant } from "../core/constant.js";
+import { Await, Choose, type Control, Leave, ThrowExit, Yield } from "../core/control.js";
+import type { Operation } from "../core/operation.js";
+import { ElementStep, type Operand, type Place, type PlaceId, type Taken, TargetStep } from "../core/place.js";
+import type { Run } from "../core/run.js";
+import type { Slot, SlotId } from "../core/slot.js";
+import { Borrow, Copy, Move, type Transfer } from "../core/transfer.js";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+
+// A slot that an operation reads. `fixed` is true if only the loan in the slot matters and not what it refers to.
+export class SlotInput implements ImplicitlyCopyable {
+    readonly slot: SlotId;
+    readonly fixed: boolean;
+
+    constructor(slot: SlotId, fixed: boolean) {
+        this.slot = slot;
+        this.fixed = fixed;
+    }
+}
+
+// The slots that one operation reads, in the order in which a target evaluates them.
+// What the blocks inside the operation read is not included.
+export class Inputs {
+    private rows: List<SlotInput>;
+
+    constructor() { this.rows = createList<SlotInput>(); }
+
+    count(): uint32 { return rowCount(this.rows); }
+    at(position: uint32): SlotInput { return rowAt(this.rows, position); }
+
+    private slot(this: mut<Inputs>, slot: SlotId): void { appendRow(this.rows, new SlotInput(slot, false)); }
+
+    private taken(this: mut<Inputs>, value: Taken): void {
+        if (is<Id<Slot>>(value)) this.slot(value);
+    }
+
+    private list(this: mut<Inputs>, body: BodyRows, values: Run<Taken>): void {
+        for (let position: uint32 = 0; position < values.count; position += 1) {
+            this.taken(body.taken.at(body.pool.at(values, position)));
+        }
+    }
+
+    // The slots in a place. `addressed` is true if the operation needs to know where it is, but not what it holds.
+    private place(this: mut<Inputs>, body: BodyRows, id: PlaceId, addressed: boolean): void {
+        const place = body.places.at(id);
+        const root = place.root;
+        if (is<Id<Slot>>(root)) appendRow(this.rows, new SlotInput(root, addressed && referent(body, place)));
+        for (let position: uint32 = 0; position < place.steps.count; position += 1) {
+            const step = body.steps.at(body.pool.at(place.steps, position));
+            if (!is<ElementStep>(step)) continue;
+            const index = step.index;
+            if (is<Id<Slot>>(index)) this.slot(index);
+        }
+    }
+
+    private operand(this: mut<Inputs>, body: BodyRows, value: Operand): void {
+        if (is<Id<Constant>>(value)) return;
+        this.place(body, value, false);
+    }
+
+    private call(this: mut<Inputs>, body: BodyRows, call: Call): void {
+        const target = call.target;
+        if (is<ValueTarget>(target)) this.taken(target.callee);
+        this.list(body, call.inputs);
+    }
+
+    private captures(this: mut<Inputs>, body: BodyRows, captures: Run<Capture>): void {
+        for (let position: uint32 = 0; position < captures.count; position += 1) {
+            this.taken(body.captures.at(body.pool.at(captures, position)).value);
+        }
+    }
+
+    private transfer(this: mut<Inputs>, body: BodyRows, operation: Transfer): void {
+        if (is<Copy>(operation)) this.place(body, operation.place, false);
+        else if (is<Move>(operation)) this.place(body, operation.place, false);
+        else if (is<Borrow>(operation)) this.place(body, operation.place, true);
+        else {
+            if (body.places.at(operation.place).steps.count !== 0) this.place(body, operation.place, true);
+            this.taken(operation.value);
+        }
+    }
+
+    private compute(this: mut<Inputs>, body: BodyRows, operation: Compute): void {
+        if (is<Arithmetic>(operation)) {
+            this.operand(body, operation.left);
+            this.operand(body, operation.right);
+        } else if (is<Compare>(operation)) {
+            this.operand(body, operation.left);
+            this.operand(body, operation.right);
+        } else if (is<Bound>(operation)) {
+            this.operand(body, operation.index);
+            this.operand(body, operation.length);
+        } else if (is<Unary>(operation)) this.operand(body, operation.operand);
+        else if (is<Not>(operation)) this.operand(body, operation.operand);
+        else if (is<Convert>(operation)) this.operand(body, operation.operand);
+        else this.place(body, operation.place, false);
+    }
+
+    private build(this: mut<Inputs>, body: BodyRows, operation: Build): void {
+        if (is<Complete>(operation)) this.slot(operation.object);
+        else if (is<ArrayBuild>(operation)) this.list(body, operation.elements);
+        else if (is<ClosureBuild>(operation)) this.captures(body, operation.captures);
+        else if (is<InterfaceBuild>(operation)) this.taken(operation.value);
+        else if (is<Widen>(operation)) this.taken(operation.value);
+    }
+
+    private control(this: mut<Inputs>, body: BodyRows, operation: Control): void {
+        if (is<Await>(operation)) this.taken(operation.task);
+        else if (is<Yield>(operation)) this.taken(operation.value);
+        else if (is<Choose>(operation)) this.operand(body, operation.test);
+        else if (is<Leave>(operation)) {
+            const exit = operation.exit;
+            if (is<ThrowExit>(exit)) this.taken(exit.error);
+        }
+    }
+
+    read(this: mut<Inputs>, body: BodyRows, operation: Operation): void {
+        this.rows = createList<SlotInput>();
+        if (is<Transfer>(operation)) this.transfer(body, operation);
+        else if (is<Compute>(operation)) this.compute(body, operation);
+        else if (is<Build>(operation)) this.build(body, operation);
+        else if (is<Call>(operation)) this.call(body, operation);
+        else this.control(body, operation);
+    }
+}
+
+function referent(body: BodyRows, place: Place): boolean {
+    return place.steps.count !== 0 && is<TargetStep>(body.steps.at(body.pool.at(place.steps, 0)));
+}
+
+function builtSlot(operation: Build): SlotId | null {
+    if (is<Begin>(operation)) return operation.result;
+    if (is<ArrayBuild>(operation)) return operation.result;
+    if (is<ArrayFill>(operation)) return operation.result;
+    if (is<ClosureBuild>(operation)) return operation.result;
+    if (is<InterfaceBuild>(operation)) return operation.result;
+    return is<Widen>(operation) ? operation.result : null;
+}
+
+function computedSlot(operation: Compute): SlotId | null {
+    if (is<Arithmetic>(operation)) return operation.result;
+    if (is<Unary>(operation)) return operation.result;
+    if (is<Compare>(operation)) return operation.result;
+    if (is<Not>(operation)) return operation.result;
+    if (is<Convert>(operation)) return operation.result;
+    return is<Test>(operation) ? operation.result : null;
+}
+
+// The slot that an operation fills with its result.
+export function resultOf(operation: Operation): SlotId | null {
+    if (is<Copy>(operation)) return operation.result;
+    if (is<Move>(operation)) return operation.result;
+    if (is<Borrow>(operation)) return operation.result;
+    if (is<Call>(operation)) return operation.result;
+    if (is<Await>(operation)) return operation.result;
+    if (is<Compute>(operation)) return computedSlot(operation);
+    return is<Build>(operation) ? builtSlot(operation) : null;
+}

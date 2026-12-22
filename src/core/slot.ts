@@ -17,14 +17,12 @@ export class CaptureSlot implements ImplicitlyCopyable {
     constructor(position: uint32) { this.position = position; }
 }
 
-class SlotUse implements ImplicitlyCopyable {
+export class SlotUse implements ImplicitlyCopyable {
     readonly label: string;
 
     constructor(label: string) { this.label = label; }
     same(other: SlotUse): boolean { return this.label === other.label; }
 }
-
-export type { SlotUse };
 
 export const localSlot = new SlotUse("local");
 export const temporarySlot = new SlotUse("temporary");
