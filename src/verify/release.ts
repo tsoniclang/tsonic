@@ -23,15 +23,17 @@ import type { Subject, SubjectId } from "./subjects.js";
 // Where the releases are asked for.
 class Request {
     readonly site: Span;
-    // The normal end of a scope.
-    readonly normal: boolean;
+    readonly edge: Edge;
     reports: mut<Reports, reports>;
 
-    constructor(site: Span, normal: boolean, reports: mut<Reports>) {
+    constructor(site: Span, edge: Edge, reports: mut<Reports>) {
         this.site = site;
-        this.normal = normal;
+        this.edge = edge;
         this.reports = reports;
     }
+
+    // The normal end of a scope.
+    normal(): boolean { return this.edge.way.same(wayCompleted); }
 }
 
 class Loss implements ImplicitlyCopyable {
@@ -55,7 +57,7 @@ function lossAt(records: Records, subject: SubjectId, call: Request): Loss {
     const slot = records.subjects.root(subject);
     const filler = records.body.rows.slots.at(slot).name === null ? records.scopes.filler(slot) : null;
     const filled = filler === null ? call.site : records.span(filler);
-    return new Loss(call.normal ? filled : call.site, records.declaration(subject, filled));
+    return new Loss(call.normal() ? filled : call.site, records.declaration(subject, filled));
 }
 
 // Somebody had to finish this value before.
@@ -172,32 +174,32 @@ function reported(records: Records, edge: Edge): boolean {
 }
 
 // Adds the release of an owner that is not in construction.
-function owner(records: mut<Records>, held: Holdings, subject: SubjectId, before: ListId, edge: Edge, call: Request): ListId {
+function owner(records: mut<Records>, held: Holdings, subject: SubjectId, before: ListId, call: Request): ListId {
     if (!present(stateOf(records.subjects, held, subject))) return before;
     const missing = hole(records.subjects, held, subject);
     if (missing === null) return single(records, held, subject, before, call);
-    lost(records, missing, edge, call);
+    lost(records, missing, call);
     return before;
 }
 
 // One hole is enough for each edge.
-function lost(records: mut<Records>, missing: SubjectId, edge: Edge, call: Request): void {
-    if (!reported(records, edge)) {
+function lost(records: mut<Records>, missing: SubjectId, call: Request): void {
+    if (!reported(records, call.edge)) {
         const loss = lossAt(records, missing, call);
         records.misuse(issueMOVE02, loss.site, missing);
     }
-    records.holed = edge;
+    records.holed = call.edge;
 }
 
 // The hook of the receiver does not run and the object itself owes nothing. Only a field that has to be finished can be
 // missing.
-function ending(records: mut<Records>, held: Holdings, object: SubjectId, before: ListId, edge: Edge, call: Request): ListId {
+function ending(records: mut<Records>, held: Holdings, object: SubjectId, before: ListId, call: Request): ListId {
     let list = before;
     for (let position = records.subjects.fieldCount(object); position > 0; position -= 1) {
         const field = records.subjects.field(object, position - 1);
         const finished = records.subjects.duty(field).same(dutyFinish);
-        if (finished || stateOf(records.subjects, held, field).same(full())) list = owner(records, held, field, list, edge, call);
-        else lost(records, field, edge, call);
+        if (finished || stateOf(records.subjects, held, field).same(full())) list = owner(records, held, field, list, call);
+        else lost(records, field, call);
     }
     return list;
 }
@@ -214,7 +216,7 @@ function given(records: Records, subject: SubjectId, edge: Edge): boolean {
 export function departing(records: mut<Records>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): ListId | null {
     const normal = edge.way.same(wayCompleted);
     const site = normal ? records.evidence.span(records.scopes.closing(records.body, scope)) : records.span(edge.operation);
-    let call = new Request(site, normal, reports);
+    let call = new Request(site, edge, reports);
     const count = records.scopes.owning(scope).count();
     let list = noReleases();
     for (let position: uint32 = 0; position < count; position += 1) {
@@ -227,8 +229,8 @@ export function departing(records: mut<Records>, held: Holdings, scope: ScopeId,
             const inside = unfinishedObject(records, held, subject, call);
             if (inside === null) return null;
             list = records.lists.append(list, inside);
-        } else if (terminal(records, subject)) list = ending(records, held, subject, list, edge, call);
-        else list = owner(records, held, subject, list, edge, call);
+        } else if (terminal(records, subject)) list = ending(records, held, subject, list, call);
+        else list = owner(records, held, subject, list, call);
     }
     return list;
 }
