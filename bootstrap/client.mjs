@@ -45,8 +45,8 @@ export async function buildClient(clients, compiled, { contracts = [] } = {}) {
     const limits = api.projectLimits(4096, 67108864, 4000000, 10000, 512, 500000000, 100000, 10000000, 256, 33554432);
     const result = api.checkSource(api.library(keys, inputs, mappings, limits, false));
     if (api.outcomeKind(result) !== "Accepted") throw Error(describe(api, result));
-    const bridges = clients.map(client => list.findIndex(file => file.instance === owner && file.path === client));
-    const output = emit(api, { result, bridges, target: null, hostRoot: null }, provider);
+    const entryRoots = clients.map(client => list.findIndex(file => file.instance === owner && file.path === client));
+    const output = emit(api, { result, entryRoots, target: null, hostRoot: null }, provider);
     return writeCompiler(compiled, output, provider);
 }
 

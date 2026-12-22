@@ -1,10 +1,14 @@
 // Everything that JavaScript can call. A project is written from top to bottom: a function that adds to a module,
 // a contract, an operation or a parameter adds to the last one.
-import { move, type mut, type owned, type uint32 } from "./platform/core.js";
+import { Diagnostics } from "./diagnostics/diagnostics.js";
+import { InputIssue } from "./diagnostics/input.js";
+import { is, move, type mut, type owned, type uint32 } from "./platform/core.js";
 import type { InputBytes } from "./platform/input.js";
 import { appendRow, type List, popRow } from "./platform/list.js";
-import type { Program } from "./program/program.js";
+import { Program } from "./program/program.js";
+import { checkProject } from "./project/check.js";
 import { ContractOperation, ModuleContract, SourceProject } from "./project/input-data.js";
+import { Check } from "./public/check.js";
 import { type EntryRow, entryRows, type ModuleRow, moduleRows } from "./public/program.js";
 import { Route } from "./source/catalog.js";
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
@@ -72,6 +76,15 @@ export function requireCondition(project: mut<SourceProject>, condition: string,
 export function requireObligation(project: mut<SourceProject>, obligation: string): void {
     let operation = project.lastOperation();
     operation.obligation = obligation;
+}
+
+export function checkSource(project: SourceProject | null): Check {
+    if (project === null) return Check.invalid(InputIssue.envelope("project"));
+    const outcome = checkProject(project);
+    if (is<Program>(outcome)) return Check.accepted(move(outcome));
+    if (is<InputIssue>(outcome)) return Check.invalid(outcome);
+    if (is<Diagnostics>(outcome)) return Check.rejected(outcome);
+    return Check.limited(outcome);
 }
 
 export function programModules(program: Program): List<ModuleRow> { return moduleRows(program); }

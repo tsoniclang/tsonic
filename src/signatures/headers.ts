@@ -1,5 +1,5 @@
 import { routineRequirement, routineMethod, routineExternalFunction, contractInterface } from "../syntax/declaration-roles.js";
-import { is, move, Error, type origins, type ImplicitlyCopyable, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { is, move, Error, type origins, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, Declarations, FieldHeader, Headers,
     InterfaceHeader, type Header } from "./publication.js";
 import { definitionName, type DeclarationList, type DeclarationId } from "../names/declaration.js";
@@ -297,6 +297,12 @@ export class HeaderTasks {
     count(): uint32 { return this.rows.count(); }
     types(): borrow<Types> { return this.table; }
     editTypes(this: mut<HeaderTasks>): mut<Types> { return this.table; }
+    intoTypes(this: owned<HeaderTasks>): Types {
+        const empty = new Types();
+        const table = move(this.table);
+        this.table = move(empty);
+        return move(table);
+    }
     resolved(syntax: Syntax, id: DeclarationId): boolean { return this.signatures.annotations.get(syntax.definition(id.position)) !== null; }
 
     implementation(head: NodeId, requirement: DeclarationId): DeclarationId | null {
