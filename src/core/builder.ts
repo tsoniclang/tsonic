@@ -1,0 +1,59 @@
+import { IdList } from "../base/id-list.js";
+import { type mut, type owned, move } from "../platform/core.js";
+import type { Block } from "./block.js";
+import { Body, BodyRows } from "./body.js";
+import { LoopMark, ScopeMark, type LoopId, type ScopeId } from "./marks.js";
+import { type Operation, type OperationId, OperationRow } from "./operation.js";
+import type { Origin } from "./origin.js";
+import { Place, type PlaceId, type Step } from "./place.js";
+import { Run } from "./run.js";
+import { InputSlot, Slot, type SlotId, temporarySlot } from "./slot.js";
+import { ownedPassing, type PassingMode, type TypeId } from "../types/type-rows.js";
+
+// Input order and block order are independent of when lowering needs a new slot.
+export class Builder {
+    rows: BodyRows;
+    private inputs: IdList<Slot>;
+    readonly root: ScopeId;
+
+    constructor() {
+        let rows = new BodyRows();
+        this.root = rows.scopes.add(new ScopeMark());
+        this.rows = move(rows);
+        this.inputs = new IdList<Slot>();
+    }
+
+    scope(this: mut<Builder>): ScopeId { return this.rows.scopes.add(new ScopeMark()); }
+    loop(this: mut<Builder>): LoopId { return this.rows.loops.add(new LoopMark()); }
+
+    input(this: mut<Builder>, type: TypeId, content: PassingMode, name: string): SlotId {
+        const role = new InputSlot(this.inputs.count());
+        const slot = new Slot(role, type, content, name, this.root);
+        const id = this.rows.slots.add(slot);
+        this.inputs.append(id);
+        return id;
+    }
+
+    temporary(this: mut<Builder>, type: TypeId, scope: ScopeId): SlotId {
+        return this.rows.slots.add(new Slot(temporarySlot, type, ownedPassing, null, scope));
+    }
+
+    place(this: mut<Builder>, slot: SlotId): PlaceId {
+        const type: TypeId = this.rows.slots.at(slot).type;
+        return this.rows.places.add(new Place(slot, new Run<Step>(0, 0), type));
+    }
+
+    append(this: mut<Builder>, block: mut<IdList<OperationRow>>, origin: Origin, operation: Operation): OperationId {
+        const id = this.rows.operations.add(new OperationRow(origin, operation));
+        block.append(id);
+        return id;
+    }
+
+    finish(this: owned<Builder>, root: Block, result: SlotId | null): Body {
+        const inputs = this.rows.pool.run(this.inputs);
+        const empty = new BodyRows();
+        const rows = move(this.rows);
+        this.rows = move(empty);
+        return new Body(move(rows), inputs, new Run<Slot>(0, 0), result, root);
+    }
+}

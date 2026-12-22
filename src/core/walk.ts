@@ -1,0 +1,106 @@
+import { type borrow, is, type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
+import type { Block } from "./block.js";
+import type { Body } from "./body.js";
+import type { Build } from "./build.js";
+import type { Call } from "./call.js";
+import type { Compute } from "./compute.js";
+import { type Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, type Start,
+    type Yield } from "./control.js";
+import { Edge, wayReleased } from "./edge.js";
+import type { ScopeId } from "./marks.js";
+import type { Operation, OperationId } from "./operation.js";
+import type { ReleaseStep } from "./release.js";
+import type { Run } from "./run.js";
+import type { Transfer } from "./transfer.js";
+import type { Facts, Verified } from "./verified.js";
+
+// A saved cursor remains valid while another body runs. It borrows no rows.
+export class Cursor implements ImplicitlyCopyable {
+    readonly block: Block;
+    readonly position: uint32;
+
+    constructor(block: Block, position: uint32) {
+        this.block = block;
+        this.position = position;
+    }
+
+    current(body: Body): OperationId | null {
+        if (this.position >= this.block.count) return null;
+        return body.rows.operation(this.block, this.position);
+    }
+
+    next(): Cursor { return new Cursor(this.block, this.position + 1); }
+}
+
+export function last(body: Body, block: Block): OperationId | null {
+    if (block.count === 0) return null;
+    return body.rows.operation(block, block.count - 1);
+}
+
+class Sequential implements ImplicitlyCopyable {
+    constructor() {}
+}
+
+export type { Sequential };
+const sequential = new Sequential();
+
+function ordinary(_operation: Transfer | Compute | Build | Call | Start | Await | Yield): Sequential {
+    return sequential;
+}
+
+export function control(operation: Operation): Scope | Choose | Loop | Protect | Leave | Sequential {
+    if (is<Scope>(operation)) return operation;
+    if (is<Choose>(operation)) return operation;
+    if (is<Loop>(operation)) return operation;
+    if (is<Protect>(operation)) return operation;
+    if (is<Leave>(operation)) return operation;
+    return ordinary(operation);
+}
+
+class LoopPart implements ImplicitlyCopyable {
+    private readonly label: string;
+
+    constructor(label: string) { this.label = label; }
+    same(other: LoopPart): boolean { return this.label === other.label; }
+}
+
+class LoopNext implements ImplicitlyCopyable {
+    private readonly label: string;
+
+    constructor(label: string) { this.label = label; }
+    same(other: LoopNext): boolean { return this.label === other.label; }
+}
+
+export type { LoopPart, LoopNext };
+export const loopBody = new LoopPart("body");
+export const loopStep = new LoopPart("step");
+export const enterBody = new LoopNext("enter body");
+export const enterStep = new LoopNext("enter step");
+export const after = new LoopNext("after");
+export const propagate = new LoopNext("propagate");
+
+// A continue leaves the current phase. In particular it cannot skip a for loop's update.
+export function afterLoop(loop: Loop, part: LoopPart, exit: Exit | null): LoopNext {
+    if (exit !== null) {
+        if (is<BreakExit>(exit)) return exit.loop.same(loop.mark) ? after : propagate;
+        if (!is<ContinueExit>(exit) || !exit.loop.same(loop.mark)) return propagate;
+    }
+    return part.same(loopBody) ? enterStep : enterBody;
+}
+
+export function exitOf(verified: Verified, scope: ScopeId, edge: Edge): Run<ReleaseStep> | null {
+    const facts: borrow<Facts> = verified.facts;
+    const exits = facts.scopes.at(scope);
+    for (let position: uint32 = 0; position < exits.count; position += 1) {
+        const exit = facts.exits.at(facts.pool.at(exits, position));
+        if (exit.edge.same(edge)) return exit.releases;
+    }
+    return null;
+}
+
+// An error during release can reach scopes the original departure would not have crossed.
+export function afterRelease(verified: Verified, scope: ScopeId, edge: Edge): Run<ReleaseStep> | null {
+    const original = exitOf(verified, scope, edge);
+    if (original !== null) return original;
+    return exitOf(verified, scope, new Edge(edge.operation, wayReleased));
+}
