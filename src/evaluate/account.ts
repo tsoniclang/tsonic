@@ -16,10 +16,13 @@ export const resourceBytes = new Resource("bytes");
 
 export class Shortage implements ImplicitlyCopyable {
     readonly resource: Resource;
+    // What was in use then. The frames are given back while the evaluation ends.
+    readonly used: uint32;
     readonly requested: uint32;
 
-    constructor(resource: Resource, requested: uint32) {
+    constructor(resource: Resource, used: uint32, requested: uint32) {
         this.resource = resource;
+        this.used = used;
         this.requested = requested;
     }
 }
@@ -62,21 +65,23 @@ export class Account {
     usedBytes(): uint32 { return this.bytes.used; }
     shortage(): Shortage | null { return this.missing; }
 
-    private refuse(this: mut<Account>, resource: Resource, requested: uint32): boolean {
-        this.missing = new Shortage(resource, requested);
+    private refuse(this: mut<Account>, resource: Resource, used: uint32, requested: uint32): boolean {
+        this.missing = new Shortage(resource, used, requested);
         return false;
     }
 
     takeSteps(this: mut<Account>, count: uint32): boolean {
         if (this.missing !== null) return false;
-        if (count > this.steps.allowed - this.steps.used) return this.refuse(resourceSteps, count);
+        const used = this.steps.used;
+        if (count > this.steps.allowed - used) return this.refuse(resourceSteps, used, count);
         this.steps.used += count;
         return true;
     }
 
     private takeBytes(this: mut<Account>, count: uint32): boolean {
         if (this.missing !== null) return false;
-        if (count > this.bytes.allowed - this.bytes.used) return this.refuse(resourceBytes, count);
+        const used = this.bytes.used;
+        if (count > this.bytes.allowed - used) return this.refuse(resourceBytes, used, count);
         this.bytes.used += count;
         return true;
     }
@@ -84,7 +89,8 @@ export class Account {
     // A body begins. `leave` gives the frame back.
     enter(this: mut<Account>, slots: uint32): boolean {
         if (this.missing !== null) return false;
-        if (this.frames.used === this.frames.allowed) return this.refuse(resourceFrames, 1);
+        const used = this.frames.used;
+        if (used === this.frames.allowed) return this.refuse(resourceFrames, used, 1);
         if (!this.takeBytes(amount(64, 16, slots))) return false;
         this.frames.used += 1;
         return true;

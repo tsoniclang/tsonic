@@ -5,10 +5,12 @@ import { Check } from "@public/check";
 import { DiagnosticRow, SiteRow } from "@public/diagnostic";
 import { IssueRow } from "@public/issue";
 import { LimitRow, TrailRow } from "@public/limit";
-import { original } from "../package/files";
+import { readFileSync } from "node:fs";
+import { locate, original } from "../package/files";
 import { Libraries } from "../package/libraries";
+import { shown } from "../package/sources";
 import { joined } from "../settings/paths";
-import { Finding } from "./finding";
+import { Finding, Findings } from "./finding";
 import { sentenceOf } from "./messages";
 import { Place, placeIn } from "./place";
 
@@ -22,11 +24,11 @@ export function findingLines(lines: mut<string[]>, finding: Finding): void {
     if (related !== null) lines.add(`  related ${placed(finding.path, related)}`);
 }
 
-export function checkLines(lines: mut<string[]>, check: Check, libraries: Libraries): void {
+export function checkLines(lines: mut<string[]>, check: Check, libraries: Libraries, target: string): void {
     const issue: borrow<IssueRow | null> = check.issue;
     if (issue !== null) issueLines(lines, issue);
     const limit: borrow<LimitRow | null> = check.limit;
-    if (limit !== null) limitLines(lines, limit);
+    if (limit !== null) limitLines(lines, limit, libraries, target);
     for (let position: uint32 = 0; position < rowCount(check.diagnostics); position += 1) {
         diagnosticLines(lines, rowAt(check.diagnostics, position), libraries);
     }
@@ -42,13 +44,38 @@ function issueLines(lines: mut<string[]>, issue: IssueRow): void {
     lines.add(words.join(" "));
 }
 
-function limitLines(lines: mut<string[]>, limit: LimitRow): void {
+// The first place is the one where the limit was reached, and the next ones led there. A recursion gives the same place many times.
+function limitLines(lines: mut<string[]>, limit: LimitRow, libraries: Libraries, target: string): void {
     lines.add(`The ${limit.kind} for ${limit.dimension} is exceeded during ${limit.operation}: ${limit.used} used, ${limit.requested} requested, ${limit.ceiling} allowed.`);
+    let last = "";
+    let times: uint32 = 0;
     for (let position: uint32 = 0; position < rowCount(limit.trail); position += 1) {
-        const row: borrow<TrailRow> = rowAt(limit.trail, position);
-        const module = row.module;
-        if (module !== null) lines.add(`  at ${module}`);
+        const line = trailLine(rowAt(limit.trail, position), libraries, target);
+        if (line === null) continue;
+        if (line === last) {
+            times += 1;
+            continue;
+        }
+        if (times > 0) lines.add(times === 1 ? last : `${last}, ${times} times`);
+        last = line;
+        times = 1;
     }
+    if (times > 0) lines.add(times === 1 ? last : `${last}, ${times} times`);
+}
+
+// The frontend gives an offset here, so the line is counted in the file. Only a limit needs the text of a source again.
+function trailLine(row: TrailRow, libraries: Libraries, target: string): string | null {
+    const instance = row.instance;
+    const module = row.module;
+    if (instance === null || module === null) return null;
+    const owner = libraries.position(instance);
+    if (owner === null) return `  at ${module}`;
+    let findings = new Findings();
+    const file = locate(libraries.packages[owner], module, target, findings);
+    if (file === null) return `  at ${module}`;
+    const start = row.start;
+    const text = string.fromBytes(readFileSync(file.path));
+    return `  at ${placed(shown(file.path), start === null || text === null ? null : placeIn(text, start))}`;
 }
 
 // A place in the settings has no line, because the frontend does not have their text.

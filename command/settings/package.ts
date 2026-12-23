@@ -130,11 +130,12 @@ function targetsOf(fields: mut<Fields>, target: string, own: mut<Value | null>):
     return new Targets(move(names), at);
 }
 
-// A text with each placeholder at most once, and with those that it needs.
+// A text with each placeholder at most once, and with those that it needs. `otherwise` is one that was looked at before.
 function pattern(fields: mut<Fields>, name: string, otherwise: string, path: boolean, target: boolean): string {
     const at = fields.place(name);
     const value = fields.text(name);
-    const text = value === null ? otherwise : value.text;
+    if (value === null) return cleaned(otherwise);
+    const text = value.text;
     const paths = text.split("{path}").count - 1;
     const targets = text.split("{target}").count - 1;
     const rest = replaced(replaced(text, "{path}", ""), "{target}", "");
