@@ -1,14 +1,30 @@
+import { readFileOfCases } from "../cases/read.mjs";
 import { cases } from "./cases.mjs";
 import { closures } from "./closures.mjs";
 import { compilers } from "./compilers.mjs";
+import { libraries } from "./libraries.mjs";
+import { observed } from "./observations.mjs";
 import { recorded } from "./recorded.mjs";
 import { samples } from "./samples.mjs";
 import { shape } from "./shapes.mjs";
 import { tsumo } from "./tsumo.mjs";
+import { variants } from "./variants.mjs";
+
+async function interactions() {
+    const projects = new Map();
+    for (const file of ["equivalent-forms", "indirect-map", "refill-paths"]) {
+        const rows = await readFileOfCases(new URL("./", import.meta.url), "interactions/" + file);
+        for (const { name, content } of rows) projects.set(name, () => observed(content));
+    }
+    return projects;
+}
 
 // Every project by its name, `group/name`, with a function that reads it. `backend` is the folder of the present backend.
-export async function catalog({ backend, tsumo: folder }) {
+export async function catalog({ backend, tsumo: folder, groups: selected = [] }) {
     const groups = [await cases(), closures(), await recorded(backend), await samples(), tsumo(folder), compilers(backend)];
+    if (selected.includes("variants") || selected.includes("budgets")) groups.push(await variants(selected));
+    if (selected.includes("interactions")) groups.push(await interactions());
+    if (selected.includes("libraries")) groups.push(await libraries());
     return new Map(groups.flatMap(group => [...group]));
 }
 

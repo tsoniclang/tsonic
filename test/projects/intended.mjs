@@ -29,4 +29,7 @@ const projects = new Map([
     ["recorded/language/a-releasable-arm-moved-out-of-a-union", "0.2.0 loses the value of the arm (" + section + ")."],
 ]);
 
-export function reasonFor(name) { return projects.get(name) ?? cases.get(name.replace(/^cases\//, "")) ?? null; }
+export function reasonFor(name) {
+    const original = name.replace(/^variants\//, "cases/");
+    return projects.get(original) ?? cases.get(original.replace(/^cases\//, "")) ?? null;
+}

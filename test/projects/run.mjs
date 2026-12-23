@@ -44,17 +44,19 @@ async function compiled(kind, folder, projects, options) {
 async function sized(options, names) {
     const projects = await catalog(options);
     return await Promise.all(chosen([...projects.keys()], names).map(async name => {
-        const { modules } = await read(projects, name);
-        return { name, size: modules.reduce((sum, { bytes }) => sum + bytes.length, 0) };
+        const { modules, observe } = await read(projects, name);
+        return { name, observe, size: modules.reduce((sum, { bytes }) => sum + bytes.length, 0) };
     }));
 }
 
 async function compare([old, present, ...names]) {
-    const options = { backend: resolve(present), tsumo };
+    const options = { backend: resolve(present), tsumo, groups: names.map(name => name.split("/")[0]) };
     const projects = await sized(options, names);
     const [was, is] = await Promise.all([compiled("released", old, projects, options), compiled("current", present, projects, options)]);
-    const judged = projects.map(({ name }) => {
+    const judged = projects.map(({ name, observe }) => {
         const released = was.get(name), current = is.get(name);
+        const wrong = observe?.(current);
+        if (wrong) return { name, released, current, result: "differ", text: wrong };
         return { name, released, current, ...judge(released, current, reasonFor(name), !name.startsWith("closures/")) };
     });
     for (const { name, result, text } of judged) {
@@ -72,7 +74,7 @@ async function largest(folder, options) {
 }
 
 async function time([folder, ...names]) {
-    const options = { backend: resolve(folder), tsumo };
+    const options = { backend: resolve(folder), tsumo, groups: names.map(name => name.split("/")[0]) };
     const selected = names.length === 0 ? await largest(folder, options) : (await sized(options, names)).map(row => row.name);
     const rows = [];
     for (const [i, name] of selected.entries()) {

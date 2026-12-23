@@ -1,0 +1,44 @@
+{
+  "rules": [
+    {
+      "rule": "adjacent names determine the shortest unique binary prefix",
+      "cases": [
+        {
+          "name": "abbrev-prefix-middle-three-bit",
+          "source": [
+            "function commonPrefix(a: int32, b: int32): int32 {",
+            "    let count: int32 = 0;",
+            "    for (let position: int32 = 2; position >= 0; position -= 1) {",
+            "        if (((a >> uint32(position)) & 1) !== ((b >> uint32(position)) & 1)) {",
+            "            break;",
+            "        }",
+            "        count += 1;",
+            "    }",
+            "    return count;",
+            "}",
+            "",
+            "export function prefixLength(left: int32, middle: int32, right: int32): int32 {",
+            "    const leftCommon: int32 = commonPrefix(left, middle);",
+            "    const rightCommon: int32 = commonPrefix(middle, right);",
+            "    let longest: int32 = leftCommon;",
+            "    if (rightCommon > longest) {",
+            "        longest = rightCommon;",
+            "    }",
+            "    return longest + 1;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["prefixLength"],
+          "calls": [
+            {"call": "prefixLength", "with": [0, 1, 2], "gives": 3},
+            {"call": "prefixLength", "with": [0, 2, 4], "gives": 2},
+            {"call": "prefixLength", "with": [1, 3, 4], "gives": 2},
+            {"call": "prefixLength", "with": [2, 3, 7], "gives": 3},
+            {"call": "prefixLength", "with": [2, 5, 6], "gives": 2},
+            {"call": "prefixLength", "with": [4, 6, 7], "gives": 3}
+          ]
+        }
+      ]
+    }
+  ]
+}

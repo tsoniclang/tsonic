@@ -1,0 +1,96 @@
+{
+  "rules": [
+    {
+      "rule": "a callback can take its type from a generic call",
+      "cases": [
+        {
+          "name": "callback-input",
+          "source": [
+            "function apply<T>(value: T, step: (x: T) => int32): int32 {",
+            "    return step(value);",
+            "}",
+            "",
+            "export function annotated(n: int32): int32 {",
+            "    return apply(n, (x: int32): int32 => x * 3 + 1);",
+            "}",
+            "",
+            "export function inferred(n: int32): int32 {",
+            "    return apply(n, x => x * 3 + 1);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["annotated", "inferred"],
+          "calls": [
+            {"call": "annotated", "with": [-4], "gives": -11},
+            {"call": "inferred", "with": [-4], "gives": -11},
+            {"call": "annotated", "with": [3], "gives": 10},
+            {"call": "inferred", "with": [3], "gives": 10}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a pure call agrees inside and outside comptime",
+      "cases": [
+        {
+          "name": "constant-call",
+          "source": [
+            "function triple(n: int32): int32 {",
+            "    return n * 3 - 1;",
+            "}",
+            "",
+            "export function ordinary(n: int32): int32 {",
+            "    const base: int32 = triple(-2);",
+            "    return n + base;",
+            "}",
+            "",
+            "export function evaluated(n: int32): int32 {",
+            "    const base: int32 = comptime(triple(-2));",
+            "    return n + base;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["ordinary", "evaluated"],
+          "calls": [
+            {"call": "ordinary", "with": [-5], "gives": -12},
+            {"call": "evaluated", "with": [-5], "gives": -12},
+            {"call": "ordinary", "with": [4], "gives": -3},
+            {"call": "evaluated", "with": [4], "gives": -3}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "narrowing and coalescing select the same fallback",
+      "cases": [
+        {
+          "name": "nullable-input",
+          "source": [
+            "export function coalesced(n: int32 | null): int32 {",
+            "    const chosen: int32 = n ?? -6;",
+            "    return chosen < 0 ? chosen * 2 : chosen + 1;",
+            "}",
+            "",
+            "export function narrowed(n: int32 | null): int32 {",
+            "    let chosen: int32;",
+            "    if (n === null) chosen = -6;",
+            "    else chosen = n;",
+            "    if (chosen < 0) return chosen * 2;",
+            "    return chosen + 1;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["coalesced", "narrowed"],
+          "calls": [
+            {"call": "coalesced", "with": [null], "gives": -12},
+            {"call": "narrowed", "with": [null], "gives": -12},
+            {"call": "coalesced", "with": [-2], "gives": -4},
+            {"call": "narrowed", "with": [-2], "gives": -4},
+            {"call": "coalesced", "with": [5], "gives": 6},
+            {"call": "narrowed", "with": [5], "gives": 6}
+          ]
+        }
+      ]
+    }
+  ]
+}

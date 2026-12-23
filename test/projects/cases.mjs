@@ -13,12 +13,15 @@ for (const row of ${JSON.stringify(calls)}) console.log(JSON.stringify(called(fu
 
 // Every case is a project. Its calls are one run, and the functions that they name are exported. Without calls a library
 // exports what its root does.
+export function caseProject(content) {
+    const project = projectOf(content), calls = content.calls ?? [];
+    const names = calls.length > 0 ? [...new Set(calls.map(row => row.call))] : project.library ? { roots: project.roots.slice(0, 1) } : [];
+    return {
+        ...project, exports: names, worker: false, providers: [],
+        files: calls.length === 0 ? {} : { "calls.mjs": client(calls) }, runs: calls.length === 0 ? [] : [{ arguments: ["calls.mjs"] }],
+    };
+}
+
 export async function cases() {
-    return new Map((await readCases()).map(({ name, content }) => ["cases/" + name, () => {
-        const project = projectOf(content), calls = content.calls ?? [];
-        return {
-            ...project, exports: calls.length > 0 ? [...new Set(calls.map(row => row.call))] : project.library ? { roots: project.roots.slice(0, 1) } : [], worker: false, providers: [],
-            files: calls.length === 0 ? {} : { "calls.mjs": client(calls) }, runs: calls.length === 0 ? [] : [{ arguments: ["calls.mjs"] }],
-        };
-    }]));
+    return new Map((await readCases()).map(({ name, content }) => ["cases/" + name, () => caseProject(content)]));
 }

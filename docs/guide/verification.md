@@ -42,6 +42,23 @@ node test/projects/run.mjs scale CURRENT
 
 `RELEASED` is the folder of the package 0.2.0, `CURRENT` the folder of a backend after its build. The projects are the corpus, recorded programs, the samples of the handbook, Tsumo, and the compiler itself.
 
+### Optional projects
+
+Select one or more of these groups by name. Running the command without names leaves them out, as does `npm test`.
+
+```sh
+node test/projects/run.mjs compare RELEASED CURRENT variants budgets
+node test/projects/run.mjs compare RELEASED CURRENT interactions libraries
+node test/projects/run.mjs compare RELEASED CURRENT libraries/ms
+```
+
+- `variants` adds Unicode text and a CRLF before the source or changes the order of the modules. Each diagnostic must still point to the same text. The client calls the emitted functions with the original arguments.
+- `budgets` allows one byte less than each changed source needs and checks the exact refused request.
+- `interactions` compares equivalent callback types, compile-time and ordinary calls, ways of handling absence and generic re-exports. It also checks restoring a moved field across a branch.
+- `libraries` runs [nine bounded adaptations](../../test/projects/libraries/README.md). The results of the original packages were recorded once. Checking the examples and the larger domains works offline.
+
+The present compiler must also meet the written expectations. A wrong result shared by both compilers fails the comparison.
+
 ## The compiler as its own input
 
 The compiler emits itself, and the result does it again. From the first text of the current compiler on, all files must stay equal in every byte. [Rebuilding](rebuild.md) has the commands. Equal files do not show that the output is right, so the emitted compiler also runs the corpus.

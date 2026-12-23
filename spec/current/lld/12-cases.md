@@ -157,6 +157,11 @@ The cases compare what the language says about small programs. A second command 
 | `catalog.mjs` | the groups of projects, choosing by name | the contents of a project |
 | `cases.mjs`, `recorded.mjs`, `samples.mjs`, `tsumo.mjs`, `compilers.mjs` | the projects of one group | compiling |
 | `shapes.mjs` | programs that are written in any size | |
+| `variants.mjs` | changes to source positions, byte budgets and module order | new outcomes inferred from a run |
+| `observations.mjs` | checks of the present compiler against a case and its calls, independent of the other compiler | interpretation of language rules |
+| `interactions/*.json` | cases that compare two forms of a computation, using the format of section 2 | |
+| `libraries/*.json`, `libraries/*.LICENSE`, `libraries/README.md` | small adaptations, their notices, versions, source hashes and input domains | third-party dependencies |
+| `libraries.mjs`, `libraries/domains.mjs`, `libraries/sequences.mjs` | clients, independent calculations and the recorded digests of upstream results | network access |
 | `closures.mjs` | random programs with closures, each selected by a number | |
 | `providers.mjs` | contracts and providers in the form of a project | |
 | `command.mjs` | a project from the arguments and files of the command of a backend | |
@@ -191,6 +196,21 @@ A project has the fields of a case as `test/cases/read.mjs` completes them (`mod
 | `closures` | 1,000 random programs in which closures read, change and take numbers, objects and owners, are passed on and are made inside of each other. Both compilers have to accept the same ones, with the same results. The findings are not compared, because 0.2.0 reports more of what follows from the first one. |
 | `tsumo` | Tsumo, if its folder is given. The run makes the sites of its examples and prints a digest of each file. |
 | `compilers` | `frontend` and `backend`: the sources of this repository, and these with the sources of the backend. The run checks a small program with the compiler that came out, and the backend translates it. |
+
+### Groups selected by name
+
+These four groups run only when named. Neither the ordinary case reader nor `npm test` includes their programs. They use the same case format, project adapters and result comparison as the other groups.
+
+| Name | What the project checks |
+| --- | --- |
+| `variants` | Add a comment with a non-BMP character and a CRLF to a single source. Shift each expected diagnostic and related range in UTF-16 units and set the byte budget to the new UTF-8 length. For a project with several modules, reverse their enumeration and leave names, roots, maps and contracts unchanged. |
+| `budgets` | Give each changed single source one byte less. The first admission request must fail with the exact byte count, even for a source with a syntax error. |
+| `interactions` | Check equivalent forms of calls, constants, narrowing and imports, and field restoration on different paths. |
+| `libraries` | Run the examples and the bounded clients described in [the library inventory](../../../test/projects/libraries/README.md), including sequence closure at every prefix. |
+
+A variant is made only from an agreed case without its own limits, cuts or input errors. A prefix would change an initial byte order mark or hashbang, so such sources are left alone. A variant inherits the reason for any intended difference of its original case. The one-byte-short project has its own expectation.
+
+The catalog supplies an observation for these projects. During comparison the present compiler must satisfy it even when the two compilers agree or the original case has an intended difference. The case comparison checks the output of the frontend and the results of calls. Each additional library client must also finish successfully. Measurement does not run the clients.
 
 ### The commands
 
