@@ -331,6 +331,40 @@
           ]
         },
         {
+          "name": "static-methods-with-the-names-of-others",
+          "library": true,
+          "source": "class C { constructor() {} private a() { return C.b() + C.c(); } private b() { return 1; } private c() { return 2; } private static b() { return 3; } private static c() { return 4; } go(): int32 { return this.a(); } } export function run(n: int32): int32 { return n + new C().go(); }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 7
+            }
+          ]
+        },
+        {
+          "name": "needed-again-in-arrows",
+          "library": true,
+          "source": "class C { constructor() {} private a() { return use(1, x => use(x, y => y + C.b() + C.c())); } private b() { return 1; } private c() { return 2; } private static b() { return 3; } private static c() { return 4; } go(): int32 { return this.a(); } } function use<T extends ImplicitlyCopyable>(arg: T, f: (x: T) => int32): int32 { return f(arg); } export function run(n: int32): int32 { return n + new C().go(); }",
+          "accepted": [
+            "run"
+          ],
+          "calls": [
+            {
+              "call": "run",
+              "with": [
+                0
+              ],
+              "gives": 8
+            }
+          ]
+        },
+        {
           "name": "nobody-calls-it",
           "library": true,
           "source": "function f(n: int32) { return n; } export function run(): void {}",

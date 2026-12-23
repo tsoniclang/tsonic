@@ -278,6 +278,15 @@ The order of [part 5](05-generics.md#arrows-that-wait) stays. Step 4 is new:
 - `typing/trials` keeps the type found, by arrow, types of its inputs, and types and known values of the names from outside. Today it does not keep an answer if a name has a known value. Without this, arrows inside arrows would be checked twice at each level, which doubles with the depth. With it the number of checks of the innermost body grows with the depth and not faster.
 - A body is checked with the facts that hold before the call. In a loop the type can change from round to round as every other type does, and LOOP02 stays as it is.
 
+### Constants of a module by pattern
+
+`const { a, b: [c = 1] } = value;` in a module gives one declaration for the whole and, behind it, one for each new name. The names have no parent, because they are no members, and `Syntax.patternOf` leads from a name to its whole. The whole has no name: no module can export it, and `Program` does not have it.
+
+- **Names.** Outside of the pattern and in the value a name means the constant. In a default it means the part that was taken before, as in a function. So `const { a, b = a } = value` is no circle, and `const { a } = f(a)` is one.
+- **Types and values.** `typing/fragment` takes the value apart as a function does and gives a record of all new names. The type of each constant is the type of its field, and its value is the value of that field. So the pattern is checked once and evaluated once, with its defaults, and a finding in it appears once.
+- **Order.** Every step for the type or the value of a name is the step of the whole. A circle through a name is one through the whole, and its finding stands at the pattern. The value of a name that a static argument needs is the value of its field.
+- **After a finding** in the pattern, none of its names has a type, and what mentions one of them is not checked.
+
 ## 10. Targets
 
 Every target has one layout for each closed record type, with the same type and positions wherever it is used, also in another module. `Program` has no open step and no open result. A backend compares members and never fields.
@@ -307,6 +316,7 @@ Three lanes work at the same time. A file has one owner. A lane that needs a cha
 | types/records | the sets of names of record types, the order of the names, and the position of a name | the types of the fields, classes |
 | signatures/shapes | the public field of a type by name, whether a type has a shape, and the members of a union that have it | narrowing |
 | signatures/shape-bounds | whether the types that stand for type parameters have the shapes of their bounds | where a shape comes from, which is in `signatures/contracts` |
+| syntax/pattern-names | the new names of a pattern, without those inside a default | what they mean |
 | signatures/results | open results, the reasons for a written one, completing a header once | checking a body |
 
 It extends:

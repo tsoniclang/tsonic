@@ -13,6 +13,7 @@ import { constructorNameRole, decoratorNameRole, literalThis, operatorBaseName, 
     openExtent, StaticAtom, typeNameRole, valueNameRole, type Literal } from "../syntax/leaves.js";
 import type { Node, NodeId, NodeList } from "../syntax/node.js";
 import { operatorKey } from "../syntax/operators.js";
+import { Parts } from "../syntax/parts.js";
 import { Identifier } from "../syntax/production.js";
 import { Block, CaseTest, ForEach, ForLoop, Handler } from "../syntax/statement.js";
 import type { Span } from "../source/span.js";
@@ -437,6 +438,7 @@ export class Resolver {
             this.pendingArrow = null;
         }
         const data = syntax.production(site);
+        if (is<Parts>(data) && this.declared.rows.at(owner).name.same(site)) this.locals.pattern(syntax, site);
         if (!is<Block>(data) && !is<ForLoop>(data) && !is<ForEach>(data)) return true;
         if (this.arrows.count() !== 0) {
             const last = this.arrows.at(this.arrows.count() - 1);
@@ -539,7 +541,8 @@ export class Resolver {
                 const declaration = new Id<Declaration>(this.next);
                 const list = typeParameters(this.syntax, site);
                 if (list !== null && !this.rows.inputs.declare(this.syntax, declaration, list, this.reports)) return false;
-                owner = declaration;
+                // What stands in a pattern of a module belongs to the whole.
+                if (this.syntax.patternOf(site) === null) owner = declaration;
                 this.rows.decorators.append(null);
                 this.next += 1;
             }

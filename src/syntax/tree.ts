@@ -12,6 +12,7 @@ import type { Span } from "../source/span.js";
 import { Contract, ModuleConstant, Routine, TypeAlias } from "./declaration.js";
 import { type ParsedFile, SyntaxFile } from "./file.js";
 import type { NameId, Node, NodeId } from "./node.js";
+import { patternNames } from "./pattern-names.js";
 import type { Identifier, Production } from "./production.js";
 
 // The modules of the program in the order of their keys, then the files for all targets in the same order, then the source of
@@ -35,12 +36,21 @@ function placesOf(sources: List<ParsedFile>): PairIndex {
     return move(places);
 }
 
+function nodesOf(sources: List<ParsedFile>): uint32 {
+    if (rowCount(sources) === 0) throw new Error("Missing project roots");
+    let nodes: uint32 = 0;
+    for (let position: uint32 = 0; position < rowCount(sources); position += 1) nodes += rowAt(sources, position).count();
+    return nodes;
+}
+
 export class Syntax implements SourceIndex {
     private files: List<SyntaxFile>;
     private units: Uint32Vector;
     private definitions: Uint32Vector;
     private ends: Uint32Vector;
     private parents: Uint32Vector;
+    // The whole of a pattern of a module, as a position of a definition, by the nodes of its names.
+    private patterns: PairIndex;
     private names: uint32;
     // The files behind these are for all targets and not in force. Only their headers count.
     readonly modules: uint32;
@@ -57,12 +67,7 @@ export class Syntax implements SourceIndex {
         this.items = move(items);
         this.files = createList<SyntaxFile>();
         const count = rowCount(sources);
-        if (count === 0) throw new Error("Missing project roots");
-        let nodes: uint32 = 0;
-        for (let position: uint32 = 0; position < count; position += 1) {
-            const file = rowAt(sources, position);
-            nodes += file.count();
-        }
+        const nodes = nodesOf(sources);
         let places = placesOf(sources);
         this.modules = places.count();
         this.inner = rowAt(sources, count - 1).unit().key().language() ? count - 1 : null;
@@ -70,6 +75,7 @@ export class Syntax implements SourceIndex {
         for (let left: uint32 = 0; left < count - 1 - left; left += 1) swapRows(sources, left, count - 1 - left);
         this.units = new Uint32Vector(nodes);
         this.definitions = new Uint32Vector(nodes);
+        this.patterns = new PairIndex();
         this.parents = new Uint32Vector(nodes);
         this.ends = new Uint32Vector(nodes);
         let names: uint32 = 0;
@@ -86,8 +92,7 @@ export class Syntax implements SourceIndex {
             this.firsts.append(this.definitions.count());
             const start = rowAt(this.files, position).start;
             const file: borrow<ParsedFile> = rowAt(this.files, position).parsed;
-            const items = file.rows.childCount(0);
-            for (let index: uint32 = 0; index < items; index += 1) {
+            for (let index: uint32 = 0; index < file.rows.childCount(0); index += 1) {
                 const local = file.rows.offsets.at(index);
                 const data = file.rows.production(local);
                 if (!is<Routine>(data) && !is<Contract>(data) && !is<TypeAlias>(data) && !is<ModuleConstant>(data)) continue;
@@ -105,10 +110,22 @@ export class Syntax implements SourceIndex {
                     }
                 }
                 this.ends.append(end);
+                if (!is<ModuleConstant>(data)) continue;
+                const found = patternNames(file, local + data.name.offset);
+                for (let name: uint32 = 0; name < found.count(); name += 1) {
+                    const position = start + found.at(name);
+                    this.patterns.insert(position, 0, owner);
+                    this.definitions.append(position);
+                    this.parents.append(0);
+                    this.ends.append(position + file.rows.width(found.at(name)));
+                }
             }
         }
         this.firsts.append(this.definitions.count());
     }
+
+    // The definition with the pattern that has this new name. Null for every other node.
+    patternOf(node: NodeId): uint32 | null { return this.patterns.lookup(node.position, 0); }
 
     language(): uint32 | null { return this.inner; }
 

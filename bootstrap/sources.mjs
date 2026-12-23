@@ -65,7 +65,7 @@ export const sources = [
     "syntax/expression.ts", "syntax/expressions.ts", "syntax/file-tree.ts",
     "syntax/file.ts", "syntax/grammar.ts", "syntax/leaves.ts", "syntax/lookahead.ts", "syntax/members.ts", "syntax/modifier.ts",
     "syntax/modules.ts", "syntax/node.ts", "syntax/numbers.ts", "syntax/operands.ts",
-    "syntax/operation-roles.ts", "syntax/operators.ts", "syntax/parts.ts", "syntax/pattern.ts", "syntax/precedence.ts", "syntax/production.ts",
+    "syntax/operation-roles.ts", "syntax/operators.ts", "syntax/parts.ts", "syntax/pattern-names.ts", "syntax/pattern.ts", "syntax/precedence.ts", "syntax/production.ts",
     "syntax/punctuation.ts", "syntax/records.ts", "syntax/scan.ts", "syntax/skim.ts", "syntax/statement-data.ts", "syntax/statement.ts",
     "syntax/statements.ts", "syntax/switches.ts", "syntax/terminals.ts", "syntax/token.ts", "syntax/tree.ts", "syntax/type-data.ts",
     "syntax/type-syntax.ts", "syntax/types.ts",

@@ -55,7 +55,8 @@ export function definition(bindings: Bindings, id: DeclarationId): Definition {
     const syntax = bindings.syntax();
     const site = bindings.definition(id);
     const module = new Id<ModuleKey>(syntax.moduleOf(syntax.fileOf(site).position));
-    const name = spelling(syntax, bindings.nameNode(id));
+    // A pattern of a module has no name. Only its evaluation comes here.
+    const name = bindings.isPattern(id) ? "" : spelling(syntax, bindings.nameNode(id));
     return new Definition(new Origin(site, roleWritten), module, name);
 }
 

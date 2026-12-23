@@ -5419,9 +5419,12 @@ records/shapes:two-types-of-functions
 records/shapes:writes-in-two-cases-of-a-switch
 results/circles:a-caller-of-a-refused-function
 results/circles:itself
+results/circles:long-circle
 results/circles:one-circle-of-three-called-from-outside
 results/circles:one-finding-before-the-open-call
+results/circles:one-finding-before-two-calls-that-wait
 results/circles:private-method-of-a-refused-one
+results/circles:proposed-function-with-a-finding
 results/circles:the-others-are-checked
 results/circles:through-a-constant
 results/circles:through-a-method
@@ -5442,6 +5445,7 @@ results/inferred:inside-of-an-arrow
 results/inferred:long-chain
 results/inferred:long-chain-the-other-way
 results/inferred:method-with-the-same-name-elsewhere
+results/inferred:needed-again-in-arrows
 results/inferred:nobody-calls-it
 results/inferred:nothing-given
 results/inferred:one-return
@@ -5450,6 +5454,7 @@ results/inferred:owned-value
 results/inferred:private-function-in-the-form-that-is-not-in-force
 results/inferred:private-method-of-another-object
 results/inferred:private-methods
+results/inferred:static-methods-with-the-names-of-others
 results/inferred:two-calls-in-two-returns
 results/inferred:type-parameter
 results/inferred:type-parameter-in-a-record
