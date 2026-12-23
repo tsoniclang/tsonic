@@ -6,10 +6,11 @@ import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { Building, Element, type ExpressionId, type Meaning, Payload, Projection, Read, View } from "./expressions.js";
 import type { LocalId } from "./locals.js";
 
-// Expression ids describe individual evaluations. A region can be shared by later evaluations.
+// Expression ids describe individual evaluations. A region can be shared by later evaluations. A field has its place by its
+// name, so a field that several members of a union have is the same place before and after a test for a member.
 export class Places {
     private names: PairIndex;
-    // The names of shared fields.
+    // The names of the fields.
     private fields: TextIndex;
     regions: Regions;
 
@@ -53,17 +54,15 @@ export class Places {
         return number;
     }
 
-    // The place of a shared field below a place that keeps its facts.
-    private below(this: mut<Places>, base: ExpressionId, name: uint32): RegionId | null {
-        const parent = this.stable(base);
-        return parent === null ? null : this.regions.shared(parent, name);
-    }
+    nameOf(field: uint32): string { return this.fields.key(field); }
 
     // Where the fact stands that an open type has this field. No field has the empty name.
     lesson(this: mut<Places>, base: ExpressionId, name: uint32): RegionId | null {
-        const field = this.below(base, name);
+        const parent = this.stable(base);
         const own = this.field("");
-        return field === null ? null : this.regions.shared(field, own);
+        if (parent === null) return null;
+        const field = this.regions.field(parent, name);
+        return this.regions.field(field, own);
     }
 
     record(this: mut<Places>, id: ExpressionId, meaning: Meaning): void {
@@ -76,11 +75,12 @@ export class Places {
             if (parent !== null) region = this.regions.element(parent, meaning.known);
         } else if (is<Projection>(meaning)) {
             const parent = this.at(meaning.base);
-            if (parent !== null) region = meaning.shared === null
-                ? this.regions.field(parent, meaning.position) : this.regions.shared(parent, meaning.shared.number);
+            if (parent !== null) region = this.regions.field(parent, meaning.name);
         } else if (is<Payload>(meaning)) {
             const parent = this.at(meaning.base);
-            if (parent !== null) region = this.regions.field(parent, 0);
+            // No field has this name.
+            const inside = this.field("*");
+            if (parent !== null) region = this.regions.field(parent, inside);
         }
         if (region !== null) this.names.insert(id.position, 0, region.position);
     }

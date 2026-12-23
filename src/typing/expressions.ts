@@ -93,31 +93,45 @@ export class SharedMember implements ImplicitlyCopyable {
 // The name of a field that all members have which are left at the place, and its rows among the members.
 export class SharedName implements ImplicitlyCopyable {
     readonly text: string;
-    readonly number: uint32;
     readonly first: uint32;
     readonly count: uint32;
 
-    constructor(text: string, number: uint32, first: uint32, count: uint32) {
+    constructor(text: string, first: uint32, count: uint32) {
         this.text = text;
-        this.number = number;
         this.first = first;
         this.count = count;
     }
 }
 
-// The field of a class or a record. A record declares nothing, so its field has only the position. A shared field has a name.
+// The field of a class or a record. A record declares nothing, so its field has no declaration.
+export class FieldAt implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId | null;
+    readonly position: uint32;
+    // The number of its name in the places of the body. All fields with this name at one place are one storage.
+    readonly name: uint32;
+
+    constructor(declaration: DeclarationId | null, position: uint32, name: uint32) {
+        this.declaration = declaration;
+        this.position = position;
+        this.name = name;
+    }
+}
+
+// A shared field has no position of its own.
 export class Projection implements ImplicitlyCopyable {
     readonly base: ExpressionId;
     readonly field: DeclarationId | null;
     readonly position: uint32;
+    readonly name: uint32;
     readonly shared: SharedName | null;
     readonly rights: Rights;
 
-    constructor(base: ExpressionId, field: DeclarationId | null, position: uint32, shared: SharedName | null, rights: Rights) {
+    constructor(base: ExpressionId, at: FieldAt, shared: SharedName | null, rights: Rights) {
         this.shared = shared;
         this.base = base;
-        this.field = field;
-        this.position = position;
+        this.field = at.declaration;
+        this.position = at.position;
+        this.name = at.name;
         this.rights = rights;
     }
 }

@@ -13,7 +13,7 @@ import type { Types } from "../types/formation.js";
 import { ownedPassing, Partition, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Lesson, Projection, ShapeTest, SharedMember, type TypedExpression } from "./expressions.js";
+import { type ExpressionId, FieldAt, Lesson, Projection, ShapeTest, SharedMember, type TypedExpression } from "./expressions.js";
 import { rights } from "./places.js";
 
 function memberCount(types: Types, type: TypeId): uint32 { return types.kind(type).same(kindUnion) ? types.alternativeCount(type) : 1; }
@@ -144,5 +144,5 @@ export function sharedField(context: mut<Context>, rows: mut<TypedRows>, written
     if (type === null) return null;
     const access = rights(context, rows, value).project(name, ownedPassing, true);
     const shared = rows.share(text, members);
-    return rows.expression(written.node, type, new Projection(base, null, 0, shared, access));
+    return rows.expression(written.node, type, new Projection(base, new FieldAt(null, 0, number), shared, access));
 }

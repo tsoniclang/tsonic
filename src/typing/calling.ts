@@ -277,7 +277,7 @@ export class Calls {
     // Calls the function that is in this field.
     private stored(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method, field: ExpressionId,
         reports: mut<Reports>): void {
-        const refined = refine(context, rows, field);
+        const refined = refine(context, rows, field, reports);
         this.stack.results.append(noteFunction(context, rows, refined));
         this.through(context, rows, new Through(task.invocation, task.callee), reports);
     }
