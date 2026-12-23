@@ -39,6 +39,32 @@ function covers(outer: Span, inner: Span): boolean {
     return outer.key().compare(inner.key()) === 0 && outer.start() <= inner.start() && inner.end() <= outer.end();
 }
 
+// Whether a declaration starts at or before the span, in the order of the sources.
+function starts(declaration: Span, span: Span): boolean {
+    const order = declaration.key().compare(span.key());
+    return order < 0 || (order === 0 && declaration.start() <= span.start());
+}
+
+// The innermost declaration around a span. The last one that starts before it is this one or a member of it.
+function around(bindings: Bindings, span: Span, reports: mut<Reports>): DeclarationId | null {
+    const syntax = bindings.syntax();
+    let first: uint32 = 0;
+    let limit = bindings.count();
+    while (first < limit) {
+        if (!reports.admitWork(chargeDependency, 1, span)) return null;
+        const width = limit - first;
+        const middle = first + (width - width % 2) / 2;
+        if (starts(syntax.span(syntax.definition(middle)), span)) first = middle + 1;
+        else limit = middle;
+    }
+    let position: uint32 | null = first === 0 ? null : first - 1;
+    while (position !== null) {
+        if (covers(syntax.span(syntax.definition(position)), span)) return bindings.declarationAt(position);
+        position = syntax.containingDeclaration(position);
+    }
+    return null;
+}
+
 // Which declarations can be relied on after a finding.
 export class Intact {
     private levels: Uint32Vector;
@@ -125,12 +151,10 @@ export class Intact {
         }
     }
 
-    // The innermost declaration around a finding. A finding at an import belongs to none.
+    // A finding at an import belongs to no declaration.
     private locate(this: mut<Intact>, bindings: Bindings, span: Span, reports: mut<Reports>): void {
         const syntax = bindings.syntax();
-        if (!reports.admitWork(chargeDependency, bindings.count(), span)) return;
-        let found: DeclarationId | null = null;
-        for (let i: uint32 = 0; i < bindings.count(); i += 1) if (covers(syntax.span(syntax.definition(i)), span)) found = bindings.declarationAt(i);
+        const found = around(bindings, span, reports);
         if (found === null) return;
         const definition = bindings.definition(found);
         const body = bodyOf(syntax, definition);
