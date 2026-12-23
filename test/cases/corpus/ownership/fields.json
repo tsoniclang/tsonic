@@ -59,6 +59,82 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "the payload of a union can be moved as a whole, but no part of it",
+      "cases": [
+        {
+          "name": "part-of-payload-cannot-be-1",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class One { n: int32; constructor() { this.n = 1; } }",
+            "class Cell { one: One; constructor() { this.one = new One(); } }",
+            "function run(x: owned<Cell | null>): void { if (x !== null) { const one = move(x.one); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "MOVE01", "at": "x.one", "start": 272, "end": 277, "related": [{ "at": "move", "start": 267, "end": 271 }] }
+          ]
+        },
+        {
+          "name": "part-of-payload-cannot-be-2",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class One { n: int32; constructor() { this.n = 1; } }",
+            "class Cell { one: One; constructor() { this.one = new One(); } }",
+            "class Box { cell: Cell | null; constructor() { this.cell = new Cell(); } }",
+            "function run(box: owned<Box>): void { if (box.cell !== null) { const one = move(box.cell.one); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "MOVE01", "at": "box.cell.one", "start": 348, "end": 360, "related": [{ "at": "move", "start": 343, "end": 347 }] }
+          ]
+        },
+        {
+          "name": "part-of-payload-cannot-be-3",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class One { n: int32; constructor() { this.n = 1; } }",
+            "class Cell { one: One; constructor() { this.one = new One(); } }",
+            "class Box { cell: Cell | null; constructor() { this.cell = new Cell(); } }",
+            "function run(input: owned<Box>): void { let box = move(input); if (box.cell !== null) { const one = move(box.cell.one); box.cell.one = new One(); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "MOVE01", "at": "box.cell.one", "start": 373, "end": 385, "related": [{ "at": "move", "start": 368, "end": 372 }] }
+          ]
+        },
+        {
+          "name": "part-of-payload-cannot-be-4",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Held { n: int32; constructor() { this.n = 1; } @drop end(this: mut<Held>): void { this.n = 0; } }",
+            "class Pair { a: Held; b: Held; constructor() { this.a = new Held(); this.b = new Held(); } }",
+            "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function run(x: owned<Pair | Plain>): void { if (is<Pair>(x)) { const a = move(x.a); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "MOVE01", "at": "x.a", "start": 414, "end": 417, "related": [{ "at": "move", "start": 409, "end": 413 }] }
+          ]
+        },
+        {
+          "name": "part-of-payload-cannot-be-5",
+          "source": [
+            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
+            "class Tag { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Both { a: Tag; b: Tag; constructor(a: int32, b: int32) { this.a = new Tag(a); this.b = new Tag(b); } }",
+            "function make(some: boolean): Both | null { return some ? new Both(1, 2) : null; }",
+            "export function f(some: boolean): int32 { const x = make(some); if (x === null) return 0; let both: Both = move(x); const a = move(both.a); both.a = new Tag(a.n + 4); return both.a.n * 10 + both.b.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [true], "gives": 52 },
+            { "call": "f", "with": [false], "gives": 0 }
+          ]
+        }
+      ]
     }
   ]
 }

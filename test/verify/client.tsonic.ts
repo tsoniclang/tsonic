@@ -224,6 +224,8 @@ class Answers implements Evidence, SourceIndex {
     reliances(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
     duty(type: TypeId): Duty { return this.shape(type).duty; }
 
+    armCount(type: TypeId): uint32 { return 0; }
+    arm(type: TypeId, position: uint32): TypeId { return type; }
     fieldCount(type: TypeId): uint32 {
         const shape: borrow<Shape> = this.shape(type);
         return shape.array ? 0 : rowCount(shape.fields);

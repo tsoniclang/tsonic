@@ -33,6 +33,7 @@ import { suspends } from "./outcome.js";
 import { enclosed, passed, persist, started } from "./retention.js";
 import { type Suppliers, wholeSlot } from "./suppliers.js";
 import type { Rule } from "./rule.js";
+import { Arms } from "./arms.js";
 import { givenBy, returnOf, Returns } from "./returns.js";
 import type { Scopes } from "./scopes.js";
 import type { Subject } from "./subjects.js";
@@ -101,6 +102,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private hooked: boolean;
     // Something can happen between a return and the end of the body. Then the return that waits is known.
     private readonly guarded: boolean;
+    private arms: Arms;
     private waiting: Returns;
 
     constructor(course: Course, scopes: Scopes, handover: mut<Handover>, fallible: Fallible, suppliers: Suppliers) {
@@ -123,6 +125,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.hooked = false;
         this.guarded = guards(body);
         this.waiting = new Returns(body);
+        this.arms = new Arms(body);
         for (let position: uint32 = 0; position < body.rows.scopes.count(); position += 1) {
             const found = cleaning(body, evidence, scopes.all(new Id<ScopeMark>(position)));
             if (found.count() !== 0) this.hooked = true;
@@ -150,7 +153,10 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         if (is<Unpin>(row)) this.blame.unpin(this.ledger, held, row.pin, operation);
         else this.useInputs(held, operation);
         if (is<Copy>(row)) this.read(held, row.place, false, operation);
-        else if (is<Test>(row)) this.test(held, row.place, operation);
+        else if (is<Test>(row)) {
+            this.arms.tested(row.result, operation);
+            this.test(held, row.place, operation);
+        }
         else if (is<Move>(row)) this.read(held, row.place, true, operation);
         else if (is<Borrow>(row)) this.lend(held, row, operation);
         else if (is<Pin>(row)) this.pin(held, row);
@@ -535,6 +541,14 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             }
         }
         return this.charge(operation, reports) && this.quit(held, scope, operation, reports);
+    }
+
+    enter(this: mut<Loans>, held: mut<Lending>, choice: OperationId, taken: boolean): void {
+        const slot = this.arms.without(this.body, this.ledger.evidence, choice, taken);
+        if (slot === null) return;
+        const cells = this.ledger.storage.ofSlot(slot);
+        this.ledger.work += cells.count();
+        this.clear(held, cells);
     }
 
     mark(): uint32 { return this.blame.journal.count(); }

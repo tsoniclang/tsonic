@@ -390,6 +390,8 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         return true;
     }
 
+    enter(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, choice: OperationId, taken: boolean): void {}
+
     mark(): uint32 { return this.journal.count(); }
     rewind(this: mut<Suspension>, mark: uint32): void { this.journal.rewind(mark); }
 

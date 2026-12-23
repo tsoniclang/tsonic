@@ -3275,6 +3275,12 @@ ownership/fields:hole-read-whole-transfer-whole-1
 ownership/fields:hole-read-whole-transfer-whole-2
 ownership/fields:hole-read-whole-transfer-whole-3
 ownership/fields:narrowed-direct-field-can-be-1
+ownership/fields:narrowed-direct-field-can-be-2
+ownership/fields:part-of-payload-cannot-be-1
+ownership/fields:part-of-payload-cannot-be-2
+ownership/fields:part-of-payload-cannot-be-3
+ownership/fields:part-of-payload-cannot-be-4
+ownership/fields:part-of-payload-cannot-be-5
 ownership/fields:partial-move-keeps-sibling-readable
 ownership/finishing:finishing-transfers-ownership-prevents-second-1
 ownership/finishing:finishing-transfers-ownership-prevents-second-2
@@ -3780,11 +3786,14 @@ unions/conditional-flow:skipped-arms-still-require-types-4
 unions/conditional-flow:skipped-arms-still-require-types-5
 unions/conditional-flow:skipped-arms-still-require-types-6
 unions/conditional-flow:work-cut-through-nested-short
+unions/moved-arms:excluded-arm-lends-nothing-1
+unions/moved-arms:excluded-arm-lends-nothing-2
 unions/moved-arms:moved-arm-keeps-its-value-1
 unions/moved-arms:moved-arm-keeps-its-value-10
 unions/moved-arms:moved-arm-keeps-its-value-11
 unions/moved-arms:moved-arm-keeps-its-value-12
 unions/moved-arms:moved-arm-keeps-its-value-13
+unions/moved-arms:moved-arm-keeps-its-value-14
 unions/moved-arms:moved-arm-keeps-its-value-15
 unions/moved-arms:moved-arm-keeps-its-value-2
 unions/moved-arms:moved-arm-keeps-its-value-3
