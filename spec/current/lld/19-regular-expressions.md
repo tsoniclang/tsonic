@@ -9,8 +9,8 @@ State: decided by Jeswin on 2026-12-23. The design is with Codex for review. Not
     const date = /(?<year>\d{4})-(\d{2})/;
 
     const found = date.find(text);
-    if (found !== null) print(found.group("year") ?? "");
-    for (const word of /\w+/.findAll(text)) print(word.text);
+    if (found !== null) console.log(found.group("year") ?? "");
+    for (const word of /\w+/.findAll(text)) console.log(word.text);
     const clean = text.replaceAll(/\s+/, " ");
 
 | Written | Meaning |
@@ -40,7 +40,11 @@ State: decided by Jeswin on 2026-12-23. The design is with Codex for review. Not
 
 ## 3. The frontend
 
-- **Scanner and parser.** A `/` begins a pattern only where the parser expects an expression. There the parser asks the scanner to read the token again as a pattern: up to the next `/` that has no backslash in front of it and does not stand in `[…]`, on the same line, and then the letters behind it. Everywhere else `/` and `/=` stay operators. `//` is a comment, so an empty pattern is written `/(?:)/`.
+- **Where a pattern begins.** At a `/` or `/=` where a primary expression begins, also at the beginning of a statement by the rules of Tsonic for line breaks. There the parser asks the scanner to read again from that `/`. Behind a complete expression both stay operators. `//` and `/*` are comments in every place, so an empty pattern is written `/(?:)/`.
+- **Where it ends.** The scanner knows whether it is inside of `[…]`. A backslash and the character behind it are one unit, also inside of `[…]`, so `/\\/` ends at its last `/`. A `/` outside of `[…]` ends the pattern. A line feed, a carriage return, U+2028 or U+2029 is an error, also behind a backslash. All characters behind it that can be a part of a name are read as flags, so `/a/i2` and `/a/_` report the first wrong one.
+- **Templates.** The scanner no longer skips a whole template in advance. The parser asks for one piece of text, reads the expression with the same parser as everywhere, and goes on behind its `}`. So `${/[}]/.test(t) ? "y" : "n"}` is read right. The limits for nesting and work stay as they are. Part 18, section 5, describes it in the same way.
+- **Looking ahead.** The attempt to read type arguments after `<` ends at `/` and `/=`, because no type goes on with them. The preview that looks for the `:` of a conditional expression with an arrow function knows where a pattern can begin. A preview that is given up reports nothing, and moves no mark past source that it has not read.
+- **`new RegExp(text, flags)`** has other rules for the ends than the literal: an empty text, a `/` and a line break are allowed in it.
 - **The pattern is checked** by a reader in Tsonic for the grammar of ECMAScript with `u`. It gives the place of the mistake in the source, and the number and names of the groups. The nesting and the length are limited like other source.
 - **Typing.** `RegExp` and `Match` are types of the language like `Position`, and their members stand in the one list of offers (part 18, section 5). If the pattern is a literal at the place of the call, or a `const` of the body with one, a number or name in `group` that it does not have is an error of the compiler. The result of `find` has to be known for this, so it is a later step, and not part of the first form.
 - **Core.** A pattern is a constant with its text and flags, one row for each different pair. The operations are constants of `types/operations`. A pattern can be the value of a constant of a module.
@@ -64,7 +68,7 @@ One engine, written in Tsonic, for .NET, Mojo and Rust. It has the same reader f
 
 ## 6. Proof
 
-1. `a / b / c`, `a /= b`, `x = /=/`, `(a) / b`, `a++ / b`, `return /a/.test(t)`, `/[/]/`, `/\//`, a comment behind a pattern.
+1. `a / b / c`, `a /= b`, `x = /=/`, `(a) / b`, `a++ / b`, `return /a/.test(t)`, `/[/]/`, `/\//`, a comment behind a pattern, `/\\/`, `/[\]/]/`, a line break behind a backslash, `/a/i2`, `/a/_`, `/a/π`. Patterns inside of templates: `/\d/`, `/[}]/`, also in a template inside of a template. `n < (/>(x)/.test(t) ? 1 : 0)`, and `ok ? (x): boolean => /\d/.test(x) : other`.
 2. The syntax cases of test262 for the flag `u`, as accepted or refused patterns.
 3. Matches: `^(a?){2}b$`, `(a(b)?)+` on `aba` with `null` for group 2, `^(?:|a)*$`, looking behind, a reference to a group that took no part, empty matches around `😀`, `i` with letters outside of ASCII.
 4. `find` twice with one pattern, and a pattern used in its own callback.
