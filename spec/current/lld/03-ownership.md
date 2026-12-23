@@ -294,6 +294,12 @@ Whether a place of type `P` can be meant by a loan of type `X` is answered by `p
 - `X` is an interface, a type parameter or its application. Any place can be behind these, so every cell counts,
 - `P` is an interface, a type parameter or its application, because it can contain a place of any type.
 
+If one object has two places of the type, the call does not say which of them it was. A method that takes a function out of `this.all()` and puts it back is ORIGIN02 if the class has two such lists: the function could come from one and go into the other. An origin names a parameter and no field, so it cannot tell them apart. There are three ways around it:
+
+- use the field itself, `this.first.pop()` and `this.first.add(…)`,
+- give the list to a function once, `turn(this.all())`: inside of it there is one list,
+- put the list and its methods into a class of its own. Then the call gives back that object, `this.first().turn()`.
+
 A type that the rule does not know counts as yes. The step stays also if the function gives back the input itself. A part of a list, and the lock of a `Mutex`, are operations of the language that say which place they lend, so their entries have no such step.
 
 ### Accesses

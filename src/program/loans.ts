@@ -48,7 +48,9 @@ class Positions {
                 const names = headers.types().stepNames(step);
                 if (names !== null) {
                     if (inner === null) throw new Error("Invalid loan field path");
-                    fields.append(recordPosition(step, names) ?? 0);
+                    const number = recordPosition(step, names);
+                    if (number === null) throw new Error("Missing field of a record with a loan");
+                    fields.append(number);
                     inner = partType(headers, inner, step);
                     continue;
                 }

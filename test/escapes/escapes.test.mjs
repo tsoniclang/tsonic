@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { current } from "../cases/current.mjs";
 import { projectOf } from "../cases/read.mjs";
 import { programs as waysIn } from "./ways-in.mjs";
+import { programs as waysOut } from "./ways-out.mjs";
 
 function outcome(text) {
     const answer = current.check(projectOf({ source: text, library: true }));
@@ -26,3 +27,4 @@ function run(programs) {
 }
 
 test("no way into an object that stays lets a loan of a local in", () => { assert.equal(run(waysIn()), 1848); });
+test("no container takes a loan of a local out of its function", () => { assert.equal(run(waysOut()), 2295); });

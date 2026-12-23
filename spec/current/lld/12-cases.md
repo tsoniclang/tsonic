@@ -150,12 +150,27 @@ A name selects a case, a file or a group. Both print each difference and a table
 
 ### Loans that try to get out
 
-`test/escapes` has programs that are made and not written out, because the rule is the same for a great number of combinations. Each program puts a value with a loan of a local where it would outlive the local. It has to be ORIGIN02, once. Its twin differs only in the value, which has no loan there, and has to be accepted. So a way that the compiler forgets shows up as an accepted program, and a rule that refuses too much as a refused twin.
+`test/escapes` has programs that are made and not written out, because the rule is the same for a great number of combinations. Each program puts a value with a loan of a local where it would outlive the local. It has to be ORIGIN02, once, or LOAN02 if the value is used in the same function after the local. Its twin differs only in the value, which has no loan there, and has to be accepted. So a way that the compiler forgets shows up as an accepted program, and a rule that refuses too much as a refused twin.
 
 | File | Has |
 | --- | --- |
 | `test/escapes/ways-in.mjs` | the ways to a place in an object: fields, loans one after the other, functions, methods, closures, bounds, views, interface values, the tests of a union, elements, slices, parts of a split. Each with the owners of the object: a result, the caller, an object with identity, a `Mutex` |
+| `test/escapes/ways-out.mjs` | the containers, also one in another, and the ways out of a function: results, blocks, functions, patterns, fields, elements, maps, constructors, closures, functions that may keep the value, tasks, sequences, shared storage. What is held is a class with a loan, a function, an interface value or a slice |
 | `test/escapes/escapes.test.mjs` | the test |
+
+Some combinations have no program, because the language does not have them:
+
+| What | Why it cannot hold or carry a loan |
+| --- | --- |
+| `Set`, and the keys of a `Map` | keys are texts, truth values and integers (MAP01) |
+| `Atomic` | integers and truth values only |
+| an error that is thrown | only `Error` can be thrown, and it holds a text |
+| a constant of a module | the compiler works out its value, so there is no local |
+| a value for another thread | a class with a loan, a function and an interface value are not `Sendable` (BOUND01, SEND01) |
+| the guard of a `Mutex` in a container | a lock is only taken with `using` (LOCK01) |
+| a pin | it has no name in the source and ends with the write that made it |
+| a name of a pattern for change | a pattern lends for reading only (PATTERN03), except the parts of a `split` |
+| an item of `for…of` for change | the loop owns the item or lends it for reading |
 
 A combination that the language cannot write has its reason beside the list. The positions of the findings are in the corpus, in `loans/lent-places.json`.
 

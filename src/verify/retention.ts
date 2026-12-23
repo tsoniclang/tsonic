@@ -9,7 +9,7 @@ import type { Taken } from "../core/place.js";
 import { CaptureSlot, InputSlot, Slot, type SlotId } from "../core/slot.js";
 import { issueORIGIN02 } from "../diagnostics/codes.js";
 import type { RegionId } from "../flow/regions.js";
-import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { TypeId } from "../types/type-rows.js";
@@ -123,7 +123,7 @@ export function persist(handover: mut<Handover>, ledger: Ledger, loans: List<Sup
 
 function given(handover: mut<Handover>, ledger: mut<Ledger>, held: Lending, slot: SlotId, callee: DemandId | null): void {
     const by = ledger.scopes.filler(slot);
-    if (by === null) return;
+    if (by === null) throw new Error("A value that nobody has made is given away");
     let contents = new Contents();
     contents.read(ledger, held, slot);
     for (let position: uint32 = 0; position < rowCount(contents.rows); position += 1) {

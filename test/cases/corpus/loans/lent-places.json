@@ -143,7 +143,57 @@
             "class T { a: (() => int32)[]; b: (() => int32)[]; constructor() { this.a = []; this.b = []; } all(this: mut<T>): mut<(() => int32)[]> { return this.a; } }",
             "export function run(t: mut<T>): void { const f = t.all().pop(); if (f !== null) t.all().add(move(f)); }"],
           "library": true,
-          "refused": [{ "code":"ORIGIN02","at":"move(f)","start":247,"end":254,"related":[{"at":"t: mut<T>","start":175,"end":184}] }] }
+          "refused": [{ "code":"ORIGIN02","at":"move(f)","start":247,"end":254,"related":[{"at":"t: mut<T>","start":175,"end":184}] }] },
+        { "name": "one-of-two-lists-around-it",
+          "source": [
+            "class Turns { all: (() => int32)[]; constructor() { this.all = []; } turn(this: mut<Turns>): void { const f = this.all.pop(); if (f !== null) this.all.add(move(f)); } }",
+            "class T { a: (() => int32)[]; b: (() => int32)[]; c: Turns; d: Turns; constructor() { this.a = []; this.b = []; this.c = new Turns(); this.d = new Turns(); }",
+            "    all(this: mut<T>): mut<(() => int32)[]> { return this.a; } turns(this: mut<T>): mut<Turns> { return this.c; }",
+            "    field(this: mut<T>): void { const f = this.a.pop(); if (f !== null) this.a.add(move(f)); } }",
+            "function turn(all: mut<(() => int32)[]>): void { const f = all.pop(); if (f !== null) all.add(move(f)); }",
+            "export function run(n: int32): int32 { let t = new T(); t.a.add(() => 2); t.c.all.add(() => 3); t.field(); turn(t.all()); t.turns().turn(); return n + t.a[0]() + t.c.all[0](); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[5],"gives":10}] }
+      ]
+    },
+    {
+      "rule": "the names of a pattern have the loans of the parts, and a part that is lent ends with its whole",
+      "cases": [
+        { "name": "a-copied-part",
+          "source": [
+            "class V implements ImplicitlyCopyable { n: borrow<int32>; constructor(n: int32) { this.n = n; } }",
+            "export function run(given: int32): origins<V, given> { const n: int32 = given + 1; const row = { a: new V(n), b: 1 }; const { a } = row; return a; }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"a","start":242,"end":243,"related":[{"at":"const n: int32 = given + 1;","start":153,"end":180}] }] },
+        { "name": "a-copied-part-of-the-caller",
+          "source": [
+            "class V implements ImplicitlyCopyable { n: borrow<int32>; constructor(n: int32) { this.n = n; } }",
+            "function pick(given: int32): origins<V, given> { const row = { a: new V(given), b: 1 }; const { a } = row; return a; }",
+            "export function run(given: int32): int32 { return pick(given).n; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[5],"gives":5}] },
+        { "name": "a-copied-element",
+          "source": [
+            "class V implements ImplicitlyCopyable { n: borrow<int32>; constructor(n: int32) { this.n = n; } }",
+            "export function run(given: int32): origins<V, given> { const n: int32 = given + 1; const row: V[2] = [new V(given), new V(n)]; const [a] = row; return a; }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"a","start":249,"end":250,"related":[{"at":"const n: int32 = given + 1;","start":153,"end":180}] }] },
+        { "name": "a-part-that-is-lent",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(given: P): borrow<P> { const row = { a: new P(1), b: 1 }; const { a } = row; return a; }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"a","start":164,"end":165,"related":[{"at":"const row = { a: new P(1), b: 1 };","start":103,"end":137}] }] },
+        { "name": "a-part-that-the-caller-lends",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function part(row: { a: P, b: int32 }): borrow<P> { const { a } = row; return a; }",
+            "export function run(given: int32): int32 { return part({ a: new P(given), b: 1 }).n; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[5],"gives":5}] }
       ]
     }
   ]

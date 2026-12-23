@@ -9,7 +9,7 @@ import { CaptureSlot, InputSlot, Slot, type SlotId } from "../core/slot.js";
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { issueDROP03, issueFINISH03 } from "../diagnostics/codes.js";
 import type { RegionId } from "../flow/regions.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { Ledger, Reach } from "./access.js";
@@ -223,7 +223,7 @@ export class Handover {
         let exposure = new Exposure();
         exposure.read(ledger, held, slot);
         const filler = ledger.scopes.filler(slot);
-        if (filler === null) return;
+        if (filler === null) throw new Error("A value that nobody has made is given away");
         for (let position: uint32 = 0; position < rowCount(exposure.rows); position += 1) {
             const row = rowAt(exposure.rows, position);
             const callee = owner === null ? null : this.demands.node(owner, input, row.part);
