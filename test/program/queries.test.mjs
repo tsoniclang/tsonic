@@ -271,3 +271,19 @@ export function run(n: int32): int32 {
     assert.equal(api.bodyCount(program), 2);
     agrees(program);
 });
+
+test("an operation that no block of an instance contains is a stop, also inside of blocks", () => {
+    const program = compile({ "entry.ts": `
+function twice(value: int32): int32 { return value * 2; }
+function total<T>(x: T, n: int32): int32 {
+    if (has<{ age: int32 }>(x)) {
+        return x.age + (n > 1 ? twice(n) : n > 0 ? twice(n + 1) : 3);
+    }
+    return 0;
+}
+export function run(): int32 { return total(1, 2) + total({ age: 4 }, 1); }
+` });
+    const [count, others] = [...api.unreached(program)];
+    assert.ok(count > 5, String(count));
+    assert.equal(others, 0);
+});

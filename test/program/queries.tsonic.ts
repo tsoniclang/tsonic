@@ -1,5 +1,7 @@
 import { Id } from "../../src/base/id.js";
+import { zeros } from "../../src/base/uint32-vector.js";
 import type { Body } from "../../src/core/body.js";
+import { Stop } from "../../src/core/control.js";
 import type { ClassLayout, InterfaceLayout } from "../../src/core/layout.js";
 import type { InstanceKey } from "../../src/core/key.js";
 import type { OperationRow } from "../../src/core/operation.js";
@@ -39,6 +41,28 @@ export function slotTypes(program: Program): List<uint32> {
             if (!program.types.kind(type).same(kindVoid)) appendRow(result, type.position);
         }
     }
+    return move(result);
+}
+
+// The operations that no block contains: first how many there are, then how many of them are something else than a `Stop`.
+export function unreached(program: Program): List<uint32> {
+    let count: uint32 = 0;
+    let others: uint32 = 0;
+    const bodies = new BodyList(program);
+    for (let number: uint32 = 0; number < bodies.count; number += 1) {
+        const body: borrow<Body> = bodies.code(program, number).body;
+        const order = written(body.rows, body.root);
+        let inside = zeros(body.rows.operations.count());
+        for (let place: uint32 = 0; place < order.count(); place += 1) inside.replace(order.at(place).position, 1);
+        for (let position: uint32 = 0; position < inside.count(); position += 1) {
+            if (inside.at(position) !== 0) continue;
+            count += 1;
+            if (!is<Stop>(body.rows.operations.at(new Id<OperationRow>(position)).operation)) others += 1;
+        }
+    }
+    let result = createList<uint32>();
+    appendRow(result, count);
+    appendRow(result, others);
     return move(result);
 }
 

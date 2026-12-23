@@ -10,17 +10,20 @@ import { type Operation, OperationRow } from "../core/operation.js";
 import type { Operand, Place, PlaceId } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import { Borrow, Copy, Move, Pin, type Transfer, Unpin, type Write } from "../core/transfer.js";
-import { type borrow, is, type uint32 } from "../platform/core.js";
+import { blocksOf } from "../core/walk.js";
+import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
 
 // What control cannot reach in an instance, because an operation names a field that no member has. Such an operation becomes
-// a `Stop`, and its block ends there.
+// a `Stop`, and its block ends there. The operations behind it are in no block any more. Their rows stay, because ids do not
+// change, but each becomes a `Stop` too: whoever reads all rows then finds nothing that the instance does not do.
 export class Stops {
     private readonly rows: borrow<BodyRows, rows>;
     // One for each place without a field, and for each operation that names one.
     private places: Uint32Vector;
     private operations: Uint32Vector;
 
-    constructor(rows: BodyRows, lost: IdList<Place>) {
+    constructor(rows: BodyRows, root: Block, lost: IdList<Place>) {
         this.rows = rows;
         this.places = zeros(rows.places.count());
         this.operations = zeros(rows.operations.count());
@@ -28,6 +31,26 @@ export class Stops {
         for (let position: uint32 = 0; position < rows.operations.count(); position += 1) {
             const operation = rows.operations.at(new Id<OperationRow>(position)).operation;
             if (this.names(operation)) this.operations.replace(position, 1);
+        }
+        this.leaveOut(root);
+    }
+
+    private leaveOut(this: mut<Stops>, root: Block): void {
+        let reached = zeros(this.operations.count());
+        let blocks = createList<Block>();
+        appendRow(blocks, root);
+        for (let next: uint32 = 0; next < rowCount(blocks); next += 1) {
+            const block = this.block(rowAt(blocks, next));
+            for (let position: uint32 = 0; position < block.count; position += 1) {
+                const id = this.rows.operation(block, position);
+                reached.replace(id.position, 1);
+                if (this.operations.at(id.position) !== 0) continue;
+                const inside = blocksOf(this.rows.operations.at(id).operation);
+                for (let part: uint32 = 0; part < rowCount(inside); part += 1) appendRow(blocks, rowAt(inside, part));
+            }
+        }
+        for (let position: uint32 = 0; position < reached.count(); position += 1) {
+            if (reached.at(position) === 0) this.operations.replace(position, 1);
         }
     }
 
