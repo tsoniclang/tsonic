@@ -11,7 +11,7 @@ import { Calculation as Arithmetic } from "../types/arithmetic.js";
 import { type NumericOperation, type Relation, relationEqual, relationNotEqual, relationLess,
     relationLessEqual, relationGreater, relationGreaterEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
-import { ModuleRead, StaticRead, type Building, type Projection, type View, Tested, type DefaultObject, Transfer, ArrowValue, FunctionReference, type KnownBody, type ValueCall, Calculation, Choice, Comparison,
+import { ModuleRead, Required, StaticRead, type Building, type Projection, type View, Tested, type DefaultObject, Transfer, ArrowValue, FunctionReference, type KnownBody, type ValueCall, Calculation, Choice, Comparison,
     Conversion, DirectCall, type ErrorValue, type ExpressionId, Faulty, type Meaning, Negation, ArrayValue, Element, FinFrom, Present, Read, ShortCircuit,
     type TypedExpression, UnaryCalculation } from "./expressions.js";
 import type { Local, LocalId, Locals } from "./locals.js";
@@ -164,6 +164,7 @@ export class Known {
     // Eligibility follows all operands. A fault matters only if the selected path reaches it.
     private eligible(locals: Locals, meaning: Meaning): boolean {
         if (is<Scalar>(meaning) || is<string>(meaning) || is<ModuleRead>(meaning) || is<StaticRead>(meaning)) return true;
+        if (is<Required>(meaning)) return true;
         if (is<Read>(meaning)) return this.localClosed(locals, meaning.local);
         if (is<Present>(meaning)) return this.closed.at(meaning.source);
         if (is<Tested>(meaning)) return this.closed.at(meaning.subject);
@@ -201,6 +202,7 @@ export class Known {
     private derive(rows: Arena<TypedExpression>, meaning: Meaning): Value {
         if (is<Scalar>(meaning) || is<string>(meaning)) return null;
         if (is<ModuleRead>(meaning)) return meaning.value;
+        if (is<Required>(meaning)) return this.value(rows, meaning.operand);
         if (is<Read>(meaning)) return this.local(rows, meaning.local);
         if (is<Present>(meaning)) return this.value(rows, meaning.source);
         if (is<Tested>(meaning)) return meaning.known === null ? null : truth(meaning.known);

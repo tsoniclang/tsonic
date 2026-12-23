@@ -1,3 +1,4 @@
+import type { CoreDeclaration } from "../names/core.js";
 import type { Id } from "../base/id.js";
 import type { RegionId } from "../flow/regions.js";
 import type { DeclarationId } from "../names/declaration.js";
@@ -21,6 +22,19 @@ export class ModuleRead implements ImplicitlyCopyable {
         this.position = position;
         this.site = site;
         this.value = value;
+    }
+}
+
+// The operand is checked in place and runs only as a private request.
+export class Required implements ImplicitlyCopyable {
+    readonly operation: CoreDeclaration;
+    readonly first: uint32;
+    readonly operand: ExpressionId;
+
+    constructor(operation: CoreDeclaration, first: uint32, operand: ExpressionId) {
+        this.operation = operation;
+        this.first = first;
+        this.operand = operand;
     }
 }
 
@@ -336,7 +350,7 @@ export class Faulty implements ImplicitlyCopyable {
     constructor() {}
 }
 
-export type Meaning = Scalar | string | StaticRead | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
+export type Meaning = Scalar | string | StaticRead | Required | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
     | Element | ArrayValue | FinFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
     | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | ErrorValue | Faulty;
 

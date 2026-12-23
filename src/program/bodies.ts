@@ -1,3 +1,9 @@
+import type { Body } from "../core/body.js";
+import { operand } from "../lowering/lower.js";
+import { appendRow, createList } from "../platform/list.js";
+import type { ExpressionId } from "../typing/expressions.js";
+import type { TypedRows } from "../typing/body.js";
+import { ResolvedTargets } from "./targets.js";
 import type { Source } from "./translation.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
@@ -67,6 +73,16 @@ export class Bodies {
         const body = source.translate(headers, demand, rows.constants, reports);
         if (body === null) return false;
         this.pending.add(arrows, move(body));
+        return true;
+    }
+
+    operand(this: mut<Bodies>, targets: ResolvedTargets, rows: TypedRows, input: ExpressionId,
+        constants: mut<Arena<Constant>>, reports: mut<Reports>): boolean {
+        const body = operand(rows, input, targets, constants, reports);
+        if (body === null) return false;
+        let group = createList<Body>();
+        appendRow(group, move(body));
+        this.pending.add(0, move(group));
         return true;
     }
 

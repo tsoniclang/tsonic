@@ -19,6 +19,12 @@ export class ResolvedTargets implements Targets {
         this.demand = demand;
     }
 
+    required(node: NodeId): uint32 {
+        const position = this.demand.operands.lookup(node.position, 0);
+        if (position === null) throw new Error("Missing private operand");
+        return position;
+    }
+
     instance(target: Selected): InstanceId { return this.demand.instance(target); }
     receiver(node: NodeId): NodeId | null { return this.demand.receiver(node); }
     span(node: NodeId): Span { return this.demand.span(node); }

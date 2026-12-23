@@ -32,6 +32,9 @@ export class Keys {
         return position === null ? null : new Id<InstanceKey>(position);
     }
 
+    // A private request has its own body but no callable key in the application index.
+    fragment(this: mut<Keys>, key: InstanceKey): InstanceId { return this.order.add(key); }
+
     intern(this: mut<Keys>, key: InstanceKey): InstanceId {
         const next = this.families.count();
         const family = this.families.insert(key.declaration.position, receiver(key), next) ?? next;

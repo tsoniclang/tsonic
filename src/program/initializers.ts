@@ -10,7 +10,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { ConstantValue } from "../names/symbol.js";
-import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, move, type owned, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { HeaderTasks } from "../signatures/headers.js";
@@ -18,13 +18,14 @@ import { NeedConstant } from "../signatures/inputs.js";
 import type { Span } from "../source/span.js";
 import { ModuleConstant } from "../syntax/declaration.js";
 import { valueNameRole } from "../syntax/leaves.js";
-import type { Node } from "../syntax/node.js";
+import type { Node, NodeId } from "../syntax/node.js";
 import { Identifier } from "../syntax/production.js";
 import type { Bodies } from "./bodies.js";
 import { Demand } from "./demand.js";
-import { request } from "./fragments.js";
+import { Requests } from "./requests.js";
+import { ResolvedTargets } from "./targets.js";
 import type { ProgramRows } from "./program.js";
-import type { Source } from "./translation.js";
+import { request, type Source } from "./translation.js";
 
 // The incoming edge of the first declaration lies outside the cycle.
 class Path {
@@ -65,19 +66,47 @@ export class Initializers {
     private sources: Arena<Source>;
     private positions: PairIndex;
     private roots: PairIndex;
+    private operands: Requests;
+    private sites: PairIndex;
 
     constructor() {
         this.declarations = new IdList<Declaration>();
         this.sources = new Arena<Source>();
         this.positions = new PairIndex();
         this.roots = new PairIndex();
+        this.operands = new Requests(0);
+        this.sites = new PairIndex();
     }
 
     count(): uint32 { return this.declarations.count(); }
-    at(position: uint32): DeclarationId { return this.declarations.at(position); }
+    explicit(node: NodeId): boolean { return this.sites.lookup(node.position, 0) !== null; }
 
-    root(id: DeclarationId): InstanceId {
-        const position = this.roots.lookup(id.position, 0);
+    end(): uint32 { return this.operands.end(); }
+
+    at(position: uint32): DeclarationId {
+        if (position < this.count()) return this.declarations.at(position);
+        return this.operands.at(position).owner;
+    }
+
+    site(bindings: Bindings, position: uint32): NodeId {
+        if (position < this.count()) return bindings.nameNode(this.at(position));
+        return this.operands.at(position).site;
+    }
+
+    early(this: mut<Initializers>, id: DeclarationId, source: owned<Source>): void {
+        this.declarations.append(id);
+        this.positions.insert(id.position, 0, this.sources.add(move(source)).position);
+    }
+
+    private source(id: DeclarationId): borrow<Source, this> {
+        const position = this.positions.lookup(id.position, 0);
+        if (position === null) throw new Error("Missing checked expression");
+        return this.sources.at(new Id<Source>(position));
+    }
+
+    root(index: uint32): InstanceId {
+        if (index >= this.count()) return this.operands.at(index).root;
+        const position = this.roots.lookup(this.at(index).position, 0);
         if (position === null) throw new Error("Missing initializer body");
         return new Id<InstanceKey>(position);
     }
@@ -136,12 +165,24 @@ export class Initializers {
             this.roots.insert(id.position, 0, root.position);
         }
         const count = group.count();
+        this.operands = new Requests(this.count());
         if (count === 0) return true;
+        let operands = new Requests(this.count());
         for (let i: uint32 = 0; i < count; i += 1) {
-            const position = this.positions.lookup(group.at(i).position, 0);
-            if (position === null) throw new Error("Missing checked expression");
-            const source = this.sources.at(new Id<Source>(position));
+            const id = group.at(i);
+            if (!operands.collect(headers, group, id, this.source(id).rows(), reports)) return false;
+        }
+        this.operands = move(operands);
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const source = this.source(group.at(i));
             if (!bodies.fragment(headers, group, source, rows, reports)) return false;
+        }
+        for (let i = this.count(); i < this.end(); i += 1) {
+            const input = this.operands.at(i);
+            this.sites.insert(input.site.position, 0, i);
+            const source = this.source(input.owner);
+            const targets = new ResolvedTargets(headers, group);
+            if (!bodies.operand(targets, source.rows(), input.input, rows.constants, reports)) return false;
         }
         return bodies.verifyRequests(headers, group, rows, reports);
     }

@@ -25,13 +25,13 @@ import { type Context, type Expectation } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { canFail, NewError } from "./errors.js";
 import { fail } from "./exits.js";
-import { Calculation, Conversion, DefaultObject, type ExpressionId, Faulty, type TypedExpression,
+import { Calculation, Conversion, DefaultObject, type ExpressionId, Faulty, Required, type TypedExpression,
     UnaryCalculation } from "./expressions.js";
 import { refine } from "./places.js";
 import { Explicit } from "./transfers.js";
 import { Pattern } from "./patterns.js";
 import { Apply } from "./application.js";
-import { Alternatives, Arms, Joined, Method, Otherwise, Pair, Prefix, type Task, Then, Through } from "./tasks.js";
+import { Alternatives, Arms, Joined, Method, Otherwise, Pair, Prefix, Require, type Task, Then, Through } from "./tasks.js";
 import { instanceMember, member, SelectField } from "./members.js";
 import { domainFloat64 } from "../names/standard.js";
 import { Peers } from "./peers.js";
@@ -148,8 +148,10 @@ class Spine {
             const scope = context.bindings.definition(context.declaration);
             if (is<CoreDeclaration>(name) && name.isComptimeOperation() && context.arrow === null
                 && is<ModuleConstant>(syntax.production(scope))) {
-                if (invocation.arity(syntax, callee, 1, reports)) this.push(request.child(invocation.argument(syntax, 0), request.expected));
-                else this.results.append(faulty(context, rows, request.node));
+                if (invocation.arity(syntax, callee, 1, reports)) {
+                    this.push(new Require(request.node, name, rows.expressions.count()));
+                    this.push(request.child(invocation.argument(syntax, 0), request.expected));
+                } else this.results.append(faulty(context, rows, request.node));
                 return;
             }
             const selected = invocation.select(context, callee, reports);
@@ -276,7 +278,7 @@ class Spine {
         }
     }
 
-    private finish(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Prefix | Joined | Alternatives | Apply | SelectField | Subscript,
+    private finish(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Require | Prefix | Joined | Alternatives | Apply | SelectField | Subscript,
         reports: mut<Reports>): ExpressionId {
         if (is<Apply>(task)) {
             const result = task.finish(context, rows, this.results, this.checks, reports);
@@ -284,6 +286,12 @@ class Spine {
             return result;
         }
         const value = this.results.pop();
+        if (is<Require>(task)) {
+            const row = rows.expressions.at(value);
+            if (is<Faulty>(row.meaning)) return value;
+            const type = row.type;
+            return rows.expression(task.node, type, new Required(task.operation, task.first, value));
+        }
         if (is<Subscript>(task)) {
             const element = task.select(context, rows, this.results.pop(), value, reports);
             if (element === null) return faulty(context, rows, task.node);

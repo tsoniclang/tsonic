@@ -46,6 +46,7 @@ export class Demand {
     private readonly symbolic: boolean;
     private receivers: PairIndex;
     private methods: PairIndex;
+    operands: PairIndex;
     private keys: Keys;
     private requests: Table<InstanceKey, Span>;
     private signatures: Table<InstanceKey, CallableHeader>;
@@ -65,6 +66,7 @@ export class Demand {
         this.asked = 0;
         this.receivers = new PairIndex();
         this.methods = new PairIndex();
+        this.operands = new PairIndex();
         this.keys = new Keys();
         this.requests = new Table<InstanceKey, Span>();
         this.signatures = new Table<InstanceKey, CallableHeader>();
@@ -127,8 +129,8 @@ export class Demand {
         if (this.signatures.count() !== this.count()) throw new Error("Reserve initializers before callees");
         const key = new InstanceKey(id, null, noArguments);
         const site = this.span(this.bindings.nameNode(id));
-        const root = this.enter(key, site, false, reports);
-        if (root === null) return null;
+        this.requests.append(site);
+        const root = this.keys.fragment(key);
         let types = headers.editTypes();
         const binding = types.ownedBinding();
         const signature = types.callable(new ParameterList(), result, binding);
