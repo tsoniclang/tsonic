@@ -61,7 +61,7 @@ export function example(v: Vector): Vector {
 
 ```errors
 return 3 * v;
-       ^ CALL03 expected Nominal found Integer The argument does not match its parameter.
+       ^ CALL03 expected Vector found Integer The argument does not match its parameter.
 ```
 
 An operator reads its two sides. It does not take or change them, so an operand can be used again.
@@ -88,7 +88,7 @@ export function example(a: Matrix<2, 3>, b: Matrix<4, 5>): void {
 
 ```errors
 const c = a * b;
-              ^ CALL06 Generic arguments could not be determined consistently.
+              ^ CALL06 The type arguments cannot be worked out from this call, or two inputs contradict each other.
 ```
 
 ## Restrictions

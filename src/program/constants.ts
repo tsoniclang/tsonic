@@ -35,6 +35,8 @@ import { Results } from "./bounds.js";
 import { Answers } from "./answers.js";
 import { Values, Writer } from "./values.js";
 
+const plainData = "A constant of a module has numbers, texts, boolean, null, arrays, and classes and objects with only these. Make other values in a function.";
+
 function rootAt(requests: PrivateGroup, position: uint32): InstanceId {
     const root = requests.root(position);
     if (root === null) throw new Error("Missing body of a request");
@@ -275,7 +277,7 @@ export class Execution {
             const node = this.bindings.definition(id);
             const data = syntax.production(node);
             if (is<Prohibited>(value) && value.trail === null && is<ModuleConstant>(data)) {
-                reports.report(Finding.plain(issueCONST03, primary, syntax.span(data.value.of(node))));
+                reports.report(Finding.hinted(issueCONST03, primary, syntax.span(data.value.of(node)), plainData));
             } else evaluations.failed(syntax, site, done.machine, value, reports);
             this.failed.insert(position, 0, 0);
             return false;

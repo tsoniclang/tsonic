@@ -13,7 +13,7 @@ import type { ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
 import type { Parts } from "../core/parts.js";
 import type { Operand, Place, PlaceId } from "../core/place.js";
-import { isResult, Slot, type SlotId } from "../core/slot.js";
+import { isLoop, isResult, Slot, type SlotId } from "../core/slot.js";
 import { Split } from "../core/split.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
 import { suspends } from "../core/walk.js";
@@ -50,6 +50,8 @@ import { noSupport, type Support, type SupportId } from "./supports.js";
 import { loansIn } from "./uses.js";
 import type { Departing } from "./waiting.js";
 import { Closing } from "./closing.js";
+
+const countInstead = "A loop over items borrows them. Count with an index, or take the items out with pop() until it gives null.";
 
 // What each loan depends on, and whether it can still be used.
 export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
@@ -264,8 +266,11 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     // The release of a guard and the next round of a loop are certain, so the operation itself is wrong.
     private certain(this: mut<Loans>, code: DiagnosticCode, operation: OperationId): void {
         const site = spanOf(this.ledger, operation);
+        const waits = code.name === issueSUSPEND03.name;
         for (let position: uint32 = 0; position < this.ledger.unlocked.count(); position += 1) {
-            this.blame.add(Misuse.plain(code, site, declared(this.ledger, this.ledger.unlocked.at(position), site)));
+            const holder = this.ledger.unlocked.at(position);
+            const advice = waits && isLoop(this.body.rows.slots.at(holder)) ? countInstead : null;
+            this.blame.add(Misuse.advised(code, site, declared(this.ledger, holder, site), advice));
         }
     }
 
@@ -398,7 +403,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
             const root = this.ledger.rootOf(end.region);
-            const returned = reach.direct() && this.leaves(this.body.rows.slots.at(root));
+            // A constructor also fills its object through a loan of a field, as in `this.items.add(item)`.
+            const returned = this.leaves(this.body.rows.slots.at(root)) && !this.ledger.storage.behind(end.region);
             if (returned) this.origins.prepare(this.ledger, root);
             const cells = this.ledger.storage.all(end.region, reach.type, reach.content.owned());
             for (let next: uint32 = 0; next < rowCount(this.moved); next += 1) {

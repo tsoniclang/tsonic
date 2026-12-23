@@ -71,15 +71,24 @@ export class TypeWriter<S extends TypeSource> {
         this.text(">");
     }
 
+    // With `null` at the end, as programs write it.
     private union(this: mut<TypeWriter<S>>, source: S, type: TypeId): void {
+        let absent = false;
+        let first = true;
         for (let arm: uint32 = 0; arm < source.types().alternativeCount(type); arm += 1) {
             const alternative = source.types().alternative(type, arm);
+            if (source.types().kind(alternative).same(kindAbsence)) {
+                absent = true;
+                continue;
+            }
             const grouped = source.types().kind(alternative).same(kindCallable);
-            if (arm !== 0) this.text(" | ");
+            if (!first) this.text(" | ");
+            first = false;
             if (grouped) this.text("(");
             this.type(source, alternative);
             if (grouped) this.text(")");
         }
+        if (absent) this.text(" | null");
     }
 
     private record(this: mut<TypeWriter<S>>, source: S, type: TypeId): void {

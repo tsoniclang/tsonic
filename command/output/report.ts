@@ -127,6 +127,8 @@ function siteText(site: SiteRow, libraries: Libraries): string {
 function expectedText(value: ExpectedText | uint32): string { return is<uint32>(value) ? `${value}` : value; }
 function actualText(value: ActualText | uint32): string { return is<uint32>(value) ? `${value}` : value; }
 
+const alike = "Both are written like this, but they are two types, for example from two modules.";
+
 function diagnosticLines(lines: mut<string[]>, row: DiagnosticRow, libraries: Libraries): void {
     let parts: string[] = [];
     parts.add(siteText(row.site, libraries));
@@ -135,13 +137,16 @@ function diagnosticLines(lines: mut<string[]>, row: DiagnosticRow, libraries: Li
     if (spelling !== null) parts.add(`"${spelling}"`);
     const production = row.production;
     if (production !== null) parts.add(`in ${production}`);
+    const wanted = row.expectedSource;
+    const given = row.actualSource;
     const expected = row.expected;
-    if (expected !== null) parts.add(`expected ${expectedText(expected)}`);
+    if (expected !== null) parts.add(`expected ${wanted ?? expectedText(expected)}`);
     const actual = row.actual;
-    if (actual !== null) parts.add(`found ${actualText(actual)}`);
+    if (actual !== null) parts.add(`found ${given ?? actualText(actual)}`);
     parts.add(sentenceOf(row.code));
     const reason = row.reason;
     if (reason !== null) parts.add(reason);
+    if (wanted !== null && given !== null && wanted === given) parts.add(alike);
     if (row.code === "LINK01" && spelling !== null) {
         const hint = hintFor(row.site, spelling, libraries);
         if (hint !== null) parts.add(hint);

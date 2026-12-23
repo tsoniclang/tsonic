@@ -49,7 +49,7 @@ export function save(amount: int32, accept: boolean): void {
 
 ```errors
 }
-^ FINISH02 Consume the required owner on every path, including failure and cancellation.
+^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation.
 ```
 
 ## Errors count as paths
@@ -79,7 +79,7 @@ export function save(amount: int32): void {
 
 ```errors
 check(amount);            // can throw
-^ FINISH02 Consume the required owner on every path, including failure and cancellation.
+^ FINISH02 A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation.
 ```
 
 Check first and open the transaction afterwards, or catch the error and roll back.

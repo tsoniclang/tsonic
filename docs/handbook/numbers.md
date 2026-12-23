@@ -39,7 +39,7 @@ export function example(): uint8 {
 
 ```errors
 return 256;
-       ^ NUM01 expected UInt8 found Integer The numeric literal does not fit the required type.
+       ^ NUM01 expected uint8 found Integer The numeric literal does not fit the required type.
 ```
 
 ## Overflow
@@ -98,7 +98,7 @@ export function widen(x: uint32): uint64 {
 
 ```errors
 return x;
-       ^ BODY02 expected UInt64 found UInt32 The return value does not match the declared result.
+       ^ BODY02 expected uint64 found uint32 The value does not have the type that this place asks for.
 ```
 
 ```ts run [widen(7), cut(300), whole(-2.9)] = [7n, 44, -2]
@@ -123,7 +123,7 @@ export function same(a: int32, b: float64): boolean {
 
 ```errors
 return a === b;
-             ^ BODY03 expected Int32 found Float64 An operand has an incompatible type for this operation.
+             ^ BODY03 expected int32 found float64 An operand has an incompatible type for this operation.
 ```
 
 ## Restrictions

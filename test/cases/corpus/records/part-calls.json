@@ -1,0 +1,116 @@
+{
+  "rules": [
+    {
+      "rule": "a part of a pattern can be a call that is not a move",
+      "cases": [
+        { "name": "one-part-without-an-input",
+          "source": [
+            "function make(): () => int32 { return () => 1; }",
+            "export function run(): int32 { const [a] = [make()]; return a(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[],"gives":1}] },
+        { "name": "two-parts-without-an-input",
+          "source": [
+            "function make(): () => int32 { return () => 1; }",
+            "export function run(): int32 { const [a, b] = [make(), make()]; return a() + b(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[],"gives":2}] },
+        { "name": "one-input",
+          "source": [
+            "function hold(f: owned<() => int32>): () => int32 { return move(f); }",
+            "export function run(): int32 { const [a, b] = [hold(() => 2), hold(() => 3)]; return a() + b(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[],"gives":5}] },
+        { "name": "a-class",
+          "source": [
+            "class A<T> { f: T[]; constructor(v: owned<T>) { this.f = [move(v)]; } }",
+            "function make(): A<() => int32> { return new A<() => int32>(() => 1); }",
+            "export function run(): int32 { const [a, b] = [make(), make()]; return a.f[0]() + b.f[0](); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[],"gives":2}] },
+        { "name": "a-class-without-a-loan",
+          "source": [
+            "class A<T> { f: T[]; constructor(v: owned<T>) { this.f = [move(v)]; } }",
+            "function make(): A<int32> { return new A<int32>(4); }",
+            "export function run(): int32 { const [a, b] = [make(), make()]; return a.f[0] + b.f[0]; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[],"gives":8}] },
+        { "name": "fields",
+          "source": [
+            "function make(): () => int32 { return () => 1; }",
+            "export function run(): int32 { const { a, b } = { a: make(), b: make() }; return a() + b(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[],"gives":2}] },
+        { "name": "fields-in-parts",
+          "source": [
+            "function make(): () => int32 { return () => 1; }",
+            "export function run(): int32 { const [{ a }, [b]] = [{ a: make() }, [make()]]; return a() + b(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[],"gives":2}] },
+        { "name": "an-assignment",
+          "source": [
+            "function make(): () => int32 { return () => 1; }",
+            "export function run(): int32 { let a: () => int32 = () => 0; let b: () => int32 = () => 0; [a, b] = [make(), make()]; return a() + b(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[],"gives":2}] },
+        { "name": "an-assignment-of-fields",
+          "source": [
+            "function make(): () => int32 { return () => 1; }",
+            "export function run(): int32 { let a: () => int32 = () => 0; let b: () => int32 = () => 0; ({ a, b } = { a: make(), b: make() }); return a() + b(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[],"gives":2}] },
+        { "name": "a-loop",
+          "source": [
+            "function make(): () => int32 { return () => 1; }",
+            "export function run(): int32 { let s: int32 = 0; for (const [a, b] of [[make(), make()], [make(), make()]]) s += a() + b(); return s; }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[],"gives":4}] },
+        { "name": "moves",
+          "source": [
+            "export function run(): int32 { let f = () => 1; let g = () => 2; const [a, b] = [move(f), move(g)]; return a() + b(); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[],"gives":3}] }
+      ]
+    },
+    {
+      "rule": "a finding about a part names the whole call",
+      "cases": [
+        { "name": "the-call-has-an-input",
+          "source": [
+            "function hold(f: owned<() => int32>): () => int32 { return move(f); }",
+            "export function run(o: mut<() => int32>): void { const n = new Shared<int32>(1); [o] = [hold(() => n.value)]; }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"hold(() => n.value)","start":158,"end":177,"related":[{"at":"const n = new Shared<int32>(1);","start":119,"end":150}] }] },
+        { "name": "the-next-call-has-none",
+          "source": [
+            "function hold(f: owned<() => int32>): () => int32 { return move(f); }",
+            "function make(): () => int32 { return () => 1; }",
+            "export function run(o: mut<() => int32>): void { const n = new Shared<int32>(1); let a: () => int32 = () => 1; [o, a] = [hold(() => n.value), make()]; }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"hold(() => n.value)","start":240,"end":259,"related":[{"at":"const n = new Shared<int32>(1);","start":168,"end":199}] }] },
+        { "name": "a-move",
+          "source": [
+            "export function run(o: mut<() => int32>): void { const n = new Shared<int32>(1); let g = () => n.value; [o] = [move(g)]; }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"move(g)","start":111,"end":118,"related":[{"at":"const n = new Shared<int32>(1);","start":49,"end":80}] }] },
+        { "name": "a-part-with-a-name",
+          "source": [
+            "function hold(f: owned<() => int32>): () => int32 { return move(f); }",
+            "export function run(): () => int32 { const n = new Shared<int32>(1); const [a] = [hold(() => n.value)]; return move(a); }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"move(a)","start":181,"end":188,"related":[{"at":"const n = new Shared<int32>(1);","start":107,"end":138}] }] }
+      ]
+    }
+  ]
+}

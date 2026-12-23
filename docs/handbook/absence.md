@@ -20,7 +20,7 @@ export function half(n: int32): int32 {
 
 ```errors
 if (n % 2 !== 0) return null;
-                        ^ BODY02 expected Int32 found Absence The return value does not match the declared result.
+                        ^ BODY02 expected int32 found null The value does not have the type that this place asks for.
 ```
 
 ## Testing
@@ -44,7 +44,7 @@ export function next(last: int32 | null): int32 {
 
 ```errors
 return last + 1;
-       ^ BODY03 expected Numeric found Union An operand has an incompatible type for this operation. The value can be null. Test it with === null first, or say with ?? what counts instead.
+       ^ BODY03 expected Numeric found int32 | null An operand has an incompatible type for this operation. The value can be null. Test it with === null first, or say with ?? what counts instead.
 ```
 
 There is no `!` to skip the test and no optional chaining with `?.`.
@@ -110,7 +110,7 @@ export function example(slot: mut<Slot>): int32 {
 
 ```errors
 return slot.value + 1;    // clear may have removed it
-       ^ BODY03 expected Numeric found Union An operand has an incompatible type for this operation. The value can be null. Test it with === null first, or say with ?? what counts instead.
+       ^ BODY03 expected Numeric found int32 | null An operand has an incompatible type for this operation. The value can be null. Test it with === null first, or say with ?? what counts instead.
 ```
 
 ## Lent values are never missing

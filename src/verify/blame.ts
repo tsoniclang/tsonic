@@ -6,7 +6,7 @@ import { Await, Start } from "../core/control.js";
 import { type Edge, wayCompleted } from "../core/edge.js";
 import { Inputs, resultOf } from "../core/inputs.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
-import type { Slot, SlotId } from "../core/slot.js";
+import { InputSlot, type Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Pin, Write } from "../core/transfer.js";
 import { suspends } from "../core/walk.js";
 import { issueACCESS03, issueLOAN02, issueSUSPEND03 } from "../diagnostics/codes.js";
@@ -20,6 +20,7 @@ import { everything, type Recording } from "./recording.js";
 import { Endings, Search, Window } from "./uses.js";
 
 const readFirst = "Get this value in a statement before, and put it into a const.";
+const ownInput = "Write owned<T> for this input. Then the function has the value itself while it waits.";
 const awaitFirst = "Await it in a statement before, and put the result into a const.";
 
 export function spanOf(ledger: Ledger, operation: OperationId): Span {
@@ -57,6 +58,12 @@ function lateCode(ledger: mut<Ledger>, held: Lending, cause: RegionId): Diagnost
     const breaks = ledger.supports.at(support).breaks;
     if (ledger.supports.operations.count(breaks) === 0) return issueLOAN02;
     return codeOf(ledger, ledger.supports.operations.at(breaks, 0), issueLOAN02);
+}
+
+// What to write if an input is lent and used after the function has waited.
+function ofInput(ledger: Ledger, root: SlotId, code: DiagnosticCode): string | null {
+    const slot = ledger.body.rows.slots.at(root);
+    return code.name === issueSUSPEND03.name && is<InputSlot>(slot.role) && !slot.content.owned() ? ownInput : null;
 }
 
 // Whether the operation reads this slot.
@@ -145,7 +152,7 @@ export class Blame {
         if (named(ledger, root)) {
             const code = lateCode(ledger, held, cause);
             const site = since === null ? usedAt(ledger, operation, code) : filledAt(ledger, slot, place);
-            this.add(Misuse.plain(code, site, declared(ledger, root, site)));
+            this.add(Misuse.advised(code, site, declared(ledger, root, site), ofInput(ledger, root, code)));
             return false;
         }
         const related = filledAt(ledger, slot, place);

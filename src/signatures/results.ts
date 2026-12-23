@@ -21,6 +21,7 @@ import { kindTask } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { CallableOrigins, inferredBinding } from "./origins.js";
+import { wantedResult } from "./type-syntax.js";
 
 const generator = "A generator writes its result.";
 const requirement = "A requirement of an interface writes its result.";
@@ -120,6 +121,6 @@ export function inferredSignature(bindings: Bindings, origins: CallableOrigins, 
     if (reports.stopped() || reports.findingCount() !== before) return null;
     const name = origins.annotation(syntax);
     if (binding === null || suspension === null) demand(syntax, name, lent, reports);
-    else reports.report(Finding.plain(issueSUSPEND01, syntax.span(name), suspension.word));
+    else reports.report(Finding.hinted(issueSUSPEND01, syntax.span(name), suspension.word, wantedResult(suspension)));
     return null;
 }

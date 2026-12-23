@@ -1,0 +1,10 @@
+{
+  "rules": [
+    { "rule": "a value of a type parameter says what the body can do with it", "cases": [
+      {"name":"dropped","library":true,"source":"export function f<T>(a: owned<T>): void {}","refused":[{"code":"FINISH02","at":"}","start":41,"end":42,"related":[{"start":21,"end":32,"at":"a: owned<T>"}],"reason":"A value of a type parameter can have a @finish method, so it is neither dropped nor overwritten. Hand it on with move, or write <T extends Copyable>."}]},
+      {"name":"overwritten","library":true,"source":"export class Box<T> { item: T; constructor(item: owned<T>) { this.item = move(item); } set(this: mut<Box<T>>, item: owned<T>): void { this.item = move(item); } }","refused":[{"code":"FINISH02","at":"this.item = move(item)","start":134,"end":156,"related":[{"start":91,"end":108,"at":"this: mut<Box<T>>"}],"reason":"A value of a type parameter can have a @finish method, so it is neither dropped nor overwritten. Hand it on with move, or write <T extends Copyable>."}]},
+      {"name":"class","library":true,"source":"class File { constructor() {} @finish close(this: owned<File>): void {} } export function f(): void { const a = new File(); }","refused":[{"code":"FINISH02","at":"}","start":124,"end":125,"related":[{"start":102,"end":123,"at":"const a = new File();"}],"reason":null}]},
+      {"name":"returned","library":true,"source":"export function f<T>(items: Slice<T>): T { return items[0]; }","refused":[{"code":"BODY04","at":"items[0]","start":50,"end":58,"related":[{"start":50,"end":55,"at":"items"}],"expected":"ImplicitlyCopyable","actual":"Variable","actualSource":"T","reason":"T can be a type that is not copied. Write <T extends Copyable> and copy(…), lend it with borrow<T>, or take it as owned<T>."}]}
+    ] }
+  ]
+}

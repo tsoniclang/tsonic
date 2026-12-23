@@ -45,6 +45,8 @@ import { ArraySite, waiting } from "./waiting.js";
 import { Request } from "./operands.js";
 import { Stack } from "./stack.js";
 
+const emptyList = "Empty brackets do not say the type of the elements. Write the type of the place, as in const names: string[] = [];";
+
 // The element that has been evaluated before the others.
 class Known implements ImplicitlyCopyable {
     readonly id: ExpressionId;
@@ -142,7 +144,7 @@ export class Calls {
             const selected = invocation.named(context, binding, name, reports);
             this.arguments(context, rows, invocation, selected, reports);
         } else if (is<ClassValue>(binding)) {
-            const id = member(context, binding.owner, name, true, reports);
+            const id = member(context, binding.owner, name, null, reports);
             if (id === null) doubt(context, rows);
             const selected = id === null ? null : invocation.chosen(context, id, null, null, reports);
             this.arguments(context, rows, invocation, selected, reports);
@@ -195,7 +197,7 @@ export class Calls {
             if (domain === null || number.same(domainFloat64)) domain = number;
         }
         if (domain === null) {
-            reports.report(Finding.plain(issueCALL06, syntax.span(node), null));
+            reports.report(Finding.hinted(issueCALL06, syntax.span(node), null, emptyList));
             this.stack.results.append(faulty(context, rows, node));
             return;
         }

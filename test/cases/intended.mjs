@@ -34,6 +34,7 @@ const namespaces = "0.2.0 does not know `import * as` and imports without `.js` 
 const texts = "0.2.0 has no operations of a text (low-level design 18, section 1).";
 const slices = "0.2.0 has no `Slice` (low-level design 17, section 2).";
 const maps = "0.2.0 has no `Map` and no `Set` (low-level design 18, section 4).";
+const united = "0.2.0 finds no type argument in a member of a union (low-level design 05, section 3).";
 const waits = "0.2.0 asks for Sendable at a suspension. A task stays on its thread (low-level design 09, section 6).";
 const keeps = "0.2.0 refuses the input because it is not sendable. The input is kept, and its loan is the reason (low-level design 09, section 9).";
 const releases = "0.2.0 does not see that a release can fail inside of a `try` (low-level design 08, section 3).";
@@ -364,4 +365,12 @@ export const intended = new Map([
     ...["a-text", "a-truth-value", "a-number", "no-value", "from-float64", "from-integers",
         "no-value-inside-is-present", "a-text-inside-is-not-the-string", "replaced", "in-a-shared"]
         .map(name => ["unknown/values:" + name, unknowns]),
+    ...["container-classes:map-result", "container-classes:map-through", "container-classes:map-two-inputs", "container-functions:map-result",
+        "container-functions:map-through", "container-functions:map-two-inputs", "containers:in-a-field", "containers:the-result-is-an-input",
+        "containers:the-result-is-an-input-with-a-loan", "containers:two-inputs-need-a-written-origin", "containers:two-inputs-without-a-loan"]
+        .map(name => ["generics/" + name, maps]),
+    ...["a-local-in-a-map", "for-a-result-and-a-field", "another-input-in-the-field"].map(name => ["loans/filled-fields:" + name, maps]),
+    ...["overloads", "one-of-two-constructors"].map(name => ["generics/union-arguments:" + name, united]),
+    [contextual + "arrow-waits-11", united],
+    [threads + "each-type-argument-use-own-3", united],
 ]);

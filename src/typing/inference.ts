@@ -6,226 +6,21 @@ import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { typeParameters } from "../names/inputs.js";
-import type { DeclarationId } from "../names/declaration.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { kindCallable, kindUnion, hasElements, kindSlice } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
-import { children } from "../types/substitution.js";
-import { Application, ClassType, InterfaceType, LibraryType, ownedPassing, ParameterList, PassingMode, RecordType, Signature, type TypeId,
-    type TypeList, type TypeRow, Variable } from "../types/type-rows.js";
+import { ownedPassing, ParameterList, PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { BodyCheck, leftOut, parameterCount, waits, written } from "./arrows.js";
 import { Argument, type PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
+import { Equations, Slot, Slots, UnionEquation } from "./equations.js";
 import type { Selected } from "./targets.js";
+import { free, Remainder, remainder } from "./unions.js";
 
-// A constructor supplied in the prefix has already expanded. Never guess one by reversing an alias. Records have the same head
-// if they have the same names.
-function sameHead(types: Types, pattern: TypeId, actual: TypeId): boolean {
-    const p = types.at(pattern).shape;
-    const a = types.at(actual).shape;
-    if (is<ClassType>(p)) return is<ClassType>(a) && p.declaration.same(a.declaration);
-    if (is<InterfaceType>(p)) return is<InterfaceType>(a) && p.declaration.same(a.declaration);
-    if (is<LibraryType>(p)) return is<LibraryType>(a) && p.family.same(a.family);
-    if (is<RecordType>(p)) return is<RecordType>(a) && p.names.set === a.names.set;
-    return is<Application>(p) && is<Application>(a) && p.head.same(a.head);
-}
-
-// A slot without a site has no type yet.
-class Slot implements ImplicitlyCopyable {
-    readonly type: TypeId;
-    readonly site: NodeId | null;
-    readonly literal: boolean;
-
-    constructor(type: TypeId, site: NodeId | null, literal: boolean) {
-        this.type = type;
-        this.site = site;
-        this.literal = literal;
-    }
-}
-
-// What the parameters of one declaration stand for in a call.
-class Slots {
-    private readonly declaration: DeclarationId;
-    private rows: List<Slot>;
-    filled: uint32;
-    // The evidence that the last equation contradicts.
-    clash: NodeId | null;
-
-    constructor(declaration: DeclarationId) {
-        this.clash = null;
-        this.declaration = declaration;
-        this.rows = createList<Slot>();
-        this.filled = 0;
-    }
-
-    append(this: mut<Slots>, slot: Slot): void {
-        if (slot.site !== null) this.filled += 1;
-        appendRow(this.rows, slot);
-    }
-
-    count(): uint32 { return rowCount(this.rows); }
-    at(position: uint32): Slot { return rowAt(this.rows, position); }
-
-    copy(): Slots {
-        let result = new Slots(this.declaration);
-        for (let i: uint32 = 0; i < this.count(); i += 1) result.append(this.at(i));
-        return move(result);
-    }
-
-    variable(types: Types, pattern: TypeId): uint32 | null {
-        const shape = types.at(pattern).shape;
-        if (!is<Variable>(shape) || !shape.asked || !shape.declaration.same(this.declaration)) return null;
-        return shape.position;
-    }
-
-    // Whether the type mentions a parameter that has no type yet.
-    waits(types: Types, pattern: TypeId, site: Span, reports: mut<Reports>): boolean {
-        let pending = new IdList<TypeRow>();
-        let seen = new PairIndex();
-        pending.append(pattern);
-        while (pending.count() !== 0) {
-            const type = pending.pop();
-            if (!types.open(type) || seen.insert(type.position, 0, 0) !== null) continue;
-            if (!reports.admitWork(chargeCandidate, 1, site)) return false;
-            const position = this.variable(types, type);
-            if (position !== null) {
-                if (this.at(position).site === null) return true;
-                continue;
-            }
-            const shape = types.at(type).shape;
-            const parts = children(shape);
-            if (parts === null) continue;
-            for (let i: uint32 = 0; i < parts.count; i += 1) pending.append(types.argument(parts, i));
-            if (is<Signature>(shape)) pending.append(shape.result);
-            else if (is<Application>(shape)) pending.append(shape.head);
-        }
-        return false;
-    }
-
-    // The types so far. A parameter without one stands for itself.
-    actuals(): TypeList {
-        let result = new IdList<TypeRow>();
-        for (let i: uint32 = 0; i < this.count(); i += 1) {
-            result.append(this.at(i).type);
-        }
-        return move(result);
-    }
-
-    // False if the slot is something else already. A literal gives way to every other evidence.
-    bind(this: mut<Slots>, position: uint32, type: TypeId, site: NodeId, literal: boolean): boolean {
-        const slot = this.at(position);
-        if (slot.site !== null) {
-            if ((literal && !slot.literal) || slot.type.same(type)) return true;
-            this.clash = slot.site;
-            return false;
-        }
-        this.filled += 1;
-        exchangeRow(this.rows, position, new Slot(type, site, literal));
-        return true;
-    }
-}
-
-// An equation can contain a shared type graph. Expand each pair at most once for this operand.
-class Equations {
-    private patterns: TypeList;
-    private values: TypeList;
-    private seen: PairIndex;
-    private readonly site: NodeId;
-    // Whether a part is something else than the pattern asks for. A single parameter leaves that to the final check.
-    misfit: boolean;
-
-    constructor(site: NodeId) {
-        this.patterns = new IdList<TypeRow>();
-        this.values = new IdList<TypeRow>();
-        this.seen = new PairIndex();
-        this.site = site;
-        this.misfit = false;
-    }
-
-    add(this: mut<Equations>, pattern: TypeId, actual: TypeId): void {
-        if (this.seen.insert(pattern.position, actual.position, 0) !== null) return;
-        this.patterns.append(pattern);
-        this.values.append(actual);
-    }
-
-    // The written parts of an arrow. The others say nothing, and neither do the inputs that it leaves out.
-    arrow(this: mut<Equations>, context: Context, pattern: TypeId, arrow: NodeId): void {
-        const types = context.headers.types();
-        const count = parameterCount(context, arrow);
-        if (!types.kind(pattern).same(kindCallable) || types.parameterCount(pattern) < count) {
-            this.misfit = true;
-            return;
-        }
-        for (let i: uint32 = 0; i <= count; i += 1) {
-            const part = written(context, arrow, i);
-            if (part === null) continue;
-            const result = i === count;
-            const access = result ? new PassingMode(types.resultBinding(pattern).access) : types.parameterAccess(pattern, i);
-            if (access.same(part.access)) this.add(result ? types.resultType(pattern) : types.parameterType(pattern, i), part.type);
-            else this.misfit = true;
-        }
-    }
-
-    private expand(this: mut<Equations>, types: Types, pattern: TypeId, actual: TypeId, site: Span, reports: mut<Reports>): boolean {
-        const p = types.at(pattern).shape;
-        const a = types.at(actual).shape;
-        this.misfit = this.misfit || !matches(types, pattern, actual);
-        if (is<Signature>(p) && is<Signature>(a)) {
-            const count = p.inputs.count;
-            if (count !== a.inputs.count) return true;
-            if (!reports.admitWork(chargeCandidate, count, site)) return false;
-            for (let i: uint32 = 0; i < count; i += 1) {
-                if (!types.parameterAccess(pattern, i).same(types.parameterAccess(actual, i))) return true;
-            }
-            this.add(p.result, a.result);
-            for (let i = count; i > 0; i -= 1) this.add(types.parameterType(pattern, i - 1), types.parameterType(actual, i - 1));
-        } else if (sameHead(types, pattern, actual)) {
-            const count = types.argumentCount(pattern);
-            if (count !== types.argumentCount(actual)) return true;
-            if (!reports.admitWork(chargeCandidate, count, site)) return false;
-            for (let i = count; i > 0; i -= 1) this.add(types.argument(pattern, i - 1), types.argument(actual, i - 1));
-        }
-        return true;
-    }
-
-    // False if a slot would have two types.
-    solve(this: mut<Equations>, context: Context, slots: mut<Slots>, reports: mut<Reports>): boolean {
-        const types = context.headers.types();
-        const span = context.bindings.syntax().span(this.site);
-        while (this.patterns.count() !== 0) {
-            const left = this.patterns.pop();
-            const right = this.values.pop();
-            if (!types.open(left)) {
-                if (!left.same(right)) this.misfit = true;
-                continue;
-            }
-            if (!reports.admitWork(chargeCandidate, 1, span)) return false;
-            const slot = slots.variable(types, left);
-            if (slot !== null) {
-                if (!slots.bind(slot, right, this.site, false)) return false;
-            } else if (!this.expand(types, left, right, span, reports)) return false;
-        }
-        return true;
-    }
-}
-
-// Whether the outermost form of an open pattern is that of the type.
-function matches(types: Types, pattern: TypeId, actual: TypeId): boolean {
-    if (pattern.same(actual)) return true;
-    const p = types.at(pattern).shape;
-    if (!is<Signature>(p)) return sameHead(types, pattern, actual) && types.argumentCount(pattern) === types.argumentCount(actual);
-    const a = types.at(actual).shape;
-    if (!is<Signature>(a) || p.inputs.count !== a.inputs.count) return false;
-    for (let i: uint32 = 0; i < p.inputs.count; i += 1) {
-        if (!types.parameterAccess(pattern, i).same(types.parameterAccess(actual, i))) return false;
-    }
-    const access = types.resultBinding(pattern).access;
-    if (!access.same(types.resultBinding(actual).access)) return false;
-    return access.value() || types.resultBindingId(pattern).same(types.resultBindingId(actual));
-}
+const unnamed = "Nothing here says what the type parameter is. Write it in the call, as in make<int32>() or new Box<int32>().";
 
 // A function at a parameter that is a union with an open arm. The arm is not known yet.
 class Site implements ImplicitlyCopyable {
@@ -283,17 +78,19 @@ export class Inference {
     readonly call: PartialCall;
     private slots: Slots;
     private sites: List<Site>;
+    private remainders: List<Remainder>;
 
     constructor(types: Types, call: PartialCall) {
         this.call = call;
         this.slots = new Slots(call.callee.declaration);
         this.sites = createList<Site>();
+        this.remainders = createList<Remainder>();
         const pattern = call.pattern.actuals;
         for (let i: uint32 = 0; i < pattern.count; i += 1) this.slots.append(new Slot(types.argument(pattern, i), null, false));
     }
 
     literal(this: mut<Inference>, types: Types, pattern: TypeId, type: TypeId, site: NodeId): boolean {
-        const slot = this.slots.variable(types, pattern);
+        const slot = this.slots.variable(types, pattern) ?? free(types, this.slots, pattern, type);
         return slot === null || this.slots.bind(slot, type, site, true);
     }
 
@@ -323,6 +120,11 @@ export class Inference {
         const slots = move(fits.slots);
         fits.slots = null;
         if (slots !== null) this.slots = move(slots);
+        const operand = site.operand;
+        const arm = fits.arm;
+        if (is<Id<TypeRow>>(operand) && arm !== null && this.slots.variable(context.headers.types(), arm) !== null) {
+            appendRow(this.slots.unions, new UnionEquation(site.pattern, operand, site.node));
+        }
         return true;
     }
 
@@ -404,9 +206,8 @@ export class Inference {
         return work.solve(context, this.slots, reports) ? null : this.slots.clash;
     }
 
-    settle(this: mut<Inference>, context: Context, reports: mut<Reports>): void {
-        let progress = true;
-        while (progress && !reports.stopped()) {
+    settle(this: mut<Inference>, context: mut<Context>, reports: mut<Reports>): void {
+        while (!reports.stopped()) {
             const before = this.slots.filled;
             let rest = createList<Site>();
             for (let i: uint32 = 0; i < rowCount(this.sites); i += 1) {
@@ -414,8 +215,53 @@ export class Inference {
                 if (!this.decided(context, site, reports)) appendRow(rest, site);
             }
             this.sites = move(rest);
-            progress = this.slots.filled !== before;
+            const fresh = this.compare(context, reports);
+            if (this.slots.filled === before && !fresh && !this.share(context, reports)) return;
         }
+    }
+
+    // Takes the equations with a union as far as their members say something. Whether there are new ones below them.
+    private compare(this: mut<Inference>, context: Context, reports: mut<Reports>): boolean {
+        const equations = this.slots.takeUnions();
+        this.remainders = createList<Remainder>();
+        let kept: uint32 = 0;
+        for (let i: uint32 = 0; i < rowCount(equations) && !reports.stopped(); i += 1) {
+            const equation: UnionEquation = rowAt(equations, i);
+            let left = remainder(context, this.slots, equation, reports);
+            const slots = move(left.slots);
+            left.slots = null;
+            if (slots !== null) this.slots = move(slots);
+            if (left.rest.count() === 0 || left.settled) continue;
+            appendRow(this.slots.unions, equation);
+            appendRow(this.remainders, move(left));
+            kept += 1;
+        }
+        return rowCount(this.slots.unions) !== kept;
+    }
+
+    // Gives a parameter what the members leave. Two arguments that leave different types say nothing.
+    private share(this: mut<Inference>, context: mut<Context>, reports: mut<Reports>): boolean {
+        let found = createList<Slot | null>();
+        for (let i: uint32 = 0; i < this.slots.count(); i += 1) appendRow<Slot | null>(found, null);
+        let refused = new PairIndex();
+        for (let i: uint32 = 0; i < rowCount(this.remainders); i += 1) {
+            const left = rowAt(this.remainders, i);
+            const position = left.open;
+            if (position === null) continue;
+            const type = left.rest.count() === 1 ? left.rest.at(0)
+                : context.headers.editTypes().union(left.rest, reports, context.bindings.syntax().span(left.site));
+            if (type === null) return false;
+            const other: Slot | null = rowAt(found, position);
+            if (other === null) exchangeRow<Slot | null>(found, position, new Slot(type, left.site, false));
+            else if (!other.type.same(type)) refused.insert(position, 0, 0);
+        }
+        const before = this.slots.filled;
+        for (let i: uint32 = 0; i < this.slots.count(); i += 1) {
+            const slot: Slot | null = rowAt(found, i);
+            if (slot === null || slot.site === null || refused.lookup(i, 0) !== null) continue;
+            this.slots.bind(i, slot.type, slot.site, false);
+        }
+        return this.slots.filled !== before;
     }
 
     complete(context: mut<Context>, node: NodeId, reports: mut<Reports>): Selected | null {
@@ -432,7 +278,7 @@ export class Inference {
             const binder = syntax.child(list, i);
             const site = slot.site;
             if (site === null) {
-                reports.report(Finding.plain(issueCALL06, syntax.span(node), syntax.span(binder)));
+                reports.report(Finding.hinted(issueCALL06, syntax.span(node), syntax.span(binder), unnamed));
                 return null;
             }
             inferred.append(site);

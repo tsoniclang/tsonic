@@ -7,13 +7,13 @@ import { is, type mut, type uint32 } from "../platform/core.js";
 import type { Contract } from "../signatures/contracts.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
 import { kindInterface, kindNominal } from "../types/domains.js";
-import { typeName } from "../types/type-names.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { Callee, PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import { fail } from "./exits.js";
 import type { ExpressionId, TypedExpression } from "./expressions.js";
+import { term } from "./findings.js";
 import { requiredHeader } from "./interfaces.js";
 import { Asking } from "./statements.js";
 import { Requirement } from "./targets.js";
@@ -70,7 +70,7 @@ export function askedOf(context: mut<Context>, rows: mut<TypedRows>, source: Exp
     const claim = owner === null || seen ? null : claimOf(context, type, owner);
     if (owner === null || (!seen && claim === null)) {
         const site = context.bindings.syntax().span(value.node);
-        reports.report(Finding.difference(issueLOOP03, site, null, "Iterable", typeName(kind)));
+        reports.report(Finding.difference(issueLOOP03, site, null, "Iterable", term(context, type)));
         return null;
     }
     const first = calleeOf(context, type, context.bindings.declarationAt(owner.position + 1), claim);

@@ -1,5 +1,5 @@
 import { IdList } from "../base/id-list.js";
-import { issueCAP04, issueFIELD04, issueRESOURCE01, issueSIG01, issueMAP01, issuePATTERN04 } from "../diagnostics/codes.js";
+import { issueCAP04, issueRESOURCE01, issueSIG01, issueMAP01, issuePATTERN04 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { CoreDeclaration } from "../names/core.js";
@@ -23,6 +23,7 @@ import { settled } from "./callables.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, Payload, Rights, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
+import { unknownName } from "./missing.js";
 import { type Form, type Offer, offeredByName, type Result, type Shape, shapeBytes, shapeCount, shapeGuard, shapeInside, shapeNothing,
     shapeNumber, shapeObserver, shapeOrder, shapeOwner, shapePosition, shapeText, shapeTexts, shapeTruth, shapeByteView,
     shapeSlice, shapeKey, shapePattern, shapeMatch, shapeMatches, shapeRewriter } from "./offers.js";
@@ -422,6 +423,6 @@ export class ResourceUse implements ImplicitlyCopyable {
 export function namedOffer(context: Context, owner: CoreDeclaration, name: NodeId, reports: mut<Reports>): Offer | null {
     const syntax = context.bindings.syntax();
     const offer = offeredByName(owner, spelling(syntax, name));
-    if (offer === null) reports.report(Finding.plain(issueFIELD04, syntax.span(name), null));
+    if (offer === null) reports.report(unknownName(syntax, name, null));
     return offer;
 }

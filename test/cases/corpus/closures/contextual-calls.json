@@ -113,9 +113,7 @@
             "export function f(): int32 { return pick(int32(5), x => x * 2); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "CALL06", "at": "pick(int32(5), x => x * 2)", "start": 171, "end": 197, "related": [{ "at": "T", "start": 14, "end": 15 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "arrow-waits-12",

@@ -113,7 +113,7 @@
           "name": "task-or-null",
           "source": "export function main(): Task<void> | null { return null; }",
           "refused": [
-            { "code": "ENTRY02", "at": "Task<void> | null", "start": 24, "end": 41, "expected": "void or Task<void>", "actual": "null | Task<void>" }
+            { "code": "ENTRY02", "at": "Task<void> | null", "start": 24, "end": 41, "expected": "void or Task<void>", "actual": "Task<void> | null" }
           ]
         },
         {

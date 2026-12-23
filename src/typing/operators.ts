@@ -11,12 +11,11 @@ import { comparison, integerOnly, type NumericOperator, opAdd, opBitAnd, opBitOr
 import { floating, Kind, kindNever, kindUInt32, numeric } from "../types/domains.js";
 import { NumericOperation, policy, type Relation, relationGreater, relationGreaterEqual, relationLess,
     relationLessEqual } from "../types/operators.js";
-import { typeName } from "../types/type-names.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Context, Expectation } from "./context.js";
 import type { TypedRows } from "./body.js";
 import type { ExpressionId, TypedExpression } from "./expressions.js";
-import { operandMismatch } from "./findings.js";
+import { operandMismatch, term } from "./findings.js";
 
 export function binaryOperator(operator: BinaryOperator): NumericOperator | null {
     if (operator.same(binaryAdd)) return opAdd;
@@ -92,7 +91,8 @@ export function arithmetic(context: Context, request: ArithmeticRequest, left: T
         const required = shift(operator) ? kindUInt32 : new Kind(domain);
         if (!types.kind(right.type).same(required)) {
             const firstSite = syntax.child(request.node, 0);
-            reports.report(operandMismatch(context, syntax.child(request.node, 1), right.type, typeName(required), firstSite));
+            reports.report(operandMismatch(context, syntax.child(request.node, 1), right.type,
+                term(context, types.existingPrimitive(required)), firstSite));
             return null;
         }
     }

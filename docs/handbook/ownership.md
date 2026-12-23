@@ -163,7 +163,7 @@ export function example(): void {
 
 ```errors
 close(account);
-      ^ BODY04 expected ImplicitlyCopyable found Nominal This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
+      ^ BODY04 expected ImplicitlyCopyable found Account This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
 A value that has just been made has no name to give up, so it needs no `move`: `close(new Account(100))`.
@@ -224,7 +224,7 @@ export function evens(limit: int32): int32[] {
 
 ```errors
 return list;
-       ^ BODY04 expected ImplicitlyCopyable found List This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
+       ^ BODY04 expected ImplicitlyCopyable found int32[] This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
 ```ts run example() = 3

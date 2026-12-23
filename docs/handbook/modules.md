@@ -33,7 +33,7 @@ export function count(): int32 {
 
 ```errors
 let calls: int32 = 0;
-^ SYN06 in Declaration found Word This syntax is unsupported in this position.
+^ SYN06 in Declaration found let This is not part of the language here. A module has only imports, functions, classes, interfaces, types and constants. Put this into a function.
 ```
 
 There are no variables of a module, only constants. Their values are worked out by the compiler, so nothing runs when a module is loaded, and it does not matter in which order modules are imported. Two modules can import each other.
@@ -91,7 +91,7 @@ function unused(): int32 { return "one"; }
 
 ```errors
 function unused(): int32 { return "one"; }
-                                  ^ BODY02 expected Int32 found String The return value does not match the declared result.
+                                  ^ BODY02 expected int32 found string The value does not have the type that this place asks for.
 ```
 
 ## Names that are always there

@@ -23,6 +23,8 @@ import { Destination, faulty } from "./findings.js";
 import type { Stack } from "./stack.js";
 import { Contest, Gathered } from "./tasks.js";
 
+const onlyNull = "null alone does not say the type of the field. Write the type of the object, as in const a: { x: int32 | null } = { x: null };";
+
 function fieldAt(syntax: Syntax, node: NodeId, data: RecordLiteral, position: uint32): NodeId {
     return syntax.child(node, data.fields.first + position);
 }
@@ -179,7 +181,7 @@ function formed(context: mut<Context>, rows: TypedRows, task: Gathered, values: 
         const site = syntax.span(value.node);
         if (is<Faulty>(value.meaning)) ok = false;
         else if (kind.same(kindVoid) || kind.same(kindAbsence)) {
-            reports.report(Finding.plain(kind.same(kindVoid) ? issueSIG01 : issueCALL06, site, null));
+            reports.report(kind.same(kindVoid) ? Finding.plain(issueSIG01, site, null) : Finding.hinted(issueCALL06, site, null, onlyNull));
             ok = false;
         }
         fields.append(nameOf(syntax, fieldAt(syntax, task.node, task.data, position)), value.type);

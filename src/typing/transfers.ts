@@ -8,18 +8,22 @@ import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindAbsence, kindApplication, kindNever, kindVariable } from "../types/domains.js";
+import { includes } from "../types/patterns.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
-import { typeName } from "../types/type-names.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Payload, Present, Projection, Read,
     type Meaning, ModuleRead, Shown, Transfer, ValueCall, View, type TypedExpression, ResourceCall } from "./expressions.js";
+import { term } from "./findings.js";
 import { calledSignature, mayLend, rights } from "./places.js";
 
 const onlyMove = "Write move(…) to give it away. A return does not do that by itself either.";
 const moveOrCopy = "Write move(…) to give it away, or copy(…) to keep it. A return does not do that by itself either.";
 const onlyCopy = "It cannot be given away from here. Write copy(…).";
+const openType = "T can be a type that is not copied. Write <T extends Copyable> and copy(…), lend it with borrow<T>, or take it as owned<T>.";
+const made = "The value is made here, and only a place that exists longer can be lent. Give the value itself.";
+const maybePlace = "A place that may be missing cannot be lent. Give the test and the place in two functions, or give the position of the item or null.";
 const neither = "It can neither be given away from here nor copied. Lend it with borrow<T>, or make a new value.";
 
 export class Explicit implements ImplicitlyCopyable {
@@ -71,6 +75,7 @@ function handing(context: Context, value: TypedExpression, movable: boolean, rep
     const site = context.bindings.syntax().span(value.node);
     const copyable = supportsCopy(context.headers.types(), value.type, explicitCopy, reports, site);
     if (movable) return copyable ? moveOrCopy : onlyMove;
+    if (context.headers.types().kind(value.type).same(kindVariable)) return openType;
     return copyable ? onlyCopy : neither;
 }
 
@@ -94,7 +99,7 @@ function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, r
     if (reports.stopped()) return false;
     const advice = handing(context, value, access.movable, reports);
     if (reports.stopped()) return false;
-    const detail = new Advice(issueBODY04.diagnostic, "ImplicitlyCopyable", typeName(types.kind(value.type)), advice);
+    const detail = new Advice(issueBODY04.diagnostic, "ImplicitlyCopyable", term(context, value.type), advice);
     reports.report(Finding.advised(detail, site, syntax.span(access.site)));
     return false;
 }
@@ -241,7 +246,9 @@ export class Grant implements ImplicitlyCopyable {
         if (!this.argument) {
             if (this.mode.mutable() ? access.writable
                 : is<Read | Projection | Element | Building | View | Present | Payload>(value.meaning) || !access.content.owned()) return true;
-            reports.report(Finding.plain(issueLOAN01, site, null));
+            const types = context.headers.types();
+            const optional = includes(types, this.type, types.existingPrimitive(kindAbsence));
+            reports.report(Finding.hinted(issueLOAN01, site, null, optional ? maybePlace : made));
             return false;
         }
         if (this.mode.read()) return true;

@@ -47,7 +47,7 @@ export function example(): int32 {
 
 ```errors
 return measure(new Square());    // Square does not say that it is a Shape
-               ^ CALL03 expected Interface found Nominal The argument does not match its parameter.
+               ^ CALL03 expected Shape found Square The argument does not match its parameter.
 ```
 
 ## Two ways to use one

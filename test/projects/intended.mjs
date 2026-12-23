@@ -26,7 +26,7 @@ const projects = new Map([
     ["handbook/finish/2", "A value that is not finished is reported at the closing brace (" + section + ")."],
     ["handbook/functions/9", "0.2.0 asks an arrow for every input of its place (low-level design 05, section 3)."],
     ["handbook/functions/11", "0.2.0 joins a return with the next line (" + section + ")."],
-    ["handbook/generics/6", "A value that is overwritten relates to the declaration of the field (" + section + ")."],
+    ["handbook/generics/7", "A value that is overwritten relates to the declaration of the field (" + section + ")."],
     ["handbook/unions/6", "0.2.0 refuses a field that all members of a union have (low-level design 20, section 4)."],
     ["handbook/text/3", "0.2.0 has no operations of a text (low-level design 18, section 1)."],
     ["recorded/language/a-type-error-together-with-an-ownership-error", "0.2.0 also reports ownership in a function with a type error (" + section + ")."],

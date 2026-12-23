@@ -23,7 +23,7 @@ export function example(): void {
 
 ```errors
 row.add(30);
-    ^ FIELD04 This receiver has no such member.
+    ^ FIELD04 "add" found int32[2] There is no member with this name. The size of an array is fixed. A list has this member, and it has the type string[], as in const names: string[] = [];
 ```
 
 In an array of arrays all rows have the same length. If they differ, the same type is needed.

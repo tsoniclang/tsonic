@@ -1,5 +1,5 @@
 import { IdList } from "../base/id-list.js";
-import { issueFIELD02, issueFIELD04, issuePATTERN01, issuePATTERN03 } from "../diagnostics/codes.js";
+import { issueFIELD02, issuePATTERN01, issuePATTERN03 } from "../diagnostics/codes.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -11,11 +11,12 @@ import { Contract, Field } from "../syntax/declaration.js";
 import { contractExternalClass } from "../syntax/declaration-roles.js";
 import type { NodeId } from "../syntax/node.js";
 import { hasElements, kindNominal, kindRecord, kindVariable } from "../types/domains.js";
-import { typeName } from "../types/type-names.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Building, Choice, Element, type ExpressionId, ModuleRead, Payload, Present, Projection, Read, Shown, type TypedExpression, View } from "./expressions.js";
+import { term } from "./findings.js";
+import { lacks } from "./missing.js";
 import { mayLend, rights } from "./places.js";
 
 // Whether the value stands in a place that exists, on every way that gives it. Otherwise it is new, and its parts have no owner yet.
@@ -67,7 +68,7 @@ export function divisible(context: Context, type: TypeId, named: boolean): boole
 
 export function refuseParts(context: Context, pattern: NodeId, named: boolean, row: TypedExpression, reports: mut<Reports>): void {
     const syntax = context.bindings.syntax();
-    const actual = typeName(context.headers.types().kind(row.type));
+    const actual = term(context, row.type);
     reports.report(Finding.difference(issuePATTERN01, syntax.span(pattern), syntax.span(row.node), named ? "Record" : "Array", actual));
 }
 
@@ -129,7 +130,7 @@ export function fieldPlace(context: Context, type: TypeId, name: NodeId, reports
         }
     }
     const related = record ? null : syntax.span(bindings.nameNode(types.nominalOwner(type)));
-    reports.report(Finding.plain(issueFIELD04, syntax.span(name), related));
+    reports.report(lacks(context, type, name, related));
     return null;
 }
 

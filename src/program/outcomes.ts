@@ -2,6 +2,7 @@ import { roleArgument } from "../core/origin.js";
 import type { PrivateGroup } from "./private.js";
 import { Charge } from "../diagnostics/charge.js";
 import { issueCONST02, issueCONST03 } from "../diagnostics/codes.js";
+import { Advice } from "../diagnostics/detail.js";
 import { budgetEvaluationBytes, budgetEvaluationFrames, budgetEvaluationSteps } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import { LimitIssue, Usage } from "../diagnostics/refusal.js";
@@ -16,6 +17,7 @@ import { requestWidth } from "../platform/input.js";
 import type { EvaluationLimits } from "../source/limits.js";
 import type { Span } from "../source/span.js";
 import type { Syntax } from "../syntax/tree.js";
+import { runningValue } from "../typing/requests.js";
 
 function usage(limits: EvaluationLimits, shortage: Shortage): Usage {
     const resource = shortage.resource;
@@ -56,7 +58,7 @@ export function argumentFailure(inputs: PrivateGroup, syntax: Syntax, site: Span
     if (caller === null) return null;
     let rest = createList<Span>();
     appendRow(rest, syntax.span(place.node));
-    return Finding.traced(issueCONST03, site, syntax.span(caller), move(rest));
+    return Finding.compared(new Advice(issueCONST03, null, null, runningValue), site, syntax.span(caller), move(rest));
 }
 
 export class Evaluations {

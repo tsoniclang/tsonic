@@ -61,7 +61,7 @@ export function* count(range: Range): Sequence<uint32> {
 
 ```errors
 export function* count(range: Range): Sequence<uint32> {
-                       ^ SUSPEND01 Check the suspended function's result type and input ownership.
+                       ^ SUSPEND01 The result or an input does not fit a function that waits or yields. A generator runs after its call, so it cannot borrow an input. Write owned<T> for it.
 ```
 
 With `range: owned<Range>` it is correct. The values are owned too: a sequence cannot yield a borrow.

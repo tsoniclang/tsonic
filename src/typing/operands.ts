@@ -13,7 +13,7 @@ import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEq
     unaryLogicalNot } from "../syntax/operation-roles.js";
 import { opAdd } from "../syntax/operators.js";
 import { TextLiteral } from "../syntax/production.js";
-import { Kind, kindAbsence, kindBoolean, kindPosition, kindRegExp, kindString, kindUnion, kindVoid } from "../types/domains.js";
+import { Kind, kindAbsence, kindBoolean, kindFloat64, kindInt32, kindPosition, kindRegExp, kindString, kindUnion, kindVoid } from "../types/domains.js";
 import { arithmeticFails, unaryFails } from "../types/faults.js";
 import { comparePosition, relationEqual, relationNotEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
@@ -24,9 +24,9 @@ import { ChoiceSite, condition, equality } from "./conditions.js";
 import { type Context, type Expectation } from "./context.js";
 import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, ModuleRead, Negation, Present, Read, ShortCircuit, StaticRead,
     type TypedExpression, UnaryCalculation, Undecided } from "./expressions.js";
-import { faulty, invalidOperand } from "./findings.js";
+import { faulty, invalidOperand, term } from "./findings.js";
 import { join, joins, sound } from "./joining.js";
-import { fitNumber } from "./literals.js";
+import { fitNumber, Unfit } from "./literals.js";
 import { refusedValue } from "./externals.js";
 import { AwaitSite } from "./suspension.js";
 import { Selected } from "./targets.js";
@@ -59,8 +59,13 @@ export class Request implements ImplicitlyCopyable {
         const expected = this.expected;
         const target = expected !== null && (types.kind(expected).numeric() || types.kind(expected).same(kindUnion))
             ? expected : null;
-        const scalar = fitNumber(context.bindings.syntax(), types, this.node, target, reports);
-        if (scalar === null) return faulty(context, rows, this.node);
+        const syntax = context.bindings.syntax();
+        const scalar = fitNumber(syntax, types, this.node, target, reports);
+        if (is<Unfit>(scalar)) {
+            const place = target ?? types.existingPrimitive(scalar.spelling === "Float" ? kindFloat64 : kindInt32);
+            reports.report(Finding.difference(scalar.code, syntax.span(this.node), null, term(context, place), scalar.spelling));
+        }
+        if (!is<Scalar>(scalar)) return faulty(context, rows, this.node);
         return rows.expression(this.node, types.existingPrimitive(scalar.kind), scalar);
     }
 

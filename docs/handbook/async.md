@@ -71,7 +71,7 @@ export async function example(pixel: Pixel): Task<int32> {
 
 ```errors
 return n + pixel.red;
-           ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits.
+           ^ SUSPEND03 Something that is borrowed or locked here cannot stay so while the function waits. Write owned<T> for this input. Then the function has the value itself while it waits.
 ```
 
 There are two ways out. Read what you need before the `await`:

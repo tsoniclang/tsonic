@@ -28,7 +28,7 @@ export function total(count: uint32, extra: int32): uint32 {
 
 ```errors
 return count + extra;
-               ^ BODY03 expected UInt32 found Int32 An operand has an incompatible type for this operation.
+               ^ BODY03 expected uint32 found int32 An operand has an incompatible type for this operation.
 ```
 
 ```ts run total(40, 2) = 42
@@ -52,7 +52,7 @@ export function any(count: uint32): boolean {
 
 ```errors
 if (count) return true;
-    ^ BODY03 expected Boolean found UInt32 An operand has an incompatible type for this operation.
+    ^ BODY03 expected boolean found uint32 An operand has an incompatible type for this operation.
 ```
 
 Write the test you mean.
@@ -99,7 +99,7 @@ export function example(): void {
 
 ```errors
 climb(new Feet(30.0));
-      ^ CALL03 expected Nominal found Nominal The argument does not match its parameter.
+      ^ CALL03 expected Metres found Feet The argument does not match its parameter.
 ```
 
 A class implements an interface only if it says so. Having the right methods is not enough. To ask for fields instead of a type, use [`has`](records.md#asking-for-fields).
@@ -122,7 +122,7 @@ export function example(): void {
 
 ```errors
 const b = a;
-          ^ BODY04 expected ImplicitlyCopyable found Nominal This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
+          ^ BODY04 expected ImplicitlyCopyable found Settings This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
 `move(a)` hands the value to `b`, and `a` can no longer be used.
@@ -156,7 +156,7 @@ export function upTo(n: int32): int32[] {
 
 ```errors
 return list;
-       ^ BODY04 expected ImplicitlyCopyable found List This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
+       ^ BODY04 expected ImplicitlyCopyable found int32[] This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
 Write `return move(list);`. Numbers, booleans and strings are copied, and `return new Settings(3);` has nothing to move. The reason is in [Giving a result back](ownership.md#giving-a-result-back).
