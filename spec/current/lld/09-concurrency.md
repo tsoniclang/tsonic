@@ -228,13 +228,13 @@ After `Contents`, what is known about the place itself stays and what is known a
 
 | Finding | Where | Related |
 | --- | --- | --- |
-| UNSAFE01 | a call without it, or the name used as a value | the name in the declaration |
-| UNSAFE02 | `unsafe` around something that is not a call written in place; or the inner call, if its operation has no condition | the name in the declaration, if there is one |
+| UNSAFE01 | a call or a construction without it, or the name used as a value | the name in the declaration |
+| UNSAFE02 | `unsafe` around something that is not a call or a construction written in place; or the inner call or construction, if its operation has no condition. So `new` of a class of the program or of the language is refused. | the name in the declaration, if there is one |
 | UNSAFE03 | an input that is known to break a condition | the parameter |
 
 An `Invocation` therefore has two nodes: the one that gets the result and the call, which owns the arguments and has the findings. They differ only here.
 
-`acknowledged` unpacks the arrow: no parameters, no written result, an expression that is a call. The call is typed at this place, by the usual selection, with a mark that belongs to its request and not to its arguments. So `unsafe(() => abs(abs(x)))` is UNSAFE01 at the inner call. A function of the program with the name `unsafe` is an ordinary function.
+`acknowledged` unpacks the arrow: no parameters, no written result, an expression that is a call or a `new`. It is typed at this place, by the usual selection, with a mark that belongs to its request and not to its arguments. So `unsafe(() => abs(abs(x)))` is UNSAFE01 at the inner call, and only the constructor that was selected gets the permission in `unsafe(() => new Port(open()))`. A function of the program with the name `unsafe` is an ordinary function.
 
 UNSAFE03 uses the values that typing knows. If the value is only known in an instance, `instances/checks` finds it like a shift that is too large. For this the call and its arguments keep their own origins. Only the result has that of the whole `unsafe(…)`.
 
