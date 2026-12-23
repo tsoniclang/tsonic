@@ -131,6 +131,22 @@ export function lentElement(types: Types, expected: TypeId | null): TypeId | nul
     return expected !== null && types.kind(expected).same(kindSlice) ? types.argument(expected, 0) : null;
 }
 
+// What a place asks for that takes a literal in brackets: an array, a list or a slice.
+export function asked(types: Types, expected: TypeId): TypeId | null {
+    return types.kind(expected).same(kindSlice) ? expected : wanted(types, expected);
+}
+
+export function countOf(context: mut<Context>, count: uint32): TypeId {
+    return context.headers.editTypes().constant(Scalar.number(domainUInt32, new NumericBits(0, count)));
+}
+
+export function arrayOf(context: mut<Context>, element: TypeId, count: uint32): TypeId {
+    let inputs = new IdList<TypeRow>();
+    inputs.append(element);
+    inputs.append(countOf(context, count));
+    return context.headers.editTypes().library(kindArray, inputs);
+}
+
 // `[a, b]` as an array or a list that the place asks for.
 export function placed(context: Context, node: NodeId, array: TypeId, count: uint32, reports: mut<Reports>): Collection | null {
     const types = context.headers.types();
@@ -140,11 +156,7 @@ export function placed(context: Context, node: NodeId, array: TypeId, count: uin
 
 // `[a, b]` with a known type of the elements, where the place asks for nothing.
 export function measured(context: mut<Context>, element: TypeId, count: uint32): Collection {
-    let types = context.headers.editTypes();
-    let inputs = new IdList<TypeRow>();
-    inputs.append(element);
-    inputs.append(types.constant(Scalar.number(domainUInt32, new NumericBits(0, count))));
-    return new Collection(Destination.value(element, null), types.library(kindArray, inputs), false, null);
+    return new Collection(Destination.value(element, null), arrayOf(context, element, count), false, null);
 }
 
 export function factory(context: mut<Context>, node: NodeId, callee: NodeId, list: NodeId | null,

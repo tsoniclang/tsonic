@@ -1,3 +1,4 @@
+import { IdList } from "../base/id-list.js";
 import { issueCALL06, issueSIG01 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -5,7 +6,8 @@ import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
 import { spelling } from "../names/declaration.js";
 import { ClassValue, Family } from "../names/symbol.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { Arrow, Call, Construct, Member } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import { FieldHeader } from "../signatures/publication.js";
@@ -13,6 +15,7 @@ import { Kind, kindNever, kindVoid } from "../types/domains.js";
 import { builtLock } from "../types/operations.js";
 import type { TypedRows } from "./body.js";
 import { Collection, measured, placed, wanted, lentElement } from "./arrays.js";
+import { type Brackets, brackets } from "./brackets.js";
 import { FunctionValue, noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
 import { CheckedCall, DeclaredCall, Invocation, LiteralInput, OpenCall, type Selection, ungroup } from "./calls.js";
@@ -28,8 +31,8 @@ import { refine } from "./places.js";
 import { Explicit } from "./transfers.js";
 import { LeftOut, Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
-import { Apply } from "./application.js";
-import { FirstElement, Listed, Method, Ready, Require, Through } from "./tasks.js";
+import { Apply, type Solving } from "./application.js";
+import { Elements, FirstElement, Listed, Method, Ready, Require, Settle, Through } from "./tasks.js";
 import { Receiver, requiredMembers } from "./interfaces.js";
 import { sharedField, WrittenField } from "./shared-fields.js";
 import { inRecord, instanceMember, member, SelectField } from "./members.js";
@@ -37,7 +40,7 @@ import { domainFloat64, type NumericDomain } from "../names/standard.js";
 import { offered } from "./offers.js";
 import { hasPayload, ResourceMember, ResourceUse } from "./resources.js";
 import { writtenNumber } from "./literals.js";
-import { waiting } from "./waiting.js";
+import { ArraySite, waiting } from "./waiting.js";
 import { Request } from "./operands.js";
 import { Stack } from "./stack.js";
 
@@ -62,9 +65,15 @@ export class Calls {
     stack: Stack;
     // The call that may take a lock.
     private readonly locking: NodeId | null;
+    // Array literals inside of each other whose elements are being typed.
+    private waiting: List<Brackets>;
+    // Calls that were found and whose array literals are being made.
+    private solving: List<Solving>;
 
     constructor(locking: NodeId | null) {
         this.stack = new Stack();
+        this.waiting = createList<Brackets>();
+        this.solving = createList<Solving>();
         this.locking = locking;
     }
 
@@ -203,6 +212,56 @@ export class Calls {
         this.elements(context, rows, first.array, collection, new Known(id, first.position));
     }
 
+    // Types the elements that do not wait. Their values stay on the stack, in the order of the source.
+    gather(this: mut<Calls>, context: Context, rows: mut<TypedRows>, task: Elements, reports: mut<Reports>): void {
+        const last = task.last;
+        let array = last === null ? brackets(context, task.request.node, reports) : popRow(this.waiting);
+        if (last !== null) {
+            const id = this.stack.results.pop();
+            const value: TypedExpression = rows.expressions.at(id);
+            const nothing = !is<Faulty>(value.meaning) && context.headers.types().kind(value.type).same(kindVoid);
+            if (nothing) reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(value.node), null));
+            const given = nothing ? faulty(context, rows, value.node) : id;
+            array.give(context, rows, last, given);
+            this.stack.results.append(given);
+        }
+        const next = array.next(last === null ? 0 : last + 1);
+        if (next === null || reports.stopped()) return;
+        this.stack.push(new Elements(task.request, next));
+        this.stack.push(task.request.child(array.node(next), array.expected(next)));
+        appendRow(this.waiting, move(array));
+    }
+
+    // An element that was typed while its literal waited for its place.
+    typed(node: NodeId): ExpressionId | null {
+        const count = rowCount(this.solving);
+        return count === 0 ? null : rowAt(this.solving, count - 1).solution.typed(node);
+    }
+
+    // Finds the call, then asks for its array literals, whose places are known now.
+    solve(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, apply: Apply, reports: mut<Reports>): void {
+        const found = apply.solving(context, rows, this.stack.results, reports);
+        if (found === null) {
+            this.stack.results.append(faulty(context, rows, apply.invocation.node));
+            return;
+        }
+        this.stack.push(new Settle());
+        const syntax = context.bindings.syntax();
+        for (let i: uint32 = 0; i < found.solution.arrayCount(); i += 1) {
+            const position = found.solution.placeOf(i);
+            const place = found.call.input(context, position).type;
+            this.stack.push(new Request(apply.invocation.argument(syntax, position), place, apply.invocation.checked, false));
+        }
+        appendRow(this.solving, move(found));
+    }
+
+    settle(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
+        const solving = popRow(this.solving);
+        let made = new IdList<TypedExpression>();
+        for (let i: uint32 = 0; i < solving.solution.arrayCount(); i += 1) made.append(this.stack.results.pop());
+        return solving.finish(context, rows, made, reports);
+    }
+
     private elements(this: mut<Calls>, context: Context, rows: mut<TypedRows>, listed: Listed,
         target: Collection | null, known: Known | null): void {
         const request = listed.request;
@@ -323,7 +382,9 @@ export class Calls {
             const node = invocation.argument(context.bindings.syntax(), remaining - 1);
             const position = remaining - 1;
             if (is<PartialCall | Overloads>(target)) {
-                if (waiting(context, target, invocation, position) !== null) continue;
+                const waits = waiting(context, target, invocation, position);
+                if (is<ArraySite>(waits)) this.stack.push(new Elements(new Request(node, null, invocation.checked, false), null));
+                if (waits !== null) continue;
                 const pattern = is<PartialCall>(target) ? target.input(context, position) : null;
                 const known = pattern === null || context.headers.types().open(pattern) ? null : pattern;
                 this.stack.push(new Request(node, known, invocation.checked,known === null));

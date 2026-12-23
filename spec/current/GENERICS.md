@@ -159,7 +159,12 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    matching of applications with known heads. A repeated binder must agree.
    A known static component can bind a static parameter. Bare literals remain
    pending until an input fixes their type; otherwise use their defaults for
-   a free ordinary parameter. No inference from the desired result alone,
+   a free ordinary parameter. An array literal waits in the same way: its
+   elements are typed, and the parameter says whether it is a fixed array, a
+   list or a slice. For `T[]`, `T[N]` and `Slice<T>` the first element that is
+   more than a bare number gives `T`, and otherwise the default of the numbers.
+   For `T` alone it is the fixed array that it is without a place.
+   No inference from the desired result alone,
    inversion of arbitrary static computations or guessing a type constructor.
 3. Substitute, check constraints, then type pending expressions under each
    remaining candidate, including typed arrow expectations. An established
@@ -184,7 +189,10 @@ distinguish signatures. Imports of the same declaration do not add candidates.
    fitting default over other fitting nondefault types; those tie. Compare
    elementwise, not by summing costs: a better candidate must be no worse
    everywhere and better somewhere. Apply the same test to literal injection
-   within a union before considering inclusion. One surviving nondominated
+   within a union before considering inclusion. The elements of an array
+   literal are compared like arguments of their own, and its form is one more:
+   a fixed array is better than a list or a slice, and those two tie.
+   One surviving nondominated
    candidate is required. A generic does not lose merely for being generic.
 5. Only then enforce the actual selection's move, access, loan, safety and
    contextual result requirements. Neither nonexact fit is a

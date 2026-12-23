@@ -30,7 +30,7 @@ import { faulty } from "./findings.js";
 import { refine } from "./places.js";
 import { fixedInput, operatorOverloads } from "./overloads.js";
 import { Apply } from "./application.js";
-import { Alternatives, Arms, Contest, FirstElement, Gathered, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Require, Then, Through, Weave,
+import { Alternatives, Arms, Contest, Elements, FirstElement, Gathered, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Require, Settle, Then, Through, Weave,
     Selector } from "./tasks.js";
 import { SelectField, entryName } from "./members.js";
 import { domainFloat64 } from "../names/standard.js";
@@ -159,7 +159,10 @@ class Spine {
         const node = request.node;
         if (!reports.admitWork(chargeExpression, 1, syntax.span(node))) return;
         const data = syntax.production(node);
-        if (writtenNumber(syntax, node) !== null) {
+        const known = this.calls.typed(node);
+        if (known !== null) {
+            this.calls.stack.results.append(known);
+        } else if (writtenNumber(syntax, node) !== null) {
             this.calls.stack.results.append(request.number(context, rows, reports));
         } else if (is<Binary>(data)) {
             this.pair(context, request, data, reports);
@@ -231,13 +234,14 @@ class Spine {
         return result;
     }
 
-    private finish(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Require | Prefix | Joined | Weave | Gathered | Alternatives | Apply | SelectField | Subscript,
+    private finish(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Settle | Require | Prefix | Joined | Weave | Gathered | Alternatives | Apply | SelectField | Subscript,
         reports: mut<Reports>): ExpressionId {
         if (is<Apply>(task)) {
             const result = task.finish(context, rows, this.calls.stack.results, this.calls.stack.checks, reports);
             if (is<CheckedCall>(task.target)) this.calls.stack.checks = task.priorChecks;
             return result;
         }
+        if (is<Settle>(task)) return this.calls.settle(context, rows, reports);
         if (is<Weave>(task)) {
             const parts = this.calls.stack.last(task.count);
             const text = woven(context, rows, task.node, parts, reports);
@@ -318,6 +322,8 @@ class Spine {
             if (is<Request>(task)) this.visit(context, rows, task, reports);
             else if (is<Ready>(task)) this.calls.stack.results.append(task.id);
             else if (is<FirstElement>(task)) this.calls.alike(context, rows, task, reports);
+            else if (is<Elements>(task)) this.calls.gather(context, rows, task, reports);
+            else if (is<Apply>(task) && task.open()) this.calls.solve(context, rows, task, reports);
             else if (is<Contest>(task)) this.records.judge(context, rows, this.calls.stack, task, reports);
             else if (is<Selector>(task)) this.select(context, rows, task);
             else if (is<Method>(task)) this.calls.method(context, rows, task, reports);

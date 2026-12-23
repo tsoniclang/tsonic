@@ -15,7 +15,8 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/callee | Bind the written arguments of a known declaration to its receiver and signature | Storing a body |
 | typing/overloads | The candidate declarations of a call. For an operator these are the families of the classes of both operands, with a shared family once | Comparing candidates |
 | typing/candidates | Compare the applicable candidates and explain a failure | Checking a body |
-| typing/waiting | Which argument waits for its siblings: a written number, or an arrow with a part that is not written | Its type |
+| typing/waiting | Which argument waits for its siblings: a written number, an array literal, or an arrow with a part that is not written | Its type |
+| typing/brackets | An array literal that waits: its elements, what they say about a type parameter, whether they fit a parameter, and their grades | Making the array |
 | typing/alternatives | Whether a parameter takes the arms of a choice, and the choice as the parameter holds it | The type that the arms have in common |
 | typing/endings | Whether the end of a body can be avoided by an outcome of its open tests | Values, facts of places |
 | typing/trials | Whether the types in the body of an arrow fit a signature, what a body gives, and the answers that can be used again | Permissions, captures, choosing the candidate |
@@ -72,7 +73,7 @@ An origin subtree may come from a field of type `F<T>`. Its field type is the re
 1. Form the visible family. Look on both owners for a declared binary operator, visiting a shared declaration once. Reject a wrong runtime count first. Match explicit arguments to the binder count and sorts of each remaining candidate. A name can be a type for one candidate and a known value for another.
 2. An `Attempt` reads the caller's rows and facts and owns an overlay of new rows, a substitution, findings and changes to facts. A nested attempt reads its parent's overlay. Its ids follow the visible prefix. Keep deltas using the existing marks for facts, locals and expression rows. An attempt spends work even on failure. A limit stops selection. A trial cannot register a failure in `context.exits`, append to the write log of `Narrowing` or set a bit in `rows.failing`. Read possible failure, writes and noncompletion from the committed rows once, in evaluation order, so a discarded candidate contributes no edge to a handler. No speculative instance, evaluation result, layout, capture or loan enters the program.
 3. A solution entry is a type and its evidence site. Bind explicit inputs, then collect equations from typed operands and written components of arrows. Match applications structurally through nested arguments, extents, callable modes and constructor applications. Equal evidence coalesces. A contradiction points to both inputs. For an open union wait until exactly one compatible callable arm can supply an equation. Retry waiting equations when a slot is filled.
-4. Supply literal defaults after the typed evidence and retry pending equations. A written part of an arrow is evidence. A desired outer result cannot solve a missing input. The body of an arrow can, if the arrow has no written result and the types of its inputs are found ([the order of a call with arrows](20-records-and-patterns.md#the-order-of-a-call-with-arrows)). If the candidates that fit so far want different signatures of a waiting arrow, its body decides which of them stay ([Arrows that wait](#arrows-that-wait)). Part 6 owns the body and captures.
+4. Supply the defaults of numbers, also of those in array literals, after the typed evidence and retry pending equations. A written part of an arrow is evidence. A desired outer result cannot solve a missing input. The body of an arrow can, if the arrow has no written result and the types of its inputs are found ([the order of a call with arrows](20-records-and-patterns.md#the-order-of-a-call-with-arrows)). If the candidates that fit so far want different signatures of a waiting arrow, its body decides which of them stay ([Arrows that wait](#arrows-that-wait)). Part 6 owns the body and captures.
 5. Reject outstanding holes and recheck static domains and all restrictions on the complete vector. Check arguments in source order with their instantiated expectations. Preserve exclusive effects inside the trial for later arguments. Grade each argument as exact or inclusion. A deferred choice that succeeds counts as inclusion. One candidate wins if it is no worse everywhere and better somewhere than every other candidate. Equal or incomparable best candidates are ambiguous. Ownership cannot break a tie.
 6. Append the winner's rows once and commit its facts and grants. Discard the other overlays. On failure keep the applicable reason and related declaration or parameter sites in source order. For a compound operator take the original place and indices once, check the chosen result against the destination and write it back.
 
@@ -81,6 +82,39 @@ A declared operator is found from the types of its operands and has no way of it
 A compound write borrows its target exclusively before it reads the old value and holds it until the new value is installed. The old value is the first input. So `cell += cell` is ACCESS03 at the second `cell`. The result is checked against the target. A mismatch is BODY02 at the write with the target as related place, and a result that is only a loan is LOAN01.
 
 Arguments independent of context are a common prefix of the candidates' work. Schedule them once in source order. Keep pure numeric literals pending. For each declaration, mark the rows, annotation answers, requirements and findings before attempting to form a signature and fit those literals. Roll back these changes after comparing the types. Preserve all charges. Apply the winner to the common inputs and fit its literals once in the committed rows. On a numeric argument prefer the literal's default domain before comparing exact match with union inclusion. On other arguments prefer exact match to inclusion. Compare these grades pointwise. A candidate must beat every other applicable candidate. A grant never settles a tie.
+
+### Array literals that wait
+
+An array literal is a fixed array or a list, and the place decides ([part 17](17-arrays.md)). In a call whose parameter is not known yet, it waits, also in parentheses. This is so for a parameter with an open type and for every call with overloads. An operand of a declared operator does not wait.
+
+```ts
+function each<T>(xs: T[], use: (value: T, index: uint32) => int32): int32
+each([1, 2, 3], (x, i) => x * 2);       // T = int32
+each(["a", "b"], (x, i) => 1);          // T = string
+function put<T extends ImplicitlyCopyable>(xs: T[], x: T): void
+put([1, 2], int64(3));                  // T = int64
+```
+
+**The elements** are typed once, at the position of the argument and from left to right. Only bare numbers and literals in the literal wait with it. An element that is a value gets the type of the first value at the same depth as its expectation, as in a literal without a place.
+
+**Equations.** The literal goes down into the parameter as long as the parameter asks for an array, a list or a slice. A union asks for the one array in it, as for every literal. At each depth:
+
+1. The first element that is a value gives an equation with the element type of the parameter, together with the typed arguments. Later elements give none. If one of them has another type, it is BODY02 at the element.
+2. For `T[N]` the number of elements gives `N`.
+3. If the parameter is a type parameter there and the elements are literals, it stands for the type that the first of them has alone, a fixed array.
+4. Numbers give their default at the time of the other defaults: `float64` if one of them has a point, otherwise `int32`.
+
+`[]` gives nothing. If nothing else gives `T`, the call is CALL06.
+
+**The array** is made when the parameter is known, by the way of every other literal, with the elements that were typed before. So it is made once, as a list or as a fixed array, and never copied from one to the other.
+
+**Overloads.** A candidate fits if each element fits the elements of its parameter, by types alone. The number of elements has to be right for a fixed array. The grades are those of the elements, and one more for each literal: 0 for a fixed array and 2 for a list or a slice, and 1 more if the parameter is a union around it.
+
+```ts
+function show(xs: int32[]): void
+function show(text: string): void
+show([1, 2]);                           // the first one
+```
 
 ### Arrows that wait
 

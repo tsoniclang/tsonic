@@ -275,7 +275,7 @@ The steps are a list and no calls inside calls, so the depth is limited by `work
 The order of [part 5](05-generics.md#arrows-that-wait) stays. Step 4 is new:
 
 1. Written type arguments.
-2. Arguments that are no arrows. Numbers wait.
+2. Arguments that are no arrows. Numbers wait, also those in array literals.
 3. The written parts of the arrows, and the unions that they decide.
 4. **A round of arrows.** An arrow is ready if the types of its inputs are found, its result is not written, and the result of the parameter has a type that is not found. All ready arrows are checked, each for itself in an `Attempt` with its inputs and an open result. Each gives an equation between the type of its body and the result of the parameter. Then the unions again, and the next round, until none is ready.
 5. The default types of the numbers, if something is still open. Then step 4 again.

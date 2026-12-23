@@ -118,7 +118,21 @@ This is refused for every bound, also for `Copyable`. For a class such as `Numbe
 
 ## Type arguments
 
-A call finds the type arguments from its arguments. The expected result is not used.
+A call finds the type arguments from its arguments. In an array literal the elements say the type.
+
+```ts run example() = 13
+function each<T>(items: T[], use: (item: T) => int32): int32 {
+    let sum: int32 = 0;
+    for (const item of items) sum += use(item);
+    return sum;
+}
+
+export function example(): int32 {
+    return each([1, 2, 3], x => x * 2) + each(["a"], text => 1);
+}
+```
+
+The expected result is not used.
 
 ```ts fails CALL06
 class Box<T> {

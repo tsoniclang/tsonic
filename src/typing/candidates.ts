@@ -45,6 +45,11 @@ class Grades {
         for (let i: uint32 = 0; i < this.offered.count(); i += 1) {
             const type = this.type(i);
             const parameter = this.call.input(context, i).type;
+            const listed = inputs.listed(i);
+            if (listed !== null) {
+                if (!inputs.array(listed).fits(context, rows, parameter, this.values, reports)) return false;
+                continue;
+            }
             const site = context.bindings.syntax().span(inputs.invocation.argument(context.bindings.syntax(), i));
             const value = inputs.value(i);
             const takes = value === null ? accepts(context.headers.types(), parameter, type, reports, site)
