@@ -52,8 +52,8 @@ function needed(machine: Machine, source: Source, code: Verified,
 function write(machine: mut<Machine>, source: Source, account: mut<Account>, id: OperationId, operation: Write): void {
     const code = codeOf(source, machine.frame().code);
     const previous = code.facts.operations.at(id).previous;
-    if (previous.count !== 0) {
-        machine.push(new Draining(previous, 0, new Replacing(id, operation), null));
+    if (previous !== null) {
+        machine.push(new Draining(previous, new Replacing(id, operation), null));
         return;
     }
     store(machine, source, account, code, operation);
@@ -113,9 +113,13 @@ function step(machine: mut<Machine>, source: Source, account: mut<Account>): Out
         machine.pop();
         return null;
     }
-    if (is<Draining>(activity) && activity.position < activity.list.count) {
-        const code = codeOf(source, machine.frame().code);
-        release(machine, source, account, code, activity);
+    if (is<Draining>(activity)) {
+        const list = activity.list;
+        if (list === null) ended(machine, source, account);
+        else {
+            const code = codeOf(source, machine.frame().code);
+            release(machine, source, account, code, activity, list);
+        }
         return null;
     }
     if (is<Discarding>(activity)) return discard(machine, source, account, activity);

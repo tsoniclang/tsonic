@@ -14,7 +14,7 @@ import { ScopeMark } from "../../src/core/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operation.js";
 import { Origin, roleWritten } from "../../src/core/origin.js";
 import { ElementStep, FieldStep, Place, type Step, type Taken, TargetStep } from "../../src/core/place.js";
-import { always, type Continuation, type LivePlace, Release, type ReleaseStep, ScopeExit } from "../../src/core/release.js";
+import { always, type Continuation, type LivePlace, Release, ReleaseList, type ReleaseListId, ScopeExit } from "../../src/core/release.js";
 import { Run } from "../../src/core/run.js";
 import { localSlot, Slot, temporarySlot } from "../../src/core/slot.js";
 import { Borrow, Copy, Pin, Unpin, Write } from "../../src/core/transfer.js";
@@ -50,8 +50,7 @@ function placeAt(position: uint32): Id<Place> { return new Id<Place>(position); 
 function blockAt(writer: Writer, position: uint32): Block { return writer.blocks.at(new Id<Block>(position)); }
 
 function add(writer: mut<Writer>, operation: Operation, hook: boolean): uint32 {
-    let previous = new Run<ReleaseStep>(0, 0);
-    if (hook) previous = new Run<ReleaseStep>(0, 1);
+    const previous: ReleaseListId | null = hook ? new Id<ReleaseList>(0) : null;
     writer.facts.operations.append(new OperationFacts(true, true, previous, new Run<LivePlace>(0, 0), new Run<Continuation>(0, 0)));
     return writer.rows.operations.add(new OperationRow(new Origin(new Id<Node>(0), roleWritten), operation)).position;
 }
@@ -124,10 +123,8 @@ export function scope(writer: mut<Writer>, body: uint32, plain: boolean | null):
     let exits = new IdList<ScopeExit>();
     if (plain !== null) {
         const step = writer.facts.releases.add(new Release(placeAt(0), type(), always, plain));
-        let steps = new IdList<ReleaseStep>();
-        steps.append(step);
-        const run = writer.facts.pool.run(steps);
-        exits.append(writer.facts.exits.add(new ScopeExit(mark, new Edge(new Id<OperationRow>(0), wayCompleted), run)));
+        const list = writer.facts.lists.add(new ReleaseList(step, null));
+        exits.append(writer.facts.exits.add(new ScopeExit(mark, new Edge(new Id<OperationRow>(0), wayCompleted), list)));
     }
     const list = writer.facts.pool.run(exits);
     writer.facts.scopes.append(list);

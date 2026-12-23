@@ -17,7 +17,7 @@ import { ordered, remaining } from "./arrival.js";
 import { dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "./evidence.js";
 import { hole, stateOf } from "./holdings.js";
 import { Misuse } from "./journal.js";
-import { type ListId, noReleases } from "./lists.js";
+import { type ListId, type ListRow, noReleases } from "./lists.js";
 import type { Holdings, Records } from "./records.js";
 import { empty, full, maybe, present, type State, type StateId, unfinished } from "./state.js";
 import type { Subject, SubjectId } from "./subjects.js";
@@ -70,16 +70,16 @@ function abandoned(records: mut<Records>, subject: SubjectId, call: Request): vo
     records.blame(new Misuse(issueFINISH02, loss.site, loss.related));
 }
 
-// Adds the release of a slot or a field that can be there.
-function single(records: mut<Records>, held: Holdings, subject: SubjectId, before: ListId, call: Request): ListId {
+// The release of a slot or a field that can be there.
+function single(records: mut<Records>, held: Holdings, subject: SubjectId, call: Request): ListId {
     const duty = records.subjects.duty(subject);
-    if (duty.same(dutyNothing)) return before;
+    if (duty.same(dutyNothing)) return noReleases();
     if (duty.same(dutyFinish)) {
         abandoned(records, subject, call);
-        return before;
+        return noReleases();
     }
     const flagged = stateOf(records.subjects, held, subject).same(maybe());
-    return records.lists.owner(before, subject, flagged);
+    return records.lists.owner(subject, flagged);
 }
 
 // The fields of an unfinished object in order of declaration, and the state of each one.
@@ -127,14 +127,14 @@ function fieldsOf(records: mut<Records>, held: Holdings, object: SubjectId): Fie
 function parts(records: mut<Records>, held: Holdings, fields: Fields, without: uint32 | null, call: mut<Request>): ListId | null {
     let order = new IdList<Subject>();
     let sure = new Uint32Vector(0xffff_ffff);
-    let plain = noReleases();
+    let plain = new IdList<ListRow>();
     for (let position: uint32 = 0; position < fields.subjects.count(); position += 1) {
         const field = fields.subjects.at(position);
         const state = fields.states.at(position);
         const duty = records.subjects.duty(field);
         if (!present(state) || (without !== null && without === position)) continue;
         const known = state.same(full()) || (without !== null && position < without);
-        if (duty.same(dutyPlain)) plain = records.lists.owner(plain, field, !known);
+        if (duty.same(dutyPlain)) plain.append(records.lists.owner(field, !known));
         if (!duty.same(dutyRelease)) continue;
         order.append(field);
         sure.append(known ? 1 : 0);
@@ -143,7 +143,9 @@ function parts(records: mut<Records>, held: Holdings, fields: Fields, without: u
     if (!call.reports.admitWork(chargeFlow, work, call.site)) return null;
     const rest = remaining(records.subjects, held, move(order), move(sure));
     const list = ordered(records.subjects, records.lists, move(rest), call.site, call.reports);
-    return list === null ? null : records.lists.append(list, plain);
+    if (list === null) return null;
+    const after = records.lists.join(move(plain));
+    return records.lists.append(list, after);
 }
 
 // If all fields are there, the object has one owner and its hook runs. Otherwise only its parts are released.
@@ -160,16 +162,16 @@ function unfinishedObject(records: mut<Records>, held: Holdings, object: Subject
         if (records.subjects.duty(field).same(dutyFinish)) abandoned(records, field, call);
     }
     if (duty.same(dutyFinish) && !fields.some(empty())) abandoned(records, object, call);
-    if (whole && duty.same(dutyRelease)) return records.lists.owner(noReleases(), object, false);
+    if (whole && duty.same(dutyRelease)) return records.lists.owner(object, false);
     if (!duty.same(dutyRelease) || fields.some(empty())) return parts(records, held, fields, null, call);
     // From the last field that can be missing to the first one.
-    let result = records.lists.owner(noReleases(), object, false);
+    let result = records.lists.owner(object, false);
     for (let position = fields.subjects.count(); position > 0; position -= 1) {
         if (!fields.states.at(position - 1).same(maybe())) continue;
         const partial = parts(records, held, fields, position - 1, call);
         if (partial === null) return null;
         const flag = fields.subjects.at(position - 1);
-        result = records.lists.fork(noReleases(), flag, result, partial);
+        result = records.lists.fork(flag, result, partial);
     }
     return result;
 }
@@ -179,13 +181,13 @@ function reported(records: Records, edge: Edge): boolean {
     return last !== null && last.same(edge);
 }
 
-// Adds the release of an owner that is not in construction.
-function owner(records: mut<Records>, held: Holdings, subject: SubjectId, before: ListId, call: Request): ListId {
-    if (!present(stateOf(records.subjects, held, subject))) return before;
+// The release of an owner that is not in construction.
+function owner(records: mut<Records>, held: Holdings, subject: SubjectId, call: Request): ListId {
+    if (!present(stateOf(records.subjects, held, subject))) return noReleases();
     const missing = hole(records.subjects, held, subject);
-    if (missing === null) return single(records, held, subject, before, call);
+    if (missing === null) return single(records, held, subject, call);
     lost(records, missing, call);
-    return before;
+    return noReleases();
 }
 
 // One hole is enough for each edge.
@@ -199,15 +201,15 @@ function lost(records: mut<Records>, missing: SubjectId, call: Request): void {
 
 // The hook of the receiver does not run and the object itself owes nothing. Only a field that has to be finished can be
 // missing.
-function ending(records: mut<Records>, held: Holdings, object: SubjectId, before: ListId, call: Request): ListId {
-    let list = before;
+function ending(records: mut<Records>, held: Holdings, object: SubjectId, call: Request): ListId {
+    let list = new IdList<ListRow>();
     for (let position = records.subjects.fieldCount(object); position > 0; position -= 1) {
         const field = records.subjects.field(object, position - 1);
         const finished = records.subjects.duty(field).same(dutyFinish);
-        if (finished || stateOf(records.subjects, held, field).same(full())) list = owner(records, held, field, list, call);
+        if (finished || stateOf(records.subjects, held, field).same(full())) list.append(owner(records, held, field, call));
         else lost(records, field, call);
     }
-    return list;
+    return records.lists.join(move(list));
 }
 
 // The caller owns the result.
@@ -235,13 +237,20 @@ function siteOf(records: Records, scope: ScopeId, edge: Edge): Span {
     return spilled !== null && edge.way.same(wayReleased) ? spilled : records.span(edge.operation);
 }
 
+// What one owner releases that can be there. Null if the work is refused.
+function contribution(records: mut<Records>, held: Holdings, subject: SubjectId, call: mut<Request>): ListId | null {
+    if (stateOf(records.subjects, held, subject).same(unfinished())) return unfinishedObject(records, held, subject, call);
+    if (terminal(records, subject)) return ending(records, held, subject, call);
+    return owner(records, held, subject, call);
+}
+
 // What this scope releases if control goes out of it by the edge. Null if the work is refused.
 export function departing(records: mut<Records>, held: Holdings, scope: ScopeId, edge: Edge, reports: mut<Reports>): ListId | null {
     const site = siteOf(records, scope, edge);
     const late = edge.way.same(wayReleased) && returning(records.body, edge.operation);
     let call = new Request(site, edge, reports);
     const count = records.scopes.owning(scope).count();
-    let list = noReleases();
+    let list = new IdList<ListRow>();
     for (let position: uint32 = 0; position < count; position += 1) {
         const subject = records.scopes.owning(scope).at(position);
         const state = stateOf(records.subjects, held, subject);
@@ -249,21 +258,18 @@ export function departing(records: mut<Records>, held: Holdings, scope: ScopeId,
         const parts: uint32 = there ? records.subjects.parts(subject) : 0;
         if (!call.reports.admitWork(chargeFlow, 1 + parts, site)) return null;
         if (!there) continue;
-        if (state.same(unfinished())) {
-            const inside = unfinishedObject(records, held, subject, call);
-            if (inside === null) return null;
-            list = records.lists.append(list, inside);
-        } else if (terminal(records, subject)) list = ending(records, held, subject, list, call);
-        else list = owner(records, held, subject, list, call);
+        const own = contribution(records, held, subject, call);
+        if (own === null) return null;
+        list.append(own);
     }
-    return list;
+    return records.lists.join(move(list));
 }
 
 // A result that waited for a finalizer, and the edge goes on inside the body or carries an error.
 export function abandoning(records: mut<Records>, subject: SubjectId, edge: Edge): ListId {
     const duty = records.subjects.duty(subject);
     if (duty.same(dutyNothing)) return noReleases();
-    if (!duty.same(dutyFinish)) return records.lists.owner(noReleases(), subject, true);
+    if (!duty.same(dutyFinish)) return records.lists.owner(subject, true);
     const site = records.span(edge.operation);
     const related = records.source(subject, site);
     records.blame(new Misuse(issueFINISH02, site, related));
@@ -275,7 +281,7 @@ export function replaced(records: mut<Records>, held: Holdings, subject: Subject
     const state = stateOf(records.subjects, held, subject);
     const duty = records.subjects.duty(subject);
     if (!present(state) || duty.same(dutyNothing)) return noReleases();
-    if (!duty.same(dutyFinish)) return records.lists.owner(noReleases(), subject, state.same(maybe()));
+    if (!duty.same(dutyFinish)) return records.lists.owner(subject, state.same(maybe()));
     const site = records.span(operation);
     const related = records.source(subject, site);
     records.blame(new Misuse(issueFINISH02, site, related));

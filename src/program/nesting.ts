@@ -7,7 +7,7 @@ import { Await, Choose, Loop, Protect, Scope, Yield } from "../core/control.js";
 import type { ScopeId } from "../core/marks.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
 import { ElementStep, type PlaceId } from "../core/place.js";
-import { ByArm, type Continuation, type LivePlace, Release, type ReleaseStep } from "../core/release.js";
+import { ByArm, type Continuation, type LivePlace, Release, type ReleaseList, type ReleaseStep } from "../core/release.js";
 import { type Slot, type SlotId, SlotUse, temporarySlot } from "../core/slot.js";
 import { Borrow, Pin, Unpin, Write } from "../core/transfer.js";
 import type { Facts, Verified } from "../core/verified.js";
@@ -144,15 +144,29 @@ class EndScope implements ImplicitlyCopyable {
 class EndRegion implements ImplicitlyCopyable {}
 type Visit = Block | Cursor | Otherwise | Join | EndScope | EndRegion;
 
+// For each list one if it has a release that does something. The rest of a list comes before it.
+function working(facts: Facts): Uint32Vector {
+    let result = new Uint32Vector(facts.lists.count());
+    for (let row: uint32 = 0; row < facts.lists.count(); row += 1) {
+        const list = facts.lists.at(new Id<ReleaseList>(row));
+        const step = facts.releases.at(list.step);
+        const rest = list.rest;
+        if (!is<Release>(step) || !step.plain) result.append(1);
+        else if (rest === null) result.append(0);
+        else {
+            const later = result.at(rest.position);
+            result.append(later);
+        }
+    }
+    return move(result);
+}
+
 // Whether nothing happens on the ways out of the scope.
-function quiet(facts: Facts, scope: ScopeId): boolean {
+function quiet(facts: Facts, working: Uint32Vector, scope: ScopeId): boolean {
     const exits = facts.scopes.at(scope);
     for (let position: uint32 = 0; position < exits.count; position += 1) {
         const releases = facts.exits.at(facts.pool.at(exits, position)).releases;
-        for (let row: uint32 = 0; row < releases.count; row += 1) {
-            const step = facts.releases.at(facts.pool.at(releases, row));
-            if (!is<Release>(step) || !step.plain) return false;
-        }
+        if (releases !== null && working.at(releases.position) !== 0) return false;
     }
     return true;
 }
@@ -160,6 +174,7 @@ function quiet(facts: Facts, scope: ScopeId): boolean {
 // Counts operations in execution order. An operation with blocks counts once before them and once after them.
 class NestingWalk {
     private access: SlotAccess;
+    private readonly working: Uint32Vector;
     private inputs: Inputs;
     private time: uint32;
     // The last operation that can run code with loans of this body.
@@ -173,6 +188,7 @@ class NestingWalk {
     private nested: mut<SlotNumbers, output>;
 
     constructor(code: Verified, output: mut<SlotNumbers>) {
+        this.working = working(code.facts);
         const count = code.body.rows.slots.count();
         this.access = new SlotAccess(count);
         this.access.operations(code.body.rows);
@@ -228,7 +244,7 @@ class NestingWalk {
         const root = code.body.rows.places.at(operation.place).root;
         if (is<Id<Slot>>(root)) this.changed.set(root, this.time);
         // The release of the previous value can run a hook.
-        if (code.facts.operations.at(id).previous.count !== 0) this.outside = this.time;
+        if (code.facts.operations.at(id).previous !== null) this.outside = this.time;
     }
 
     private join(this: mut<NestingWalk>, visit: Join, no: SlotId | null): void {
@@ -250,7 +266,7 @@ class NestingWalk {
         const slot = this.last;
         const end = this.time;
         this.time += 1;
-        if (!quiet(facts, visit.scope)) return null;
+        if (!quiet(facts, this.working, visit.scope)) return null;
         if (slot !== null && this.ends.at(slot) === end) {
             const start = this.starts.at(slot);
             this.write(slot, start === visit.start + 1 ? visit.start : start);
@@ -301,7 +317,7 @@ class NestingWalk {
         const whole = start === cursor.begin;
         this.schedule(stack, operation, start, whole && next === cursor.block.count);
         const filled = this.result(rows, operation);
-        const result = filled !== null && code.facts.operations.at(id).previous.count === 0 ? filled : resultOf(operation);
+        const result = filled !== null && code.facts.operations.at(id).previous === null ? filled : resultOf(operation);
         if (result !== null && this.access.writes.at(result) === 1) this.write(result, start);
         return whole ? filled : null;
     }

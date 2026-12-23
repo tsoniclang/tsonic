@@ -5,7 +5,7 @@ import type { Body } from "./body.js";
 import type { ScopeMark } from "./marks.js";
 import type { OperationRow } from "./operation.js";
 import { Pool } from "./pool.js";
-import type { Continuation, Flag, FlagChange, LivePlace, ReleaseStep, ScopeExit } from "./release.js";
+import type { Continuation, Flag, FlagChange, LivePlace, ReleaseList, ReleaseListId, ReleaseStep, ScopeExit } from "./release.js";
 import type { Run } from "./run.js";
 
 export class OperationFacts implements ImplicitlyCopyable {
@@ -14,13 +14,13 @@ export class OperationFacts implements ImplicitlyCopyable {
     // Control can reach what follows the operation.
     readonly completes: boolean;
     // What a `Write` releases before it stores.
-    readonly previous: Run<ReleaseStep>;
+    readonly previous: ReleaseListId | null;
     // What lives across an `Await` or a `Yield`.
     readonly live: Run<LivePlace>;
     // What waits for the finalizer of a `Protect`.
     readonly continuations: Run<Continuation>;
 
-    constructor(fails: boolean, completes: boolean, previous: Run<ReleaseStep>, live: Run<LivePlace>,
+    constructor(fails: boolean, completes: boolean, previous: ReleaseListId | null, live: Run<LivePlace>,
         continuations: Run<Continuation>) {
         this.fails = fails;
         this.completes = completes;
@@ -35,6 +35,7 @@ export class Facts {
     scopes: Table<ScopeMark, Run<ScopeExit>>;
     exits: Arena<ScopeExit>;
     releases: Arena<ReleaseStep>;
+    lists: Arena<ReleaseList>;
     flags: Arena<Flag>;
     changes: Arena<FlagChange>;
     continuations: Arena<Continuation>;
@@ -46,6 +47,7 @@ export class Facts {
         this.scopes = new Table<ScopeMark, Run<ScopeExit>>();
         this.exits = new Arena<ScopeExit>();
         this.releases = new Arena<ReleaseStep>();
+        this.lists = new Arena<ReleaseList>();
         this.flags = new Arena<Flag>();
         this.changes = new Arena<FlagChange>();
         this.continuations = new Arena<Continuation>();

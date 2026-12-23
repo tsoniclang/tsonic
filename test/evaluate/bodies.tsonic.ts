@@ -8,7 +8,7 @@ import { ScopeMark } from "../../src/core/marks.js";
 import { OperationRow } from "../../src/core/operation.js";
 import { ArmStep, ElementStep, FieldStep, type Operand, Place, type Step, type Taken, TargetStep } from "../../src/core/place.js";
 import { CaptureSlot, InputSlot, localSlot, resultSlot, Slot, type SlotRole, temporarySlot } from "../../src/core/slot.js";
-import { FlagChange, type ReleaseStep, ScopeExit } from "../../src/core/release.js";
+import { FlagChange, ScopeExit } from "../../src/core/release.js";
 import type { Run } from "../../src/core/run.js";
 import { Facts } from "../../src/core/verified.js";
 import { Uint32Vector } from "../../src/base/uint32-vector.js";
@@ -40,13 +40,11 @@ export class Draft {
     // What verify would have found out, for a body that it does not know yet.
     facts: Facts;
     byHand: boolean;
-    released: IdList<ReleaseStep>;
-    runs: List<Run<ReleaseStep>>;
     exits: IdList<ScopeExit>;
     changes: IdList<FlagChange>;
     arms: IdList<TypeRow>;
     set: Run<FlagChange> | null;
-    // For each operation one more than the run of its previous value, and whether it completes.
+    // For each operation the list of its previous value, and whether it completes.
     previous: Uint32Vector;
     completes: Uint32Vector;
 
@@ -54,8 +52,6 @@ export class Draft {
         this.first = first;
         this.facts = new Facts();
         this.byHand = false;
-        this.released = new IdList<ReleaseStep>();
-        this.runs = createList<Run<ReleaseStep>>();
         this.exits = new IdList<ScopeExit>();
         this.changes = new IdList<FlagChange>();
         this.arms = new IdList<TypeRow>();

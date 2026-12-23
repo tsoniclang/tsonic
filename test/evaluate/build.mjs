@@ -146,9 +146,11 @@ class Code {
         return this.known.get(key);
     }
     list(steps) {
-        const all = steps.map(step => this.release(step)), key = String(all);
-        if (!this.lists.has(key)) { for (const step of all) client.step(this.draft, step); this.lists.set(key, client.steps(this.draft)); }
-        return this.lists.get(key);
+        return steps.map(step => this.release(step)).reduceRight((rest, step) => {
+            const key = step + " " + rest;
+            if (!this.lists.has(key)) this.lists.set(key, client.list(this.draft, step, rest));
+            return this.lists.get(key);
+        }, 0);
     }
     // `exits` has a list of [operation, way, steps] for each scope, the root scope first.
     // A flag is { scope, start, set, clear } with lists of [operation, way, unless]. Without a scope it belongs to the root.
@@ -166,7 +168,7 @@ class Code {
         }
         const last = this.last();
         for (let position = 0; position <= last; position += 1) {
-            client.operationFacts(this.draft, previous.has(position) ? this.list(previous.get(position)) + 1 : 0, !open.has(position));
+            client.operationFacts(this.draft, this.list(previous.get(position) ?? []), !open.has(position));
         }
     }
 

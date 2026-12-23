@@ -102,7 +102,7 @@ export class Machine {
         for (let position = rowCount(this.activities); position > 0; position -= 1) {
             const row: Activity = rowAt(this.activities, position - 1);
             if (!is<Draining>(row)) continue;
-            const blamed = new Draining(row.list, row.position, row.then, error);
+            const blamed = new Draining(row.list, row.then, error);
             replaceRow<Activity>(this.activities, position - 1, blamed);
             return;
         }

@@ -4,8 +4,7 @@ import { Edge, type EdgeWay, wayClosed, wayCompleted, wayFailed, wayLeft, wayNo,
 import { ScopeMark } from "../../src/core/marks.js";
 import { OperationRow } from "../../src/core/operation.js";
 import { SlotUse } from "../../src/core/slot.js";
-import { always, ByArm, ByFlag, Either, Flag, FlagChange, Release, type ReleaseStep, ScopeExit } from "../../src/core/release.js";
-import { appendRow, rowAt, rowCount } from "../../src/platform/list.js";
+import { always, ByArm, ByFlag, Either, Flag, FlagChange, Release, ReleaseList, type ReleaseListId, type ReleaseStep, ScopeExit } from "../../src/core/release.js";
 import type { mut, uint32 } from "../../src/platform/core.js";
 import { placeAt, slotAt, typeAt } from "./builder.tsonic.js";
 import { addSlot, type Draft } from "./bodies.tsonic.js";
@@ -36,6 +35,7 @@ export function errorSlot(draft: mut<Draft>, type: uint32): uint32 { return addS
 export function operationCount(draft: Draft): uint32 { return draft.code.operations.count(); }
 export function lastOperation(draft: Draft): uint32 { return draft.code.operations.count() - 1; }
 
+export function listAt(number: uint32): ReleaseListId | null { return number === 0 ? null : new Id<ReleaseList>(number - 1); }
 // `flag` is one more than a flag, or zero. An arm is one more than a type, and `union` the place that has it.
 // The arms were given to `testedArm`. Without them `union` is not used.
 export function release(draft: mut<Draft>, source: uint32, type: uint32, flag: uint32, union: uint32): uint32 {
@@ -51,16 +51,11 @@ export function plainRelease(draft: mut<Draft>, source: uint32, type: uint32): u
     return draft.facts.releases.add(new Release(placeAt(source), typeAt(type), always, true)).position;
 }
 export function either(draft: mut<Draft>, flag: uint32, first: uint32, second: uint32): uint32 {
-    const yes = rowAt(draft.runs, first);
-    const no = rowAt(draft.runs, second);
-    return draft.facts.releases.add(new Either(new Id<Flag>(flag), yes, no)).position;
+    return draft.facts.releases.add(new Either(new Id<Flag>(flag), listAt(first), listAt(second))).position;
 }
-export function step(draft: mut<Draft>, release: uint32): void { draft.released.append(new Id<ReleaseStep>(release)); }
-export function steps(draft: mut<Draft>): uint32 {
-    const run = draft.facts.pool.run(draft.released);
-    draft.released.clear();
-    appendRow(draft.runs, run);
-    return rowCount(draft.runs) - 1;
+// Lists have numbers from one, and zero is the empty one.
+export function list(draft: mut<Draft>, release: uint32, rest: uint32): uint32 {
+    return draft.facts.lists.add(new ReleaseList(new Id<ReleaseStep>(release), listAt(rest))).position + 1;
 }
 function way(name: string): EdgeWay {
     if (name === "completed") return wayCompleted;
@@ -70,10 +65,9 @@ function way(name: string): EdgeWay {
     if (name === "yes") return wayYes;
     return name === "no" ? wayNo : wayReleased;
 }
-export function exit(draft: mut<Draft>, mark: uint32, operation: uint32, name: string, run: uint32): void {
+export function exit(draft: mut<Draft>, mark: uint32, operation: uint32, name: string, releases: uint32): void {
     const edge = new Edge(new Id<OperationRow>(operation), way(name));
-    const list = rowAt(draft.runs, run);
-    draft.exits.append(draft.facts.exits.add(new ScopeExit(new Id<ScopeMark>(mark), edge, list)));
+    draft.exits.append(draft.facts.exits.add(new ScopeExit(new Id<ScopeMark>(mark), edge, listAt(releases))));
 }
 // All exits of the next scope are there.
 export function exits(draft: mut<Draft>): void {
