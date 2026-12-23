@@ -33,13 +33,21 @@ The chapter [Installing and running](docs/handbook/install.md) continues from he
 
 ## This repository
 
-This is the frontend: it reads a program, checks it and gives the result to a target. It is written in Tsonic. Targets are in repositories of their own.
+This is the frontend: it reads a program, checks it and gives the result to a target. It is written in Tsonic. Targets and libraries are in repositories of their own.
 
-| Target | Repository | State |
-| --- | --- | --- |
-| JavaScript for Node | [`tsonic-js`](https://github.com/tsoniclang/tsonic-js) | works |
-| .NET | [`tsonic-cil`](https://github.com/tsoniclang/tsonic-cil) | being written |
-| Mojo | [`tsonic-mojo`](https://github.com/tsoniclang/tsonic-mojo) | being written |
+| Repository | Contents |
+| --- | --- |
+| [`tsonic-js`](https://github.com/tsoniclang/tsonic-js) | the target JavaScript, with the command `tsonic-js` |
+| [`node-js`](https://github.com/tsoniclang/node-js) | a library with modules of Node, such as `node:fs` |
+| [`globals-js`](https://github.com/tsoniclang/globals-js) | a library with `console`, `Math` and `Date` |
+| [`tsumo`](https://github.com/tsoniclang/tsumo) | a generator for websites, written in Tsonic |
+| [`tsonic.org`](https://github.com/tsoniclang/tsonic.org) | the website |
+| [`tools`](https://github.com/tsoniclang/tools) | scripts to clone and clean all repositories |
+
+Targets for .NET and Mojo come later.
+
+This repository has these folders:
+
 
 | Folder | Contents |
 | --- | --- |
