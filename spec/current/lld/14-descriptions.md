@@ -568,3 +568,27 @@ Functions and methods in the types of ten npm packages whose inputs and result h
 | chokidar | 72% | express | 13% |
 
 Together 5794 of 9835. This is an upper bound: the survey looks at the types of inputs and results, but not into the fields of an object that is passed. The reasons for the others are, in this order: `any` or `unknown`, function types with overloads, intersections, computed types, objects with any keys. Libraries whose interface is made of computed types, such as zod, cannot be used directly. A native file with a small interface can use them.
+
+**Measured through the command for JavaScript**, on 2026-12-24, with 353 versions of packages that are installed under the workspace. Nothing was installed and no code of a package was run. A program was built that imports the package and calls one function whose inputs are texts, numbers or truth values:
+
+| Outcome | Versions |
+| --- | --- |
+| no types, or nothing that can be imported by the name of the package | 328 |
+| only types of Node | 3 |
+| no function: `fdir` exports a class, `typescript` 7.0.2 a version | 2 |
+| works | 11 |
+| refused with a reason | 9 |
+| internal error | 0 |
+
+Most of the 328 are parts of `npm`, which are installed without types. Of the 9, 4 have only types. The reasons of the others are a type of a package that is not installed (2), a function with several signatures as a result (2), and an input whose type is not supported yet (1).
+
+The same with every exported function and class, once each with the smallest number of inputs:
+
+| | Works | Refused with a reason | Needs an object, a function or a list |
+| --- | --- | --- | --- |
+| 22 versions of packages | 224 | 140, of them 97 because the package has only types | 1164 |
+| 57 modules of Node | 479 | 49 | 314 |
+
+"Works" means that it was built and that the link names an export. For the packages that was read in their files. For 55 functions of `dayjs` and `typescript` the files do not show it to a reader. Of the 479 for Node, 7 are in the types and not in the installed Node, for example `StatsFs` of `node:fs`.
+
+A third run imported all names of these modules and named every member of their types. All 78 descriptions were accepted.

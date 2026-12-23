@@ -210,7 +210,7 @@
             { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "all", "name": "all", "text": "export declare function all(calls: owned<(() => void)[]>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }
           ],
           "refused": [
-            { "code": "LINK10", "at": "all([() => { }])", "start": 53, "end": 69, "spelling": "all", "reason": "a function that is called on another thread is not supported yet" }
+            { "code": "LINK10", "at": "all([() => { }])", "start": 53, "end": 69, "spelling": "all", "reason": "nothing says when and where it calls a function that it gets: calls is missing" }
           ]
         },
         {
@@ -236,7 +236,7 @@
             { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "all", "name": "all", "text": "export declare function all<T>(calls: owned<T[]>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }
           ],
           "refused": [
-            { "code": "LINK10", "at": "all<() => void>([() => { }])", "start": 53, "end": 81, "spelling": "all", "reason": "a function that is called on another thread is not supported yet" }
+            { "code": "LINK10", "at": "all<() => void>([() => { }])", "start": 53, "end": 81, "spelling": "all", "reason": "nothing says when and where it calls a function that it gets: calls is missing" }
           ]
         },
         {
@@ -262,7 +262,7 @@
             { "instance": "lib", "module": "g", "native": "g", "content": "1", "items": [{ "id": "all", "name": "all", "text": "export declare function all<T>(calls: owned<(T | (() => void))[]>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }
           ],
           "refused": [
-            { "code": "LINK10", "at": "all<int32>([1])", "start": 53, "end": 68, "spelling": "all", "reason": "a function that is called on another thread is not supported yet" }
+            { "code": "LINK10", "at": "all<int32>([1])", "start": 53, "end": 68, "spelling": "all", "reason": "nothing says when and where it calls a function that it gets: calls is missing" }
           ]
         },
         {
@@ -303,7 +303,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "refused": [
-            { "code": "LINK10", "at": "take(new Box(() => { }))", "start": 69, "end": 93, "spelling": "take", "reason": "a function that is called on another thread is not supported yet" }
+            { "code": "LINK10", "at": "take(new Box(() => { }))", "start": 69, "end": 93, "spelling": "take", "reason": "nothing says when and where it calls a function that it gets: calls is missing" }
           ]
         },
         {
@@ -325,7 +325,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "refused": [
-            { "code": "LINK10", "at": "take(new Box(() => { }))", "start": 69, "end": 93, "spelling": "take", "reason": "a function that is called on another thread is not supported yet" }
+            { "code": "LINK10", "at": "take(new Box(() => { }))", "start": 69, "end": 93, "spelling": "take", "reason": "nothing says when and where it calls a function that it gets: calls is missing" }
           ]
         },
         {
@@ -347,7 +347,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "refused": [
-            { "code": "LINK10", "at": "take<() => void>(new Hold<() => void>(()…", "start": 70, "end": 119, "spelling": "take", "reason": "a function that is called on another thread is not supported yet" }
+            { "code": "LINK10", "at": "take<() => void>(new Hold<() => void>(()…", "start": 70, "end": 119, "spelling": "take", "reason": "nothing says when and where it calls a function that it gets: calls is missing" }
           ]
         },
         {
@@ -369,7 +369,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "refused": [
-            { "code": "LINK10", "at": "take<() => void>(new Link<() => void>(()…", "start": 70, "end": 119, "spelling": "take", "reason": "a function that is called on another thread is not supported yet" }
+            { "code": "LINK10", "at": "take<() => void>(new Link<() => void>(()…", "start": 70, "end": 119, "spelling": "take", "reason": "nothing says when and where it calls a function that it gets: calls is missing" }
           ]
         },
         {
@@ -398,7 +398,7 @@
           ],
           "roots": [["app", "entry.ts"]],
           "refused": [
-            { "code": "LINK10", "at": "take(new One())", "start": 139, "end": 154, "spelling": "take", "reason": "a function that is called on another thread is not supported yet" }
+            { "code": "LINK10", "at": "take(new One())", "start": 139, "end": 154, "spelling": "take", "reason": "nothing says when and where it calls a function that it gets: calls is missing" }
           ]
         },
         {

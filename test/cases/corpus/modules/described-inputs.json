@@ -50,7 +50,7 @@
             { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.run", "name": "run", "text": "export declare function run(call: owned<() => void>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }
           ],
           "refused": [
-            { "code": "LINK10", "at": "run(() => {})", "start": 57, "end": 70, "spelling": "run", "reason": "a function that is called on another thread is not supported yet" }
+            { "code": "LINK10", "at": "run(() => {})", "start": 57, "end": 70, "spelling": "run", "reason": "nothing says when and where it calls a function that it gets: calls is missing" }
           ]
         },
         {
@@ -138,7 +138,7 @@
             { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.run", "name": "run", "text": "export declare function run(call: owned<() => void>): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "keeps": true }] } }] }
           ],
           "refused": [
-            { "code": "LINK10", "at": "run", "start": 67, "end": 70, "spelling": "run", "reason": "a function that is called on another thread is not supported yet" }
+            { "code": "LINK10", "at": "run", "start": 67, "end": 70, "spelling": "run", "reason": "nothing says when and where it calls a function that it gets: calls is missing" }
           ]
         },
         {
