@@ -346,9 +346,9 @@ The facts are shortened to what is special.
 | fixed values of an input | `values` | every value |
 | other calls of the program | `reenters` | yes. What a library has kept owns what it uses, so no loan or fact of the caller depends on it. |
 
-**Not supported yet.** The contract then has a reason instead of a permission, and each use of the operation is LINK10 with it, as a call and as a value. At first these are: a function that can be called on another thread, a function that must not fail (`accepts` is `no`), a function with a `mut` input whose calls can overlap, and `thread` with an input. An operation that is not used is no fault.
+**Not supported yet.** The contract then has a reason instead of a permission, and each use of the operation is LINK10 with it, as a call and as a value. At first these are: a function that can be called on another thread, a function that must not fail (`accepts` is `no`), a function whose calls can overlap if it can change something (rules 2 to 4 below), and `thread` with an input. An operation that is not used is no fault.
 
-**Calls that overlap.** *(Proposed on 2026-12-23, not built. The compiler refuses `overlapping` until then.)* Two calls of one function overlap if the second one begins before the first one has ended: the function calls something that calls it again, or it is async and is suspended when the library calls it the next time. All of this is on one thread. Another thread is `foreign` and stays a question of its own. Every npm package can do it, so `map(list, call)` depends on this rule.
+**Calls that overlap.** *(Decided on 2026-12-23.)* Two calls of one function overlap if the second one begins before the first one has ended: the function calls something that calls it again, or it is async and is suspended when the library calls it the next time. All of this is on one thread. Another thread is `foreign`. It stays refused on every platform, because it needs rules of its own for lifetime, transfer and the thread of the call. Every npm package can do it, so `map(list, call)` depends on this rule.
 
 1. **A function that only reads what it has captured can be given.** Nothing is asked at the call that is not asked today, for these reasons:
    - The access of the input says already which functions can arrive. Only an input `mut<F>` takes a function that changes a capture. For a read or an `owned` input it is ARROW02, and so it is for a function in a field, an element, a union or a result ([part 6, section 6](06-closures.md)). This holds for `move(arrow)` too.
@@ -356,9 +356,22 @@ The facts are shortened to what is special.
    - Inputs, locals and temporaries belong to one call.
    - A suspended call holds no loan of a capture: that is SUSPEND03 at the `await` ([part 9, section 6](09-concurrency.md)).
    - What a library has kept owns everything that it uses. So a call that comes back into the program during another one breaks no loan and no fact of a caller, as with `reenters`.
-2. **An input `mut<F>` cannot be called overlapping.** A function that changes a capture needs exclusive access for the whole call. The statement contradicts the type, so it is EXTERNAL02 at the parameter, and IN10 for a described library. Without a statement about `calls` the careful value is `foreign` and `overlapping`, and it is LINK10 at the use, as now.
+2. **An input `mut<F>` cannot be called overlapping.** A function that changes a capture needs exclusive access for the whole call. The statement contradicts the type, so it is EXTERNAL02 at the parameter, and IN10 for a described library. A `mut<F>` in a field, or as an input or the result of a function that the library gets, is LINK10 at the use, and so is a `mut<T>` for which the application has a function. Without a statement about `calls` the careful value is `foreign` and `overlapping`, and it is LINK10 at the use, as now.
 3. **A `mut` input of the function itself is not supported yet.** For `(buffer: mut<Buffer>) => void` nobody says that the library gives a different `buffer` to two calls that overlap. Each of them would have exclusive access to the same object. The contract has the reason "a function with a `mut` input whose calls can overlap is not supported yet". Rust can state later that it never happens, because `&mut` guarantees it. That needs a fact of its own and is not part of this step.
-4. **A function inside another type is a function that is given.** Today only an input whose type is a function, or a union with one, needs `calls` and `accepts`. A list `(() => void)[]`, a value with a function in a field, and `T[]` with a function for `T` pass without any statement, so a library could call their functions on another thread. The two facts then belong to every input whose type has a function at any depth, and they hold for all functions in it. Without a statement it is LINK10. `signatures/categories` has the walk over the parts of a type that a library can get, and gets a second question: whether one of them is a function.
+4. **A function at any depth is a function that is given.** `calls` and `accepts` belong to every input through which the library can get a function, and they hold for all functions that it gets there. Without a statement the use is LINK10. A statement at an input that can hold none is EXTERNAL02. `signatures/callbacks` gives the one answer. It follows what a value really contains, and in which direction it goes:
+
+   | Reached | What follows |
+   | --- | --- |
+   | a function that the library gets | It is one. Its result goes to the library too, and its inputs come from the library. |
+   | a function that comes from the library, as an input of the one above | It is none, because the program calls it. What the program gives it goes to the library, and its result comes from there. |
+   | a value of a class of the program, or a category `value` | its fields, with the type arguments in their place. A type argument that no field uses is not asked, and a class without type arguments is asked as well. |
+   | a handle | nothing. What is in it belongs to the library. |
+   | an array, a list, a slice, a map, a set, a `Shared`, a task and so on | what is inside |
+   | a union | each part. A part that is still open or was seen before does not end the search. |
+   | an interface value | It counts as a function, because the library can call its methods. If calls can overlap, it is not supported yet: nobody sees here whether a method changes something. |
+   | a type parameter | It is open. A statement is allowed. The question is asked again when the application gives the type. |
+
+   What stands behind a `mut`, and what is in a `Mutex`, goes in both directions. The fields of a class are read once for each direction, whatever its type arguments are, so a type that contains itself ends the search. The work is counted.
 5. **Core and `Program` say nothing new.** A target sees at the access of the input whether the function changes a capture. That is `Fn` or `FnMut` in Rust. JavaScript and .NET need no difference.
 
 | Written, for a package with `map(list: string[], call: (x: string) => string): string[]` | Result |
@@ -370,11 +383,13 @@ The facts are shortened to what is special.
 | `each(call: () => Promise<void>)` with an async arrow that copies a capture before its first `await` | accepted |
 | the same, with the capture used after the `await` | SUSPEND03 as now |
 | `run(call: mut<() => void>)` with `"during"` and `"repeated"` | accepted, also for a function that changes a capture |
-| the same with `"overlapping"` | EXTERNAL02 at `call` |
+| the same with `"overlapping"` | EXTERNAL02 at `call`, IN10 in a described library |
 | `fill(call: owned<(buffer: mut<Buffer>) => void>)` with `"overlapping"` | LINK10 at the use, not supported yet |
-| `all(calls: owned<(() => void)[]>)` without `calls` | LINK10 at the use, accepted today |
+| `all(calls: owned<(() => void)[]>)` without `calls` | LINK10 at the use |
+| the same for an `owned<Box>`, if `Box` has a field `() => void` | LINK10 at the use |
+| the same for a `Tag<() => void>`, if no field of `Tag<T>` has a `T` | accepted, there is no function in it |
 
-It changes `signatures/external` (rules 2 and 3), `signatures/categories` (rule 4), and `signatures/applied`, which asks both questions again when the types are known. The cases are the rows above, each also through a type parameter and as a function value, and a run on Node in which the package calls the function again from inside of it and while it is suspended.
+The question needs the fields of all classes, and a class can stand behind the function that uses it. So `signatures/external` puts what is stated about the calls into the contract, and `signatures/callbacks` asks when all headers are complete: for each declaration, both whether the statement is allowed and whether a missing one prevents the use. `signatures/applied` asks again for each application, with the types put in. A direct call, a function value, a name that is passed on and the trial of an overload all read the one contract. The cases are the rows above, each also through a type parameter and as a function value, and a run on Node in which the package calls the function again from inside of it and while it is suspended.
 
 **Type parameters.** An external function can have type parameters: `export declare function make<T>(): T;`. Each application, such as `make<int32>()`, has its own closed signature, contract and row in `Program`. The rule is: an application is checked like the same declaration with the types written out. What would be EXTERNAL02 at such a declaration, for its author, is LINK10 at the call here, with the reason, because the author of the call has chosen the type.
 
@@ -443,6 +458,7 @@ At first `owner` and `view`, type parameters of a class and interfaces in its he
 | typing/omissions | whether a call could mean something that was left out | the choice of an overload |
 | signatures/categories | the category of each class of a library, whether its head agrees, and what follows from it | layout |
 | signatures/applied | the contract of one application, from that of the declaration and the types that are given | the statements |
+| signatures/callbacks | which functions a library gets through an input, and whether the statement about their calls permits it | the calls inside of the program |
 | signatures/supply | whether the inputs of an external operation can give every loan of its result, for a declaration and an application | bodies: verify checks those |
 | signatures/conformance (not written yet) | external suppliers of requirements, in the mechanism that exists | a second search |
 
@@ -468,7 +484,7 @@ The size is the estimate of Codex.
 | one contract from text and facts, statements that are missing | medium | JavaScript |
 | `declare class`, handles, constructors, real copies of values that cross | large | JavaScript |
 | closed type arguments of external functions, with the check of section 5 for `T` (built) | large | JavaScript, and the operations that the compiler owns, such as those of its lists. Static arguments with .NET or Mojo. |
-| functions as inputs: `calls`, `accepts`, `reenters`. Built except for calls that overlap, which are proposed in section 9. | large | JavaScript |
+| functions as inputs: `calls`, `accepts`, `reenters`. Built. Calls from another thread are refused. | large | JavaScript |
 | `protocol` | large | JavaScript, for asynchronous functions of libraries. Async methods of the language do not depend on it. |
 | the supplier for iteration with `for…of` | part of the next row | JavaScript |
 | conformance through external suppliers, `provided` | large | .NET |

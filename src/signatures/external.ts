@@ -5,7 +5,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowCount } from "../platform/list.js";
-import { ExternalRules, OperationRule, ParameterRule, Passing } from "../source/external.js";
+import { CallRule, ExternalRules, OperationRule, ParameterRule, Passing } from "../source/external.js";
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, Calls, Ends, Escapes,
     Fails, InputThread, Keeps, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject, subjectInput, subjectReceiver, subjectWhole, Writes, writesNothing,
     writesWhole } from "../source/facts.js";
@@ -16,8 +16,8 @@ import { parameters } from "../names/inputs.js";
 import type { NodeId } from "../syntax/node.js";
 import { refusedClass } from "./categories.js";
 import { Supply } from "./supply.js";
-import { type Kind, kindApplication, kindBoolean, kindCallable, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindString,
-    kindUnion, kindVariable } from "../types/domains.js";
+import { type Kind, kindBoolean, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindString,
+    kindUnion } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { implicitCopy, supportsCopy } from "../types/relations.js";
 import type { PassingMode, TypeId, TypeRow } from "../types/type-rows.js";
@@ -108,33 +108,25 @@ class Stated {
         appendRow<AllowedValue>(this.values, value);
     }
 
-    // It can be called, but every argument is refused, so that no program relies on it.
-    unsupported(called: boolean): string | null {
-        if (this.numbers) return "a list of allowed numbers is not supported yet";
-        return called ? this.uncallable() : null;
-    }
-
-    // Why no function can be given for the input.
-    uncallable(): string | null {
+    // Without a statement the functions of the input can be called at any time and on every thread.
+    called(): CallRule {
         const calls = this.calls;
-        if (calls !== null && !calls.during && !calls.later) return null;
-        if (calls === null || calls.foreign) return "a function that is called on another thread is not supported yet";
-        if (calls.overlapping) return "a function whose calls can overlap is not supported yet";
         const accepts = this.accepts;
-        return accepts === null || !accepts.errors ? "a function that must not fail is not supported yet" : null;
+        if (calls !== null && !calls.during && !calls.later) return new CallRule(true, false, null);
+        const stated = calls !== null || accepts !== null;
+        if (calls === null || calls.foreign) return new CallRule(stated, true, "a function that is called on another thread is not supported yet");
+        const errors = accepts !== null && accepts.errors;
+        return new CallRule(true, calls.overlapping, errors ? null : "a function that must not fail is not supported yet");
     }
 }
 
-export function has(types: Types, type: TypeId, kind: Kind): boolean {
+function has(types: Types, type: TypeId, kind: Kind): boolean {
     if (!types.kind(type).same(kindUnion)) return types.kind(type).same(kind);
     for (let arm: uint32 = 0; arm < types.alternativeCount(type); arm += 1) {
         if (types.kind(types.alternative(type, arm)).same(kind)) return true;
     }
     return false;
 }
-
-// A type parameter can still become a function.
-export function undecided(types: Types, type: TypeId): boolean { return has(types, type, kindVariable) || has(types, type, kindApplication); }
 
 function signed(kind: Kind): boolean {
     return kind.same(kindInt8) || kind.same(kindInt16) || kind.same(kindInt32) || kind.same(kindInt64);
@@ -181,12 +173,6 @@ class Input implements ImplicitlyCopyable {
         return position !== null && has(types, types.parameterType(this.signature, position), kind);
     }
 
-    // A function can be given, also through a type parameter.
-    called(types: Types): boolean {
-        const position = this.position;
-        return position !== null && (this.has(types, kindCallable) || undecided(types, types.parameterType(this.signature, position)));
-    }
-
     counts(types: Types): boolean {
         const position = this.position;
         return position !== null && signed(types.kind(types.parameterType(this.signature, position)));
@@ -216,23 +202,22 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     if (stated.escapes === null ? lent || out : stated.escapes !== out) return false;
     if (stated.requires !== null && is<AboveMinimum>(stated.requires.condition) && !input.counts(types)) return false;
     if ((stated.texts && !input.has(types, kindString)) || (stated.truths && !input.has(types, kindBoolean))) return false;
-    const called = input.called(types);
     const calls = stated.calls;
     const accepts = stated.accepts;
-    if (!called) return calls === null && accepts === null;
+    if (input.position === null) return calls === null && accepts === null;
     if (accepts !== null && accepts.passes && !input.fails) return false;
     if (calls === null || !calls.later) return true;
     return access.owned() && (stated.keeps ?? true);
 }
 
-function rule(types: Types, input: Input, stated: owned<Stated>): ParameterRule {
+function rule(input: Input, stated: owned<Stated>): ParameterRule {
     const access = input.access;
     const writes = stated.writes;
     const first = !access.mutable() ? writesNothing : writes === null ? writesWhole : writes.success;
     const second = !access.mutable() || !input.fails ? writesNothing : writes === null ? writesWhole : writes.error;
     const retained = access.owned() && (stated.keeps ?? true);
     const condition = stated.requires === null ? null : stated.requires.condition;
-    const called = input.called(types) ? stated.uncallable() : null;
+    const called = stated.called();
     const every = rowCount(stated.values) === 0;
     const empty = createList<AllowedValue>();
     const values = move(stated.values);
@@ -257,7 +242,7 @@ function receiverRule(head: ExternalHead, types: Types, item: Item, fails: boole
     if (head.receiver === null) return null;
     const input = new Input(head.signature, null, head.receiver, fails, copied);
     let stated = new Stated(item, subjectReceiver, 0);
-    return agrees(types, input, stated) ? rule(types, input, move(stated)) : null;
+    return agrees(types, input, stated) ? rule(input, move(stated)) : null;
 }
 
 // Null if the declaration has no statements, or if they do not fit. The finding says where.
@@ -311,8 +296,9 @@ function statedOf(bindings: Bindings, head: ExternalHead, types: Types, reports:
             if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(parameter), site))) return null;
             valid = false;
         }
-        unsupported = unsupported ?? stated.unsupported(has(types, type, kindCallable));
-        appendRow(rules, rule(types, input, move(stated)));
+        // It can be called, but every argument is refused, so that no program relies on it.
+        if (stated.numbers) unsupported = unsupported ?? "a list of allowed numbers is not supported yet";
+        appendRow(rules, rule(input, move(stated)));
     }
     if (!valid) return null;
     const condition = requires.condition;

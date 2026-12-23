@@ -63,11 +63,13 @@ An object in `inputs` has only the fields that its parameter needs.
 | `escapes` | a borrowed value | `"no"`, or `"result"` if the result refers to it. A result that is a function or a type parameter counts as one that does. It must be there for every parameter that borrows. |
 | `writes` | `mut` | What happens to the argument if the function returns, and if it throws: a list of two of `"none"`, `"contents"` and `"replace"` |
 | `keeps` | `owned` | Whether it keeps the argument after the call |
-| `calls` | a function | When it calls the argument: a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"` and `"overlapping"` |
-| `accepts` | a function | What happens to an error of the argument: `"native"` if the platform handles it, `"passes"` if it comes out of the external function, `"no"` if there must not be one |
+| `calls` | a function, also one inside of the argument | When it calls the function: a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"` and `"overlapping"` |
+| `accepts` | a function, also one inside of the argument | What happens to an error of the function: `"native"` if the platform handles it, `"passes"` if it comes out of the external function, `"no"` if there must not be one |
 | `values` | a text or a truth value | The only values that are allowed. The argument is then one of them, written in the program. |
 
 A field that is missing has the value that promises least: the function can fail, it keeps what it owns, and it replaces what it can change. The compiler compares the rules with the types. A function that keeps its argument, for example, must own it.
+
+A list of functions and an object with a function in a field need `calls` and `accepts` as a function does. A function that the argument contains cannot be called on another thread yet. If its calls can overlap, it may not have a `mut` parameter, and the argument may not be `mut`.
 
 The native file has to keep to the types too. It may change only what the declaration lets it change. It does not change an object after it has returned it, unless the declared result is a loan. An object whose declared fields are `readonly` stays as it is, also after the native file has returned it, because the program can use the object itself in several places.
 

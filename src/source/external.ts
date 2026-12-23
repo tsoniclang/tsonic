@@ -15,6 +15,21 @@ export class Passing implements ImplicitlyCopyable {
     }
 }
 
+// The calls of the functions that the operation gets through an input.
+export class CallRule implements ImplicitlyCopyable {
+    // Somebody has said something about them.
+    readonly stated: boolean;
+    readonly overlapping: boolean;
+    // Why no function can be given, or null.
+    readonly refusal: string | null;
+
+    constructor(stated: boolean, overlapping: boolean, refusal: string | null) {
+        this.stated = stated;
+        this.overlapping = overlapping;
+        this.refusal = refusal;
+    }
+}
+
 export class ParameterRule {
     readonly normal: Write;
     readonly failure: Write;
@@ -22,18 +37,17 @@ export class ParameterRule {
     // It is copied when it is given.
     readonly plain: boolean;
     readonly condition: Condition;
-    // Why no function can be given, if a type parameter lets one through. Null if one can, or if none can be here.
-    readonly called: string | null;
+    readonly calls: CallRule;
     // Null if every value is allowed.
     private readonly values: List<AllowedValue> | null;
 
-    constructor(writes: Writes, passing: Passing, condition: Condition, called: string | null, values: owned<List<AllowedValue> | null>) {
+    constructor(writes: Writes, passing: Passing, condition: Condition, calls: CallRule, values: owned<List<AllowedValue> | null>) {
         this.normal = writes.success;
         this.failure = writes.error;
         this.retained = passing.retained;
         this.plain = passing.plain;
         this.condition = condition;
-        this.called = called;
+        this.calls = calls;
         this.values = move(values);
     }
 
@@ -52,7 +66,7 @@ export class ParameterRule {
             for (let slot: uint32 = 0; slot < rowCount(this.values); slot += 1) appendRow(rows, rowAt(this.values, slot));
             values = move(rows);
         }
-        return new ParameterRule(new Writes(this.normal, this.failure), new Passing(this.retained, this.plain), this.condition, this.called, move(values));
+        return new ParameterRule(new Writes(this.normal, this.failure), new Passing(this.retained, this.plain), this.condition, this.calls, move(values));
     }
 }
 
@@ -73,6 +87,10 @@ export class OperationRule implements ImplicitlyCopyable {
         this.independent = independent;
         this.condition = condition;
         this.unsupported = unsupported;
+    }
+
+    refused(reason: string): OperationRule {
+        return new OperationRule(this.mayFail, this.ends, this.independent, this.condition, reason);
     }
 }
 

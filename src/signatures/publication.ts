@@ -113,6 +113,13 @@ export class Declarations {
 
     rules(id: owned<RulesId>): borrow<ExternalRules> { return this.contracts.at(id); }
 
+    // No program can use the operation, for this reason.
+    refuse(this: mut<Declarations>, id: RulesId, reason: string): void {
+        const rules = this.contracts.at(id);
+        const refused = rules.applied(rules.effects.refused(reason));
+        this.contracts.exchange(id, move(refused));
+    }
+
     application(rules: RulesId, owner: uint32, actuals: uint32): RulesId | null {
         const family = this.families.lookup(rules.position, owner);
         const known = family === null ? null : this.applied.lookup(family, actuals);

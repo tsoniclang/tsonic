@@ -230,6 +230,7 @@ export class Headers {
 
     // The contract of a function without a body.
     rules(id: owned<RulesId>): borrow<ExternalRules> { return this.declarations.rules(id); }
+    refuse(this: mut<Headers>, id: RulesId, reason: string): void { this.declarations.refuse(id, reason); }
 
     // The contract of an application, if it was asked for before.
     applied(rules: RulesId, owner: uint32, actuals: uint32): RulesId | null { return this.declarations.application(rules, owner, actuals); }

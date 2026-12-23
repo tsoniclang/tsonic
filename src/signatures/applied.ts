@@ -7,13 +7,13 @@ import type { Bindings } from "../names/scopes.js";
 import { type borrow, type ImplicitlyCopyable, move, type mut, type uint32 } from "../platform/core.js";
 import { type ExternalRules, OperationRule, type RulesId } from "../source/external.js";
 import type { Span } from "../source/span.js";
-import { kindCallable, kindNever } from "../types/domains.js";
+import { kindNever } from "../types/domains.js";
 import type { Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import type { PassingMode, TypeId, TypeRange, TypeRow } from "../types/type-rows.js";
+import { refusedCallback, Use } from "./callbacks.js";
 import { crossesLibrary, refusedClass } from "./categories.js";
 import type { Headers } from "./completed.js";
-import { has } from "./external.js";
 import { Supply } from "./supply.js";
 
 export class AppliedOperation implements ImplicitlyCopyable {
@@ -39,11 +39,7 @@ function collect(types: Types, scope: Environment | null, actuals: mut<IdList<Ty
 }
 
 // Why the operation cannot be used with these types, or null.
-function refusal(bindings: Bindings, types: Types, rules: ExternalRules, actuals: IdList<TypeRow>, signature: TypeId): string | null {
-    for (let slot: uint32 = 0; slot < rules.parameterCount(); slot += 1) {
-        const called = rules.parameter(slot).called;
-        if (called !== null && has(types, types.parameterType(signature, slot), kindCallable)) return called;
-    }
+function refusal(bindings: Bindings, types: Types, rules: ExternalRules, actuals: IdList<TypeRow>): string | null {
     if (!rules.described) return null;
     for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
         const actual = actuals.at(slot);
@@ -72,7 +68,9 @@ export function appliedRules(bindings: Bindings, headers: mut<Headers>, operatio
     const effects = rules.effects;
     let reason: string | null = effects.unsupported ?? refusedClass(bindings, types, actuals, reports, site);
     if (reports.stopped()) return null;
-    reason = reason ?? refusal(bindings, types, rules, actuals, operation.signature);
+    reason = reason ?? refusedCallback(bindings, headers, rules, new Use(operation.signature, site), reports);
+    if (reports.stopped()) return null;
+    reason = reason ?? refusal(bindings, types, rules, actuals);
     if (reason === null) {
         const lender = rules.receiver === null || rules.receiver.plain ? null : operation.receiver;
         const supplied = new Supply(operation.signature, lender, site).complete(types, reports);
