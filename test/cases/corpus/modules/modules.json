@@ -958,6 +958,16 @@
       ]
     },
     {
+      "rule": "a statement with a name of a missing module can be the one that ends the body",
+      "cases": [
+        {"name": "unknown-call-can-end-1", "source": "import { exit } from \"absent\"; function stop(): never { exit(1); } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}]},
+        {"name": "unknown-call-can-end-2", "source": "import { exit } from \"absent\"; function give(yes: boolean): int32 { if (yes) return 1; exit(1); } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}]},
+        {"name": "unknown-call-can-end-3", "source": "import { exit } from \"absent\"; function give(yes: boolean) { if (yes) return 1; exit(1); } export function main(): void { const x: int32 = give(true); }", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}]},
+        {"name": "unknown-call-can-end-4", "source": "import { exit } from \"absent\"; function give(): int32 { while (true) { exit(1); break; } } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}]},
+        {"name": "unknown-call-can-end-5", "source": "import { exit } from \"absent\"; function give(): int32 { const x: int32 = true; } export function main(): void {}", "refused": [{"code": "LINK07", "at": "\"absent\"", "start": 21, "end": 29, "spelling": "absent"}, {"code": "BODY02", "at": "true", "start": 73, "end": 77}, {"code": "BODY01", "at": "}", "start": 79, "end": 80, "related": [{"at": "int32", "start": 48, "end": 53}]}]}
+      ]
+    },
+    {
       "rule": "a package imports only the module of another package that a mapping names",
       "cases": [
         {
