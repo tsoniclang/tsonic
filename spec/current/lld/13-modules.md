@@ -273,3 +273,14 @@ A target accepts every form of name that is natural on its platform (N4), so `"f
 
 - LANGUAGE, project and names, 2 and 3: both endings, library names, `import * as`, the collecting stage. The sentence "no host-loader fallback or filesystem search" stays.
 - Handbook: modules, external functions, targets, restrictions.
+
+## 12. Order of work for parts 13 to 16
+
+Each step ends with its tests and stays inside the one PR of each repository.
+
+1. The platform modules of the frontend in one list. The first generation of the compiler keeps its input.
+2. Imports, `tsonic.json`, files of a target, ids, collecting, the one contract. All on invented libraries and an invented target.
+3. The text of an error, the corrections for generic code, the first part of the library: bytes, text, list, map, files, paths, process, JSON. With it the command line in Tsonic, and one real call of an npm package.
+4. Handles, copies, closed type arguments, `Unknown`, `for…of` and the step of a sequence.
+5. Functions as inputs of a library, async methods and arrows, async generators, asynchronous functions of a library.
+6. The rest of the library, Tsumo, the compiler built by itself, documentation, website, preparation of the release.
