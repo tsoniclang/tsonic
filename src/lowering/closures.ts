@@ -115,8 +115,9 @@ export function close(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, 
         const scope = frame.scope();
         const value = frame.builder.loan(source.type, capture.access, scope);
         const origin = new Origin(arrow.arrow, roleWritten);
+        const stored = frame.builder.rows.places.at(place).type;
         if (arrow.moving) frame.emit(origin, new Move(value, place));
-        else frame.emit(origin, new Borrow(value, place, capture.access));
+        else frame.emit(origin, new Borrow(value, place, capture.access, stored));
         captures.append(frame.builder.rows.captures.add(new Capture(value, place)));
     }
     const run = frame.builder.rows.pool.run(captures);

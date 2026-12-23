@@ -4,8 +4,9 @@ import { CaptureSlot, type Slot, type SlotId } from "../core/slot.js";
 import type { Region, RegionId } from "../flow/regions.js";
 import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import type { Ledger, Reached } from "./access.js";
-import { Entry, noSupport, type SupportId } from "./supports.js";
+import type { Ledger } from "./access.js";
+import { Entry, type Reached, Way } from "./entries.js";
+import { noSupport, type SupportId } from "./supports.js";
 
 // The declared origin of a position of the result.
 class Allowed implements ImplicitlyCopyable {
@@ -34,7 +35,7 @@ export class Origins {
         for (let position: uint32 = 0; position < ledger.supports.entryCount(call.support); position += 1) {
             const entry = ledger.supports.entryAt(call.support, position);
             // Nobody outside of this body knows that a release uses the loan.
-            if (entry.cleans && (call.returned || outlives(ledger, cell))) return entry;
+            if (entry.access.cleans && (call.returned || outlives(ledger, cell))) return entry;
             if (call.returned ? !this.promised(ledger, cell, entry) : !fits(ledger, call, place, cell, entry)) return entry;
         }
         return null;
@@ -106,15 +107,15 @@ function outlives(ledger: Ledger, cell: RegionId): boolean {
 function fits(ledger: mut<Ledger>, call: Installation, place: Reached, cell: RegionId, entry: Entry): boolean {
     if (!outlives(ledger, cell)) {
         if (ledger.storage.regions.overlaps(entry.region, place.region)) return false;
-        return !call.direct || !made(ledger, entry.through, place.region);
+        return !call.direct || !made(ledger, entry.way.through, place.region);
     }
     const before = ledger.storage.target(cell);
     if (!ledger.storage.regions.within(entry.region, before)) return false;
     // A loan of this body ends before the caller can use the place again.
-    for (let position: uint32 = 0; position < ledger.supports.cells.count(entry.through); position += 1) {
-        const other = ledger.supports.cells.at(entry.through, position);
+    for (let position: uint32 = 0; position < ledger.supports.cells.count(entry.way.through); position += 1) {
+        const other = ledger.supports.cells.at(entry.way.through, position);
         if (ledger.storage.given(ledger.storage.regions.at(other).root)) continue;
-        if (!ledger.supports.cells.contains(place.used, other)) return false;
+        if (!ledger.supports.cells.contains(place.way.through, other)) return false;
     }
     return true;
 }
@@ -133,14 +134,19 @@ export function settled(ledger: mut<Ledger>, support: SupportId, place: Reached)
     let result = noSupport();
     for (let position: uint32 = 0; position < count; position += 1) {
         const entry = ledger.supports.entryAt(support, position);
-        let cells = new IdList<Region>();
-        for (let step: uint32 = 0; step < ledger.supports.cells.count(entry.through); step += 1) {
-            const cell = ledger.supports.cells.at(entry.through, step);
-            const gone = ledger.supports.cells.contains(place.used, cell) || ledger.storage.regions.overlaps(cell, place.region);
-            if (!gone) cells.append(cell);
-        }
-        const through = ledger.supports.cells.intern(cells);
-        result = ledger.supports.withEntry(result, new Entry(entry.region, entry.changes, entry.pins, entry.cleans, through));
+        const through = kept(ledger, entry.way.through, place);
+        const needs = kept(ledger, entry.way.needs, place);
+        result = ledger.supports.withEntry(result, new Entry(entry.region, entry.access, new Way(through, needs, entry.way.view)));
     }
     return result;
+}
+
+function kept(ledger: mut<Ledger>, cells: SetId<Region>, place: Reached): SetId<Region> {
+    let result = new IdList<Region>();
+    for (let position: uint32 = 0; position < ledger.supports.cells.count(cells); position += 1) {
+        const cell = ledger.supports.cells.at(cells, position);
+        const gone = ledger.supports.cells.contains(place.way.through, cell) || ledger.storage.regions.overlaps(cell, place.region);
+        if (!gone) result.append(cell);
+    }
+    return ledger.supports.cells.intern(result);
 }

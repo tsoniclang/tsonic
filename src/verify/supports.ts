@@ -5,27 +5,9 @@ import { type IdSet, IdSets, noMembers, type SetId } from "../base/id-sets.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { OperationRow } from "../core/operation.js";
-import type { Region, RegionId } from "../flow/regions.js";
+import type { Region } from "../flow/regions.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-
-// One thing that a loan depends on. The loan was made through the loans in these cells.
-export class Entry implements ImplicitlyCopyable {
-    readonly region: RegionId;
-    readonly changes: boolean;
-    // It holds the place and does not read what is inside.
-    readonly pins: boolean;
-    // A closure holds the loan, and its release uses it.
-    readonly cleans: boolean;
-    readonly through: SetId<Region>;
-
-    constructor(region: RegionId, changes: boolean, pins: boolean, cleans: boolean, through: SetId<Region>) {
-        this.region = region;
-        this.changes = changes;
-        this.pins = pins;
-        this.cleans = cleans;
-        this.through = through;
-    }
-}
+import { Access, Entry, Way } from "./entries.js";
 
 // What is known about the loan in a cell. It cannot be used any more if an operation has broken it.
 export class Support implements ImplicitlyCopyable {
@@ -54,9 +36,12 @@ export class Supports {
     private reading: PairIndex;
     private changing: PairIndex;
     private pinning: PairIndex;
+    // Each pair of the two sets of a way, and each pair of such a pair, with a flag, and a view.
+    private paths: PairIndex;
+    private viewed: PairIndex;
     private rows: Arena<Support>;
     private known: PairIndex;
-    // For each support one more than the set of all loans through which it was made, or zero.
+    // For each support one more than the set of all loans that it needs, or zero.
     private ways: Uint32Vector;
     // While entries are put together: one more than the position of the entry for a region and an access, or zero.
     private places: Uint32Vector;
@@ -69,6 +54,8 @@ export class Supports {
         this.reading = new PairIndex();
         this.changing = new PairIndex();
         this.pinning = new PairIndex();
+        this.paths = new PairIndex();
+        this.viewed = new PairIndex();
         this.rows = new Arena<Support>();
         this.known = new PairIndex();
         this.ways = new Uint32Vector(0xffff_ffff);
@@ -88,15 +75,15 @@ export class Supports {
 
     entryCount(id: SupportId): uint32 { return this.entries.count(this.at(id).entries); }
 
-    // The cells of all loans through which it was made.
-    through(this: mut<Supports>, id: SupportId): SetId<Region> {
+    // The cells of all loans that must not be broken when it is used.
+    needs(this: mut<Supports>, id: SupportId): SetId<Region> {
         if (this.ways.count() <= id.position) this.ways.extend(id.position + 1);
         const known = this.ways.at(id.position);
         if (known !== 0) return new Id<IdSet<Region>>(known - 1);
         let all = noMembers<Region>();
         for (let position: uint32 = 0; position < this.entryCount(id); position += 1) {
             const entry = this.entryAt(id, position);
-            all = this.cells.union(all, entry.through);
+            all = this.cells.union(all, entry.way.needs);
         }
         this.ways.replace(id.position, all.position + 1);
         return all;
@@ -105,10 +92,14 @@ export class Supports {
     private internEntry(this: mut<Supports>, row: Entry): Id<Entry> {
         const next = this.entryRows.count();
         const region = row.region.position;
-        const flag: uint32 = row.cleans ? 1 : 0;
-        const way = row.through.position * 2 + flag;
-        const known = row.pins ? this.pinning.insert(region, way, next)
-            : row.changes ? this.changing.insert(region, way, next) : this.reading.insert(region, way, next);
+        const flag: uint32 = row.access.cleans ? 1 : 0;
+        const view = row.way.view;
+        const fresh = this.paths.count();
+        const path = this.paths.insert(row.way.through.position, row.way.needs.position, fresh) ?? fresh;
+        const other = this.viewed.count();
+        const way = this.viewed.insert(path * 2 + flag, view === null ? 0 : view.position + 1, other) ?? other;
+        const known = row.access.pins ? this.pinning.insert(region, way, next)
+            : row.access.changes ? this.changing.insert(region, way, next) : this.reading.insert(region, way, next);
         return known === null ? this.entryRows.add(row) : new Id<Entry>(known);
     }
 
@@ -141,16 +132,25 @@ export class Supports {
                 continue;
             }
             const before = this.entry(rows.at(known - 1));
-            const all = this.cells.union(before.through, row.through);
-            const both = this.internEntry(new Entry(row.region, row.changes, row.pins, before.cleans || row.cleans, all));
+            const access = new Access(row.access.changes, row.access.pins, before.access.cleans || row.access.cleans);
+            const way = this.merged(before.way, row.way);
+            const both = this.internEntry(new Entry(row.region, access, way));
             rows.replace(known - 1, both);
         }
+    }
+
+    private merged(this: mut<Supports>, left: Way, right: Way): Way {
+        const through = this.cells.union(left.through, right.through);
+        const needs = this.cells.union(left.needs, right.needs);
+        const view = left.view;
+        const other = right.view;
+        return new Way(through, needs, view !== null && other !== null && view.same(other) ? view : null);
     }
 
     // Whether the release of the value that holds the loan uses it.
     cleans(id: SupportId): boolean {
         for (let position: uint32 = 0; position < this.entryCount(id); position += 1) {
-            if (this.entryAt(id, position).cleans) return true;
+            if (this.entryAt(id, position).access.cleans) return true;
         }
         return false;
     }
@@ -161,7 +161,7 @@ export class Supports {
         let result = this.intern(new Support(noMembers<Entry>(), breaks));
         for (let position: uint32 = 0; position < this.entryCount(id); position += 1) {
             const row = this.entryAt(id, position);
-            result = this.withEntry(result, new Entry(row.region, row.changes, row.pins, true, row.through));
+            result = this.withEntry(result, new Entry(row.region, new Access(row.access.changes, row.access.pins, true), row.way));
         }
         return result;
     }
@@ -204,8 +204,8 @@ export class Supports {
 
 function placeOf(row: Entry): uint32 {
     const first = row.region.position * 3;
-    if (row.pins) return first + 2;
-    return row.changes ? first + 1 : first;
+    if (row.access.pins) return first + 2;
+    return row.access.changes ? first + 1 : first;
 }
 
 // The rows are nearly in order.

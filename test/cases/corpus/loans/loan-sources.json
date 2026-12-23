@@ -262,6 +262,107 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "the end of a temporary that is a loan itself breaks nothing",
+      "cases": [
+        {
+          "name": "temporary-loan-ends-1",
+          "source": [
+            "export function f(k: int32 | null, other: int32): int32 { const p: borrow<int32> = k ?? other; return p; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [
+            { "call": "f", "with": [null, 4], "gives": 4 },
+            { "call": "f", "with": [3, 4], "gives": 3 }
+          ]
+        },
+        {
+          "name": "temporary-loan-ends-2",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function f(k: A | null, other: A, b: boolean): int32 { const p: borrow<A> = b ? other : k ?? other; return p.n; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "temporary-loan-ends-3",
+          "source": [
+            "class H { v: int32 | null; constructor(v: int32 | null) { this.v = v; } }",
+            "export function f(k: H, other: int32): int32 { const p: borrow<int32> = k.v ?? other; return p; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "temporary-loan-ends-4",
+          "source": [
+            "function see(n: int32): void {}",
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class E { v: borrow<A>; constructor(v: A) { this.v = v; } @drop end(this: mut<E>): void { see(this.v.n); } }",
+            "export function f(k: A | null, other: A): void { const e = new E(k ?? other); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "temporary-loan-ends-5",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class V { v: borrow<A>; constructor(v: A) { this.v = v; } }",
+            "export function f(k: A | null, other: A): int32 { let g = new V(other); if (other.n === 1) { g = new V(k ?? other); } return g.v.n; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "temporary-loan-ends-6",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class V { v: borrow<A>; constructor(v: A) { this.v = v; } }",
+            "export function f(k: A | null, other: A): int32 { let g = new V(other); for (let i: int32 = 0; i < 3; i += 1) { g = new V(k ?? other); } return g.v.n; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "temporary-loan-ends-7",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class V { v: borrow<A>; constructor(v: A) { this.v = v; } }",
+            "export function f(k: mut<A | null>, other: A): int32 { let g = new V(other); if (other.n === 1) { g = new V(k ?? other); } k = null; return g.v.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "g.v.n", "start": 260, "end": 265, "related": [{ "at": "let g = new V(other);", "start": 175, "end": 196 }] }
+          ]
+        },
+        {
+          "name": "temporary-loan-ends-8",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function f(k: mut<A | null>, other: A): int32 { const p: borrow<A> = k ?? other; k = null; return p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p.n", "start": 165, "end": 168, "related": [{ "at": "const p: borrow<A> = k ?? other;", "start": 115, "end": 147 }] }
+          ]
+        },
+        {
+          "name": "temporary-loan-ends-9",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class V { v: borrow<A>; constructor(v: A) { this.v = v; } }",
+            "export function f(k: A | null, other: A): int32 { let g = new V(other); if (other.n === 1) { const v: borrow<A> = other; g = new V(v); } return g.v.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "g.v.n", "start": 264, "end": 269, "related": [{ "at": "let g = new V(other);", "start": 170, "end": 191 }] }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -13,7 +13,7 @@ import { Snapshot } from "./arrays.js";
 import { takePresent } from "./coalesce.js";
 import { ArrayPin, arrayPath } from "./pins.js";
 import { rootOf, Segment } from "./places.js";
-import { deliver, explicit, read } from "./transfers.js";
+import { deliver, explicit, viewed } from "./transfers.js";
 import { Fork } from "./conditions.js";
 import type { Frame } from "./frame.js";
 import { widen } from "./unions.js";
@@ -78,7 +78,8 @@ export class Project implements ImplicitlyCopyable {
         if (is<Present>(form) && form.temporary && mode.owned() && this.path.next === null) {
             return takePresent(frame, row, place, stored);
         }
-        const input = read(frame, node, place, mode);
+        // The rows of a path behind a choice do not say what each arm holds.
+        const input = viewed(frame, node, place, mode, this.path.next === null ? row.type : stored);
         return this.path.next === null ? widen(frame, row, stored, row.type, input) : input;
     }
 }

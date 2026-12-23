@@ -48,7 +48,7 @@ class Exposure {
     private entries(this: mut<Exposure>, ledger: Ledger, support: SupportId, part: uint32): void {
         for (let position: uint32 = 0; position < ledger.supports.entryCount(support); position += 1) {
             const entry = ledger.supports.entryAt(support, position);
-            if (entry.changes) this.add(part, entry.region);
+            if (entry.access.changes) this.add(part, entry.region);
         }
     }
 
