@@ -70,6 +70,7 @@ All languages share one folder. The files of a target stand beside the files tha
 | `files` | `{path}.{target}` | where the file of a target for a module is. Another choice is `{target}/{path}`: `src/cil/text/markdown.ts`. |
 | `native` | `{path}` | where a native file is. Another choice is `{target}/{path}`. |
 | `output` | `out/{target}` | where a build writes |
+| `prelude` | `true` | whether the names of the language can be used without an import (section 6) |
 
     {
         "main": "src/main.ts",
@@ -171,7 +172,9 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 | `tsonic/collections` | `FixedArray`, `Fin` | `Indexed`, for `for…of` |
 | `tsonic/resources` | `Error`, `Shared`, `Weak`, `Atomic`, `Mutex`, `Task`, `Sequence` | `AsyncSequence` |
 
-Everything else is a library, also lists, maps and functions for text.
+Whatever a feature of the language needs is in `tsonic/`. Everything else is a library, also lists, maps and functions for text.
+
+**Without an import.** All names of the three modules can be used in every file without an import, not only those of `tsonic/core` as today. They have the lowest rank: a name that the file declares or imports itself comes first, so a class of the program can be called `Task`. `"prelude": false` in `tsonic.json` turns this off for the package, and then the names are imported from the three modules. Both ways lead to the same declarations. The syntax itself, such as `for…of`, `async` and `throw`, never needs an import, also when this is off. Names of an installed library are never there without an import.
 
 An import without an owner is LINK07 with the reason, for example "no installed library has `node:fs`, and .NET does not know it".
 
@@ -294,7 +297,7 @@ What stays in a backend: its options, reading its libraries, the runtime, what i
 
 **Decided on 2026-12-23:** no target needs Node or npm except JavaScript, and the compiler exists as a native program on the other platforms; each version of the compiler builds only for its own target and is called `tsonic-<target>`; `tsonic` on npm only passes a command on; files of a target beside each other is the default and can be changed; a build has two compiles, and Tsonic does only the first.
 
-Also decided on 2026-12-23: the settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; an npm package can be imported directly, and what it does while it is loaded is outside the promises of the language ([part 14](14-descriptions.md), section 12); our own library is named `std`, and `tsonic/…` is only for the language; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
+Also decided on 2026-12-23: the settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; an npm package can be imported directly, and what it does while it is loaded is outside the promises of the language ([part 14](14-descriptions.md), section 12); our own library is named `std`, and `tsonic/…` is only for the language, whose names need no import unless a package turns that off; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
 
 A target accepts every form of name that is natural on its platform (N4), so `"fs"` on JavaScript is Node's own module.
 
@@ -304,6 +307,7 @@ Also decided on 2026-12-23: the three steps of section 6 are the common mechanis
 
 ## 11. Changes to the specification
 
+- LANGUAGE, prelude: all three modules of the language, not only `tsonic/core`.
 - LANGUAGE, project and names, 2 and 3: both endings, library names, `import * as`, the collecting stage. The sentence "no host-loader fallback or filesystem search" stays.
 - Handbook: modules, external functions, targets, restrictions.
 
