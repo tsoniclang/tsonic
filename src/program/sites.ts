@@ -8,11 +8,14 @@ import { CallableConstant, type Constant, type ConstantId, ScalarConstant, Stati
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
 import { type Origin, roleReceiver, roleSuspension, roleTransfer } from "../core/origin.js";
+import { issueLINK10 } from "../diagnostics/codes.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
+import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Locations, type Sites } from "../instances/checks.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { spelling } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Headers } from "../signatures/completed.js";
@@ -64,7 +67,7 @@ export function lines(syntax: Syntax): List<Lines> {
 export class DimensionSites implements Sites {
     private readonly bindings: borrow<Bindings, bindings>;
     private readonly syntax: borrow<Syntax, bindings>;
-    // The external operations of the template.
+    // Of the closed program.
     private readonly externals: borrow<Externals, externals>;
 
     constructor(bindings: Bindings, externals: Externals) {
@@ -75,6 +78,14 @@ export class DimensionSites implements Sites {
 
     excludes(target: ExternalId, input: uint32): boolean {
         return this.externals.rules(target).input(input).excludesMinimum();
+    }
+
+    refused(target: ExternalId, origin: Origin, reports: mut<Reports>): boolean {
+        const reason = this.externals.rules(target).effects.unsupported;
+        if (reason === null) return false;
+        const name = this.bindings.nameNode(this.externals.at(target).declaration);
+        reports.report(Finding.unavailable(issueLINK10, this.syntax.span(origin.node), spelling(this.syntax, name), reason));
+        return true;
     }
 
     // The acknowledged call is inside of the expression that has the result.
@@ -93,7 +104,7 @@ export class DimensionSites implements Sites {
                 node = argument;
             }
         }
-        const definition = this.bindings.definition(this.externals.at(target));
+        const definition = this.bindings.definition(this.externals.at(target).declaration);
         const list = parameters(this.syntax, definition);
         if (list === null) throw new Error("Missing parameters of an external operation");
         return new Locations(this.syntax.span(node), this.syntax.span(this.syntax.child(definition, list.first + position)));
@@ -270,7 +281,7 @@ export class BodyEvidence implements Evidence {
     parameter(body: BodyId | ExternalId, position: uint32): Span {
         const bindings: borrow<Bindings> = this.demand.bindings;
         const node = is<Id<InstanceKey>>(body) ? bindings.definition(this.demand.at(body.position))
-            : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body)) : this.demand.arrows.node(body);
+            : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body).declaration) : this.demand.arrows.node(body);
         const list = parameters(bindings.syntax(), node);
         if (list === null) throw new Error("Missing parameters of a function");
         return this.demand.span(bindings.syntax().child(node, list.first + position));
@@ -278,7 +289,7 @@ export class BodyEvidence implements Evidence {
 
     returns(target: Target, callee: TypeId | null): boolean {
         if (is<BuiltInTarget | EvaluationTarget | Id<InstanceKey>>(target)) return true;
-        if (is<Id<ExternalKey>>(target)) return this.rules(target).effects.ends;
+        if (is<Id<ExternalKey>>(target)) return this.rules(target).effects.ends ?? true;
         let signature = is<RequirementTarget>(target) ? target.signature : null;
         if (is<SlotTarget>(target) && callee !== null) signature = this.demand.promises.signatureOfSlot(callee, target.position);
         const types = this.headers.types();

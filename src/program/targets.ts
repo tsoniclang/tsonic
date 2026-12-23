@@ -11,6 +11,7 @@ import { passing } from "../types/keys.js";
 import type { BuiltIn } from "../types/operations.js";
 import { type Input, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { Selected } from "../typing/targets.js";
+import { selectedKey } from "./applications.js";
 import { slotOf } from "./deliveries.js";
 import type { Demand } from "./demand.js";
 
@@ -42,7 +43,7 @@ export class ResolvedTargets implements Targets {
     }
 
     target(target: Selected): InstanceId | ExternalId {
-        if (target.header.external !== null) return this.demand.externals.lookup(target.declaration);
+        if (target.header.external !== null) return this.demand.externals.lookup(selectedKey(target));
         return this.demand.instance(target);
     }
 

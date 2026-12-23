@@ -81,6 +81,9 @@ export type Header = CallableHeader | ClassHeader | InterfaceHeader | FieldHeade
 export class Declarations {
     private headers: Table<Declaration, Header | null>;
     private contracts: Table<ExternalRules, ExternalRules>;
+    // The contracts of applications: by the contract and the arguments of the class, and then by those of the operation.
+    private families: PairIndex;
+    private applied: PairIndex;
     private terms: PairIndex;
     private modules: PairIndex;
     // The value of a local by its declaration, and of a request by its call.
@@ -90,6 +93,8 @@ export class Declarations {
     constructor(count: uint32) {
         this.headers = new Table<Declaration, Header | null>();
         this.contracts = new Table<ExternalRules, ExternalRules>();
+        this.families = new PairIndex();
+        this.applied = new PairIndex();
         this.terms = new PairIndex();
         this.modules = new PairIndex();
         this.answers = new PairIndex();
@@ -107,6 +112,20 @@ export class Declarations {
     }
 
     rules(id: owned<RulesId>): borrow<ExternalRules> { return this.contracts.at(id); }
+
+    application(rules: RulesId, owner: uint32, actuals: uint32): RulesId | null {
+        const family = this.families.lookup(rules.position, owner);
+        const known = family === null ? null : this.applied.lookup(family, actuals);
+        return known === null ? null : new Id<ExternalRules>(known);
+    }
+
+    apply(this: mut<Declarations>, rules: RulesId, owner: uint32, actuals: uint32, closed: owned<ExternalRules>): RulesId {
+        const next = this.families.count();
+        const family = this.families.insert(rules.position, owner, next) ?? next;
+        const id = this.contract(move(closed));
+        this.applied.insert(family, actuals, id.position);
+        return id;
+    }
 
     publish(this: mut<Declarations>, id: DeclarationId, header: Header): void {
         if (this.at(id) !== null) throw new Error("Header already published");

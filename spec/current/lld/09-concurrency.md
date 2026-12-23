@@ -18,7 +18,7 @@ This part covers `async`, `await`, `function*`, `yield`, `Task`, `Sequence`, `Sh
 | verify/threads | What a body does that ties it to its thread, over all bodies, and the demands that wait for the answer | Which types have the capability |
 | verify/callers | For each row the calls of it, for the two solvers that go from a body to its callers | |
 | verify/transport | Whether a value at a suspension can go to another thread. What depends on other bodies becomes a demand. | The capability of a type |
-| program/externals | The external operations that bodies use, in the order of first use, and their rows in the program | The provider |
+| program/externals | The external operations that bodies use, each with its type arguments, in the order of first use, and their rows in the program | The provider |
 | program/contents | Everything that a value of a type owns, each type once | What the answer is for |
 | program/bonds | The nodes of the thread graph that no closed body has: definitions of generic functions, the demands of templates and those of type arguments | What a body does |
 | program/reliances | Whether the types that can live across a suspension are sendable. Asked while bodies are read, because the answer costs work. | What a method does |
@@ -240,7 +240,7 @@ UNSAFE03 uses the values that typing knows. If the value is only known in an ins
 
 **Facts at the two ends.** The change of a `mut` input is applied when the call is finished. From the facts after the arguments, the column for an error is applied and goes to `routeError` if the operation may fail. Then the facts are put back and the column for success is applied. A call of an external operation that cannot fail is no edge of failure.
 
-**In the program.** A template is read with its own demand, so its external operations have ids of their own. When an instance is formed, each one is looked up in the demand of the closed program. `ProgramRows.externals` has one row for each operation that is used, in the order of first use: module, name, signature, contract. An external operation as a value is a `CallableConstant` with this id. Evaluation stops at a call of it, of `lock`, and of a function that is not ordinary (CONST03, exists).
+**In the program.** A template is read with its own demand, so its external operations have ids of their own. When an instance is formed, each one is looked up in the demand of the closed program. `ProgramRows.externals` has one row for each application of an operation that is used, in the order of first use: module, name, signature, contract. An external operation as a value is a `CallableConstant` with this id. Evaluation stops at a call of it, of `lock`, and of a function that is not ordinary (CONST03, exists).
 
 ## 9. Retention
 

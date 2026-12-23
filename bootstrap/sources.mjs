@@ -48,7 +48,7 @@ export const sources = [
     "project/check.ts", "project/collection.ts", "project/descriptions.ts", "project/input-data.ts", "project/input.ts",
     "project/project.ts", "project/wanted.ts",
     "public/check.ts", "public/diagnostic.ts", "public/issue.ts", "public/limit.ts", "public/program.ts", "public/wanted.ts",
-    "signatures/annotations.ts", "signatures/applications.ts", "signatures/capabilities.ts", "signatures/categories.ts",
+    "signatures/annotations.ts", "signatures/applications.ts", "signatures/applied.ts", "signatures/capabilities.ts", "signatures/categories.ts",
     "signatures/completed.ts", "signatures/contracts.ts", "signatures/external.ts", "signatures/headers.ts",
     "signatures/inputs.ts", "signatures/interfaces.ts", "signatures/kinds.ts", "signatures/named-types.ts",
     "signatures/origin-paths.ts", "signatures/origins.ts", "signatures/overloads.ts",

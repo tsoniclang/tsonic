@@ -181,7 +181,7 @@ export class Callee implements ImplicitlyCopyable {
         const application = new Application(this.declaration, this.bound === null ? this.owner : null);
         const projection = application.bind(context.headers, actuals, site, reports);
         if (projection === null || !this.bounds(context, projection, inferred, reports)) return null;
-        const signature = projection.signature(context.headers, this.header, site, reports);
+        const signature = projection.signature(context.bindings, context.headers, this.header, site, reports);
         if (signature === null) return null;
         return new Selected(this.declaration, this.owner, projection.actuals(), signature, this.bound);
     }

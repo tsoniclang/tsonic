@@ -20,7 +20,8 @@ import type { Headers } from "../signatures/completed.js";
 import type { Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation.js";
-import { bind, Methods, project } from "./applications.js";
+import { Selected } from "../typing/targets.js";
+import { bind, Methods, project, signature } from "./applications.js";
 import type { Demand } from "./demand.js";
 import { Externals } from "./externals.js";
 import { Deliveries } from "./deliveries.js";
@@ -75,7 +76,10 @@ export class Expansion {
         for (let i: uint32 = 0; i < externals.count(); i += 1) {
             const id = externals.at(i);
             if (map.externals.lookup(id.position, 0) !== null) continue;
-            const target = demand.external(headers, this.shared.externals.at(id), reports);
+            const key = project(headers, context, this.shared.externals.at(id), this.site, reports);
+            const header = key === null ? null : signature(demand.bindings, headers, key, this.site, reports);
+            if (key === null || header === null) return false;
+            const target = demand.external(headers, new Selected(key.declaration, key.owner, key.actuals, header, null), reports);
             if (target === null) return false;
             map.externals.insert(id.position, 0, target.position);
         }
@@ -181,7 +185,7 @@ export class Expansion {
         if (!demand.expand(headers, key.declaration, start, reports)) return null;
         this.share(headers.types(), demand, map, output);
         this.answers(key, demand, map, output);
-        const sites = new DimensionSites(demand.bindings, this.shared.externals);
+        const sites = new DimensionSites(demand.bindings, demand.externals);
         const dimensions = new Dimensions(this.shared.constants, sites, this.site);
         let bodies = createList<Body>();
         let valid = true;
