@@ -14,6 +14,7 @@ import type { SlotOperator } from "../syntax/operators.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { CoreId } from "./core.js";
 import { Declaration, type DeclarationId, definitionName, nameId, spelling } from "./declaration.js";
+import { hasParts } from "./destructuring.js";
 import { Heads } from "./heads.js";
 import { DeclaredType, Families, Family } from "./symbol.js";
 
@@ -192,6 +193,8 @@ export class Declarations {
         const conflict = this.members.declare(syntax, id, row, this.heads.families);
         if (owner !== null) return conflict;
         const data = syntax.production(definition);
+        // The names of a pattern are declarations of their own.
+        if (hasParts(syntax, name)) return null;
         const key = nameId(syntax, name);
         if (is<Contract>(data) || is<TypeAlias>(data)) {
             const type = new DeclaredType(id, definition);

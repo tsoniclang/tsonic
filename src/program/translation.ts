@@ -9,9 +9,10 @@ import type { DeclarationId } from "../names/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { type List } from "../platform/list.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { InstanceKey } from "../core/key.js";
 import type { Headers } from "../signatures/completed.js";
+import type { ReturnSource } from "../signatures/results.js";
 import { Constructor, ModuleConstant, Routine } from "../syntax/declaration.js";
 import { routineFunction, routineMethod, routineStaticMethod } from "../syntax/declaration-roles.js";
 import { kindVoid } from "../types/domains.js";
@@ -23,7 +24,7 @@ import { initializer, question } from "../typing/fragment.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
 import { ArrowBodies, checkBody } from "../typing/check.js";
 import { Context, Unit } from "../typing/context.js";
-import { Unresolved } from "../typing/returned.js";
+import { type Returned, Unresolved } from "../typing/returned.js";
 import { declaredOwner } from "../typing/targets.js";
 import { Trials } from "../typing/trials.js";
 import type { Demand } from "./demand.js";
@@ -63,6 +64,15 @@ export class Source {
     rows(): borrow<TypedRows, this> { return this.body.rows; }
 
     result(): TypeId { return this.body.result.type; }
+
+    // The `return` expressions that gave the result.
+    returns(): List<ReturnSource> {
+        let result = createList<ReturnSource>();
+        const returned: borrow<Returned | null> = this.body.returned;
+        if (returned === null) return move(result);
+        for (let position: uint32 = 0; position < rowCount(returned.sources); position += 1) appendRow(result, rowAt(returned.sources, position));
+        return move(result);
+    }
 
     // What an initializer or a question is known to be without running it.
     scalar(): Scalar | null {

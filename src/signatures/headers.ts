@@ -3,7 +3,7 @@ import { is, move, Error, type origins, type ImplicitlyCopyable, type borrow, ty
 import { Headers, Members } from "./completed.js";
 import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, Declarations, FieldHeader,
     InterfaceHeader, OpenFunction, type Header } from "./publication.js";
-import { definitionName, type DeclarationList, type DeclarationId } from "../names/declaration.js";
+import { definitionName, spelling, type DeclarationList, type DeclarationId } from "../names/declaration.js";
 import { Contract as Aggregate, Constructor, externalOperation, TypeAlias, ModuleConstant, Routine, Field } from "../syntax/declaration.js";
 import { checkOverloads } from "./overloads.js";
 import { StaticValue, type TypeId, type PassingMode } from "../types/type-rows.js";
@@ -36,7 +36,7 @@ import { BinderDomain, ConstantAnswer, Failed, Finished, HeaderInputs, NeedConst
 import { Witnesses } from "./interfaces.js";
 import { CallableOrigins } from "./origins.js";
 import { provide } from "./provided.js";
-import { givesValue, inferable, inferredSignature, outcome } from "./results.js";
+import { givesValue, inferable, inferredSignature, outcome, ReturnSource } from "./results.js";
 import { Applications } from "./applications.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
 import { SignatureFormation } from "./annotations.js";
@@ -117,7 +117,7 @@ export class HeaderTasks {
         }
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
-            if (is<TypeAlias>(syntax.production(bindings.definition(id)))) continue;
+            if (is<TypeAlias>(syntax.production(bindings.definition(id))) || !bindings.whole(id).same(id)) continue;
             if (!this.inputs.declaration(bindings, id, reports)) return false;
             if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) return false;
         }
@@ -203,11 +203,12 @@ export class HeaderTasks {
         this.rows.open(new OpenFunction(id, receiver, move(inputs)));
         if (givesValue(syntax, bindings.definition(id))) return true;
         const nothing = this.table.primitive(kindVoid);
-        return this.completeResult(bindings, id, nothing, reports);
+        return this.completeResult(bindings, id, nothing, createList<ReturnSource>(), reports);
     }
 
-    // The body of the function gives this type. A finding leaves the function without a header.
-    completeResult(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, result: TypeId, reports: mut<Reports>): boolean {
+    // The body of the function gives this type with these `return` expressions. A finding leaves the function without a header.
+    completeResult(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, result: TypeId, returns: owned<List<ReturnSource>>,
+        reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const definition = bindings.definition(id);
         const open = this.rows.opening(id);
@@ -217,6 +218,7 @@ export class HeaderTasks {
             this.rows.refuseResult(id);
             return !reports.stopped();
         }
+        this.rows.give(id, move(returns));
         this.signatures.annotations.assign(definition, type);
         return this.callable(bindings, id, type, reports);
     }
@@ -417,6 +419,22 @@ export class HeaderTasks {
         formation.annotations.assign(node, type);
         formation.annotations.assign(definitionName(syntax, node), type);
         this.rows.publish(id, new ConstantHeader(type));
+    }
+
+    // The value of a pattern of a module was taken apart. Each new name gets the type of its field.
+    inferParts(this: mut<HeaderTasks>, bindings: Bindings, whole: DeclarationId, record: TypeId): void {
+        for (let next = whole.position + 1; next < bindings.count(); next += 1) {
+            const id = bindings.declarationAt(next);
+            if (bindings.whole(id).same(id)) return;
+            const name = bindings.nameNode(id);
+            const position = this.table.fieldPosition(record, spelling(bindings.syntax(), name));
+            if (position === null) throw new Error("Missing part of a pattern");
+            const type = this.table.part(record, position);
+            let formation = this.editFormation();
+            formation.annotations.assign(bindings.definition(id), type);
+            formation.annotations.assign(name, type);
+            this.rows.publish(id, new ConstantHeader(type));
+        }
     }
 
     callableType(syntax: Syntax, id: DeclarationId): TypeId {

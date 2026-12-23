@@ -12,6 +12,7 @@ import type { CaptureUse } from "./captures.js";
 import type { Closure } from "./closure.js";
 import type { CoreCatalog, CoreDeclaration } from "./core.js";
 import { exported, nameId, type DeclarationId, type ScopeId, type Declaration } from "./declaration.js";
+import { hasParts } from "./destructuring.js";
 import { Links } from "./links.js";
 import { Declarations, type OperatorGroup } from "./members.js";
 import { Resolution } from "./resolution.js";
@@ -87,6 +88,15 @@ export class Bindings {
     nameNode(id: DeclarationId): NodeId { return this.declaration(id).name; }
     extent(id: DeclarationId): uint32 { return this.declaration(id).end; }
     parent(id: DeclarationId): DeclarationId | null { return this.declaration(id).parent; }
+
+    // The declaration of the pattern with this name of a module. The declaration itself if it is no such name.
+    whole(id: DeclarationId): DeclarationId {
+        const position = this.tree.patternOf(this.definition(id));
+        return position === null ? id : new Id<Declaration>(position);
+    }
+
+    // Whether the declaration is a pattern of a module. Its names follow it.
+    isPattern(id: DeclarationId): boolean { return hasParts(this.tree, this.nameNode(id)); }
 
     fieldCount(owner: DeclarationId): uint32 { return this.declared.members.fieldCount(owner); }
 

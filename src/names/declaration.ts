@@ -1,4 +1,5 @@
 import { Constructor, Contract, Field, ModuleConstant, OperatorKey, Routine, TypeAlias } from "../syntax/declaration.js";
+import { PartName } from "../syntax/parts.js";
 import { Identifier } from "../syntax/production.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
@@ -94,6 +95,7 @@ export function definitionName(syntax: Syntax, node: NodeId): NodeId {
     if (is<Contract>(data)) return data.header.name.of(node);
     if (is<TypeAlias>(data)) return data.name.of(node);
     if (is<ModuleConstant>(data)) return data.name.of(node);
+    if (is<PartName>(data)) return data.name.of(node);
     if (is<Field>(data)) return data.name.of(node);
     if (is<Constructor>(data)) return data.name.of(node);
     if (!is<Routine>(data)) throw new Error("Expected declaration");
@@ -103,7 +105,8 @@ export function definitionName(syntax: Syntax, node: NodeId): NodeId {
 }
 
 export function exported(syntax: Syntax, node: NodeId): boolean {
-    const data = syntax.production(node);
+    const whole = syntax.patternOf(node);
+    const data = syntax.production(whole === null ? node : syntax.definition(whole));
     if (is<Routine>(data)) return data.modifiers.exported;
     if (is<ModuleConstant>(data)) return data.exported;
     if (is<Contract>(data)) return data.exported;

@@ -122,13 +122,12 @@ class Body {
         return true;
     }
 
-    // A constant of a module has one name.
-    private local(this: mut<Body>, depth: uint32, single: boolean): Local | Uninitialized | null {
+    private local(this: mut<Body>, depth: uint32): Local | Uninitialized | null {
         const first = this.events.count();
         const constant = keyword(this.scanner, "const");
         const site = this.scanner.span();
         if (!this.reports.admitNodes(chargeStatement, 2, site) || !this.next()) return null;
-        const parts = !single && beginsParts(this.scanner.kind());
+        const parts = beginsParts(this.scanner.kind());
         if (parts) {
             if (!readParts(this.scanner, this.events, this.reports, depth, readValue)) return null;
         } else if (!binding(this.scanner, this.events, this.reports)) return null;
@@ -151,7 +150,7 @@ class Body {
 
     constant(this: mut<Body>, start: uint32, exported: boolean): boolean {
         const mark = new Start(this.events.count(), start, this.scanner.end());
-        const local = this.local(0, true);
+        const local = this.local(0);
         if (!is<Local>(local)) return false;
         const value = new ModuleConstant(local.name, local.annotation, local.value, exported);
         return this.terminated(value, mark, "Local");
@@ -209,7 +208,7 @@ class Body {
             return this.terminated(value, mark, "Using");
         }
         if (keyword(this.scanner, "let") || keyword(this.scanner, "const")) {
-            const value = this.local(depth, false);
+            const value = this.local(depth);
             return value !== null && this.terminated(value, mark, "Local");
         }
         if (keyword(this.scanner, "return") || keyword(this.scanner, "throw") || keyword(this.scanner, "yield")
@@ -288,7 +287,7 @@ class Body {
         const mark = this.start();
         let form: Command = new Evaluation(evaluateStatement, new Child(1));
         if (keyword(this.scanner, "const") || keyword(this.scanner, "let")) {
-            const local = this.local(depth, false);
+            const local = this.local(depth);
             if (local === null) return false;
             form = local;
         } else {
