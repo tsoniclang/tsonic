@@ -17,4 +17,4 @@
 | [Checking](guide/verification.md) | The checks of the compiler and what each can show |
 | [Policy](architecture/workspace-agent-policy.md) | The rules for work in these repositories |
 
-The site [tsonic.org](https://tsonic.org) shows the handbook. Its samples are checked with `node scripts/handbook.mjs`.
+The site [tsonic.org](https://tsonic.org) shows the handbook. Its samples are checked with `scripts/handbook.mjs`, as the [README](../README.md#build-and-test) shows.
