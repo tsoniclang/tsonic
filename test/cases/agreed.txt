@@ -1998,7 +1998,10 @@ generics/static-signatures:suspended-callable-header-contextualizes-operand-1
 generics/static-signatures:suspended-callable-header-contextualizes-operand-2
 generics/static-signatures:suspended-callable-header-contextualizes-operand-3
 generics/static-signatures:suspended-callable-header-contextualizes-operand-4
+generics/templates:arrow-in-generic-function-that-loops
 generics/templates:comparison-charges-only-input-renaming
+generics/templates:generic-function-that-loops
+generics/templates:generic-method-that-throws
 generics/templates:generic-overload-domains-compare-positions-1
 generics/templates:generic-overload-domains-compare-positions-2
 generics/templates:generic-overload-domains-compare-positions-3

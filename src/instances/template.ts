@@ -1,7 +1,7 @@
 import type { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import type { BodyRows } from "../core/body.js";
+import type { Body, BodyRows } from "../core/body.js";
 import { ArrayBuild, ArrayFill, Begin, Widen } from "../core/build.js";
 import { BuiltInTarget, Call, EvaluationTarget, RequirementTarget } from "../core/call.js";
 import { Test } from "../core/compute.js";
@@ -52,7 +52,11 @@ export class References {
         }
     }
 
-    collect(this: mut<References>, rows: BodyRows): void {
+    collect(this: mut<References>, body: Body): void {
+        const rows: borrow<BodyRows> = body.rows;
+        // A body that never returns has no slot of its result type.
+        const result = body.result;
+        if (result !== null) this.types.append(result.type);
         for (let i: uint32 = 0; i < rows.slots.count(); i += 1) this.types.append(rows.slots.at(new Id<Slot>(i)).type);
         for (let i: uint32 = 0; i < rows.steps.count(); i += 1) this.types.append(stepType(rows.steps.at(new Id<Step>(i))));
         for (let i: uint32 = 0; i < rows.places.count(); i += 1) this.types.append(rows.places.at(new Id<Place>(i)).type);
@@ -125,7 +129,7 @@ export class Template {
 
     constructor(code: owned<GroupCode>, constants: Arena<Constant>, range: Range) {
         let references = new References();
-        for (let i: uint32 = 0; i < code.count(); i += 1) references.collect(code.at(i).body.rows);
+        for (let i: uint32 = 0; i < code.count(); i += 1) references.collect(code.at(i).body);
         references.named(constants, range.constants);
         this.references = move(references);
         this.code = move(code);
