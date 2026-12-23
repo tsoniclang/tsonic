@@ -67,7 +67,7 @@ Beside `src`, in the same repository:
 | Folder | Owns | Must not |
 | --- | --- | --- |
 | command | the command line of every backend, written in Tsonic: `tsonic.json`, files of a target, installed packages, the loop of collecting | use anything but our libraries `node:` and `js:`; be imported by `src` |
-| launcher (not written yet) | the npm package `tsonic`, which passes `tsonic js build` on to `tsonic-js build` | contain a compiler or read settings |
+| launcher | the npm package `tsonic`, which starts `tsonic-js build` for `tsonic js build` ([files](lld/13-modules.md#9-files)) | contain a compiler, read settings, have dependencies |
 | bootstrap, scripts | building the frontend with the released compiler, and exporting it for the build of a backend ([files](lld/10-self-build.md#1-files)) | be imported by `src` or `command` |
 | test | one folder for each folder of `src`; `architecture` for the rules of section 10; `model` for data of several stages; `fixtures` and `owners` for what the tests share; `cases` and `projects` for whole programs ([files](lld/12-cases.md#1-files)) | know a backend, except where a command gets one as an input |
 
