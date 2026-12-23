@@ -50,7 +50,7 @@ This part covers `async`, `await`, `function*`, `yield`, `Task`, `Sequence`, `Sh
 | `ResourceCall` in typing/expressions | operation, type, first, count, input | A built-in operation of this resource. A receiver is the first input. `input` is the type of the value that is given, if there is one. |
 | `Payload` in typing/expressions | base, rights | The value inside a `Shared`, read only, or inside a guard, which can be changed. Nothing can be moved out of either. |
 | `Yielding` in typing/statements | value, element | The element type is that of the sequence |
-| `Form` in typing/suspension | role, element | Ordinary, task or sequence, and what `return` or `yield` gives. It is computed from the declaration and from whether the walk is in an arrow, and not stored. An arrow is always ordinary. |
+| `FunctionModifier` in syntax/modifier | word, star | The places of `async` and `*`. The kind of a body follows from these two and is computed from its function or arrow, not stored ([part 15](15-iteration-and-async.md#2-async-methods-and-arrows)). |
 | `BuiltIn` in types/operations | label, inputs, effect | The built-in operation that was selected. Typing, core and the evaluator use the same constant ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)). |
 | `Crossing` in verify/suspension | cut, earlier | A chain: this value was there before these suspensions. It is sorted by operation and equal chains are one row, so two paths meet by content. |
 | `Closing` in verify/suspension | protect | On some path the body is being closed, and this is the region whose finalizer ran first |
@@ -61,7 +61,7 @@ Core already has `Start`, `Await`, `Yield`, `PayloadStep`, `BuiltInTarget` and `
 
 | Question | Answer |
 | --- | --- |
-| `suspends()` | the body is that of a task or a sequence |
+| `form()` | whether the body waits, and whether it gives a sequence |
 | `settles(type)` | a task of this type can end with a value |
 | `mayFail(external)`, `independent(external)` | from the contract |
 | `keeps(target, input)`, `replaces(target, input)` | from the contract or the built-in, for either end of the call |
@@ -80,7 +80,7 @@ The methods in `reliances` are closed: the method with the closed receiver. Nobo
 
 ## 3. Tasks and sequences
 
-1. `async function` and `function*` are ordinary functions for a caller. A call gives an owned `Task` or `Sequence`. It cannot fail and always completes: an error of the body arrives at `await` or at the advance. `Effects` answers this from the form of the body.
+1. A function, method or arrow with `async` or `*` is an ordinary function for a caller. A call gives an owned `Task` or `Sequence`. It cannot fail and always completes: an error of the body arrives at `await` or at the advance. `Effects` answers this from the form of the body.
 2. `await` takes an owned `Task<T>` and gives a `T`. A name needs `move` (BODY04). `await` can fail. After an `await` of `Task<never>` nothing is reached.
 3. `yield` takes an owned value of the element type. It is a statement.
 4. SUSPEND02 is at the `await` or the `yield`, with the function or the arrow around it, if the form does not allow it. It is at the operand of `await`, with the word `async`, if that is not a task.
@@ -98,7 +98,7 @@ For the facts of typing, an `await` is a call without arguments, and `await` and
 
 `verify/forward` walks two more edges. Both are described in [part 0, section 5](00-core-and-program.md#5-releases).
 
-**closed.** `Start`, `Await` and `Yield` leave through `closed`, after `take`, with the state of `failed`. The edge passes all handlers around the suspension and waits at each finalizer. `Departing` gets `closing` beside `failing`. Whatever leaves a finalizer that runs for a closing edge is closing too: an error, a return, a `break`. It passes handlers and waits at the finalizers further out as closing. Only the arrival at a loop ends it. The walk for the facts of a finalizer, which stands for all edges that wait there, is closing if one of them is.
+**closed.** `Start`, `Await`, `Yield` and an `Advance` that waits leave through `closed`, after `take`, with the state of `failed`. The edge passes all handlers around the suspension and waits at each finalizer. `Departing` gets `closing` beside `failing`. Whatever leaves a finalizer that runs for a closing edge is closing too: an error, a return, a `break`. It passes handlers and waits at the finalizers further out as closing. Only the arrival at a loop ends it. The walk for the facts of a finalizer, which stands for all edges that wait there, is closing if one of them is.
 
 FINISH02 needs no new code: an exit of the `closed` edge lists what is still owned. It is at the suspension, with the declaration of the owner. For `Start` it is at the `*`, with the parameter.
 

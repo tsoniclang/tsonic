@@ -95,7 +95,7 @@ The compiler does not use this type for its own source positions. They stay in U
 - **Cost.** Finding, adding and removing do not depend on the number of entries, on average. A removed entry leaves a gap, and the gaps are closed when there are too many.
 - While an entry is lent or a loop runs, nothing else in the map can be changed, also not another entry and not by `reserve`. A value that is lent for change can be changed itself. `m[k]` never changes the key and leaves no hole.
 - `if (m.has(k))` and then `m[k]` with the same map and key looks the entry up once, if nothing in between can change either.
-- `get`, `replace` and `remove`, and `pop` of a list, use `null` for "there is none". They do not exist for a value type that can be `null` itself, because the two would be mixed up. There, `has` and `m[k]` say it exactly. `get` gives a copy, so it exists only for a value that is copied by itself. For another one `m[k]` lends it.
+- `get`, `replace` and `remove`, and `pop` of a list, use `null` for "there is none". They do not exist for a value type that can be `null` itself, because the two would be mixed up. There, `has` and `m[k]` say it exactly. In generic code this counts for the type that is known in the end: `m.remove(k)` is allowed for `Map<string, T>`, and an instance where `T` can be `null` is refused. `get` gives a copy, so it exists only for a value that is copied by itself. For another one `m[k]` lends it.
 - Values that must be finished cannot be stored. An owner that can be dropped can.
 - A map and a set have one owner, like a list. They are moved or lent, never copied, and have no `===`.
 - `m.set(k, v)`, `m.replace(k, v)` and `s.add(k)` take a key that they keep, so a text is given as in every other place that stores it. `has`, `get`, `m[k]` and `remove` only read the key.
@@ -116,11 +116,14 @@ The compiler does not use this type for its own source positions. They stay in U
 - how the receiver and up to two more inputs are passed. A text, a position and a map are lent for reading, a number is given.
 - whether the operation can fail,
 - whether it stores its inputs in shared storage, and what it does with elements ([part 17](17-arrays.md#8-the-frontend)),
+- whether `null` as the result says that there was no element: `pop`, `get`, `replace` and `take`,
 - its family: resource, list or text. The evaluator uses it to find the code.
 
 An operation with a second input that can be left out, such as `find(b, from)`, is one constant. The number of inputs of the `Call` says which form it is.
 
 **Members.** `typing/offers` is the only list of the members of these types. An `Offer` has the constant, the inputs and the result as shapes, and says whether it is a property. A shape is relative to the receiver: the type itself, its element, a `string`, a `uint32`, a `Position`, and the same with `null`. `typing/resources` makes types from the shapes and checks the inputs. A new member is one line there and one constant.
+
+**Whether an operation exists for a type** is one question, `allowed` in `types/keys`: an operation that says with `null` that there was no element is not allowed if an element can be `null`. Typing asks it when it looks for the member. `instances/checks` asks it again for each instance of a generic body, with the closed type, because an open `T` does not say whether it can be `null`. Without the second question the union `T | null` would become one `null`, and an entry with `null` could not be told from none.
 
 **Members of a type name.** `int32.parse(a)`, `string.fromCode(c)` and `string.fromBytes(data)` are offers without a receiver. `string` is a name in the list of the language that has a meaning only in front of such a member.
 
@@ -186,7 +189,7 @@ In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown ind
 | `Map<float64, V>`, `Set<Point>`, `Map<K, V>` with an open `K` | MAP01 at the key |
 | `entry` without `.key` or `.value` | MAP02 at the name |
 | `m.get(k)` for a value that is not copied by itself | CAP04 at the map |
-| `m.get(k)`, `m.remove(k)`, `m.replace(k, v)` for a value that can be `null` | FIELD04, as for `pop` of a list |
+| `m.get(k)`, `m.remove(k)`, `m.replace(k, v)` for a value that can be `null` | FIELD04, as for `pop` of a list. In an instance of generic code it stands at the name of the member too, with the place that asks for the instance. |
 | `m[k]` with another type | INDEX02 at the key |
 
 ## 6. What a backend does for texts

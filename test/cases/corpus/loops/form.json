@@ -37,7 +37,7 @@
           "name": "await",
           "source": "export async function run(items: owned<int32[]>): Task<void> { for await (const item of items) {} }",
           "library": true,
-          "refused": [{ "code": "SYN03", "at": "await", "start": 67, "end": 72, "expected": "LParen", "actual": "Word" }]
+          "refused": [{ "code": "LOOP03", "at": "items", "start": 88, "end": 93, "expected": "AsyncSequence", "actual": "List" }]
         },
         {
           "name": "two-sources",

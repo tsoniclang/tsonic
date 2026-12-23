@@ -1,0 +1,242 @@
+{
+  "rules": [
+    {
+      "rule": "An instance where a value can be null has no operation that gives null for a missing entry",
+      "cases": [
+        {
+          "name": "remove",
+          "source": [
+            "function dropOne<T extends Copyable>(m: mut<Map<string, T>>): void { m.remove(\"a\"); }",
+            "export function run(m: mut<Map<string, int32 | null>>): void { dropOne<int32 | null>(m); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "remove", "start": 71, "end": 77, "related": [{ "at": "dropOne<int32 | null>(m)", "start": 149, "end": 173 }] }
+          ]
+        },
+        {
+          "name": "replace",
+          "source": [
+            "function change<T extends Copyable>(m: mut<Map<string, T>>, value: owned<T>): boolean { return m.replace(\"a\", move(value)) === null; }",
+            "export function run(m: mut<Map<string, int32 | null>>): void { change<int32 | null>(m, 1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "replace", "start": 97, "end": 104, "related": [{ "at": "change<int32 | null>(m, 1)", "start": 198, "end": 224 }] }
+          ]
+        },
+        {
+          "name": "get",
+          "source": [
+            "function read<T extends ImplicitlyCopyable>(m: Map<string, T>): T | null { return m.get(\"a\"); }",
+            "export function run(m: Map<string, int32 | null>): boolean { return read<int32 | null>(m) === null; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "get", "start": 84, "end": 87, "related": [{ "at": "read<int32 | null>(m)", "start": 164, "end": 185 }] }
+          ]
+        },
+        {
+          "name": "pop",
+          "source": [
+            "function last<T extends Copyable>(all: mut<T[]>): T | null { return all.pop(); }",
+            "export function run(all: mut<(int32 | null)[]>): boolean { return last<int32 | null>(all) === null; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "pop", "start": 72, "end": 75, "related": [{ "at": "last<int32 | null>(all)", "start": 147, "end": 170 }] }
+          ]
+        },
+        {
+          "name": "a-part-of-the-type",
+          "source": [
+            "function dropOne<T extends Copyable>(m: mut<Map<string, T | string>>): void { m.remove(\"a\"); }",
+            "export function run(m: mut<Map<string, int32 | string | null>>): void { dropOne<int32 | null>(m); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "remove", "start": 80, "end": 86, "related": [{ "at": "dropOne<int32 | null>(m)", "start": 167, "end": 191 }] }
+          ]
+        },
+        {
+          "name": "the-parameter-is-null",
+          "source": [
+            "function last<T extends Copyable>(all: mut<T[]>): void { all.pop(); }",
+            "export function run(all: mut<null[]>): void { last<null>(all); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "pop", "start": 61, "end": 64, "related": [{ "at": "last<null>(all)", "start": 116, "end": 131 }] }
+          ]
+        },
+        {
+          "name": "through-another-function",
+          "source": [
+            "function inner<T extends Copyable>(m: mut<Map<string, T>>): void { m.remove(\"a\"); }",
+            "function outer<T extends Copyable>(m: mut<Map<string, T>>): void { inner<T>(m); }",
+            "export function run(m: mut<Map<string, int32 | null>>): void { outer<int32 | null>(m); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "remove", "start": 69, "end": 75, "related": [{ "at": "outer<int32 | null>(m)", "start": 229, "end": 251 }] }
+          ]
+        },
+        {
+          "name": "the-argument-is-found",
+          "source": [
+            "function dropOne<T extends Copyable>(m: mut<Map<string, T>>): void { m.remove(\"a\"); }",
+            "export function run(m: mut<Map<string, int32 | null>>): void { dropOne(m); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "remove", "start": 71, "end": 77, "related": [{ "at": "dropOne(m)", "start": 149, "end": 159 }] }
+          ]
+        },
+        {
+          "name": "in-a-class",
+          "source": [
+            "class Cache<T extends Copyable> { all: Map<string, T>; constructor() { this.all = new Map<string, T>(); } take(this: mut<Cache<T>>): T | null { return this.all.remove(\"a\"); } }",
+            "export function run(): void { let c = new Cache<int32 | null>(); c.take(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "remove", "start": 160, "end": 166, "related": [{ "at": "c.take()", "start": 242, "end": 250 }] }
+          ]
+        },
+        {
+          "name": "in-an-arrow",
+          "source": [
+            "function twice<T extends Copyable>(all: mut<T[]>): void { const f = (more: mut<T[]>): void => { more.pop(); }; f(all); }",
+            "export function run(all: mut<(int32 | null)[]>): void { twice<int32 | null>(all); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "pop", "start": 101, "end": 104, "related": [{ "at": "twice<int32 | null>(all)", "start": 177, "end": 201 }] }
+          ]
+        },
+        {
+          "name": "in-parentheses",
+          "source": [
+            "function last<T extends Copyable>(all: mut<T[]>): void { ((all).pop)(); }",
+            "export function run(all: mut<(int32 | null)[]>): void { last<int32 | null>(all); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "pop", "start": 64, "end": 67, "related": [{ "at": "last<int32 | null>(all)", "start": 130, "end": 153 }] }
+          ]
+        },
+        {
+          "name": "in-a-constant-expression",
+          "source": [
+            "function last<T extends Copyable>(all: mut<T[]>): boolean { return all.pop() === null; }",
+            "function made(): boolean { let all: (int32 | null)[] = [null]; return last<int32 | null>(all); }",
+            "export function run(): boolean { return comptime(made()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "pop", "start": 71, "end": 74, "related": [{ "at": "last<int32 | null>(all)", "start": 159, "end": 182 }] }
+          ]
+        },
+        {
+          "name": "two-calls-in-one-body",
+          "source": [
+            "function both<T extends Copyable>(all: mut<T[]>): void { all.pop(); all.pop(); }",
+            "export function run(all: mut<(int32 | null)[]>): void { both<int32 | null>(all); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "pop", "start": 61, "end": 64, "related": [{ "at": "both<int32 | null>(all)", "start": 137, "end": 160 }] },
+            { "code": "FIELD04", "at": "pop", "start": 72, "end": 75, "related": [{ "at": "both<int32 | null>(all)", "start": 137, "end": 160 }] }
+          ]
+        },
+        {
+          "name": "only-one-of-two-instances",
+          "source": [
+            "function dropOne<T extends Copyable>(m: mut<Map<string, T>>): void { m.remove(\"a\"); }",
+            "export function run(a: mut<Map<string, int32>>, b: mut<Map<string, int32 | null>>): void { dropOne<int32>(a); dropOne<int32 | null>(b); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "remove", "start": 71, "end": 77, "related": [{ "at": "dropOne<int32 | null>(b)", "start": 196, "end": 220 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "In the open body",
+      "cases": [
+        {
+          "name": "the-element-is-a-union-with-null",
+          "source": "export function last<T extends Copyable>(all: mut<(T | null)[]>): void { all.pop(); }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "pop", "start": 77, "end": 80 }]
+        }
+      ]
+    },
+    {
+      "rule": "The other instances have it",
+      "cases": [
+        {
+          "name": "without-null",
+          "source": [
+            "function dropOne<T extends Copyable>(m: mut<Map<string, T>>): T | null { return m.remove(\"a\"); }",
+            "function change<T extends Copyable>(m: mut<Map<string, T>>, value: owned<T>): boolean { return m.replace(\"a\", move(value)) === null; }",
+            "function read<T extends ImplicitlyCopyable>(m: Map<string, T>): T | null { return m.get(\"a\"); }",
+            "function last<T extends Copyable>(all: mut<T[]>): T | null { return all.pop(); }",
+            "export function run(): int32 { let m = new Map<string, int32>(); m.set(\"a\", 4); let all: string[] = [\"x\"]; const n = read<int32>(m) ?? 0; const old: int32 = change<int32>(m, 5) ? 0 : 4; const gone = dropOne<int32>(m) ?? 0; const none = dropOne<int32>(m) ?? 7; return (last<string>(all) ?? \"\") === \"x\" ? n * 1000 + old * 100 + gone * 10 + none : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4457 }]
+        },
+        {
+          "name": "a-union-without-null",
+          "source": [
+            "function dropOne<T extends Copyable>(m: mut<Map<string, T>>): boolean { return m.remove(\"a\") === null; }",
+            "export function run(m: mut<Map<string, int32 | string>>): boolean { return dropOne<int32 | string>(m); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "operations-without-this-meaning",
+          "source": [
+            "function fill<T extends Copyable>(m: mut<Map<string, T>>, all: mut<T[]>, value: T): void { m.set(\"a\", copy(value)); m.has(\"a\"); m.clear(); all.add(copy(value)); all.remove(0); all.resize(2, value); all.clear(); }",
+            "export function run(m: mut<Map<string, int32 | null>>, all: mut<(int32 | null)[]>): void { fill<int32 | null>(m, all, null); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-set",
+          "source": [
+            "function drop(all: mut<Set<string>>): boolean { return all.remove(\"a\"); }",
+            "export function run(all: mut<Set<string>>): boolean { return drop(all); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "without-a-bound-the-result-may-have-to-be-finished",
+          "source": [
+            "function dropOne<T>(m: mut<Map<string, T>>): void { m.remove(\"a\"); }",
+            "export function run(m: mut<Map<string, int32 | null>>): void { dropOne<int32 | null>(m); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "m.remove(\"a\")", "start": 52, "end": 65, "related": [{ "at": "m.remove(\"a\")", "start": 52, "end": 65 }] }
+          ]
+        },
+        {
+          "name": "unused-with-null",
+          "source": [
+            "function dropOne<T extends Copyable>(m: mut<Map<string, T>>): void { m.remove(\"a\"); }",
+            "export function run(m: mut<Map<string, int32 | null>>): void { m.clear(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    }
+  ]
+}

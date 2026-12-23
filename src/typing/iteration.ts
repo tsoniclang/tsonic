@@ -7,7 +7,7 @@ import { CallableHeader } from "../signatures/publication.js";
 import { Parameter } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import { ForEach } from "../syntax/statement.js";
-import { kindSequence, kindString, kindUInt32, insideAt, kindArray, kindMap } from "../types/domains.js";
+import { kindSequence, kindString, kindUInt32, insideAt, kindArray, kindMap, kindAsyncSequence, steps } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
 import { ownedPassing, readPassing, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
@@ -20,8 +20,14 @@ import { Request } from "./operands.js";
 import { leaves } from "./releases.js";
 import { checkExpression } from "./spine.js";
 import { Relaying } from "./statements.js";
-import { suspension } from "./suspension.js";
+import { refuse, suspension } from "./suspension.js";
 import { Grant } from "./transfers.js";
+
+// Whether the body can wait.
+export function waiting(context: Context): boolean {
+    const modifier = suspension(context);
+    return modifier !== null && modifier.waits();
+}
 
 // What a loop goes through, and the name of its item.
 export class Visited implements ImplicitlyCopyable {
@@ -43,6 +49,10 @@ export class Visited implements ImplicitlyCopyable {
 
     static check(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: ForEach,
         reports: mut<Reports>): Visited | null {
+        if (data.waits && !waiting(context)) {
+            refuse(context, node, reports);
+            return null;
+        }
         const start = rows.expressions.count();
         const id = checkExpression(context, rows, new Request(data.source.of(node), null, false,false), reports);
         if (id === null) return null;
@@ -50,12 +60,12 @@ export class Visited implements ImplicitlyCopyable {
         if (is<Faulty>(value.meaning)) return null;
         const types = context.headers.types();
         const kind = types.kind(value.type);
-        const stepped = kind.same(kindSequence);
+        const stepped = kind.same(data.waits ? kindAsyncSequence : kindSequence);
         const text = kind.same(kindString);
         const first = insideAt(kind);
-        if (!stepped && !text && first === null) {
+        if (!stepped && (data.waits || (!text && first === null))) {
             const site = context.bindings.syntax().span(value.node);
-            reports.report(Finding.difference(issueLOOP03, site, null, "Iterable", typeName(kind)));
+            reports.report(Finding.difference(issueLOOP03, site, null, data.waits ? "AsyncSequence" : "Iterable", typeName(kind)));
             return null;
         }
         // The storage of a temporary lives as long as the loop.
@@ -65,6 +75,12 @@ export class Visited implements ImplicitlyCopyable {
         const element = text ? types.existingPrimitive(kindUInt32) : types.argument(value.type, 0);
         const holds = leaves(context, rows, start, null);
         return new Visited(id, element, bound, data.item.of(node), holds);
+    }
+
+    // Whether the body waits for each item.
+    waits(context: Context, rows: TypedRows): boolean {
+        const type = rows.expressions.at(this.source).type;
+        return context.headers.types().kind(type).same(kindAsyncSequence);
     }
 
     // Each round has a new name.
@@ -87,18 +103,23 @@ export class Visited implements ImplicitlyCopyable {
     }
 }
 
-// The operand of `yield*` has the type of the sequence of the body. `annotation` is the written one.
+// The operand of `yield*` has the type of the sequence of the body. `annotation` is the written one. A body that waits also
+// takes a sequence that does not.
 export function relayed(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, annotation: NodeId,
     reports: mut<Reports>): Relaying | null {
     const modifier = suspension(context);
     const header = context.headers.at(context.declaration);
-    if (modifier === null || !modifier.generator || !is<CallableHeader>(header)) throw new Error("Expected a generator");
-    const type = context.headers.types().resultType(header.signature);
-    const id = checkExpression(context, rows, new Request(source, type, false,false), reports);
+    if (modifier === null || !modifier.yields() || !is<CallableHeader>(header)) throw new Error("Expected a generator");
+    const own = context.headers.types().resultType(header.signature);
+    const id = checkExpression(context, rows, new Request(source, modifier.waits() ? null : own, false,false), reports);
     if (id === null) return null;
     const value: TypedExpression = rows.expressions.at(id);
+    const types = context.headers.types();
+    const element = types.argument(own, 0);
+    const other = steps(types.kind(value.type)) && types.argument(value.type, 0).same(element);
+    const type = modifier.waits() && other ? value.type : own;
     if (is<Faulty>(value.meaning) || !Grant.binding(ownedPassing, type).accepts(context, rows, value, reports)
         || !Destination.value(type, annotation).fits(context, value.node, value.type, reports)
         || !settled(context, rows, id, reports)) return null;
-    return new Relaying(id, context.headers.types().argument(type, 0));
+    return new Relaying(id, element);
 }

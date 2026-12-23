@@ -1,7 +1,7 @@
 {
   "rules": [
     {
-      "rule": "a generator star belongs to an ordinary named function only",
+      "rule": "a function with a star gives a sequence, and one with async a task",
       "cases": [
         {
           "name": "generator-star-belongs-ordinary-named-1",
@@ -17,7 +17,7 @@
             "async function* f(): void { yield 1; }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "SYN03", "at": "*", "start": 14, "end": 15 }]
+          "refused": [{ "code": "SUSPEND01", "at": "void", "start": 21, "end": 25, "related": [{ "at": "*", "start": 14, "end": 15 }] }]
         },
         {
           "name": "generator-star-belongs-ordinary-named-3",
@@ -33,7 +33,7 @@
             "class A { static *f(): void {} }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "SYN03", "at": "*", "start": 17, "end": 18 }]
+          "refused": [{ "code": "SUSPEND01", "at": "void", "start": 23, "end": 27, "related": [{ "at": "*", "start": 17, "end": 18 }] }]
         },
         {
           "name": "generator-star-belongs-ordinary-named-5",
@@ -41,7 +41,7 @@
             "class A { *f(): void {} }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "SYN06", "at": "*", "start": 10, "end": 11 }]
+          "refused": [{ "code": "SUSPEND01", "at": "void", "start": 16, "end": 20, "related": [{ "at": "*", "start": 10, "end": 11 }] }]
         },
         {
           "name": "generator-star-belongs-ordinary-named-6",
@@ -49,7 +49,7 @@
             "class A { async f(): void {} }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "SYN03", "at": "f", "start": 16, "end": 17 }]
+          "refused": [{ "code": "SUSPEND01", "at": "void", "start": 21, "end": 25, "related": [{ "at": "async", "start": 10, "end": 15 }] }]
         }
       ]
     },

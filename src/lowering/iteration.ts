@@ -12,7 +12,7 @@ import { domainUInt32 } from "../names/standard.js";
 import { is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { opAdd } from "../syntax/operators.js";
-import { kindBoolean, kindString, kindUInt32, hasEntries, kindEntry } from "../types/domains.js";
+import { kindBoolean, kindString, kindUInt32, hasEntries, kindEntry, kindAsyncSequence } from "../types/domains.js";
 import { type BuiltIn, builtCodeAt, builtWidth, builtFirst, builtFollowing } from "../types/operations.js";
 import { modeWrapping, NumericOperation, relationLess } from "../types/operators.js";
 import { ownedPassing, readPassing, type TypeId } from "../types/type-rows.js";
@@ -123,7 +123,8 @@ export class Walk implements ImplicitlyCopyable {
     step(frame: mut<Frame>, element: TypeId): SlotId {
         const end = this.leave(frame);
         const next = frame.temporary(element);
-        frame.emit(this.origin, new Advance(next, this.source, end));
+        const waits = frame.targets.kind(frame.builder.rows.slots.at(this.source).type).same(kindAsyncSequence);
+        frame.emit(this.origin, new Advance(next, this.source, end, waits));
         return next;
     }
 

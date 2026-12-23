@@ -6,7 +6,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import type { Body } from "../core/body.js";
 import { ordinaryForm } from "../core/function.js";
-import { type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
+import { ClosureKey, type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import { Delivery } from "../core/delivery.js";
 import { Slot } from "../core/slot.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -215,9 +215,20 @@ export class Demand {
     }
 
     // Everything in a slot can live across a suspension. Verification needs an answer for each type, and has no budget for it.
-    suspending(this: mut<Demand>, headers: Headers, declaration: DeclarationId, body: Body, reports: mut<Reports>): boolean {
-        if (formOf(this.bindings, declaration).same(ordinaryForm)) return true;
-        const site = this.span(this.bindings.nameNode(declaration));
+    // The first body is that of the function. The arrows inside follow, and `first` is the number of the first one.
+    suspending(this: mut<Demand>, headers: Headers, declaration: DeclarationId, first: uint32, bodies: List<Body>,
+        reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
+            const inside = i !== 0;
+            const node = inside ? this.arrows.node(new Id<ClosureKey>(first + i - 1)) : this.bindings.definition(declaration);
+            if (formOf(this.bindings, node).same(ordinaryForm)) continue;
+            const site = this.span(inside ? node : this.bindings.nameNode(declaration));
+            if (!this.crossing(headers, rowAt(bodies, i), site, reports)) return false;
+        }
+        return true;
+    }
+
+    private crossing(this: mut<Demand>, headers: Headers, body: Body, site: Span, reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
             if (!this.reliable(headers, body.rows.slots.at(new Id<Slot>(i)).type, site, reports)) return false;
         }

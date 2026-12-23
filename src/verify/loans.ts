@@ -2,6 +2,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { noMembers, type SetId } from "../base/id-sets.js";
 import type { Body } from "../core/body.js";
+import { ordinaryForm } from "../core/function.js";
 import { ClosureBuild } from "../core/build.js";
 import { type BuiltInTarget, Call, elementUse } from "../core/call.js";
 import { Arithmetic, Bound, Compare, Convert, Find, Not, Test, Unary } from "../core/compute.js";
@@ -104,7 +105,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const body: borrow<Body> = course.body;
         const evidence: borrow<Evidence> = course.evidence;
         this.fallible = fallible;
-        this.lasting = evidence.suspends();
+        this.lasting = !evidence.form().same(ordinaryForm);
         this.body = body;
         this.evidence = evidence;
         this.scopes = scopes;

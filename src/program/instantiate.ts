@@ -177,7 +177,8 @@ export class Expansion {
         if (context === null) return null;
         const code: borrow<GroupCode> = this.template.code;
         const start = demand.layouts.count();
-        let map = new Relocation(this.template.range, output.count(), demand.arrows.count());
+        const first = demand.arrows.count();
+        let map = new Relocation(this.template.range, output.count(), first);
         if (!this.types(headers, context, demand, map, reports)) return null;
         if (!this.calls(headers, context, demand, map, reports)) return null;
         if (!this.requirements(headers, context, demand, map, reports)) return null;
@@ -197,7 +198,7 @@ export class Expansion {
             else valid = false;
             if (reports.stopped()) return null;
         }
-        if (!valid || !demand.suspending(headers, key.declaration, rowAt(bodies, 0), reports)) return null;
+        if (!valid || !demand.suspending(headers, key.declaration, first, bodies, reports)) return null;
         return move(bodies);
     }
 }

@@ -80,7 +80,7 @@ export function build(client, known, body) {
         choose: row => { const yes = block(row.yes), no = block(row.no); client.choose(draft, row.test, yes, no); },
         fixed: row => { const yes = block(row.yes), no = block(row.no); client.chooseConstant(draft, row.test ? 1 : 0, yes, no); },
         loop: row => { const first = block(row.body), step = block(row.step); client.repeat(draft, row.mark, first, step); },
-        advance: row => { const end = block(row.end); client.advance(draft, row.to, row.sequence, end); },
+        advance: row => { const end = block(row.end); client.advance(draft, row.to, row.sequence, end, row.waits === true); },
         protect: row => {
             const first = block(row.body), handler = row.handler ? block(row.handler) + 1 : 0, last = row.finalizer ? block(row.finalizer) + 1 : 0;
             client.protect(draft, first, (row.error ?? -1) + 1, handler, (row.pending ?? -1) + 1, last);
@@ -216,7 +216,8 @@ export function generate(seed, simple = false, guarded = false, waiting = false,
         const inside = { ...view, depth: view.depth - 1, scope, loops: [...view.loops, mark] }, type = below(most);
         const to = add("temporary", type, scope), item = add("local", type, scope);
         inside.names = [...view.names, item];
-        const start = [{ kind: "advance", to, sequence, end: [{ kind: "break", mark }] }, { kind: "write", value: to, to: item }];
+        const waits = waiting && chance(50);
+        const start = [{ kind: "advance", to, sequence, waits, end: [{ kind: "break", mark }] }, { kind: "write", value: to, to: item }];
         const first = { kind: "write", value: value(into, view, 1), to: sequence };
         into.push({ kind: "scope", mark: around, body: [first, { kind: "loop", mark, body: [{ kind: "scope", mark: scope, body: [...start, ...block(inside)] }], step: [] }] });
     }
@@ -274,7 +275,10 @@ export function repair(body, finds) {
     each(body.operations, row => rows.set(row.id, row));
     for (const [code, site, related] of finds.map(item => item.split(" "))) {
         const row = rows.get(Number(site));
-        if (code === "CLOSE01") {
+        if (row?.kind === "advance" && ["CLOSE01", "FINISH02"].includes(code)) {
+            row.waits = false;
+            changed = true;
+        } else if (code === "CLOSE01") {
             Object.assign(row, { kind: "call", instance: 0, inputs: [row.task ?? row.value], to: row.to ?? null });
             changed = true;
         } else if (code === "FIELD01") {

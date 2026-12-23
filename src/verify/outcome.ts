@@ -49,7 +49,9 @@ function callOutcome(course: Course, row: Call): Outcome {
     return new Outcome(fails, course.evidence.returns(target, calleeOf(course.body, row)), false);
 }
 
-export function suspends(operation: Operation): boolean { return is<Start | Await | Yield>(operation); }
+export function suspends(operation: Operation): boolean {
+    return is<Advance>(operation) ? operation.waits : is<Start | Await | Yield>(operation);
+}
 
 // For an operation that is no `Leave` and has no blocks except those at the end of a sequence.
 export function outcomeOf(course: Course, operation: Operation): Outcome {
@@ -60,6 +62,6 @@ export function outcomeOf(course: Course, operation: Operation): Outcome {
         const settles = !is<Id<Slot>>(task) || course.evidence.settles(course.body.rows.slots.at(task).type);
         return new Outcome(true, settles, true);
     }
-    if (is<Advance>(operation)) return new Outcome(true, true, false);
+    if (is<Advance>(operation)) return new Outcome(true, true, operation.waits);
     return new Outcome(false, true, suspends(operation));
 }

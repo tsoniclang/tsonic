@@ -49,10 +49,9 @@ These depend on the object model of JavaScript, where anything can change while 
 | `++` and `--` | `i += 1` |
 | Exponent `**`, unsigned shift `>>>`, `??=`, `&&=`, `\|\|=` | Write the operation in full |
 | Regular expressions | Functions of the platform |
-| Maps, sets | External types of the platform |
-| Default exports, `export *`, `import * as` | Named exports and imports |
+| Default exports, `export *` | Named exports and imports |
 | Static fields | Constants of the module |
-| Async methods, async generators | Functions |
+| Arrow functions with `*` | Functions and methods |
 | Defining `===`, `<` and other operators | `+ - * / %` can be [defined](operators.md) |
 
 ## Limits on ownership

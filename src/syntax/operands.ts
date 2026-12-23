@@ -13,6 +13,7 @@ import { Children, type Completions } from "./events.js";
 import { binding, failure, unsupported, keyword, readPointedName, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 import { arrayTarget } from "./lookahead.js";
+import type { FunctionModifier } from "./modifier.js";
 import { readArray, readResult, readType, readTypeArgument } from "./types.js";
 import { ArrowHead, allowsArrow, prefix, type Operation } from "./precedence.js";
 
@@ -118,7 +119,8 @@ export function construction(scanner: mut<Scanner>, events: mut<Completions>, de
     return scanner.scan(reports);
 }
 
-export function arrowInputs(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32, reports: mut<Reports>): ArrowHead | null {
+export function arrowInputs(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32,
+    suspension: FunctionModifier | null, reports: mut<Reports>): ArrowHead | null {
     const start = events.count();
     if (!scanner.scan(reports)) return null;
     while (!scanner.kind().same(tokenRParen)) {
@@ -154,5 +156,5 @@ export function arrowInputs(scanner: mut<Scanner>, events: mut<Completions>, dep
         unsupported(scanner, reports, "Expression");
         return null;
     }
-    return scanner.scan(reports) ? new ArrowHead(inputs, annotation) : null;
+    return scanner.scan(reports) ? new ArrowHead(inputs, annotation, suspension) : null;
 }

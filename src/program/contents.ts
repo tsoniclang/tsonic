@@ -2,8 +2,8 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { type borrow, move, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
-import { kindAtomic, kindArray, kindGuard, kindMutex, kindNominal, kindSequence, kindShared, kindTask, kindUnion, kindWeak,
-    grows } from "../types/domains.js";
+import { kindAtomic, kindArray, kindGuard, kindMutex, kindNominal, kindShared, kindUnion, kindWeak, grows,
+    produces } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { Layouts } from "./layouts.js";
@@ -26,8 +26,8 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId, weak: b
         if (!types.emptyExtent(types.extent(type))) found.append(types.argument(type, 0));
     } else if (grows(kind)) {
         for (let slot: uint32 = 0; slot < types.argumentCount(type); slot += 1) found.append(types.argument(type, slot));
-    } else if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic) || kind.same(kindTask)
-        || kind.same(kindSequence) || (weak && (kind.same(kindWeak) || kind.same(kindGuard)))) {
+    } else if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic) || produces(kind)
+        || (weak && (kind.same(kindWeak) || kind.same(kindGuard)))) {
         found.append(types.argument(type, 0));
     }
     return move(found);

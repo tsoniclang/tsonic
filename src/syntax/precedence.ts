@@ -5,6 +5,7 @@ import { UnaryOperator, unaryAwait, unaryGroupedExpression, unaryLogicalNot, una
     binaryStrictNotEqual } from "./operation-roles.js";
 import type { NodeKind } from "../platform/vocabulary.js";
 import type { Child, Siblings } from "./children.js";
+import type { FunctionModifier } from "./modifier.js";
 import { type Terminal, tokenAmp, tokenAnd, tokenBang, tokenCoalesce, tokenEqual, tokenGreater,
     tokenGreaterEqual, tokenLParen, tokenLess, tokenLessEqual, tokenMinus, tokenNotEqual, tokenOr,
     tokenPercent, tokenPipe, tokenPlus, tokenShiftLeft, tokenShiftRight, tokenSlash, tokenStar, tokenTilde,
@@ -29,10 +30,12 @@ export class CallHead implements ImplicitlyCopyable {
 export class ArrowHead implements ImplicitlyCopyable {
     readonly parameters: Siblings;
     readonly annotation: Child | null;
+    readonly suspension: FunctionModifier | null;
 
-    constructor(parameters: Siblings, annotation: Child | null) {
+    constructor(parameters: Siblings, annotation: Child | null, suspension: FunctionModifier | null) {
         this.parameters = parameters;
         this.annotation = annotation;
+        this.suspension = suspension;
     }
 }
 

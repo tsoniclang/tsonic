@@ -4,14 +4,15 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
-import { Start } from "../core/control.js";
+import { Start, Advance, Await, Yield } from "../core/control.js";
 import type { Edge } from "../core/edge.js";
 import { Inputs, resultOf, returnedTo } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
+import type { Taken } from "../core/place.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
-import { Slot, type SlotId } from "../core/slot.js";
+import { Slot, type SlotId, CaptureSlot } from "../core/slot.js";
 import { Move, Write } from "../core/transfer.js";
-import { issueCLOSE01, issueSEND01 } from "../diagnostics/codes.js";
+import { issueCLOSE01, issueSEND01, issueSUSPEND03 } from "../diagnostics/codes.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Facts } from "../flow/facts.js";
@@ -211,7 +212,8 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
             const releases = records.subjects.duty(records.subjects.slot(id)).same(dutyRelease);
             this.listed.append(0);
             this.blamed.append(0);
-            this.needed.append(releases || course.body.rows.slots.at(id).name === null ? 1 : 0);
+            const row = course.body.rows.slots.at(id);
+            this.needed.append(!is<CaptureSlot>(row.role) && (releases || row.name === null) ? 1 : 0);
         }
     }
 
@@ -221,6 +223,11 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     begin(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>): void {
         for (let position: uint32 = 0; position < this.body.inputs.count; position += 1) {
             const slot = this.body.rows.pool.at(this.body.inputs, position);
+            this.store(facts, slot);
+        }
+        // They stay in the arrow. The task has none of them.
+        for (let position: uint32 = 0; position < this.body.captures.count; position += 1) {
+            const slot = this.body.rows.pool.at(this.body.captures, position);
             this.store(facts, slot);
         }
     }
@@ -260,9 +267,25 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
             const input = this.inputs.at(position);
             if (input.taken) facts.set(input.slot, null);
         }
+        const written = is<Write>(row) ? wholeSlot(this.body, row.place) : null;
+        if (written !== null && this.captured(written)) this.use(facts, written, operation);
         const moved = is<Move>(row) ? wholeSlot(this.body, row.place) : null;
         if (moved !== null) facts.set(moved, null);
-        return suspends(row) ? this.suspend(facts, row, operation, reports) : this.charge(operation, 0, reports);
+        if (!suspends(row)) return this.charge(operation, 0, reports);
+        this.hand(row, operation);
+        return this.suspend(facts, row, operation, reports);
+    }
+
+    private captured(slot: SlotId): boolean { return is<CaptureSlot>(this.body.rows.slots.at(slot).role); }
+
+    // What the operation itself has while the body waits: a task, a sequence, or an item that nobody has asked for yet.
+    private hand(this: mut<Suspension>, row: Operation, operation: OperationId): void {
+        let value: Taken | null = null;
+        if (is<Await>(row)) value = row.task;
+        else if (is<Advance>(row)) value = row.sequence;
+        else if (is<Yield>(row) && this.records.evidence.form().waits) value = row.value;
+        const site = this.records.span(operation);
+        if (is<Id<Slot>>(value)) this.examine(value, site);
     }
 
     // The value was needed across every suspension in its chain.
@@ -271,6 +294,11 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         const last = known === null ? null : this.chains.crossing(known);
         if (known === null || last === null) return;
         const site = this.records.evidence.root(this.body.rows.operations.at(operation).origin);
+        if (this.captured(slot)) {
+            const related = declaration(this.records, slot);
+            this.add(new Misuse(issueSUSPEND03, site, related));
+            return;
+        }
         // A slot without a name got its finding at the suspension.
         if (this.body.rows.slots.at(slot).name !== null) this.examine(slot, site);
         let chain = known;

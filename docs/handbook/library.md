@@ -49,3 +49,4 @@ A declaration or an import with the same name comes first, in the file that has 
 | [`Error`](failure.md) | `new Error(text)`, `.message` |
 | [`Task<T>`](async.md) | The result of an `async` function; `await` |
 | [`Sequence<T>`](sequences.md) | The result of a `function*` |
+| [`AsyncSequence<T>`](async.md#values-that-arrive-one-after-another) | The result of an `async function*`; `for await` |
