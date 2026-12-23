@@ -76,6 +76,7 @@ export class Conformance {
             if (!reports.admitWork(chargeConformance, count, site)) return false;
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 if (values.get(pair.candidate, slot) === null || values.get(pair.required, slot) !== null
+                    || types.bounds.shape(pair.required, slot) !== null
                     || types.bounds.transferBound(pair.required, slot) !== null || types.bounds.threadConstrained(pair.required, slot)
                     || contracts.groupIndex(types.parameter(pair.required, slot)) !== null) continue;
                 if (!reports.report(Finding.plain(issueIMPL02, site, syntax.span(definitionName(syntax, definition))))) return false;
@@ -96,6 +97,15 @@ class MemberMatch implements ImplicitlyCopyable {
         this.candidate = candidate;
         this.signature = signature;
     }
+}
+
+// Whether the first record type has all fields of the second one.
+function includesFields(types: Types, whole: TypeId, part: TypeId): boolean {
+    for (let position: uint32 = 0; position < types.argumentCount(part); position += 1) {
+        const found = types.fieldPosition(whole, types.fieldName(part, position));
+        if (found === null || !types.argument(whole, found).same(types.argument(part, position))) return false;
+    }
+    return true;
 }
 
 export class Witnesses {
@@ -142,6 +152,12 @@ export class Witnesses {
             const parameter = types.parameter(required, slot);
             let search = new ClaimSearch(types, formation.substitutions, this.contracts, reports, site);
             if (!search.acceptsRestrictions(parameter, argumentsList.at(slot), parent.environment, rename)) return false;
+            const added = types.bounds.shape(candidate, slot);
+            if (added === null) continue;
+            const promised = types.bounds.shape(required, slot);
+            const applied = promised === null ? null : formation.substitutions.project(types, parent.environment, promised, reports, site);
+            const offered = applied === null ? null : formation.substitutions.project(types, rename, applied, reports, site);
+            if (offered === null || !includesFields(types, offered, added)) return false;
         }
         const renamed = formation.substitutions.project(types, rename, signature, reports, site);
         return renamed !== null && renamed.position === actual.position;

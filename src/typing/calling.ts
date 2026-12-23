@@ -31,6 +31,7 @@ import { Pattern } from "./patterns.js";
 import { Apply } from "./application.js";
 import { FirstElement, Listed, Method, Ready, Require, Through } from "./tasks.js";
 import { Receiver, requiredMembers } from "./interfaces.js";
+import { sharedField, WrittenField } from "./shared-fields.js";
 import { inRecord, instanceMember, member, SelectField } from "./members.js";
 import { domainFloat64, type NumericDomain } from "../names/standard.js";
 import { offered } from "./offers.js";
@@ -256,17 +257,29 @@ export class Calls {
             this.arguments(context, rows, task.invocation, call, reports);
             return;
         }
+        const common = faulted || inside ? null
+            : sharedField(context, rows, new WrittenField(task.callee, task.name), receiver, reports);
+        if (common !== null) {
+            this.stored(context, rows, task, common, reports);
+            return;
+        }
         const id = faulted || inside ? null : instanceMember(context, value.type, task.name, reports);
         if (inside || (id !== null && is<FieldHeader>(context.headers.at(id)))) {
             const field = new SelectField(task.callee, task.name).select(context, rows, receiver, reports);
             const place = field === null ? faulty(context, rows, task.callee) : field;
-            const refined = refine(context, rows, place);
-            this.stack.results.append(noteFunction(context, rows, refined));
-            this.through(context, rows, new Through(task.invocation, task.callee), reports);
+            this.stored(context, rows, task, place, reports);
             return;
         }
         const target = id === null ? null : task.invocation.chosen(context, id, supplied, null, reports);
         this.arguments(context, rows, task.invocation, target, reports);
+    }
+
+    // Calls the function that is in this field.
+    private stored(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method, field: ExpressionId,
+        reports: mut<Reports>): void {
+        const refined = refine(context, rows, field);
+        this.stack.results.append(noteFunction(context, rows, refined));
+        this.through(context, rows, new Through(task.invocation, task.callee), reports);
     }
 
     // Calls the value that has just been evaluated.

@@ -172,8 +172,11 @@ the one construction spelling for both value and identity-bearing classes.
 A literal in brackets makes a fixed array, or a list where the place asks for
 one. It has no holes and no spread. `T[]` has the operations of
 [Resources](RESOURCES.md#values-with-many-elements) and no others.
-No initializer lists, object spread, implicit record literals or constructor
-destructuring. A declaration-only example of an operation presupposes a typed
+`{ name: value }` makes a record: a value with exactly these fields, whose type
+is `{ name: string }`. The order of the fields is not a part of the type
+([part 20](lld/20-records-and-patterns.md)). `switch` chooses by the member of a
+union with `is<T>`, `has<{…}>` and `null`. No initializer lists and no object
+spread. A declaration-only example of an operation presupposes a typed
 contract or is a signature excerpt, not an additional ambient feature.
 
 This is **not** a promise of every TypeScript form. Reject other forms at

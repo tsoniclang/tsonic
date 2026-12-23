@@ -11,7 +11,7 @@ const chain = "type Outer=Inner;type Inner=Dim<size>;const size:uint32=4;" + dim
 
 function prepare(text = chain) {
     const state = resolved(text);
-    const { bindings, headers, reports, syntax } = state;
+    const { bindings, headers, reports } = state;
     assert.equal(reports.errorCount(), 0, text);
     const key = (position: number) => {
         const task = headers.dependency(bindings.declarationAt(position));
@@ -27,7 +27,7 @@ function prepare(text = chain) {
     const term = (n: number, domain = domainUInt32) => numericTerm(headers.editTypes(), domain, new NumericBits(0, n));
     const publish = () => {
         if (headers.taskCount()) assert.ok(headers.validate(bindings, reports));
-        assert.ok(headers.finishDomains(syntax, reports));
+        assert.ok(headers.finishDomains(bindings, reports));
         assert.ok(headers.finishStorage(bindings, reports));
         return headers.publish(reports);
     };

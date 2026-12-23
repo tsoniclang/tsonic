@@ -17,7 +17,8 @@ import { atomicDomain, kindInterface, kindNominal } from "../types/domains.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
-import { issueKIND01, issueKIND03, issueORIGIN01, issueSIG07 } from "../diagnostics/codes.js";
+import { issueKIND01, issueKIND03, issueORIGIN01, issueSIG07, issueSIG03 } from "../diagnostics/codes.js";
+import { Identifier } from "../syntax/production.js";
 import type { CoreDeclaration } from "../names/core.js";
 import { conventionRoot } from "./origins.js";
 import type { Bindings } from "../names/scopes.js";
@@ -232,6 +233,24 @@ export class SignatureFormation {
         if (this.pending === null) throw new Error("Missing prepared types");
         let reader = new Ranges(this.annotations, this.substitutions, this.pending.kinds, this.pending.items);
         return reader.form(bindings, types, written, reports);
+    }
+
+    // The type of a bound that is written as a type. Null if it has a finding. A name without arguments is a head and no type
+    // of its own, so it gets the type of its alias here.
+    boundType(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>, bound: NodeId, self: TypeId | null,
+        reports: mut<Reports>): TypeId | null {
+        const syntax = bindings.syntax();
+        const alias = is<Identifier>(syntax.production(bound)) ? bindings.sourceType(bound) : null;
+        if (alias !== null) {
+            const site = typeSource(alias).site;
+            const arity = typeParameterCount(syntax, site);
+            if (arity === 0) return this.annotations.get(site);
+            const declared = syntax.span(bindings.nameNode(typeSource(alias).owner));
+            reports.report(Finding.difference(issueSIG03, syntax.span(bound), declared, arity, 0));
+            return null;
+        }
+        const written = new WrittenRange(bound.position, syntax.subtreeEnd(bound), self, null, null);
+        return this.resolveRange(bindings, types, written, reports) ? this.annotations.get(bound) : null;
     }
 
     constraintArguments(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>,

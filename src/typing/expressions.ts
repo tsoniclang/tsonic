@@ -230,7 +230,7 @@ export class ShapeTest implements ImplicitlyCopyable {
     }
 }
 
-// The field at this place has this type if the test holds.
+// If the test holds, the fact at this place is the shape.
 export class Lesson implements ImplicitlyCopyable {
     readonly place: RegionId;
     readonly type: TypeId;

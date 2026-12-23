@@ -62,7 +62,7 @@ export function promises(bytes: owned<InputBytes>): List<Observation> {
     let source = readSource(move(bytes));
     const bindings: borrow<Bindings> = source.bindings;
     let tasks = resolveHeaders(bindings, source.reports);
-    if (tasks === null || !tasks.finishDomains(bindings.syntax(), source.reports)
+    if (tasks === null || !tasks.finishDomains(bindings, source.reports)
         || !tasks.finishStorage(bindings, source.reports) || source.reports.hasErrors()) throw new Error("Bad contract");
     let headers = tasks.publish(source.reports);
     const id = bindings.declarationAt(bindings.count() - 1);

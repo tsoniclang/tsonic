@@ -54,9 +54,16 @@ export class Places {
     }
 
     // The place of a shared field below a place that keeps its facts.
-    below(this: mut<Places>, base: ExpressionId, name: uint32): RegionId | null {
+    private below(this: mut<Places>, base: ExpressionId, name: uint32): RegionId | null {
         const parent = this.stable(base);
         return parent === null ? null : this.regions.shared(parent, name);
+    }
+
+    // Where the fact stands that an open type has this field. No field has the empty name.
+    lesson(this: mut<Places>, base: ExpressionId, name: uint32): RegionId | null {
+        const field = this.below(base, name);
+        const own = this.field("");
+        return field === null ? null : this.regions.shared(field, own);
     }
 
     record(this: mut<Places>, id: ExpressionId, meaning: Meaning): void {
