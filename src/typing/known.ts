@@ -96,6 +96,8 @@ export class Known {
         this.locals.undo(mark);
     }
 
+    initializer(local: LocalId): ExpressionId | null { return this.locals.get(local); }
+
     bind(this: mut<Known>, local: LocalId, value: ExpressionId): void {
         this.locals.set(local, value);
     }

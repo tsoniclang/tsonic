@@ -39,13 +39,13 @@ export class Rectangle {
 ```
 
 ```errors
-constructor(width: int32) {
-                          ^ FIELD01 Initialize every field on each successful constructor path.
+}
+^ FIELD01 Initialize every field on each successful constructor path.
 ```
 
 Until all fields are set, the object is not complete. The constructor can read the fields that are set, and cannot call a method or pass `this` to anything.
 
-```ts fails FIELD01 FIELD03
+```ts fails FIELD03 FIELD01
 class Rectangle {
     width: int32;
     height: int32;
@@ -62,10 +62,10 @@ export function example(): int32 { return new Rectangle(2).height; }
 ```
 
 ```errors
-constructor(side: int32) {
-                         ^ FIELD01 Initialize every field on each successful constructor path.
 this.height = this.area();
               ^ FIELD03 The receiver is unavailable or would escape before initialization.
+}
+^ FIELD01 Initialize every field on each successful constructor path.
 ```
 
 A class without fields does not need a constructor.

@@ -112,7 +112,7 @@ export function example(): int32 {
 
 ## Calling again
 
-A function value can be called any number of times. So it cannot give away what it holds.
+A function value can be called any number of times. So it cannot give away what it holds. The error is at the function value, because a second call would find nothing there.
 
 ```ts fails ARROW02
 class Letter {
@@ -130,7 +130,7 @@ export function example(): void {
 
 ```errors
 const post = move((): void => { send(move(letter)); });
-                              ^ ARROW02 The captured value cannot be used with this closure lifetime or access.
+             ^ ARROW02 The captured value cannot be used with this closure lifetime or access.
 ```
 
 ## Restrictions

@@ -697,6 +697,179 @@
           "accepted": true
         }
       ]
+    },
+    {
+      "rule": "a selection cycle is found in nested loops, protected regions, methods and arrows, and only there",
+      "cases": [
+        {
+          "name": "nested-and-later-loops-1",
+          "source": [
+            "function gate(item:int32):never{for(;;){}}",
+            "function gate(item:int32|null):boolean{return false;}",
+            "function run(value:mut<int32|null>,flag:boolean):void{if(value===null)return;while(flag){while(flag){gate(value);value=null;}}}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "gate(value)", "start": 198, "end": 209, "related": [{ "at": "gate(value)", "start": 198, "end": 209 }, { "at": "value", "start": 154, "end": 159 }] }
+          ]
+        },
+        {
+          "name": "nested-and-later-loops-2",
+          "source": [
+            "function gate(item:int32):never{for(;;){}}",
+            "function gate(item:int32|null):boolean{return false;}",
+            "function run(value:mut<int32|null>,flag:boolean):void{if(value===null)return;while(flag){while(flag){gate(value);}value=null;}}",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "nested-and-later-loops-3",
+          "source": [
+            "function gate(item:int32):never{for(;;){}}",
+            "function gate(item:int32|null):boolean{return false;}",
+            "function run(value:mut<int32|null>,flag:boolean):void{if(value===null)return;while(flag){gate(value);while(flag){value=null;}}}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "gate(value)", "start": 186, "end": 197, "related": [{ "at": "gate(value)", "start": 186, "end": 197 }, { "at": "value", "start": 154, "end": 159 }] }
+          ]
+        },
+        {
+          "name": "nested-and-later-loops-4",
+          "source": [
+            "function gate(item:int32):never{for(;;){}}",
+            "function gate(item:int32|null):boolean{return false;}",
+            "function run(value:mut<int32|null>,flag:boolean):void{if(value===null)return;while(flag){if(value===null)continue;gate(value);value=null;}}",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "nested-and-later-loops-5",
+          "source": [
+            "function gate(item:int32):never{for(;;){}}",
+            "function gate(item:int32|null):boolean{return false;}",
+            "function run(value:mut<int32|null>,flag:boolean):void{if(value===null)return;while(flag){try{gate(value);}finally{value=null;}}}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "gate(value)", "start": 190, "end": 201, "related": [{ "at": "gate(value)", "start": 190, "end": 201 }, { "at": "value", "start": 154, "end": 159 }] }
+          ]
+        },
+        {
+          "name": "nested-and-later-loops-6",
+          "source": [
+            "import { Error } from \"tsonic/resources\";",
+            "function gate(item:int32):never{for(;;){}}",
+            "function gate(item:int32|null):boolean{return false;}",
+            "function risk():void{throw new Error(\"a\");}",
+            "function run(value:mut<int32|null>,flag:boolean):void{if(value===null)return;while(flag){try{gate(value);risk();}catch(e){value=null;}}}",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "nested-and-later-loops-7",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}",
+            "function step(value:int32,dst:mut<Cell>):void{dst.value=null;}",
+            "function step(value:int32|null,dst:Cell):void{}",
+            "function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{if(a.value===null||b.value===null)return;for(let i:uint32=0;i<n;i+=1){step(a.value,b);step(b.value,a);a.value=null;}}",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "nested-and-later-loops-8",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}",
+            "function step(value:int32,dst:mut<Cell>):void{dst.value=null;}",
+            "function step(value:int32|null,dst:Cell):void{}",
+            "function run(a:mut<Cell>,b:mut<Cell>,n:uint32):void{if(a.value===null||b.value===null)return;for(let i:uint32=0;i<n;i+=1){step(a.value,b);step(b.value,b);}}",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "nested-and-later-loops-9",
+          "source": [
+            "class Cell{value:int32|null;constructor(value:int32|null){this.value=value;}}",
+            "function step(value:int32,dst:mut<Cell>):void{dst.value=null;}",
+            "function step(value:int32|null,dst:Cell):void{}",
+            "function run(a:mut<Cell>,b:mut<Cell>,c:mut<Cell>,n:uint32):void{if(a.value===null||b.value===null||c.value===null)return;for(let i:uint32=0;i<n;i+=1){step(a.value,b);step(b.value,a);step(b.value,c);}}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "step(a.value,b)", "start": 339, "end": 354, "related": [{ "at": "step(b.value,a)", "start": 355, "end": 370 }, { "at": "a.value", "start": 256, "end": 263 }] },
+            { "code": "LOOP02", "at": "step(b.value,a)", "start": 355, "end": 370, "related": [{ "at": "step(a.value,b)", "start": 339, "end": 354 }, { "at": "b.value", "start": 272, "end": 279 }] }
+          ]
+        },
+        {
+          "name": "nested-and-later-loops-10",
+          "source": [
+            "function gate(item:int32):never{for(;;){}}",
+            "function gate(item:int32|null):boolean{return false;}",
+            "function run(value:mut<int32|null>,flag:boolean):void{if(value===null)return;while(flag){value=null;}while(flag){gate(value);value=null;}}",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "nested-and-later-loops-11",
+          "source": [
+            "function gate(item:int32):never{for(;;){}}",
+            "function gate(item:int32|null):boolean{return false;}",
+            "function run(value:mut<int32|null>,other:mut<int32|null>,flag:boolean):void{if(value===null||other===null)return;while(flag){gate(value);value=null;}while(flag){gate(other);other=null;}}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "gate(value)", "start": 222, "end": 233, "related": [{ "at": "gate(value)", "start": 222, "end": 233 }, { "at": "value", "start": 176, "end": 181 }] },
+            { "code": "LOOP02", "at": "gate(other)", "start": 258, "end": 269, "related": [{ "at": "gate(other)", "start": 258, "end": 269 }, { "at": "other", "start": 190, "end": 195 }] }
+          ]
+        },
+        {
+          "name": "nested-and-later-loops-12",
+          "source": [
+            "interface A{go(x:int32):never;}interface B{go(x:int32|null):boolean;}",
+            "function run<T extends A & B>(item:T,value:mut<int32|null>,flag:boolean):void{if(value===null)return;while(flag){item.go(value);value=null;}}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOOP02", "at": "item.go(value)", "start": 183, "end": 197, "related": [{ "at": "item.go(value)", "start": 183, "end": 197 }, { "at": "value", "start": 151, "end": 156 }] }
+          ]
+        },
+        {
+          "name": "nested-and-later-loops-13",
+          "source": [
+            "interface S<V,W>{put(x:V,out:mut<W>):void;}",
+            "function run<T extends S<int32,int32|null> & S<int32|null,int32>>(item:T,value:mut<int32|null>,flag:boolean):void{if(value===null)return;while(flag){const old=value;if(value===null)value=1;item.put(old,value);}}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL04", "at": "item.put(old,value)", "start": 233, "end": 252, "related": [{ "at": "put", "start": 17, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "nested-and-later-loops-14",
+          "source": [
+            "function change(item:mut<int32|null>,by:int32):void{item=null;}function change(item:int32|null,by:int32|null):void{}",
+            "function run(value:mut<int32|null>,other:mut<int32|null>,flag:boolean):void{if(value===null)return;while(flag){const old=value;change(other,old);if(other===null)value=null;}}",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "nested-and-later-loops-15",
+          "source": [
+            "function gate(item:int32):never{for(;;){}}",
+            "function gate(item:int32|null):boolean{return false;}",
+            "export function use(flag:boolean):void{const f=():void=>{let value:int32|null=1;while(flag){gate(value);value=null;}};f();}",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
     }
   ]
 }

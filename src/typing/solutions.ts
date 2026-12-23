@@ -51,6 +51,11 @@ export class Solution {
         return is<ArrowSite>(operand) ? operand : null;
     }
 
+    value(position: uint32): ExpressionId | null {
+        const operand = this.operand(position);
+        return is<Id<TypedExpression>>(operand) ? operand : null;
+    }
+
     number(position: uint32): WrittenNumber | null {
         const operand = this.operand(position);
         return is<WrittenNumber>(operand) ? operand : null;

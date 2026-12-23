@@ -367,7 +367,7 @@
           "name": "generic-requirements-cannot-gain-new-1",
           "source": "interface Reader{use<T extends Copyable>(value:T):void;}class Read implements Reader{use<U extends Copyable>(value:U):void{copy(value);}}export function main(): void {}",
           "refused": [
-            { "code": "FINISH02", "at": "copy(value);", "start": 123, "end": 135, "related": [{ "at": "copy(value)", "start": 123, "end": 134 }] }
+            { "code": "FINISH02", "at": "copy(value)", "start": 123, "end": 134, "related": [{ "at": "copy(value)", "start": 123, "end": 134 }] }
           ]
         },
         {
