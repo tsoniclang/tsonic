@@ -160,7 +160,8 @@ export function example(): int32 {
 - `height: rows` gives the field `height` the name `rows`. A pattern can stand there too: `{ size: { width } }`.
 - `= "none"` is the value if the field is `null`, or if a list has no element at this position. It is evaluated only then. If the part is always there, a default is an error.
 - `...others` is a new list with the remaining elements, or a record with the remaining public fields.
-- An empty position in brackets leaves out one element. A list that is too short fails as `values[2]` does.
+- `const [n, name] = [1, "one"];` makes no array, so the values can have different types. All of them are evaluated before `n` has its value.
+- An empty position in brackets leaves out one element. An array must have that position. A list that is too short fails as `values[2]` does.
 
 The parts of a place that belongs to something else stay there. Each name gets a copy if the type is copied implicitly, and otherwise a loan for reading. A new value is taken apart, and each name owns its part. To take a variable apart, move it: `const { name } = move(user);`.
 

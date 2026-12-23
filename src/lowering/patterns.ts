@@ -12,7 +12,7 @@ import type { TypedRows } from "../typing/body.js";
 import type { ExpressionId } from "../typing/expressions.js";
 import { Local } from "../typing/locals.js";
 import { type Expecting, Unpacking, type UnpackingList } from "../typing/statements.js";
-import { unsigned } from "./arrays.js";
+import { extentOf, unsigned } from "./arrays.js";
 import { granted } from "./expressions.js";
 import type { Frame } from "./frame.js";
 import { install, operand } from "./values.js";
@@ -82,7 +82,8 @@ export function unpack(frame: mut<Frame>, rows: TypedRows, node: NodeId, action:
 export function expect(frame: mut<Frame>, node: NodeId, action: Expecting): void {
     const position = unsigned(frame, action.position);
     const index = operand(frame, position);
-    const slot = frame.slot(action.count);
-    const count = operand(frame, slot);
-    frame.emit(new Origin(node, roleWritten), new Bound(index, count, true));
+    const limit = action.limit;
+    const size: Taken = is<Id<Local>>(limit) ? frame.slot(limit) : extentOf(frame, limit);
+    const count = operand(frame, size);
+    frame.emit(new Origin(node, roleWritten), new Bound(index, count, action.source, true));
 }

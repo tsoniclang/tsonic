@@ -35,7 +35,7 @@ export class Locations implements ImplicitlyCopyable {
 
 export interface Sites {
     shift(origin: Origin): Locations;
-    index(origin: Origin): Locations;
+    index(row: Bound, origin: Origin): Locations;
     array(origin: Origin): Span;
     // The name of the member that is called.
     member(origin: Origin): Span;
@@ -61,8 +61,8 @@ export class Dimensions {
         reports.report(Finding.difference(issueNUM04, sites.primary, sites.related, count.width - 1, count.count));
     }
 
-    bound(index: uint32, size: uint32, origin: Origin, reports: mut<Reports>): void {
-        const sites = this.sites.index(origin);
+    bound(index: uint32, size: uint32, row: Bound, origin: Origin, reports: mut<Reports>): void {
+        const sites = this.sites.index(row, origin);
         reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, index));
     }
 
@@ -127,7 +127,7 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
             if (index === null || size === null) continue;
             if (index.low < size.low) map.prove(i);
             else {
-                dimensions.bound(index.low, size.low, row.origin, reports);
+                dimensions.bound(index.low, size.low, op, row.origin, reports);
                 valid = false;
             }
         }

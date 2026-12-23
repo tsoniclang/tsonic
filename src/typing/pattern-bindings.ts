@@ -7,8 +7,8 @@ import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { partNames } from "../names/destructuring.js";
-import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList } from "../platform/list.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { ArrayLiteral } from "../syntax/expression.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { localLet } from "../syntax/operation-roles.js";
@@ -19,7 +19,7 @@ import { RecordFields } from "../types/records.js";
 import { implicitCopy, supportsCopy } from "../types/relations.js";
 import { ownedPassing, PassingMode, readPassing, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
-import { noteFunction, settled } from "./callables.js";
+import { declareFunction, isFunction, noteFunction, settled } from "./callables.js";
 import { ungroup } from "./calls.js";
 import { coalesce, Coalesce, Fallback } from "./coalesce.js";
 import type { Context } from "./context.js";
@@ -71,9 +71,21 @@ class Fields {
     local(position: uint32): LocalId { return new Id<Local>(this.first + position); }
 }
 
+// A value of a list in brackets that is kept until the values after it are there, and the name or the pattern for it.
+class Facing implements ImplicitlyCopyable {
+    readonly target: NodeId;
+    readonly value: ExpressionId;
+
+    constructor(target: NodeId, value: ExpressionId) {
+        this.target = target;
+        this.value = value;
+    }
+}
+
 // One pattern that makes names.
 export class Naming {
     private statements: IdList<TypedStatement>;
+    private facings: List<Facing>;
     private readonly mutable: boolean;
     // The first expression of the next statement.
     private first: uint32;
@@ -81,6 +93,7 @@ export class Naming {
 
     constructor(rows: TypedRows, mutable: boolean) {
         this.statements = new IdList<TypedStatement>();
+        this.facings = createList<Facing>();
         this.mutable = mutable;
         this.first = rows.expressions.count();
         this.sound = true;
@@ -146,13 +159,17 @@ export class Naming {
 
     // A pattern opposite an expression of the source.
     private source(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, pattern: NodeId, source: NodeId, reports: mut<Reports>): void {
-        if (this.opposite(context, rows, pattern, source, reports)) return;
+        if (this.opposite(context, rows, pattern, source, reports)) {
+            this.face(context, rows, reports);
+            return;
+        }
         const id = checkExpression(context, rows, new Request(source, null, false, false), reports);
         if (id === null || !present(context, rows, id, pattern, reports)) this.sound = false;
         else this.divide(context, rows, pattern, id, reports);
     }
 
-    // `[a, b] = [1, "ok"]`: each element belongs to one position, and there is no array.
+    // `[a, b] = [1, "ok"]`: each element belongs to one position, and there is no array. All of them are evaluated and kept
+    // before the first name has its value.
     private opposite(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, pattern: NodeId, source: NodeId,
         reports: mut<Reports>): boolean {
         const syntax = context.bindings.syntax();
@@ -174,21 +191,70 @@ export class Naming {
             const item = context.bindings.syntax().production(node);
             const value = context.bindings.syntax().child(list, literal.elements.first + position);
             const target = is<Part>(item) ? item.target.of(node) : null;
-            this.facing(context, rows, target, value, reports);
+            if (target === null) this.dropped(context, rows, value, reports);
+            else if (!is<Parts>(context.bindings.syntax().production(target))
+                || !this.opposite(context, rows, target, value, reports)) this.keep(context, rows, target, value, reports);
         }
         return true;
     }
 
-    // Without a target the value is evaluated and released.
-    private facing(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, target: NodeId | null, value: NodeId, reports: mut<Reports>): void {
-        if (target !== null && is<Parts>(context.bindings.syntax().production(target))) {
-            this.source(context, rows, target, value, reports);
-            return;
-        }
+    // A value without a name is evaluated and released.
+    private dropped(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, value: NodeId, reports: mut<Reports>): void {
         const id = checkExpression(context, rows, new Request(value, null, false, false), reports);
         if (id === null || is<Faulty>(rows.expressions.at(id).meaning)) this.sound = false;
-        else if (target === null) this.add(context, rows, value, new Evaluation(id), reports);
-        else this.name(context, rows, target, id, reports);
+        else this.add(context, rows, value, new Evaluation(id), reports);
+    }
+
+    // A name that gets a copy gets it from the value at this time. Otherwise a place is lent.
+    private keep(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, target: NodeId, value: NodeId, reports: mut<Reports>): void {
+        const id = checkExpression(context, rows, new Request(value, null, false, false), reports);
+        if (id === null || !present(context, rows, id, target, reports)) {
+            this.sound = false;
+            return;
+        }
+        const syntax = context.bindings.syntax();
+        const row: TypedExpression = rows.expressions.at(id);
+        const copied = is<PartName>(syntax.production(target))
+            && supportsCopy(context.headers.types(), row.type, implicitCopy, reports, syntax.span(value));
+        if (reports.stopped()) return;
+        const kept = lends(context, rows, id) && !copied
+            ? this.lend(context, rows, id, reports) : this.store(context, rows, id, copied, reports);
+        if (kept === null) this.sound = false;
+        else appendRow(this.facings, new Facing(target, kept));
+    }
+
+    private lend(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+        return settled(context, rows, id, reports) ? this.hold(context, rows, id, reports) : null;
+    }
+
+    // The value in a local without a name, for one owner.
+    private store(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, id: ExpressionId, copied: boolean,
+        reports: mut<Reports>): ExpressionId | null {
+        const row: TypedExpression = rows.expressions.at(id);
+        const grant = Grant.binding(ownedPassing, row.type);
+        if (!grant.accepts(context, rows, row, reports)) return null;
+        // Only a name of `let` can get a function that changes what it captured.
+        const free = this.mutable && isFunction(context, row.type);
+        if (!free && !settled(context, rows, id, reports)) return null;
+        const local = rows.locals.hide(new Local(row.node, null, row.type, ownedPassing, free));
+        if (free) declareFunction(context, rows, local, id);
+        else rows.known.bind(local, id);
+        this.add(context, rows, row.node, new Declaration(local, id), reports);
+        const read = rows.expression(row.node, row.type, new Read(local));
+        const place = noteFunction(context, rows, read);
+        if (copied) return place;
+        const given = rows.expression(row.node, row.type, new Transfer(place, true));
+        if (rows.changes(place)) rows.change(given);
+        return given;
+    }
+
+    // The names get the values that were kept, from left to right.
+    private face(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, reports: mut<Reports>): void {
+        for (let position: uint32 = 0; position < rowCount(this.facings) && !reports.stopped(); position += 1) {
+            const facing: Facing = rowAt(this.facings, position);
+            if (is<Parts>(context.bindings.syntax().production(facing.target))) this.divide(context, rows, facing.target, facing.value, reports);
+            else this.name(context, rows, facing.target, facing.value, reports);
+        }
     }
 
     // The value of the expression has the parts.
@@ -220,8 +286,11 @@ export class Naming {
         for (let position: uint32 = 0; position < data.items.count && !reports.stopped(); position += 1) {
             const node = itemAt(context, pattern, position);
             const item = context.bindings.syntax().production(node);
-            if (is<GapPart>(item)) continue;
-            if (!is<Part>(item)) this.refuse(context, issuePATTERN03, node, reports);
+            if (is<GapPart>(item)) {
+                const reached = new PlacePart(node, position).reach(context, rows, base, reports);
+                if (is<Expecting>(reached)) this.add(context, rows, node, reached, reports);
+                else if (!reached) this.sound = false;
+            } else if (!is<Part>(item)) this.refuse(context, issuePATTERN03, node, reports);
             else if (item.field !== null) {
                 const name = item.field.of(node);
                 const type = rows.expressions.at(base).type;
@@ -381,16 +450,18 @@ export class Naming {
                 const rest = taken(rows, node, elements.rest());
                 this.target(context, rows, node, rest, reports);
             }
+            const open = is<GapPart>(item) || (is<Part>(item) && item.other === null)
+                ? elements.expected(rows, position, is<GapPart>(item)) : null;
+            if (open !== null) {
+                this.add(context, rows, node, open, reports);
+                const site = context.bindings.syntax().span(node);
+                if (elements.action.counted) fail(context, site, reports);
+            }
             if (!is<Part>(item)) continue;
             const other = item.other;
             const slot = elements.named(named);
             named += 1;
             if (other === null) {
-                if (elements.action.counted) {
-                    this.add(context, rows, node, new Expecting(elements.count(), position), reports);
-                    const site = context.bindings.syntax().span(node);
-                    fail(context, site, reports);
-                }
                 const element = elements.element(context, rows, node, slot);
                 this.target(context, rows, node, element, reports);
             }

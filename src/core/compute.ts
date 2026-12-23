@@ -7,6 +7,7 @@ import type { NumericOperator } from "../syntax/operators.js";
 import type { Operand, PlaceId } from "./place.js";
 import type { Run } from "./run.js";
 import type { SlotId } from "./slot.js";
+import type { NodeId } from "../syntax/node.js";
 
 // `fails` says whether the operation can fail with what is known about its operands. The decision is in types/faults.
 // The count of a shift is a uint32. Every other pair of operands has the domain of the result.
@@ -98,13 +99,16 @@ export class Convert implements ImplicitlyCopyable {
 export class Bound implements ImplicitlyCopyable {
     readonly index: Operand;
     readonly length: Operand;
+    // The expression whose elements are counted, for a message about an instance.
+    readonly source: NodeId;
 
     readonly fails: boolean;
 
-    constructor(index: Operand, length: Operand, fails: boolean) {
+    constructor(index: Operand, length: Operand, source: NodeId, fails: boolean) {
         this.fails = fails;
         this.index = index;
         this.length = length;
+        this.source = source;
     }
 }
 

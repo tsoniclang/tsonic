@@ -78,14 +78,17 @@ export class UnpackingList implements ImplicitlyCopyable {
     }
 }
 
-// A list had an element at this position. Otherwise it fails as an index does.
+// The value that is taken apart has an element at this position.
 export class Expecting implements ImplicitlyCopyable {
-    readonly count: LocalId;
+    // The count of a list, which fails as an index does, or the length of an array, which each instance decides.
+    readonly limit: LocalId | TypeId;
     readonly position: uint32;
+    readonly source: NodeId;
 
-    constructor(count: LocalId, position: uint32) {
-        this.count = count;
+    constructor(limit: LocalId | TypeId, position: uint32, source: NodeId) {
+        this.limit = limit;
         this.position = position;
+        this.source = source;
     }
 }
 
