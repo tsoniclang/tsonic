@@ -91,6 +91,8 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
         return true;
     }
 
+    enter(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, choice: OperationId, taken: boolean): void {}
+
     mark(): uint32 { return rowCount(this.callees); }
     rewind(this: mut<Calls>, mark: uint32): void {
         while (rowCount(this.callees) > mark) popRow(this.callees);

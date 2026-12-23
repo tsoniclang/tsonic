@@ -29,11 +29,12 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/supply | The loans that a call, an array, a closure or an interface value takes over from its inputs | Accesses |
 | verify/origins | What a written value may depend on: ORIGIN02 | Inference of origins in a signature |
 | verify/loans | The rule: what each operation does to the loans | The state of owners |
+| verify/arms | Which temporaries hold no loan in one arm of a choice | The state of owners |
 | verify/handover | What one body does to the whole of what a caller has lent: writes, and calls that get it. DROP03 and FINISH03 | Calls of calls, which are in [verify/demands](06-closures.md) |
 | flow/regions | Places as paths from a root, and whether two of them overlap. Also used by `typing/paths` | Types and declarations |
 | flow/seeds | The changes that a visit of a loop leaves for the next one | The walk |
 
-**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions; `promiseCount` and `promise` for the origins that a call target declares, `ownPromiseCount` and `ownPromise` for those of this body; `index(constant)`, the value of a constant index; `hook()`, whether this is the body of a `@drop` method; `routine()`, the whole declaration of the function; `replaces(target, input)` for a target without a body; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
+**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `armCount(type)` and `arm(type, position)` for the arms of a union; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions; `promiseCount` and `promise` for the origins that a call target declares, `ownPromiseCount` and `ownPromise` for those of this body; `index(constant)`, the value of a constant index; `hook()`, whether this is the body of a `@drop` method; `routine()`, the whole declaration of the function; `replaces(target, input)` for a target without a body; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
 
 **The rule and the walk.** `Rule` gets `end(key)`, `quit(facts, scope)` and `forget(facts, scope)` for the end of a scope (section 4), and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave`, `quit` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
 
@@ -78,6 +79,7 @@ A slot, and each field of an object that is taken apart, has a state. It says wh
 
 - `Move` of a slot makes it `Empty`. A later read is LOCAL01, with the declaration of the slot.
 - `Move` of a field makes a hole.
+- A union has one state. So its payload can be moved as a whole, but a part of the payload cannot, because it would leave a hole that nobody knows: with `x: C | null`, `move(x.field)` is MOVE01 after `x !== null`, like `move(a[0].field)`. Typing decides this ([part 4](04-unions.md)).
 - A read, move or borrow of a place needs the slot, every field on the way, the place itself, and everything inside it. If the slot is missing, it is LOCAL01 at the root name of the place. If a part is missing, it is MOVE02 with the declaration of the field. Siblings of a hole can be used.
 - A write to a field needs the slot and every field on the way, but not the field itself. It fills the hole. A write of the whole object needs that the old one has no hole, because the old one is released: `x = new Box(2)` after `move(x.value)` is MOVE02. The hole stays after this finding, so the end of the scope reports it as well.
 - An edge that releases an object with a hole is MOVE02. This includes the `failed` edges: a hole has to be filled before something can fail.
@@ -273,7 +275,7 @@ An access of a region breaks a loan if one of its entries `e` fits and the loan 
 
 Most slots have a type without loans, and nothing refers to them. An operation that reads or writes such a slot as a whole changes and breaks nothing here, so the rule does not look at it.
 
-A borrow gives its result the regions it has reached, with the used cells. A copy or a move of a value gives each position of the result the fact of the same position of the source. A move empties the source. A `Widen`, an array, a closure and an interface value put all loans of their inputs into one cell.
+A borrow gives its result the regions it has reached, with the used cells. A copy or a move of a value gives each position of the result the fact of the same position of the source. A move empties the source. If a choice asks which arm a temporary holds, the temporary has no loans in an arm in which the remaining arms of the union have none: in `maybe(log) ?? new M(log)` the right side runs only if the first value is null, so its release reads no loan and `log` is free. `Rule.enter(facts, choice, taken)` starts an arm. A named slot keeps its loans until it is written or moved, as in 0.2.0. A `Widen`, an array, a closure and an interface value put all loans of their inputs into one cell.
 
 ### Uses
 

@@ -9,7 +9,7 @@ import { type Edge, wayCompleted, wayLeft, wayReleased } from "../core/edge.js";
 import { Inputs, resultOf } from "../core/inputs.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
-import type { PlaceId } from "../core/place.js";
+import { FieldStep, type PlaceId } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import { isResult, type Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
@@ -186,9 +186,15 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private moveOut(this: mut<Ownership>, held: mut<Holdings>, row: Move, operation: OperationId): void {
         const target = this.records.subjects.target(row.place);
         if (target === null) return;
+        if (!target.whole && this.partial(row.place)) throw new Error("A part of a union is moved");
         const subject = target.subject;
         // A move that is refused leaves everything as it was. The value can be put in order afterwards.
         if (!this.lacking && !this.refused) this.clear(held, subject, operation);
+    }
+
+    private partial(id: PlaceId): boolean {
+        const place = this.body.rows.places.at(id);
+        return is<FieldStep>(this.body.rows.steps.at(this.body.rows.pool.at(place.steps, place.steps.count - 1)));
     }
 
     // Everything on the way to the place has to be there, and for a read also the place and its parts.
@@ -477,6 +483,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         }
         return this.charge(work, operation, reports);
     }
+
+    enter(this: mut<Ownership>, facts: mut<Holdings>, choice: OperationId, taken: boolean): void {}
 
     mark(): uint32 { return this.records.journal.count(); }
     rewind(this: mut<Ownership>, mark: uint32): void { this.records.rewind(mark); }

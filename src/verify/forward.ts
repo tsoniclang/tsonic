@@ -133,7 +133,8 @@ export class Forward<K, V> {
             return true;
         }
         if (is<Choose>(form)) {
-            this.choose(course, id, form);
+            const taken = this.choose(course, id, form);
+            rule.enter(this.facts, id, taken);
             return true;
         }
         if (is<Loop>(form)) {
@@ -189,7 +190,8 @@ export class Forward<K, V> {
         return true;
     }
 
-    private choose(this: mut<Forward<K, V>>, course: Course, id: OperationId, form: Choose): void {
+    // Answers which arm comes first.
+    private choose(this: mut<Forward<K, V>>, course: Course, id: OperationId, form: Choose): boolean {
         const test = form.test;
         let first = form.yes;
         let other: Block | null = form.no;
@@ -200,6 +202,7 @@ export class Forward<K, V> {
         }
         appendRow<Frame<K, V>>(this.frames, new ChooseFrame<K, V>(id, this.at.next(), other, this.facts.mark()));
         this.at = new Cursor(first, 0);
+        return known ?? true;
     }
 
     private jump<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, id: OperationId, fails: boolean,
@@ -354,6 +357,7 @@ export class Forward<K, V> {
         this.reached = true;
         this.at = new Cursor(other, 0);
         frame.other = null;
+        rule.enter(this.facts, frame.operation, false);
         appendRow<Frame<K, V>>(this.frames, move(frame));
     }
 

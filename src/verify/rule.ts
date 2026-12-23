@@ -16,6 +16,8 @@ export interface Rule<K, V> {
     take(this: mut<this>, facts: mut<Facts<K, V>>, operation: OperationId, reports: mut<Reports>): boolean;
     // It has ended normally. Not called for an operation with blocks and for a `Leave`.
     give(this: mut<this>, facts: mut<Facts<K, V>>, operation: OperationId, reports: mut<Reports>): boolean;
+    // An arm of the choice starts. `taken` says which one.
+    enter(this: mut<this>, facts: mut<Facts<K, V>>, choice: OperationId, taken: boolean): void;
     // Control goes out of the scope by this edge. That does not change the state.
     leave(this: mut<this>, facts: Facts<K, V>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean;
     // Whether one of the releases that belong to the last `leave` of the scope can fail, or without a scope one that the

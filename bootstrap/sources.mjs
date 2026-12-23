@@ -79,7 +79,7 @@ export const sources = [
     "typing/places.ts", "typing/requests.ts", "typing/resources.ts", "typing/solutions.ts", "typing/spine.ts",
     "typing/statements.ts", "typing/static.ts", "typing/suspension.ts", "typing/targets.ts", "typing/tasks.ts",
     "typing/transfers.ts",
-    "verify/access.ts", "verify/arrival.ts", "verify/blame.ts", "verify/callers.ts", "verify/course.ts",
+    "verify/access.ts", "verify/arms.ts", "verify/arrival.ts", "verify/blame.ts", "verify/callers.ts", "verify/course.ts",
     "verify/demands.ts", "verify/effects.ts", "verify/evidence.ts", "verify/fallible.ts", "verify/forward.ts",
     "verify/frames.ts", "verify/handover.ts", "verify/holdings.ts", "verify/journal.ts", "verify/lists.ts",
     "verify/loans.ts", "verify/origins.ts", "verify/outcome.ts", "verify/ownership.ts", "verify/publish.ts",
