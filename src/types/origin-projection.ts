@@ -155,12 +155,11 @@ function holdsLoan(types: Types, root: TypeId, reports: mut<Reports>, site: Span
         const kind = types.kind(type);
         if (bare(kind)) continue;
         const at = insideAt(kind);
-        const union = kind.same(kindUnion);
         if (at !== null) pending.append(types.argument(type, at));
-        else if (union || kind.same(kindRecord)) {
-            const count = union ? types.alternativeCount(type) : types.argumentCount(type);
+        else if (kind.same(kindUnion) || kind.same(kindRecord)) {
+            const count = types.partCount(type);
             if (!reports.admitWork(chargeSubstitution, count, site)) return null;
-            for (let i: uint32 = 0; i < count; i += 1) pending.append(union ? types.alternative(type, i) : types.argument(type, i));
+            for (let i: uint32 = 0; i < count; i += 1) pending.append(types.part(type, i));
         } else if (!kind.same(kindNominal) || !types.layouts.empty(types.nominalOwner(type))) return true;
     }
     return false;

@@ -6,7 +6,8 @@ import { Table } from "../base/table.js";
 import type { ChangedElement, Constant } from "../core/constant.js";
 import type { Delivery } from "../core/delivery.js";
 import type { Closure, Instance } from "../core/function.js";
-import type { ClassLayout, Cleanup, CleanupPart, Field, InterfaceLayout } from "../core/layout.js";
+import type { ClassLayout, Cleanup, CleanupPart, Field, InterfaceLayout, RecordLayout } from "../core/layout.js";
+import type { Run } from "../core/run.js";
 import type { Input } from "../core/signature.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "../core/key.js";
 import { Pool } from "../core/pool.js";
@@ -31,6 +32,7 @@ export class ProgramRows {
     constants: Arena<Constant>;
     changes: Arena<ChangedElement>;
     classes: Arena<ClassLayout>;
+    records: Arena<RecordLayout>;
     interfaces: Arena<InterfaceLayout>;
     cleanups: Arena<Cleanup>;
     fields: Arena<Field>;
@@ -39,6 +41,7 @@ export class ProgramRows {
     entries: Arena<Entry>;
     pool: Pool;
     private classOf: PairIndex;
+    private recordOf: PairIndex;
     private interfaceOf: PairIndex;
     private cleanupOf: PairIndex;
     // The names of the classes, interfaces and aliases that closed types name.
@@ -55,6 +58,7 @@ export class ProgramRows {
         this.constants = new Arena<Constant>();
         this.changes = new Arena<ChangedElement>();
         this.classes = new Arena<ClassLayout>();
+        this.records = new Arena<RecordLayout>();
         this.interfaces = new Arena<InterfaceLayout>();
         this.cleanups = new Arena<Cleanup>();
         this.fields = new Arena<Field>();
@@ -63,6 +67,7 @@ export class ProgramRows {
         this.entries = new Arena<Entry>();
         this.pool = new Pool();
         this.classOf = new PairIndex();
+        this.recordOf = new PairIndex();
         this.interfaceOf = new PairIndex();
         this.cleanupOf = new PairIndex();
         this.nameOf = new PairIndex();
@@ -71,6 +76,10 @@ export class ProgramRows {
 
     addClass(this: mut<ProgramRows>, layout: ClassLayout): void {
         this.classOf.insert(layout.type.position, 0, this.classes.add(layout).position);
+    }
+
+    addRecord(this: mut<ProgramRows>, layout: RecordLayout): void {
+        this.recordOf.insert(layout.type.position, 0, this.records.add(layout).position);
     }
 
     addInterface(this: mut<ProgramRows>, layout: InterfaceLayout): void {
@@ -94,6 +103,25 @@ export class ProgramRows {
     classLayout(type: TypeId): ClassLayout | null {
         const position = this.classOf.lookup(type.position, 0);
         return position === null ? null : this.classes.at(new Id<ClassLayout>(position));
+    }
+
+    // The class is `@reference`, so its values are objects with several names.
+    shared(type: TypeId): boolean {
+        const layout = this.classLayout(type);
+        return layout !== null && layout.form.reference;
+    }
+
+    recordLayout(type: TypeId): RecordLayout | null {
+        const position = this.recordOf.lookup(type.position, 0);
+        return position === null ? null : this.records.at(new Id<RecordLayout>(position));
+    }
+
+    // The fields of a class or a record. Null for other types.
+    fieldsOf(type: TypeId): Run<Field> | null {
+        const layout = this.classLayout(type);
+        if (layout !== null) return layout.fields;
+        const record = this.recordLayout(type);
+        return record === null ? null : record.fields;
     }
 
     interfaceLayout(type: TypeId): InterfaceLayout | null {

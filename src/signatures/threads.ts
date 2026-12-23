@@ -3,7 +3,7 @@ import { contractExternalClass, routineMethod } from "../syntax/declaration-role
 import { Contract, Routine, Field } from "../syntax/declaration.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
 import { kindApplication, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf, kindShared,
-    kindStaticValue, kindTypeConstructor, kindUnion, kindVariable, kindVoid, kindWeak, kindWildcard, lengthVaries, kindMap,
+    kindStaticValue, kindTypeConstructor, kindRecord, kindUnion, kindVariable, kindVoid, kindWeak, kindWildcard, lengthVaries, kindMap,
     kindUnknown, produces } from "../types/domains.js";
 import { sendable, shareable, type ThreadCapability } from "../names/standard.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
@@ -262,11 +262,11 @@ class Derivation {
                 if (!this.project(bounds, demand, methods, reports, site)) return false;
             } else if (kind.same(kindVariable)) {
                 if (!this.need(types, demand, reports, site)) return false;
-            } else if (kind.same(kindUnion)) {
-                const count = types.alternativeCount(type);
+            } else if (kind.same(kindUnion) || kind.same(kindRecord)) {
+                const count = types.partCount(type);
                 if (!reports.admitWork(chargeRelation, count, site)) return false;
                 for (let index: uint32 = 0; index < count; index += 1) {
-                    this.demand(receiver, types.alternative(type, index), capability);
+                    this.demand(receiver, types.part(type, index), capability);
                 }
             } else if (kind.same(kindArray)) {
                 if (!types.emptyExtent(types.extent(type))) this.demand(receiver, types.argument(type, 0), capability);

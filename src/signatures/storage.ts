@@ -6,7 +6,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargePublication, chargeStorage } from "../diagnostics/dimensions.js";
 import { issueSIG06 } from "../diagnostics/codes.js";
-import { kindArray, kindNominal, kindUnion, kindVariable, grows, insideAt } from "../types/domains.js";
+import { kindArray, kindNominal, kindRecord, kindUnion, kindVariable, grows, insideAt } from "../types/domains.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId, type TypeRow } from "../types/type-rows.js";
@@ -84,10 +84,10 @@ class Frame {
             appendRow(this.pending, new Projection(field, types.argument(type, 0), false));
             return true;
         }
-        const count = types.alternativeCount(type);
+        const count = types.partCount(type);
         if (!reports.admitWork(chargeStorage, count, site)) return false;
         for (let end = count; end > 0; end -= 1) {
-            appendRow(this.pending, new Projection(field, types.alternative(type, end - 1), false));
+            appendRow(this.pending, new Projection(field, types.part(type, end - 1), false));
         }
         return true;
     }
@@ -203,10 +203,10 @@ export class Storage {
                 const at = insideAt(kind);
                 if (at !== null) pending.append(types.argument(type, at));
             }
-            else if (kind.same(kindUnion)) {
-                const width = types.alternativeCount(type);
+            else if (kind.same(kindUnion) || kind.same(kindRecord)) {
+                const width = types.partCount(type);
                 if (!reports.admitWork(chargePublication, width, origin)) return false;
-                for (let slot: uint32 = 0; slot < width; slot += 1) pending.append(types.alternative(type, slot));
+                for (let slot: uint32 = 0; slot < width; slot += 1) pending.append(types.part(type, slot));
             } else if (kind.same(kindNominal) && types.argumentCount(type) !== 0) {
                 const owner = types.nominalOwner(type);
                 const width = bindings.fieldCount(owner);
@@ -305,7 +305,7 @@ export class Storage {
                 }
                 if (this.visited.insert(current.position, type.position, 0) !== null) continue;
                 if (!frame.follow(types, new Projection(item.field, type, false), target.stored, reports, origin)) return false;
-            } else if (kind.same(kindArray) || kind.same(kindUnion)) {
+            } else if (kind.same(kindArray) || kind.same(kindUnion) || kind.same(kindRecord)) {
                 if (kind.same(kindArray) && types.emptyExtent(types.extent(type))) continue;
                 if (this.visited.insert(current.position, type.position, 0) !== null) continue;
                 if (!frame.expand(types, item.field, type, reports, origin)) return false;

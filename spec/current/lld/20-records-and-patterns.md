@@ -153,12 +153,12 @@ What counts is the value, not how it is written: a call can give a loan, and `fl
 
 ### Records
 
-A record type is a row in `types` with its fields in the order of positions: name and type. The row is the identity. The order of a literal stays in the typed tree. A shape in a bound or in `has` is the same row, read as a requirement. A record has a `RecordLayout` in `Program` with the same `Field` rows as a class, without a declaration, a hook or `@reference`. A literal is made in two steps, so that no unfinished record is there while a value is evaluated:
+A record type is a row in `types` with its fields in the order of positions: name and type. The row is the identity. The order of a literal stays in the typed tree. A shape in a bound or in `has` is the same row, read as a requirement. A record has a `RecordLayout` in `Program` with the same `Field` rows as a class, without a declaration, a hook or `@reference`. The origin of such a field is null. `fieldsOf` gives the fields of a class or a record, for readers that do not care which of the two it is. Walks over what a value contains ask `types` for the parts of a type: the members of a union or the fields of a record. A literal is made in two steps, so that no unfinished record is there while a value is evaluated:
 
 1. Each value is evaluated in the order of the source, converted to the type of its field and kept in a temporary, as the arguments of a call are. If one fails or its evaluation is closed at an `await`, the ordinary lists release the temporaries before it, from the last to the first.
 2. `Begin`, a `Write` for each field and `Complete` make the record. Nothing between them can fail or wait.
 
-`signatures/shapes` is the only place that answers "does this type have a public field with this name and this type, and at which position". It reads headers of classes and rows of records. `has`, bounds, common fields and the instances use it.
+`signatures/shapes` is the only place that answers "does this type have a public field with this name and this type, and at which position". It reads headers of classes and rows of records. `has`, bounds, common fields and the instances use it. The types of the fields of a generic class are formed first (`prepareShape`). In an instance the layouts have already done that.
 
 **The loans of the fields of a record are kept apart,** as those of the fields of a class. `{ a: x, b: y }` is as exact as a class with the same two fields: the source of `row.a` can change while only `row.b` is used.
 
@@ -284,7 +284,7 @@ Three lanes work at the same time. A file has one owner. A lane that needs a cha
 | names/unbuilt | the forms that have syntax and are not built yet, and the finding for each | |
 | types/steps | one step of a path of loans, and the record types of the source with their sets of names | the type of a field |
 | types/records | the sets of names of record types, the order of the names, and the position of a name | the types of the fields, classes |
-| signatures/shapes (not written yet) | the public field of a type by name, whether a type has a shape, and the members of a union that have it | narrowing |
+| signatures/shapes | the public field of a type by name, whether a type has a shape, and the members of a union that have it | narrowing |
 | signatures/results (not written yet) | open results, the reasons for a written one, completing a header once | checking a body |
 | program/results (not written yet) | the step `NeedResult`: its needs, the check, the second attempt | the rules of a result |
 

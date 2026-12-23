@@ -5,7 +5,7 @@ import type { Bindings } from "../names/scopes.js";
 import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { type Kind, kindApplication, kindArray, kindAtomic, kindCallable, kindInterface, kindMutex, kindNominal, kindSelf,
-    kindShared, kindUnion, kindVariable, grows, insideAt, produces } from "../types/domains.js";
+    kindShared, kindRecord, kindUnion, kindVariable, grows, insideAt, produces } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { implicitCopy, offersCopy } from "../types/relations.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
@@ -157,10 +157,10 @@ class Search {
         if (undecided(kind)) this.open = true;
         if (kind.same(kindNominal)) return this.nominal(headers, bindings, part);
         if (kind.same(kindVariable)) this.variable(types, part);
-        if (kind.same(kindUnion)) {
-            for (let at: uint32 = 0; at < types.alternativeCount(type); at += 1) {
-                const arm = types.alternative(type, at);
-                this.add(part.owner, arm);
+        if (kind.same(kindUnion) || kind.same(kindRecord)) {
+            for (let at: uint32 = 0; at < types.partCount(type); at += 1) {
+                const inner = types.part(type, at);
+                this.add(part.owner, inner);
             }
             return true;
         }
@@ -194,7 +194,7 @@ function ownedAt(types: Types, type: TypeId): uint32 | null {
 }
 
 function plain(kind: Kind): boolean {
-    return !kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindArray) && !grows(kind) && !kind.same(kindVariable) && !kind.same(kindShared)
+    return !kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindRecord) && !kind.same(kindArray) && !grows(kind) && !kind.same(kindVariable) && !kind.same(kindShared)
         && !kind.same(kindMutex) && !kind.same(kindAtomic) && !produces(kind) && !hidden(kind) && !undecided(kind);
 }
 

@@ -481,6 +481,8 @@ export class RecordFields {
 export class TypeList {
     private readonly brand: void; constructor();
     append(this: mut<TypeList>, type: TypeId): void;
+    count(): uint32;
+    at(position: uint32): TypeId;
 }
 export class Types {
     private readonly brand: void; constructor();
@@ -504,6 +506,8 @@ export class Types {
     fieldName(record: TypeId, position: uint32): string;
     fieldPosition(record: TypeId, name: string): uint32 | null;
     stepName(step: StepId): string | null;
+    alternativeCount(id: TypeId): uint32;
+    alternative(id: TypeId, position: uint32): TypeId;
     union(this: mut<Types>, members: TypeList, reports: mut<Reports>, span: Span): TypeId | null;
     layouts: OriginLayouts;
 }

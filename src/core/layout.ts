@@ -6,14 +6,15 @@ import type { Run } from "./run.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 
 export class Field implements ImplicitlyCopyable {
-    readonly origin: Origin;
+    // Null for a field of a record, which has no declaration.
+    readonly origin: Origin | null;
     readonly name: string;
     readonly type: TypeId;
     readonly content: PassingMode;
     // It is declared `readonly`.
     readonly frozen: boolean;
 
-    constructor(origin: Origin, name: string, type: TypeId, content: PassingMode, frozen: boolean) {
+    constructor(origin: Origin | null, name: string, type: TypeId, content: PassingMode, frozen: boolean) {
         this.origin = origin;
         this.name = name;
         this.type = type;
@@ -53,6 +54,17 @@ export class ClassLayout implements ImplicitlyCopyable {
         this.type = type;
         this.name = name;
         this.form = form;
+        this.fields = fields;
+    }
+}
+
+// A closed record type. The fields stand in the order of the type. All of them hold a value, and none is `readonly`.
+export class RecordLayout implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly fields: Run<Field>;
+
+    constructor(type: TypeId, fields: Run<Field>) {
+        this.type = type;
         this.fields = fields;
     }
 }

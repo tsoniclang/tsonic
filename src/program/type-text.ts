@@ -5,7 +5,7 @@ import { NumericDomain, Library } from "../names/standard.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendText, createText, finishText, type TextPieces } from "../platform/unicode.js";
 import { kindAbsence, kindArray, kindBoolean, kindCallable, kindInterface, kindList, kindNever, kindNominal, kindStaticValue,
-    kindString, kindUnion, kindVoid, kindEntry } from "../types/domains.js";
+    kindString, kindRecord, kindUnion, kindVoid, kindEntry } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { signedInteger, widthOf } from "../types/numbers.js";
 import { ConstructorType, type PassingMode, type TypeId } from "../types/type-rows.js";
@@ -91,6 +91,17 @@ class TypeWriter<S extends TypeSource> {
         }
     }
 
+    private record(this: mut<TypeWriter<S>>, source: S, type: TypeId): void {
+        this.text("{ ");
+        for (let position: uint32 = 0; position < source.types().argumentCount(type); position += 1) {
+            if (position !== 0) this.text(", ");
+            this.text(source.types().fieldName(type, position));
+            this.text(": ");
+            this.type(source, source.types().argument(type, position));
+        }
+        this.text(" }");
+    }
+
     private applied(this: mut<TypeWriter<S>>, source: S, name: string, type: TypeId): void {
         this.text(name);
         const count = source.types().argumentCount(type);
@@ -138,6 +149,7 @@ class TypeWriter<S extends TypeSource> {
         else if (is<Library>(subject)) this.applied(source, subject.name, type);
         else if (kind.same(kindNominal) || kind.same(kindInterface)) this.applied(source, source.nameOf(source.types().nominalOwner(type)), type);
         else if (kind.same(kindUnion)) this.union(source, type);
+        else if (kind.same(kindRecord)) this.record(source, type);
         else if (kind.same(kindCallable)) this.callable(source, type);
         else if (kind.same(kindStaticValue)) this.value(source.types().staticValue(type));
         else if (kind.same(kindBoolean)) this.text("boolean");

@@ -56,14 +56,13 @@ export class LoanPlaces {
     }
 
     private field(type: TypeId, position: uint32): Id<Field> {
-        const layout = this.program.rows.classLayout(type);
-        if (layout === null) throw new Error("Missing layout of a class with a field");
-        return this.program.rows.pool.at<Field>(layout.fields, position);
+        const fields = this.program.rows.fieldsOf(type);
+        if (fields === null) throw new Error("Missing layout of a class or a record with a field");
+        return this.program.rows.pool.at<Field>(fields, position);
     }
 
     private shared(type: TypeId): boolean {
-        const layout = this.program.rows.classLayout(type);
-        return layout !== null && layout.form.reference;
+        return this.program.rows.shared(type);
     }
 
     // Whether a member with this field is a class with shared objects.
