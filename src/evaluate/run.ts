@@ -1,3 +1,4 @@
+import { CaptureSlot } from "../core/slot.js";
 import type { Id } from "../base/id.js";
 import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Widen } from "../core/build.js";
 import { Call } from "../core/call.js";
@@ -23,29 +24,38 @@ import { capture, discard, element, release } from "./release.js";
 import type { Source } from "./source.js";
 import { store, transfer } from "./transfer.js";
 
-function unready(source: Source, code: Verified, operand: Operand): NeededConstant | null {
+// Only an access to a capture can need an environment. A private root has none.
+function unready(machine: mut<Machine>, source: Source, code: Verified,
+    operand: Operand): NeededConstant | Prohibited | null {
     if (!is<Id<Place>>(operand)) return null;
     const root = code.body.rows.places.at(operand).root;
-    return is<Id<ModuleConstantKey>>(root) && source.constant(root) === null ? new NeededConstant(root) : null;
+    if (is<Id<ModuleConstantKey>>(root)) {
+        return source.constant(root) === null ? new NeededConstant(root) : null;
+    }
+    if (is<CaptureSlot>(code.body.rows.slots.at(root).role) && machine.frame().environment === null) {
+        return new Prohibited(machine.keepTrail(source));
+    }
+    return null;
 }
 
-// What has to be ready before the operation. A `Write` has no constant as its place,
-// and the other operations take slots.
-function needed(machine: Machine, source: Source, code: Verified,
-    operation: Operation): NeededInstance | NeededConstant | null {
+// Check places before any transfer or release of the previous value.
+function needed(machine: mut<Machine>, source: Source, code: Verified,
+    operation: Operation): NeededInstance | NeededConstant | Prohibited | null {
     if (is<Call>(operation)) return neededByCall(machine, source, code, operation);
-    if (is<Copy>(operation)) return unready(source, code, operation.place);
-    if (is<Borrow>(operation)) return unready(source, code, operation.place);
-    if (is<Test>(operation)) return unready(source, code, operation.place);
-    if (is<Choose>(operation)) return unready(source, code, operation.test);
-    if (is<Unary>(operation)) return unready(source, code, operation.operand);
-    if (is<Not>(operation)) return unready(source, code, operation.operand);
-    if (is<Convert>(operation)) return unready(source, code, operation.operand);
-    if (is<Bound>(operation)) return unready(source, code, operation.index) ?? unready(source, code, operation.length);
+    if (is<Write>(operation)) return unready(machine, source, code, operation.place);
+    if (is<Move>(operation)) return unready(machine, source, code, operation.place);
+    if (is<Copy>(operation)) return unready(machine, source, code, operation.place);
+    if (is<Borrow>(operation)) return unready(machine, source, code, operation.place);
+    if (is<Test>(operation)) return unready(machine, source, code, operation.place);
+    if (is<Choose>(operation)) return unready(machine, source, code, operation.test);
+    if (is<Unary>(operation)) return unready(machine, source, code, operation.operand);
+    if (is<Not>(operation)) return unready(machine, source, code, operation.operand);
+    if (is<Convert>(operation)) return unready(machine, source, code, operation.operand);
+    if (is<Bound>(operation)) return unready(machine, source, code, operation.index) ?? unready(machine, source, code, operation.length);
     if (is<Arithmetic>(operation)) {
-        return unready(source, code, operation.left) ?? unready(source, code, operation.right);
+        return unready(machine, source, code, operation.left) ?? unready(machine, source, code, operation.right);
     }
-    if (is<Compare>(operation)) return unready(source, code, operation.left) ?? unready(source, code, operation.right);
+    if (is<Compare>(operation)) return unready(machine, source, code, operation.left) ?? unready(machine, source, code, operation.right);
     return null;
 }
 

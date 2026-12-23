@@ -40,7 +40,8 @@ export class Range {
             if (rows.known.deferred(rows.expressions, id) !== null) continue;
             const origin = rows.known.reason(rows.expressions, value.local);
             const site = syntax.span(rows.expressions.at(request).node);
-            const related = origin === null ? row.node : rows.expressions.at(origin).node;
+            if (origin === null) continue;
+            const related = rows.expressions.at(origin).node;
             reports.report(Finding.plain(issueCONST03, site, syntax.span(related)));
             return false;
         }

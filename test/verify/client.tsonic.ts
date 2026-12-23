@@ -275,6 +275,8 @@ class Answers implements Evidence, SourceIndex {
         const member = rowAt(this.shape(type).fields, position);
         return new Field(origin, "f", member.type, member.content);
     }
+    singleUseRoot(): boolean { return false; }
+
     truth(constant: ConstantId): boolean | null { return constant.position === yes; }
     location(span: Span): Location { return new Location(span, this.unit, new Position(1, 1)); }
 }

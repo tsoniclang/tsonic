@@ -329,3 +329,17 @@ Walk selected operations once in their original order when a count or index may 
 A failed source blocks the declarations waiting on its type. Mark those declarations once, discard their unfinished cursors and continue in declaration order. A declared type can still be read without demanding its failed value. A machine that reaches the failed value stops without another finding.
 
 When typing has already refused the project, keep the complete diagnostics and all charges. Use the existing view of a completed prerequisite to check the other private roots. Record the count of findings at the start of private verification. Only a group with no additional finding can run. The failed project cannot publish its headers, constants or bodies. Stop immediately on a limit.
+
+### Free places in a required operand
+
+A private root can have capture slots and no environment. A selected operand may refer to parameters, mutable places or enclosing locals whose initializers do not establish a closed scalar. For these, allocate one capture per original region. Keep the declaration, region, type and mode solely for verification. No runtime storage or input is supplied. A closed scalar or a completed request instead supplies its own constant. The ordinary grant and ownership checks include every branch of the operand. A private root has no call target. Its capture demands have no caller that could transfer them to an enclosing function.
+
+Only a reached operation needs a value. For a place rooted at a capture slot, check for an environment before touching the slot, including a copy, move, write, borrow or projection. A closure has its own environment. Reading a missing capture, including while building an inner closure, produces the request's ordinary CONST03 trail. A disabled use needs no storage. The frame already retains its environment. Ordinary operations need no test of the frame's code identity.
+
+| Owner | Responsibility |
+| --- | --- |
+| lowering/required | Determine the original regions of the private operand's free places and supply the verification captures |
+
+A nested arrow belongs to the private operand that creates it. Restrict both arrow numbering and body collection to the same selected expression range used for its calls. An inner arrow captures a free place through the normal transfer operations of the containing private root. These transfers themselves require storage if reached.
+
+Record the instance identity of each explicit request when reserving its answer. Only this single-use body has no caller and no second invocation. Its verification explores both edges of a constant test so a skipped operation must still respect the rules for grants. The machine chooses the edge when it executes the test. A failed private verification ends compilation. Only a successful pass may reuse the body queue.

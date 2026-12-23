@@ -43,7 +43,7 @@ class Expressions {
     private push(this: mut<Expressions>, task: Task): void { appendRow(this.pending, task); }
     private put(this: mut<Expressions>, value: Taken | null): void { appendRow(this.values, value); }
 
-    private constant(this: mut<Expressions>, frame: mut<Frame>, row: TypedExpression, visit: Visit): boolean {
+    private constant(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, row: TypedExpression, visit: Visit): boolean {
         const op = row.meaning;
         if (is<Scalar>(op) || is<string>(op)) {
             this.put(constant(frame, row.type, op));
@@ -59,6 +59,18 @@ class Expressions {
             this.put(read(frame, row.node, place, visit.mode ?? readPassing));
             return true;
         }
+        if (frame.fragment && is<Read>(op)) {
+            const value = rows.known.constant(rows.expressions, visit.id);
+            if (value !== null) {
+                this.put(constant(frame, row.type, value));
+                return true;
+            }
+            const source = rows.known.deferred(rows.expressions, visit.id);
+            if (source !== null) {
+                this.push(new Visit(source, visit.mode));
+                return true;
+            }
+        }
         if (is<StaticRead>(op)) {
             this.put(frame.constants.add(new StaticConstant(row.type, op.term)));
             return true;
@@ -70,17 +82,7 @@ class Expressions {
         const row = rows.expressions.at(visit.id);
         if (!frame.admit(row.node)) return;
         const op = row.meaning;
-        if (this.constant(frame, row, visit)) return;
-        if (frame.fragment && is<Read>(op)) {
-            const value = rows.known.constant(rows.expressions, visit.id);
-            if (value !== null) this.put(constant(frame, row.type, value));
-            else {
-                const source = rows.known.deferred(rows.expressions, visit.id);
-                if (source === null) throw new Error("Unverified local in a private operand");
-                this.push(new Visit(source, visit.mode));
-            }
-            return;
-        }
+        if (this.constant(frame, rows, row, visit)) return;
         if (is<DefaultObject>(op)) {
             const result = emptyObject(frame, row);
             this.put(deliver(frame, row.node, result, visit.mode));

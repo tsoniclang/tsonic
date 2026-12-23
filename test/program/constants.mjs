@@ -177,4 +177,33 @@ export function checkConstants(client, check, accepted) {
         assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),
             [["CONST04", "a"], ["BIND04", "missing"], ["BIND04", "unknown"], ["CONST04", "i"]]);
     });
+
+    function free(operand) {
+        return check({ "entry.ts": `
+            function read(n: int32): int32 { return n; }
+            function change(n: mut<int32>): int32 { n += 1; return n; }
+            function apply(f: () => int32): int32 { return f(); }
+            function both(a: mut<int32>, b: mut<int32>): boolean { return true; }
+            export function run(): boolean { let x = 1; return comptime(${operand}); }
+        ` });
+    }
+
+    for (const input of ["x", "read(x)", "change(x)", "move(x)", "apply(() => x)"]) {
+        test(`a private operand needs storage for ${input} only on the taken branch`, () => {
+            const program = accepted(free(`true || ${input} === 1`));
+            assert.equal(client().instanceCount(program), 1);
+            const reached = free(`${input} === 1`);
+            assert.deepEqual(reached.diagnostics.map(d => d.code), ["CONST03"]);
+        });
+    }
+
+    test("an arrow created by a private operand still owes its capture to its next call", () => {
+        const result = free("true || apply(() => move(x)) === 1");
+        assert.deepEqual(result.diagnostics.map(d => d.code), ["ARROW02"]);
+    });
+
+    test("a skipped call still checks overlapping grants to the same runtime place", () => {
+        const overlap = free("true || both(x, x)");
+        assert.deepEqual(overlap.diagnostics.map(d => d.code), ["ACCESS03"]);
+    });
 }

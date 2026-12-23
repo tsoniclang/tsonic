@@ -31,6 +31,8 @@ class Answers implements Evidence {
     constructor(rows: ProgramRows) { this.rows = rows; }
 
     span(origin: Origin): Span { return new Span(new ModuleKey("app", "a"), origin.node.position, origin.node.position); }
+    singleUseRoot(): boolean { return false; }
+
     truth(constant: ConstantId): boolean | null {
         const row: Constant = this.rows.constants.at(constant);
         return is<ScalarConstant>(row) && row.value.bits.low === 1;
