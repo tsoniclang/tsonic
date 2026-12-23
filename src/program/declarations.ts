@@ -54,7 +54,7 @@ function signature(headers: Headers, type: TypeId, body: Body, form: BodyForm, r
 export function definition(bindings: Bindings, id: DeclarationId): Definition {
     const syntax = bindings.syntax();
     const site = bindings.definition(id);
-    const module = new Id<ModuleKey>(syntax.fileOf(site).position);
+    const module = new Id<ModuleKey>(syntax.moduleOf(syntax.fileOf(site).position));
     const name = spelling(syntax, bindings.nameNode(id));
     return new Definition(new Origin(site, roleWritten), module, name);
 }

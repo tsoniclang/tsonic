@@ -56,12 +56,15 @@ An ambient module is one whose exports can be used in every file of a package wi
 | M2 | The list has names of modules and not of packages. Any library module can be listed. An author offers one by making a module with the names that are worth it. There is no field for this in the library. |
 | M3 | A name is looked up in this order: declared or imported in the file, the language, the ambient modules. |
 | M4 | Two ambient modules with the same exported name: LINK02 where the name is used, and not before. An import in the file settles it. |
-| M5 | An ambient module that exports a name of the language is an error in `tsonic.json`. |
-| M6 | A module that is not found is LINK07 at its place in `tsonic.json`. |
+| M5 | An ambient module that exports a name of the language is an error in `tsonic.json` (LINK02), one for each name. |
+| M6 | A module that is not found is LINK07 at its place in `tsonic.json`. So is a path such as `"./own"`: the list has names of libraries. Unknown names of the package are not reported then, because they can be names of this module. |
 | M7 | The list holds for this package only, not for the libraries that it uses. |
 | M8 | It gives names and nothing more: no members for types that exist, and no code that runs. A name that is not used is not in the output. |
 
-**How it is found out.** Each module of the list is asked for even if nothing uses it, with the names that no file declares and with all names of the language, for M5. A name that one ambient module does not have is no error, it is asked of the others and then reported as unknown. A name after a point is never asked for. An import that is wrong is reported as wrong and is not saved by an ambient name. Two modules that pass on the same declaration are no conflict. A match that was left out of a description counts, and its reason is reported. Asking for a module makes no import in the output. Only a value that is used does.
+| M9 | A module for one target can be in the list. A file for all targets that uses one of its names has LINK09 at the name. A file for this target can use it. |
+| M10 | A file can pass on an ambient name with `export { Math };`, as it can with an imported one. |
+
+**How it is found out.** Each module of the list is asked for even if nothing uses it, with the names of types and values in the files of the package that the file neither imports nor declares at its top, and with all names of the language, for M5. A name of an input or of a local value can be among them, because scopes are known only in the check. A name that one ambient module does not have is no error, it is asked of the others and then reported as unknown. A name after a point is never asked for. An import that is wrong is reported as wrong and is not saved by an ambient name. Two modules that pass on the same declaration are no conflict, and neither is a module that passes on a name of the language under this name. A match that was left out of a description counts for M4 and M5. If it is the only one, its reason is reported at the use (LINK10). Asking for a module makes no import in the output. Only a value that is used does.
 
 **The language** is always ambient, in every package and on every target. It is not in the list and cannot be turned off.
 

@@ -45,12 +45,15 @@ import { Module, Site } from "./boundary.js";
 export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
     if (!syntax.admitPass(chargePublication, reports)) return null;
     let rows = new Table<Node, Site>();
-    for (let i: uint32 = 0; i < syntax.fileCount(); i += 1) {
-        const file = syntax.file(i);
+    const count: uint32 = syntax.language() === null ? syntax.modules : syntax.modules + 1;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const file = syntax.file(i < syntax.modules ? i : syntax.formEnd());
         const unit = file.parsed.unit();
         const key = unit.key();
         modules.append(new Module(key.instance, key.module, unit.diagnosticPath()));
         const module = new Id<ModuleKey>(i);
+        // Nothing asks for a place in the files between.
+        for (let n = rows.count(); n < file.start; n += 1) rows.append(new Site(module, 0, 0));
         const end = file.end();
         for (let n = file.start; n < end; n += 1) {
             const span = syntax.span(new Id<Node>(n));
@@ -62,7 +65,9 @@ export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, re
 
 export function lines(syntax: Syntax): List<Lines> {
     let result = createList<Lines>();
-    for (let position: uint32 = 0; position < syntax.fileCount(); position += 1) appendRow(result, syntax.file(position).parsed.copiedLines());
+    for (let position: uint32 = 0; position < syntax.modules; position += 1) appendRow(result, syntax.file(position).parsed.copiedLines());
+    const language = syntax.language();
+    if (language !== null) appendRow(result, syntax.file(language).parsed.copiedLines());
     return move(result);
 }
 

@@ -13,6 +13,7 @@ import type { Collection } from "./collection.js";
 import { placeItems } from "./descriptions.js";
 import type { Admitted } from "./input.js";
 import type { ProjectInput } from "./input-data.js";
+import { Places } from "./places.js";
 import type { Progress, SourceProject } from "./project.js";
 
 export type Outcome = Program | InputIssue | Diagnostics | LimitIssue;
@@ -65,7 +66,7 @@ function checkCollected(collection: mut<Collection>, input: ProjectInput, report
     if (reports.stopped()) return move(reports).limit();
     const late = fault(collection.admitted, bindings.syntax(), reports);
     if (late !== null) return move(late);
-    if (reports.hasErrors()) return reports.rejection(bindings.syntax());
+    if (reports.hasErrors()) return reports.rejection(new Places(bindings.syntax(), input.ambients));
     if (program === null) throw new Error("No program and no finding");
     return move(program);
 }

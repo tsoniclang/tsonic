@@ -7,23 +7,41 @@ import { Counter } from "../diagnostics/counter.js";
 import { budgetWork, chargeResolution } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import { maximumNesting, Reports } from "../diagnostics/reports.js";
-import { is, move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, move, Error, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Catalog } from "../source/catalog.js";
 import type { Items } from "../source/items.js";
 import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../source/limits.js";
 import { type ModuleId, ModuleKey } from "../source/project.js";
 import type { Span } from "../source/span.js";
+import type { ModuleList } from "../syntax/declaration.js";
 import { parseModule } from "../syntax/declarations.js";
 import type { ParsedFile, SyntaxFile } from "../syntax/file.js";
-import { Syntax } from "../syntax/tree.js";
+import { compareUnits, Syntax } from "../syntax/tree.js";
+import { AmbientModule } from "./ambient.js";
 import type { Closure, ModuleTarget } from "./closure.js";
 import { indexedName, languageModule } from "./language.js";
+import { Outline } from "./outline.js";
 import { Address, type AddressId, type ModulePaths } from "./paths.js";
 import { relative, sourcePath, validPackagePath } from "./relative.js";
 
 // The text of an import has an address, leads to a module that a description names, or has a finding (null).
 export type Request = AddressId | ModuleId | null;
+
+// An entry of the ambient modules of a package. `place` is in its settings.
+export class AmbientRequest implements ImplicitlyCopyable {
+    readonly address: AddressId;
+    readonly owner: string;
+    readonly specifier: string;
+    readonly place: Span;
+
+    constructor(address: AddressId, owner: string, specifier: string, place: Span) {
+        this.address = address;
+        this.owner = owner;
+        this.specifier = specifier;
+        this.place = place;
+    }
+}
 
 // What is reached from the roots so far. It can go on whenever the caller has added modules. A file is parsed once.
 export class Discovery {
@@ -33,9 +51,12 @@ export class Discovery {
     private visits: Uint32Vector;
     private files: List<ParsedFile>;
     private edges: List<List<Request>>;
+    // For each file, what its headers use. Null for a module of the program.
+    private outlines: List<Outline | null>;
     // For each address one if an import has asked for it.
     private asked: Uint32Vector;
     private waiting: IdList<Address>;
+    private ambients: List<AmbientRequest>;
 
     constructor() {
         this.roots = new IdList<ModuleKey>();
@@ -43,15 +64,36 @@ export class Discovery {
         this.visits = new Uint32Vector(0xffff_ffff);
         this.files = createList<ParsedFile>();
         this.edges = createList<List<Request>>();
+        this.outlines = createList<Outline | null>();
         this.asked = new Uint32Vector(0xffff_ffff);
         this.waiting = new IdList<Address>();
+        this.ambients = createList<AmbientRequest>();
     }
 
     fileCount(): uint32 { return rowCount(this.files); }
     file(position: owned<uint32>): borrow<ParsedFile, this> { return rowAt(this.files, position); }
     request(file: uint32, slot: uint32): Request { return rowAt(rowAt(this.edges, file), slot); }
+    follows(file: uint32, list: ModuleList, link: uint32): boolean {
+        const outline: borrow<Outline | null> = rowAt(this.outlines, file);
+        return outline === null || outline.follows(this.file(file), list, link);
+    }
+
     waitingCount(): uint32 { return this.waiting.count(); }
     waitingAt(position: uint32): AddressId { return this.waiting.at(position); }
+
+    ambientCount(): uint32 { return rowCount(this.ambients); }
+    ambientAt(position: uint32): AmbientRequest { return rowAt(this.ambients, position); }
+
+    // A module that every file of a package can use. It is asked for even if none does.
+    ambient(this: mut<Discovery>, owner: string, specifier: string, place: Span, paths: mut<ModulePaths>, reports: mut<Reports>): void {
+        if (!validPackagePath(specifier)) {
+            reports.report(Finding.unavailable(issueLINK07, place, specifier, null));
+            return;
+        }
+        const id = paths.address(new Address(owner, specifier, true));
+        appendRow(this.ambients, new AmbientRequest(id, owner, specifier, place));
+        this.ask(id, paths);
+    }
 
     begin(this: mut<Discovery>, id: ModuleId): void {
         this.roots.append(id);
@@ -72,16 +114,29 @@ export class Discovery {
     advance(this: mut<Discovery>, catalog: mut<Catalog>, paths: mut<ModulePaths>, reports: mut<Reports>): boolean {
         if (reports.stopped()) return false;
         this.retry(paths);
+        // A file for all targets can come after its module was read.
+        for (let position: uint32 = 0; position < catalog.formCount(); position += 1) {
+            const form = catalog.formAt(position);
+            const module = catalog.inForce(form);
+            if (module !== null && this.reached(module)) this.reach(form);
+        }
         for (let position = rowCount(this.files); position < this.modules.count(); position += 1) {
-            const file = parseModule(catalog.take(this.modules.at(position)), reports);
+            const module = this.modules.at(position);
+            const form = catalog.form(module);
+            if (form !== null) this.reach(form);
+            const file = parseModule(catalog.take(module), reports);
             if (file === null) return false;
-            const row = this.requests(file, paths, reports);
+            const outline: Outline | null = file.unit().form() ? new Outline(file) : null;
+            const row = this.requests(file, outline, paths, reports);
             if (row === null) return false;
             appendRow(this.files, move(file));
             appendRow(this.edges, move(row));
+            appendRow<Outline | null>(this.outlines, move(outline));
         }
         return true;
     }
+
+    private reached(id: ModuleId): boolean { return id.position < this.visits.count() && this.visits.at(id.position) !== 0; }
 
     private retry(this: mut<Discovery>, paths: ModulePaths): void {
         let left = new IdList<Address>();
@@ -94,13 +149,15 @@ export class Discovery {
         this.waiting = move(left);
     }
 
-    private requests(this: mut<Discovery>, file: ParsedFile, paths: mut<ModulePaths>, reports: mut<Reports>): List<Request> | null {
+    private requests(this: mut<Discovery>, file: ParsedFile, outline: Outline | null, paths: mut<ModulePaths>,
+        reports: mut<Reports>): List<Request> | null {
         let row = createList<Request>();
+        const needed: Uint32Vector | null = outline === null ? null : outline.paths(file);
         for (let slot: uint32 = 0; slot < file.pathCount(); slot += 1) {
             const site = file.pathSpan(slot);
             if (!reports.admitWork(chargeResolution, 1, site)) return null;
             const known = file.unit().reference(slot);
-            if (known !== null) {
+            if (known !== null || (needed !== null && needed.at(slot) === 0)) {
                 appendRow<Request>(row, known);
                 continue;
             }
@@ -133,8 +190,7 @@ export class Discovery {
         const count = rowCount(this.files);
         if (count !== this.modules.count()) throw new Error("Unfinished discovery");
         const open = !reports.hasErrors();
-        const order = new OrderedPositions(count, (first, second) =>
-            catalog.key(this.modules.at(first)).compare(catalog.key(this.modules.at(second))));
+        const order = new OrderedPositions(count, (first, second) => compareUnits(this.file(first).unit(), this.file(second).unit()));
         let ranks = new Uint32Vector(count);
         for (let position: uint32 = 0; position < count; position += 1) ranks.append(0);
         for (let position: uint32 = 0; position < count; position += 1) ranks.replace(order.at(position), position);
@@ -149,7 +205,19 @@ export class Discovery {
                 } else appendRow<ModuleTarget>(row, null);
                 if (reports.stopped()) return null;
             }
-            closure.add(move(row));
+            closure.add(move(row), exchangeRow<Outline | null>(this.outlines, from, null));
+            closure.ambients.addFile(this.targeted(from, catalog));
+        }
+        for (let position: uint32 = 0; position < rowCount(this.ambients); position += 1) {
+            const row = rowAt(this.ambients, position);
+            const target = paths.destination(row.address);
+            if (target === null) {
+                if (open || paths.answered(row.address)) reports.report(paths.finding(row.address, row.place, row.specifier));
+                closure.ambients.miss(row.owner);
+                continue;
+            }
+            const file = new Id<SyntaxFile>(ranks.at(this.visits.at(target.position) - 1));
+            closure.ambients.add(new AmbientModule(row.owner, row.specifier, row.place, file, catalog.restricted(target)));
         }
         for (let index: uint32 = 0; index < this.roots.count(); index += 1) {
             closure.roots.append(ranks.at(this.visits.at(this.roots.at(index).position) - 1));
@@ -174,9 +242,15 @@ export class Discovery {
         return null;
     }
 
-    // A module for one target is used only by such modules.
+    // Whether the file is for this target only: such a module, or the file of this target for a module of all.
+    private targeted(file: uint32, catalog: Catalog): boolean {
+        const module = this.modules.at(file);
+        return catalog.restricted(module) || catalog.form(module) !== null;
+    }
+
+    // Only such a file can use a module for one target.
     private allowed(from: uint32, slot: uint32, target: ModuleId, catalog: Catalog, reports: mut<Reports>): boolean {
-        if (!catalog.restricted(target) || catalog.restricted(this.modules.at(from))) return true;
+        if (!catalog.restricted(target) || this.targeted(from, catalog)) return true;
         const file: borrow<ParsedFile> = rowAt(this.files, from);
         reports.report(Finding.named(issueLINK09, file.pathSpan(slot), file.pathText(slot), null));
         return false;

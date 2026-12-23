@@ -8,8 +8,9 @@ export interface SiteRow {
     readonly instance: string;
     readonly module: string;
     readonly path: string;
-    readonly line: number;
-    readonly column: number;
+    // Null for a place in the settings of a package.
+    readonly line: number | null;
+    readonly column: number | null;
     readonly start: number;
     readonly end: number;
 }
@@ -88,9 +89,11 @@ export function limitSource(project: SourceProject, modules: number, bytes: numb
 export function limitAnalysis(project: SourceProject, depth: number, work: number, instances: number): void;
 export function limitEvaluation(project: SourceProject, steps: number, frames: number, bytes: number): void;
 export function addModule(project: SourceProject, instance: string, module: string, bytes: Uint8Array): void;
+export function addForm(project: SourceProject, instance: string, module: string, bytes: Uint8Array): void;
 export function nameModule(project: SourceProject, logical: string, diagnostic: string): void;
 export function addRoot(project: SourceProject, instance: string, module: string): void;
 export function mapModule(project: SourceProject, owner: string, specifier: string, instance: string, module: string): void;
+export function useAmbient(project: SourceProject, instance: string, specifier: string, path: string, start: number, end: number): void;
 export function restrictModule(project: SourceProject, instance: string, module: string): void;
 export function wantedModules(project: SourceProject): Wanted;
 export function spelledMembers(project: SourceProject): readonly string[];

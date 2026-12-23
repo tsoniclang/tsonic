@@ -91,7 +91,7 @@ It is no prelude ([part 13, section 6](13-modules.md)). The alternative is a kin
 
 **The source.** `names/language` has its text: the interface, and behind it two functions for each of the three kinds, in the order of the functions of the interface. The kind of a pair is the type of its first input. So the compiler knows no name except `Indexed`.
 
-**The module.** Its key is `ModuleKey("", "")`. The input refuses an empty name, so no other module can have it, and `ModuleKey.compare` puts it behind all others. Therefore every file, node, name and declaration of a program has the same number with it and without it.
+**The module.** Its key is `ModuleKey("", "")`. The input refuses an empty name, so no other module can have it, and `ModuleKey.compare` puts it behind all others. It is also behind the files for all targets that are not in force, and `Syntax.formEnd` is the end of these. In the program it is the last module. Therefore every file, node, name and declaration of a program has the same number with it and without it.
 
 1. `Discovery.close` parses it if the word `Indexed` stands in a file. The word alone decides nothing. It only saves the work for programs that cannot use the name. The size of this source is fixed, so it is not charged to the limits for modules, bytes and nodes.
 2. `Heads.language(name)` gives the interface for a name that the file neither declares nor imports. It is then an ordinary `DeclaredType`, and nothing behind the names knows that the interface is special.

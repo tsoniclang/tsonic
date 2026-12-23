@@ -48,6 +48,10 @@ export class Provider implements ImplicitlyCopyable {
     }
 }
 
+function samePlace(left: uint32 | null, right: uint32 | null): boolean {
+    return left === null ? right === null : right !== null && left === right;
+}
+
 class Origin implements ImplicitlyCopyable {
     readonly offset: uint32;
     private readonly width: uint32;
@@ -69,6 +73,13 @@ class Origin implements ImplicitlyCopyable {
     }
 
     fieldCount(): uint32 { return this.width; }
+
+    // Everything except for the fields, of which each side has its own.
+    agrees(other: Origin): boolean {
+        return samePlace(this.parameter, other.parameter) && samePlace(this.inputDepth, other.inputDepth)
+            && this.carried === other.carried && this.shape.same(other.shape) && this.access.same(other.access)
+            && this.width === other.width;
+    }
 }
 
 export type ResultBindingId = Id<ResultBinding>;

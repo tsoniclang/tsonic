@@ -1,4 +1,4 @@
-import { move, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, is, move, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
 import { compareText, validLabel } from "../platform/strings.js";
 import type { SourceText } from "../platform/text.js";
 import type { Id } from "../base/id.js";
@@ -44,21 +44,33 @@ export class SourcePaths implements ImplicitlyCopyable {
     }
 }
 
+// A module that a target has described. It has for each import of its text the module that it leads to.
+export class DescribedUnit {
+    readonly references: IdList<ModuleKey>;
+    constructor(references: owned<IdList<ModuleKey>>) { this.references = move(references); }
+}
+
+// The file for all targets of a module that has a file for this target. Only its headers count.
+export class FormUnit implements ImplicitlyCopyable {
+    readonly module: ModuleId;
+    constructor(module: ModuleId) { this.module = module; }
+}
+
 export class UnitSource {
     private readonly identity: ModuleId;
     private readonly name: ModuleKey;
     private readonly paths: SourcePaths;
     private readonly content: SourceText;
-    // For a described module, where each import of its text leads. Null for a file.
-    private readonly references: IdList<ModuleKey> | null;
+    // Null for a file that is a module of the program.
+    private readonly role: DescribedUnit | FormUnit | null;
 
     constructor(id: ModuleId, key: ModuleKey, paths: SourcePaths, text: SourceText,
-        references: owned<IdList<ModuleKey> | null>) {
+        role: owned<DescribedUnit | FormUnit | null>) {
         this.identity = id;
         this.name = key;
         this.paths = paths;
         this.content = text;
-        this.references = move(references);
+        this.role = move(role);
     }
 
     id(): ModuleId {
@@ -77,9 +89,19 @@ export class UnitSource {
         return this.paths.diagnostic;
     }
 
-    described(): boolean { return this.references !== null; }
+    // True for a file for all targets that is not in force.
+    form(): boolean { return this.inForce() !== null; }
 
-    reference(slot: uint32): ModuleId | null { return this.references === null ? null : this.references.at(slot); }
+    // The module that is in force instead of this file.
+    inForce(): ModuleId | null {
+        const role: borrow<DescribedUnit | FormUnit | null> = this.role;
+        return is<FormUnit>(role) ? role.module : null;
+    }
+
+    reference(slot: uint32): ModuleId | null {
+        const role: borrow<DescribedUnit | FormUnit | null> = this.role;
+        return is<DescribedUnit>(role) ? role.references.at(slot) : null;
+    }
 
     text(): SourceText {
         return this.content;

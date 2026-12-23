@@ -4,10 +4,25 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
+import { ConstantValue } from "../names/symbol.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { HeaderTasks } from "../signatures/headers.js";
 import { ModuleConstant } from "../syntax/declaration.js";
 import type { Source } from "./translation.js";
+
+// Of the files for all targets that are not in force.
+function exportedConstants(bindings: Bindings): PairIndex {
+    let result = new PairIndex();
+    const syntax = bindings.syntax();
+    for (let form = syntax.modules; form < syntax.formEnd(); form += 1) {
+        const file = syntax.file(form);
+        for (let word: uint32 = 0; word < file.parsed.rows.words.count(); word += 1) {
+            const value = bindings.exportedValue(new Id<string>(file.nameBase + word));
+            if (is<ConstantValue>(value)) result.insert(value.owner.position, 0, 0);
+        }
+    }
+    return move(result);
+}
 
 // The module constants of a project in declaration order, with their checked initializers.
 export class Initializers {
@@ -15,19 +30,25 @@ export class Initializers {
     private sources: Arena<Source>;
     private positions: PairIndex;
     private failed: PairIndex;
+    // The constants of a file for all targets that it does not export. Only what needs them asks for them.
+    private passive: PairIndex;
 
     constructor() {
         this.declarations = new IdList<Declaration>();
         this.sources = new Arena<Source>();
         this.positions = new PairIndex();
         this.failed = new PairIndex();
+        this.passive = new PairIndex();
     }
 
     number(this: mut<Initializers>, bindings: Bindings, tasks: mut<HeaderTasks>): void {
         const syntax = bindings.syntax();
+        const offered = exportedConstants(bindings);
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (!is<ModuleConstant>(syntax.production(bindings.definition(id)))) continue;
+            const node = bindings.definition(id);
+            if (!is<ModuleConstant>(syntax.production(node))) continue;
+            if (syntax.outlined(node) && offered.lookup(i, 0) === null) this.passive.insert(i, 0, 0);
             tasks.number(id, this.count());
             this.declarations.append(id);
         }
@@ -35,6 +56,8 @@ export class Initializers {
 
     count(): uint32 { return this.declarations.count(); }
     at(position: uint32): DeclarationId { return this.declarations.at(position); }
+
+    asked(id: DeclarationId): boolean { return this.passive.lookup(id.position, 0) === null; }
 
     has(id: DeclarationId): boolean { return this.positions.lookup(id.position, 0) !== null; }
 

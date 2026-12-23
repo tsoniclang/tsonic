@@ -320,6 +320,45 @@
           "refused": [{ "code": "SIG03", "at": "Indexed", "start": 27, "end": 34, "expected": 1, "actual": 0 }]
         }
       ]
+    },
+    {
+      "rule": "The file of a target and the file for all targets have the same Indexed",
+      "cases": [
+        {
+          "name": "in-both-files",
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": ["export class Row implements Indexed<int32> { items: int32[]; constructor() { this.items = [1, 2]; } count(): uint32 { return this.items.count; } at(position: uint32): borrow<int32, this> { return this.items[position]; } }", "export function sum(items: Indexed<int32>): int32 { let all: int32 = 0; for (const item of items) all = all * 10 + item; return all; }", "function known(): int32 { const items: int32[] = [3, 4]; return sum(items) * 100 + sum(new Row()); }", "export const both: int32 = known();", "export function run(): int32 { const items: int32[] = [5]; return sum(items) + both; }"] },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": ["export class Row implements Indexed<int32> { items: int32[]; constructor() { this.items = []; } count(): uint32 { return 0; } at(position: uint32): borrow<int32, this> { return this.items[position]; } }", "export function sum(items: Indexed<int32>): int32 { return 0; }", "export const both: int32 = 3412;", "export function run(): int32 { return 0; }"] }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "accepted": ["sum", "run"]
+        },
+        {
+          "name": "another-element",
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function sum(items: Indexed<int32>): int32 { return 0; }" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export function sum(items: Indexed<uint32>): int32 { return 0; }" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "refused": [
+            { "code": "LINK08", "at": "sum", "start": 16, "end": 19, "related": [{ "module": ["app", "p.ts"], "at": "sum", "start": 16, "end": 19 }], "spelling": "sum" }
+          ]
+        },
+        {
+          "name": "only-in-the-file-for-all-targets",
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function sum(items: int32[]): int32 { return 0; }" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export function sum(items: Indexed<int32>): int32 { return 0; }" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "refused": [
+            { "code": "LINK08", "at": "sum", "start": 16, "end": 19, "related": [{ "module": ["app", "p.ts"], "at": "sum", "start": 16, "end": 19 }], "spelling": "sum" }
+          ]
+        }
+      ]
     }
   ]
 }

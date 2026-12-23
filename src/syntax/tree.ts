@@ -1,17 +1,39 @@
 import { Id } from "../base/id.js";
+import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Activity } from "../diagnostics/dimensions.js";
 import type { Location, SourceIndex } from "../diagnostics/location.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { is, Error, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, Error, move, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import type { Items } from "../source/items.js";
-import type { ModuleKey } from "../source/project.js";
+import type { ModuleKey, UnitSource } from "../source/project.js";
 import type { Span } from "../source/span.js";
 import { Contract, ModuleConstant, Routine, TypeAlias } from "./declaration.js";
 import { type ParsedFile, SyntaxFile } from "./file.js";
 import type { NameId, Node, NodeId } from "./node.js";
 import type { Identifier, Production } from "./production.js";
+
+// The modules of the program in the order of their keys, then the files for all targets in the same order, then the source of
+// the language.
+export function compareUnits(left: UnitSource, right: UnitSource): int32 {
+    if (left.key().language() !== right.key().language()) return left.key().compare(right.key());
+    if (left.form() !== right.form()) return left.form() ? 1 : -1;
+    return left.key().compare(right.key());
+}
+
+// The files that are modules of the program, by the ids of their modules. They come first.
+function placesOf(sources: List<ParsedFile>): PairIndex {
+    let places = new PairIndex();
+    for (let position: uint32 = 0; position < rowCount(sources); position += 1) {
+        const file = rowAt(sources, position);
+        if (position !== 0 && compareUnits(rowAt(sources, position - 1).unit(), file.unit()) >= 0) {
+            throw new Error("Unordered project sources");
+        }
+        if (!file.unit().form() && !file.unit().key().language()) places.insert(file.unit().id().position, 0, position);
+    }
+    return move(places);
+}
 
 export class Syntax implements SourceIndex {
     private files: List<SyntaxFile>;
@@ -20,6 +42,12 @@ export class Syntax implements SourceIndex {
     private ends: Uint32Vector;
     private parents: Uint32Vector;
     private names: uint32;
+    // The files behind these are for all targets and not in force. Only their headers count.
+    readonly modules: uint32;
+    // The files by the ids of their modules.
+    private readonly places: PairIndex;
+    // The position of the source of the language. Null if the project does not have it.
+    private inner: uint32 | null;
     // The first definition of each file, and behind them the count of all.
     private firsts: Uint32Vector;
     // What is described and stated about declarations of these files.
@@ -33,11 +61,12 @@ export class Syntax implements SourceIndex {
         let nodes: uint32 = 0;
         for (let position: uint32 = 0; position < count; position += 1) {
             const file = rowAt(sources, position);
-            if (position !== 0 && rowAt(sources, position - 1).unit().key().compare(file.unit().key()) >= 0) {
-                throw new Error("Unordered project sources");
-            }
             nodes += file.count();
         }
+        let places = placesOf(sources);
+        this.modules = places.count();
+        this.inner = rowAt(sources, count - 1).unit().key().language() ? count - 1 : null;
+        this.places = move(places);
         for (let left: uint32 = 0; left < count - 1 - left; left += 1) swapRows(sources, left, count - 1 - left);
         this.units = new Uint32Vector(nodes);
         this.definitions = new Uint32Vector(nodes);
@@ -81,15 +110,18 @@ export class Syntax implements SourceIndex {
         this.firsts.append(this.definitions.count());
     }
 
-    // The position of the source of the language, or null if the project does not have it.
-    language(): uint32 | null {
-        const last = this.fileCount() - 1;
-        return this.file(last).parsed.unit().key().language() ? last : null;
-    }
+    language(): uint32 | null { return this.inner; }
+
+    // The end of the files that are for all targets and not in force.
+    formEnd(): uint32 { return this.inner ?? this.fileCount(); }
+
+    // The number of a file among the modules of the program. The source of the language is the last module.
+    moduleOf(file: uint32): uint32 { return file < this.modules ? file : this.modules; }
 
     // Takes the source of the language away. It is the last one, so nothing else changes its number.
     withdraw(this: mut<Syntax>): void {
-        if (this.language() === null) throw new Error("The project does not have the source of the language");
+        if (this.inner === null) throw new Error("The project does not have the source of the language");
+        this.inner = null;
         const file = popRow(this.files);
         this.units.truncate(file.start);
         this.names = file.nameBase;
@@ -104,6 +136,7 @@ export class Syntax implements SourceIndex {
     nameCount(): uint32 { return this.names; }
     fileCount(): uint32 { return rowCount(this.files); }
     file(position: owned<uint32>): borrow<SyntaxFile> { return rowAt(this.files, position); }
+    unitOf(node: NodeId): uint32 { return this.units.at(node.position); }
     fileOf(node: owned<NodeId>): borrow<SyntaxFile> { return rowAt(this.files, this.units.at(node.position)); }
 
     belongsTo(position: uint32, owner: uint32): boolean {
@@ -122,10 +155,9 @@ export class Syntax implements SourceIndex {
     definition(position: uint32): NodeId { return new Id<Node>(this.definitions.at(position)); }
 
     admitPass(phase: Activity, reports: mut<Reports>): boolean {
-        for (let position: uint32 = 0; position < this.fileCount(); position += 1) {
+        // The size of the source of the language is always the same.
+        for (let position: uint32 = 0; position < this.formEnd(); position += 1) {
             const file = this.file(position);
-            // Its size is always the same.
-            if (file.parsed.unit().key().language()) continue;
             if (!reports.admitWork(phase, file.parsed.count(), this.span(file.root()))) return false;
         }
         return true;
@@ -137,10 +169,26 @@ export class Syntax implements SourceIndex {
         return this.file(position).parsed.location(span);
     }
 
-    // The files have the order of their keys. Null for a module that nothing reaches.
-    find(key: ModuleKey): uint32 | null {
-        let start: uint32 = 0;
-        let limit = this.fileCount();
+    // The file in force for a file for all targets.
+    inForce(form: uint32): uint32 {
+        const module = this.file(form).parsed.unit().inForce();
+        const position = module === null ? null : this.places.lookup(module.position, 0);
+        if (position === null) throw new Error("Expected a file for all targets");
+        return position;
+    }
+
+    // A declaration of a file for all targets that is not in force.
+    outlined(node: owned<NodeId>): boolean {
+        const file = this.units.at(node.position);
+        return file >= this.modules && file < this.formEnd();
+    }
+
+    // Null for a module that nothing reaches.
+    find(key: ModuleKey): uint32 | null { return this.among(key, 0, this.modules) ?? this.among(key, this.modules, this.fileCount()); }
+
+    private among(key: ModuleKey, first: uint32, end: uint32): uint32 | null {
+        let start = first;
+        let limit = end;
         while (start < limit) {
             const width = limit - start;
             const middle = start + (width - width % 2) / 2;

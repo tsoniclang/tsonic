@@ -99,9 +99,34 @@ For the target `t` and the logical path `p.ts`:
 
 The identity of the module is `p.ts` in all cases. An import always writes `./p.ts`. An import of `./p.t.ts` is LINK01 with the name to write instead.
 
-**Form.** The exported names of `p.ts` with their kinds, types and rules. `p.t.ts` must have the same exports with the same types, parameter by parameter, including access, origins and bounds. Exported classes are compared by their public members and by everything that a user can rely on: values of constants, constructors, copying, loans, duty to finish, threads and whether a function can fail. What only a body shows, such as that a function cannot fail, is no promise of the module for all targets, because the body of a file that is not in force is not checked. It may not have more or fewer exports. A difference is LINK08 at the export in the file of the target, related to the one in `p.ts`.
+**Form.** The exported names of `p.ts` with their kinds, types and rules. `p.t.ts` must have the same exports with the same types, parameter by parameter, including access, origins and bounds. It may not have more or fewer exports. A difference is LINK08 at the export in the file of the target, or at the public member of an exported class, related to the one in `p.ts`. An export that is missing has its finding at the end of the file of the target.
 
-If a file of the target is in force, only the headers of `p.ts` are resolved, not its bodies. A library name that only its bodies use is not asked for.
+Only the headers of `p.ts` are used:
+
+| Rule | |
+| --- | --- |
+| F1 | A body is passed over and not read, so a mistake in it is found by a build that uses it. The initializer of a constant is part of the header. |
+| F2 | An import counts if a header uses its name. Other imports are not followed and not asked for, and neither is a name that no header uses. `export { a } from` always counts. |
+| F3 | The declarations of `p.ts` stand for those of `p.t.ts`. A type of `p.ts` is the same as the exported type with this name in the file of the target. A type that is not exported and that an exported type mentions corresponds to the type with its name and is compared too. All other types have to be the same declaration. |
+| F4 | `p.ts` is no module of the program: nobody can import it, a backend does not see it, and its constants are not in the output. Its bytes, nodes and work count for the limits. |
+| F5 | LINK08 is looked for when the headers of all files are without a finding. |
+| F6 | The file of a target is for this target only, so it can import modules for this target. `p.ts` cannot (LINK09). |
+
+What is compared:
+
+| Export | Has to be the same |
+| --- | --- |
+| function | the number of functions with the name. For each: type parameters with their kinds and bounds, inputs with their access, result with its origins. Names of inputs can differ. |
+| class | type parameters, also whether an argument can be `void`; public fields with type, access and `readonly`; public methods, static functions and operators, each like a function; whether and how a program can construct it; `@reference`; copying; the interfaces that it implements; the loans that a value has inside, by the names of the fields that hold them; `@drop` and `@finish`; for which type arguments a value can go to another thread or be read there |
+| interface | type parameters and requirements |
+| alias | type parameters and the type |
+| constant | the type and the value |
+| something passed on from another module | the declaration |
+
+- **Private members can differ**, except for what the table says about loans, `@drop`, `@finish` and threads, because a user can rely on these.
+- **What is stated about a declaration without a body** ([part 14](14-descriptions.md), section 4) belongs to each target. `declare` in `p.ts` says only what its text says, so nothing has to be stated about it, and facts of the target are not compared with it. For such a class, threads and the comparison of two values are not compared, and neither are the threads of a class that contains one.
+- **What only a body shows**, such as that a function cannot fail, is no promise of the module for all targets, because the body of a file that is not in force is not read.
+- **Value of a constant.** Only exported constants are computed, and what they need. A function of `p.ts` cannot run, because its body is not read. An exported constant that calls one is LINK08 at the call in `p.ts`. The function then belongs into a module of its own, which both files import. **Reason:** a program can use the value in a type, so a value that nobody has compared would be a promise without a check.
 
 **Native files.** A module in force can contain external declarations (`declare function`, `declare class`). They are implemented by the native file beside it with the same name and an ending that the target names: `.mjs`, `.cs`, `.mojo`, `.rs`. The build of the target compiles it into the program. A missing file or a missing function is an error of the target at the declaration.
 
@@ -230,7 +255,7 @@ A stage before the check. The compiler says what it needs, and the caller suppli
 
 1. *Admission* checks new rows of the caller and adds them to the catalog, the paths and the answers. A row is checked once. After the first `wanted`, roots and limits are fixed.
 2. *Closure* parses what is reached and not parsed yet, and connects each import with its module. An import without an answer stays open and is tried again after the next admission.
-3. At the end the files are put in the order of their keys. So nothing after this stage depends on the order of the answers. Totals of work and nodes do not depend on it either. If a limit is exhausted, the place that is named follows the order in which the sources came.
+3. At the end the files are put in the order of their keys, and files for all targets that are not in force stand behind all others. So the modules of the program, their declarations and their constants have the numbers that they would have without them. So nothing after this stage depends on the order of the answers. Totals of work and nodes do not depend on it either. If a limit is exhausted, the place that is named follows the order in which the sources came.
 
 ## 8. Building
 
@@ -277,9 +302,15 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 | --- | --- | --- |
 | project/project | the project of a caller: its rows and the state of collecting | checking a row |
 | project/collection | the stage: admission, closure, state, the outcome that it ends with | the names of a request |
-| project/wanted | requests: modules that are missing, with the names used; spelled members | finding them |
+| project/wanted | requests: modules that are missing, with the names used; candidates for ambient modules; spelled members | finding them |
+| project/places | the place of a finding, in a source or in the settings of a package | the text of the settings |
 | names/namespaces | `import * as`: names behind a point | a value for a module |
-| signatures/form (not written yet) | compares a file of a target with its form | choosing the file |
+| names/ambient | the ambient modules of each package, and what one can offer for a name | looking into a module |
+| names/ambient-names | a name that a file, its imports and the language do not explain | the order of the look-up |
+| names/outline | which imports of a file for all targets a header uses | resolving a name |
+| signatures/form | compares a file of a target with the file for all targets | choosing the file, values |
+| signatures/counterpart | the type in the file of the target that corresponds to a type of the other file | what has to be the same |
+| program/fixed-values | whether two computed constants are the same | computing them |
 
 In the tree `n.File` in the place of a type or after `new` is one name with a point, because nothing else can stand there. `n.read` in an expression stays a member, because a local `n` can hide the module. `names` decides and records at the member which declaration it denotes. The later stages ask one function of `Bindings` whether a node is a name, and do not look at the form.
 

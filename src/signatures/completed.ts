@@ -1,5 +1,5 @@
 import type { Bindings } from "../names/scopes.js";
-import { sendable } from "../names/standard.js";
+import { sendable, type ThreadCapability } from "../names/standard.js";
 import { type List, popRow, rowCount } from "../platform/list.js";
 import { Id } from "../base/id.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -24,7 +24,7 @@ import type { SignatureFormation } from "./annotations.js";
 import { CallableOrigins, resultBinding } from "./origins.js";
 import { Storage } from "./storage.js";
 import { permitsThreads, type ThreadInput } from "./applications.js";
-import { ThreadBounds, ThreadClaim } from "./threads.js";
+import { ThreadBounds, ThreadClaim, type ThreadNeeds } from "./threads.js";
 
 export class Members {
     contracts: Contracts;
@@ -136,6 +136,11 @@ export class Headers {
     permitsThreads(this: mut<Headers>, syntax: Syntax, parameter: Variable, input: ThreadInput, reports: mut<Reports>): boolean {
         const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
         return permitsThreads(bounds, parameter, input, this.claims, reports);
+    }
+
+    threadNeeds(syntax: Syntax, type: TypeId, capability: ThreadCapability, reports: mut<Reports>, site: Span): ThreadNeeds {
+        const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
+        return bounds.needs(new ThreadClaim(site, type, capability), reports);
     }
 
     claimMark(): uint32 { return rowCount(this.claims); }

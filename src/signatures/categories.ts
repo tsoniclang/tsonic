@@ -41,7 +41,9 @@ export class ClassRule implements ImplicitlyCopyable {
     copied(): boolean { return this.category.same(categoryHandle) || this.category.same(categoryValue); }
 }
 
+// Nothing is stated about a file for all targets that is not in force.
 function externalClass(syntax: Syntax, node: NodeId): boolean {
+    if (syntax.outlined(node)) return false;
     const data = syntax.production(node);
     return is<Contract>(data) && data.role.same(contractExternalClass);
 }

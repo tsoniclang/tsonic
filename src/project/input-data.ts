@@ -107,11 +107,29 @@ export class SourceInput {
     readonly key: ModuleKey;
     paths: SourcePaths;
     readonly bytes: InputBytes;
+    // The file for all targets of a module that has one for this target.
+    readonly form: boolean;
 
-    constructor(key: ModuleKey, bytes: owned<InputBytes>) {
+    constructor(key: ModuleKey, bytes: owned<InputBytes>, form: boolean) {
+        this.form = form;
         this.key = key;
         this.paths = new SourcePaths(key.module, key.module);
         this.bytes = move(bytes);
+    }
+}
+
+// One entry of the ambient modules of a package. The place is in its settings.
+export class AmbientInput {
+    readonly settings: ModuleKey;
+    readonly specifier: string;
+    readonly start: uint32;
+    readonly end: uint32;
+
+    constructor(settings: ModuleKey, specifier: string, start: uint32, end: uint32) {
+        this.settings = settings;
+        this.specifier = specifier;
+        this.start = start;
+        this.end = end;
     }
 }
 
@@ -156,6 +174,7 @@ export class ProjectInput {
     mappings: List<Route>;
     restrictions: List<ModuleKey>;
     refusals: List<Refusal>;
+    ambients: List<AmbientInput>;
     descriptions: List<DescribedInput>;
     statements: List<StatementInput>;
     omitted: List<OmittedRow>;
@@ -174,6 +193,7 @@ export class ProjectInput {
         this.mappings = createList<Route>();
         this.restrictions = createList<ModuleKey>();
         this.refusals = createList<Refusal>();
+        this.ambients = createList<AmbientInput>();
         this.descriptions = createList<DescribedInput>();
         this.statements = createList<StatementInput>();
         this.omitted = createList<OmittedRow>();
@@ -200,9 +220,9 @@ export class ProjectInput {
         if (this.described && this.late === null) this.late = field;
     }
 
-    module(this: mut<ProjectInput>, key: ModuleKey, bytes: owned<InputBytes>): void {
-        this.source("module");
-        appendRow(this.inputs, new SourceInput(key, move(bytes)));
+    module(this: mut<ProjectInput>, key: ModuleKey, bytes: owned<InputBytes>, form: boolean): void {
+        this.source(form ? "form" : "module");
+        appendRow(this.inputs, new SourceInput(key, move(bytes), form));
     }
 
     root(this: mut<ProjectInput>, key: ModuleKey): void {
@@ -220,6 +240,11 @@ export class ProjectInput {
     restrict(this: mut<ProjectInput>, key: ModuleKey): void {
         this.source("restriction");
         appendRow(this.restrictions, key);
+    }
+
+    ambient(this: mut<ProjectInput>, row: owned<AmbientInput>): void {
+        this.source("ambient");
+        appendRow(this.ambients, move(row));
     }
 
     refuse(this: mut<ProjectInput>, refusal: owned<Refusal>): void { appendRow(this.refusals, move(refusal)); }

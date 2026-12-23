@@ -167,7 +167,7 @@ export class HeaderTasks {
                     }
                 }
             }
-            if ((is<Routine>(data) || is<Constructor>(data)) && externalOperation(data)) {
+            if ((is<Routine>(data) || is<Constructor>(data)) && externalOperation(data) && !syntax.outlined(definition)) {
                 const rules = contractOf(bindings, new ExternalHead(definition, type, this.ownerType(bindings, id), receiver), this.table, reports);
                 if (rules === null) return !reports.stopped();
                 external = this.rows.contract(move(rules));

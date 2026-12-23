@@ -33,7 +33,7 @@ export class ParsedFile {
     count(): uint32 { return this.rows.count(); }
     complete(): boolean { return this.rows.complete; }
     location(span: Span): Location {
-        return new Location(span, this.unit(), this.cursor.lineAt(span.start()));
+        return Location.source(span, this.unit(), this.cursor.lineAt(span.start()));
     }
 
     copiedLines(): Lines { return this.cursor.copiedLines(); }

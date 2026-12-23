@@ -1,6 +1,6 @@
-import { type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { routineMethod } from "../syntax/declaration-roles.js";
-import { Routine, Field } from "../syntax/declaration.js";
+import { type borrow, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { contractExternalClass, routineMethod } from "../syntax/declaration-roles.js";
+import { Contract, Routine, Field } from "../syntax/declaration.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
 import { kindApplication, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf, kindShared,
     kindStaticValue, kindTypeConstructor, kindUnion, kindVariable, kindVoid, kindWeak, kindWildcard, lengthVaries, kindMap,
@@ -30,6 +30,31 @@ export class ThreadClaim implements ImplicitlyCopyable {
         this.site = site;
         this.type = type;
         this.capability = capability;
+    }
+}
+
+// What a class needs of its type arguments before another thread can have a value of it, or read one.
+export class ThreadNeeds {
+    readonly possible: boolean;
+    // False if it depends on a class about which nothing is stated.
+    readonly stated: boolean;
+    private readonly required: PairIndex;
+
+    constructor(possible: boolean, stated: boolean, required: owned<PairIndex>) {
+        this.possible = possible;
+        this.stated = stated;
+        this.required = move(required);
+    }
+
+    same(other: ThreadNeeds): boolean {
+        if (!this.stated || !other.stated) return true;
+        if (this.possible !== other.possible) return false;
+        if (!this.possible) return true;
+        if (this.required.count() !== other.required.count()) return false;
+        for (let row: uint32 = 0; row < this.required.count(); row += 1) {
+            if (other.required.lookup(this.required.leftAt(row), this.required.rightAt(row)) === null) return false;
+        }
+        return true;
     }
 }
 
@@ -103,15 +128,30 @@ export class ThreadBounds {
         return move(methods);
     }
 
+    // The type is a class with its own parameters as arguments.
+    needs(claim: ThreadClaim, reports: mut<Reports>): ThreadNeeds {
+        let methods = new IdList<Declaration>();
+        let derivation = new Derivation(this.types.nominalOwner(claim.type));
+        const root = new Demand(new ReceiverId(0), claim.type, claim.capability);
+        const possible = derivation.derive(this, root, methods, reports, claim.site);
+        return new ThreadNeeds(possible, derivation.stated, derivation.required());
+    }
+
     private derive(claim: ThreadClaim, methods: mut<IdList<Declaration>>, reports: mut<Reports>): boolean {
-        let derivation = new Derivation();
+        let derivation = new Derivation(null);
         const root = new Demand(new ReceiverId(0), claim.type, claim.capability);
         return derivation.derive(this, root, methods, reports, claim.site);
     }
 }
 
 class Derivation {
-    constructor() {
+    // The class whose parameters stay open.
+    private readonly open: DeclarationId | null;
+    stated: boolean;
+
+    constructor(open: DeclarationId | null) {
+        this.open = open;
+        this.stated = true;
         this.known = new PairIndex();
         this.classes = createList<Requirements>();
         this.pending = createList<Demand>();
@@ -120,6 +160,16 @@ class Derivation {
     private known: PairIndex;
     private classes: List<Requirements>;
     private pending: List<Demand>;
+
+    required(): PairIndex {
+        let result = new PairIndex();
+        const inputs: borrow<List<Input>> = rowAt(this.classes, 0).inputs;
+        for (let index: uint32 = 0; index < rowCount(inputs); index += 1) {
+            const input: Input = rowAt(inputs, index);
+            result.insert(input.position, key(input.capability), 0);
+        }
+        return move(result);
+    }
 
     private demand(this: mut<Derivation>, receiver: ReceiverId, type: TypeId, capability: ThreadCapability): void {
         let owner = editRow(this.classes, receiver.position);
@@ -138,6 +188,12 @@ class Derivation {
         const syntax: borrow<Syntax> = bounds.syntax;
         const annotations: borrow<Annotations> = bounds.annotations;
         const target = types.nominalOwner(demand.type);
+        const declared = syntax.definition(target.position);
+        const contract = syntax.production(declared);
+        if (is<Contract>(contract) && contract.role.same(contractExternalClass) && syntax.outlined(declared)) {
+            this.stated = false;
+            return true;
+        }
         const stated = crosses(syntax, syntax.definition(target.position), demand.capability);
         if (stated !== null) return stated;
         const slot = rowCount(this.classes);
@@ -193,7 +249,7 @@ class Derivation {
     derive(this: mut<Derivation>, bounds: ThreadBounds, root: Demand, methods: mut<IdList<Declaration>>, reports: mut<Reports>,
         site: Span): boolean {
         const types: borrow<Types> = bounds.types;
-        appendRow(this.classes, new Requirements(null));
+        appendRow(this.classes, new Requirements(this.open));
         this.demand(root.receiver, root.type, root.capability);
         while (rowCount(this.pending) !== 0) {
             if (!reports.admitWork(chargeRelation, 1, site)) return false;

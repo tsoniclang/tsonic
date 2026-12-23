@@ -18,7 +18,7 @@ import { appendScalar, appendText, createText, finishText, type TextPieces } fro
 import type { Catalog } from "../source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, type Fact } from "../source/facts.js";
 import { inputFormNamed, Item, Items, itemMember, ItemPlace, itemType, itemWhole, memberName, Omission } from "../source/items.js";
-import { type ModuleId, ModuleKey, SourcePaths } from "../source/project.js";
+import { DescribedUnit, type ModuleId, ModuleKey, SourcePaths } from "../source/project.js";
 import { classRole, contractExternalClass } from "../syntax/declaration-roles.js";
 import { Constructor, Contract, externalOperation, Parameter, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
@@ -237,7 +237,7 @@ class Description {
         const empty = new IdList<ModuleKey>();
         const references = move(this.references);
         this.references = move(empty);
-        catalog.add(key, new SourcePaths(key.module, native), new SourceText(text, bytes), move(references));
+        catalog.add(key, new SourcePaths(key.module, native), new SourceText(text, bytes), new DescribedUnit(move(references)));
         return bytes;
     }
 }

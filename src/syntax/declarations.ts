@@ -11,8 +11,7 @@ import { tokenAssign, tokenAt, tokenComma, tokenEnd, tokenExport, tokenFunction,
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { SourceCursor } from "../source/cursor.js";
-import type { SourceText } from "../platform/text.js";
-import type { ModuleKey, UnitSource } from "../source/project.js";
+import type { UnitSource } from "../source/project.js";
 import { Span } from "../source/span.js";
 import { move, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Child } from "./children.js";
@@ -31,10 +30,13 @@ import { ParsedFile } from "./file.js";
 class Parser {
     private scanner: Scanner;
     private depth: uint32;
+    // Only the headers of this file count.
+    private readonly headers: boolean;
 
-    constructor(key: ModuleKey, source: SourceText, cursor: mut<SourceCursor>) {
+    constructor(unit: UnitSource, cursor: mut<SourceCursor>) {
         this.depth = 0;
-        this.scanner = new Scanner(key, source, cursor);
+        this.headers = unit.form();
+        this.scanner = new Scanner(unit.key(), unit.text(), cursor);
     }
 
     parse(this: owned<Parser>, unit: owned<UnitSource>, reports: mut<Reports>): FileTree | null {
@@ -109,7 +111,7 @@ class Parser {
         let decorator: Child | null = null;
         if (this.scanner.kind().same(tokenAt)) {
             decorator = events.nextChild(0);
-            let reader = new Members(this.scanner, false);
+            let reader = new Members(this.scanner, false, this.headers);
             const site = reader.decorator(events, reports);
             if (site === null) return false;
             if (!exported && this.scanner.kind().same(tokenExport)) {
@@ -141,7 +143,7 @@ class Parser {
                 if (!this.scanner.kind().same(tokenEnd)) return unsupported(this.scanner, reports, form);
                 return failure(this.scanner, reports, "RBrace", form);
             }
-            let members = new Members(this.scanner, external);
+            let members = new Members(this.scanner, external, this.headers);
             if (contract) {
                 if (!members.requirement(events, reports)) return false;
             } else if (!members.member(events, reports)) {
@@ -208,7 +210,7 @@ class Parser {
         let events = new Completions();
         const name = this.scanner.span();
         if (!binding(this.scanner, events, reports)) return false;
-        let reader = new Members(this.scanner, external);
+        let reader = new Members(this.scanner, external, this.headers);
         if (!reader.callable(routineFunction, new Opening(start, 0, plain, exported, modifier), name, events, reports)) {
             this.depth = reader.unclosed;
             return false;
@@ -243,7 +245,7 @@ class Parser {
 export function parseModule(unit: owned<UnitSource>, reports: mut<Reports>): ParsedFile | null {
     if (!reports.admitNodes(chargeModule, 1, new Span(unit.key(), 0, 0))) return null;
     let cursor = new SourceCursor(unit.text());
-    const rows = new Parser(unit.key(), unit.text(), cursor).parse(move(unit), reports);
+    const rows = new Parser(unit, cursor).parse(move(unit), reports);
     if (rows === null) return null;
     while (cursor.read() !== null) continue;
     return new ParsedFile(move(rows), move(cursor));

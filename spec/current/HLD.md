@@ -102,7 +102,7 @@ Sets without data (punctuation, operators, numeric domains) are not unions of em
 
 **A library of a platform** *(functions and constants are built, classes are not)* is a module like every other one after collecting: text, one contract for each external operation, and a link for the backend. No stage asks where a module came from. A question that a stage has about a declaration has a place in the description, and a missing answer is either a careful value that only forbids more, or the declaration is left out with a reason. ([Descriptions](lld/14-descriptions.md))
 
-**Names of the language** are in no module. A name is looked up in the file, then in the language, then in the ambient modules of the package *(ambient modules: not built)*. Syntax leads to a role of the language directly and not through a name.
+**Names of the language** are in no module. A name is looked up in the file, then in the language, then in the ambient modules of the package. Syntax leads to a role of the language directly and not through a name.
 
 ## 4. Typing
 

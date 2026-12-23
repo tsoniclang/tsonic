@@ -1,21 +1,23 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { issueBIND01, issueBODY05, issueLINK03, issueLINK04, issueLINK05, issueLINK10 } from "../diagnostics/codes.js";
+import { issueBIND01, issueBODY05, issueLINK02, issueLINK03, issueLINK04, issueLINK05, issueLINK10 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { is, move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { is, move, Error, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Link, ModuleList } from "../syntax/declaration.js";
 import { moduleExportList, moduleTypeExport, moduleTypeImport, namespaceLink, typeOnlyLink } from "../syntax/declaration-roles.js";
 import type { SyntaxFile } from "../syntax/file.js";
 import type { NameId, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
+import { AmbientConflict, ambientFinding, AmbientFailure, type AmbientMatch, type AmbientModule, AmbientOmission, AmbientRestriction,
+    Ambients } from "./ambient.js";
 import type { Closure, ModuleTarget } from "./closure.js";
 import { Components } from "./components.js";
 import { definitionName, nameId, spelling } from "./declaration.js";
 import type { Heads } from "./heads.js";
-import { DeclaredType, firstSource, NamedLink, NamespaceValue, Targets, type TypeTarget, type ValueBinding } from "./symbol.js";
+import { DeclaredType, firstSource, NamedLink, NamespaceValue, sameType, sameValue, Targets, type TypeTarget, type ValueBinding } from "./symbol.js";
 
 class Edge implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -79,6 +81,8 @@ class Group {
         const first = firstSource(answer.value);
         this.valueSite = first === null ? null : definitionName(syntax, syntax.definition(first.position));
     }
+
+    site(): NodeId | null { return this.typeSite ?? this.valueSite; }
 
     waiting(): boolean { return is<Waiting>(this.state); }
     resolving(): boolean { return is<Active>(this.state); }
@@ -166,6 +170,14 @@ function select(syntax: Syntax, heads: Heads, edge: Edge, available: Targets | n
     return new NamedLink(source, available.type, edge.typeOnly ? null : available.value);
 }
 
+// The meaning of both, or null if they are different declarations. One of them can offer the type only.
+function shared(left: Targets, right: Targets): Targets | null {
+    const type = left.type !== null && right.type !== null;
+    const value = left.value !== null && right.value !== null;
+    if ((!type && !value) || (type && !sameType(left.type, right.type)) || (value && !sameValue(left.value, right.value))) return null;
+    return new Targets(left.type ?? right.type, left.value ?? right.value);
+}
+
 // A module has no export with the name behind `n.`. It can have a declaration that is not exported.
 export class MissingMember implements ImplicitlyCopyable {
     readonly hidden: NodeId | null;
@@ -180,8 +192,10 @@ export class Links {
     private resolved: List<NamedLink>;
     // The first list that passes `Indexed` of the language on.
     indexed: NodeId | null;
+    private ambients: Ambients;
 
-    private constructor() {
+    private constructor(ambients: owned<Ambients>) {
+        this.ambients = move(ambients);
         this.imports = new PairIndex();
         this.exports = new PairIndex();
         this.groups = createList<Group>();
@@ -191,7 +205,7 @@ export class Links {
     }
 
     static bind(syntax: Syntax, closure: Closure, heads: Heads, reports: mut<Reports>): Links | null {
-        let links = new Links();
+        let links = new Links(closure.ambients.copied());
         const order = new Components(syntax, closure);
         let stack = new IdList<Group>();
         for (let component: uint32 = 0; component < order.count(); component += 1) {
@@ -206,6 +220,7 @@ export class Links {
                 if (!links.resolve(syntax, heads, stack, reports)) return null;
             }
         }
+        if (!links.admitAmbients(syntax, heads, reports)) return null;
         return move(links);
     }
 
@@ -228,6 +243,7 @@ export class Links {
             if (remote) path += 1;
             for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
                 const node = syntax.child(item, data.links.first + slot);
+                if (!closure.follows(file.parsed, position, data, node.position - file.start)) continue;
                 const edge = new Edge(syntax, node, source, remote, typed);
                 const name = nameId(syntax, edge.bound);
                 const next = rowCount(this.groups);
@@ -251,6 +267,12 @@ export class Links {
                 continue;
             }
             const target = edge.key === null ? null : this.group(edge.key, edge.external);
+            const ambient = target === null && !edge.external ? this.unread(syntax, edge) : null;
+            if (ambient !== null) {
+                editRow(this.groups, ambient).begin();
+                stack.append(new Id<Group>(ambient));
+                continue;
+            }
             if (target !== null && rowAt(this.groups, target).waiting()) {
                 editRow(this.groups, target).begin();
                 stack.append(new Id<Group>(target));
@@ -292,9 +314,15 @@ export class Links {
         }
         const declared = edge.key === null ? null : heads.direct(syntax, edge.key, edge.external);
         const absent = declared === null || (declared.type === null && declared.value === null);
-        // A list without a path can pass a name of the language on.
-        const direct = absent && !edge.external ? heads.language(spelling(syntax, edge.requested)) : declared;
-        return select(syntax, heads, edge, direct, reports);
+        if (!absent || edge.external) return select(syntax, heads, edge, declared, reports);
+        // A list without a path can pass on a name of the language or of an ambient module.
+        const name = spelling(syntax, edge.requested);
+        const language = heads.language(name);
+        const match: AmbientMatch | null = language ?? this.ambient(syntax, heads, source.position, name);
+        if (match === null || is<Targets>(match)) return select(syntax, heads, edge, match, reports);
+        const finding = ambientFinding(match, syntax.span(edge.requested), name);
+        if (finding !== null) reports.report(move(finding));
+        return null;
     }
 
     link(node: NodeId): NamedLink | null {
@@ -308,8 +336,7 @@ export class Links {
     }
 
     // The export behind `n.`. The answer is null if another place has the finding.
-    member(syntax: Syntax, heads: Heads, space: NamespaceValue, name: string): Targets | MissingMember | null {
-        const source = space.module;
+    member(syntax: Syntax, heads: Heads, source: Id<SyntaxFile>, name: string): Targets | MissingMember | null {
         const file = syntax.file(source.position);
         const key = file.findName(name);
         const position = key === null ? null : this.group(key, true);
@@ -322,6 +349,68 @@ export class Links {
         return new MissingMember(hidden === null ? null : definitionName(syntax, hidden));
     }
 
+    // An export of an ambient module that is asked for and was not read yet.
+    private unread(syntax: Syntax, edge: Edge): uint32 | null {
+        const source = edge.source;
+        if (source === null) return null;
+        const name = spelling(syntax, edge.requested);
+        const key = syntax.file(source.position).parsed.unit().key();
+        for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
+            const row = this.ambients.among(position, source.position, key);
+            const word = row === null ? null : syntax.file(row.module.position).findName(name);
+            const group = word === null ? null : this.group(word, true);
+            if (group !== null && rowAt(this.groups, group).waiting()) return group;
+        }
+        return null;
+    }
+
+    // What the ambient modules of its package offer to a file under this name. Null if none has it.
+    ambient(syntax: Syntax, heads: Heads, file: uint32, name: string): AmbientMatch | null {
+        let match: AmbientMatch | null = null;
+        const key = syntax.file(file).parsed.unit().key();
+        for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
+            const row = this.ambients.among(position, file, key);
+            const found = row === null ? null : this.offered(syntax, heads, row, name);
+            if (row === null || found === null) continue;
+            if (is<AmbientFailure>(found)) return found;
+            if (match === null) match = is<Targets>(found) && !this.ambients.allowed(row, file) ? new AmbientRestriction(row) : found;
+            else {
+                const both = is<Targets>(match) && is<Targets>(found) ? shared(match, found) : null;
+                if (both === null) return new AmbientConflict(row);
+                match = both;
+            }
+        }
+        return match === null && this.ambients.lacks(key.instance) ? new AmbientFailure() : match;
+    }
+
+    private offered(syntax: Syntax, heads: Heads, row: AmbientModule, name: string): Targets | AmbientOmission | AmbientFailure | null {
+        const found = this.member(syntax, heads, row.module, name);
+        if (found === null) return new AmbientFailure();
+        if (is<Targets>(found)) return found;
+        const left = syntax.items.left(syntax.file(row.module.position).parsed.unit().key(), name);
+        return left === null ? null : new AmbientOmission(syntax.items.omission(left).reason);
+    }
+
+    // An ambient module cannot have a name of the language, unless it passes on what the language means by it.
+    private admitAmbients(syntax: Syntax, heads: Heads, reports: mut<Reports>): boolean {
+        for (let position: uint32 = 0; position < this.ambients.count(); position += 1) {
+            const row = this.ambients.at(position);
+            const file = syntax.file(row.module.position);
+            for (let word: uint32 = 0; word < heads.core.count(); word += 1) {
+                const name = heads.core.at(word).name;
+                const found = this.offered(syntax, heads, row, name);
+                const own = heads.language(name);
+                if (found === null || is<AmbientFailure>(found)
+                    || (is<Targets>(found) && own !== null && shared(found, own) !== null)) continue;
+                const key = file.findName(name);
+                const site = key === null ? null : this.exportSite(syntax, heads, key);
+                const related = site === null ? null : syntax.span(site);
+                if (!reports.report(Finding.named(issueLINK02, row.place, name, related))) return false;
+            }
+        }
+        return true;
+    }
+
     type(heads: Heads, name: NameId): TypeTarget | null {
         const position = this.group(name, false);
         return position === null ? heads.namedType(name) : rowAt(this.groups, position).answer.type;
@@ -330,6 +419,19 @@ export class Links {
     value(heads: Heads, name: NameId, external: boolean): ValueBinding | null {
         const position = this.group(name, external);
         return position === null ? heads.value(name, external) : rowAt(this.groups, position).answer.value;
+    }
+
+    exportedType(syntax: Syntax, heads: Heads, name: NameId): TypeTarget | null {
+        const position = this.group(name, true);
+        return position === null ? heads.direct(syntax, name, true).type : rowAt(this.groups, position).answer.type;
+    }
+
+    // The name in a list, or that of the declaration.
+    exportSite(syntax: Syntax, heads: Heads, name: NameId): NodeId | null {
+        const position = this.group(name, true);
+        if (position !== null) return rowAt(this.groups, position).site();
+        const definition = heads.definition(syntax, name);
+        return definition === null ? null : definitionName(syntax, definition);
     }
 
     importedType(name: NameId): NodeId | null {

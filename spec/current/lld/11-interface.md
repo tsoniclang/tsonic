@@ -134,7 +134,7 @@ Whole programs with their outcome are [cases](12-cases.md).
 
 ## With parts 13 and 14
 
-Not built yet: `target` of `createProject`, `addForm`, `useAmbient`, `stateCondition`, `stateRelease`, `stateUses`, `stateSupplies` and `stateNote`.
+Not built yet: `stateCondition`, `stateRelease`, `stateUses`, `stateSupplies` and `stateNote`.
 
 The functions with which a caller answers the collecting stage and describes a library. There is no second way to give a contract: a function of the platform list, one in a native file and one of a library all state facts about an id.
 
@@ -149,11 +149,12 @@ The functions with which a caller answers the collecting stage and describes a l
 
 | Function | Meaning |
 | --- | --- |
-| `createProject(application, target)` | `target` is the name for messages and for the codes LINK08 and LINK09. The compiler compares it with nothing. |
-| `addModule`, `nameModule`, `addRoot`, `mapModule` | as today |
-| `addForm(project, instance, module, bytes)` | the file for all targets, when the file of the target is in force. Only its headers are used. |
+| `createProject`, `addModule`, `nameModule`, `addRoot`, `mapModule` | as in section 3. The compiler does not get the name of the target: only the caller writes messages, and it knows the name. |
+| `addForm(project, instance, module, bytes)` | the file for all targets, when the file of the target is in force. Only its headers are used (part 13, section 4). It has a key of its own, like every file. `nameModule` gives its paths. Its logical path is that of the file in force, which has to be added before or in the same round. |
 | `restrictModule(project, instance, module)` | the module exists for this target only (LINK09) |
-| `useAmbient(project, instance, specifier, path, start, end)` | an ambient module of a package, with its place in `tsonic.json` for messages |
+| `useAmbient(project, instance, specifier, path, start, end)` | one entry of `ambient` of a package, a name of a library. `path`, `start` and `end` say where it stands in `tsonic.json`, for messages. No module of the package has the name `path`. |
+
+A finding can be at such a place. Its `module` and its `path` are `path`, and its `line` and `column` are null, because the compiler does not have the text of the settings.
 
 **Collecting**
 
