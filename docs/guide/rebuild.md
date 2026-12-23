@@ -125,7 +125,7 @@ expression, and with nothing else.
 ## Build the compiler with itself
 
 The [low-level design](../../spec/current/lld/10-self-build.md) says which generations there are and which must be equal.
-Put `tsonic` and `tsonic-js` side by side and start in `tsonic`.
+Put `tsonic`, `tsonic-js` and [`node-js`](https://github.com/tsoniclang/node-js), the library that the command uses, side by side and start in `tsonic`.
 
 ```sh
 node scripts/build.mjs
