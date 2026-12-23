@@ -62,7 +62,7 @@ State: decided by Jeswin and agreed with Codex on 2026-12-23. Not built yet. Thi
 
 ## 4. JavaScript
 
-- Each different pattern with its flags is one private object of the engine in a module, made when the module is loaded, with the flags of the program and `d`, `g` and `u`. An operation that needs no groups, such as `test`, can use a second object without `d`, if that is measured to be faster. No operation gives the object to a program.
+- Each different literal with its flags is one private object of the engine in a module, made when the module is loaded. `new RegExp` makes its object when it runs, and no list keeps it. Both are made with the flags of the program and `d`, `g` and `u`. An operation that needs no groups, such as `test`, can use a second object without `d`, if that is measured to be faster. No operation gives the object to a program.
 - The runtime sets `lastIndex` immediately before each `exec`, copies everything that it needs from the result, and moves its own place on before it calls code of the program or gives a match to it. Nothing is read from the object in a later step, also not after an error. So a pattern can be used inside of its own callback and by several loops in turns. Each worker has its own objects.
 - `by` as a text is put in directly, and not through `replace` of JavaScript, where `$&` has a meaning.
 - This holds for programs in Tsonic. JavaScript code in the same process can still see the old static fields such as `RegExp.$1`.
