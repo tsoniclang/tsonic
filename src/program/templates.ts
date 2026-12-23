@@ -1,3 +1,4 @@
+import { Sources } from "./sources.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -19,32 +20,8 @@ import { Demand } from "./demand.js";
 import { Groups } from "./groups.js";
 import { Expansion, Shared } from "./instantiate.js";
 import { Facts, Pending } from "./pending.js";
-import { check, generic, type Source } from "./translation.js";
+import { check, generic } from "./translation.js";
 
-
-// A helper can enter a template, one or more private requests, and the executable.
-class Sources {
-    private positions: PairIndex;
-    private checked: Arena<Source>;
-    saving: boolean;
-
-    constructor() {
-        this.positions = new PairIndex();
-        this.checked = new Arena<Source>();
-        this.saving = false;
-    }
-
-    translate(this: mut<Sources>, headers: mut<Headers>, demand: mut<Demand>, id: DeclarationId,
-        output: mut<Arena<Constant>>, reports: mut<Reports>): List<Body> | null {
-        const prior = this.positions.lookup(id.position, 0);
-        if (prior !== null) return this.checked.at(new Id<Source>(prior)).translate(headers, demand, output, reports);
-        const source = check(demand.bindings, headers, id, reports);
-        if (source === null) return null;
-        const result = source.translate(headers, demand, output, reports);
-        if (this.saving) this.positions.insert(id.position, 0, this.checked.add(move(source)).position);
-        return move(result);
-    }
-}
 
 class ProofWork {
     pending: Pending;
@@ -143,7 +120,7 @@ class Proof {
 export class Templates {
     private groups: Arena<Proof>;
     private owners: PairIndex;
-    private sources: Sources;
+    sources: Sources;
 
     constructor() {
         this.groups = new Arena<Proof>();
@@ -171,6 +148,7 @@ export class Templates {
     }
 
     prove(this: mut<Templates>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+        if (!this.sources.prepare(bindings, headers, reports)) return false;
         let group = new Demand(bindings, true);
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);

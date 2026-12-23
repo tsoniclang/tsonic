@@ -160,6 +160,8 @@ export class Bindings {
 
     finFactory(call: NodeId): CoreDeclaration | null { return this.rows.finFactory(this.tree, call); }
 
+    hasRequests(id: DeclarationId): boolean { return this.rows.required.lookup(id.position, 0) !== null; }
+
     callTarget(call: NodeId): ValueBinding | null { return this.rows.callTarget(this.tree, call); }
 
     value(node: NodeId): ValueBinding | null {

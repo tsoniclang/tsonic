@@ -299,3 +299,18 @@ A header input can be the first use of a generic function. Build a proof group s
 A checked operand retains its core binding, expression id, first row and written call. Its enclosing expression reads the answer. Number the selected requests after all module declarations. Reserve their zero-input roots before the first callee. The instance table assigns a private id without interning the declaration as a function. Only the declaration prefix can be published.
 
 A read suspends the containing machine and starts the operand through the same driver as a module read. Resume with the completed constant. After processing the declarations, drain any unvisited requests in selection order. Keep a reached fault on the original request with the ordinary operation trail. Omit the synthetic read from that trail. An independently forced operand owns its own site. The same rule applies to a module serving a header input.
+
+### Ordinary functions
+
+| Owner | Responsibility |
+| --- | --- |
+| program/sources | Keep the selected source of a helper and find the ordinary declarations with explicit requests |
+
+Names records a declaration when a value use resolves to the core operation. A shadowing declaration does not register. Check the marked functions once, after signature completion. Retain only their selected rows. An ordinary function supplies the empty substitution. Reserve its requests in the same private group as the initializers. In a function, a free local can supply an immutable closed scalar. Record the origin of an ineligible initializer for CONST03. A request cannot borrow an ordinary call's inputs or storage.
+
+Reserve each operand's callees only in the private graph. When collecting a runtime body, skip the entire selected range below each outer request. Runtime lowering consumes the completed answer at the written site. A request in an unused function must complete but contributes no public rows. When a module calls the function, the private code reads the request through its private position. Use the same result in the published body.
+
+| Owner | Responsibility |
+| --- | --- |
+| program/answers | Associate a selected operation with its private read or its completed value |
+| typing/requests | Walk the typed range of a request, excluding nested operands, and check the free locals |

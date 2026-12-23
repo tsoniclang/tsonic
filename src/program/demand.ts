@@ -1,3 +1,5 @@
+import { Range } from "../typing/requests.js";
+import { Answers } from "./answers.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import { Id } from "../base/id.js";
@@ -46,7 +48,7 @@ export class Demand {
     private readonly symbolic: boolean;
     private receivers: PairIndex;
     private methods: PairIndex;
-    operands: PairIndex;
+    answers: Answers;
     private keys: Keys;
     private requests: Table<InstanceKey, Span>;
     private signatures: Table<InstanceKey, CallableHeader>;
@@ -66,7 +68,7 @@ export class Demand {
         this.asked = 0;
         this.receivers = new PairIndex();
         this.methods = new PairIndex();
-        this.operands = new PairIndex();
+        this.answers = new Answers();
         this.keys = new Keys();
         this.requests = new Table<InstanceKey, Span>();
         this.signatures = new Table<InstanceKey, CallableHeader>();
@@ -164,14 +166,9 @@ export class Demand {
         this.methods.insert(callee.position, 0, method.position);
     }
 
-    // The types and the targets of one body and of the arrows inside.
-    private read(this: mut<Demand>, headers: Headers, body: TypedBody, reports: mut<Reports>): boolean {
-        this.layouts.include(headers, body.result.type);
-        const rows: borrow<TypedRows> = body.rows;
-        for (let i: uint32 = 0; i < rows.locals.count(); i += 1) {
-            this.layouts.include(headers, rows.locals.at(new Id<Local>(i)).type);
-        }
-        for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
+    references(this: mut<Demand>, headers: Headers, rows: TypedRows, range: Range, reports: mut<Reports>): boolean {
+        for (let i = range.first; i < range.end; i += 1) {
+            if (rows.hasRequests) i = range.next(i);
             const row = rows.expressions.at(new Id<TypedExpression>(i));
             this.layouts.include(headers, row.type);
             const meaning = row.meaning;
@@ -185,6 +182,18 @@ export class Demand {
             if (this.request(selectedKey(meaning.target), site, reports) === null) return false;
             if (meaning.target.header.receiver !== null) this.receive(rows, row, meaning);
         }
+        return true;
+    }
+
+    // The types and the targets of one body and of the arrows inside.
+    private read(this: mut<Demand>, headers: Headers, body: TypedBody, reports: mut<Reports>): boolean {
+        this.layouts.include(headers, body.result.type);
+        const rows: borrow<TypedRows> = body.rows;
+        for (let i: uint32 = 0; i < rows.locals.count(); i += 1) {
+            this.layouts.include(headers, rows.locals.at(new Id<Local>(i)).type);
+        }
+        const range = new Range(rows, 0, rows.expressions.count());
+        if (!this.references(headers, rows, range, reports)) return false;
         for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
             if (!this.read(headers, rowAt(rows.arrows, i), reports)) return false;
         }

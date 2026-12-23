@@ -50,8 +50,11 @@ class Expressions {
             return true;
         }
         if (is<ModuleRead | Required>(op)) {
-            const position = is<ModuleRead>(op) ? op.position : frame.targets.required(row.node);
-            const key = new Id<ModuleConstantKey>(position);
+            const key = is<ModuleRead>(op) ? new Id<ModuleConstantKey>(op.position) : frame.targets.required(row.node);
+            if (!is<Id<ModuleConstantKey>>(key)) {
+                this.put(frame.constants.add(key));
+                return true;
+            }
             const place = frame.builder.rows.places.add(new Place(key, new Run<Step>(0, 0), row.type));
             this.put(read(frame, row.node, place, visit.mode ?? readPassing));
             return true;
@@ -68,6 +71,12 @@ class Expressions {
         if (!frame.admit(row.node)) return;
         const op = row.meaning;
         if (this.constant(frame, row, visit)) return;
+        if (frame.fragment && is<Read>(op)) {
+            const value = rows.known.constant(rows.expressions, visit.id);
+            if (value === null) throw new Error("Unverified local in a private operand");
+            this.put(constant(frame, row.type, value));
+            return;
+        }
         if (is<DefaultObject>(op)) {
             const result = emptyObject(frame, row);
             this.put(deliver(frame, row.node, result, visit.mode));

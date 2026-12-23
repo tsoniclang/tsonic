@@ -23,7 +23,6 @@ import { Identifier } from "../syntax/production.js";
 import type { Bodies } from "./bodies.js";
 import { Demand } from "./demand.js";
 import { Requests } from "./requests.js";
-import { ResolvedTargets } from "./targets.js";
 import type { ProgramRows } from "./program.js";
 import { request, type Source } from "./translation.js";
 
@@ -165,14 +164,14 @@ export class Initializers {
             this.roots.insert(id.position, 0, root.position);
         }
         const count = group.count();
-        this.operands = new Requests(this.count());
-        if (count === 0) return true;
         let operands = new Requests(this.count());
         for (let i: uint32 = 0; i < count; i += 1) {
             const id = group.at(i);
             if (!operands.collect(headers, group, id, this.source(id).rows(), reports)) return false;
         }
+        if (!bodies.requests(headers, group, operands, reports)) return false;
         this.operands = move(operands);
+        if (group.count() === 0) return true;
         for (let i: uint32 = 0; i < count; i += 1) {
             const source = this.source(group.at(i));
             if (!bodies.fragment(headers, group, source, rows, reports)) return false;
@@ -180,9 +179,12 @@ export class Initializers {
         for (let i = this.count(); i < this.end(); i += 1) {
             const input = this.operands.at(i);
             this.sites.insert(input.site.position, 0, i);
-            const source = this.source(input.owner);
-            const targets = new ResolvedTargets(headers, group);
-            if (!bodies.operand(targets, source.rows(), input.input, rows.constants, reports)) return false;
+            const data = this.positions.lookup(input.owner.position, 0);
+            const body = data === null
+                ? input.lower(headers, group, bodies.source(input.owner).rows(), rows.constants, reports)
+                : input.lower(headers, group, this.source(input.owner).rows(), rows.constants, reports);
+            if (body === null) return false;
+            bodies.operand(move(body));
         }
         return bodies.verifyRequests(headers, group, rows, reports);
     }

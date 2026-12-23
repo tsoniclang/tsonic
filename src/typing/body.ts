@@ -6,7 +6,7 @@ import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } 
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
-import { ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, type Meaning, TypedExpression, ValueCall, View } from "./expressions.js";
+import { ArrayValue, ArrowValue, type CapturedPlace, DirectCall, type ExpressionId, type Meaning, Required, TypedExpression, ValueCall, View } from "./expressions.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
@@ -60,6 +60,7 @@ export class TypedRows {
     private changing: PairIndex;
     arrows: List<TypedBody>;
     private captures: List<CapturedPlace>;
+    hasRequests: boolean;
     expressions: Arena<TypedExpression>;
     statements: Arena<TypedStatement>;
     private arguments: IdList<TypedExpression>;
@@ -76,6 +77,7 @@ export class TypedRows {
         this.changing = new PairIndex();
         this.arrows = createList<TypedBody>();
         this.captures = createList<CapturedPlace>();
+        this.hasRequests = false;
         this.expressions = new Arena<TypedExpression>();
         this.statements = new Arena<TypedStatement>();
         this.arguments = new IdList<TypedExpression>();
@@ -100,6 +102,7 @@ export class TypedRows {
     }
 
     expression(this: mut<TypedRows>, node: NodeId, type: TypeId, meaning: Meaning): ExpressionId {
+        if (is<Required>(meaning)) this.hasRequests = true;
         this.known.record(this.expressions, this.locals, meaning);
         const id = this.expressions.add(new TypedExpression(node, type, meaning));
         this.places.record(id, meaning);

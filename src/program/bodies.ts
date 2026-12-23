@@ -1,9 +1,7 @@
+import type { DeclarationId } from "../names/declaration.js";
+import type { Requests } from "./requests.js";
 import type { Body } from "../core/body.js";
-import { operand } from "../lowering/lower.js";
 import { appendRow, createList } from "../platform/list.js";
-import type { ExpressionId } from "../typing/expressions.js";
-import type { TypedRows } from "../typing/body.js";
-import { ResolvedTargets } from "./targets.js";
 import type { Source } from "./translation.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
@@ -14,7 +12,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { GroupCode } from "../instances/template.js";
 import type { Bindings } from "../names/scopes.js";
-import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import { Routine } from "../syntax/declaration.js";
 import type { Selected } from "../typing/targets.js";
@@ -76,14 +74,16 @@ export class Bodies {
         return true;
     }
 
-    operand(this: mut<Bodies>, targets: ResolvedTargets, rows: TypedRows, input: ExpressionId,
-        constants: mut<Arena<Constant>>, reports: mut<Reports>): boolean {
-        const body = operand(rows, input, targets, constants, reports);
-        if (body === null) return false;
+    requests(headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>, reports: mut<Reports>): boolean {
+        return this.templates.sources.collect(headers, group, inputs, reports);
+    }
+
+    source(id: DeclarationId): borrow<Source, this> { return this.templates.sources.at(id); }
+
+    operand(this: mut<Bodies>, body: owned<Body>): void {
         let group = createList<Body>();
         appendRow(group, move(body));
         this.pending.add(0, move(group));
-        return true;
     }
 
     verifyRequests(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
