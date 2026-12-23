@@ -1,4 +1,3 @@
-import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Block } from "../core/block.js";

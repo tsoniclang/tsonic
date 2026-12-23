@@ -10,7 +10,7 @@ import { always, ByFlag, Continuation, Either, Flag, FlagChange, type FlagId, Li
     ScopeExit } from "../core/release.js";
 import { Run } from "../core/run.js";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../core/slot.js";
-import { type Facts, OperationFacts } from "../core/verified.js";
+import { type Facts, OperationFacts, WaysOut } from "../core/verified.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { TypeId } from "../types/type-rows.js";
@@ -279,8 +279,8 @@ class Publisher {
             const waiting = this.continuations(row);
             const live = this.survivors(survivors, row);
             const spills = this.fallible.possible(null, new Id<OperationRow>(row));
-            this.facts.operations.append(new OperationFacts(outcome.fails, outcome.completes, spills,
-                old === 0 ? null : new Id<ReleaseList>(old - 1), live, waiting));
+            const ends = new WaysOut(outcome.fails, outcome.completes, spills);
+            this.facts.operations.append(new OperationFacts(ends, old === 0 ? null : new Id<ReleaseList>(old - 1), live, waiting));
         }
     }
 

@@ -19,7 +19,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { Fork, Paths } from "../flow/paths.js";
 import type { Region, RegionId } from "../flow/regions.js";
 import { gather, type Route, routeBreak, routeClosed, routeContinue, routeError, routeReturn, Routes } from "../flow/routes.js";
-import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type origins, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { Answer, type Answers, Branch, type States } from "./answers.js";
@@ -77,7 +77,7 @@ class Walk<Q extends Question> {
     private kept: Kept;
     // What each slot can hold, if it is a truth value without a name.
     private truths: Uint32Vector;
-    private members: Members;
+    private members: origins<Members, rows | constants>;
     private routes: Routes<Region, TypeRow>;
     private latest: List<Answer>;
     private branches: List<Branch>;
@@ -99,7 +99,7 @@ class Walk<Q extends Question> {
         this.reports = reports;
         this.kept = new Kept(rows.operations.count());
         this.truths = zeros(rows.slots.count());
-        this.members = new Members(rows.slots.count());
+        this.members = new Members(rows, constants);
         this.routes = new Routes<Region, TypeRow>();
         this.latest = createList<Answer>();
         this.branches = createList<Branch>();
@@ -201,7 +201,7 @@ class Walk<Q extends Question> {
             this.note(operation.result, undecided);
             return;
         }
-        const place = this.members.place(this.question, this.constants, this.rows, operation.place, this.reports);
+        const place = this.members.place(this.question, operation.place, this.reports);
         const division = this.question.test(this.rows, operation, this.members.facts.get(place), this.reports);
         if (division === null) return;
         this.members.refill(this.question, operation.result, this.reports);
@@ -233,7 +233,7 @@ class Walk<Q extends Question> {
         this.carried = null;
         // Without an entry nothing can end, and only a smaller type says something about a value.
         if (!this.asks || (this.members.facts.count() === 0 && !is<Widen>(operation))) return;
-        const carried = this.members.carried(this.question, this.constants, this.rows, operation, this.reports);
+        const carried = this.members.carried(this.question, operation, this.reports);
         this.carried = carried;
         let inputs = new Inputs();
         inputs.read(this.rows, operation);
@@ -243,7 +243,7 @@ class Walk<Q extends Question> {
             this.members.empty(input.slot);
             this.members.refill(this.question, input.slot, this.reports);
         }
-        this.members.change(this.question, this.constants, this.rows, operation, this.reports);
+        this.members.change(this.question, operation, this.reports);
     }
 
     // What the operation says about the slots that it fills.
@@ -256,7 +256,7 @@ class Walk<Q extends Question> {
         if (filled !== null) this.members.redefine(filled);
         if (this.members.facts.count() !== 0) this.refills(operation);
         const carried = this.carried;
-        if (carried !== null) this.members.install(this.question, this.constants, this.rows, operation, carried, this.reports);
+        if (carried !== null) this.members.install(this.question, operation, carried, this.reports);
         if (is<Not>(operation)) this.negate(operation);
         else if (is<Copy>(operation)) this.copies(operation.place, operation.result);
         else if (is<Move>(operation)) this.copies(operation.place, operation.result);
@@ -276,7 +276,7 @@ class Walk<Q extends Question> {
     private lends(this: mut<Walk<Q>>, operation: Borrow): void {
         const lent = operation.access.mutable() ? whole(this.rows, operation.place) : null;
         if (lent !== null) this.note(lent, undecided);
-        if (this.asks) this.members.lend(this.question, this.constants, this.rows, operation, this.reports);
+        if (this.asks) this.members.lend(this.question, operation, this.reports);
     }
 
     private refills(this: mut<Walk<Q>>, operation: Operation): void {

@@ -3,7 +3,7 @@ import { IdList } from "../../src/base/id-list.js";
 import { Body, BodyRows, Result } from "../../src/core/body.js";
 import type { InstanceKey } from "../../src/core/key.js";
 import { type Continuation, type LivePlace, ScopeExit } from "../../src/core/release.js";
-import { Facts, OperationFacts, Verified } from "../../src/core/verified.js";
+import { Facts, OperationFacts, Verified, WaysOut } from "../../src/core/verified.js";
 import { Delivery } from "../../src/core/delivery.js";
 import { Application, asyncSequenceForm, type BodyForm, Closure, Instance, ordinaryForm, sequenceForm, taskForm } from "../../src/core/function.js";
 import { ProgramRows } from "../../src/program/program.js";
@@ -31,7 +31,7 @@ function signature(builder: mut<Builder>, draft: Draft, type: uint32, mode: uint
 export function plainFacts(facts: mut<Facts>, count: uint32): void {
     const live = facts.pool.run(new IdList<LivePlace>());
     const continuations = facts.pool.run(new IdList<Continuation>());
-    while (facts.operations.count() < count) facts.operations.append(new OperationFacts(true, true, false, null, live, continuations));
+    while (facts.operations.count() < count) facts.operations.append(new OperationFacts(new WaysOut(true, true, false), null, live, continuations));
 }
 
 // The rows that the test has written, as a body. They are no longer in the draft.
@@ -57,7 +57,7 @@ function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows): Verifie
     const continuations = facts.pool.run(new IdList<Continuation>());
     for (let position: uint32 = 0; position < draft.previous.count(); position += 1) {
         const previous = listAt(draft.previous.at(position));
-        facts.operations.append(new OperationFacts(true, draft.completes.at(position) !== 0, false, previous, live, continuations));
+        facts.operations.append(new OperationFacts(new WaysOut(true, draft.completes.at(position) !== 0, false), previous, live, continuations));
     }
     plainFacts(facts, body.rows.operations.count());
     while (facts.scopes.count() < body.rows.scopes.count()) facts.scopes.append(facts.pool.run(new IdList<ScopeExit>()));

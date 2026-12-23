@@ -43,11 +43,14 @@ function check(text, { call, with: given = [], gives, throws }, index) {
     return `function check${index}(): boolean { ${body} return true; }\nconst checked${index}: boolean = check${index}();\n`;
 }
 
-// It counts with an `Atomic`, which the compiler does not evaluate.
+// What the compiler does not evaluate. The first ones count with an `Atomic`.
 const skipped = ["lists/release:the-last-one-comes-first", "loops/indexed:the-order-of-the-calls", "maps/release:the-order",
     "lists/parts:the-release-of-what-is-left", "lists/parts:a-default-before-a-missing-position",
     "lists/parts:a-later-value-fails", "lists/parts:a-new-array-that-is-long-enough",
-    "records/parts:the-order-of-release-of-names", "records/parts:a-default-that-fails-releases-everything"];
+    "records/parts:the-order-of-release-of-names", "records/parts:a-default-that-fails-releases-everything",
+    // They start a task.
+    "records/instances:an-error-of-a-release-that-only-an-instance-knows",
+    "records/instances:a-protected-region-in-a-handler-that-only-an-instance-reaches"];
 
 test("the calls of cases have the same results in the compiler", async () => {
     const wrong = [];
