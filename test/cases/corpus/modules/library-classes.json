@@ -1,0 +1,517 @@
+{
+  "rules": [
+    {
+      "rule": "a class of a library is made and used like one of a file",
+      "cases": [
+        {
+          "name": "made-and-used",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(): float64 { const s = new Stats(\"a\"); return s.size() + s.time(\"utc\"); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "S.time", "text": "time(zone: string): float64;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "given-by-a-function",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats, stat } from \"files\";", "export function f(): float64 { const s: Stats = stat(\"a\"); const t = s; return s.size() + t.size(); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "S.time", "text": "time(zone: string): float64;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "facts": {"category": "handle", "contains": [["nothing"]]}}, {"id": "stat", "name": "stat", "text": "export declare function stat(path: string): Stats;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "in-a-field-a-union-and-an-array",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "class Row { s: Stats | null; constructor(s: Stats) { this.s = s; } }", "export function f(s: Stats): float64 { const r = new Row(s); const t = r.s; return t === null ? 0.0 : t.size(); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "S.time", "text": "time(zone: string): float64;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "overloaded-constructor",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(): float64 { return new Stats(\"a\").size() + new Stats(1).size(); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.new2", "text": "constructor(id: int32);", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "overloaded-method",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(s: Stats): void { s.put(\"a\"); s.put(1, true); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.put", "text": "put(x: string): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.put2", "text": "put(x: int32, y: boolean): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}]}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "overloaded-static-method",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(): float64 { return Stats.of(1).size() + Stats.of(\"a\").size(); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.of", "text": "static of(x: int32): Stats;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.of2", "text": "static of(x: string): Stats;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "method-with-a-condition",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "import { unsafe } from \"tsonic/core\";", "export function f(s: Stats): void { unsafe(() => s.raw()); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.raw", "text": "raw(): void;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the file is open"}, "inputs": []}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "method-with-a-condition-that-nobody-acknowledged",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(s: Stats): void { s.raw(); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.raw", "text": "raw(): void;", "facts": {"fails": false, "thread": "any", "requires": {"text": "the file is open"}, "inputs": []}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "refused": [
+            {"code": "UNSAFE01", "at": "s.raw()", "start": 67, "end": 74, "related": [{"module": ["sys", "files"], "at": "raw", "start": 59, "end": 62}]}
+          ]
+        },
+        {
+          "name": "wrong-argument-of-a-constructor",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(): Stats { return new Stats(true); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "S.time", "text": "time(zone: string): float64;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "refused": [
+            {"code": "CALL03", "at": "true", "start": 77, "end": 81, "related": [{"module": ["sys", "files"], "at": "path: string", "start": 71, "end": 83}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a handle is compared only if every copy names the same object",
+      "cases": [
+        {
+          "name": "with-identity",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(a: Stats, b: Stats): boolean { return a === b; }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle", "contains": [["nothing"]], "identity": true}}]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "without-identity",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(a: Stats, b: Stats): boolean { return a === b; }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "S.time", "text": "time(zone: string): float64;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "refused": [
+            {"code": "BODY03", "at": "a", "start": 87, "end": 88, "expected": "Scalar", "actual": "Nominal"}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a handle goes to another thread only if this is stated",
+      "cases": [
+        {
+          "name": "stated",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "import { type Sendable } from \"tsonic/core\";", "function give<T extends Sendable>(x: T): void {}", "export function f(s: Stats): void { give(s); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle", "contains": [["nothing"]], "sendable": true, "shareable": true}}]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "not-stated",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "import { type Sendable } from \"tsonic/core\";", "function give<T extends Sendable>(x: T): void {}", "export function f(s: Stats): void { give(s); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "S.time", "text": "time(zone: string): float64;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "refused": [
+            {"code": "BOUND01", "at": "s", "start": 166, "end": 167, "related": [{"at": "T extends Sendable", "start": 90, "end": 108}]}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the category of a class agrees with its head",
+      "cases": [
+        {
+          "name": "handle-that-is-not-copied",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats"}
+        },
+        {
+          "name": "owner-that-is-copied",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats"}
+        },
+        {
+          "name": "handle-without-contents-stated",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle"}}]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats"}
+        },
+        {
+          "name": "no-category",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"contains": [["nothing"]]}}]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats"}
+        },
+        {
+          "name": "no-statement",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {}}]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats"}
+        },
+        {
+          "name": "handle-with-a-field",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.x", "text": "x: int32;"}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats"}
+        },
+        {
+          "name": "value-with-identity",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.x", "text": "x: int32;"}], "facts": {"category": "value", "identity": true}}]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats"}
+        },
+        {
+          "name": "statement-of-a-function",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle", "contains": [["nothing"]], "fails": false}}]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "Stats"}
+        },
+        {
+          "name": "value-with-a-list",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.x", "text": "x: () => void;"}], "facts": {"category": "value"}}]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "S.x"}
+        },
+        {
+          "name": "method-with-a-statement-of-a-class",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "identity": true}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "S.size"}
+        },
+        {
+          "name": "value",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(s: Stats): int32 { return s.x; }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.x", "text": "x: int32;"}, {"id": "S.y", "text": "y: string | null;"}], "facts": {"category": "value"}}]}
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a class that is not supported yet cannot be used",
+      "cases": [
+        {
+          "name": "owner-that-is-not-used",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}}], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "owner-that-is-made",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(): void { const s = new Stats(\"a\"); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}}], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
+          ],
+          "refused": [
+            {"code": "LINK10", "at": "new Stats(\"a\")", "start": 69, "end": 83, "spelling": "constructor", "reason": "a class that the library releases is not supported yet"}
+          ]
+        },
+        {
+          "name": "owner-as-a-result",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats, stat } from \"files\";", "export function f(): void { const s = stat(\"a\"); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}}], "facts": {"category": "owner", "contains": [["nothing"]]}}, {"id": "stat", "name": "stat", "text": "export declare function stat(path: string): Stats;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}]}
+          ],
+          "refused": [
+            {"code": "LINK10", "at": "stat(\"a\")", "start": 75, "end": 84, "spelling": "stat", "reason": "a class that the library releases is not supported yet"}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a member that was left out is refused with the reason",
+      "cases": [
+        {
+          "name": "method",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(s: Stats): void { s.link(); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "S.time", "text": "time(zone: string): float64;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "facts": {"category": "handle", "contains": [["nothing"]]}}], "omitted": [{"id": "S.link", "owner": "Stats", "name": "link", "count": 0, "reason": "no form", "inputs": []}]}
+          ],
+          "refused": [
+            {"code": "LINK10", "at": "link", "start": 69, "end": 73, "spelling": "Stats.link", "reason": "no form"}
+          ]
+        },
+        {
+          "name": "only-constructor",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(): void { new Stats(); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle", "contains": [["nothing"]]}}], "omitted": [{"id": "S.new0", "owner": "Stats", "name": "constructor", "count": 0, "reason": "no form", "inputs": []}]}
+          ],
+          "refused": [
+            {"code": "LINK10", "at": "Stats", "start": 63, "end": 68, "spelling": "Stats.constructor", "reason": "no form"}
+          ]
+        },
+        {
+          "name": "no-constructor-at-all",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(): void { new Stats(); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "refused": [
+            {"code": "CALL05", "at": "Stats", "start": 63, "end": 68, "related": [{"module": ["sys", "files"], "at": "Stats", "start": 21, "end": 26}], "expected": "Constructor", "spelling": "Stats"}
+          ]
+        },
+        {
+          "name": "overload-that-could-be-meant",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(s: Stats): void { s.time(\"a\"); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "S.time", "text": "time(zone: string): float64;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "facts": {"category": "handle", "contains": [["nothing"]]}}], "omitted": [{"id": "S.time2", "owner": "Stats", "name": "time", "count": 1, "reason": "no form", "inputs": [{"at": 0, "kinds": ["text"]}]}]}
+          ],
+          "refused": [
+            {"code": "LINK10", "at": "s.time(\"a\")", "start": 67, "end": 78, "spelling": "Stats.time", "reason": "no form"}
+          ]
+        },
+        {
+          "name": "overload-that-is-ruled-out",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(s: Stats): float64 { return s.time(\"a\"); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "S.time", "text": "time(zone: string): float64;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "facts": {"category": "handle", "contains": [["nothing"]]}}], "omitted": [{"id": "S.time2", "owner": "Stats", "name": "time", "count": 1, "reason": "no form", "inputs": [{"at": 0, "kinds": ["object"]}]}]}
+          ],
+          "accepted": true
+        },
+        {
+          "name": "constructor-that-could-be-meant",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";", "export function f(): Stats { return new Stats(\"a\"); }"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "S.time", "text": "time(zone: string): float64;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "facts": {"category": "handle", "contains": [["nothing"]]}}], "omitted": [{"id": "S.new0", "owner": "Stats", "name": "constructor", "count": 1, "reason": "no form", "inputs": []}]}
+          ],
+          "refused": [
+            {"code": "LINK10", "at": "new Stats(\"a\")", "start": 67, "end": 81, "spelling": "Stats.constructor", "reason": "no form"}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a description of a class that contradicts itself is a fault of the target",
+      "cases": [
+        {
+          "name": "owner-of-an-omission-that-is-no-type",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "S.time", "text": "time(zone: string): float64;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "facts": {"category": "handle", "contains": [["nothing"]]}}, {"id": "stat", "name": "stat", "text": "export declare function stat(path: string): Stats;", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}], "omitted": [{"id": "S.link", "owner": "stat", "name": "link", "count": 0, "reason": "no form", "inputs": []}]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "owner", "item": "S.link"}
+        },
+        {
+          "name": "member-with-a-body",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64 { return 1.0; }", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "SYN03", "item": "S.size"}
+        },
+        {
+          "name": "two-members-in-one-text",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64; more(): void;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "declaration", "item": null}
+        },
+        {
+          "name": "two-methods-with-the-same-types",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}, {"id": "S.size2", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": []}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "BIND01", "item": "S.size2"}
+        },
+        {
+          "name": "loan-of-a-handle",
+          "modules": [
+            {"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Stats } from \"files\";"]}
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [{"id": "S.name", "text": "name(): borrow<string, this>;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "result"}}}], "facts": {"category": "handle", "contains": [["nothing"]]}}]}
+          ],
+          "invalid": {"code": "IN10", "instance": "sys", "module": "files", "field": "EXTERNAL02", "item": "S.name"}
+        }
+      ]
+    }
+  ]
+}

@@ -4,7 +4,7 @@ import type { InstanceKey } from "../../src/core/key.js";
 import type { Declaration } from "../../src/names/declaration.js";
 import { domainFloat32, domainFloat64, domainInt16, domainInt32, domainInt64, domainInt8, domainUInt16, domainUInt32, domainUInt64, domainUInt8,
     type NumericDomain } from "../../src/names/standard.js";
-import { ArmPart, ClassLayout, Cleanup, ElementsPart, Field, FieldPart, PayloadPart } from "../../src/core/layout.js";
+import { ArmPart, ClassForm, ClassLayout, Cleanup, ElementsPart, Field, FieldPart, PayloadPart } from "../../src/core/layout.js";
 import { Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindFin, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal,
     kindSequence, kindShared, kindString, kindTask, kindVoid, kindWeak } from "../../src/types/domains.js";
 import { leafOrigin, mutableMode, Provider, readMode, ResultBinding, type ResultBindingId } from "../../src/types/origins.js";
@@ -117,7 +117,7 @@ export function classFields(builder: mut<Builder>, type: uint32, name: string): 
 function layoutOf(builder: mut<Builder>, type: TypeId, name: string): void {
     const fields = builder.rows.pool.run(builder.fields);
     builder.fields.clear();
-    builder.rows.addClass(new ClassLayout(origin(), type, name, builder.reference, fields));
+    builder.rows.addClass(new ClassLayout(origin(), type, name, new ClassForm(builder.reference, null, builder.reference), fields));
 }
 
 export function fieldPart(builder: mut<Builder>, position: uint32, type: uint32): void {

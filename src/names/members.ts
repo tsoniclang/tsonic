@@ -77,7 +77,7 @@ export class Members {
     private fields: PairIndex;
     private counts: Uint32Vector;
     private slots: PairIndex;
-    // The members without a body that share a name, by the first one.
+    // The members without a body that share a name, by each of them.
     private groups: PairIndex;
     private families: List<Family>;
 
@@ -106,9 +106,11 @@ export class Members {
         if (known === null) {
             const pair = store.extend(Family.single(prior), id);
             appendRow(this.families, pair);
+            this.groups.insert(id.position, 0, next);
         } else {
             const longer = store.extend(rowAt(this.families, known), id);
             replaceRow(this.families, known, longer);
+            this.groups.insert(id.position, 0, known);
         }
         return null;
     }

@@ -4,16 +4,19 @@
 const word = value => typeof value === "boolean" ? value ? "yes" : "no" : value;
 const condition = value => typeof value === "string" ? [value, null] : ["text", value.text];
 
-function* statementsOf(id, { inputs = [], ...whole }) {
-    for (const name of ["fails", "ends", "reenters"]) if (whole[name] !== undefined) yield ["stateFact", id, "whole", 0, name, word(whole[name])];
+const wholeFacts = ["fails", "ends", "reenters", "category", "identity", "sendable", "shareable"];
+
+function* statementsOf(id, { inputs = [], receiver, contains, ...whole }) {
+    for (const name of wholeFacts) if (whole[name] !== undefined) yield ["stateFact", id, "whole", 0, name, word(whole[name])];
+    for (const [part, name = null, access = null] of contains ?? []) yield ["stateContains", id, part, name, access];
     if (whole.requires !== undefined) yield ["stateRequires", id, "whole", 0, ...condition(whole.requires)];
     if (whole.thread !== undefined) yield ["stateThread", id, ...typeof whole.thread === "string" ? [whole.thread, 0] : ["input", whole.thread.input]];
-    for (const [position, input] of inputs.entries()) {
+    for (const [subject, position, input] of [...receiver === undefined ? [] : [["receiver", 0, receiver]], ...inputs.map((input, i) => ["input", i, input])]) {
         for (const name of ["keeps", "escapes", "accepts"]) {
-            if (input[name] !== undefined) yield ["stateFact", id, "input", position, name, word(input[name])];
+            if (input[name] !== undefined) yield ["stateFact", id, subject, position, name, word(input[name])];
         }
-        if (input.writes !== undefined) yield ["stateWrites", id, "input", position, ...input.writes];
-        if (input.requires !== undefined) yield ["stateRequires", id, "input", position, ...condition(input.requires)];
+        if (input.writes !== undefined) yield ["stateWrites", id, subject, position, ...input.writes];
+        if (input.requires !== undefined) yield ["stateRequires", id, subject, position, ...condition(input.requires)];
         if (input.calls !== undefined) {
             yield ["stateCalls", id, position, ...["during", "later", "repeated", "foreign", "overlapping"].map(name => input.calls.includes(name))];
         }
@@ -36,10 +39,19 @@ export function nameAll(api, project, instance, module, text, named) {
     for (const { id, facts } of named) stateFacts(api, project, id, facts);
 }
 
+// The text that the compiler makes of a library. An item with `members` is the head of a type.
+export function textOf(items) {
+    return items.map(({ text, members }) => members === undefined ? text + "\n" : text + " {\n" + members.map(row => row.text + "\n").join("") + "}\n").join("");
+}
+
 // A library as a target describes it.
 export function describe(api, project, { instance, module, native, content, items = [], refers = [], passes = [], omitted = [] }) {
     api.describeModule(project, instance, module, native, content);
-    for (const { id, name, native: known = name, text } of items) api.declareItem(project, id, name, known, text);
+    for (const { id, name, native: known = name, text, members } of items) {
+        if (members === undefined) api.declareItem(project, id, name, known, text);
+        else api.declareType(project, id, name, known, text);
+        for (const row of members ?? []) api.declareMember(project, row.id, row.native ?? row.id, row.text);
+    }
     for (const [name, id] of refers) api.referTo(project, name, id);
     for (const [name, id] of passes) api.passOn(project, name, id);
     for (const { id, owner = null, name, count = null, reason } of omitted) api.omitItem(project, id, owner, name, count, reason);
@@ -50,7 +62,7 @@ export function describe(api, project, { instance, module, native, content, item
             state(api, project, valuesOf(id, at, values));
         }
     }
-    for (const { id, facts = {} } of items) stateFacts(api, project, id, facts);
+    for (const { id, facts = {} } of items.flatMap(item => [item, ...item.members ?? []])) stateFacts(api, project, id, facts);
 }
 
 // The parts of a list between commas that are in no bracket.

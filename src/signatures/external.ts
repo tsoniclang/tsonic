@@ -7,17 +7,19 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type ui
 import { appendRow, createList, type List, rowCount } from "../platform/list.js";
 import { ExternalRules, OperationRule, ParameterRule } from "../source/external.js";
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, Calls, Ends, Escapes,
-    Fails, InputThread, Keeps, ProgramThread, Requires, Residual, type Statement, type Subject, subjectInput, subjectReceiver, subjectWhole, Writes, writesNothing,
+    Fails, InputThread, Keeps, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject, subjectInput, subjectReceiver, subjectWhole, Writes, writesNothing,
     writesWhole } from "../source/facts.js";
+import { IdList } from "../base/id-list.js";
+import type { Bindings } from "../names/scopes.js";
 import type { Item } from "../source/items.js";
 import { parameters } from "../names/inputs.js";
 import type { NodeId } from "../syntax/node.js";
-import type { Syntax } from "../syntax/tree.js";
+import { refusedClass } from "./categories.js";
 import { type Kind, kindBoolean, kindCallable, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindString,
     kindUnion } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { implicitCopy, supportsCopy } from "../types/relations.js";
-import type { PassingMode, TypeId } from "../types/type-rows.js";
+import type { PassingMode, TypeId, TypeRow } from "../types/type-rows.js";
 
 // What is stated about the operation as a whole.
 class Whole {
@@ -133,11 +135,14 @@ function signed(kind: Kind): boolean {
 export class ExternalHead implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly signature: TypeId;
+    // The class of a member.
+    readonly owner: TypeId | null;
     readonly receiver: PassingMode | null;
 
-    constructor(node: NodeId, signature: TypeId, receiver: PassingMode | null) {
+    constructor(node: NodeId, signature: TypeId, owner: TypeId | null, receiver: PassingMode | null) {
         this.node = node;
         this.signature = signature;
+        this.owner = owner;
         this.receiver = receiver;
     }
 }
@@ -224,15 +229,24 @@ function placed(item: Item, count: uint32, method: boolean): boolean {
     for (let position: uint32 = 0; position < item.count(); position += 1) {
         const row = item.at(position);
         const fact = row.fact;
-        if (row.subject.same(subjectReceiver) && !method) return false;
+        if (ofClass(fact) || (row.subject.same(subjectReceiver) && !method)) return false;
         if (row.subject.same(subjectInput) ? row.position >= count : row.position !== 0) return false;
         if (is<InputThread>(fact) && fact.position >= count) return false;
     }
     return true;
 }
 
+// Null for a function and a constructor, and if the statements do not fit.
+function receiverRule(head: ExternalHead, types: Types, item: Item, fails: boolean, copied: boolean): ParameterRule | null {
+    if (head.receiver === null) return null;
+    const input = new Input(head.signature, null, head.receiver, fails, copied);
+    let stated = new Stated(item, subjectReceiver, 0);
+    return !agrees(types, input, stated) || (copied && returned(types, input)) ? null : rule(input, move(stated));
+}
+
 // Null if the declaration has no statements, or if they do not fit. The finding says where.
-export function contractOf(syntax: Syntax, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
+export function contractOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
+    const syntax = bindings.syntax();
     const node = head.node;
     const signature = head.signature;
     const position = syntax.items.placed(node.position);
@@ -256,18 +270,19 @@ export function contractOf(syntax: Syntax, head: ExternalHead, types: Types, rep
         return null;
     }
     let rules = createList<ParameterRule>();
-    let unsupported: string | null = whole.thread === null ? null
-        : "a function that belongs to the thread of an input is not supported yet";
+    let used = new IdList<TypeRow>();
+    used.append(signature);
+    if (head.owner !== null) used.append(head.owner);
+    let unsupported: string | null = whole.thread !== null ? "a function that belongs to the thread of an input is not supported yet"
+        : refusedClass(bindings, types, used, reports, node);
+    if (reports.stopped()) return null;
     let valid = true;
-    let receiver: ParameterRule | null = null;
-    if (head.receiver !== null) {
-        const input = new Input(signature, null, head.receiver, whole.fails, false);
-        let stated = new Stated(item, subjectReceiver, 0);
-        if (!agrees(types, input, stated)) {
-            reports.report(Finding.plain(issueEXTERNAL02, site, null));
-            return null;
-        }
-        receiver = rule(input, move(stated));
+    // A copy of a handle or a value has nothing that could be lent.
+    const copied = head.owner !== null && supportsCopy(types, head.owner, implicitCopy, reports, site);
+    const receiver = receiverRule(head, types, item, whole.fails, copied);
+    if (receiver === null && head.receiver !== null) {
+        reports.report(Finding.plain(issueEXTERNAL02, site, null));
+        return null;
     }
     for (let slot: uint32 = 0; slot < count; slot += 1) {
         let stated = new Stated(item, subjectInput, slot);

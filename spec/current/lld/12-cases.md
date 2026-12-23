@@ -179,6 +179,16 @@ The cases compare what the language says about small programs. A second command 
 | `report.mjs` | tables | |
 | `projects.test.mjs` | the test of the parts that need no compiler, and of a small project with the frontend | the comparison itself, which takes minutes and needs 0.2.0 |
 
+### Errors on the way out *(planned)*
+
+The rule is in [part 0](00-core-and-program.md), section 5: the last error leaves. The shared cases show it for every backend: a body throws E, and then two releases throw A and B. Each case checks the error that arrives and the order in which the releases ran.
+
+| Way | What stands on it |
+| --- | --- |
+| ordinary | a function, a scope in it, a loop that is left |
+| deep | three calls, each with a release; a value inside of another one |
+| closing | a sequence that is closed after a step, a task that is released while it waits |
+
 ### A project
 
 A project has the fields of a case as `test/cases/read.mjs` completes them (`modules`, `roots`, `library`, `maps`, `prelude`, `limits`), and:

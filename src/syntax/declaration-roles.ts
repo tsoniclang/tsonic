@@ -28,6 +28,9 @@ export const contractClass = new ContractRole("Class");
 export const contractExternalClass = new ContractRole("ExternalClass");
 export const contractInterface = new ContractRole("Interface");
 
+// A class of the program or of a library.
+export function classRole(role: ContractRole): boolean { return !role.same(contractInterface); }
+
 class ParameterRole implements ImplicitlyCopyable {
     readonly label: NodeKind;
 

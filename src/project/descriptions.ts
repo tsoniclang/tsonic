@@ -16,12 +16,13 @@ import { SourceText } from "../platform/text.js";
 import { appendScalar, appendText, createText, finishText, type TextPieces } from "../platform/unicode.js";
 import type { Catalog } from "../source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, type Fact } from "../source/facts.js";
-import { inputFormNamed, Item, Items, Omission } from "../source/items.js";
+import { inputFormNamed, Item, Items, itemMember, ItemPlace, itemType, itemWhole, memberName, Omission } from "../source/items.js";
 import { type ModuleId, ModuleKey, SourcePaths } from "../source/project.js";
-import { externalOperation, Parameter, Routine } from "../syntax/declaration.js";
+import { contractExternalClass } from "../syntax/declaration-roles.js";
+import { Constructor, Contract, externalOperation, Parameter, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { DescribedInput, OmittedRow, ProjectInput, ReferenceInput, StatementInput } from "./input-data.js";
+import type { DescribedInput, OmissionInput, OmittedRow, ProjectInput, ReferenceInput, StatementInput } from "./input-data.js";
 
 const space: uint32 = 0x20;
 const tab: uint32 = 0x09;
@@ -30,6 +31,10 @@ const carriageReturn: uint32 = 0x0d;
 const digitZero: uint32 = 0x30;
 const firstHalf: uint32 = 0xd800;
 const lastHalf: uint32 = 0xdfff;
+
+// The length of ` {` and of `}` with the end of the line.
+const typeStart: uint32 = 3;
+const typeEnd: uint32 = 2;
 
 function appendNumber(output: mut<TextPieces>, value: uint32): void {
     let scale: uint32 = 1;
@@ -111,29 +116,46 @@ function invalid(row: DescribedInput, id: string | null, rule: string): InputIss
     return InputIssue.description(row.key, id, rule);
 }
 
+// Null if the owner is no type of this module.
+function omittedName(row: DescribedInput, omission: OmissionInput, items: Items): string | null {
+    if (omission.owner === null) return omission.name;
+    const position = items.find(omission.owner);
+    if (position === null) return null;
+    const owner = items.at(position);
+    if (!owner.place.form.same(itemType) || owner.module.compare(row.key) !== 0) return null;
+    return memberName(owner.name, omission.name);
+}
+
 // The ids of one module. An id that comes twice is refused here, and one that is used is looked up later.
 function register(row: DescribedInput, position: uint32, batch: mut<Batch>, items: mut<Items>): InputIssue | null {
     if (!row.key.valid()) return invalid(row, null, "key");
     const native = row.native;
     if (native !== null && (!validLabel(native) || !validLabel(row.content))) return invalid(row, null, "module");
     let start: uint32 = 0;
+    let open = false;
     for (let slot: uint32 = 0; slot < rowCount(row.items); slot += 1) {
         const item = rowAt(row.items, slot);
+        const member = item.form.same(itemMember);
+        if (member && !open) return invalid(row, item.id, "member");
+        if (open && !member) start += typeEnd;
         if (!validLabel(item.id)) return invalid(row, null, "id");
         if (!validLabel(item.name) || !validLabel(item.native)) return invalid(row, item.id, "name");
-        const place = native === null ? null : start;
+        const place = new ItemPlace(native === null ? null : start, item.form);
         if (!items.add(new Item(item.id, row.key, item.name, item.native, place))) return invalid(row, item.id, "id");
         batch.owners.append(position);
-        start += unitLength(item.text) + 1;
+        const head = item.form.same(itemType);
+        const rest: uint32 = head ? typeStart : 1;
+        start += unitLength(item.text) + rest;
+        open = head || member;
     }
     for (let slot: uint32 = 0; slot < rowCount(row.omissions); slot += 1) {
         const omission = rowAt(row.omissions, slot);
         if (!validLabel(omission.id)) return invalid(row, null, "id");
-        // Only a class has members, and a class of a library cannot be described yet.
-        if (omission.owner !== null) return invalid(row, omission.id, "owner");
         if (!validLabel(omission.name)) return invalid(row, omission.id, "name");
         if (!validLabel(omission.reason)) return invalid(row, omission.id, "reason");
-        const left = new Omission(omission.id, row.key, omission.name, omission.count, omission.reason);
+        const name = omittedName(row, omission, items);
+        if (name === null) return invalid(row, omission.id, "owner");
+        const left = new Omission(omission.id, row.key, name, omission.count, omission.reason);
         if (!items.omit(move(left))) return invalid(row, omission.id, "id");
         batch.omitters.append(position);
     }
@@ -184,10 +206,15 @@ class Description {
     private write(this: mut<Description>, text: string): void { appendText(this.output, text); }
 
     declare(this: mut<Description>, row: DescribedInput): void {
+        let open = false;
         for (let slot: uint32 = 0; slot < rowCount(row.items); slot += 1) {
-            this.write(rowAt(row.items, slot).text);
-            this.write("\n");
+            const item = rowAt(row.items, slot);
+            if (open && !item.form.same(itemMember)) this.write("}\n");
+            open = !item.form.same(itemWhole);
+            this.write(item.text);
+            this.write(item.form.same(itemType) ? " {\n" : "\n");
         }
+        if (open) this.write("}\n");
     }
 
     omit(this: mut<Description>, alias: string, type: string): void {
@@ -198,11 +225,12 @@ class Description {
         this.write(";\n");
     }
 
-    // False if the id is not known or belongs to a file.
+    // False if the id is not known or belongs to a file or a member.
     refer(this: mut<Description>, reference: ReferenceInput, items: Items, batch: Batch): boolean {
         const position = items.find(reference.id);
         const module = position === null ? null : batch.module(batch.owners.at(position));
         if (position === null || module === null || !validLabel(reference.name)) return false;
+        if (items.at(position).place.form.same(itemMember)) return false;
         this.write(reference.exported ? "export { " : "import type { ");
         this.write(items.at(position).name);
         this.write(" as ");
@@ -356,20 +384,25 @@ function written(syntax: Syntax, node: NodeId): string {
     return finishText(output);
 }
 
+// What stands in a file for something of the platform.
 function external(syntax: Syntax, node: NodeId): boolean {
     const data = syntax.production(node);
-    return is<Routine>(data) && externalOperation(data);
+    if (is<Contract>(data)) return data.role.same(contractExternalClass);
+    return (is<Routine>(data) || is<Constructor>(data)) && externalOperation(data);
 }
 
-// The one function of a file with this name. A name with types also chooses between overloads.
+// The one declaration of a file with this name. A name with types also chooses between overloads.
 function named(syntax: Syntax, file: uint32, name: string): NodeId | null {
     const typed = findUnits(name, "(", 0) !== null;
     const wanted = typed ? compact(name) : name;
     let found: NodeId | null = null;
     for (let position = syntax.firstDefinition(file); position < syntax.firstDefinition(file + 1); position += 1) {
         const node = syntax.definition(position);
-        if (syntax.containingDeclaration(position) !== null || !external(syntax, node)) continue;
-        const own = typed ? written(syntax, node) : spelling(syntax, definitionName(syntax, node));
+        if (!external(syntax, node)) continue;
+        const owner = syntax.containingDeclaration(position);
+        const short = typed && !is<Contract>(syntax.production(node)) ? written(syntax, node)
+            : spelling(syntax, definitionName(syntax, node));
+        const own = owner === null ? short : memberName(spelling(syntax, definitionName(syntax, syntax.definition(owner))), short);
         if (own !== wanted) continue;
         if (found !== null) return null;
         found = node;
@@ -377,24 +410,29 @@ function named(syntax: Syntax, file: uint32, name: string): NodeId | null {
     return found;
 }
 
-// Each item of a described module is the next declaration of its text. Behind them stand only the omitted types.
+// Each item of a described module is the next declaration of its text, or the next member of a type. Behind them stand only the omitted types.
 function follow(syntax: mut<Syntax>, file: uint32, row: DescribedInput, start: uint32, aliases: uint32): InputIssue | null {
     const count = rowCount(row.items);
     let next: uint32 = 0;
+    let head: uint32 | null = null;
     for (let position = syntax.firstDefinition(file); position < syntax.firstDefinition(file + 1); position += 1) {
-        if (syntax.containingDeclaration(position) !== null) continue;
+        const owner = syntax.containingDeclaration(position);
+        if (owner !== null && (head === null || owner !== head)) continue;
         const node = syntax.definition(position);
-        if (next >= count) {
+        if (next >= count && owner === null) {
             const alias = spelling(syntax, definitionName(syntax, node));
             syntax.items.define(alias, position);
             next += 1;
             continue;
         }
+        if (next >= count) return invalid(row, null, "declaration");
         const item: borrow<Item> = syntax.items.at(start + next);
         const id = item.id;
-        const begins = item.start;
-        if (begins === null || syntax.span(node).start() !== begins
-            || spelling(syntax, definitionName(syntax, node)) !== item.name) return invalid(row, id, "declaration");
+        const begins = item.place.start;
+        const member = item.place.form.same(itemMember);
+        const placed = begins !== null && syntax.span(node).start() === begins && member === (owner !== null);
+        if (!placed || (!member && spelling(syntax, definitionName(syntax, node)) !== item.name)) return invalid(row, id, "declaration");
+        if (item.place.form.same(itemType)) head = position;
         syntax.items.place(node.position, start + next);
         next += 1;
     }

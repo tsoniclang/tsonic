@@ -1,12 +1,13 @@
-import { issueBODY05, issueCALL01, issueCALL02, issueCALL05, issueSIG03 } from "../diagnostics/codes.js";
+import { issueLINK10, issueBODY05, issueCALL01, issueCALL02, issueCALL05, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import { libraryError, libraryFixedArray } from "../names/standard.js";
+import type { Bindings } from "../names/scopes.js";
 import { BinderValue, ClassValue, Family, firstSource, LocalValue, ParameterValue, type ValueBinding } from "../names/symbol.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { type Child, Siblings } from "../syntax/children.js";
@@ -27,7 +28,7 @@ import { DefaultObject, type ExpressionId, Faulty, storeAtomic } from "./express
 import { NewError } from "./errors.js";
 import { Destination } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
-import { leftOut, Overloads } from "./overloads.js";
+import { leftOutMember, leftOut, Overloads } from "./overloads.js";
 import { accessible } from "./members.js";
 import { Pattern } from "./patterns.js";
 import { creates, type ResourceMember, ResourceUse } from "./resources.js";
@@ -111,6 +112,19 @@ export function ungroup(syntax: Syntax, site: NodeId): NodeId {
         if (!is<Unary>(data) || !data.operator.same(unaryGroupedExpression)) return node;
         node = data.operand.of(node);
     }
+}
+
+// Nothing says how the platform makes a value of this class.
+function notMade(context: Context, owner: DeclarationId, name: NodeId): Finding {
+    const bindings: borrow<Bindings> = context.bindings;
+    const syntax = bindings.syntax();
+    const site = syntax.span(name);
+    const missing = leftOutMember(bindings, owner, "constructor");
+    if (missing === null) {
+        return Finding.expectedName(issueCALL05, site, syntax.span(bindings.nameNode(owner)), "Constructor", spelling(syntax, name));
+    }
+    const omission = syntax.items.omission(missing);
+    return Finding.unavailable(issueLINK10, site, omission.name, omission.reason);
 }
 
 export class Invocation implements ImplicitlyCopyable {
@@ -256,6 +270,10 @@ export class Invocation implements ImplicitlyCopyable {
         if (constructor !== null) {
             if (!accessible(context, constructor, value.owner, name, reports)) return null;
             return this.chosen(context, constructor, null, type, reports);
+        }
+        if (header.rule !== null) {
+            reports.report(notMade(context, value.owner, name));
+            return null;
         }
         if (!this.arity(context.bindings.syntax(), context.bindings.nameNode(value.owner), 0, reports)) return null;
         return new DefaultObject(type);

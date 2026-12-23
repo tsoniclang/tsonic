@@ -17,7 +17,7 @@ import { Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindTask } from "../types/domains.js";
 import { PassingMode, type TypeId } from "../types/type-rows.js";
-import type { Selected } from "../typing/targets.js";
+import { declaredOwner, type Selected } from "../typing/targets.js";
 import { External } from "./boundary.js";
 import type { ProgramRows } from "./program.js";
 
@@ -75,12 +75,17 @@ export function publishExternal(bindings: Bindings, headers: Headers, id: Declar
     if (!is<CallableHeader>(header) || header.external === null) throw new Error("Missing contract of an external operation");
     const types = headers.types();
     const type = header.signature;
+    const owner = declaredOwner(bindings, headers, id);
     let inputs = new IdList<Input>();
+    // The receiver comes first, as in a body.
+    if (header.receiver !== null && owner !== null) inputs.append(rows.inputs.add(new Input(owner, header.receiver)));
     for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {
         inputs.append(rows.inputs.add(new Input(types.parameterType(type, i), types.parameterAccess(type, i))));
     }
     const mode = new PassingMode(types.resultBinding(type).access);
-    const contract = new CallSignature(rows.pool.run(inputs), types.resultType(type), mode, types.resultBindingId(type));
+    const made = header.receiver === null && owner !== null;
+    const result = made && owner !== null ? owner : types.resultType(type);
+    const contract = new CallSignature(rows.pool.run(inputs), result, mode, types.resultBindingId(type));
     const rules = headers.rules(header.external).copied();
     rows.externals.append(new External(definition(bindings, id), contract, move(rules)));
 }

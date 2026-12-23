@@ -84,6 +84,11 @@ runtime closure, permission object, extra call, check or dynamic scope.
   construction, validation on every relevant path, or an actual external
   invariant. A false acknowledgement is an unsound implementation of that
   wrapper; the compiler cannot verify arbitrary native claims.
+- An operation without evidence that it is safe is an unsafe operation. Its
+  condition names the operation, the library and version, and what the author
+  vouches for, including what the library keeps and returns. A step without a
+  place in the source to acknowledge it, such as an automatic release, a
+  conversion or a step of a loop, cannot have a condition.
 - An API requiring a precondition of its **caller** must expose it in its
   contract. It cannot be stored in an unrestricted function type. Core
   source code uses the permission locally inside an audited safe wrapper or

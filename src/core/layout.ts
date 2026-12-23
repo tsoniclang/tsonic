@@ -1,5 +1,6 @@
 import { type TypeId, type PassingMode } from "../types/type-rows.js";
 import type { InstanceId } from "./key.js";
+import type { Category } from "../source/facts.js";
 import type { Origin } from "./origin.js";
 import type { Run } from "./run.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
@@ -21,19 +22,34 @@ export class Field implements ImplicitlyCopyable {
     }
 }
 
+export class ClassForm implements ImplicitlyCopyable {
+    // It is one object with several names, and the program made it.
+    readonly reference: boolean;
+    // Null for a class of the program. Otherwise the platform decides what stands in a value of it.
+    readonly category: Category | null;
+    // Two values can be compared as objects.
+    readonly compares: boolean;
+
+    constructor(reference: boolean, category: Category | null, compares: boolean) {
+        this.reference = reference;
+        this.category = category;
+        this.compares = compares;
+    }
+}
+
 // A closed class. A `FieldStep` is a position in `fields`.
 export class ClassLayout implements ImplicitlyCopyable {
     readonly origin: Origin;
     readonly type: TypeId;
     readonly name: string;
-    readonly reference: boolean;
+    readonly form: ClassForm;
     readonly fields: Run<Field>;
 
-    constructor(origin: Origin, type: TypeId, name: string, reference: boolean, fields: Run<Field>) {
+    constructor(origin: Origin, type: TypeId, name: string, form: ClassForm, fields: Run<Field>) {
         this.origin = origin;
         this.type = type;
         this.name = name;
-        this.reference = reference;
+        this.form = form;
         this.fields = fields;
     }
 }

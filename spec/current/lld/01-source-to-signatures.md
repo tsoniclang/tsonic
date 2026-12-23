@@ -232,7 +232,6 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/origin-paths | Discover loan leaves in ordered stored paths and actuals | deciding a flow origin |
 | signatures/origins | Eligible source positions, complete maps and result bindings | inferring an ambiguous source |
 | signatures/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |
-| signatures/categories | What is stated about a class of a library: category, comparison, threads, and why it cannot be used yet | the rules of its members |
 | signatures/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts | Claims, groups and bound entailment | implicit structural opt-in |
 | signatures/applications | Validate applications under the required claims and thread bounds | collecting claims or selecting an overload |

@@ -263,14 +263,14 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | --- | --- |
 | `modules()` | key, path for display |
 | `types()` | The type store of part 1. Types of closed bodies contain no variables. |
-| `class(type)` | `ClassLayout { fields, reference, name }`; a field has name, type and content, and `frozen` says whether it is declared `readonly`. A target needs that to know what code outside the program may change |
+| `class(type)` | `ClassLayout { fields, form, name, external }`, also for a class that only a signature or a type argument mentions. `form` says whether it is a `@reference` class, which category a class of a library has, and whether two values can be compared as objects. `external` is the id that a target gave to a class of a library, or null *(not built)*; a field has name, type and content, and `frozen` says whether it is declared `readonly`. A target needs that to know what code outside the program may change |
 | `cleanup(type)` | `Cleanup { hook or null, parts }` in release order, or null if a release is plain. A part is a step and its type; an array has one part for all elements, last first. A type that contains a function or an interface value has a row, even if no closure and no class behind the interface owns anything. A target may leave such a release out. |
 | `constants()`, `constant(id)` | module, name, type and value of a module constant |
 | `value(id)` | scalar with domain and bits, text, absence, aggregate with components, filled array, or `CallableValue` |
-| `instances()`, `instance(id)` | `Instance { module, name, form, signature, body }`. The form is ordinary, task or sequence. |
-| `closure(id)` | signature, form and body of an arrow |
+| `instances()`, `instance(id)` | `Instance { module, name, form, signature, body }`. The form is ordinary, task or sequence. With part 15 it becomes two answers that do not depend on each other: whether the body waits, and whether it gives a sequence. An async generator has both. |
+| `closure(id)` | signature, form and body of an arrow. The form is that of an instance. |
 | `delivery(id)` | class type, interface type, and one instance for each slot of the interface |
-| `externals()`, `external(id)` | module, name, signature and rules. The rules have the id by which a target links the function, its effects, and those of each input. |
+| `externals()`, `external(id)` | module, name, signature and rules. The receiver is the first input, and a constructor has its class as result. A call names the operation, and with it the id, its closed type arguments and its closed receiver, also a call through a function value or an interface *(for type arguments and interfaces not built)*. The rules have the id by which a target links the function, its effects, and those of each input. |
 | `entries()` | exported name, module and instance, for each root |
 | `main()` | instance of the program, or null for a library |
 | `site(origin)` | package, module path, start and end in the source |
@@ -319,7 +319,7 @@ The designs of the targets .NET and Mojo ask the questions below. An answer that
 
 `split` and the entry of a map give two results in two slots. There is no object for the pair.
 
-**Of `Program`**, built before the first part of a backend that needs them:
+**Of `Program`**, each built before the first part of a backend that needs it. A backend does not wait with what depends on none of them, such as its tree, its printer and its runtime. It never makes an answer of its own meanwhile.
 
 | Question | Answer |
 | --- | --- |
@@ -327,7 +327,7 @@ The designs of the targets .NET and Mojo ask the questions below. An answer that
 | What is filled at each way out, also at a close? | all slots with their flags, the pending exit and the releases that are left, for every type. A backend leaves out what costs nothing on its platform. |
 | What lives across a suspension? | `live`, and in addition the flags that are read later, the sequence of a loop or of `yield*`, and for a loan of a temporary the place from which it is made again. The slots in that place, such as an index, live across the suspension as well. |
 | Who made this task or sequence? | the one call that fills the slot, or unknown |
-| Which functions can start a task? | yes or no for each instance and for the body of each arrow, with its hooks and what it calls. A function type and an interface always count as yes, so that both sides of such a call agree. |
+| Which functions can start a task? | yes or no for each instance and for the body of each arrow, with everything that it calls and every release in it, transitively. A call or a release through a function type or an interface always counts as yes, so that both sides of it agree. This includes an ordinary body that only releases an interface value that it owns. |
 | Which functions that wait contain themselves? | the groups |
 | Where does a loan come from, and what is done through it? | `program/loan-flow`: nodes, edges and uses, computed when a backend asks. An edge says whether the step stays in the same object (a field, an arm, an element in place) or goes into another one (an element of a list, a field of a `@reference` object). A use says whether it replaces the whole. All bodies that one call can reach have one answer. From it follow whether an address is needed, whether two loans of one call are proved to be separate, and the last use. |
 | Can the environment of an arrow exist after the function that made it has ended? | yes or no for each `ClosureBuild` and each `InterfaceBuild` that owns its object. Yes is always correct. |
@@ -338,7 +338,7 @@ The designs of the targets .NET and Mojo ask the questions below. An answer that
 | Line and column | for a `Site`, from the offsets at which lines begin |
 | Name of an instance for people | with its closed arguments: `combine<int32, Point>` |
 
-What `tsonic-js` has today and what contains nothing of JavaScript moves here before a second backend starts: numbers of bodies and slots, the blocks of a body as a tree, the choice of releases, what the exports need, the comparison of links, and the runner of the shared cases.
+What `tsonic-js` has today and what contains nothing of JavaScript moves here before another backend needs it, one part at a time: numbers of bodies and slots, the blocks of a body as a tree, the choice of releases, what the exports need, the comparison of links, and the runner of the shared cases.
 
 **Start and end of a program.** The same for every target: an error that nobody caught writes `Error: <text>` and its place to the error output, and the exit code is 1.
 
