@@ -1,0 +1,36 @@
+{
+  "rules": [
+    {
+      "rule": "What a thread releases without a name counts too",
+      "cases": [
+        {
+          "name": "field-of-a-constructor-that-fails",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "interface Go { go(): void; }",
+            "function makeGo(): Go { while (true) {} }",
+            "class Q { g: Go; n: int32; constructor(b: boolean) { this.g = makeGo(); if (b) throw new Error(\"no\"); this.n = 1; } }",
+            "class A { constructor() {} m(): Q { return new Q(true); } }",
+            "export function f(a: A): void { send<A>(a); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SEND01", "at": "A", "start": 335, "end": 336, "related": [{ "at": "{ this.g = makeGo(); if (b) throw new Er…", "start": 171, "end": 235 }] }
+          ]
+        },
+        {
+          "name": "part-of-a-record-without-a-name",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "interface Go { go(): void; }",
+            "function make(): { a: Go, b: int32 } { while (true) {} }",
+            "class A { constructor() {} m(): void { const { b } = make(); } }",
+            "export function f(a: A): void { send<A>(a); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SEND01", "at": "A", "start": 237, "end": 238, "related": [{ "at": "{ b }", "start": 180, "end": 185 }] }]
+        }
+      ]
+    }
+  ]
+}

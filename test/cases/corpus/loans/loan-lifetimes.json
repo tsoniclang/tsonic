@@ -406,6 +406,20 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a result that waits for a finalizer keeps its loans while the finalizer runs",
+      "cases": [
+        {
+          "name": "the-finalizer-leaves-the-loop",
+          "source": [
+            "class V { x: borrow<int32>; constructor(x: int32) { this.x = x; } }",
+            "export function run(x: mut<int32>): V | null { while (true) { try { return new V(x); } finally { x += 1; break; } } return null; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN02", "at": "x", "start": 165, "end": 166, "related": [{ "at": "return new V(x);", "start": 136, "end": 152 }] }]
+        }
+      ]
     }
   ]
 }

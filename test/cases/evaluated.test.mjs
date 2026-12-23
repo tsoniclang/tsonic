@@ -87,6 +87,8 @@ const left = [
         "records/inputs:the-order-of-release",
         "records/parts:a-default-that-fails-releases-everything",
         "records/parts:the-order-of-release-of-names",
+        "ownership/scope-ends:three-fields-count-in-two-orders",
+        "ownership/scope-ends:two-fields-count-in-both-orders",
         "records/places:the-old-value-ends",
     ]],
     ["A generator runs only at run time.", [

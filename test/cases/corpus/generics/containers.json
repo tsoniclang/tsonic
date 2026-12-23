@@ -194,7 +194,18 @@
             "}"],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call":"run","with":[3],"gives":34},{"call":"run","with":[6],"gives":66}] }
+          "calls": [{"call":"run","with":[3],"gives":34},{"call":"run","with":[6],"gives":66}] },
+        {
+          "name": "a-parameter-that-no-field-uses",
+          "source": [
+            "class V { x: borrow<int32>; constructor(x: int32) { this.x = x; } }",
+            "class None<T> { n: int32; constructor() { this.n = 1; } }",
+            "class Mid<T> { b: None<T>[]; constructor() { this.b = []; } }",
+            "class Out { n: Mid<V>[]; constructor() { this.n = []; } }"
+          ],
+          "library": true,
+          "accepted": true
+        }
       ]
     },
     {
