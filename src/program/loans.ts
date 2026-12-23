@@ -1,6 +1,8 @@
+import type { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { chargePublication } from "../diagnostics/dimensions.js";
+import { chargePublication, chargeSubstitution } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -8,9 +10,10 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../platform/l
 import type { Headers } from "../signatures/completed.js";
 import { FieldHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
+import { kindCallable, kindFixedArray, kindInterface, kindNominal, kindUnion } from "../types/domains.js";
 import { expandOrigins } from "../types/origin-projection.js";
 import type { LoanPath, ResultBinding } from "../types/origins.js";
-import { PassingMode, type TypeId } from "../types/type-rows.js";
+import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { Layouts } from "./layouts.js";
 import { LoanPosition } from "../verify/evidence.js";
 
@@ -97,27 +100,151 @@ class Positions {
     }
 }
 
+const without: uint32 = 0;
+const withLoan: uint32 = 1;
+const begun: uint32 = 2;
+
+// How many parts of the type can hold a loan.
+function partCount(headers: Headers, type: TypeId): uint32 {
+    const types = headers.types();
+    const kind = types.kind(type);
+    if (kind.same(kindUnion)) return types.alternativeCount(type);
+    if (kind.same(kindFixedArray)) return 1;
+    if (!kind.same(kindNominal)) return 0;
+    const owner = types.nominalOwner(type);
+    if (types.layouts.empty(owner)) return 0;
+    const count = types.layouts.pathCount(owner);
+    if (count === null) throw new Error("Missing loan layout of a closed type");
+    return count;
+}
+
+// The type of a part, or null if the part is a loan itself.
+function partOf(headers: Headers, type: TypeId, position: uint32): TypeId | null {
+    const types = headers.types();
+    const kind = types.kind(type);
+    if (kind.same(kindUnion)) return types.alternative(type, position);
+    if (kind.same(kindFixedArray)) return types.argument(type, 0);
+    const path = types.layouts.path(types.nominalOwner(type), position);
+    if (!path.shape.subtree()) return null;
+    const slot = path.slot;
+    if (slot !== null) return types.argument(type, slot);
+    let inner = type;
+    for (let step: uint32 = 0; step < path.fields.count(); step += 1) {
+        const next = headers.component(inner, path.fields.at(step));
+        if (next === null) throw new Error("Missing type of a field with loans");
+        inner = next;
+    }
+    return inner;
+}
+
+// Which closed types hold a loan. The parts of a type are answered before it. Types that contain each other are answered
+// together, when the first of them that was begun is done.
+class Holders {
+    // The row of each type that was begun, in this order.
+    private rows: PairIndex;
+    private answers: Uint32Vector;
+    // The first row that the type of a begun row is known to lead back to.
+    private lows: Uint32Vector;
+    // The rows without an answer.
+    private open: Uint32Vector;
+
+    constructor() {
+        this.rows = new PairIndex();
+        this.answers = new Uint32Vector(0xffff_ffff);
+        this.lows = new Uint32Vector(0xffff_ffff);
+        this.open = new Uint32Vector(0xffff_ffff);
+    }
+
+    // Null if the work is not admitted.
+    holds(this: mut<Holders>, headers: Headers, root: TypeId, site: Span, reports: mut<Reports>): boolean | null {
+        let pending = new IdList<TypeRow>();
+        pending.append(root);
+        while (pending.count() !== 0) {
+            const type: Id<TypeRow> = pending.at(pending.count() - 1);
+            const row = this.begin(type);
+            if (this.answers.at(row) !== begun) {
+                pending.pop();
+                continue;
+            }
+            const count = partCount(headers, type);
+            if (count !== 0 && !reports.admitWork(chargeSubstitution, count, site)) return null;
+            const before = pending.count();
+            const found = this.decide(headers, type, row, count, pending);
+            // Parts that are not begun yet come first.
+            if (!found && pending.count() !== before) continue;
+            pending.truncate(before - 1);
+            if (found) this.answer(row, withLoan);
+            else if (this.lows.at(row) === row) this.answer(row, without);
+        }
+        const row = this.rows.lookup(root.position, 0);
+        return row !== null && this.answers.at(row) === withLoan;
+    }
+
+    private begin(this: mut<Holders>, type: TypeId): uint32 {
+        const next = this.rows.count();
+        const known = this.rows.insert(type.position, 0, next);
+        if (known !== null) return known;
+        this.answers.append(begun);
+        this.lows.append(next);
+        this.open.append(next);
+        return next;
+    }
+
+    // The open rows from this one on lead to it.
+    private answer(this: mut<Holders>, row: uint32, answer: uint32): void {
+        while (this.open.count() !== 0 && this.open.at(this.open.count() - 1) >= row) {
+            const last = this.open.pop();
+            this.answers.replace(last, answer);
+        }
+    }
+
+    // Whether a part is known to hold a loan. Adds the parts that are not begun.
+    private decide(this: mut<Holders>, headers: Headers, type: TypeId, row: uint32, count: uint32, pending: mut<IdList<TypeRow>>): boolean {
+        const kind = headers.types().kind(type);
+        if (kind.same(kindCallable) || kind.same(kindInterface)) return true;
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const part = partOf(headers, type, position);
+            if (part === null) return true;
+            const other = this.rows.lookup(part.position, 0);
+            if (other === null) {
+                pending.append(part);
+                continue;
+            }
+            const answer = this.answers.at(other);
+            if (answer === withLoan) return true;
+            const low = this.lows.at(other);
+            if (answer === begun && low < this.lows.at(row)) this.lows.replace(row, low);
+        }
+        return false;
+    }
+}
+
 export class Loans {
+    private holders: Holders;
     private lookup: PairIndex;
     private stored: List<Positions>;
 
     constructor() {
+        this.holders = new Holders();
         this.lookup = new PairIndex();
         this.stored = createList<Positions>();
     }
 
     include(this: mut<Loans>, bindings: Bindings, headers: Headers, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         if (this.lookup.lookup(type.position, 0) !== null) return true;
+        const holds = this.holders.holds(headers, type, site, reports);
+        if (holds === null) return false;
+        if (!holds) {
+            this.lookup.insert(type.position, 0, 0);
+            return true;
+        }
         const types = headers.types();
         const paths = expandOrigins(types.layouts, types, type, reports, site);
         if (paths === null) {
             if (reports.stopped()) return false;
             throw new Error("Missing loan paths for closed type");
         }
-        if (rowCount(paths) === 0) {
-            this.lookup.insert(type.position, 0, 0);
-            return true;
-        }
+        if (rowCount(paths) === 0) throw new Error("Expected a loan in the type");
         if (!reports.admitWork(chargePublication, rowCount(paths), site)) return false;
         this.lookup.insert(type.position, 0, rowCount(this.stored) + 1);
         appendRow(this.stored, new Positions(bindings, headers, type, move(paths)));

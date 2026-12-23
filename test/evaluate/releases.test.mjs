@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { arm, element, field, fixed, load, Program, target } from "./build.mjs";
+import { arm, field, fixed, load, Program, target } from "./build.mjs";
 import { Log } from "./log.mjs";
 
 before(load);

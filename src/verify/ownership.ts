@@ -28,11 +28,11 @@ import { Departure, Drain, Fill, Misuse, Pause, Replacement } from "./journal.js
 import { type ListId, noReleases } from "./lists.js";
 import type { Recording } from "./recording.js";
 import { type Holdings, Records } from "./records.js";
-import { abandoning, given, replaced, replacedPart, Request } from "./release.js";
+import { abandoning, replaced, replacedPart, Request } from "./release.js";
 import { givenBy, returnOf } from "./returns.js";
 import type { Rule } from "./rule.js";
 import { Standing } from "./standing.js";
-import { empty, full, joined, maybe, possible, present, type State, type StateId, unfinished } from "./state.js";
+import { empty, full, joined, maybe, possible, present, type State, unfinished } from "./state.js";
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId, type Target } from "./subjects.js";
 import type { Suppliers } from "./suppliers.js";
 import type { Departing } from "./waiting.js";
@@ -107,6 +107,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private charge(work: uint32, operation: OperationId, reports: mut<Reports>): boolean {
         return work === 0 || reports.spend(work) || reports.admitWork(chargeFlow, work, this.records.span(operation));
     }
+
+    skips(operation: OperationId): boolean { return false; }
 
     take(this: mut<Ownership>, held: mut<Holdings>, operation: OperationId, reports: mut<Reports>): boolean {
         const row = this.body.rows.operations.at(operation).operation;

@@ -35,7 +35,7 @@ export class Uint32Vector {
     // Appends zeros until there are this many rows.
     extend(this: mut<Uint32Vector>, count: uint32): void {
         if (!isUint32(count) || count > this.limit) invalidRange("Invalid vector length");
-        while (this.count() < count) appendRow(this.rows, 0);
+        for (let row = this.count(); row < count; row += 1) appendRow(this.rows, 0);
     }
 
     replace(this: mut<Uint32Vector>, index: uint32, value: uint32): void {

@@ -27,7 +27,7 @@ export class Outcome implements ImplicitlyCopyable {
 // Also the outcome of an operation that is not reached.
 export const nowhere = new Outcome(false, false, false);
 
-function computeFails(operation: Compute): boolean {
+export function computeFails(operation: Compute): boolean {
     if (is<Arithmetic>(operation)) return operation.fails;
     if (is<Unary>(operation)) return operation.fails;
     if (is<Convert>(operation)) return operation.fails;

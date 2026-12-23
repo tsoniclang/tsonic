@@ -4,7 +4,7 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
-import { Protect, Start } from "../core/control.js";
+import { Start } from "../core/control.js";
 import type { Edge } from "../core/edge.js";
 import { Inputs, resultOf } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
@@ -246,6 +246,8 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         this.chains.work = 0;
         return work === 0 || reports.spend(work) || reports.admitWork(chargeFlow, work, this.records.span(operation));
     }
+
+    skips(operation: OperationId): boolean { return false; }
 
     take(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, operation: OperationId, reports: mut<Reports>): boolean {
         const row = this.body.rows.operations.at(operation).operation;

@@ -5,7 +5,7 @@ import { AbsentConstant, AggregateConstant, CallableConstant, type ChangedElemen
     ScalarConstant, TextConstant } from "../../src/core/constant.js";
 import type { Delivery } from "../../src/core/delivery.js";
 import type { Closure, Instance } from "../../src/core/function.js";
-import type { ClosureId, DeliveryId, InstanceId, InstanceKey, ModuleConstantId, ModuleConstantKey } from "../../src/core/key.js";
+import type { ClosureId, DeliveryId, InstanceId, InstanceKey, ModuleConstantId } from "../../src/core/key.js";
 import type { ClassLayout, Cleanup, CleanupPart, Field } from "../../src/core/layout.js";
 import type { Run } from "../../src/core/run.js";
 import type { Verified } from "../../src/core/verified.js";

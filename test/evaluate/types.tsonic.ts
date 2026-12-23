@@ -102,7 +102,7 @@ export function index(builder: mut<Builder>, length: uint32): uint32 {
 export function view(builder: mut<Builder>): uint32 { return declared(builder, kindInterface).position; }
 
 export function field(builder: mut<Builder>, name: string, type: uint32, mode: uint32): void {
-    builder.fields.append(builder.rows.fields.add(new Field(origin(), name, typeAt(type), passing(mode))));
+    builder.fields.append(builder.rows.fields.add(new Field(origin(), name, typeAt(type), passing(mode), false)));
 }
 
 export function record(builder: mut<Builder>, name: string): uint32 {

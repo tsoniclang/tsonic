@@ -7,7 +7,7 @@ import type { OperationRow } from "../core/operation.js";
 import { type PlaceId, type Step, type Taken, TargetStep } from "../core/place.js";
 import { type Slot, type SlotId, SlotUse, temporarySlot } from "../core/slot.js";
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
-import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, is, type uint32 } from "../platform/core.js";
 import { filled } from "./scopes.js";
 
 const several: uint32 = 0xffff_ffff;

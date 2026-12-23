@@ -5,7 +5,7 @@ import { Leave, ReturnExit } from "../core/control.js";
 import { type Edge, wayLeft } from "../core/edge.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
 import type { SlotId } from "../core/slot.js";
-import { is, type mut, type uint32 } from "../platform/core.js";
+import { is, type mut } from "../platform/core.js";
 
 // The exit of the operation, if it is a return.
 export function returnOf(body: Body, id: OperationId): ReturnExit | null {

@@ -124,6 +124,10 @@ export class Forward<K, V> {
         rule: mut<R>, reports: mut<Reports>): boolean {
         const row = course.body.rows.operations.at(id);
         if (!admitted(course, id, 1, reports)) return false;
+        if (rule.skips(id)) {
+            this.at = this.at.next();
+            return true;
+        }
         if (!rule.take(this.facts, id, reports)) return false;
         const form = control(row.operation);
         if (is<Leave>(form)) return this.jump(course, id, is<ThrowExit>(form.exit), rule, reports);

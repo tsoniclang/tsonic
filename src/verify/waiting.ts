@@ -6,7 +6,7 @@ import { Edge, wayClosed, wayFailed, wayLeft, wayReleased } from "../core/edge.j
 import type { OperationId } from "../core/operation.js";
 import type { Slot, SlotId } from "../core/slot.js";
 import type { Delta } from "../flow/deltas.js";
-import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Recording } from "./recording.js";
 

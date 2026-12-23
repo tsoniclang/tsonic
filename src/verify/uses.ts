@@ -1,4 +1,3 @@
-import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { noMembers } from "../base/id-sets.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
@@ -6,7 +5,7 @@ import type { Edge } from "../core/edge.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
 import type { Region, RegionId } from "../flow/regions.js";
-import { type ImplicitlyCopyable, move, type mut, type uint32 } from "../platform/core.js";
+import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
 import type { Ledger, Lending } from "./access.js";
 import type { SupportId } from "./supports.js";
 

@@ -9,7 +9,7 @@ import { BuiltInTarget, builtLock, builtShared, Call, type Target, ValueTarget }
 import { Arithmetic, Test } from "../../src/core/compute.js";
 import type { Constant, ConstantId } from "../../src/core/constant.js";
 import { Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit, Yield } from "../../src/core/control.js";
-import { type BodyId, ClosureKey, type ClosureId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../src/core/key.js";
+import { type BodyId, ClosureKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../src/core/key.js";
 import { Field } from "../../src/core/layout.js";
 import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operation.js";
@@ -275,7 +275,7 @@ class Answers implements Evidence, SourceIndex {
     field(type: TypeId, position: uint32): Field {
         const origin = at(fields + 20 * type.position + position);
         const member = rowAt(this.shape(type).fields, position);
-        return new Field(origin, "f", member.type, member.content);
+        return new Field(origin, "f", member.type, member.content, false);
     }
     singleUseRoot(): boolean { return false; }
 
