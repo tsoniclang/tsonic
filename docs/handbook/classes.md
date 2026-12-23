@@ -148,7 +148,7 @@ export function example(): int32 {
 
 ```errors
 point.x = 2;
-^ FIELD06 The field does not allow this write.
+^ FIELD06 The field cannot be changed here. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
 ```
 
 A `private constructor` means that only the static functions of the class can make objects. This is a way to guarantee that every object is valid.

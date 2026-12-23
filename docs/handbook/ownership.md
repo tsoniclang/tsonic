@@ -56,7 +56,7 @@ export function clear(account: Account): void {
 
 ```errors
 account.balance = 0;
-^ FIELD06 The field does not allow this write.
+^ FIELD06 The field cannot be changed here. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
 ```
 
 ## Changing
@@ -102,7 +102,7 @@ export function example(): void {
 
 ```errors
 deposit(account, 50);
-        ^ ACCESS01 This operation needs a writable location.
+        ^ ACCESS01 This operation changes its value. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
 ```
 
 `mut` works on any place that holds a value: a local variable, a field, or an element of a fixed array. The type can be a plain number.

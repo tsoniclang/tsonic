@@ -48,7 +48,7 @@ export function example(): void {
 
 ```errors
 enlarge(font.value);
-        ^ ACCESS01 This operation needs a writable location.
+        ^ ACCESS01 This operation changes its value. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
 ```
 
 If the owners have to change something, put it into an [`Atomic` or a `Mutex`](locks.md). Often it is simpler to have one owner and to pass `mut<T>` to those who change it.

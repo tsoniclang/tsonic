@@ -2,7 +2,7 @@
 
 [Index](README.md) · [High-level design](../HLD.md) · [Unions](04-unions.md) · [Generics](05-generics.md) · [Iteration and async](15-iteration-and-async.md)
 
-State: the features are approved by Jeswin on 2026-12-23 for the pull request of parts 13 to 19. Codex has reviewed the text (A-478, A-479). The steps that are built are marked in section 11. Three rules narrow the first text and are approved too. They are marked **Limit 1** to **Limit 3** ([section 15](#15-decided-on-2026-12-23)).
+State: the features are approved by Jeswin on 2026-12-23 for the pull request of parts 13 to 19. Codex has reviewed the text (A-478, A-479). The frontend and the JavaScript target have all of it. Three rules narrow the first text and are approved too. They are marked **Limit 1** to **Limit 3** ([section 15](#15-decided-on-2026-12-23)).
 
 Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two meanings. As a type it is a record with exactly these fields. In `has` and in a bound it means: has at least these public fields, with exactly these types.
 
@@ -27,7 +27,7 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
 - If a record type is expected, the literal has exactly its fields, and each value is checked against its field. A field that is missing is an error even if its type allows `null`.
 - Otherwise a value has the type that it has alone: `55` is `int32`, `1.5` is `float64`. `null` or `[]` alone needs an expected type. Fields do not influence each other.
 - `{ name }` reads, copies or lends `name` once, like an argument.
-- If a union is expected, the members with the same set of names are tried, each in an `Attempt`. Exactly one has to fit. If two fit, as `{ n: 1 }` for `{ n: int8 } | { n: int32 }`, it is an error that proposes `{ n: int32(1) }`. An attempt that is dropped leaves nothing but its work. The values run once.
+- If a union is expected, the members with the same set of names are tried, each in an `Attempt`. Exactly one has to fit. If two fit, as `{ n: 1 }` for `{ n: int8 } | { n: int32 }`, it is an error, and `{ n: int32(1) }` solves it. An attempt that is dropped leaves nothing but its work. The values run once.
 - The values are evaluated in the order in which they are written. If one fails, the earlier ones are released in reverse order. A value that has to be finished cannot stand before one that can fail (FINISH02, as for arguments).
 - Refused: a name twice, `...x`, computed names, names in quotes, methods.
 
@@ -44,7 +44,7 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
     if (has<{ age: int32 }>(x)) console.log(`${x.age}`);
 
 - `is<T>(x)` asks for exactly the member `T`, as today, with its patterns. `has<{…}>(x)` asks for a member with at least these public fields with exactly these types: a record or a class. A `readonly` field counts. A private field does not, also inside of its own class. A method, a static field, an interface value, a function, a number, a text and `Unknown` have no fields.
-- The members that fit are known to the compiler. A program compares only which member the value is. Nothing looks at fields while the program runs. The operand is evaluated once.
+- The members that fit are known to the compiler. A program compares only which member the value is. Nothing looks at fields while the program runs. The operand is evaluated once. It can be any expression, as for `is`: only for a variable or a field, or an element with a known index, something is known afterwards.
 - After the test, `x` has the members that fit, and in the other branch the others, under the rules of part 4 for places that stay the same.
 - **A field that all remaining members have** with the same type can be read, copied and lent for reading without a test: `x.age` for `x: Cat | Person`. This holds with and without `has` before it. Today it is FIELD04. To change or to move such a field, one member has to be left, because the operation would otherwise depend on the member.
 - `has` is a name of the language like `is`. A function, a method or a field with the name `has` keeps its meaning.
@@ -134,11 +134,12 @@ What counts is the value, not how it is written: a call can give a loan, and `fl
 - The result is the union of the types of the `return` expressions that can be reached, each once. Each expression is checked without an expected type: `return 1` and `return 1.5` give `int32 | float64`, and `return b ? 1 : 1.5` has one type under the rule for `? :`. For an `async` function the result is a `Task` of the union. The callers have no influence.
 - A function without a `return` that has an expression gives `void`, an `async` one `Task<void>`. This is known without a look at any type, so such a function can call itself. So a body that only throws gives `void`, and `never` has to be written there. A `return` expression of the type `never` counts as a way that throws: `if (b) return fail();` with an ordinary end is `void`. The result is `never` only if there are `return` expressions, all of them have the type `never`, and the end cannot be reached. Functions inside the body do not count.
 - A function in which some ways give a value and others end without one is an error. A way that throws or never ends is no such way.
+- The value of a `return` is given as with a written result by value: `return row.file` is BODY04 if the file is not copied implicitly.
 - An expression without a value, such as `return log(x)`, is a way that ends without one.
 - A `return` that a `finally` replaces does not count. A `return` that cannot be reached is checked and does not count.
 - A generic function has one result with its parameters in it, found once.
 - A message about a wrong use at a caller names the `return` expressions that gave the members: BODY02 and CALL03 are related to the place that asks for the type, as always, and then to each `return` expression that it does not take, in the order of the source. For an `async` function that is the use after `await`. In a call of a generic function the types are those of this call.
-- **Limit 2.** The result has to be written if somebody sees the function who does not read its body: exported functions, also those exported later by name or passed on by another module, public methods of classes, requirements of interfaces, functions without a body, and `main`. It also has to be written for functions with several declarations, for operators, for generators, and if the result is a loan or holds one, because the origin is part of the result. A result with a type parameter, a function or an interface value in it can hold a loan. Then it has the origin that the written type has without `origins`: the one input that can give the loan. If there are several, the result has to be written. The message says which reason applies, and which type was found if there is one.
+- **Limit 2.** The result has to be written if somebody sees the function who does not read its body: exported functions, also those exported later by name or passed on by another module, public methods of classes, requirements of interfaces, functions without a body, and `main`. It also has to be written for functions with several declarations, for operators, for generators, and if the result is a loan or holds one, because the origin is part of the result. A result with a type parameter, a function or an interface value in it can hold a loan. Then it has the origin that the written type has without `origins`: the one input that can give the loan. If there are several, the result has to be written. The message says which reason applies.
 - A function whose result depends on itself, also through others or through a constant, needs one written result in the circle. `a() { return b(); }` with `b() { return 1; }` works in any order.
 - **A file for all targets that is not in force** ([part 13](13-modules.md#4-the-file-of-a-module)): F1 to F5 stay. Its headers mention no inferred result, because everything that is exported has a written one. A private function without a result there is not asked for and gives no finding. A constant that calls it is LINK08 as before.
 
@@ -393,7 +394,7 @@ A step is merged when its cases pass. `types/records` comes first and alone, bec
 | SWITCH04 | the operand is no place that a test can say something about |
 | PATTERN01 | the value has no such parts: a union, a type without a bound by shape, a pattern of names for an array |
 | PATTERN02 | a default that is never used, a rest without a field, or a pattern of a module that gives no name |
-| PATTERN03 | the value cannot be taken apart: a class of the platform, a hook, `@reference`, a field with a loan, a type parameter, a rest of something that is lent, or a loan for change of the whole |
+| PATTERN03 | the value cannot be taken apart: a class of the platform, a hook, `@reference`, a field with a loan, a type parameter, a rest of something that is lent, or a written type `mut<…>` for the whole |
 | RESULT01 | the result has to be written, with the reason, or the circle |
 | RESULT02 | some ways give a value and others end without one |
 

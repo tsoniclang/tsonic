@@ -111,7 +111,7 @@ export function example(): void {
 
 ```errors
 point.shift();
-^ ACCESS01 This operation needs a writable location.
+^ ACCESS01 This operation changes its value. The variable needs let, or the input mut<T>, and nothing on the way may be read-only.
 ```
 
 The value of a `const` can still be [moved](ownership.md#taking) to a new owner, because that ends the variable.
