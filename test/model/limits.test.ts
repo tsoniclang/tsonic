@@ -1,6 +1,6 @@
 import {
     Charge, Counter, ModuleKey, Problems, budgetBytes, budgetDiagnostics, budgetModules,
-    budgetNodes, chargeFunction, chargeModule, issueSYN03, newSpan, rightValue,
+    budgetNodes, chargeFunction, chargeModule, issueSYN03, newSpan,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -122,7 +122,8 @@ test("capacity refusal remains sticky across later requests", () => {
     assert.equal(problems.admitBytes(key, 1n), null);
     assert.equal(problems.capacity(key, 1), null);
     assert.equal(problems.remainingBytes(), 35);
-    const issue = rightValue(problems.issue());
+    const issue = problems.issue().limit;
+    if (issue === null) assert.fail("no limit was reached");
     assert.equal(issue.reason, "capacity");
     assert.equal(issue.usage.used, 5);
     assert.equal(issue.requested, 20n);
@@ -150,7 +151,8 @@ test("stopped admission ignores invalid unsigned retries", () => {
     assert.equal(Reflect.apply(problems.admitBytes, problems, [key, 1.5]), null);
     assert.equal(problems.capacity(key, 0x1_0000_0000), null);
     assert.equal(problems.remainingBytes(), 0);
-    const issue = rightValue(problems.issue());
+    const issue = problems.issue().limit;
+    if (issue === null) assert.fail("no limit was reached");
     assert.equal(issue.reason, "budget");
     assert.equal(issue.usage.used, 5);
     assert.equal(issue.requested, 1n);

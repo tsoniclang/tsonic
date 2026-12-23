@@ -57,12 +57,10 @@ for (const {id, owner, factory, name, output, defaults, constant, modes} of api.
 
 const p = api.platform;
 Object.assign(owners, {
-    chooseLeft:p.chooseLeft, chooseRight:p.chooseRight, takeLeft:p.takeLeft, isLeft:p.isLeft,
+    isLeft:p.isLeft,
     leftValue:value => inspect(p.leftValue(value),choices.get(value)?.[0] ?? ""),
     rightValue:value => inspect(p.rightValue(value),choices.get(value)?.[1] ?? ""),
     createList:p.createList, rowCount:p.rowCount, appendRow:(rows,value) => p.appendRow([rows],0,value),
-    inspectCredential:p.inspectCredential, issueCredential:p.issueCredential, createAuthority:p.createAuthority,
-    attach:p.attach, attached:p.attached, inspect:p.inspect, protect:p.protect, present:p.present,
     validLabel:p.validLabel, compareText:p.compareText, isUint32:p.isUint32, createFloatCodec:p.createFloatCodec,
     packFloat:(codec,value,single) => p.packFloat([codec],0,value,single),
     unpackFloat:(codec,value,single) => p.unpackFloat([codec],0,value,single),

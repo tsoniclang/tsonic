@@ -1,5 +1,5 @@
 import {
-    ModuleKey, Problems, admit, isLeft, leftValue, selectRoots,
+    ModuleKey, Problems, admit, selectRoots,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { type ModuleText, projectOf } from "../fixtures/project.ts";
@@ -56,9 +56,8 @@ test("selectRoots reports missing roots as IN06", () => {
         const problems = new Problems();
         const admitted = admitProject(missing.request, missing.entries, problems);
         assert.equal(selectRoots(admitted, problems), null);
-        const choice = problems.issue();
-        assert.equal(isLeft(choice), true);
-        const issue = leftValue(choice);
+        const { issue, limit } = problems.issue();
+        assert.equal(limit === null, true);
         assert.equal(issue?.code, "IN06");
         assert.equal(issue.key?.compare(missing.request), 0);
     }
@@ -71,9 +70,8 @@ test("selectRoots preserves stopped issue on reuse", () => {
     assert.equal(selectRoots(missing, stoppedProblems), null);
     assert.equal(stoppedProblems.stopped(), true);
     assert.equal(selectRoots(valid, stoppedProblems), null);
-    const failure = stoppedProblems.issue();
-    assert.equal(isLeft(failure), true);
-    const issue = leftValue(failure);
+    const { issue, limit } = stoppedProblems.issue();
+    assert.equal(limit === null, true);
     assert.equal(issue?.code, "IN06");
     assert.equal(issue.key?.compare(new ModuleKey("a", "z")), 0);
 });

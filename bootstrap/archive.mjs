@@ -28,12 +28,12 @@ async function local(path) {
     return readFile(path);
 }
 
-function compilerFiles(bytes, providers) {
+function compilerFiles(bytes) {
     const integrity = "sha512-" + createHash("sha512").update(bytes).digest("base64");
     if (integrity !== pin.integrity) throw Error("Unrecognized bootstrap tarball");
     const tar = gunzipSync(bytes, {maxOutputLength:pin.tarBytes});
     if (tar.length !== pin.tarBytes) throw Error("Wrong npm tar length");
-    const files = packageFiles(tar, pin.modules, providers);
+    const files = packageFiles(tar, pin.modules, pin.files);
     const metadata = JSON.parse(files.get("package/package.json"));
     if (metadata.name !== pin.package || metadata.version !== pin.version) throw Error("Wrong npm package");
     const prefix = "package/dist/compiler/";
@@ -52,8 +52,7 @@ export async function unpack(parent, path = process.env.TSONIC_BOOTSTRAP) {
         if (process[field] !== pin[field === "version" ? "node" : field]) throw Error("Unsupported bootstrap host " + field);
     }
     const bytes = path === undefined ? await download() : await local(path);
-    const runtime = JSON.parse(await readFile(new URL("runtime.json", import.meta.url), "utf8"));
-    const files = compilerFiles(bytes, Object.keys(runtime.files));
+    const files = compilerFiles(bytes);
     await mkdir(parent, {recursive:true});
     const root = await mkdtemp(join(parent, "compiler-"));
     await mkdir(join(root, "platform"));

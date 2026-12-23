@@ -1,8 +1,6 @@
 import { type ImplicitlyCopyable, isUint32, type uint32 } from "./core.js";
 import { scalarAt, sliceUnits, startsAt, unitLength } from "./strings.js";
 
-export { compareText, validLabel } from "./strings.js";
-
 export class SourceText implements ImplicitlyCopyable {
     private readonly text: string;
     readonly byteLength: uint32;

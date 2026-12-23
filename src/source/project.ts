@@ -1,7 +1,8 @@
 import type { ExternalRules } from "./external.js";
 import { rowAt, rowCount, type List } from "../platform/list.js";
 import { move, invalidRange, type borrow, type ImplicitlyCopyable, type int32, type owned, type uint32 } from "../platform/core.js";
-import { compareText, type SourceText, validLabel } from "../platform/text.js";
+import { compareText, validLabel } from "../platform/strings.js";
+import type { SourceText } from "../platform/text.js";
 import type { Id } from "../base/id.js";
 
 export type ModuleId = Id<ModuleKey>;

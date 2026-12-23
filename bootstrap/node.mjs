@@ -4,20 +4,15 @@ import * as floats from "./platform/ieee.js";
 import * as names from "./platform/names.js";
 import * as unicode from "./platform/unicode.js";
 import * as wide from "./platform/wide.js";
-import * as words from "./platform/words.js";
 
-export * from "./platform/choice.js";
+export { isLeft, leftValue, rightValue } from "./platform/choice.js";
 export { invalidRange, isUint32 };
-export * from "./platform/identity.js";
 export { concat, decimal, binaryDigits, integerDigits } from "./platform/format.js";
 export { createFloatCodec } from "./platform/ieee.js";
-export { singleInput, validInputs, inputAt, inputCount, inputWindow, observedAt, holdBytes } from "./platform/input.js";
 export { createNames, nameCount, findName, nameAt } from "./platform/names.js";
-export * from "./platform/private.js";
 export * from "./platform/strings.js";
 export { unicodeStart, unicodeContinue, createText, finishText } from "./platform/unicode.js";
 export * from "./platform/wide.js";
-export { allocateWords, hashPair, growWords, wordCapacity, readWord } from "./platform/words.js";
 
 export function packFloat(base, key, value, single) { return floats.packFloat(base[key], value, single); }
 export function unpackFloat(base, key, bits, single) { return floats.unpackFloat(base[key], bits, single); }
@@ -26,11 +21,20 @@ export function appendText(base, key, part) { unicode.appendText(base[key], part
 export function appendScalar(base, key, scalar) { unicode.appendScalar(base[key], scalar); }
 export function removePart(base, key) { return unicode.removePart(base[key]); }
 export function appendDigit(base, key, radix, digit) { wide.appendDigit(base[key], radix, digit); }
-export function writeWord(base, key, index, value) { words.writeWord(base[key], index, value); }
 
 export function requestWidth(count) { return BigInt(count); }
 export function narrowWidth(width) { return width > 0xffff_ffffn ? null : Number(width); }
 export function byteWidth(bytes) { return BigInt(bytes.byteLength); }
+
+// The caller's bytes, if they are a view of a buffer that still exists. No byte is read.
+export function holdBytes(bytes) {
+    return bytes instanceof Uint8Array && bytes.buffer instanceof ArrayBuffer && !bytes.buffer.detached ? bytes : null;
+}
+
+export function hashPair(left, right) {
+    const mixed = Math.imul(left, 0x9e3779b1) ^ Math.imul(right, 0x85ebca77);
+    return (mixed ^ (mixed >>> 16)) >>> 0;
+}
 
 export function decodeSource(bytes, limit) {
     if (!isUint32(limit)) invalidRange("Invalid source byte limit");

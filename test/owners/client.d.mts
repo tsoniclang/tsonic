@@ -294,7 +294,7 @@ export class ParsedFile {
 export class Problems {
     private readonly brand: void; constructor();
     takeWork(this: owned<Problems>): Counter;
-    issue(this: owned<Problems>): Choice<InputIssue, LimitIssue>;
+    issue(this: owned<Problems>): Stop;
     stopped(): boolean;
     admitModules(this: mut<Problems>, limits: ProjectLimits, count: uint32): boolean;
     admitBytes(this: mut<Problems>, key: ModuleKey, count: ByteWidth): uint32 | null;
@@ -311,6 +311,11 @@ export class Reports {
     report(this: mut<Reports>, finding: owned<Finding>): boolean;
     admitNodes(this: mut<Reports>, site: Activity, count: uint32, span: Span): boolean;
     nodeCount(): uint32;
+}
+export class Stop {
+    private constructor(); private readonly brand: void;
+    readonly issue: InputIssue | null;
+    readonly limit: LimitIssue | null;
 }
 export class ResultBinding {
     private constructor(); private readonly brand: void;
