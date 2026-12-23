@@ -1,5 +1,6 @@
 import type { TypeId } from "../types/type-rows.js";
 import type { ConstantId } from "../core/constant.js";
+import type { Application } from "../core/function.js";
 import type { InstanceId } from "../core/key.js";
 import type { Origin } from "../core/origin.js";
 import { move, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
@@ -11,13 +12,15 @@ export class External {
     readonly origin: Origin;
     readonly module: ModuleId;
     readonly name: string;
+    readonly application: Application;
     readonly signature: CallSignature;
     readonly rules: ExternalRules;
 
-    constructor(definition: Definition, signature: CallSignature, rules: owned<ExternalRules>) {
+    constructor(definition: Definition, application: Application, signature: CallSignature, rules: owned<ExternalRules>) {
         this.origin = definition.origin;
         this.module = definition.module;
         this.name = definition.name;
+        this.application = application;
         this.signature = signature;
         this.rules = move(rules);
     }

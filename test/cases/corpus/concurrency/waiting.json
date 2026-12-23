@@ -741,7 +741,7 @@
             "class A { async m(): Task<int32> { return 1; } }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "SYN03", "at": "m", "start": 16, "end": 17, "related": [] }]
+          "accepted": true
         },
         {
           "name": "task-sequence-as-value-2",

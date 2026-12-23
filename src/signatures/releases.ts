@@ -4,8 +4,8 @@ import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
-import { hasElements, type Kind, kindApplication, kindArray, kindAtomic, kindCallable, kindInterface, kindMutex, kindNominal,
-    kindSelf, kindSequence, kindShared, kindTask, kindUnion, kindVariable } from "../types/domains.js";
+import { type Kind, kindApplication, kindArray, kindAtomic, kindCallable, kindInterface, kindMutex, kindNominal, kindSelf,
+    kindShared, kindUnion, kindVariable, grows, insideAt, produces } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { implicitCopy, offersCopy } from "../types/relations.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
@@ -56,7 +56,6 @@ class Owner {
     }
 }
 
-function suspended(kind: Kind): boolean { return kind.same(kindTask) || kind.same(kindSequence); }
 function hidden(kind: Kind): boolean { return kind.same(kindCallable) || kind.same(kindInterface); }
 function undecided(kind: Kind): boolean { return kind.same(kindApplication) || kind.same(kindSelf); }
 
@@ -140,7 +139,7 @@ class Search {
         const types = headers.types();
         const type = part.type;
         const kind = types.kind(type);
-        if (suspended(kind) || hidden(kind)) return false;
+        if (produces(kind) || hidden(kind)) return false;
         if (undecided(kind)) this.open = true;
         if (kind.same(kindNominal)) return this.nominal(headers, bindings, part);
         if (kind.same(kindVariable)) this.variable(types, part);
@@ -151,9 +150,9 @@ class Search {
             }
             return true;
         }
-        const elements = hasElements(kind) && !(kind.same(kindArray) && types.emptyExtent(types.extent(type)));
-        if (elements || kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic)) {
-            const inner = types.argument(type, 0);
+        const at = ownedAt(types, type);
+        if (at !== null) {
+            const inner = types.argument(type, at);
             this.add(part.owner, inner);
         }
         return true;
@@ -171,9 +170,17 @@ class Search {
     }
 }
 
+// Which type argument is the type of the values that a value of this type owns. A slice owns nothing.
+function ownedAt(types: Types, type: TypeId): uint32 | null {
+    const kind = types.kind(type);
+    if (kind.same(kindArray)) return types.emptyExtent(types.extent(type)) ? null : insideAt(kind);
+    if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic)) return 0;
+    return grows(kind) ? insideAt(kind) : null;
+}
+
 function plain(kind: Kind): boolean {
-    return !kind.same(kindNominal) && !kind.same(kindUnion) && !hasElements(kind) && !kind.same(kindVariable) && !kind.same(kindShared)
-        && !kind.same(kindMutex) && !kind.same(kindAtomic) && !suspended(kind) && !hidden(kind) && !undecided(kind);
+    return !kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindArray) && !grows(kind) && !kind.same(kindVariable) && !kind.same(kindShared)
+        && !kind.same(kindMutex) && !kind.same(kindAtomic) && !produces(kind) && !hidden(kind) && !undecided(kind);
 }
 
 // The answers for the types that were asked.

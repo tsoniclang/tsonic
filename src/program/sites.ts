@@ -5,14 +5,18 @@ import { Table } from "../base/table.js";
 import { BuiltInTarget, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../core/call.js";
 import { builtLock } from "../types/operations.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant } from "../core/constant.js";
+import { type BodyForm, ordinaryForm } from "../core/function.js";
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
 import { type Origin, roleReceiver, roleSuspension, roleTransfer } from "../core/origin.js";
+import { issueLINK10 } from "../diagnostics/codes.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
+import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Locations, type Sites } from "../instances/checks.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { spelling } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Headers } from "../signatures/completed.js";
@@ -21,17 +25,19 @@ import type { ExternalRules } from "../source/external.js";
 import type { Lines } from "../source/position.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
-import { Constructor, Routine } from "../syntax/declaration.js";
+import { Constructor } from "../syntax/declaration.js";
 import { ArrayLiteral, Arrow, Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
+import { suspensionOf } from "../syntax/production.js";
 import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statement.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ungroup } from "../typing/calls.js";
-import { kindGuard, kindList, kindNever, kindNominal, kindUnion, kindSlice } from "../types/domains.js";
+import { kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt } from "../types/domains.js";
 import { type Input, noArguments, readPassing, type TypeId } from "../types/type-rows.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise } from "../verify/evidence.js";
 import { Contents } from "./contents.js";
 import { reliedMethods } from "./reliances.js";
+import { formOf } from "./declarations.js";
 import type { Demand } from "./demand.js";
 import type { Externals } from "./externals.js";
 import { Module, Site } from "./boundary.js";
@@ -64,7 +70,7 @@ export function lines(syntax: Syntax): List<Lines> {
 export class DimensionSites implements Sites {
     private readonly bindings: borrow<Bindings, bindings>;
     private readonly syntax: borrow<Syntax, bindings>;
-    // The external operations of the template.
+    // Of the closed program.
     private readonly externals: borrow<Externals, externals>;
 
     constructor(bindings: Bindings, externals: Externals) {
@@ -75,6 +81,14 @@ export class DimensionSites implements Sites {
 
     excludes(target: ExternalId, input: uint32): boolean {
         return this.externals.rules(target).input(input).excludesMinimum();
+    }
+
+    refused(target: ExternalId, origin: Origin, reports: mut<Reports>): boolean {
+        const reason = this.externals.rules(target).effects.unsupported;
+        if (reason === null) return false;
+        const name = this.bindings.nameNode(this.externals.at(target).declaration);
+        reports.report(Finding.unavailable(issueLINK10, this.syntax.span(origin.node), spelling(this.syntax, name), reason));
+        return true;
     }
 
     // The acknowledged call is inside of the expression that has the result.
@@ -93,7 +107,7 @@ export class DimensionSites implements Sites {
                 node = argument;
             }
         }
-        const definition = this.bindings.definition(this.externals.at(target));
+        const definition = this.bindings.definition(this.externals.at(target).declaration);
         const list = parameters(this.syntax, definition);
         if (list === null) throw new Error("Missing parameters of an external operation");
         return new Locations(this.syntax.span(node), this.syntax.span(this.syntax.child(definition, list.first + position)));
@@ -124,6 +138,15 @@ export class DimensionSites implements Sites {
         const data = this.syntax.production(node);
         if (!is<Construct | ArrayLiteral>(data)) throw new Error("Expected an array construction");
         return this.syntax.span(node);
+    }
+
+    member(origin: Origin): Span {
+        const call = this.syntax.production(origin.node);
+        if (!is<Call>(call)) throw new Error("Expected a call of a member");
+        const callee = ungroup(this.syntax, call.callee.of(origin.node));
+        const member = this.syntax.production(callee);
+        if (!is<Member>(member)) throw new Error("Expected the name of a member");
+        return this.syntax.span(member.name.of(callee));
     }
 }
 
@@ -171,9 +194,10 @@ export class BodyEvidence implements Evidence {
 
     span(origin: Origin): Span {
         if (origin.role.same(roleSuspension)) {
-            const data = this.syntax().production(origin.node);
-            if (!is<Routine>(data) || data.modifiers.suspension === null) throw new Error("Expected the mark of a generator");
-            return data.modifiers.suspension.span;
+            const modifier = suspensionOf(this.syntax().production(origin.node));
+            const star = modifier === null ? null : modifier.star;
+            if (star === null) throw new Error("Expected the mark of a generator");
+            return star;
         }
         const span = this.syntax().span(this.operand(origin));
         return new Span(span.key(), origin.start(span.start(), span.end()), span.end());
@@ -270,7 +294,7 @@ export class BodyEvidence implements Evidence {
     parameter(body: BodyId | ExternalId, position: uint32): Span {
         const bindings: borrow<Bindings> = this.demand.bindings;
         const node = is<Id<InstanceKey>>(body) ? bindings.definition(this.demand.at(body.position))
-            : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body)) : this.demand.arrows.node(body);
+            : is<Id<ExternalKey>>(body) ? bindings.definition(this.demand.externals.at(body).declaration) : this.demand.arrows.node(body);
         const list = parameters(bindings.syntax(), node);
         if (list === null) throw new Error("Missing parameters of a function");
         return this.demand.span(bindings.syntax().child(node, list.first + position));
@@ -278,7 +302,7 @@ export class BodyEvidence implements Evidence {
 
     returns(target: Target, callee: TypeId | null): boolean {
         if (is<BuiltInTarget | EvaluationTarget | Id<InstanceKey>>(target)) return true;
-        if (is<Id<ExternalKey>>(target)) return this.rules(target).effects.ends;
+        if (is<Id<ExternalKey>>(target)) return this.rules(target).effects.ends ?? true;
         let signature = is<RequirementTarget>(target) ? target.signature : null;
         if (is<SlotTarget>(target) && callee !== null) signature = this.demand.promises.signatureOfSlot(callee, target.position);
         const types = this.headers.types();
@@ -335,11 +359,12 @@ export class BodyEvidence implements Evidence {
         return definition;
     }
 
-    // An arrow is always ordinary.
-    suspends(): boolean {
-        if (!is<Id<InstanceKey>>(this.self)) return false;
-        const data = this.syntax().production(this.demand.bindings.definition(this.demand.at(this.self.position)));
-        return is<Routine>(data) && data.modifiers.suspension !== null;
+    form(): BodyForm {
+        const self = this.self;
+        if (self === null) return ordinaryForm;
+        const bindings: borrow<Bindings> = this.demand.bindings;
+        if (is<Id<InstanceKey>>(self)) return formOf(bindings, bindings.definition(this.demand.at(self.position)));
+        return formOf(bindings, this.demand.arrows.node(self));
     }
 
     settles(type: TypeId): boolean {
@@ -428,7 +453,9 @@ export class BodyEvidence implements Evidence {
     duty(type: TypeId): Duty { return this.demand.layouts.duty(this.headers, type); }
     element(type: TypeId): TypeId | null {
         const types = this.headers.types();
-        return types.kind(type).same(kindList) ? types.argument(type, 0) : null;
+        const kind = types.kind(type);
+        const at = insideAt(kind);
+        return at !== null && grows(kind) ? types.argument(type, at) : null;
     }
     partial(type: TypeId): boolean { return this.headers.types().kind(type).same(kindSlice); }
     armCount(type: TypeId): uint32 {

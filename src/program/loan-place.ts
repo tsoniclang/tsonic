@@ -1,10 +1,10 @@
 import type { Id } from "../base/id.js";
 import type { BodyRows } from "../core/body.js";
 import type { Field } from "../core/layout.js";
-import { ArmStep, ElementStep, FieldStep, PayloadStep, type Place, type PlaceId, stepType, TargetStep } from "../core/place.js";
+import { ArmStep, FieldStep, PayloadStep, type Place, type PlaceId, stepType, TargetStep } from "../core/place.js";
 import type { Slot } from "../core/slot.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
-import { kindGuard, kindList } from "../types/domains.js";
+import { grows, kindGuard } from "../types/domains.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { LoanNodes } from "./loan-nodes.js";
 import type { Program } from "./program.js";
@@ -82,7 +82,7 @@ export class LoanPlaces {
                 start = guard === null ? new PlaceStart(start.node, start.lent, start.rest, true, false)
                     : new PlaceStart(guard, true, rest + 1, true, false);
             } else if (!is<ArmStep>(step)) {
-                const other = is<ElementStep>(step) ? kind.same(kindList) : this.shared(type);
+                const other = grows(kind) || this.shared(type);
                 start = new PlaceStart(start.node, start.lent, start.rest, start.crosses || other, false);
                 if (is<FieldStep>(step)) holder = this.nodes.field(this.field(type, step.position));
             }

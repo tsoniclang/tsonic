@@ -55,6 +55,17 @@ export function reaches(reach: Reach, instance: uint32): boolean { return reach.
 export function linked(reach: Reach, instance: uint32): boolean { return reach.linkedInstances.at(instance) !== 0; }
 export function reachedBodies(reach: Reach): uint32 { return reach.bodies.count(); }
 
+// Whether an operation of this instance can fail.
+export function failing(program: Program, instance: uint32): boolean {
+    const code = new BodyList(program).code(program, instance);
+    for (let position: uint32 = 0; position < code.facts.operations.count(); position += 1) {
+        if (code.facts.operations.at(new Id<OperationRow>(position)).fails) return true;
+    }
+    return false;
+}
+
+export function waits(program: Program, body: uint32): boolean { return new BodyList(program).form(program, body).waits; }
+export function yields(program: Program, body: uint32): boolean { return new BodyList(program).form(program, body).yields; }
 export function bodyCount(program: Program): uint32 { return new BodyList(program).count; }
 
 // Whether the order, the tree of blocks and the operations of each body agree.

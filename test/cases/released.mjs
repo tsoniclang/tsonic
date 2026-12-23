@@ -49,14 +49,18 @@ function readied(row) {
     return added === "" ? row : { ...row, bytes: Buffer.from(added + sourceOf(row)) };
 }
 
-// 0.2.0 has no array with brackets, no `Index`, no text of an error, no `for…of` and no `yield*`, so such a project has no reference.
+// 0.2.0 has no array with brackets, no `Index`, no text of an error, no `for…of` and no `yield*`. Such a project has no reference.
 const later = /\[|\bIndex\b|\.message\b|\bfor \(const \w+ of\b|\byield\s*\*/;
+// A function that waits: a method, an arrow, a generator, and what they give. `async function name` is old.
+const waiting = /\bAsyncSequence\b|\bfor await\b|\basync\s+(?!function\s+\w)\S|\basync\s*\*|[{};]\s*(?:static |private )?\*\w/;
 // It has no operations of a text either: no templates, members or positions. A case with `+` for a text is in intended.mjs.
 const textual = /`|\bPosition\b|\bstring\.|\bat16\(|\.(?:isEmpty|byteCount|characterCount)\b|\.(?:compare|contains|startsWith|endsWith|split|trim|upper|lower|toBytes|find|findLast)\(/;
 
+function hasNewSyntax(text) { return [later, textual, waiting].some(row => row.test(text)); }
+
 // It takes a function without a body in another form.
 export function comparable({ modules, libraries = [] }) {
-    return libraries.length === 0 && modules.every(row => !row.named && (sourceOf(row) === null || !later.test(bare(sourceOf(row))) && !textual.test(bare(sourceOf(row)))));
+    return libraries.length === 0 && modules.every(row => !row.named && (sourceOf(row) === null || !hasNewSyntax(bare(sourceOf(row)))));
 }
 
 export function build(api, { modules, roots, library, maps, limits, libraries = [] }) {

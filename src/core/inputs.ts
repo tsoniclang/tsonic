@@ -2,11 +2,11 @@ import { Id } from "../base/id.js";
 import { ArrayBuild, ArrayFill, Begin, type Build, type Capture, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "./build.js";
 import type { BodyRows } from "./body.js";
 import { Call, ValueTarget } from "./call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Not, Test, Unary } from "./compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Not, Test, Unary, Find } from "./compute.js";
 import type { Constant } from "./constant.js";
 import { Advance, Await, Choose, type Control, Leave, ThrowExit, Yield } from "./control.js";
 import type { Operation } from "./operation.js";
-import { ElementStep, type Operand, type Place, type PlaceId, type Taken, TargetStep } from "./place.js";
+import { type Operand, type Place, type PlaceId, selector, type Taken, TargetStep } from "./place.js";
 import type { Run } from "./run.js";
 import type { Slot, SlotId } from "./slot.js";
 import { Borrow, Copy, Move, Pin, type Transfer, Unpin } from "./transfer.js";
@@ -56,9 +56,8 @@ export class Inputs {
         if (is<Id<Slot>>(root)) appendRow(this.rows, new SlotInput(root, addressed && referent(body, place), false));
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
             const step = body.steps.at(body.pool.at(place.steps, position));
-            if (!is<ElementStep>(step)) continue;
-            const index = step.index;
-            if (is<Id<Slot>>(index)) this.slot(index);
+            const part = selector(step);
+            if (part !== null) this.slot(part);
         }
     }
 
@@ -104,6 +103,10 @@ export class Inputs {
         } else if (is<Unary>(operation)) this.operand(body, operation.operand);
         else if (is<Not>(operation)) this.operand(body, operation.operand);
         else if (is<Convert>(operation)) this.operand(body, operation.operand);
+        else if (is<Find>(operation)) {
+            this.place(body, operation.map, false);
+            this.operand(body, operation.key);
+        }
         else this.place(body, operation.place, false);
     }
 
@@ -157,6 +160,7 @@ function computedSlot(operation: Compute): SlotId | null {
     if (is<Compare>(operation)) return operation.result;
     if (is<Not>(operation)) return operation.result;
     if (is<Convert>(operation)) return operation.result;
+    if (is<Find>(operation)) return operation.result;
     return is<Test>(operation) ? operation.result : null;
 }
 

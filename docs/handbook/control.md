@@ -45,7 +45,7 @@ export function example(limit: int32): int32 {
 
 ## for...of
 
-`for (const item of source)` goes through the values of an [array](arrays.md), a [list](lists.md), a [string](text.md) or a [sequence](sequences.md).
+`for (const item of source)` goes through the values of an [array](arrays.md), a [list](lists.md), a [map or a set](maps.md), a [string](text.md) or a [sequence](sequences.md). `for await` goes through a [sequence that waits](async.md#values-that-arrive-one-after-another).
 
 ```ts run example() = 60
 export function example(): int32 {
@@ -56,7 +56,7 @@ export function example(): int32 {
 }
 ```
 
-The item is always `const` and has no written type. It is a borrow of the element, so nothing is copied. An array or a list cannot change until the loop has ended.
+The item is always `const` and has no written type. It is a borrow of the element, so nothing is copied. An array, a list, a map or a set cannot change until the loop has ended.
 
 ```ts fails LOAN02
 export function example(row: mut<int32[]>): void {

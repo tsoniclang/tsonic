@@ -1,12 +1,16 @@
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Id } from "../base/id.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
+import { issueSUSPEND01 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { gives } from "../signatures/type-syntax.js";
 import { Parameter } from "../syntax/declaration.js";
 import { Arrow } from "../syntax/expression.js";
 import { kindCallable, kindUnion } from "../types/domains.js";
-import { ParameterList, PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
+import { ownedPassing, ParameterList, PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
+import { BodyResult } from "./body.js";
 import { type Context, type Expectation } from "./context.js";
 
 // The type of an arrow, or the node whose type is missing. Null after a finding.
@@ -58,8 +62,27 @@ export function complete(context: Context, node: NodeId): boolean {
 
 export function parameterCount(context: Context, node: NodeId): uint32 { return arrowAt(context, node).parameters.count; }
 
-// `source` supplies the parts that are not written.
+// The result of the body. An arrow that waits gives a task of it.
+export function bodyResult(context: Context, node: NodeId, type: TypeId): BodyResult {
+    const types = context.headers.types();
+    const given = types.resultType(type);
+    if (arrowAt(context, node).suspension !== null) return new BodyResult(types.argument(given, 0), ownedPassing, false);
+    return new BodyResult(given, new PassingMode(types.resultBinding(type).access), false);
+}
+
 function formed(context: mut<Context>, node: NodeId, source: TypeId | null, reports: mut<Reports>): Signature {
+    const type = joined(context, node, source, reports);
+    const data = arrowAt(context, node);
+    const modifier = data.suspension;
+    if (modifier === null || !is<Id<TypeRow>>(type) || gives(context.headers.types(), type, modifier)) return type;
+    const site = data.annotation === null ? node : data.annotation.of(node);
+    const syntax = context.bindings.syntax();
+    reports.report(Finding.plain(issueSUSPEND01, syntax.span(site), modifier.word));
+    return null;
+}
+
+// `source` supplies the parts that are not written.
+function joined(context: mut<Context>, node: NodeId, source: TypeId | null, reports: mut<Reports>): Signature {
     const data = arrowAt(context, node);
     const count = data.parameters.count;
     let items = new ParameterList();

@@ -135,7 +135,8 @@ class Parser {
         this.depth = 1;
         if (!this.scanner.scan(reports)) return false;
         while (!this.scanner.kind().same(tokenRBrace)) {
-            if (!word(this.scanner.kind()) && (contract || !this.scanner.kind().same(tokenAt))) {
+            const marked = !contract && (this.scanner.kind().same(tokenAt) || this.scanner.kind().same(tokenStar));
+            if (!marked && !word(this.scanner.kind())) {
                 if (!this.scanner.kind().same(tokenEnd)) return unsupported(this.scanner, reports, form);
                 return failure(this.scanner, reports, "RBrace", form);
             }
@@ -188,9 +189,9 @@ class Parser {
     private functionItem(this: mut<Parser>, builder: mut<SyntaxBuilder>, start: uint32, exported: boolean,
         reports: mut<Reports>): boolean {
         const external = keyword(this.scanner, "declare");
-        let modifier: FunctionModifier | null = null;
+        let mark: Span | null = null;
         if (external || keyword(this.scanner, "async")) {
-            if (!external) modifier = FunctionModifier.asynchronous(this.scanner.span());
+            if (!external) mark = this.scanner.span();
             if (!this.scanner.scan(reports)) return false;
             if (this.scanner.lineBefore()) return failure(this.scanner, reports, "Function", "Declaration");
         }
@@ -200,10 +201,9 @@ class Parser {
             return failure(this.scanner, reports, "Function", "Declaration");
         }
         if (!this.scanner.scan(reports)) return false;
-        if (!external && this.scanner.kind().same(tokenStar) && modifier === null) {
-            modifier = FunctionModifier.starred(this.scanner.span());
-            if (!this.scanner.scan(reports)) return false;
-        }
+        const star = !external && this.scanner.kind().same(tokenStar) ? this.scanner.span() : null;
+        if (star !== null && !this.scanner.scan(reports)) return false;
+        const modifier = mark === null && star === null ? null : new FunctionModifier(mark, star);
         let events = new Completions();
         const name = this.scanner.span();
         if (!binding(this.scanner, events, reports)) return false;

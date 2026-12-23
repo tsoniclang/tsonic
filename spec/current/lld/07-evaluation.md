@@ -23,6 +23,8 @@ This file describes the interpreter: it runs one closed, verified body and gives
 | evaluate/transfer | `Move`, `Copy`, `Borrow`, `Write` | releases |
 | evaluate/compute | `Arithmetic` to `Test` | arithmetic itself, which is in `types` |
 | evaluate/build | `Begin` to `Widen` | |
+| evaluate/entries | the numbers of keys, and where the entry with a key is | the values of the entries |
+| evaluate/maps | the operations of a map, a set and an entry | releasing one value |
 | evaluate/lists | the operations of a list, and the release of its elements one by one | releasing one element |
 | evaluate/texts | the operations of a text and a position, and joining | how a number is written |
 | evaluate/digits | a number as text, with the fewest digits, and a number from a text | texts of other values |

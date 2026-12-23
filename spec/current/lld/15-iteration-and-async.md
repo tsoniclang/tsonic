@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Tasks and sequences](09-concurrency.md) · [Resources](../RESOURCES.md) · [Ownership](../OWNERSHIP.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of` over arrays, lists, texts and sequences, and `yield*` (section 1), the text of an error (section 5), and generic code (section 7). The rest is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of` over arrays, lists, texts, maps, sets and sequences, and `yield*` (section 1), async methods and arrows (section 2), async generators and `for await` (section 3), the text of an error (section 5), and generic code (section 7). The rest is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
 
 ## 1. `for…of`
 
@@ -13,7 +13,7 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of`
 | an array `T[N]`, a list `T[]`, a `Slice<T>`, and a class that implements `Indexed<T>` | a loan of the element, for reading | lent for reading. It cannot be changed, moved or lent for change. |
 | `Sequence<T>` | an owned value | belongs to the loop |
 | `string` | each character as a `uint32`, built ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)) | lent for reading |
-| `Map`, `Set` | [part 18](18-text-and-maps.md) | lent for reading |
+| `Map`, `Set` | loans of the key and the value, or of the key ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)) | lent for reading |
 
     interface Indexed<T> {
         count(): uint32;
@@ -37,7 +37,7 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of`
 
 **Syntax.** `ForEach(item, source, body)`. The item is a `Parameter` with the role `LoopItem`, as the name in a `catch`. It must be `const` and has no type: the source gives it. After `for (const name` the word `of` decides. A name of the loop is visible in the whole loop, also in the source, where it has no value yet (LOCAL01).
 
-**Typing.** `typing/iteration` checks the source and declares the item. The source is checked once, before the first round. An array or a list is lent for reading. A sequence is an owned value, so a name needs `move` (BODY04). Any other type is LOOP03 at the source. The typed statement is `Iteration { source, item, element, stepped, body }`. For the facts about places the head of each round can end the loop, and for a sequence it can also fail. The loop shares its rounds with `for` and `while`.
+**Typing.** `typing/iteration` checks the source and declares the item. The source is checked once, before the first round. An array or a list is lent for reading. A sequence is an owned value, so a name needs `move` (BODY04). Any other type is LOOP03 at the source. The typed statement is `Iteration { source, item, bound, body, holds }`. The item of a map is the name of the key, and `typing/locals` knows the name of the value that belongs to it. For the facts about places the head of each round can end the loop, and for a sequence it can also fail. The loop shares its rounds with `for` and `while`.
 
 `yield* source` is `Relaying { source, element }`. The operand has the type of the sequence of the body: another type is BODY02.
 
@@ -78,6 +78,26 @@ The scope of the item is that of one round. The source, the count and the index 
 - Constructors, `@drop` and `@finish` cannot be `async`. Arrows cannot be generators.
 - Whether a function is async and whether it is a generator are two facts in one place, for functions, methods and arrows alike. `await` and `yield` depend on these and not on the type of the result: a function that is not `async` can return a `Task`.
 
+### How the frontend does it
+
+**Syntax.** `FunctionModifier { word, star }` has the places of `async` and of `*`, each or null. Functions, methods and arrows have the same field for it, and `suspensionOf` in `syntax/production` reads it from any of them. Nothing else asks what kind of function a body is.
+
+- The order in a class is `private`, `static`, `async`, `*`, the name. `async` is a modifier if a name or `*` follows in the same line. Otherwise it is the name of the member.
+- `async (x: int32): Task<int32> => …` and `async x => …` are arrows. `async` is one if `(` or a name follows in the same line and the arrow follows after it. `async(x)` stays a call of a function with this name.
+- `async` or `*` before a constructor, an operator, a field, a requirement of an interface, a declaration without a body or after `@drop` and `@finish` is a syntax error.
+
+**Signatures.** SUSPEND01 is at the result type if it is not the type that the two marks ask for, and at an input or a receiver of a generator that is not owned. A method without a written receiver lends it, so the finding is at its name. For an arrow the result can come from the place where it stands. Then the finding is at the arrow.
+
+**Bodies.** The result of a body that waits and gives no sequence is the argument of its `Task`. This is the same for an arrow. `BodyForm` in core has the two facts `waits` and `yields`. The rules ask `Evidence.form()`.
+
+**Captures.** An arrow owns or borrows what it has captured. A borrowed capture is a loan, which ends at the first suspension. An owned one stays in the arrow, and the task does not have it. So `verify/suspension` follows each capture as it follows an input. A use after a suspension is SUSPEND03 at the use with the declaration. A write is a use too. At the first suspension every capture is whole again, which is the rule for each way out of an arrow (ARROW02). So a second call finds all of them.
+
+    const greet = move(async (): Task<string> => {
+        const own = copy(name);         // before the first await
+        await pause();
+        return own;                     // `return copy(name)` is SUSPEND03
+    });
+
 ## 3. Async generators
 
     export async function* rows(count: owned<uint32>): AsyncSequence<string> {
@@ -106,6 +126,20 @@ The scope of the item is that of one round. The source, the count and the index 
 
 - A request that is open while the sequence closes gets the end and no item. An error while closing goes to the one who closes, and the sequence has ended.
 - On JavaScript an exported `AsyncSequence` works with `for await` of Node. If a caller outside asks for a second item before the first has arrived, it gets the error `SequenceBusy`.
+
+### How the frontend does it
+
+**The loop.** `ForEach` has the field `waits`. `for await` outside of a function that waits is SUSPEND02 at the loop. A source of another type is LOOP03: after `for await` only an `AsyncSequence` can stand, and after `for` everything else. The loop is the one of a `Sequence` in section 1.
+
+**The step.** `Advance` has the field `waits`. If it is true, the step is a suspension: it has the edge `closed` too, it breaks loans, and a slot with a value lives across it. The operation has the sequence while it waits. On the edges `closed`, `failed` and `ended` the sequence is gone, so whoever closes the body closes it through this operation. Its slot has it again only with an item. The flag of the slot, if it has one, is cleared on all three.
+
+**`yield*`** in an async generator takes both kinds of sequence with the same item type. The operand has no expected type then, because two are possible. An operand of any other type is BODY02 with the type of the body's own sequence.
+
+**What waits outside of a slot.** While a body waits, the operation has the task, the sequence or the item. Each of them can go to another thread as a slot can. So SEND01 is at an `await`, a `for await` or a `yield*` whose task or sequence is not `Sendable`, and at a `yield` in an async generator whose item is not. A `yield` in a plain generator hands its item to a caller that runs on the same thread.
+
+**Items that must be finished.** The item between a `yield` and the one who takes it has no owner who could finish it. FINISH02 is at the `yield` of an async generator, and at the step of a loop over an `AsyncSequence` from a library. For an item type that is not known yet the instance decides, as for a value in `Shared` ([part 5](05-generics.md#open-ownership)).
+
+**Release of an item.** An `AsyncSequence` can release an item that nobody took. So the hooks of the item type belong to the body that yields it, as those of the result belong to the body of a task.
 
 ## 4. Proofs for ownership
 

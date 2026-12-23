@@ -2,21 +2,24 @@
 import type { Id } from "../base/id.js";
 import { type borrow, is, move, type ImplicitlyCopyable, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import { AboveMinimum, type AllowedValue, type Condition, type Write } from "./facts.js";
+import { AboveMinimum, type AllowedValue, type Condition, type Write, Writes } from "./facts.js";
 
 export class ParameterRule {
     readonly normal: Write;
     readonly failure: Write;
     readonly retained: boolean;
     readonly condition: Condition;
+    // Why no function can be given, if a type parameter lets one through. Null if one can, or if none can be here.
+    readonly called: string | null;
     // Null if every value is allowed.
     private readonly values: List<AllowedValue> | null;
 
-    constructor(normal: Write, failure: Write, retained: boolean, condition: Condition, values: owned<List<AllowedValue> | null>) {
-        this.normal = normal;
-        this.failure = failure;
+    constructor(writes: Writes, retained: boolean, condition: Condition, called: string | null, values: owned<List<AllowedValue> | null>) {
+        this.normal = writes.success;
+        this.failure = writes.error;
         this.retained = retained;
         this.condition = condition;
+        this.called = called;
         this.values = move(values);
     }
 
@@ -35,14 +38,14 @@ export class ParameterRule {
             for (let slot: uint32 = 0; slot < rowCount(this.values); slot += 1) appendRow(rows, rowAt(this.values, slot));
             values = move(rows);
         }
-        return new ParameterRule(this.normal, this.failure, this.retained, this.condition, move(values));
+        return new ParameterRule(new Writes(this.normal, this.failure), this.retained, this.condition, this.called, move(values));
     }
 }
 
 export class OperationRule implements ImplicitlyCopyable {
     readonly mayFail: boolean;
-    // Whether it can return.
-    readonly ends: boolean;
+    // Whether it can return. Null if its result is a type parameter and nobody has said it.
+    readonly ends: boolean | null;
     // Every thread can call it.
     readonly independent: boolean;
     // What the author of the program has to acknowledge for the whole operation.
@@ -50,7 +53,7 @@ export class OperationRule implements ImplicitlyCopyable {
     // Why no program can use the operation yet, or null.
     readonly unsupported: string | null;
 
-    constructor(mayFail: boolean, ends: boolean, independent: boolean, condition: string | null, unsupported: string | null) {
+    constructor(mayFail: boolean, ends: boolean | null, independent: boolean, condition: string | null, unsupported: string | null) {
         this.mayFail = mayFail;
         this.ends = ends;
         this.independent = independent;
@@ -63,6 +66,8 @@ export type RulesId = Id<ExternalRules>;
 
 export class ExternalRules {
     readonly id: string;
+    // A library says it in its description, and not the author of a file.
+    readonly described: boolean;
     readonly effects: OperationRule;
     // The operation or one of its inputs has a condition, so its use has to be acknowledged.
     readonly unsafe: boolean;
@@ -70,23 +75,27 @@ export class ExternalRules {
     readonly receiver: ParameterRule | null;
     private readonly parameters: List<ParameterRule>;
 
-    constructor(id: string, effects: OperationRule, receiver: owned<ParameterRule | null>, parameters: owned<List<ParameterRule>>) {
+    constructor(id: string, described: boolean, effects: OperationRule, receiver: owned<ParameterRule | null>, parameters: owned<List<ParameterRule>>) {
         let unsafe = effects.condition !== null || (receiver !== null && receiver.condition !== null);
         for (let slot: uint32 = 0; slot < rowCount(parameters); slot += 1) {
             if (rowAt(parameters, slot).condition !== null) unsafe = true;
         }
         this.id = id;
+        this.described = described;
         this.effects = effects;
         this.unsafe = unsafe;
         this.receiver = move(receiver);
         this.parameters = move(parameters);
     }
 
-    copied(): ExternalRules {
+    copied(): ExternalRules { return this.applied(this.effects); }
+
+    // The same contract with other effects.
+    applied(effects: OperationRule): ExternalRules {
         let rows = createList<ParameterRule>();
         for (let slot: uint32 = 0; slot < this.parameterCount(); slot += 1) appendRow(rows, rowAt(this.parameters, slot).copied());
         const receiver = this.receiver === null ? null : this.receiver.copied();
-        return new ExternalRules(this.id, this.effects, move(receiver), move(rows));
+        return new ExternalRules(this.id, this.described, effects, move(receiver), move(rows));
     }
 
     parameterCount(): uint32 { return rowCount(this.parameters); }

@@ -1,6 +1,7 @@
 import type { IdList } from "../base/id-list.js";
 import type { Target } from "../core/call.js";
 import type { ConstantId } from "../core/constant.js";
+import type { BodyForm } from "../core/function.js";
 import type { BodyId, ExternalId, InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
 import type { Origin } from "../core/origin.js";
@@ -82,8 +83,8 @@ export interface Evidence {
     hook(): boolean;
     // The whole declaration of the function.
     routine(): Span;
-    // Whether this is the body of a task or of a sequence.
-    suspends(): boolean;
+    // Whether the body waits, and whether it gives a sequence.
+    form(): BodyForm;
     // Whether a task of this type can end with a value.
     settles(type: TypeId): boolean;
     // Whether an external function or an operation of the language can replace the whole of what the input refers to, and
@@ -114,7 +115,7 @@ export interface Evidence {
     // The fields of a class. Other types have none.
     fieldCount(type: TypeId): uint32;
     field(type: TypeId, position: uint32): Field;
-    // The type of the elements of a list. Null for any other type.
+    // The type of what is inside of a list, a map or a set. Null for any other type.
     element(type: TypeId): TypeId | null;
     // The type is a slice. The numbers of its elements are not those of its source.
     partial(type: TypeId): boolean;

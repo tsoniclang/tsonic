@@ -1,13 +1,15 @@
 import type { CoreDeclaration } from "../names/core.js";
 import { type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
-import { type Kind, kindAbsence, kindAtomic, kindError, kindList, kindMutex, kindPosition, kindShared, kindString, kindUnion,
-    kindWeak, lengthVaries, hasElements } from "../types/domains.js";
+import { type Kind, kindAtomic, kindError, kindList, kindMutex, kindPosition, kindShared, kindString,
+    kindWeak, lengthVaries, hasElements, hasEntries, kindMap } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
+import { allowed } from "../types/keys.js";
 import { type BuiltIn, builtAdd, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtClear, builtCode, builtCompare,
     builtContains, builtCount, builtEnd, builtEndsWith, builtErrorText, builtFind, builtFindLast, builtFromBytes, builtFromCode,
     builtIsEmpty, builtJoin, builtLoad, builtLock, builtLower, builtNext, builtOffset16, builtParse, builtPop, builtPrevious,
     builtRemove, builtReserve, builtResize, builtSlice, builtSplit, builtStart, builtStartsWith, builtStore, builtToBytes,
-    builtTrim, builtUpgrade, builtUpper, builtWeaken, builtPart } from "../types/operations.js";
+    builtTrim, builtUpgrade, builtUpper, builtWeaken, builtPart, builtPut, builtGet, builtReplace, builtTake, builtHas,
+    builtInclude, builtExclude } from "../types/operations.js";
 import type { TypeId } from "../types/type-rows.js";
 
 // A type as a member of a library type sees it.
@@ -21,8 +23,10 @@ class Shape implements ImplicitlyCopyable {
 export type { Shape };
 
 export const shapeNothing = new Shape("nothing");
-// What is inside of the receiver: the element of a list, the payload of a `Shared`.
+// What is inside of the receiver: the element of a list, the value in a map, the payload of a `Shared`.
 export const shapeInside = new Shape("inside");
+// The key of a map or a set.
+export const shapeKey = new Shape("key");
 // The number type in front of the member.
 export const shapeNumber = new Shape("number");
 export const shapeCount = new Shape("count");
@@ -74,6 +78,8 @@ class Takes implements ImplicitlyCopyable {
 const none = new Takes(0, null, null);
 const element = new Takes(1, shapeInside, null);
 const number = new Takes(1, shapeCount, null);
+const key = new Takes(1, shapeKey, null);
+const entry = new Takes(2, shapeKey, shapeInside);
 const texts = new Takes(1, shapeText, null);
 
 // A member of a type of the language.
@@ -104,18 +110,9 @@ export class Offer implements ImplicitlyCopyable {
 function method(operation: BuiltIn, takes: Takes, result: Result): Offer { return new Offer(operation, false, takes, result); }
 function property(operation: BuiltIn, result: Result): Offer { return new Offer(operation, true, none, result); }
 
-function absent(types: Types, type: TypeId): boolean {
-    if (!types.kind(type).same(kindUnion)) return types.kind(type).same(kindAbsence);
-    for (let position: uint32 = 0; position < types.alternativeCount(type); position += 1) {
-        if (types.kind(types.alternative(type, position)).same(kindAbsence)) return true;
-    }
-    return false;
-}
-
-// `pop` would give `null` for two reasons if an element can be `null`.
-function ofList(types: Types, inside: TypeId, name: string): Offer | null {
+function ofList(name: string): Offer | null {
     if (name === "add") return method(builtAdd, element, nothing);
-    if (name === "pop") return absent(types, inside) ? null : method(builtPop, none, new Result(shapeInside, true));
+    if (name === "pop") return method(builtPop, none, new Result(shapeInside, true));
     if (name === "remove") return method(builtRemove, number, new Result(shapeInside, false));
     if (name === "clear") return method(builtClear, none, nothing);
     if (name === "reserve") return method(builtReserve, number, nothing);
@@ -130,7 +127,24 @@ function ofElements(types: Types, type: TypeId, name: string): Offer | null {
     if (name === "count") return property(builtCount, count);
     const element = types.argument(type, 0);
     if (name === "join" && types.kind(element).same(kindString)) return method(builtJoin, texts, text);
-    return kind.same(kindList) ? ofList(types, element, name) : null;
+    return kind.same(kindList) ? ofList(name) : null;
+}
+
+function ofMap(name: string): Offer | null {
+    if (name === "set") return method(builtPut, entry, nothing);
+    if (name === "get") return method(builtGet, key, new Result(shapeInside, true));
+    if (name === "replace") return method(builtReplace, entry, new Result(shapeInside, true));
+    return name === "remove" ? method(builtTake, key, new Result(shapeInside, true)) : null;
+}
+
+function ofEntries(kind: Kind, name: string): Offer | null {
+    if (name === "count") return property(builtCount, count);
+    if (name === "has") return method(builtHas, key, truth);
+    if (name === "clear") return method(builtClear, none, nothing);
+    if (name === "reserve") return method(builtReserve, number, nothing);
+    if (kind.same(kindMap)) return ofMap(name);
+    if (name === "add") return method(builtInclude, key, truth);
+    return name === "remove" ? method(builtExclude, key, truth) : null;
 }
 
 function ofText(name: string): Offer | null {
@@ -172,13 +186,19 @@ function ofResource(kind: Kind, name: string): Offer | null {
     return name === "store" ? method(builtStore, element, nothing) : null;
 }
 
-// The member of a value with this name.
-export function offered(types: Types, type: TypeId, name: string): Offer | null {
+function named(types: Types, type: TypeId, name: string): Offer | null {
     const kind = types.kind(type);
     if (kind.same(kindString)) return ofText(name);
     if (kind.same(kindPosition)) return ofPosition(name);
     if (hasElements(kind)) return ofElements(types, type, name);
+    if (hasEntries(kind)) return ofEntries(kind, name);
     return ofResource(kind, name);
+}
+
+// The member of a value with this name.
+export function offered(types: Types, type: TypeId, name: string): Offer | null {
+    const offer = named(types, type, name);
+    return offer !== null && allowed(types, offer.operation, type) ? offer : null;
 }
 
 // The member behind the name of a type, such as `int32.parse`.

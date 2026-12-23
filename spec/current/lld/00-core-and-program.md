@@ -19,7 +19,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/slot | `Slot`, `SlotRole`, `SlotName` | releases |
 | core/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
 | core/transfer | `Move`, `Copy`, `Borrow`, `Write` | |
-| core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test` | the shared descriptors and arithmetic in `types` |
+| core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test`, `Find` | the shared descriptors and arithmetic in `types` |
 | core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen`, `Join` | layout of a target |
 | core/call | `Call`, the union `Target` | choosing a target |
 | core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield` | |
@@ -76,6 +76,7 @@ A **place** is a root and steps: `Place { root, steps, type }`. The root is a sl
 | --- | --- | --- |
 | `FieldStep(position)` | object | the field at this position of its class |
 | `ElementStep(index)` | array or list | element. The index is a constant or a slot, and was checked before. |
+| `EntryStep(entry, key)` | map or set | the key or the value of an entry. The entry is a slot that a `Find`, `first` or `following` has filled, and was found. |
 | `ArmStep(arm)` | union whose active arm is known | its payload |
 | `TargetStep` | slot or field that holds a loan | the referent |
 | `PayloadStep` | `Shared` or guard | the value inside |
@@ -109,6 +110,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Not` | result, operand | | |
 | `Convert` | result, from, to, rule, policy, operand, fails | | if `fails`. Typing decides it for these three from [what it knows about the operands](08-failure.md#2-which-operations-can-fail). |
 | `Bound` | index, length, fails | continues only if the index is below the length | until proved in range |
+| `Find` | result, map, key, fails | searches a map or a set. The result says which entry it is, or that there is none. | if `fails` is set and there is none |
 | `Test` | result, place, arms | is one of the arms active. In an instance the arms of a union can have become one type. The place then has this type and no arm, and the answer is whether `arms` names it. The operation stays, because it reads the place. | |
 | `Begin` | result: Slot, type | an object under construction. The first write of a field is a place with the result as root and one field step. A longer place is part of an object that is already complete. | |
 | `Complete` | slot | ends the construction of a temporary: all its fields are written and the whole object can be used | |
@@ -119,10 +121,10 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Widen` | result, from, to, value | converts the possible arms of a value to the destination union | |
 | `Join` | result, parts: Run of Taken | one text from several parts. A chain of `+` between texts is one `Join`, and so is a template. A part is a text, a number or a truth value that was computed before, and it is not made into a text first. So the order of evaluation does not change, and a target can measure all parts before it copies. | |
 | `Call` | result or null, target, inputs: Run of Taken | the receiver is the first input. The target is evaluated before the inputs. | by target |
-| `Start` | | only in a body of the form sequence, after the inputs are owned and before the first statement. Waits for the first request. If the sequence is closed before that, the `closed` edge releases the inputs. | |
+| `Start` | | only in a body that gives a sequence, after the inputs are owned and before the first statement. Waits for the first request. If the sequence is closed before that, the `closed` edge releases the inputs. | |
 | `Await` | result or null, task: Taken | | yes |
 | `Yield` | value: Taken | | |
-| `Advance` | result, sequence: Slot, end: Block | asks for the next item. The operation takes the sequence. With an item it gives the sequence back and goes on after the block. At the end, the block `end` runs without the sequence. It contains a `Leave` as its last operation. | yes. The sequence is gone. |
+| `Advance` | result, sequence: Slot, end: Block, waits | asks for the next item. `waits` is true for an `AsyncSequence`: then the step is a suspension, and the operation has the sequence while it waits. The operation takes the sequence. With an item it gives the sequence back and goes on after the block. At the end, the block `end` runs without the sequence. It contains a `Leave` as its last operation. | yes. The sequence is gone. |
 | `Scope` | body: Block | owns the slots that name it. Every way out releases what is still owned. | |
 | `Choose` | test: Operand, yes, no | both write the result slot, if there is one | |
 | `Loop` | body, step | repeats until a `Leave` | |
@@ -157,7 +159,7 @@ Not in core: a load of a constant, because a constant is an operand; `while`, `f
 | `RequirementTarget` | Head of the selected bound, receiver type, requirement declaration, method arguments and projected signature. This target exists only inside a proof. |
 | `EvaluationTarget` | a compile-time request that depends on open types |
 
-Built in, one constant each in `types/operations`: create `Shared`, `Atomic`, `Mutex` and `Error`; `error text`; `weaken`, `upgrade`, `load`, `store`, `lock`; for [lists](17-arrays.md#8-the-frontend) `count`, `add`, `pop`, `remove`, `clear`, `reserve` and `resize`; for lists, arrays and slices `part` and `part to change`; for lists and slices of texts `join`; for [texts and positions](18-text-and-maps.md#5-how-the-frontend-does-it) the members in the tables there, and `units`, `code at` and `width` for a loop over characters. The type of `parse` is the number that it gives. Releasing a guard or an owner is not a call but part of a release.
+Built in, one constant each in `types/operations`: create `Shared`, `Atomic`, `Mutex` and `Error`; `error text`; `weaken`, `upgrade`, `load`, `store`, `lock`; for [lists](17-arrays.md#8-the-frontend) `count`, `add`, `pop`, `remove`, `clear`, `reserve` and `resize`; for lists, arrays and slices `part` and `part to change`; for lists and slices of texts `join`; for [maps and sets](18-text-and-maps.md#7-what-a-backend-does-for-maps-and-sets) the operations in the table there; for [texts and positions](18-text-and-maps.md#5-how-the-frontend-does-it) the members in the tables there, and `units`, `code at` and `width` for a loop over characters. The type of `parse` is the number that it gives. Releasing a guard or an owner is not a call but part of a release.
 
 The [template table](05-generics.md#5-from-a-template-to-an-instance) can hold a selected declaration applied to symbolic arguments. An instance substitutes those arguments and maps the id to the closed program table. An id in a published body always denotes a closed instance.
 
@@ -286,10 +288,10 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | `cleanup(type)` | `Cleanup { hook or null, parts }` in release order, or null if a release is plain. A part is a step and its type; an array has one part for all elements, last first. A type that contains a function or an interface value has a row, even if no closure and no class behind the interface owns anything. A target may leave such a release out. |
 | `constants()`, `constant(id)` | module, name, type and value of a module constant |
 | `value(id)` | scalar with domain and bits, text, absence, aggregate with components, filled array, or `CallableValue` |
-| `instances()`, `instance(id)` | `Instance { module, name, application, form, signature, body }`. `application` has the closed type of the class that a method or a constructor belongs to, and the closed type arguments of the function itself. The form is ordinary, task or sequence. With part 15 it becomes two answers that do not depend on each other: whether the body waits, and whether it gives a sequence. An async generator has both. |
+| `instances()`, `instance(id)` | `Instance { module, name, application, form, signature, body }`. `application` has the closed type of the class that a method or a constructor belongs to, and the closed type arguments of the function itself. The form has two answers that do not depend on each other: `waits`, whether the body can wait for a task, and `yields`, whether it gives a sequence. An async generator has both. |
 | `closure(id)` | signature, form and body of an arrow. The form is that of an instance. |
 | `delivery(id)` | class type, interface type, and one instance for each slot of the interface |
-| `externals()`, `external(id)` | module, name, signature and rules. The receiver is the first input, and a constructor has its class as result. A call names the operation, and with it the id, its closed type arguments and its closed receiver, also a call through a function value or an interface *(for type arguments and interfaces not built)*. The rules have the id by which a target links the function, its effects, and those of each input. |
+| `externals()`, `external(id)` | module, name, `application`, signature and rules. There is one row for each application of an operation: `application` is that of an instance, so it has the closed type arguments and the closed class of a member, and the signature and the rules are closed as well. Several rows can have the same id in their rules, which is the one by which a target links the function. Whether it writes one body for them or several is its own choice. The receiver is the first input, and a constructor has its class as result. A call through a function value that is known names the row, too *(through an interface not built)*. The rules have the id, the effects of the operation, and those of each input. |
 | `entries()` | exported name, module and instance, for each root |
 | `main()` | instance of the program, or null for a library |
 | `site(origin)` | package, module path, start and end in the source |
@@ -363,7 +365,7 @@ A node is one of these. An owned slot or field stands for the place itself, and 
 | `released(type)` | a value of the type while it is released |
 | `outside` | everything that external code gets or gives |
 
-An edge goes from a loan to what comes from it. If the edge is a `Borrow` or a release in a body, it names the body and the place. `steps` is the number of the last steps of the place that belong to the edge: those after the last `TargetStep`, or all of them. `crosses` is true if one of these steps goes into another object: a field of a `@reference` object, an element of a list, or the value in a `Shared` or in a guard. A field, an element of an array, an element of a slice and an arm stay in the same object. An operation that lends a slice is an edge without a place from the loan of the list, array or slice, and it crosses if that is a list. A target that stores an array apart from its owner adds its own edges to those that cross.
+An edge goes from a loan to what comes from it. If the edge is a `Borrow` or a release in a body, it names the body and the place. `steps` is the number of the last steps of the place that belong to the edge: those after the last `TargetStep`, or all of them. `crosses` is true if one of these steps goes into another object: a field of a `@reference` object, an element of a list, a value of a map, or the value in a `Shared` or in a guard. A field, an element of an array, an element of a slice and an arm stay in the same object. An operation that lends a slice is an edge without a place from the loan of the list, array or slice, and it crosses if that is a list. A target that stores an array apart from its owner adds its own edges to those that cross.
 
 `towardsOrigins(marks, stops)` and `towardsUses(marks, stops)` spread marks along the edges and do not follow an edge with a mark in `stops`. `crossings()` is the usual start for `stops`.
 
@@ -394,8 +396,8 @@ The designs of the targets .NET and Mojo ask the questions below. An answer that
 | Operation | Meaning |
 | --- | --- |
 | `Join { result, parts }` | one text from several parts. A chain of `+` between texts is one `Join`, and so is a template. A part is a text, a number or a truth value that was computed before, and it is not made into a text first. So the order of evaluation does not change, and a target can measure all parts before it copies. |
-| `Find { result, map, key }` | one search in a map. The result is a slot that says which entry was found, or none. A test of it is `has`, and a step of a place leads from it to the value. Both use one search where nothing between them can change the map or the key. |
-| a call for each function of a list, a slice, a text, a map or a set | a constant with its closed type, never a name that a backend has to know. `fails` answers for this use. The slot of an element says whether it is moved, copied or lent. Every one that is built is in a table with its inputs, its result and its errors: [lists and slices](17-arrays.md#9-what-a-backend-does-for-these-types), [texts](18-text-and-maps.md#6-what-a-backend-does-for-texts). |
+| `Find { result, map, key, fails }` | one search in a map or a set. `map` is a place and `key` an operand, so a text is not copied for a search. The result is a slot of the type `Entry`, a number that has a meaning only in the backend: it says which entry was found, or none. A test of it is `has`, and a step of a place leads from it to the key or the value. With `fails` the operation fails if there is none, which is `m[k]`. |
+| a call for each function of a list, a slice, a text, a map or a set | a constant with its closed type, never a name that a backend has to know. `fails` answers for this use. The slot of an element says whether it is moved, copied or lent. Every one that is built is in a table with its inputs, its result and its errors: [lists and slices](17-arrays.md#9-what-a-backend-does-for-these-types), [texts](18-text-and-maps.md#6-what-a-backend-does-for-texts), [maps and sets](18-text-and-maps.md#7-what-a-backend-does-for-maps-and-sets). |
 
 `split` and the entry of a map give two results in two slots. There is no object for the pair.
 

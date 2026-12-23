@@ -328,7 +328,7 @@ The facts are shortened to what is special.
 
     The k-th path in it is the module of the k-th id, so the text behind `from` is never looked up, and no source of a program can write it. The compiler keeps where the text of each item begins. This source is parsed, bound and counted for the limits like a file.
 4. *Place.* After parsing, each item gets its declaration: in a described module by its beginning, in a file by the name of `nameItem`. An item with no declaration or with two is IN10. So is a declaration in a described module without an item.
-5. *Contract.* When the signature of an operation is formed, `signatures/external` makes its contract from the statements, once. The contract is a row beside the header. No stage after this one sees a statement.
+5. *Contract.* When the signature of an operation is formed, `signatures/external` makes its contract from the statements, once. The contract is a row beside the header. No stage after this one sees a statement. When a signature with type parameters is applied, `signatures/applied` closes the contract with it.
 6. *Findings.* A finding inside a described module is no fault of the program. The whole answer is then IN10, with the id and the code of the finding. A missing or wrong statement about a function in a file is EXTERNAL01 or EXTERNAL02 at its declaration, because the author of the file can correct it.
 
 **The contract of one operation**
@@ -347,6 +347,22 @@ The facts are shortened to what is special.
 | other calls of the program | `reenters` | yes. What a library has kept owns what it uses, so no loan or fact of the caller depends on it. |
 
 **Not supported yet.** The contract then has a reason instead of a permission, and each use of the operation is LINK10 with it, as a call and as a value. At first these are: a function that can be called on another thread or overlapping with itself, a function that must not fail (`accepts` is `no`), and `thread` with an input. An operation that is not used is no fault.
+
+**Type parameters.** An external function can have type parameters: `export declare function make<T>(): T;`. Each application, such as `make<int32>()`, has its own closed signature, contract and row in `Program`. The rule is: an application is checked like the same declaration with the types written out. What would be EXTERNAL02 at such a declaration, for its author, is LINK10 at the call here, with the reason, because the author of the call has chosen the type.
+
+- At the declaration only that is refused which no type argument can make right. A fact about functions (`calls`, `accepts`) may stand at an input of type `T`. It says what the operation does if `T` is a function. `calls` without any kind of call says that it never calls it, and then `accepts` is not needed.
+- With the types known, `signatures/applied` decides: whether the operation can end (`make<never>()` cannot), and whether this agrees with a stated `ends`, `true` or `false`; whether an unsupported class is among the types; whether a function is given for an input whose statements do not allow it, as `take<() => void>` without `calls` in `take<T>(x: owned<T>)`; and whether each loan of the result has an input that can give it. A loan for reading comes from an input that is lent, or from a loan inside of an `owned` input. A loan for change needs an input that is `mut`, or a loan for change inside. So `make<View>()` is refused, `extract<int32>(1)` with the result `borrow<int32, x>` too, and `wrap<Edit>(x)` with `x: int32` if `Edit` has a field `mut<int32, v>`. `signatures/supply` answers this for a declaration with closed types in the same way, where it is EXTERNAL02.
+- For a described library the rule of section 5 for `T` holds as well. A file of the program and the operations that the compiler itself owns are not bound by it, as with types that are written out. Their author states what happens to a `T`, and `T` can then be any type of the program.
+- Inside a generic function of the program the type can still be open. The contract is then closed when that function is applied. The finding stands at the external call, and the application that leads to it is attached, as for NUM04.
+- A function with type parameters is no value (BODY05), so an application reaches a function value only through an arrow that calls it.
+
+| Written | Result |
+| --- | --- |
+| `make<int32>(); make<string>()` | two rows with one id |
+| `take<T>(x: owned<T>): void` with nothing about calls, given `() => { }` | LINK10: it could be called on another thread |
+| the same with `calls: []` | accepted, because the function is never called |
+| `make<never>()` with `ends: true`, `make<int32>()` with `ends: false` | LINK10: the statement does not agree with the result. Without the statement, and with the other one, each is accepted. |
+| `wrap<T>(): T { return make<T>(); }`, used as `wrap<View>()` | LINK10 at `make<T>()`, requested by `wrap<View>()` |
 
 **Classes.** A class of a library takes the way of every class, and what has no body takes the way of every external operation. No stage has a second way for it.
 
@@ -380,6 +396,8 @@ At first `owner` and `view`, type parameters of a class and interfaces in its he
 | project/descriptions | the form of an answer, the text of a module, the place of each id | meaning of a fact |
 | typing/omissions | whether a call could mean something that was left out | the choice of an overload |
 | signatures/categories | the category of each class of a library, whether its head agrees, and what follows from it | layout |
+| signatures/applied | the contract of one application, from that of the declaration and the types that are given | the statements |
+| signatures/supply | whether the inputs of an external operation can give every loan of its result, for a declaration and an application | bodies: verify checks those |
 | signatures/conformance (not written yet) | external suppliers of requirements, in the mechanism that exists | a second search |
 
 `signatures/external` exists and changes: it makes the contract of an operation and does not know who stated a fact. `source/external` holds the finished contract.
@@ -403,7 +421,7 @@ The size is the estimate of Codex.
 | ids, content of a library, and the package in every key | medium | JavaScript |
 | one contract from text and facts, statements that are missing | medium | JavaScript |
 | `declare class`, handles, constructors, real copies of values that cross | large | JavaScript |
-| closed type arguments of external functions, with the check of section 5 for `T` | large | JavaScript. Static arguments with .NET or Mojo. |
+| closed type arguments of external functions, with the check of section 5 for `T` (built) | large | JavaScript, and the operations that the compiler owns, such as those of its lists. Static arguments with .NET or Mojo. |
 | functions as inputs: `calls`, `accepts`, `reenters` | large | JavaScript |
 | `protocol` | large | JavaScript, for asynchronous functions of libraries. Async methods of the language do not depend on it. |
 | the supplier for iteration with `for…of` | part of the next row | JavaScript |
@@ -418,7 +436,7 @@ First steps:
 1. Ids and content, for one external function that exists: two users with two versions of a library, and an old row that is refused.
 2. The one contract, with the counterexamples on the invented target.
 3. One call of an npm package through the real selection of the backend.
-4. Then handles, closed type arguments, functions as inputs, `protocol`, each with its proofs.
+4. Closed type arguments, because the compiler itself, Node and npm need them. Then handles, functions as inputs, `protocol`, each with its proofs.
 
 ## 12. Decided and open
 

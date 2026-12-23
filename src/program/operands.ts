@@ -3,7 +3,7 @@ import { IdList } from "../base/id-list.js";
 import type { BodyRows } from "../core/body.js";
 import { ArrayBuild, type Build, ClosureBuild, InterfaceBuild, Join, Widen } from "../core/build.js";
 import { Call, ValueTarget } from "../core/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Not, Test, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Not, Test, Unary } from "../core/compute.js";
 import type { Constant } from "../core/constant.js";
 import { Await, Choose, type Control, Leave, ThrowExit, Yield } from "../core/control.js";
 import type { ModuleConstantKey } from "../core/key.js";
@@ -81,6 +81,10 @@ export class Operands {
         else if (is<Not>(operation)) this.operand(rows, operation.operand);
         else if (is<Convert>(operation)) this.operand(rows, operation.operand);
         else if (is<Test>(operation)) this.place(rows, operation.place);
+        else if (is<Find>(operation)) {
+            this.place(rows, operation.map);
+            this.operand(rows, operation.key);
+        }
     }
 
     private build(this: mut<Operands>, rows: BodyRows, operation: Build): void {

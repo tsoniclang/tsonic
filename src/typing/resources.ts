@@ -1,17 +1,19 @@
 import { IdList } from "../base/id-list.js";
-import { issueCAP04, issueFIELD04, issueRESOURCE01, issueSIG01 } from "../diagnostics/codes.js";
+import { issueCAP04, issueFIELD04, issueRESOURCE01, issueSIG01, issueMAP01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { CoreDeclaration } from "../names/core.js";
 import { spelling } from "../names/declaration.js";
-import { libraryAtomic, libraryMutex, libraryShared } from "../names/standard.js";
+import { libraryAtomic, libraryMutex, libraryShared, libraryMap, librarySet } from "../names/standard.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { atomicDomain, Kind, kindAbsence, kindBoolean, kindGuard, kindInt32, kindList, kindPosition, kindShared, kindString,
-    kindUInt8, kindUInt32, kindVoid, kindWeak, libraryKind, scalarDomain, kindSlice } from "../types/domains.js";
+    kindUInt8, kindUInt32, kindVoid, kindWeak, libraryKind, scalarDomain, kindSlice, insideAt } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
-import { type BuiltIn, builtAtomic, builtMutex, builtResize, builtShared } from "../types/operations.js";
-import { explicitCopy, supportsCopy } from "../types/relations.js";
+import { type BuiltIn, builtAtomic, builtMutex, builtResize, builtShared, builtMap, builtSet,
+    builtGet } from "../types/operations.js";
+import { isKey, passing } from "../types/keys.js";
+import { explicitCopy, supportsCopy, implicitCopy } from "../types/relations.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { settled } from "./callables.js";
@@ -20,7 +22,7 @@ import { type ExpressionId, Faulty, Payload, Rights, type TypedExpression } from
 import { Destination } from "./findings.js";
 import { type Offer, offeredByName, type Result, type Shape, shapeBytes, shapeCount, shapeGuard, shapeInside, shapeNothing,
     shapeNumber, shapeObserver, shapeOrder, shapeOwner, shapePosition, shapeText, shapeTexts, shapeTruth, shapeByteView,
-    shapeSlice } from "./offers.js";
+    shapeSlice, shapeKey } from "./offers.js";
 import { resolve } from "./static.js";
 import { Grant } from "./transfers.js";
 import { shown } from "./interfaces.js";
@@ -43,6 +45,8 @@ export function payload(context: Context, rows: mut<TypedRows>, node: NodeId, na
 function creation(value: CoreDeclaration): BuiltIn | null {
     if (value.denotes(libraryShared)) return builtShared;
     if (value.denotes(libraryMutex)) return builtMutex;
+    if (value.denotes(libraryMap)) return builtMap;
+    if (value.denotes(librarySet)) return builtSet;
     return value.denotes(libraryAtomic) ? builtAtomic : null;
 }
 
@@ -71,6 +75,9 @@ function plainKind(shape: Shape): Kind | null {
     return shape.same(shapeText) ? kindString : null;
 }
 
+// The type of what is inside of a value of this type.
+function valueIn(types: Types, type: TypeId): TypeId { return types.argument(type, insideAt(types.kind(type)) ?? 0); }
+
 // The type that a shape stands for. `base` is the receiver, or the type in front of a member without one.
 function formed(context: mut<Context>, shape: Shape, base: TypeId): TypeId {
     const plain = plainKind(shape);
@@ -86,7 +93,8 @@ function formed(context: mut<Context>, shape: Shape, base: TypeId): TypeId {
         return applied(context, kindList, element);
     }
     const inside = context.headers.types().argument(base, 0);
-    if (shape.same(shapeInside)) return inside;
+    if (shape.same(shapeKey)) return inside;
+    if (shape.same(shapeInside)) return valueIn(context.headers.types(), base);
     if (shape.same(shapeSlice)) return applied(context, kindSlice, inside);
     if (shape.same(shapeOwner)) return applied(context, kindShared, inside);
     if (shape.same(shapeObserver)) return applied(context, kindWeak, inside);
@@ -148,6 +156,16 @@ class Subject implements ImplicitlyCopyable {
     }
 }
 
+// The type of values that is written here.
+function argumentAt(context: mut<Context>, argument: NodeId, reports: mut<Reports>): TypeId | null {
+    if (!resolve(context, argument, reports)) return null;
+    const inside = context.headers.typeAt(argument);
+    if (inside === null) return null;
+    if (!context.headers.types().kind(inside).same(kindVoid)) return inside;
+    reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(argument), null));
+    return null;
+}
+
 // An operation with its receiver. The values that it takes come later.
 export class ResourceUse implements ImplicitlyCopyable {
     private readonly operation: BuiltIn;
@@ -166,20 +184,35 @@ export class ResourceUse implements ImplicitlyCopyable {
         this.inputs = inputs;
     }
 
+    // A new map or a new set is empty. `target` is the name with its type arguments.
+    static collection(context: mut<Context>, target: NodeId, value: CoreDeclaration, reports: mut<Reports>): ResourceUse | null {
+        const operation = creation(value);
+        if (operation === null) throw new Error("Expected a map or a set");
+        let actuals = new IdList<TypeRow>();
+        for (let position: uint32 = 1; position <= value.arity(); position += 1) {
+            const argument = context.bindings.syntax().child(target, position);
+            const inside = argumentAt(context, argument, reports);
+            if (inside === null) return null;
+            if (position === 1 && !isKey(context.headers.types().kind(inside))) {
+                const syntax = context.bindings.syntax();
+                reports.report(Finding.plain(issueMAP01, syntax.span(argument), syntax.span(syntax.child(target, 0))));
+                return null;
+            }
+            actuals.append(inside);
+        }
+        const type = context.headers.editTypes().library(libraryKind(value), actuals);
+        return new ResourceUse(operation, type, type, null, new Expected(null, null));
+    }
+
     // `target` is the name with its one type argument.
     static construct(context: mut<Context>, target: NodeId, value: CoreDeclaration, reports: mut<Reports>): ResourceUse | null {
         const operation = creation(value);
         if (operation === null) throw new Error("Expected a resource with a constructor");
         const argument = context.bindings.syntax().child(target, 1);
-        if (!resolve(context, argument, reports)) return null;
-        const inside = context.headers.typeAt(argument);
+        const inside = argumentAt(context, argument, reports);
         if (inside === null) return null;
         const syntax = context.bindings.syntax();
         const kind = context.headers.types().kind(inside);
-        if (kind.same(kindVoid)) {
-            reports.report(Finding.plain(issueSIG01, syntax.span(argument), null));
-            return null;
-        }
         if (operation.same(builtAtomic) && !atomicDomain(kind)) {
             const name = syntax.child(target, 0);
             reports.report(Finding.plain(issueRESOURCE01, syntax.span(argument), syntax.span(name)));
@@ -193,8 +226,8 @@ export class ResourceUse implements ImplicitlyCopyable {
         const base = rows.expressions.at(target.receiver);
         const types = context.headers.types();
         const site = context.bindings.syntax().span(base.node);
-        if (target.offer.operation.same(builtResize)
-            && !supportsCopy(types, types.argument(base.type, 0), explicitCopy, reports, site)) {
+        const copying = target.offer.operation.same(builtResize) ? explicitCopy : target.offer.operation.same(builtGet) ? implicitCopy : null;
+        if (copying !== null && !supportsCopy(types, valueIn(types, base.type), copying, reports, site)) {
             if (!reports.stopped()) reports.report(Finding.plain(issueCAP04, site, null));
             return null;
         }
@@ -241,7 +274,8 @@ export class ResourceUse implements ImplicitlyCopyable {
     private taken(context: mut<Context>, rows: mut<TypedRows>, position: uint32, given: ExpressionId,
         reports: mut<Reports>): ExpressionId | null {
         const input = this.destination(position);
-        const mode = this.operation.inputs.at(this.receiver === null ? position : position + 1);
+        const slot = this.receiver === null ? position : position + 1;
+        const mode = passing(context.headers.types(), this.operation, this.type, slot);
         const grant = mode.owned() ? Grant.binding(mode, input.type) : Grant.argument(mode, input.type, null);
         const id = shown(context, rows, grant, given, reports);
         const value: TypedExpression = rows.expressions.at(id);

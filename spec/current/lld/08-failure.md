@@ -57,10 +57,12 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | Type | Answer |
 | --- | --- |
 | a task, a sequence, a function type, an interface | can fail. For the last two nobody knows what they own. |
-| a type parameter `T`, or `F<T>` with an open `F` | can fail, unless `T extends ImplicitlyCopyable`, which has no release. Verify asks again for each instance, and only that answer counts for the instance. |
+| a type parameter `T` | can fail, unless `T extends ImplicitlyCopyable`: a type with this bound has no release. Verify asks again for each instance, and only that answer counts for the instance. |
+| `F<T>` with an open `F` | can fail, also if `T extends ImplicitlyCopyable`. The bound says nothing about what `F` puts around `T`. Verify asks again for each instance. |
 | a class with `@drop` | as far as its method can. Typing takes the method like every call: it can fail. Verify knows its body. |
-| a class, a union, an array, a list, `Shared`, `Mutex`, `Atomic` | what its owned parts answer. A type argument counts only if the class owns something of this type. |
-| everything else, also a loan, `Weak`, `Slice`, a guard and `Error` | cannot fail |
+| a class, a union, a list, a map, a set, an array that is not empty, `Shared`, `Mutex`, `Atomic` | what its owned parts answer. A type argument counts only if the class owns something of this type. |
+| everything else, also a loan, `Weak`, a guard and `Error` | cannot fail |
+| `Slice<T>` | cannot fail. A slice owns nothing, whatever its elements are. Writing `s[i] = value` through it releases the old element, and then the type of the element answers. |
 
 So `clear` of an `int32[]` cannot fail and does not make a handler reachable, and `clear` of a `Task<void>[]` can.
 

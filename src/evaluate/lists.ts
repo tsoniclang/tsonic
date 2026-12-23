@@ -31,7 +31,7 @@ export function location(cell: Cell): Location {
     return place;
 }
 
-function objectAt(machine: Machine, place: Location): ObjectId {
+export function objectAt(machine: Machine, place: Location): ObjectId {
     const value = is<CellPlace>(place) ? machine.memory.read(place.object, place.position).value : null;
     if (!is<Id<ObjectMark>>(value)) throw new Error("Expected a list");
     return value;

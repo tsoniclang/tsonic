@@ -1,6 +1,7 @@
 import { Id } from "../base/id.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
+import { ordinaryForm } from "../core/function.js";
 import { type Build, ClosureBuild } from "../core/build.js";
 import type { Compute } from "../core/compute.js";
 import { Inputs, resultOf } from "../core/inputs.js";
@@ -17,7 +18,7 @@ import { computeFails } from "./outcome.js";
 function silent(slot: Slot, evidence: Evidence): boolean {
     if (evidence.loanCount(slot.type) !== 0) return false;
     if (slot.content.owned()) return true;
-    return is<InputSlot | CaptureSlot>(slot.role) && !slot.content.mutable() && !evidence.suspends();
+    return is<InputSlot | CaptureSlot>(slot.role) && !slot.content.mutable() && evidence.form().same(ordinaryForm);
 }
 
 // Whether the rule for loans has anything to do. The receiver of a `@finish` method has to stay whole.

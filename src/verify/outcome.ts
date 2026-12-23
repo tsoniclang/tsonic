@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { bodyOfTarget, BuiltInTarget, Call, EvaluationTarget, externalOfTarget } from "../core/call.js";
-import { Arithmetic, Bound, Compare, type Compute, Convert, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Unary } from "../core/compute.js";
 import { Advance, Await, Start, Yield } from "../core/control.js";
 import type { Operation } from "../core/operation.js";
 import type { Slot } from "../core/slot.js";
@@ -33,6 +33,7 @@ export function computeFails(operation: Compute): boolean {
     if (is<Convert>(operation)) return operation.fails;
     // The texts of two positions can be different.
     if (is<Compare>(operation)) return positions(operation.subject);
+    if (is<Find>(operation)) return operation.fails;
     return is<Bound>(operation) && operation.fails;
 }
 
@@ -48,7 +49,9 @@ function callOutcome(course: Course, row: Call): Outcome {
     return new Outcome(fails, course.evidence.returns(target, calleeOf(course.body, row)), false);
 }
 
-export function suspends(operation: Operation): boolean { return is<Start | Await | Yield>(operation); }
+export function suspends(operation: Operation): boolean {
+    return is<Advance>(operation) ? operation.waits : is<Start | Await | Yield>(operation);
+}
 
 // For an operation that is no `Leave` and has no blocks except those at the end of a sequence.
 export function outcomeOf(course: Course, operation: Operation): Outcome {
@@ -59,6 +62,6 @@ export function outcomeOf(course: Course, operation: Operation): Outcome {
         const settles = !is<Id<Slot>>(task) || course.evidence.settles(course.body.rows.slots.at(task).type);
         return new Outcome(true, settles, true);
     }
-    if (is<Advance>(operation)) return new Outcome(true, true, false);
+    if (is<Advance>(operation)) return new Outcome(true, true, operation.waits);
     return new Outcome(false, true, suspends(operation));
 }

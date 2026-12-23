@@ -24,8 +24,8 @@ export function compare(body, seen, name) {
         assert.equal(client.fails(actual.answer, id), fails, name + " operation " + id);
         assert.equal(client.completes(actual.answer, id), completes, name + " operation " + id);
     }
-    each(body.operations, ({ kind, id }) => {
-        if (!["start", "await", "yield"].includes(kind)) return;
+    each(body.operations, ({ kind, id, waits }) => {
+        if (!["start", "await", "yield"].includes(kind) && waits !== true) return;
         const slots = count(client.liveCount(actual.answer, id), i => client.liveSlot(actual.answer, id, i)).sort((a, b) => a - b);
         assert.deepEqual(slots, [...wanted.live].map(item => item.split(" ").map(Number)).filter(([at]) => at === id).map(([, slot]) => slot).sort((a, b) => a - b),
             "what lives across operation " + id + " of " + name);

@@ -9,7 +9,7 @@ import { type Source, symbolic, written } from "./translation.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import type { Constant } from "../core/constant.js";
-import { ClosureKey, InstanceKey } from "../core/key.js";
+import { InstanceKey } from "../core/key.js";
 import { issueDROP03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -36,9 +36,7 @@ function deliver(bindings: Bindings, facts: Facts, target: Selected, code: owned
     let rest = move(code);
     publish(bindings, facts.headers, target, rest.take(), rows);
     while (rest.count() !== 0) {
-        const arrow = new Id<ClosureKey>(rows.closures.count());
-        const type = facts.demand.arrows.type(arrow);
-        publishClosure(facts.headers, facts.demand.arrows.node(arrow), type, rest.take(), rows);
+        publishClosure(bindings, facts.headers, facts.demand.arrows, rest.take(), rows);
     }
 }
 

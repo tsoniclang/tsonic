@@ -5,7 +5,7 @@ import { Id } from "../base/id.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { IdList } from "../base/id-list.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
-import { Error, is, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { ExternalRules, RulesId } from "../source/external.js";
 import type { NodeId } from "../syntax/node.js";
@@ -223,6 +223,12 @@ export class Headers {
 
     // The contract of a function without a body.
     rules(id: owned<RulesId>): borrow<ExternalRules> { return this.declarations.rules(id); }
+
+    // The contract of an application, if it was asked for before.
+    applied(rules: RulesId, owner: uint32, actuals: uint32): RulesId | null { return this.declarations.application(rules, owner, actuals); }
+    apply(this: mut<Headers>, rules: RulesId, owner: uint32, actuals: uint32, closed: owned<ExternalRules>): RulesId {
+        return this.declarations.apply(rules, owner, actuals, move(closed));
+    }
 
     domain(id: DeclarationId): uint32 | null {
         const header = this.at(id);

@@ -12,7 +12,7 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Not built yet. A 
 | convenience libraries of ours | `node:…` and `js:…` | an import, or ambient |
 | all other libraries | anything | an import, or ambient |
 
-There is no standard library of our own beside these. **Reasons:** Tsonic is a language of its own and does not have to be compatible with JavaScript. The basic types belong to the language, because every program needs them and a wrapper in a library would have to be written for each platform. For files, processes, regular expressions and dates, good and well-known names exist already. A third set of names would have to be learned and written, and would say the same.
+There is no standard library of our own beside these. **Reasons:** Tsonic is a language of its own and does not have to be compatible with JavaScript. The basic types belong to the language, because every program needs them and a wrapper in a library would have to be written for each platform. For files, processes and dates, good and well-known names exist already. A third set of names would have to be learned and written, and would say the same.
 
 ## 2. `node:` and `js:`
 
@@ -35,8 +35,7 @@ There is no standard library of our own beside these. **Reasons:** Tsonic is a l
 | Name | Contents |
 | --- | --- |
 | `Math` | the functions for `float64`, with a fixed number of inputs. `sqrt`, `floor`, `abs` and the like are exact. `sin`, `exp` and the like can differ in the last digit between platforms. |
-| `RegExp` | the flags are given when it is made. `find(text, from)` keeps nothing between two calls and gives a `Match` or `null`. A group is a `Range` with two positions, or `null`. An empty match goes on one character. `replace` takes a text. |
-| `Date` | a moment that does not change, in milliseconds: now, from parts in UTC, from ISO text with a zone. A date that does not exist gives `null`. |
+| `Date` | a moment that does not change, in milliseconds: now, from parts in UTC, from ISO text with a zone, or a date alone, which means UTC. A date that does not exist gives `null`. |
 | `JSON` | `parse` to an owned, finite tree `JsonValue`, and `stringify` of such a tree. `null` in JSON is not the same as a missing member. Members keep their order, a double name is an error, a number keeps its digits until it is asked for, size and depth have limits, and errors have a place. No object of a class is read or made by looking at its fields. |
 | `console` | `log`, `error` for a text |
 | `encodeURIComponent`, `decodeURIComponent` | for texts. A wrong text is an ordinary error. |
@@ -68,6 +67,6 @@ An ambient module is one whose exports can be used in every file of a package wi
 
 ## 4. Use
 
-- **Tsumo** replaces its folder `native`: lists, maps and text by the language, files and digests by `node:`, patterns and numbers by `js:globals`. The table of entities, the addresses and the formats of numbers and dates that Hugo has stay in Tsumo, written in Tsonic. Highlighting of code stays a file for each target.
+- **Tsumo** replaces its folder `native`: lists, maps, text and patterns by the language, files and digests by `node:`, numbers by `js:globals`. The table of entities, the addresses and the formats of numbers and dates that Hugo has stay in Tsumo, written in Tsonic. Highlighting of code stays a file for each target.
 - **The command line** of the compiler (part 13, section 9) uses `node:fs`, `node:path`, `node:process`, and `JSON` from `js:globals`, which gives a place for each error. Its own code checks the fields.
 - The 11 modules that the frontend itself needs are declared in `tsonic/src/platform` (part 13, section 9). No library uses them, and they use no library.

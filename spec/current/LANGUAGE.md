@@ -130,7 +130,7 @@ are lowercase with no separators. Ordinary class, trait and library type
 names use PascalCase. Preserve user names and actual native import names;
 do not normalize them to detect compiler meanings. Examples of ordinary
 library types: `Index`, `Shared`, `Weak`, `Mutex`, `Atomic`,
-`Error`, `Task`, `Sequence`. Their operations require the corresponding
+`Error`, `Task`, `Sequence`, `AsyncSequence`. Their operations require the corresponding
 definitions and contracts of the language, not spelling recognition. The
 type of a held lock has no name (`BIND02`): a guard is a local that `using`
 introduces.
@@ -160,10 +160,10 @@ an expression does not turn adjacent expressions into a new operator.
 | Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric, absence and array literals, and templates. No regex, tagged templates or raw JS values. |
 | Class | Named, possibly generic, explicit `implements`, declared fields, a single constructor, methods and static functions including the operator slots. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. No prototype, class inheritance, dynamic extension, getters exposing fake storage or property decorators. |
 | Interface | Named instance method requirements with receiver, parameter and result contracts. Use a bound for static requirements or the [interface type](GENERICS.md#interface-values) for runtime dispatch. No structural conformance or class inheritance. |
-| Type | Named types, applications, qualified constraints, aliases, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, `Slice<T>` where a loan is, static arguments, ownership and origin positions. Intersection only for requirements. Object type notation only for field-origin maps. |
+| Type | Named types, applications, qualified constraints, aliases, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, `Slice<T>` where a loan is, `Map<K, V>` and `Set<K>` whose keys are texts, whole numbers or `boolean` (MAP01), static arguments, ownership and origin positions. Intersection only for requirements. Object type notation only for field-origin maps. |
 | Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver where applicable; fixed positional arity. All parameters and results annotated except contextually typed arrows and constructors. No optional/rest/default arguments or implicit `this` binding to a detached method. |
 | Expression | Literals, names, `this`, grouping, member/index selection, `new`, `new T[N]()`, array literals `[a, b]`, calls with optional type/static arguments, arrows, assignment and compound assignment, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
-| Statement | Block, `let`, `const`, scoped `using` guard, expression, `if`/`else`, `while`, classic `for`, `for (const item of source)`, `break`, `continue`, `return`, `throw`, `try`/`catch`/`finally`. `async function` and `function*` use the suspension contract. |
+| Statement | Block, `let`, `const`, scoped `using` guard, expression, `if`/`else`, `while`, classic `for`, `for (const item of source)`, `break`, `continue`, `return`, `throw`, `try`/`catch`/`finally`. `for await (const item of source)`. `async` and `*` before a function or a method, and `async` before an arrow, use the suspension contract. |
 | Operators | Arithmetic `+ - * / %`, unary `+ - ! ~`, bitwise `& \| ^ << >>`, comparisons `=== !== < <= > >=`, short-circuit `&& \|\|`, conditional and coalescing. No coercive equality, truthiness, forced non-null, unchecked `as` conversions or custom precedence. |
 
 Use a constructor with an explicit body for field initialization. A class with
@@ -249,13 +249,20 @@ file has.
   value not moved remains subject to cleanup. `var` is illegal. No implicit
   mutable variable for a borrowed argument.
 - `for (const item of source)` evaluates the source once. It is an array, a
-  list, or an owned `Sequence<T>`; anything else is LOOP03. An array or a list
-  is lent for reading until the loop is left, so a change of it inside is
-  LOAN02 and an `await` or `yield` inside is SUSPEND03, and each item is a
-  loan of the element. The items of a sequence are owned, and leaving the
-  loop early closes the sequence once. The item is a new `const` in each
+  list, a slice, a `string`, a `Map`, a `Set`, or an owned `Sequence<T>`;
+  anything else is LOOP03. All but the last are lent for reading until the
+  loop is left, so a change inside is LOAN02 and an `await` or `yield` inside
+  is SUSPEND03. Each item is a loan of the element or of the key of a set, a
+  character of a text as a `uint32`, or an entry of a map: `item.key` and
+  `item.value` are loans, and `item` alone is no value (MAP02). A map and a
+  set give their entries in the order in which the keys were added. The items
+  of a sequence are owned, and leaving the loop early closes the sequence once. The item is a new `const` in each
   round. `yield* source` passes on every item of a sequence with the same
   item type.
+- `for await (const item of source)` stands only in a function with `async`, else SUSPEND02.
+  The source is an owned `AsyncSequence<T>`, which `for` without `await` does not take (LOOP03).
+  Each round asks for one item, and each request is a suspension. In all else it is the loop over a
+  `Sequence`. `yield*` in an async generator takes a `Sequence` or an `AsyncSequence`.
 - Classic loops have initializer, boolean test (omitted means true), body,
   and step. Continue goes to step, break leaves the loop. Block locals are
   fresh per entry. A return first prepares the result, then leaves scopes;

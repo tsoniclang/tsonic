@@ -190,6 +190,7 @@ export class Forward<K, V> {
         const outcome = outcomeOf(course, form);
         exchangeRow(this.outcomes, id.position, outcome);
         if (!this.branch(course, new Edge(id, wayFailed), rule, reports)) return false;
+        if (outcome.closes && !this.branch(course, new Edge(id, wayClosed), rule, reports)) return false;
         appendRow<Frame<K, V>>(this.frames, new ChooseFrame<K, V>(id, this.at.next(), form.end, this.facts.mark()));
         this.at = new Cursor(new Block(0, 0), 0);
         return rule.give(this.facts, id, reports);
@@ -355,9 +356,10 @@ export class Forward<K, V> {
     }
 
     private resume(this: mut<Forward<K, V>>, operation: OperationId, next: Cursor): void {
-        // Only an `Advance` can fail by itself.
-        const fails = rowAt(this.outcomes, operation.position).fails;
-        exchangeRow(this.outcomes, operation.position, new Outcome(fails, this.reached, false));
+        // Only an `Advance` can fail or be closed by itself.
+        const own = rowAt(this.outcomes, operation.position);
+        const outcome = new Outcome(own.fails, this.reached, own.closes);
+        exchangeRow(this.outcomes, operation.position, outcome);
         this.at = next;
     }
 

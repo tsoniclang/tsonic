@@ -31,6 +31,13 @@ A declaration or an import with the same name comes first, in the file that has 
 | [`T[]`](lists.md) | `[a, b]`, `[]`; `a[i]`, `.count`, `.add(value)`, `.pop()`, `.remove(i)`, `.clear()`, `.reserve(n)`, `.resize(n, value)` |
 | [`Index<N>`](arrays.md) | `Index.from<N>(i)` gives `Index<N> \| null` |
 
+## Maps and sets
+
+| Name | Members |
+| --- | --- |
+| [`Map<K, V>`](maps.md) | `new Map<K, V>()`; `m[k]`, `.count`, `.has(k)`, `.get(k)`, `.set(k, value)`, `.replace(k, value)`, `.remove(k)`, `.clear()`, `.reserve(n)` |
+| [`Set<K>`](maps.md) | `new Set<K>()`; `.count`, `.has(k)`, `.add(k)`, `.remove(k)`, `.clear()`, `.reserve(n)` |
+
 ## Classes
 
 | Name | Members |
@@ -42,3 +49,4 @@ A declaration or an import with the same name comes first, in the file that has 
 | [`Error`](failure.md) | `new Error(text)`, `.message` |
 | [`Task<T>`](async.md) | The result of an `async` function; `await` |
 | [`Sequence<T>`](sequences.md) | The result of a `function*` |
+| [`AsyncSequence<T>`](async.md#values-that-arrive-one-after-another) | The result of an `async function*`; `for await` |

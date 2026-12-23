@@ -16,8 +16,8 @@ import type { Items } from "../source/items.js";
 import type { Span } from "../source/span.js";
 import { Field as FieldSyntax } from "../syntax/declaration.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../types/relations.js";
-import { type Kind, kindApplication, kindAtomic, kindCallable, kindArray, kindGuard, kindInterface, kindList, kindMutex,
-    kindNominal, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindWeak, lengthVaries, hasElements } from "../types/domains.js";
+import { type Kind, kindApplication, kindAtomic, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal,
+    kindShared, kindUnion, kindVariable, kindWeak, grows, insideAt, kindMap, produces } from "../types/domains.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
 import type { ProgramRows } from "./program.js";
@@ -64,11 +64,8 @@ function releasable(headers: Headers, type: TypeId): boolean {
 
 function resource(kind: Kind): boolean {
     return kind.same(kindShared) || kind.same(kindWeak) || kind.same(kindAtomic) || kind.same(kindMutex) || kind.same(kindGuard)
-        || kind.same(kindTask) || kind.same(kindSequence);
+        || produces(kind);
 }
-
-// A task or a sequence hands its values out.
-function produces(kind: Kind): boolean { return kind.same(kindTask) || kind.same(kindSequence); }
 
 // Follow all fields for layout. A cleanup reaches its containers only along owned fields.
 export class Layouts {
@@ -187,7 +184,7 @@ export class Layouts {
     include(this: mut<Layouts>, headers: Headers, type: TypeId): void {
         const kind = headers.types().kind(type);
         if (this.answers.of(headers, this.bindings, type).same(releaseFails)) this.unreliable.insert(type.position, 0, 0);
-        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !hasElements(kind) && !hidden(kind) && !resource(kind)) return;
+        if (!kind.same(kindNominal) && !kind.same(kindUnion) && insideAt(kind) === null && !hidden(kind) && !resource(kind)) return;
         const next = this.order.count();
         if (this.positions.insert(type.position, 0, next) !== null) return;
         this.order.append(type);
@@ -198,8 +195,8 @@ export class Layouts {
 
     private contain(this: mut<Layouts>, headers: Headers, type: TypeId, child: TypeId): void {
         this.include(headers, child);
-        // Nobody can finish an element of a list. Verify asks for it where a list is made or filled.
-        const passes = !this.shared(headers, type) && !headers.types().kind(type).same(kindList);
+        // Nobody can finish an element of a list or a value in a map. Verify asks for it where a list is made or filled.
+        const passes = !this.shared(headers, type) && !grows(headers.types().kind(type));
         const asks = passes && !produces(headers.types().kind(type));
         if (passes && this.owes(headers, child)) this.finishes.mark(type);
         if (asks && undecided(headers, child)) this.unknown.mark(type);
@@ -271,9 +268,11 @@ export class Layouts {
             else this.contain(headers, type, element);
             return true;
         }
-        if (lengthVaries(kind)) {
-            const element = types.argument(type, 0);
-            if (kind.same(kindList)) this.contain(headers, type, element);
+        const at = insideAt(kind);
+        if (at !== null) {
+            const element = types.argument(type, at);
+            if (kind.same(kindMap)) this.include(headers, types.argument(type, 0));
+            if (grows(kind)) this.contain(headers, type, element);
             else this.include(headers, element);
             return reports.admitWork(chargePublication, 1, site);
         }
@@ -310,8 +309,9 @@ export class Layouts {
         if (!kind.same(kindNominal)) {
             if (!this.releasesValue(type)) return;
             let parts = new IdList<CleanupPart>();
-            if (kind.same(kindArray) || kind.same(kindList)) {
-                parts.append(rows.parts.add(new ElementsPart(types.argument(type, 0))));
+            const at = insideAt(kind);
+            if (at !== null) {
+                parts.append(rows.parts.add(new ElementsPart(types.argument(type, at))));
             } else if (kind.same(kindUnion)) {
                 for (let i: uint32 = 0; i < types.alternativeCount(type); i += 1) {
                     const arm = types.alternative(type, i);

@@ -1,4 +1,5 @@
-import { issueBODY05, issueDROP02, issueFIELD02, issueFIELD04, issueLINK10, issueTEXT01 } from "../diagnostics/codes.js";
+import { issueBODY05, issueDROP02, issueFIELD02, issueFIELD04, issueLINK10, issueTEXT01,
+    issueMAP02 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -16,7 +17,9 @@ import { PassingMode, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Faulty, Projection, Rights, type TypedExpression, View } from "./expressions.js";
+import { type ExpressionId, Faulty, Projection, Rights, type TypedExpression, View, type Meaning, Read } from "./expressions.js";
+import { faulty } from "./findings.js";
+import type { LocalId } from "./locals.js";
 import { leftOutMember } from "./overloads.js";
 import { rights } from "./places.js";
 import { offered } from "./offers.js";
@@ -88,6 +91,25 @@ export function instanceMember(context: Context, type: TypeId, name: NodeId, rep
     return member(context, owner, name, false, reports);
 }
 
+// The key or the value of an entry of a map.
+function partOfEntry(rows: TypedRows, meaning: Meaning, name: string): LocalId | null {
+    if (!is<Read>(meaning)) return null;
+    const value = rows.locals.valueOf(meaning.local);
+    if (value === null || name === "value") return value;
+    return name === "key" ? meaning.local : null;
+}
+
+// The name of an entry is only good in front of one of its two members. `base` is the receiver of the member that is read.
+export function entryName(context: Context, rows: mut<TypedRows>, id: ExpressionId, base: NodeId | null,
+    reports: mut<Reports>): ExpressionId {
+    const value: TypedExpression = rows.expressions.at(id);
+    const form = value.meaning;
+    if (!is<Read>(form) || rows.locals.valueOf(form.local) === null || (base !== null && base.same(value.node))) return id;
+    const syntax = context.bindings.syntax();
+    reports.report(Finding.plain(issueMAP02, syntax.span(value.node), syntax.span(rows.locals.at(form.local).site)));
+    return faulty(context, rows, value.node);
+}
+
 export class SelectField implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly name: NodeId;
@@ -101,6 +123,11 @@ export class SelectField implements ImplicitlyCopyable {
         const value: TypedExpression = rows.expressions.at(base);
         if (is<Faulty>(value.meaning)) return null;
         const written = spelling(context.bindings.syntax(), this.name);
+        const half = partOfEntry(rows, value.meaning, written);
+        if (half !== null) {
+            const type = rows.locals.at(half).type;
+            return rows.expression(this.node, type, new Read(half));
+        }
         const types = context.headers.types();
         if (hasPayload(types, value.type, written)) return payload(context, rows, this.node, this.name, base);
         if (written === "code" && types.kind(value.type).same(kindString)) {

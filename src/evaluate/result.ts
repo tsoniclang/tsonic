@@ -6,7 +6,7 @@ import { AbsentConstant, AggregateConstant, ChangedElement, type Constant, type 
 import type { ClassLayout } from "../core/layout.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
-import { kindAbsence, kindArray, kindList } from "../types/domains.js";
+import { kindAbsence, kindArray, kindList, hasEntries } from "../types/domains.js";
 import { sameTypeId, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { Account } from "./account.js";
@@ -139,6 +139,7 @@ class Storing {
             this.array(rows, memory, object, type);
             return true;
         }
+        if (hasEntries(rows.types().kind(type))) return false;
         const layout = rows.layout(type);
         if (layout === null) throw new Error("An object without a class");
         const cleanup = rows.cleanup(type);

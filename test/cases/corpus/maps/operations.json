@@ -1,0 +1,287 @@
+{
+  "rules": [
+    {
+      "rule": "An entry is set, found and removed",
+      "cases": [
+        {
+          "name": "every-operation-of-a-map",
+          "source": [
+            "export function run(): int32 {",
+            "    let ages = new Map<string, int32>();",
+            "    ages.reserve(10);",
+            "    ages.set(\"ann\", 30);",
+            "    ages.set(\"bob\", 40);",
+            "    ages.set(\"ann\", 31);",
+            "    const old = ages.replace(\"bob\", 41) ?? 0;",
+            "    const none = ages.replace(\"eve\", 5) ?? 1;",
+            "    const gone = ages.remove(\"eve\") ?? 0;",
+            "    const missing = ages.remove(\"eve\") ?? 2;",
+            "    const got = ages.get(\"ann\") ?? 0;",
+            "    const nobody = ages.get(\"dan\") ?? 3;",
+            "    const both = ages.has(\"ann\") && !ages.has(\"eve\") ? 1000 : 0;",
+            "    const all = int32(ages.count);",
+            "    ages.clear();",
+            "    return old + none + gone + missing + got + nobody + both + all * 10000 + int32(ages.count);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 21082 }]
+        },
+        {
+          "name": "every-operation-of-a-set",
+          "source": [
+            "export function run(): uint32 {",
+            "    let seen = new Set<int32>();",
+            "    seen.reserve(4);",
+            "    let points: uint32 = 0;",
+            "    if (seen.add(5)) points += 1;",
+            "    if (!seen.add(5)) points += 10;",
+            "    if (seen.add(-5)) points += 100;",
+            "    if (seen.has(-5)) points += 1000;",
+            "    if (seen.remove(5)) points += 10000;",
+            "    if (!seen.remove(5)) points += 100000;",
+            "    points += seen.count * 1000000;",
+            "    seen.clear();",
+            "    return points + seen.count;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1111111 }]
+        },
+        {
+          "name": "values-that-cannot-be-copied",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(): int32 {",
+            "    let items = new Map<string, Item>();",
+            "    items.set(\"a\", new Item(1));",
+            "    items.set(\"b\", new Item(2));",
+            "    const old = items.replace(\"a\", new Item(3));",
+            "    const taken = items.remove(\"b\");",
+            "    if (old === null || taken === null || !items.has(\"a\")) return 0;",
+            "    return old.n * 100 + taken.n * 10 + items[\"a\"].n;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 123 }]
+        },
+        {
+          "name": "get-needs-a-value-that-is-copied",
+          "source": [
+            "class Item { n: int32; constructor() { this.n = 0; } }",
+            "export function run(items: Map<string, Item>): boolean { return items.get(\"a\") === null; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CAP04", "at": "items", "start": 119, "end": 124 }]
+        },
+        {
+          "name": "a-value-that-can-be-null-has-no-get",
+          "source": "export function run(items: Map<string, int32 | null>): boolean { return items.get(\"a\") === null; }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "get", "start": 78, "end": 81 }]
+        },
+        {
+          "name": "nor-replace",
+          "source": "export function run(items: mut<Map<string, int32 | null>>): boolean { return items.replace(\"a\", 1) === null; }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "replace", "start": 83, "end": 90 }]
+        },
+        {
+          "name": "nor-remove",
+          "source": "export function run(items: mut<Map<string, int32 | null>>): void { items.remove(\"a\"); }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "remove", "start": 73, "end": 79 }]
+        },
+        {
+          "name": "but-it-is-set-and-found",
+          "source": "export function run(): int32 { let items = new Map<string, int32 | null>(); items.set(\"a\", null); items.set(\"b\", 4); if (!items.has(\"a\") || items[\"a\"] !== null) return 0; return items[\"b\"] ?? 1; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        },
+        {
+          "name": "a-key-of-another-type",
+          "source": "export function run(items: Map<string, int32>): boolean { return items.has(1); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "1", "start": 75, "end": 76, "expected": "String", "actual": "Integer" }]
+        },
+        {
+          "name": "a-value-of-another-type",
+          "source": "export function run(items: mut<Map<string, int32>>): void { items.set(\"a\", \"b\"); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "\"b\"", "start": 75, "end": 78, "expected": "Int32", "actual": "String" }]
+        },
+        {
+          "name": "a-loan-for-reading-does-not-change-it",
+          "source": "export function run(items: Map<string, int32>): void { items.set(\"a\", 1); }",
+          "library": true,
+          "refused": [{ "code": "ACCESS01", "at": "items", "start": 55, "end": 60 }]
+        },
+        {
+          "name": "the-value-moves",
+          "source": [
+            "class Item { n: int32; constructor() { this.n = 0; } }",
+            "export function run(items: mut<Map<string, Item>>, item: owned<Item>): void { items.set(\"a\", item); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "item", "start": 148, "end": 152, "related": [{ "at": "item: owned<Item>", "start": 106, "end": 123 }], "expected": "ImplicitlyCopyable", "actual": "Nominal" }
+          ]
+        },
+        {
+          "name": "it-is-gone-afterwards",
+          "source": [
+            "class Item { n: int32; constructor() { this.n = 0; } }",
+            "export function run(items: mut<Map<string, Item>>, item: owned<Item>): int32 { items.set(\"a\", move(item)); return item.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "item", "start": 169, "end": 173, "related": [{ "at": "item: owned<Item>", "start": 106, "end": 123 }] }
+          ]
+        },
+        {
+          "name": "a-member-that-there-is-not",
+          "source": "export function run(items: Map<string, int32>): uint32 { return items.size; }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "size", "start": 70, "end": 74 }]
+        },
+        {
+          "name": "a-set-has-no-get",
+          "source": "export function run(items: Set<string>): boolean { return items.get(\"a\"); }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "get", "start": 64, "end": 67 }]
+        },
+        {
+          "name": "a-union-of-values",
+          "source": "export function run(): int32 { let items = new Map<int32, int32 | string>(); items.set(1, \"x\"); items.set(2, 7); const one = items.get(1); const two = items.remove(2); if (one !== null && is<string>(one) && two !== null && is<int32>(two)) return two; return 0; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 7 }]
+        }
+      ]
+    },
+    {
+      "rule": "Brackets lead to the value of a key",
+      "cases": [
+        {
+          "name": "read",
+          "source": "export function run(name: string): int32 { let ages = new Map<string, int32>(); ages.set(\"ann\", 30); ages.set(\"bob\", 40); return ages[name]; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["bob"], "gives": 40 },
+            { "call": "run", "with": ["eve"], "throws": "The key is not in the map" }
+          ]
+        },
+        {
+          "name": "written",
+          "source": "export function run(): int32 { let ages = new Map<int32, int32>(); ages.set(7, 1); ages[7] = 5; ages[7] += 2; return ages[7] * 10 + int32(ages.count); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 71 }]
+        },
+        {
+          "name": "writing-does-not-add-an-entry",
+          "source": "export function run(): int32 { let ages = new Map<string, int32>(); ages[\"a\"] = 5; return 1; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "throws": "The key is not in the map" }]
+        },
+        {
+          "name": "brackets-with-a-key-of-another-type",
+          "source": "export function run(ages: Map<string, int32>): int32 { return ages[0]; }",
+          "library": true,
+          "refused": [
+            { "code": "INDEX02", "at": "0", "start": 67, "end": 68, "related": [{ "at": "ages", "start": 62, "end": 66 }], "expected": "String", "actual": "Int32" }
+          ]
+        },
+        {
+          "name": "a-key-gets-the-type-of-the-map",
+          "source": "export function run(): int32 { let ages = new Map<uint8, int32>(); ages.set(200, 1); return ages[200]; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "a-key-is-calculated",
+          "source": "export function run(a: string): int32 { let ages = new Map<string, int32>(); ages.set(a + \"x\", 3); return ages[a + \"x\"]; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["b"], "gives": 3 }]
+        },
+        {
+          "name": "a-text-as-key-is-not-taken",
+          "source": "export function run(ages: Map<string, int32>, name: owned<string>): string { const n = ages[name]; if (ages.has(name)) return name; return move(name); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-part-of-a-value-is-changed",
+          "source": [
+            "class Item { n: int32; constructor() { this.n = 0; } }",
+            "function raise(n: mut<int32>): void { n += 5; }",
+            "export function run(): int32 { let items = new Map<string, Item>(); items.set(\"a\", new Item()); items[\"a\"].n = 2; raise(items[\"a\"].n); return items[\"a\"].n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 7 }]
+        },
+        {
+          "name": "a-list-in-a-map",
+          "source": "export function run(): int32 { let all = new Map<string, int32[]>(); if (!all.has(\"a\")) all.set(\"a\", []); all[\"a\"].add(4); all[\"a\"].add(5); return all[\"a\"][1] * 10 + int32(all[\"a\"].count); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 52 }]
+        },
+        {
+          "name": "a-map-in-a-list",
+          "source": "export function run(): int32 { let all: Map<string, int32>[] = []; all.add(new Map<string, int32>()); all[0].set(\"a\", 4); return all[0][\"a\"]; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        },
+        {
+          "name": "a-map-in-a-map",
+          "source": "export function run(): int32 { let all = new Map<int32, Map<string, int32>>(); all.set(1, new Map<string, int32>()); all[1].set(\"a\", 4); return all[1][\"a\"]; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        },
+        {
+          "name": "a-value-does-not-move-out",
+          "source": [
+            "class Item { n: int32; constructor() { this.n = 0; } }",
+            "export function run(items: mut<Map<string, Item>>): Item { return move(items[\"a\"]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "MOVE01", "at": "items[\"a\"]", "start": 126, "end": 136, "related": [{ "at": "move", "start": 121, "end": 125 }] }
+          ]
+        },
+        {
+          "name": "a-set-has-no-brackets",
+          "source": "export function run(items: Set<string>): string { return items[\"a\"]; }",
+          "library": true,
+          "refused": [{ "code": "INDEX02", "at": "items", "start": 57, "end": 62, "expected": "Array", "actual": "Set" }]
+        },
+        {
+          "name": "brackets-of-a-loan-for-reading",
+          "source": "export function run(items: Map<string, int32>): void { items[\"a\"] = 1; }",
+          "library": true,
+          "refused": [
+            { "code": "FIELD06", "at": "items[\"a\"]", "start": 55, "end": 65, "related": [{ "at": "items", "start": 55, "end": 60 }] }
+          ]
+        },
+        {
+          "name": "of-an-open-value-type",
+          "source": "export function run<T extends ImplicitlyCopyable>(items: Map<string, T>, name: string): boolean { if (!items.has(name)) return false; const one: T = items[name]; const two = items.get(name); return true; }",
+          "library": true,
+          "accepted": []
+        }
+      ]
+    }
+  ]
+}

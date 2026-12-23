@@ -288,7 +288,7 @@ class Body {
         return found;
     }
 
-    private forEach(this: mut<Body>, mark: Start, depth: uint32): boolean {
+    private forEach(this: mut<Body>, mark: Start, depth: uint32, waits: boolean): boolean {
         const site = this.scanner.span();
         if (!keyword(this.scanner, "const")) return failure(this.scanner, this.reports, "Const", "For");
         if (!this.reports.admitNodes(chargeStatement, 2, site) || !this.next()) return false;
@@ -299,14 +299,18 @@ class Body {
         this.events.close(item, name, first);
         if (!this.next() || !this.expression(depth + 1) || !this.controlBody(depth, "For")) return false;
         const parts = new Children(this.events, mark.first);
-        const data = new ForEach(parts.at(0), parts.at(1), parts.at(2));
+        const data = new ForEach(parts.at(0), parts.at(1), parts.at(2), waits);
         this.close(data, mark);
         return true;
     }
 
     private forLoop(this: mut<Body>, mark: Start, depth: uint32): boolean {
-        if (!this.openControl(depth, "For")) return false;
-        if (this.visits()) return this.forEach(mark, depth);
+        if (!this.reports.enter(chargeStatement, depth, this.scanner.span()) || !this.next()) return false;
+        const waits = keyword(this.scanner, "await");
+        if (waits && !this.next()) return false;
+        if (!this.opened("For")) return false;
+        if (this.visits()) return this.forEach(mark, depth, waits);
+        if (waits) return unsupported(this.scanner, this.reports, "For");
         const initial = this.scanner.kind().same(tokenSemicolon) ? null : this.events.nextChild(mark.first);
         if (!this.initializer(depth + 1)) return false;
         const test = this.scanner.kind().same(tokenSemicolon) ? null : this.events.nextChild(mark.first);
@@ -339,7 +343,10 @@ class Body {
     }
 
     private openControl(this: mut<Body>, depth: uint32, production: Production): boolean {
-        if (!this.reports.enter(chargeStatement, depth, this.scanner.span()) || !this.next()) return false;
+        return this.reports.enter(chargeStatement, depth, this.scanner.span()) && this.next() && this.opened(production);
+    }
+
+    private opened(this: mut<Body>, production: Production): boolean {
         if (!this.scanner.kind().same(tokenLParen)) return failure(this.scanner, this.reports, "LParen", production);
         return this.next();
     }

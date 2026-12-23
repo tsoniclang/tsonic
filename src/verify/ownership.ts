@@ -4,8 +4,8 @@ import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import { ArrayBuild, Begin, ClosureBuild, Complete } from "../core/build.js";
 import { Call, elementUse } from "../core/call.js";
-import { Test } from "../core/compute.js";
-import { Leave } from "../core/control.js";
+import { Find, Test } from "../core/compute.js";
+import { Leave, Advance, Yield } from "../core/control.js";
 import { type Edge, wayCompleted, wayLeft, wayReleased } from "../core/edge.js";
 import { Inputs, resultOf, returnedTo } from "../core/inputs.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
@@ -37,7 +37,7 @@ import { Standing } from "./standing.js";
 import { empty, full, idle, joined, maybe, possible, present, type State, unfinished, whole } from "./state.js";
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId, type Target } from "./subjects.js";
 import type { Suppliers } from "./suppliers.js";
-import { enclosed, listed, refused, stored } from "./unfinished.js";
+import { enclosed, listed, refused, stored, delivered } from "./unfinished.js";
 import type { Departing } from "./waiting.js";
 
 // The place that an operation reads because the source names it.
@@ -45,6 +45,7 @@ function readPlace(operation: Operation): PlaceId | null {
     if (is<Copy>(operation)) return operation.place;
     if (is<Move>(operation)) return operation.place;
     if (is<Borrow>(operation)) return operation.place;
+    if (is<Find>(operation)) return operation.map;
     return is<Test>(operation) ? operation.place : null;
 }
 
@@ -146,7 +147,15 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             this.shorten(row, operation);
         } else if (is<ArrayBuild>(row)) listed(this.records, row.type, operation);
         else if (is<ClosureBuild>(row)) enclosed(this.records, this.body, row);
+        else if (is<Yield | Advance>(row)) this.deliver(row, operation);
         return true;
+    }
+
+    // An item of an asynchronous sequence can be left behind before somebody has taken it.
+    private deliver(this: mut<Ownership>, row: Yield | Advance, operation: OperationId): void {
+        const waits = is<Advance>(row) ? row.waits : this.records.evidence.form().waits;
+        const item = is<Advance>(row) ? row.result : row.value;
+        if (waits && is<Id<Slot>>(item)) delivered(this.records, this.body, item, operation);
     }
 
     // The parts of the place that the operation reads or replaces, or of the object that it completes.

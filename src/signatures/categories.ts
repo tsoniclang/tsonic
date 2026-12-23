@@ -13,11 +13,12 @@ import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from 
 import { Category, categoryHandle, categoryOwner, categoryValue, categoryView, ContainsNothing, Crossing, Identity,
     ofClass } from "../source/facts.js";
 import type { Item } from "../source/items.js";
+import type { Span } from "../source/span.js";
 import { contractExternalClass } from "../syntax/declaration-roles.js";
 import { Contract, Field } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
-import { kindAbsence, kindBoolean, kindNominal, kindString, kindUnion, numeric } from "../types/domains.js";
+import { kindAbsence, kindBoolean, kindCallable, kindNever, kindNominal, kindString, kindUnion, kindVoid, numeric } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { children } from "../types/substitution.js";
 import { Signature, type TypeId, type TypeRow } from "../types/type-rows.js";
@@ -147,6 +148,12 @@ function plain(bindings: Bindings, types: Types, type: TypeId): boolean {
     return numeric(kind) !== null || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindAbsence);
 }
 
+// What can be a type argument of an operation of a library. The statements about an input say what happens to a function.
+export function crossesLibrary(bindings: Bindings, types: Types, type: TypeId): boolean {
+    const kind = types.kind(type);
+    return kind.same(kindCallable) || kind.same(kindVoid) || kind.same(kindNever) || plain(bindings, types, type);
+}
+
 // A copy of a value is made field by field, so each field has to be one that the platform can copy too.
 export function checkValues(bindings: Bindings, types: Types, annotations: Annotations, reports: mut<Reports>): boolean {
     const syntax: borrow<Syntax> = bindings.syntax();
@@ -180,14 +187,14 @@ export function crosses(syntax: Syntax, node: NodeId, capability: ThreadCapabili
 
 // Why an operation cannot be used yet: a class without support is somewhere in its signature.
 export function refusedClass(bindings: Bindings, types: Types, first: IdList<TypeRow>, reports: mut<Reports>,
-    site: NodeId): string | null {
+    site: Span): string | null {
     let pending = new IdList<TypeRow>();
     for (let slot: uint32 = 0; slot < first.count(); slot += 1) pending.append(first.at(slot));
     let seen = new PairIndex();
     while (pending.count() !== 0) {
         const type = pending.pop();
         if (seen.insert(type.position, 0, 0) !== null) continue;
-        if (!reports.admitWork(chargeHeaders, 1, bindings.syntax().span(site))) return null;
+        if (!reports.admitWork(chargeHeaders, 1, site)) return null;
         if (types.kind(type).same(kindNominal)) {
             const rule = ruleOf(bindings, types.nominalOwner(type));
             if (rule !== null && rule.unsupported !== null) return rule.unsupported;

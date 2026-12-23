@@ -10,8 +10,8 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../platform/l
 import type { Headers } from "../signatures/completed.js";
 import { FieldHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
-import { kindCallable, kindInterface, kindNominal, kindUnion, hasElements } from "../types/domains.js";
-import { expandOrigins } from "../types/origin-projection.js";
+import { kindCallable, kindInterface, kindNominal, kindUnion, insideAt } from "../types/domains.js";
+import { expandOrigins, selectsLoan } from "../types/origin-projection.js";
 import type { LoanPath, ResultBinding } from "../types/origins.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { Layouts } from "./layouts.js";
@@ -88,15 +88,7 @@ class Positions {
     }
 
     selects(position: uint32, binding: ResultBinding, row: uint32): boolean {
-        const item = binding.at(row);
-        const depth = item.inputDepth;
-        if (depth === null) return true;
-        const start = item.fieldCount() - depth;
-        const path = rowAt(this.paths, position);
-        for (let i: uint32 = 0; i < depth && i < path.fields.count(); i += 1) {
-            if (!path.fields.at(i).same(binding.field(row, start + i))) return false;
-        }
-        return true;
+        return selectsLoan(rowAt(this.paths, position), binding, row);
     }
 }
 
@@ -109,7 +101,7 @@ function partCount(headers: Headers, type: TypeId): uint32 {
     const types = headers.types();
     const kind = types.kind(type);
     if (kind.same(kindUnion)) return types.alternativeCount(type);
-    if (hasElements(kind)) return 1;
+    if (insideAt(kind) !== null) return 1;
     if (!kind.same(kindNominal)) return 0;
     const owner = types.nominalOwner(type);
     if (types.layouts.empty(owner)) return 0;
@@ -123,7 +115,8 @@ function partOf(headers: Headers, type: TypeId, position: uint32): TypeId | null
     const types = headers.types();
     const kind = types.kind(type);
     if (kind.same(kindUnion)) return types.alternative(type, position);
-    if (hasElements(kind)) return types.argument(type, 0);
+    const at = insideAt(kind);
+    if (at !== null) return types.argument(type, at);
     const path = types.layouts.path(types.nominalOwner(type), position);
     if (!path.shape.subtree()) return null;
     const slot = path.slot;

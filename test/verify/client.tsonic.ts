@@ -10,6 +10,7 @@ import { builtLock, builtShared } from "../../src/types/operations.js";
 import { Arithmetic, Test } from "../../src/core/compute.js";
 import type { Constant, ConstantId } from "../../src/core/constant.js";
 import { Advance, Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit, Yield } from "../../src/core/control.js";
+import { type BodyForm, ordinaryForm, sequenceForm } from "../../src/core/function.js";
 import { type BodyId, ClosureKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../src/core/key.js";
 import { Field } from "../../src/core/layout.js";
 import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
@@ -210,7 +211,7 @@ class Answers implements Evidence, SourceIndex {
     routine(): Span { return this.span(at(routines)); }
     replaces(target: Target, input: uint32): boolean { return true; }
     keeps(target: Target, input: uint32): boolean { return false; }
-    suspends(): boolean { return this.waiting; }
+    form(): BodyForm { return this.waiting ? sequenceForm : ordinaryForm; }
     settles(type: TypeId): boolean { return true; }
     // Even external operations can fail, and those from ten on are tied to their thread.
     mayFail(external: ExternalId): boolean { return external.position % 2 === 0; }
@@ -559,9 +560,9 @@ export function repeat(draft: mut<Draft>, mark: uint32, body: uint32, step: uint
     draft.add(new Loop(new Id<LoopMark>(mark), first, second));
 }
 
-export function advance(draft: mut<Draft>, item: uint32, sequence: uint32, end: uint32): void {
+export function advance(draft: mut<Draft>, item: uint32, sequence: uint32, end: uint32, waits: boolean): void {
     const last = blockAt(draft, end);
-    draft.add(new Advance(slotAt(item), slotAt(sequence), last));
+    draft.add(new Advance(slotAt(item), slotAt(sequence), last, waits));
 }
 
 // Blocks and slots are one more than their number, or zero.

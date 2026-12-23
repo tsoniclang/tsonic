@@ -157,7 +157,7 @@ export class Proof {
         this.shared.arrows.append(group.arrows);
         for (let i: uint32 = 0; i < group.externals.count(); i += 1) {
             const id = new Id<ExternalKey>(i);
-            this.shared.externals.intern(group.externals.at(id), group.externals.rules(id));
+            this.shared.externals.intern(group.externals.at(id), group.externals.header(id), group.externals.rules(id));
         }
         for (let i: uint32 = 0; i < group.deliveries.count(); i += 1) {
             const id = new Id<DeliveryKey>(i);

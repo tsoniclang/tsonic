@@ -34,6 +34,8 @@ const library = "0.2.0 reports LINK01 for every module that is missing. The name
 const namespaces = "0.2.0 does not know `import * as` and imports without `.js` (low-level design 13).";
 const texts = "0.2.0 has no operations of a text (low-level design 18, section 1).";
 const slices = "0.2.0 has no `Slice` (low-level design 17, section 2).";
+const maps = "0.2.0 has no `Map` and no `Set` (low-level design 18, section 4).";
+const waits = "0.2.0 does not check the task that is awaited (high-level design, section 11).";
 const releases = "0.2.0 does not see that a release can fail inside of a `try` (low-level design 08, section 3).";
 const copyable = "0.2.0 asks for the end of a value that can be copied. It never has to be finished (high-level design, section 11).";
 const left = "0.2.0 accepts it. The test of a union ends the duty only for the choice that it decides, if no arm that is left has a release (high-level design, section 11).";
@@ -257,10 +259,33 @@ export const intended = new Map([
     ...["adding-a-variable-to-itself"].map(name => ["text/templates:" + name, texts]),
     ...["a-value-that-is-replaced", "an-old-value-that-is-null", "the-end-of-a-block", "a-block-left-with-continue",
         "a-block-left-at-its-end", "a-store-before-the-end-of-a-block"].map(name => ["failure/releases:" + name, releases]),
+    ["failure/releases:the-name-of-a-part-ends", slices],
     ["slices/parts:only-an-operation-of-reading", slices],
     ...["a-field-without-a-loan", "an-arm-of-a-union", "an-inferred-type-argument", "an-input-that-owns", "a-result-of-a-function-type",
         "a-result-without-a-loan", "a-type-argument", "it-has-one-type-argument", "it-is-not-copied-and-not-made"]
         .map(name => ["slices/types:" + name, slices]),
+    ...["a-map-is-no-constant", "it-grows-beyond-the-limit"]
+        .map(name => ["maps/evaluation:" + name, maps]),
+    ...["only-inside-of-a-class", "the-count-of-the-map-that-changes"]
+        .map(name => ["maps/loans:" + name, maps]),
+    ...["a-key-of-another-type", "a-loan-for-reading-does-not-change-it", "a-member-that-there-is-not", "a-set-has-no-get",
+        "a-union-of-values", "a-value-of-another-type", "a-value-that-can-be-null-has-no-get", "every-operation-of-a-map",
+        "every-operation-of-a-set", "get-needs-a-value-that-is-copied", "it-is-gone-afterwards", "nor-remove", "nor-replace",
+        "the-value-moves"]
+        .map(name => ["maps/operations:" + name, maps]),
+    ...["a-function-does-not", "a-number-does", "an-entry-without-a-value-to-release", "clearing-can-fail", "in-generic-code",
+        "it-is-set", "setting-a-number-cannot-fail", "setting-can-fail"]
+        .map(name => ["maps/release:" + name, maps]),
+    ...["a-map-in-a-union-with-itself", "it-can-move", "it-is-not-copied", "not-a-class", "not-a-fraction",
+        "not-a-type-parameter", "not-a-union", "not-with-copy-either", "numbers-texts-and-truth-values",
+        "of-a-name-for-the-type", "one-type-argument", "the-type-itself-does-not-contain-itself", "two-maps-are-not-compared",
+        "two-type-arguments", "with-an-input", "without-type-arguments"]
+        .map(name => ["maps/types:" + name, maps]),
+    ...["a-part-of-the-type", "a-set", "a-union-without-null", "get", "in-a-class", "only-one-of-two-instances", "remove", "replace",
+        "the-argument-is-found", "through-another-function", "unused-with-null", "without-a-bound-the-result-may-have-to-be-finished"]
+        .map(name => ["maps/generic:" + name, maps]),
+    ["concurrency/async-arrows:without-async", once],
+    ...["a-task-of-an-interface-value", "a-task-of-an-open-type"].map(name => ["concurrency/async-generators:" + name, waits]),
     ["modules/modules:only-logical-package-inventory-can-3", "0.2.0 refuses an import that ends in `.ts` (low-level design 13)."],
     ...["only-logical-package-inventory-can-4", "only-logical-package-inventory-can-5", "unmapped-module"]
         .map(name => ["modules/modules:" + name, library]),

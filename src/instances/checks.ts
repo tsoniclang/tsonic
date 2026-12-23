@@ -3,13 +3,13 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import type { BodyRows } from "../core/body.js";
 import { ArrayBuild } from "../core/build.js";
-import { Call } from "../core/call.js";
+import { BuiltInTarget, Call } from "../core/call.js";
 import { type Constant } from "../core/constant.js";
 import { type ExternalId, ExternalKey } from "../core/key.js";
 import type { Origin } from "../core/origin.js";
 import { Arithmetic, Bound, Convert, Test, Unary } from "../core/compute.js";
 import type { OperationRow } from "../core/operation.js";
-import { issueCALL02, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
+import { issueCALL02, issueFIELD04, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList } from "../platform/list.js";
@@ -17,6 +17,7 @@ import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type u
 import type { Span } from "../source/span.js";
 import { kindList } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
+import { allowed } from "../types/keys.js";
 import { partition } from "../types/patterns.js";
 import type { TypeRow } from "../types/type-rows.js";
 import { type InvalidShift, Numbers } from "./numbers.js";
@@ -36,6 +37,10 @@ export interface Sites {
     shift(origin: Origin): Locations;
     index(origin: Origin): Locations;
     array(origin: Origin): Span;
+    // The name of the member that is called.
+    member(origin: Origin): Span;
+    // Reports an operation that cannot be used with the types that it has now.
+    refused(target: ExternalId, origin: Origin, reports: mut<Reports>): boolean;
     excludes(target: ExternalId, input: uint32): boolean;
     input(origin: Origin, target: ExternalId, position: uint32): Locations;
 }
@@ -61,12 +66,22 @@ export class Dimensions {
         reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, index));
     }
 
-    // A number that a contract excludes.
-    external(types: Types, map: Relocation, numbers: Numbers, row: OperationRow, reports: mut<Reports>): boolean {
+    // An open type did not say whether it has the operation.
+    private builtIn(types: Types, map: Relocation, target: BuiltInTarget, origin: Origin, reports: mut<Reports>): boolean {
+        if (!types.open(target.type) || allowed(types, target.operation, map.type(target.type))) return true;
+        reports.report(Finding.plain(issueFIELD04, this.sites.member(origin), null));
+        return false;
+    }
+
+    // An operation that these types do not allow, or a number that its contract excludes.
+    called(types: Types, map: Relocation, numbers: Numbers, row: OperationRow, reports: mut<Reports>): boolean {
         const op = row.operation;
         if (!is<Call>(op)) return true;
-        const target = op.target;
-        if (!is<Id<ExternalKey>>(target)) return true;
+        const called = op.target;
+        if (is<BuiltInTarget>(called)) return this.builtIn(types, map, called, row.origin, reports);
+        if (!is<Id<ExternalKey>>(called)) return true;
+        const target = map.external(called);
+        if (this.sites.refused(target, row.origin, reports)) return false;
         let valid = true;
         for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
             if (!this.sites.excludes(target, i) || !numbers.least(types, map, op, i)) continue;
@@ -117,7 +132,7 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
             }
         }
         if (is<ArrayBuild>(op) && !dimensions.array(types, map, op, row.origin, reports)) valid = false;
-        if (!dimensions.external(types, map, numbers, row, reports)) valid = false;
+        if (!dimensions.called(types, map, numbers, row, reports)) valid = false;
         if (!is<Test>(op)) continue;
         const source = map.type(rows.places.at(op.place).type);
         let arms = new IdList<TypeRow>();
