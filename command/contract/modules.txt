@@ -415,7 +415,7 @@ half
     "hlaf": { "fails": false }
 }
 $ check
-! src/native.rules.json:3:5 IN10 The module has no declaration without a body for this name, or it has several.
+! src/native.rules.json:3:5 IN10 The module has no declaration without a body for this name. If it has several, the types of the inputs belong to the name, as in size(string).
 = 1
 
 == a mistake in a source comes before the question to the target

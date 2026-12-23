@@ -17,6 +17,9 @@ import { Finding, Findings } from "./finding";
 import { sentenceOf } from "./messages";
 import { Place, placeIn } from "./place";
 
+const nameless = "The module has no declaration without a body for this name. "
+    + "If it has several, the types of the inputs belong to the name, as in size(string).";
+
 function placed(path: string, place: Place | null): string {
     return place === null ? path : `${path}:${place.line + 1}:${place.column + 1}`;
 }
@@ -44,7 +47,7 @@ function issueLines(lines: mut<string[]>, issue: IssueRow, files: RulesFile[]): 
         for (const row of files) {
             const place = row.place(item);
             if (place === null) continue;
-            const sentence = issue.field === "name" ? "The module has no declaration without a body for this name, or it has several." : `${issue.field} ${sentenceOf(issue.code)}`;
+            const sentence = issue.field === "name" ? nameless : `${issue.field} ${sentenceOf(issue.code)}`;
             findingLines(lines, new Finding(row.file.path, placeIn(row.file.text, place.start), issue.code, sentence, null));
             return;
         }
