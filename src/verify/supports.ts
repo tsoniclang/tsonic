@@ -202,9 +202,9 @@ export class Supports {
     }
 }
 
+// A support holds pins or other loans, never both.
 function placeOf(row: Entry): uint32 {
-    const first = row.region.position * 3;
-    if (row.access.pins) return first + 2;
+    const first = row.region.position * 2;
     return row.access.changes ? first + 1 : first;
 }
 

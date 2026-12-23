@@ -575,6 +575,106 @@
           "refused": [{ "code": "LOAN02", "at": "s.p.n", "start": 476, "end": 481, "related": [{ "at": "let s = new V(o);", "start": 393, "end": 410 }] }]
         }
       ]
+    },
+    {
+      "rule": "a loan behind several loans of one class",
+      "cases": [
+        {
+          "name": "behind-one-class-1",
+          "source": [
+            "class N { v: int32; up: mut<N, up>; constructor(v: int32, up: mut<N>) { this.v = v; this.up = up; } }",
+            "export function f(head: N): int32 { return head.up.up.up.up.v; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "behind-one-class-2",
+          "source": [
+            "class N { v: int32; up: mut<N, up>; constructor(v: int32, up: mut<N>) { this.v = v; this.up = up; } }",
+            "export function f(head: mut<N>): int32 { const a: borrow<N> = head.up.up.up.up; head.v = 1; return a.v; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "behind-one-class-3",
+          "source": [
+            "class N { v: int32; up: mut<N, up>; constructor(v: int32, up: mut<N>) { this.v = v; this.up = up; } }",
+            "export function f(head: mut<N>): int32 { const a: borrow<N> = head.up.up.up.up; head.up.up.up.up.v = 1; return a.v; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "a.v", "start": 213, "end": 216, "related": [{ "at": "const a: borrow<N> = head.up.up.up.up;", "start": 143, "end": 181 }] }
+          ]
+        },
+        {
+          "name": "behind-one-class-4",
+          "source": [
+            "class N { v: int32; up: mut<N, up>; constructor(v: int32, up: mut<N>) { this.v = v; this.up = up; } }",
+            "export function f(head: mut<N>): int32 { const a: borrow<N> = head.up.up.up.up.up.up; head.up.up.up.up.v = 1; return a.v; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "a.v", "start": 219, "end": 222, "related": [{ "at": "const a: borrow<N> = head.up.up.up.up.up…", "start": 143, "end": 187 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "all elements of an array hold their loans together",
+      "cases": [
+        {
+          "name": "elements-of-array-1",
+          "source": [
+            "import { FixedArray } from \"tsonic/collections\";",
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class V { c: borrow<C, c>; constructor(c: C) { this.c = c; } }",
+            "export function f(a: C, b: mut<C>): int32 {",
+            "  let xs = new FixedArray<V, 2>(new V(a), new V(a));",
+            "  xs[0] = new V(b); b.n = 1; return xs[1].c.n;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "xs[1].c.n", "start": 297, "end": 306, "related": [{ "at": "let xs = new FixedArray<V, 2>(new V(a), …", "start": 210, "end": 260 }] }
+          ]
+        },
+        {
+          "name": "elements-of-array-2",
+          "source": [
+            "import { FixedArray } from \"tsonic/collections\";",
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class V { c: borrow<C, c>; constructor(c: C) { this.c = c; } }",
+            "export function f(a: C, b: mut<C>): int32 {",
+            "  let xs = new FixedArray<FixedArray<V, 1>, 2>(new FixedArray<V, 1>(new V(a)), new FixedArray<V, 1>(new V(a)));",
+            "  xs[0][0] = new V(b); b.n = 1; return xs[1][0].c.n;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "xs[1][0].c.n", "start": 359, "end": 371, "related": [{ "at": "let xs = new FixedArray<FixedArray<V, 1>…", "start": 210, "end": 319 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a new value for a mutex keeps its loans",
+      "cases": [
+        {
+          "name": "payload-keeps-loan-1",
+          "source": [
+            "import { Mutex } from \"tsonic/resources\";",
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class V { c: borrow<C, c>; constructor(c: C) { this.c = c; } }",
+            "export function f(d: C, m: Mutex<V>): void { using g = m.lock(); g.value = new V(d); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(d)", "start": 232, "end": 240, "related": [{ "at": "d: C", "start": 175, "end": 179 }] }
+          ]
+        }
+      ]
     }
   ]
 }

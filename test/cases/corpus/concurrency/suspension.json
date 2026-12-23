@@ -538,6 +538,67 @@
           "refused": [{ "code": "CAP01", "at": "Shareable", "start": 309, "end": 318 }]
         }
       ]
+    },
+    {
+      "rule": "a temporary that waits for the next argument",
+      "cases": [
+        {
+          "name": "temporary-waits-1",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "async function w(): Task<int32> { return 1; }",
+            "function two(a: C, b: int32): int32 { return b; }",
+            "export async function f(): Task<int32> { return two(new C(), await w()); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "temporary-waits-2",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "async function w(): Task<int32> { return 1; }",
+            "function two(a: C, b: int32): int32 { return b; }",
+            "export async function f(b: boolean): Task<int32> { return two(b ? new C() : new C(), await w()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SUSPEND03", "at": "await w()", "start": 274, "end": 283, "related": [{ "at": "b ? new C() : new C()", "start": 251, "end": 272 }] }
+          ]
+        },
+        {
+          "name": "temporary-waits-3",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class V { c: borrow<C, c>; constructor(c: C) { this.c = c; } }",
+            "async function w(): Task<int32> { return 1; }",
+            "function two(a: C, b: int32): int32 { return b; }",
+            "export async function f(d: owned<C>): Task<int32> { return two(new V(d).c, await w()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SUSPEND03", "at": "await w()", "start": 327, "end": 336, "related": [{ "at": "new V(d).c", "start": 315, "end": 325 }] }
+          ]
+        },
+        {
+          "name": "temporary-waits-4",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "class C { n: int32; constructor() { this.n = 0; } }",
+            "class V { c: borrow<C, c>; constructor(c: C) { this.c = c; } }",
+            "async function w(): Task<int32> { return 1; }",
+            "function two(a: V, b: int32): int32 { return b; }",
+            "export async function f(d: owned<C>): Task<int32> { return two(new V(d), await w()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SUSPEND03", "at": "await w()", "start": 325, "end": 334, "related": [{ "at": "new V(d)", "start": 315, "end": 323 }] }
+          ]
+        }
+      ]
     }
   ]
 }
