@@ -25,6 +25,8 @@ import type { Initializers } from "./initializers.js";
 import { type Evaluations, failure } from "./outcomes.js";
 import { ProgramRows } from "./program.js";
 import { unwritten } from "../typing/context.js";
+import { Bounds } from "../typing/bounds.js";
+import { Results } from "./bounds.js";
 import { Answers } from "./answers.js";
 import { Values, Writer } from "./values.js";
 
@@ -70,7 +72,12 @@ export class Execution {
     // A previous request for a header input already paid for its evaluation.
     private previous(this: mut<Execution>, headers: Headers): void {
         for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
-            const term = headers.term(this.requests.at(i));
+            const owner = this.requests.at(i);
+            if (this.requests.refused(owner)) {
+                this.failed.insert(i, 0, 0);
+                continue;
+            }
+            const term = headers.term(owner);
             if (term === null) continue;
             const type = headers.types().staticDomain(term);
             if (type === null) throw new Error("Missing domain of a header input");
@@ -96,7 +103,7 @@ export class Execution {
             const path = parent.machine.trail(id);
             for (let j: uint32 = 0; j < path.count(); j += 1) {
                 const origin = path.at(j);
-                if (j === 0 && this.requests.explicit(origin.node)) continue;
+                if (j === 0 && this.requests.position(origin.node) !== null) continue;
                 trail.add(origin);
             }
         }
@@ -108,7 +115,8 @@ export class Execution {
         if (!reports.admitWork(chargeDependency, 1, this.bindings.syntax().span(site))) return false;
         const prior = this.active.insert(position, 0, rowCount(this.work));
         if (prior !== null) {
-            const primary = this.name(rowAt(this.work, 0).position);
+            const origin = this.requests.at(rowAt(this.work, 0).position);
+            const primary = this.bindings.syntax().span(this.bindings.nameNode(origin));
             let trail = new Trail();
             if (!this.trace(headers, prior, trail, reports)) return false;
             reports.report(failure(this.bindings.syntax(), primary, trail, null));
@@ -125,6 +133,17 @@ export class Execution {
             this.failed.insert(pending.position, 0, 0);
             this.active.pop();
         }
+    }
+
+    private checked(headers: Headers, position: uint32, reports: mut<Reports>): boolean {
+        const results = new Results(this.requests, this.rows, this.results);
+        const bounds = new Bounds(this.bindings.syntax(), headers.types(), results);
+        return this.requests.checked(position, bounds, reports);
+    }
+
+    bounds(headers: Headers, bodies: Bodies, reports: mut<Reports>): boolean {
+        const results = new Results(this.requests, this.rows, this.results);
+        return bodies.bounds(new Bounds(this.bindings.syntax(), headers.types(), results), reports);
     }
 
     private step(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, reports: mut<Reports>): boolean {
@@ -145,6 +164,8 @@ export class Execution {
         const done = popRow(this.work);
         this.active.pop();
         if (!is<Produced>(result)) {
+            this.failed.insert(position, 0, 0);
+            if (is<Escaped>(result) && !this.checked(headers, position, reports)) return false;
             if (is<Escaped>(result) && rowCount(this.work) !== 0) {
                 let trail = new Trail();
                 const here = done.machine.trail(result.trail);
@@ -152,7 +173,6 @@ export class Execution {
                 if (!this.trace(headers, 0, trail, reports)) return false;
                 reports.report(failure(this.bindings.syntax(), primary, trail, result));
             } else evaluations.failed(syntax, site, done.machine, result, reports);
-            this.failed.insert(position, 0, 0);
             return false;
         }
         if (result.type === null) {
@@ -197,6 +217,9 @@ export class Execution {
                 if (reports.stopped()) return false;
             }
         }
+        for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
+            if (this.failed.lookup(i, 0) === null && !this.checked(headers, i, reports)) return false;
+        }
         return !reports.hasErrors();
     }
 
@@ -228,6 +251,15 @@ export class Constants {
         this.evaluations = move(evaluations);
     }
 
+    independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>,
+        reports: mut<Reports>): void {
+        let group = new Demand(bindings, false);
+        let code = new ProgramRows();
+        if (!this.requests.verify(headers, bodies, group, code, reports)) return;
+        let execution = new Execution(bindings, this.requests, move(code));
+        execution.evaluate(headers, this.evaluations, reports);
+    }
+
     finish(this: mut<Constants>, demand: mut<Demand>, headers: mut<Headers>, bodies: mut<Bodies>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
         let group = new Demand(demand.bindings, false);
@@ -236,6 +268,7 @@ export class Constants {
         if (this.requests.end() === 0) return true;
         let execution = new Execution(demand.bindings, this.requests, move(code));
         if (!execution.evaluate(headers, this.evaluations, reports)) return false;
+        if (!execution.bounds(headers, bodies, reports)) return false;
         execution.publish(headers, rows);
         demand.answers = execution.answers(headers);
         return true;

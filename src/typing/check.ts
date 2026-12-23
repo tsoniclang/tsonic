@@ -195,7 +195,7 @@ class Checker {
     private yielded(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
         reports: mut<Reports>): Yielding | null {
         const element = elementType(context);
-        const id = checkExpression(context, this.rows, new Request(data.expression.of(node), null, false), reports);
+        const id = checkExpression(context, this.rows, new Request(data.expression.of(node), element, false), reports);
         const result = id === null ? null : new YieldSite(node, this.annotation, element).give(context, this.rows, id, reports);
         const site = context.bindings.syntax().span(node);
         go(context, routeClosed, site, reports);

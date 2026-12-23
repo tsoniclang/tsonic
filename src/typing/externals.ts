@@ -45,12 +45,18 @@ export function acknowledged(context: Context, whole: Invocation, reports: mut<R
     if (is<Identifier>(syntax.production(name))) {
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
-        if (is<Family>(value)) return new Invocation(whole.node, call, data, whole.checked, whole.expected);
+        if (!is<Family>(value)) {
+            reports.report(refused(syntax, call, site));
+            return null;
+        }
     }
-    reports.report(Finding.plain(issueUNSAFE02, syntax.span(call), site));
-    return null;
+    return new Invocation(whole.node, call, data, whole.checked, whole.expected);
 }
 
+// Only a declared function can be an external operation.
+export function refused(syntax: Syntax, call: NodeId, whole: Span): Finding {
+    return Finding.plain(issueUNSAFE02, syntax.span(call), whole);
+}
 // Whether the operation has a condition, so that its name alone cannot be a value.
 export function conditional(context: Context, target: Selected): boolean {
     const slot = target.header.external;
@@ -95,7 +101,7 @@ export class ExternalUse implements ImplicitlyCopyable {
         const slot = this.target.header.external;
         if (slot === null) {
             if (!unsafe) return true;
-            reports.report(Finding.plain(issueUNSAFE02, site, syntax.span(this.invocation.node)));
+            reports.report(refused(syntax, this.invocation.call, syntax.span(this.invocation.node)));
             return false;
         }
         if (syntax.external(slot).effects.unsafe !== unsafe) {

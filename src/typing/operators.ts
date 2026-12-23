@@ -1,21 +1,18 @@
-import { issueNUM04 } from "../diagnostics/codes.js";
+import { shiftLimit } from "./bounds.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import type { NumericDomain } from "../names/standard.js";
-import { is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
-import { type BinaryOperator, binaryAdd, binarySubtract, binaryMultiply, binaryDivide, binaryRemainder, binaryBitAnd,
-    binaryBitOr, binaryBitXor, binaryShiftLeft, binaryShiftRight, binaryLess, binaryLessEqual, binaryGreater,
-    binaryGreaterEqual, type UnaryOperator, unaryPlus, unaryMinus, unaryComplement } from "../syntax/operation-roles.js";
+import { type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { type BinaryOperator, binaryAdd, binarySubtract, binaryMultiply, binaryDivide, binaryRemainder,
+    binaryBitAnd, binaryBitOr, binaryBitXor, binaryShiftLeft, binaryShiftRight, binaryLess, binaryLessEqual,
+    binaryGreater, binaryGreaterEqual, type UnaryOperator, unaryPlus, unaryMinus, unaryComplement } from "../syntax/operation-roles.js";
 import { comparison, integerOnly, type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement,
     opDivide, opGreater, opGreaterEqual, opLess, opLessEqual, opMultiply, opNegate, opPositive, opRemainder,
     opShiftLeft, opShiftRight, opSubtract, shift } from "../syntax/operators.js";
 import { floating, Kind, kindNever, kindUInt32, numeric } from "../types/domains.js";
-import { shiftWidth } from "../types/faults.js";
 import { NumericOperation, policy, type Relation, relationGreater, relationGreaterEqual, relationLess,
     relationLessEqual } from "../types/operators.js";
 import { typeName } from "../types/type-names.js";
 import type { NodeId } from "../syntax/node.js";
-import { Scalar } from "../types/value.js";
 import type { Context, Expectation } from "./context.js";
 import type { TypedRows } from "./body.js";
 import type { ExpressionId, TypedExpression } from "./expressions.js";
@@ -70,14 +67,8 @@ export class ArithmeticRequest implements ImplicitlyCopyable {
 
 export function shiftInRange(context: Context, operation: NumericOperation, rows: TypedRows, site: NodeId,
     right: ExpressionId): Finding | null {
-    const width = shiftWidth(operation);
-    if (width === null) return null;
     const count = rows.known.constant(rows.expressions, right);
-    if (!is<Scalar>(count)) return null;
-    if (count.bits.low < width) return null;
-    const syntax = context.bindings.syntax();
-    return Finding.difference(issueNUM04, syntax.span(syntax.child(site, 1)), syntax.span(syntax.child(site, 0)),
-        width - 1, count.bits.low);
+    return shiftLimit(context.bindings.syntax(), site, operation, count);
 }
 
 export function arithmetic(context: Context, request: ArithmeticRequest, left: TypedExpression,

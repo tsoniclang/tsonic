@@ -22,6 +22,7 @@ import type { Node, NodeId } from "../syntax/node.js";
 import { Identifier } from "../syntax/production.js";
 import type { Bodies } from "./bodies.js";
 import { Demand } from "./demand.js";
+import type { Bounds } from "../typing/bounds.js";
 import { Requests } from "./requests.js";
 import type { ProgramRows } from "./program.js";
 import { request, type Source } from "./translation.js";
@@ -53,6 +54,12 @@ class Path {
         return false;
     }
 
+    block(failed: mut<PairIndex>): void {
+        for (let i: uint32 = 0; i < rowCount(this.edges); i += 1) {
+            failed.insert(rowAt(this.edges, i).constant.position, 0, 0);
+        }
+    }
+
     leave(this: mut<Path>): void {
         this.active.pop();
         popRow(this.edges);
@@ -64,6 +71,7 @@ export class Initializers {
     private declarations: IdList<Declaration>;
     private sources: Arena<Source>;
     private positions: PairIndex;
+    private failed: PairIndex;
     private roots: PairIndex;
     private operands: Requests;
     private sites: PairIndex;
@@ -72,13 +80,14 @@ export class Initializers {
         this.declarations = new IdList<Declaration>();
         this.sources = new Arena<Source>();
         this.positions = new PairIndex();
+        this.failed = new PairIndex();
         this.roots = new PairIndex();
         this.operands = new Requests(0);
         this.sites = new PairIndex();
     }
 
     count(): uint32 { return this.declarations.count(); }
-    explicit(node: NodeId): boolean { return this.sites.lookup(node.position, 0) !== null; }
+    position(node: NodeId): uint32 | null { return this.sites.lookup(node.position, 0); }
 
     end(): uint32 { return this.operands.end(); }
 
@@ -97,6 +106,12 @@ export class Initializers {
         this.positions.insert(id.position, 0, this.sources.add(move(source)).position);
     }
 
+    checked(position: uint32, bounds: Bounds, reports: mut<Reports>): boolean {
+        if (position >= this.count()) return true;
+        const id = this.positions.lookup(this.at(position).position, 0);
+        return id === null || bounds.check(this.sources.at(new Id<Source>(id)).rows(), reports);
+    }
+
     private source(id: DeclarationId): borrow<Source, this> {
         const position = this.positions.lookup(id.position, 0);
         if (position === null) throw new Error("Missing checked expression");
@@ -110,6 +125,17 @@ export class Initializers {
         return new Id<InstanceKey>(position);
     }
 
+    refused(id: DeclarationId): boolean { return this.failed.lookup(id.position, 0) !== null; }
+
+    // Only a successfully typed declaration can lend its prerequisite view.
+    remaining(bindings: Bindings): NeedConstant | null {
+        for (let i: uint32 = 0; i < this.count(); i += 1) {
+            const id = this.at(i);
+            if (this.positions.lookup(id.position, 0) !== null) return new NeedConstant(bindings.nameNode(id), id);
+        }
+        return null;
+    }
+
     prepare(this: mut<Initializers>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
@@ -120,9 +146,10 @@ export class Initializers {
         }
         for (let i: uint32 = 0; i < this.count(); i += 1) {
             const id = this.at(i);
+            if (this.refused(id)) continue;
             if (!this.infer(bindings, tasks, id, reports)) return false;
         }
-        return !reports.hasErrors();
+        return !reports.stopped();
     }
 
     private infer(this: mut<Initializers>, bindings: Bindings, tasks: mut<HeaderTasks>, root: DeclarationId,
@@ -136,15 +163,21 @@ export class Initializers {
             if (is<NeedConstant>(next)) {
                 const id = next.constant;
                 if (tasks.term(id) !== null || this.positions.lookup(id.position, 0) !== null) continue;
-                if (!path.enter(bindings, next, reports)) return false;
+                if (this.refused(id) || !path.enter(bindings, next, reports)) {
+                    path.block(this.failed);
+                    return !reports.stopped();
+                }
                 appendRow<NeedConstant | DeclarationId>(work, id);
                 if (!dependencies(bindings, tasks, id, work, reports)) return false;
             } else {
-                path.leave();
                 const need = new NeedConstant(bindings.nameNode(next), next);
                 let headers = tasks.available(need);
                 const source = request(bindings, headers, next, reports);
-                if (source === null) return false;
+                if (source === null) {
+                    path.block(this.failed);
+                    return !reports.stopped();
+                }
+                path.leave();
                 if (!tasks.resolved(syntax, next)) tasks.inferConstant(syntax, next, source.result());
                 this.positions.insert(next.position, 0, this.sources.add(move(source)).position);
             }

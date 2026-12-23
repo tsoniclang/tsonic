@@ -16,7 +16,7 @@ import { ModuleRead, Required, StaticRead, type Awaiting, type Building, type Pa
     type TypedExpression, UnaryCalculation } from "./expressions.js";
 import type { Local, LocalId, Locals } from "./locals.js";
 
-type Value = Scalar | string | null;
+export type Value = Scalar | string | null;
 
 function ordering(relation: Relation): NumericOperator {
     if (relation.same(relationLess)) return opLess;
@@ -206,6 +206,28 @@ export class Known {
     test(rows: Arena<TypedExpression>, id: ExpressionId): boolean | null {
         const value = this.value(rows, id);
         return is<Scalar>(value) ? value.booleanValue() : null;
+    }
+
+    // Read a previously selected request through immutable aliases without replaying its computation.
+    deferred(rows: Arena<TypedExpression>, id: ExpressionId): ExpressionId | null {
+        const read = rows.at(id).meaning;
+        if (!is<Read>(read) || !this.closed.at(id)) return null;
+        const source = this.reason(rows, read.local);
+        if (source === null) return null;
+        return is<ModuleRead | Required>(rows.at(source).meaning) ? source : null;
+    }
+
+    update(this: mut<Known>, original: Known, rows: Arena<TypedExpression>, id: ExpressionId, answer: Value): void {
+        this.closed.append(original.closed.at(id));
+        const form = rows.at(id).meaning;
+        if (is<Read>(form)) {
+            const initial = original.locals.get(form.local);
+            const value = initial === null ? original.value(rows, id) : this.value(rows, initial);
+            this.values.append(value);
+        } else {
+            const value = answer ?? this.derive(rows, form);
+            this.values.append(value);
+        }
     }
 
     record(this: mut<Known>, rows: Arena<TypedExpression>, locals: Locals, meaning: Meaning): void {

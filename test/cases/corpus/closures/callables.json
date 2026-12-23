@@ -403,7 +403,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ARROW02","at":"b ? (): void => { n = 2; } : (): void =>…","start":52,"end":95,"related":[{"at":"(): void => { n = 2; }","start":56,"end":78}]}
+            { "code": "ARROW02", "at": "(): void => { n = 2; }", "start": 56, "end": 78, "related": [{ "at": "(): void => { n = 2; }", "start": 56, "end": 78 }] }
           ]
         },
         {

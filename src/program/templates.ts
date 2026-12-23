@@ -22,7 +22,7 @@ import { Demand } from "./demand.js";
 import { Groups } from "./groups.js";
 import { Expansion, Shared } from "./instantiate.js";
 import { Facts, Pending } from "./pending.js";
-import { check, generic } from "./translation.js";
+import { check, generic, written } from "./translation.js";
 
 
 class ProofWork {
@@ -148,7 +148,8 @@ export class Proof {
 
     prove(this: mut<Proof>, headers: mut<Headers>, group: mut<Demand>, work: mut<ProofWork>,
         sources: mut<Sources>, reports: mut<Reports>): boolean {
-        if (!this.collect(headers, group, work, sources, reports)) return false;
+        const before = reports.findingCount();
+        if (!this.collect(headers, group, work, sources, reports) || reports.findingCount() !== before) return false;
         const constants: borrow<Arena<Constant>> = this.shared.constants;
         const facts = new Facts(headers, group);
         const effects = work.pending.effects(facts, constants, constants, reports);
@@ -161,7 +162,7 @@ export class Proof {
             if (open === null) continue;
             const code = groups.check(move(open), constants, demands, threads, reports);
             if (reports.stopped()) return false;
-            if (code === null || reports.hasErrors()) continue;
+            if (code === null || reports.findingCount() !== before) continue;
             const range = work.ranges.at(new Id<Range>(i));
             const position = this.bodies.add(new Template(move(code), constants, range));
             if (!position.same(new Id<Template>(i))) throw new Error("Missing verified template");
@@ -170,7 +171,7 @@ export class Proof {
         demands.solve(reports);
         this.outgoing = threads.outgoing();
         this.threads = move(threads);
-        return !reports.stopped() && !reports.hasErrors();
+        return !reports.stopped() && reports.findingCount() === before;
     }
 }
 
@@ -209,7 +210,7 @@ export class Templates {
         let group = new Demand(bindings, true);
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (headers.bodyResult(id) === null || this.has(id) || !generic(bindings, headers, id)) continue;
+            if (!written(bindings, headers, id) || this.has(id) || !generic(bindings, headers, id)) continue;
             if (group.reserveDefinition(headers, id, reports) === null) return false;
         }
         return this.verify(headers, group, reports);

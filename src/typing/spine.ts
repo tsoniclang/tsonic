@@ -27,7 +27,7 @@ import { type Context, type Expectation } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { canFail, NewError } from "./errors.js";
 import { fail, go } from "./exits.js";
-import { acknowledged, performed } from "./externals.js";
+import { acknowledged, performed, refused } from "./externals.js";
 import { guardName, misplacedLock } from "./guards.js";
 import { Awaiting, Calculation, Conversion, DefaultObject, DirectCall, type ExpressionId, Faulty, lockMutex, Required, type TypedExpression,
     UnaryCalculation } from "./expressions.js";
@@ -143,7 +143,7 @@ class Spine {
             const selected = invocation.construct(context, data, reports);
             if (is<DefaultObject>(selected)) {
                 this.results.append(rows.expression(request.node, selected.type, selected));
-            } else this.arguments(context, rows, invocation, selected);
+            } else this.arguments(context, rows, invocation, selected, reports);
             return;
         }
         this.invoke(context, rows, invocation, data, reports);
@@ -175,7 +175,7 @@ class Spine {
             }
             const selected = invocation.select(context, callee, reports);
             if (is<Explicit>(selected) && this.taken(context, rows, invocation, selected, reports)) return;
-            this.arguments(context, rows, invocation, selected);
+            this.arguments(context, rows, invocation, selected, reports);
             return;
         }
         const receiver = form.receiver.of(site);
@@ -184,11 +184,11 @@ class Spine {
         const binding = is<Identifier>(syntax.production(root)) ? context.bindings.value(root) : null;
         if (context.bindings.finFactory(invocation.call) !== null) {
             const selected = invocation.factory(context, callee, reports);
-            this.arguments(context, rows, invocation, selected);
+            this.arguments(context, rows, invocation, selected, reports);
         } else if (is<ClassValue>(binding)) {
             const id = member(context, binding.owner, name, true, reports);
             const selected = id === null ? null : invocation.declared(context, id, null, null, reports);
-            this.arguments(context, rows, invocation, selected);
+            this.arguments(context, rows, invocation, selected, reports);
         } else {
             this.base = root;
             this.push(new Method(invocation, site, name));
@@ -215,7 +215,7 @@ class Spine {
             misplacedLock(context, call, reports);
             selected = null;
         }
-        this.arguments(context, rows, task.invocation, selected);
+        this.arguments(context, rows, task.invocation, selected, reports);
     }
 
     private method(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Method,
@@ -241,14 +241,14 @@ class Spine {
         }
         const supplied = new Receiver(receiver, value.type);
         const target = id === null ? null : task.invocation.declared(context, id, supplied, null, reports);
-        this.arguments(context, rows, task.invocation, target);
+        this.arguments(context, rows, task.invocation, target, reports);
     }
 
     // Calls the value that has just been evaluated.
     private through(this: mut<Spine>, context: Context, rows: mut<TypedRows>, task: Through, reports: mut<Reports>): void {
         const callee = this.results.pop();
         const target = task.invocation.through(context, rows, task.callee, callee, reports);
-        this.arguments(context, rows, task.invocation, target);
+        this.arguments(context, rows, task.invocation, target, reports);
     }
 
     // `move(arrow)` is one expression, because the arrow takes its captures.
@@ -262,8 +262,13 @@ class Spine {
     }
 
     private arguments(this: mut<Spine>, context: Context, rows: mut<TypedRows>, invocation: Invocation,
-        target: Selection | null): void {
-        if (target === null) {
+        target: Selection | null, reports: mut<Reports>): void {
+        const wrong = target !== null && invocation.acknowledged() && !is<PartialCall | Family | DeclaredCall>(target);
+        if (wrong) {
+            const syntax = context.bindings.syntax();
+            reports.report(refused(syntax, invocation.call, syntax.span(invocation.node)));
+        }
+        if (target === null || wrong) {
             this.results.append(faulty(context, rows, invocation.node));
             return;
         }

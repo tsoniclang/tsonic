@@ -161,13 +161,12 @@ export class Layouts {
 
     private contain(this: mut<Layouts>, headers: Headers, type: TypeId, child: TypeId): void {
         this.include(headers, child);
+        const kind = headers.types().kind(type);
+        if (passesDuty(kind) && this.needsFinish(headers, child)) this.finishes.mark(type);
         if (open(headers.types().kind(child))) this.unreliable.mark(type);
         const position = this.positions.lookup(child.position, 0);
         if (position === null) return;
-        if (passesDuty(headers.types().kind(type))) {
-            if (this.needsFinish(headers, child)) this.finishes.mark(type);
-            editRow(this.obliged, position).append(type);
-        }
+        if (passesDuty(kind)) editRow(this.obliged, position).append(type);
         editRow(this.parents, position).append(type);
         if (this.releases.has(child)) this.releases.mark(type);
         if (this.reads.has(child)) this.reads.mark(type);

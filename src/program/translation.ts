@@ -28,6 +28,13 @@ export function generic(bindings: Bindings, headers: Headers, id: DeclarationId)
     return owner !== null && headers.types().open(owner);
 }
 
+// A requirement of an interface and an external operation have a signature and no body.
+export function written(bindings: Bindings, headers: Headers, id: DeclarationId): boolean {
+    if (headers.bodyResult(id) === null) return false;
+    const data = bindings.syntax().production(bindings.definition(id));
+    return !is<Routine>(data) || data.body !== null;
+}
+
 // The definition of something generic. It stands for every application, and only its template has a body.
 export function symbolic(bindings: Bindings, headers: Headers, key: InstanceKey): boolean {
     if (key.actuals.open || key.actuals.count !== typeParameterCount(bindings.syntax(), bindings.definition(key.declaration))) return true;

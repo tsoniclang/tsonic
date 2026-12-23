@@ -7,7 +7,7 @@ import { IdList } from "../base/id-list.js";
 import { chargeConformance } from "../diagnostics/dimensions.js";
 import { issueBOUND01 } from "../diagnostics/codes.js";
 import { kindNominal, kindVariable, kindVoid, kindWildcard } from "../types/domains.js";
-import { sendable, shareable, type ThreadCapability, type TransferCapability } from "../names/standard.js";
+import { sendable, shareable, type TransferCapability } from "../names/standard.js";
 import { ThreadBounds, ThreadClaim } from "./threads.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -19,10 +19,9 @@ import type { Types } from "../types/formation.js";
 import { inputPosition } from "../types/requirements.js";
 import type { SignatureFormation } from "./annotations.js";
 
-function permitsThread(bounds: ThreadBounds, bound: Variable, capability: ThreadCapability, input: ThreadInput,
+function permitsThread(bounds: ThreadBounds, bound: Variable, claim: ThreadClaim,
     claims: mut<List<ThreadClaim>>, reports: mut<Reports>): boolean {
-    if (!bounds.types.bounds.threadBound(bound.declaration, bound.position, capability)) return true;
-    const claim = new ThreadClaim(input.site, input.type, capability);
+    if (!bounds.types.bounds.threadBound(bound.declaration, bound.position, claim.capability)) return true;
     if (!bounds.supports(claim, reports)) return false;
     appendRow(claims, claim);
     return true;
@@ -41,8 +40,8 @@ export class ThreadInput implements ImplicitlyCopyable {
 // Whether the type can take the place of this type parameter. What follows from it is added to the claims.
 export function permitsThreads(bounds: ThreadBounds, parameter: Variable, input: ThreadInput, claims: mut<List<ThreadClaim>>,
     reports: mut<Reports>): boolean {
-    return permitsThread(bounds, parameter, sendable, input, claims, reports)
-        && permitsThread(bounds, parameter, shareable, input, claims, reports);
+    return permitsThread(bounds, parameter, new ThreadClaim(input.site, input.type, sendable), claims, reports)
+        && permitsThread(bounds, parameter, new ThreadClaim(input.site, input.type, shareable), claims, reports);
 }
 
 export function permitsTransfer(types: Types, transfer: TransferCapability | null, actual: TypeId,

@@ -140,4 +140,41 @@ export function checkConstants(client, check, accepted) {
             assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]), [[code, expression]]);
         }
     });
+
+    test("bounds follow completed operands through immutable aliases and unselected arms", () => {
+        for (const text of [
+            "const n = 1 << count; const count: uint32 = 16 + 16;",
+            "const n = false ? 1 << count : 0; const count: uint32 = 32;",
+            "function amount(): uint32 { return 32; } function f(): int32 { const x = comptime(amount()); const count = x; return 1 << count; }"
+        ]) {
+            const result = check({ "entry.ts": text + " export function run(): void {}" });
+            assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]), [["NUM04", "count"]]);
+        }
+        accepted(check({ "entry.ts": `
+            function previous(): int32 { return 2; }
+            export function run(): int32 { const n = comptime(previous()); return comptime(n + 1); }
+        ` }));
+    });
+
+    test("a cycle of ordinary requests reports the original function and every call", () => {
+        const text = "function f(): int32 { return comptime(g()); } function g(): int32 { return comptime(f()); } export function run(): void {}";
+        const result = check({ "entry.ts": text });
+        const where = s => text.slice(s.start, s.end);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, where(d.site), d.related.map(where)]),
+            [["CONST02", "f", ["g()", "f()"]]]);
+    });
+
+    test("independent faults survive a binding failure and failed inputs never repeat their report", () => {
+        const text = `
+            const a = b; const b = 1 / 0; const c = b;
+            const d = missing; const e = d; const f = e;
+            const g: int32 = unknown; const h = g;
+            const i = 3 % 0;
+            export function run(): void {}
+        `;
+        const result = check({ "entry.ts": text });
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),
+            [["CONST04", "a"], ["BIND04", "missing"], ["BIND04", "unknown"], ["CONST04", "i"]]);
+    });
 }

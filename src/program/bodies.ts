@@ -1,8 +1,9 @@
 import type { DeclarationId } from "../names/declaration.js";
+import type { Bounds } from "../typing/bounds.js";
 import type { Requests } from "./requests.js";
 import type { Body } from "../core/body.js";
 import { appendRow, createList } from "../platform/list.js";
-import { type Source, symbolic } from "./translation.js";
+import { type Source, symbolic, written } from "./translation.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import type { Constant } from "../core/constant.js";
@@ -89,6 +90,8 @@ export class Bodies {
         return this.templates.sources.collect(headers, group, inputs, reports);
     }
 
+    bounds(check: Bounds, reports: mut<Reports>): boolean { return this.templates.sources.bounds(check, reports); }
+
     source(id: DeclarationId): borrow<Source, this> { return this.templates.sources.at(id); }
 
     operand(this: mut<Bodies>, body: owned<Body>): void {
@@ -99,14 +102,16 @@ export class Bodies {
 
     verifyRequests(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
+        const before = reports.findingCount();
         this.templates.retain(true);
         if (!this.publish(headers, demand, rows, reports)) return false;
         if (!this.complete(headers, demand, false, reports) || !demand.contracts(headers, reports)) return false;
         this.templates.retain(false);
-        this.finish(demand.bindings, headers, demand, rows, reports);
+        if (reports.findingCount() !== before) return false;
+        this.finish(before, headers, demand, rows, reports);
         this.pending = new Pending();
         this.bonds = new Bonds();
-        return !reports.stopped() && !reports.hasErrors();
+        return !reports.stopped() && reports.findingCount() === before;
     }
 
     private publish(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
@@ -122,7 +127,7 @@ export class Bodies {
         if (!this.publish(headers, demand, rows, reports)) return false;
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (headers.bodyResult(id) === null || this.templates.has(id)) continue;
+            if (!written(bindings, headers, id) || this.templates.has(id)) continue;
             if (demand.reserveDefinition(headers, id, reports) === null) return false;
         }
         return this.complete(headers, demand, true, reports);
@@ -141,8 +146,9 @@ export class Bodies {
         return true;
     }
 
-    finish(this: mut<Bodies>, bindings: Bindings, headers: Headers, demand: Demand,
+    finish(this: mut<Bodies>, before: uint32, headers: Headers, demand: Demand,
         rows: mut<ProgramRows>, reports: mut<Reports>): void {
+        const bindings: borrow<Bindings> = demand.bindings;
         const facts = new Facts(headers, demand);
         const effects = this.pending.effects(facts, rows.constants, this.hidden, reports);
         if (effects === null) return;
@@ -155,7 +161,7 @@ export class Bodies {
             const published = i < this.pending.published;
             const code = groups.check(move(open), published ? rows.constants : this.hidden, demands, threads, reports);
             if (reports.stopped()) return;
-            if (code === null || !published || reports.hasErrors()) continue;
+            if (code === null || !published || reports.findingCount() !== before) continue;
             const target = demand.selected(i);
             deliver(bindings, facts, target, move(code), rows);
         }

@@ -365,7 +365,7 @@ export class BodyEvidence implements Evidence {
             const part = inside.at(position);
             if (!types.kind(part).same(kindNominal)) continue;
             const owner = types.nominalOwner(part);
-            if (this.headers.requiresFinish(owner)) return this.demand.layouts.definition(owner);
+            if (this.headers.requiresFinish(owner)) return this.demand.span(this.demand.bindings.nameNode(owner));
         }
         return null;
     }

@@ -1,0 +1,1374 @@
+{
+  "rules": [
+    {
+      "rule": "what a caller lends to a task or a sequence",
+      "cases": [
+        {
+          "name": "what-caller-lends-task-sequence-1",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "class K { @finish end(this: owned<K>): void {} }",
+            "function* f(k: owned<K>): Sequence<int32> { move(k).end(); yield 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "*", "start": 102, "end": 103, "related": [{ "at": "k: owned<K>", "start": 106, "end": 117 }] }
+          ]
+        },
+        {
+          "name": "what-caller-lends-task-sequence-2",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "class K { @finish end(this: owned<K>): void {} }",
+            "function* f(k: owned<K>): Sequence<int32> { yield 1; move(k).end(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "*", "start": 102, "end": 103, "related": [{ "at": "k: owned<K>", "start": 106, "end": 117 }] },
+            { "code": "FINISH02", "at": "yield 1;", "start": 138, "end": 146, "related": [{ "at": "k: owned<K>", "start": 106, "end": 117 }] }
+          ]
+        },
+        {
+          "name": "what-caller-lends-task-sequence-3",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "class V { a: borrow<int32, a>; b: borrow<int32, b>; constructor(a: int32, b: int32) { this.a = a; this.b = b; } }",
+            "function see(n: int32): int32 { return n; }",
+            "function* f(v: owned<V>): Sequence<int32> { yield 1; see(v.a); }",
+            "function g(x: int32): void { f(new V(x, x)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "v: owned<V>", "start": 215, "end": 226, "related": [{ "at": "*", "start": 211, "end": 212 }] },
+            { "code": "SEND01", "at": "v", "start": 260, "end": 261, "related": [{ "at": "v: owned<V>", "start": 215, "end": 226 }] }
+          ]
+        },
+        {
+          "name": "what-caller-lends-task-sequence-4",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "class V { a: borrow<int32, a>; b: borrow<int32, b>; constructor(a: int32, b: int32) { this.a = a; this.b = b; } }",
+            "function* f(v: owned<V>): Sequence<int32> { yield 1; }",
+            "function g(x: int32): void { f(new V(x, x)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "v: owned<V>", "start": 171, "end": 182, "related": [{ "at": "*", "start": 167, "end": 168 }] }
+          ]
+        },
+        {
+          "name": "what-caller-lends-task-sequence-5",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class V { a: borrow<int32, a>; b: borrow<int32, b>; constructor(a: int32, b: int32) { this.a = a; this.b = b; } }",
+            "function see(n: int32): int32 { return n; }",
+            "async function f(v: owned<V>): Task<int32> { see(v.a); return await pau(); }",
+            "function g(x: int32): void { f(new V(x, x)); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "what-caller-lends-task-sequence-6",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class V { a: borrow<int32, a>; b: borrow<int32, b>; constructor(a: int32, b: int32) { this.a = a; this.b = b; } }",
+            "function see(n: int32): int32 { return n; }",
+            "async function f(v: owned<V>): Task<int32> { await pau(); return see(v.a); }",
+            "function g(x: int32): void { f(new V(x, x)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "v", "start": 316, "end": 317, "related": [{ "at": "v: owned<V>", "start": 264, "end": 275 }] }
+          ]
+        },
+        {
+          "name": "what-caller-lends-task-sequence-7",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class V { a: borrow<int32, a>; b: borrow<int32, b>; constructor(a: int32, b: int32) { this.a = a; this.b = b; } }",
+            "async function f(v: owned<V>): Task<int32> { const n = await pau(); return n; }",
+            "function g(x: int32): void { f(new V(x, x)); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "what-caller-lends-task-sequence-8",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class G { v: mut<int32, v>; constructor(v: mut<int32>) { this.v = v; } @drop end(this: mut<G>): void { this.v = 0; } }",
+            "async function f(v: owned<G>): Task<int32> { const n = await pau(); return n; }",
+            "function g(x: mut<int32>): void { f(new G(x)); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "await pau()", "start": 263, "end": 274, "related": [{ "at": "v: owned<G>", "start": 225, "end": 236 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "loans that a suspension meets",
+      "cases": [
+        {
+          "name": "loans-suspension-meets-1",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "function pickm(a: mut<int32>, b: mut<int32>, c: boolean): mut<int32, a | b> { return c ? a : b; }",
+            "async function f(): Task<int32> { let n = 1; let r: mut<int32> = pickm(n, n, true); await pau(); return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ACCESS03", "at": "n", "start": 261, "end": 262, "related": [{ "at": "n", "start": 258, "end": 259 }] }
+          ]
+        },
+        {
+          "name": "loans-suspension-meets-2",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "class E { v: mut<int32, v>; constructor(v: mut<int32>) { this.v = v; } }",
+            "async function f(): Task<int32> { let p = new P(1); const e = new E(p.n); await pau(); e.v = 2; return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FIELD06", "at": "e.v", "start": 331, "end": 334, "related": [{ "at": "v", "start": 181, "end": 182 }] }
+          ]
+        },
+        {
+          "name": "loans-suspension-meets-3",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "function see(n: int32): int32 { return n; }",
+            "async function f(q: boolean, x: int32): Task<int32> { if (q) { await pau(); } return see(x); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "x", "start": 222, "end": 223, "related": [{ "at": "x: int32", "start": 162, "end": 170 }] }
+          ]
+        },
+        {
+          "name": "loans-suspension-meets-4",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "function see(n: int32): int32 { return n; }",
+            "async function f(q: boolean, x: int32): Task<int32> { while (ask()) { see(x); await pau(); } return 1; }",
+            "function ask(): boolean { return true; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "x", "start": 207, "end": 208, "related": [{ "at": "x: int32", "start": 162, "end": 170 }] }
+          ]
+        },
+        {
+          "name": "loans-suspension-meets-5",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function see(n: int32): int32 { return n; }",
+            "async function f(): Task<int32> { const p = new P(1); const g = new G2(p.n); await pau(); return 1; }",
+            "class G2 { v: borrow<int32, v>; constructor(v: int32) { this.v = v; } @drop end(this: mut<G2>): void { see(this.v); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "await pau()", "start": 292, "end": 303, "related": [{ "at": "const g = new G2(p.n);", "start": 269, "end": 291 }] }
+          ]
+        },
+        {
+          "name": "loans-suspension-meets-6",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "async function f(p: mut<P>): Task<int32> { p.n = await pau(); return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "p.n", "start": 214, "end": 217, "related": [{ "at": "p: mut<P>", "start": 188, "end": 197 }] }
+          ]
+        },
+        {
+          "name": "loans-suspension-meets-7",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "async function f(p: P): Task<int32> { return p.n + await pau(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "loans-suspension-meets-8",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function see(n: int32): int32 { return n; }",
+            "async function f(p: P): Task<int32> { return see(p.n) + await pau(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "loans-suspension-meets-9",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function two(a: mut<int32>, b: int32): int32 { return b; }",
+            "async function f(p: owned<P>): Task<int32> { return two(p.n, await pau()); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "await pau()", "start": 291, "end": 302, "related": [{ "at": "p.n", "start": 286, "end": 289 }] }
+          ]
+        },
+        {
+          "name": "loans-suspension-meets-10",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function two(a: mut<int32>, b: int32): int32 { return b; }",
+            "async function f(): Task<int32> { let p = new P(1); return two(p.n, await pau()); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "await pau()", "start": 298, "end": 309, "related": [{ "at": "p.n", "start": 293, "end": 296 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "no suspension while a sequence is closed",
+      "cases": [
+        {
+          "name": "no-suspension-while-sequence-closed-1",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { try { return 1; } finally { await pau(); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "no-suspension-while-sequence-closed-2",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "function* f(): Sequence<int32> { while (ask()) { try { yield 1; } finally { break; } } yield 2; }",
+            "function ask(): boolean { return true; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CLOSE01", "at": "yield 2;", "start": 132, "end": 140, "related": [{ "at": "try { yield 1; } finally { break; }", "start": 94, "end": 129 }] }
+          ]
+        },
+        {
+          "name": "no-suspension-while-sequence-closed-3",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "function* f(): Sequence<int32> { while (ask()) { try { yield 1; } finally { continue; } } }",
+            "function ask(): boolean { return true; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CLOSE01", "at": "yield 1;", "start": 100, "end": 108, "related": [{ "at": "try { yield 1; } finally { continue; }", "start": 94, "end": 132 }] }
+          ]
+        },
+        {
+          "name": "no-suspension-while-sequence-closed-4",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { try { await pau(); } catch (e) { return await pau(); } return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "no-suspension-while-sequence-closed-5",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "function see(n: int32): int32 { return n; }",
+            "async function f(): Task<int32> { try { see(1); } finally { await pau(); } return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "no-suspension-while-sequence-closed-6",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { try { await pau(); } finally { try { await pau(); } finally { await pau(); } } return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CLOSE01", "at": "await pau()", "start": 160, "end": 171, "related": [{ "at": "try { await pau(); } finally { try { awa…", "start": 123, "end": 201 }] },
+            { "code": "CLOSE01", "at": "await pau()", "start": 185, "end": 196, "related": [{ "at": "try { await pau(); } finally { try { awa…", "start": 123, "end": 201 }] },
+            { "code": "CLOSE01", "at": "await pau()", "start": 185, "end": 196, "related": [{ "at": "try { await pau(); } finally { await pau…", "start": 154, "end": 199 }] }
+          ]
+        },
+        {
+          "name": "no-suspension-while-sequence-closed-7",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "class K { @finish end(this: owned<K>): void {} }",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { const k = new K(); try { await pau(); } finally { move(k).end(); } return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "no-suspension-while-sequence-closed-8",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "class K { @finish end(this: owned<K>): void {} }",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { const k = new K(); move(k).end(); await pau(); return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "no-suspension-while-sequence-closed-9",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class R { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } @drop end(this: mut<R>): void {} }",
+            "function see(n: int32): int32 { return n; }",
+            "async function f(): Task<int32> { let r = new R(1); try { r = new R(2); await pau(); } finally { see(r.n); } return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "no-suspension-while-sequence-closed-10",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "function see(n: int32): int32 { return n; }",
+            "function* f(): Sequence<int32> { let v: int32 | null = null; try { yield 1; v = 3; } finally { if (v !== null) see(v); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "no-suspension-while-sequence-closed-11",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "function see(n: int32): int32 { return n; }",
+            "function* f(): Sequence<int32> { let v: int32 | null = 3; try { v = 4; yield 1; } finally { see(v); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "the operand of await and the values of a task",
+      "cases": [
+        {
+          "name": "operand-await-values-task-1",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { return pau(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY02", "at": "pau()", "start": 130, "end": 135, "related": [{ "at": "Task<int32>", "start": 109, "end": 120 }] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-2",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function f(): Task<int32> { return true; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY02", "at": "true", "start": 82, "end": 86, "related": [{ "at": "Task<int32>", "start": 61, "end": 72 }] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-3",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<void> { await pau(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "operand-await-values-task-4",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { await pau(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 136, "end": 137, "related": [{ "at": "Task<int32>", "start": 109, "end": 120 }] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-5",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function f(): Task<int32> { return await 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND02", "at": "1", "start": 88, "end": 89, "related": [{ "at": "async", "start": 41, "end": 46 }] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-6",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "function f(): int32 { return await pau(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND02", "at": "await pau()", "start": 118, "end": 129, "related": [{ "at": "function f(): int32 { return await pau()…", "start": 89, "end": 132 }] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-7",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { const k = (): int32 => await pau(); return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND02", "at": "await pau()", "start": 146, "end": 157, "related": [{ "at": "(): int32 => await pau()", "start": 133, "end": 157 }] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-8",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "function* f(): Sequence<int32> { yield true; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY02", "at": "true", "start": 84, "end": 88, "related": [{ "at": "Sequence<int32>", "start": 60, "end": 75 }] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-9",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "function* f(): Sequence<int32> { return; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "operand-await-values-task-10",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "function* f(): Sequence<int32> { return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY02", "at": "1", "start": 85, "end": 86, "related": [{ "at": "Sequence<int32>", "start": 60, "end": 75 }] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-11",
+          "source": [
+            "async function f(): int32 { return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND01", "at": "int32", "start": 20, "end": 25, "related": [{ "at": "async", "start": 0, "end": 5 }] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-12",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "function* f(): Task<int32> { yield 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND01", "at": "Task<int32>", "start": 56, "end": 67, "related": [{ "at": "*", "start": 49, "end": 50 }] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-13",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { const t = pau(); const a = await move(t); return a; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "operand-await-values-task-14",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { const t = pau(); const a = await t; return a; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY04", "at": "t", "start": 156, "end": 157, "related": [{ "at": "t", "start": 129, "end": 130 }] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-15",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function f(t: Task<int32>): Task<int32> { return await t; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY04", "at": "t", "start": 102, "end": 103, "related": [{ "at": "t: Task<int32>", "start": 58, "end": 72 }] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-16",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { const t = pau(); await move(t); await move(t); return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCAL01", "at": "t", "start": 166, "end": 167, "related": [{ "at": "t", "start": 129, "end": 130 }] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-17",
+          "source": [
+            "import { Error, Task } from \"tsonic/resources\";",
+            "async function f(): Task<int32> { return await st(); }",
+            "async function st(): Task<never> { throw new Error(\"a\"); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "operand-await-values-task-18",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function f(): Task<int32> { yield 1; return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND02", "at": "yield 1;", "start": 75, "end": 83, "related": [{ "at": "async function f(): Task<int32> { yield …", "start": 41, "end": 95 }] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-19",
+          "source": [
+            "import { Task, Sequence } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "function* f(): Sequence<int32> { await pau(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND02", "at": "await pau()", "start": 132, "end": 143, "related": [{ "at": "function* f(): Sequence<int32> { await p…", "start": 99, "end": 146 }] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-20",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { const n = await pau(), m = 2; return n + m; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SYN03", "at": ",", "start": 144, "end": 145, "related": [] }
+          ]
+        },
+        {
+          "name": "operand-await-values-task-21",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "class K { @finish end(this: owned<K>): void {} }",
+            "async function f(): Task<K> { return new K(); }",
+            "async function g(): Task<int32> { const k = await f(); move(k).end(); return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "operand-await-values-task-22",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "class K { @finish end(this: owned<K>): void {} }",
+            "async function f(): Task<K> { return new K(); }",
+            "function g(): void { f(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "f()", "start": 159, "end": 162, "related": [{ "at": "f()", "start": 159, "end": 162 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "owners that live across a suspension",
+      "cases": [
+        {
+          "name": "owners-live-across-suspension-1",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { const k = (): int32 => 1; await pau(); return k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "owners-live-across-suspension-2",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { const n = 1; const k = move((): int32 => n); await pau(); return k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "owners-live-across-suspension-3",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(k: owned<() => int32>): Task<int32> { await pau(); return k(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "await pau()", "start": 144, "end": 155, "related": [{ "at": "k: owned<() => int32>", "start": 106, "end": 127 }] },
+            { "code": "SEND01", "at": "k", "start": 164, "end": 165, "related": [{ "at": "k: owned<() => int32>", "start": 106, "end": 127 }] }
+          ]
+        },
+        {
+          "name": "owners-live-across-suspension-4",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(k: owned<() => int32>): Task<int32> { await pau(); return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "await pau()", "start": 144, "end": 155, "related": [{ "at": "k: owned<() => int32>", "start": 106, "end": 127 }] }
+          ]
+        },
+        {
+          "name": "owners-live-across-suspension-5",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(k: owned<() => int32>): Task<int32> { k(); return await pau(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "await pau()", "start": 156, "end": 167, "related": [{ "at": "k: owned<() => int32>", "start": 106, "end": 127 }] }
+          ]
+        },
+        {
+          "name": "owners-live-across-suspension-6",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "interface I { m(): int32; }",
+            "class C implements I { m(): int32 { return 1; } }",
+            "async function f(): Task<int32> { const i: I = new C(); await pau(); return i.m(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "await pau()", "start": 223, "end": 234, "related": [{ "at": "const i: I = new C();", "start": 201, "end": 222 }] },
+            { "code": "SEND01", "at": "i", "start": 243, "end": 244, "related": [{ "at": "const i: I = new C();", "start": 201, "end": 222 }] }
+          ]
+        },
+        {
+          "name": "owners-live-across-suspension-7",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f<T>(x: owned<T>): Task<int32> { await pau(); return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "await pau()", "start": 137, "end": 148, "related": [{ "at": "x: owned<T>", "start": 109, "end": 120 }] },
+            { "code": "FINISH02", "at": "return 1;", "start": 150, "end": 159, "related": [{ "at": "x: owned<T>", "start": 109, "end": 120 }] }
+          ]
+        },
+        {
+          "name": "owners-live-across-suspension-8",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f<T extends Sendable>(x: owned<T>): Task<T> { await pau(); return move(x); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "await pau()", "start": 150, "end": 161, "related": [{ "at": "x: owned<T>", "start": 126, "end": 137 }] }
+          ]
+        },
+        {
+          "name": "owners-live-across-suspension-9",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function f<T>(x: owned<T>): Task<T> { return move(x); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "owners-live-across-suspension-10",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { let k = (): int32 => 1; k = (): int32 => 2; await pau(); return k(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "await pau()", "start": 167, "end": 178, "related": [{ "at": "let k = (): int32 => 1;", "start": 123, "end": 146 }] },
+            { "code": "SEND01", "at": "k", "start": 187, "end": 188, "related": [{ "at": "let k = (): int32 => 1;", "start": 123, "end": 146 }] }
+          ]
+        },
+        {
+          "name": "owners-live-across-suspension-11",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "@reference class N { n: N | null; constructor() { this.n = null; } }",
+            "async function f(): Task<int32> { const n = new N(); await pau(); return n.n === null ? 1 : 2; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "owners-live-across-suspension-12",
+          "source": [
+            "import { Shared, Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "@reference class N { v: int32; constructor() { this.v = 1; } }",
+            "async function f(): Task<int32> { const n = new Shared<P>(new P(1)); await pau(); return n.value.n; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "owners-live-across-suspension-13",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "function see(n: int32): int32 { return n; }",
+            "async function f(): Task<int32> { const k = see; await pau(); return k(1); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a task or a sequence as a value",
+      "cases": [
+        {
+          "name": "task-sequence-as-value-1",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "class A { async m(): Task<int32> { return 1; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SYN03", "at": "m", "start": 57, "end": 58, "related": [] }
+          ]
+        },
+        {
+          "name": "task-sequence-as-value-2",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "function f(): void { const t = pau(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "task-sequence-as-value-3",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "function f(): void { const t = pau(); const u = t; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY04", "at": "t", "start": 137, "end": 138, "related": [{ "at": "t", "start": 116, "end": 117 }] }
+          ]
+        },
+        {
+          "name": "task-sequence-as-value-4",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "class V { a: borrow<int32, a>; b: borrow<int32, b>; constructor(a: int32, b: int32) { this.a = a; this.b = b; } }",
+            "function see(n: int32): int32 { return n; }",
+            "async function f(x: V): Task<int32> { return see(x.a); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "task-sequence-as-value-5",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "class V { a: borrow<int32, a>; b: borrow<int32, b>; constructor(a: int32, b: int32) { this.a = a; this.b = b; } }",
+            "async function f(x: int32): Task<V> { return new V(x, x); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(x, x)", "start": 200, "end": 211, "related": [{ "at": "x: int32", "start": 172, "end": 180 }] }
+          ]
+        },
+        {
+          "name": "task-sequence-as-value-6",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "class V { a: borrow<int32, a>; b: borrow<int32, b>; constructor(a: int32, b: int32) { this.a = a; this.b = b; } }",
+            "function* f(): Sequence<V> { const p = new P(1); yield new V(p.n, p.n); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "new V(p.n, p.n)", "start": 296, "end": 311, "related": [{ "at": "const p = new P(1);", "start": 270, "end": 289 }] }
+          ]
+        },
+        {
+          "name": "task-sequence-as-value-7",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function f(): Task<int32> { const o: { x: int32 } = 1; return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SIG08", "at": "{ x: int32 }", "start": 84, "end": 96, "related": [] }
+          ]
+        },
+        {
+          "name": "task-sequence-as-value-8",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { const n = await pau() + await pau(); return n; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "task-sequence-as-value-9",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "function see(n: int32): int32 { return n; }",
+            "async function f(): Task<int32> { let v: int32 | null = 1; await pau(); if (v !== null) { await pau(); return see(v); } return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "task-sequence-as-value-10",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "function see(n: int32): int32 { return n; }",
+            "@reference class O2 { v: int32 | null; constructor() { this.v = 1; } }",
+            "async function f(): Task<int32> { let o = new O2(); if (o.v !== null) { await pau(); return see(o.v); } return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "closing a task or a sequence can fail",
+      "cases": [
+        {
+          "name": "closing-task-sequence-can-fail-1",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "class K { @finish end(this: owned<K>): void {} }",
+            "async function pau(): Task<int32> { return 1; }",
+            "function f(): void { const k = new K(); { const t = pau(); } move(k).end(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 197, "end": 198, "related": [{ "at": "const k = new K();", "start": 159, "end": 177 }] }
+          ]
+        },
+        {
+          "name": "closing-task-sequence-can-fail-2",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "class K { @finish end(this: owned<K>): void {} }",
+            "function* sq(): Sequence<int32> { yield 1; }",
+            "function f(): void { const k = new K(); { const t = sq(); } move(k).end(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 197, "end": 198, "related": [{ "at": "const k = new K();", "start": 160, "end": 178 }] }
+          ]
+        },
+        {
+          "name": "closing-task-sequence-can-fail-3",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "class K { @finish end(this: owned<K>): void {} }",
+            "async function pau(): Task<int32> { return 1; }",
+            "function f(): void { const k = new K(); { const t = pau(); const g = move((): int32 => { t; return 1; }); } move(k).end(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 244, "end": 245, "related": [{ "at": "const k = new K();", "start": 159, "end": 177 }] }
+          ]
+        },
+        {
+          "name": "closing-task-sequence-can-fail-4",
+          "source": [
+            "class K { @finish end(this: owned<K>): void {} }",
+            "function f(g: owned<() => int32>): void { const k = new K(); { const h = move(g); } move(k).end(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 131, "end": 132, "related": [{ "at": "const k = new K();", "start": 91, "end": 109 }] }
+          ]
+        },
+        {
+          "name": "closing-task-sequence-can-fail-5",
+          "source": [
+            "class K { @finish end(this: owned<K>): void {} }",
+            "interface I { m(): int32; }",
+            "class C implements I { m(): int32 { return 1; } }",
+            "function f(i: owned<I>): void { const k = new K(); { const h: I = move(i); } move(k).end(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 202, "end": 203, "related": [{ "at": "const k = new K();", "start": 159, "end": 177 }] }
+          ]
+        },
+        {
+          "name": "closing-task-sequence-can-fail-6",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class T { t: Task<int32>; constructor() { this.t = pau(); } @drop end(this: mut<T>): void {} }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "closing-task-sequence-can-fail-7",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class T { t: Task<int32>; constructor() { this.t = pau(); } @drop end(this: mut<T>): void { this.t = pau(); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "closing-task-sequence-can-fail-8",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class T { @drop end(this: mut<T>): void { const t = pau(); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "closing-task-sequence-can-fail-9",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class T { x: int32; constructor() { this.x = 1; } @finish end(this: owned<T>): void { const t = pau(); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "closing-task-sequence-can-fail-10",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "function f(): int32 | null { let v: int32 | null = 1; try { const t = pau(); v = null; } catch (e) { return v; } return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "closing-task-sequence-can-fail-11",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class R { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } @drop end(this: mut<R>): void {} }",
+            "function see(n: int32): int32 { return n; }",
+            "function f(): void { let r: R; try { const t = pau(); r = new R(1); } catch (e) { see(r.n); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "closing-task-sequence-can-fail-12",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class R { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } @drop end(this: mut<R>): void {} }",
+            "function see(n: int32): int32 { return n; }",
+            "function f(): void { let r: R; try { { const t = pau(); r = new R(1); } } catch (e) { return; } see(r.n); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "closing-task-sequence-can-fail-13",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "function f(): never { while (true) { const t = pau(); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "stores around a suspension",
+      "cases": [
+        {
+          "name": "stores-around-suspension-1",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class R { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } @drop end(this: mut<R>): void {} }",
+            "async function f(q: boolean): Task<int32> { let r = new R(1); while (q) { await pau(); r = new R(2); } return r.n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "q", "start": 273, "end": 274, "related": [{ "at": "q: boolean", "start": 221, "end": 231 }] }
+          ]
+        },
+        {
+          "name": "stores-around-suspension-2",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(x: mut<int32>): Task<int32> { x = 1; await pau(); x = 2; return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "x", "start": 156, "end": 157, "related": [{ "at": "x: mut<int32>", "start": 106, "end": 119 }] }
+          ]
+        },
+        {
+          "name": "stores-around-suspension-3",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(x: mut<int32>): Task<int32> { const n = x; await pau(); return n; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "stores-around-suspension-4",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "async function f(x: P): Task<int32> { const n = x; await pau(); return n.n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY04", "at": "x", "start": 219, "end": 220, "related": [{ "at": "x: P", "start": 188, "end": 192 }] }
+          ]
+        },
+        {
+          "name": "stores-around-suspension-5",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "async function f(): Task<int32> { const p = new P(1); const q: borrow<P> = p; await pau(); return q.n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "q.n", "start": 269, "end": 272, "related": [{ "at": "const q: borrow<P> = p;", "start": 225, "end": 248 }] }
+          ]
+        },
+        {
+          "name": "stores-around-suspension-6",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { return (await pau()) + (await pau()); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "stores-around-suspension-7",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(q: boolean): Task<int32> { return q ? await pau() : 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "stores-around-suspension-8",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "async function f(q: P): Task<int32> { if (q === await gp()) return 1; return 2; }",
+            "async function gp(): Task<P> { return new P(1); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY03", "at": "q", "start": 165, "end": 166, "related": [] }
+          ]
+        },
+        {
+          "name": "stores-around-suspension-9",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "async function f(): Task<int32> { const p = new P(1); return pn(p, await pau()); }",
+            "function pn(p: P, n: int32): int32 { return n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "await pau()", "start": 238, "end": 249, "related": [{ "at": "p", "start": 235, "end": 236 }] }
+          ]
+        },
+        {
+          "name": "stores-around-suspension-10",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "async function f(): Task<int32> { const p = new P(1); return p.add(await pau()); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FIELD04", "at": "add", "start": 234, "end": 237, "related": [{ "at": "P", "start": 95, "end": 96 }] }
+          ]
+        },
+        {
+          "name": "stores-around-suspension-11",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class R { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } @drop end(this: mut<R>): void {} }",
+            "async function f(): Task<int32> { const p = new R(1); p.n; const t = pau(); await move(t); return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "open types and yielded values",
+      "cases": [
+        {
+          "name": "open-types-yielded-values-1",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f<T>(t: owned<T>): Task<T> { await pau(); return move(t); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FINISH02", "at": "await pau()", "start": 133, "end": 144, "related": [{ "at": "t: owned<T>", "start": 109, "end": 120 }] }
+          ]
+        },
+        {
+          "name": "open-types-yielded-values-2",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "function* f(n: int32): Sequence<int32> { for (let i: int32 = 0; i < n; i += 1) yield i; } ",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND01", "at": "n: int32", "start": 57, "end": 65, "related": [{ "at": "*", "start": 53, "end": 54 }] }
+          ]
+        },
+        {
+          "name": "open-types-yielded-values-3",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "function* f(p: owned<P>): Sequence<int32> { yield p.n; yield 1.5; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "NUM01", "at": "1.5", "start": 188, "end": 191, "related": [] }
+          ]
+        },
+        {
+          "name": "open-types-yielded-values-4",
+          "source": [
+            "import { Shared } from \"tsonic/resources\";",
+            "const s = new Shared<int32>(1); ",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CONST03", "at": "s", "start": 49, "end": 50, "related": [{ "at": "new Shared<int32>(1)", "start": 53, "end": 73 }] }
+          ]
+        },
+        {
+          "name": "open-types-yielded-values-5",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { const k = (): int32 => 1; return await pau() + k(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "open-types-yielded-values-6",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class A { constructor() {} f(): int32 { return await pau(); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND02", "at": "await pau()", "start": 136, "end": 147, "related": [{ "at": "f(): int32 { return await pau(); }", "start": 116, "end": 150 }] }
+          ]
+        },
+        {
+          "name": "open-types-yielded-values-7",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
+            "class A { constructor() { const n = await pau(); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND02", "at": "await pau()", "start": 125, "end": 136, "related": [{ "at": "constructor() { const n = await pau(); }", "start": 99, "end": 139 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a yielded value is checked like a returned one",
+      "cases": [
+        {
+          "name": "yielded-value-checked-like-returned-1",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "function* f(): Sequence<uint8> { yield 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "yielded-value-checked-like-returned-2",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "function* f(): Sequence<float64> { yield 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "yielded-value-checked-like-returned-3",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "function* f(): Sequence<int32> { yield 1.5; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "NUM01", "at": "1.5", "start": 84, "end": 87, "related": [] }
+          ]
+        },
+        {
+          "name": "yielded-value-checked-like-returned-4",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "function* f(): Sequence<() => int32> { yield () => 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "yielded-value-checked-like-returned-5",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "function* f(): Sequence<int64> { yield 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "yielded-value-checked-like-returned-6",
+          "source": [
+            "function f(): int32 { return 1.5; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "NUM01", "at": "1.5", "start": 29, "end": 32, "related": [] }
+          ]
+        },
+        {
+          "name": "yielded-value-checked-like-returned-7",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function f(): Task<uint8> { return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "yielded-value-checked-like-returned-8",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "function* f(): Sequence<uint8> { yield 300; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "NUM01", "at": "300", "start": 84, "end": 87, "related": [] }
+          ]
+        },
+        {
+          "name": "yielded-value-checked-like-returned-9",
+          "source": [
+            "import { Sequence } from \"tsonic/resources\";",
+            "function* f(): Sequence<uint8 | null> { yield 3; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}
