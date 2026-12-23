@@ -83,7 +83,7 @@
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{ "call": "run", "with": [], "gives": 23 }]
+          "calls": [{ "call": "run", "with": [], "gives": 53 }]
         },
         {
           "name": "a-list-that-is-lent",

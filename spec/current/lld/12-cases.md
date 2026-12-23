@@ -111,7 +111,7 @@ A diagnostic has `code`, `start`, `end` and `related`. `module` is present if it
 
 ### Calls
 
-An accepted library can have `calls`. They run in their order in one instance of the module.
+An accepted library can have `calls`. They run in their order in one instance of the module. If `accepted` is a list, the reader refuses a call of a function that is not in it.
 
 ```json
 "calls": [
