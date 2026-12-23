@@ -5810,6 +5810,12 @@ unions/conditional-flow:skipped-arms-still-require-types-4
 unions/conditional-flow:skipped-arms-still-require-types-5
 unions/conditional-flow:skipped-arms-still-require-types-6
 unions/conditional-flow:work-cut-through-nested-short
+unions/copies:a-list
+unions/copies:a-loan-for-change
+unions/copies:a-loan-for-change-inside-of-a-class
+unions/copies:a-loan-for-change-inside-of-a-record
+unions/copies:a-loan-for-reading-of-a-list
+unions/copies:such-a-loan-inside-of-a-class
 unions/moved-arms:excluded-arm-lends-nothing-1
 unions/moved-arms:excluded-arm-lends-nothing-2
 unions/moved-arms:moved-arm-keeps-its-value-1
