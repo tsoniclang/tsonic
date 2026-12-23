@@ -30,6 +30,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/origins | What a written value may depend on: ORIGIN02 | Inference of origins in a signature |
 | verify/loans | The rule: what each operation does to the loans | The state of owners |
 | verify/arms | Which temporaries hold no loan in one arm of a choice | The state of owners |
+| verify/quiet | Which operations have nothing to do with loans | The state of the walk |
 | verify/handover | What one body does to the whole of what a caller has lent: writes, and calls that get it. DROP03 and FINISH03 | Calls of calls, which are in [verify/demands](06-closures.md) |
 | flow/regions | Places as paths from a root, and whether two of them overlap. Also used by `typing/paths` | Types and declarations |
 | flow/seeds | The changes that a visit of a loop leaves for the next one | The walk |
@@ -230,7 +231,9 @@ The changes belong to `Paths` in `flow`: `seed(changes, entry, rule)` and `chang
 
 ## 5. Loans
 
-Loans have a walk of their own, after the one for ownership: the rule `Loans` with `Forward`, `Facts` and `Merge` as in section 4. The two rules ask each other nothing. A body in which no slot can hold a loan skips the second walk. A body with findings of the first walk gets the second one as well, and both report.
+Loans have a walk of their own, after the one for ownership: the rule `Loans` with `Forward`, `Facts` and `Merge` as in section 4. The two rules ask each other nothing. A slot is **quiet** if its value has no loans and it is an owner, or an input or a capture that is lent for reading. Nothing in the body can break the loan of such an input, because a change through it is impossible and a change through another input does not touch it. Only a suspension breaks it, so in a task and in a sequence no loan is quiet. A body in which every slot is quiet skips the second walk. The body of a `@finish` method never does. A body with findings of the first walk gets the second one as well, and both report.
+
+In a body with other slots the walk skips an operation if it transfers, computes or builds a value and every slot that it reads or fills is quiet and never the root of a `Borrow` or a `Pin`. No loan refers to such a slot, so the operation can neither use nor break one. The walk still charges one unit for its visit. If the body has a protected region or an owner whose release uses loans, an operation that can fail is not skipped, because its error needs the state of the loans.
 
 ### What is stored
 

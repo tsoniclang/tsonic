@@ -15,6 +15,26 @@ import { ForkStep, type ListId, type ListRow, type ListStep, OwnerStep } from ".
 import type { Records } from "./records.js";
 import type { Suppliers } from "./suppliers.js";
 
+// Whether the release of a value of this type can fail.
+function releaseFails(course: Course, type: TypeId): boolean {
+    if (course.evidence.unreliable(type)) return true;
+    const hooks = course.evidence.hooks(type);
+    for (let position: uint32 = 0; position < hooks.count(); position += 1) {
+        if (course.effects.leaks(hooks.at(position))) return true;
+    }
+    return false;
+}
+
+// Whether the body has a slot of such a type.
+export function uncertain(course: Course): boolean {
+    let seen = new PairIndex();
+    for (let position: uint32 = 0; position < course.body.rows.slots.count(); position += 1) {
+        const type: TypeId = course.body.rows.slots.at(new Id<Slot>(position)).type;
+        if (seen.insert(type.position, 0, 0) === null && releaseFails(course, type)) return true;
+    }
+    return false;
+}
+
 // Which releases of a body can end with an error, and where one does.
 export class Fallible {
     private readonly course: borrow<Course, course>;
@@ -46,18 +66,10 @@ export class Fallible {
         }
     }
 
-    private cleanup(type: TypeId): boolean {
-        const hooks = this.course.evidence.hooks(type);
-        for (let position: uint32 = 0; position < hooks.count(); position += 1) {
-            if (this.course.effects.leaks(hooks.at(position))) return true;
-        }
-        return false;
-    }
-
     type(this: mut<Fallible>, type: TypeId): boolean {
         const known = this.types.lookup(type.position, 0);
         if (known !== null) return known !== 0;
-        const result = this.course.evidence.unreliable(type) || this.cleanup(type);
+        const result = releaseFails(this.course, type);
         this.types.insert(type.position, 0, result ? 1 : 0);
         return result;
     }
