@@ -19,7 +19,7 @@ import { Scalar } from "../types/value.js";
 import type { Context, Expectation } from "./context.js";
 import type { TypedRows } from "./body.js";
 import type { ExpressionId, TypedExpression } from "./expressions.js";
-import { invalidOperand } from "./findings.js";
+import { operandMismatch } from "./findings.js";
 
 export function binaryOperator(operator: BinaryOperator): NumericOperator | null {
     if (operator.same(binaryAdd)) return opAdd;
@@ -55,11 +55,13 @@ export function orderedRelation(operator: NumericOperator): Relation | null {
 }
 
 export class ArithmeticRequest implements ImplicitlyCopyable {
+    readonly node: NodeId;
     readonly operator: NumericOperator;
     readonly expected: Expectation;
     readonly checked: boolean;
 
-    constructor(operator: NumericOperator, expected: Expectation, checked: boolean) {
+    constructor(node: NodeId, operator: NumericOperator, expected: Expectation, checked: boolean) {
+        this.node = node;
         this.operator = operator;
         this.expected = expected;
         this.checked = checked;
@@ -70,7 +72,7 @@ export function shiftInRange(context: Context, operation: NumericOperation, rows
     right: ExpressionId): Finding | null {
     const width = shiftWidth(operation);
     if (width === null) return null;
-    const count = rows.known.value(rows.expressions, right);
+    const count = rows.known.constant(rows.expressions, right);
     if (!is<Scalar>(count)) return null;
     if (count.bits.low < width) return null;
     const syntax = context.bindings.syntax();
@@ -81,6 +83,7 @@ export function shiftInRange(context: Context, operation: NumericOperation, rows
 export function arithmetic(context: Context, request: ArithmeticRequest, left: TypedExpression,
     right: TypedExpression | null, reports: mut<Reports>): NumericOperation | null {
     const types = context.headers.types();
+    const syntax = context.bindings.syntax();
     const first = types.kind(left.type);
     const operator = request.operator;
     let domain = numeric(first);
@@ -90,12 +93,16 @@ export function arithmetic(context: Context, request: ArithmeticRequest, left: T
         if (domain === null && expected !== null && !comparison(operator)) domain = numeric(types.kind(expected));
     }
     if (domain === null || (integerOnly(operator) && floating(domain))) {
-        return invalidOperand(context, left, integerOnly(operator) ? "Integer" : "Numeric", null, reports);
+        const expected = integerOnly(operator) ? "Integer" : "Numeric";
+        reports.report(operandMismatch(context, syntax.child(request.node, 0), left.type, expected, null));
+        return null;
     }
     if (right !== null && !types.kind(right.type).same(kindNever)) {
         const required = shift(operator) ? kindUInt32 : new Kind(domain);
         if (!types.kind(right.type).same(required)) {
-            return invalidOperand(context, right, typeName(required), left.node, reports);
+            const firstSite = syntax.child(request.node, 0);
+            reports.report(operandMismatch(context, syntax.child(request.node, 1), right.type, typeName(required), firstSite));
+            return null;
         }
     }
     return new NumericOperation(operator, domain, policy(operator, domain, request.checked));

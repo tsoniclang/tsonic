@@ -188,7 +188,7 @@ function rebuilt(outer: mut<TypedRows>, inner: TypedRows, place: ExpressionId): 
         }
         if (!is<Element>(part)) throw new Error("Expected a step of a capture");
         const index = inner.expressions.at(part.index);
-        const value = inner.known.value(inner.expressions, part.index);
+        const value = inner.known.constant(inner.expressions, part.index);
         if (!is<Scalar>(value)) throw new Error("Expected a known index");
         const position = outer.expression(index.node, index.type, value);
         result = outer.expression(row.node, row.type, new Element(result, position, part.known, part.bound, part.rights));

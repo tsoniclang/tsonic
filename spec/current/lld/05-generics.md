@@ -89,6 +89,10 @@ Only a verified body can supply an instance. Use the body and discard the open p
 4. Revisit extents including zero, construction, fixed indices and shift counts using actual static inputs. Project storage, layouts, loan positions, declared origins, replacement contracts, hooks and child duties on the actual owner. Feed closed targets to the existing effect solver. When a previously unknown operand becomes constant, recompute a possible numeric fault with `types/faults`. An operation already proved safe stays safe. Verify the normalized body in full even when all union arms stay distinct. Report a finding with the same code, primary site and related sites once across instances of a declaration. A template error prevents instantiation.
 5. Drain requests in stable source and input order. Only executable roots and their dependencies reach the program. Publish each verified closed body with its signature, origins and effects. A library export of an open definition alone produces no executable specialization. Keep private checks and their constants separate.
 
+### Explicit evaluation
+
+A selected `comptime` operand belongs to its checked body. The template keeps each request with its original source site and operand. Instances answers each request once in the applied environment, using the private verified evaluation in part 7. A closed body follows the same path with an empty substitution. Typing checks the operand and its expected type once. No candidate trial or scalar query runs the operand. Resolve nested requests before the containing request, even when ordinary evaluation would skip them.
+
 ### Open ownership
 
 A value of an unknown type `T` or an application `F<T>` might need explicit completion. A copy permission does not discharge that duty. Include the duty in the template proof and propagate it to owned fields, union arms and elements of arrays that could be nonempty. Exclude loans and arrays known to have no elements. Recompute duties on the projected types during closed verification.

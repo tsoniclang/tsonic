@@ -127,7 +127,7 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
         context.flow.assign(rows, id, fact, context.bindings.syntax().span(target), reports);
         return new Store(id, expression);
     }
-    const selected = arithmetic(context, new ArithmeticRequest(operator, null, false), left, value, reports);
+    const selected = arithmetic(context, new ArithmeticRequest(node, operator, null, false), left, value, reports);
     if (selected === null) return null;
     const outOfRange = shiftInRange(context, selected, rows, node, expression);
     if (outOfRange !== null) {

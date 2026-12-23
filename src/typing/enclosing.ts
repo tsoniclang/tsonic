@@ -32,7 +32,8 @@ function parameters(context: Context, rows: mut<TypedRows>, node: NodeId, type: 
 function enclose(outer: TypedRows, rows: mut<TypedRows>, value: LocalValue | ParameterValue | null, source: LocalId): LocalId {
     const local = outer.locals.at(source);
     const id = rows.locals.enclose(value, local, new Outside(source, outer.locals.isParameter(source)));
-    if (!local.mutable) rows.known.enclose(id, outer.known.local(outer.expressions, source), outer.known.localBody(outer.expressions, source));
+    if (!local.mutable) rows.known.enclose(id, outer.known.local(outer.expressions, source),
+        outer.known.localBody(outer.expressions, source), outer.known.localClosed(outer.locals, source));
     return id;
 }
 
