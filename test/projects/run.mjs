@@ -55,7 +55,7 @@ async function compare([old, present, ...names]) {
     const [was, is] = await Promise.all([compiled("released", old, projects, options), compiled("current", present, projects, options)]);
     const judged = projects.map(({ name }) => {
         const released = was.get(name), current = is.get(name);
-        return { name, released, current, ...judge(released, current, reasonFor(name)) };
+        return { name, released, current, ...judge(released, current, reasonFor(name), !name.startsWith("closures/")) };
     });
     for (const { name, result, text } of judged) {
         if (result === "differ" || result === "not comparable" || result === "agree" && text !== null) console.log(result + " " + name + "\n    " + text);

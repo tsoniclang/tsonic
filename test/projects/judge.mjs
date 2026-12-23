@@ -2,9 +2,10 @@
 const show = value => { const text = JSON.stringify(value) ?? "nothing"; return text.length > 300 ? text.slice(0, 300) + "…" : text; };
 const place = ({ module, start, end }) => [module, start, end];
 
-// What has to be the same, from the first question to the last.
-function facts({ outcome, refused, exports, runs }) {
+// What has to be the same, from the first question to the last. Without `places` it is enough that both refuse.
+function facts({ outcome, refused, exports, runs }, places) {
     const kind = Object.keys(outcome)[0], value = outcome[kind];
+    if (kind === "refused" && !places) return { kind };
     if (kind === "refused") return { kind, findings: value.map(row => [row.code, place(row), row.related.map(place)]) };
     if (kind === "limited") return { kind, limit: value.dimension };
     if (kind === "invalid") return { kind, issue: [value.code, value.field] };
@@ -29,9 +30,9 @@ function difference(one, other) {
 }
 
 // `result` is "agree", "intended", "differ" or "not comparable". `reason` is null without an entry.
-export function judge(released, current, reason) {
+export function judge(released, current, reason, places = true) {
     if (released.failed !== undefined) return { result: "not comparable", text: released.failed };
-    const text = current.failed ?? difference(facts(released), facts(current));
+    const text = current.failed ?? difference(facts(released, places), facts(current, places));
     if (text === null) return { result: "agree", text: reason === null ? null : "agrees and is still listed as intended" };
     if (current.failed === undefined && reason !== null) return { result: "intended", text: reason };
     return { result: "differ", text };

@@ -157,6 +157,7 @@ The cases compare what the language says about small programs. A second command 
 | `catalog.mjs` | the groups of projects, choosing by name | the contents of a project |
 | `cases.mjs`, `recorded.mjs`, `samples.mjs`, `tsumo.mjs`, `compilers.mjs` | the projects of one group | compiling |
 | `shapes.mjs` | programs that are written in any size | |
+| `closures.mjs` | random programs with closures, each selected by a number | |
 | `providers.mjs` | contracts and providers in the form of a project | |
 | `command.mjs` | a project from the arguments and files of the command of a backend | |
 | `released.mjs`, `current.mjs` | compiling a project with one kind of compiler: outcome, output, times | running the output |
@@ -187,6 +188,7 @@ A project has the fields of a case as `test/cases/read.mjs` completes them (`mod
 | `cases` | every case of the corpus. Its calls are one run. |
 | `recorded` | the programs in `test/replay/corpus` of the backend, with their clients |
 | `handbook` | the samples of `docs/handbook` that compile or are refused, and the program of `docs/examples` |
+| `closures` | 1,000 random programs in which closures read, change and take numbers, objects and owners, are passed on and are made inside of each other. Both compilers have to accept the same ones, with the same results. The findings are not compared, because 0.2.0 reports more of what follows from the first one. |
 | `tsumo` | Tsumo, if its folder is given. The run makes the sites of its examples and prints a digest of each file. |
 | `compilers` | `frontend` and `backend`: the sources of this repository, and these with the sources of the backend. The run checks a small program with the compiler that came out, and the backend translates it. |
 
