@@ -16,7 +16,7 @@ import type { TypedRows } from "./body.js";
 import { Subscript } from "./arrays.js";
 import { noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
-import { coalesce } from "./coalesce.js";
+import { coalesce, Fallback } from "./coalesce.js";
 import { CheckedCall, LiteralInput, operatorSite, OperatorUse, ungroup } from "./calls.js";
 import type { Context, Expectation } from "./context.js";
 import { canFail } from "./errors.js";
@@ -88,6 +88,17 @@ class Spine {
         this.calls.stack.push(request.child(reverse ? right : left, whole || (reverse ? second : first) !== null ? expected : null));
     }
 
+    // The test and the first arm are there. The other arm is still a request.
+    private fallback(this: mut<Spine>, context: mut<Context>, rows: TypedRows, task: Fallback, reports: mut<Reports>): void {
+        let arms = new Arms(context, rows, task.choice.test, reports);
+        arms.enter(context, true);
+        this.calls.stack.results.append(task.choice.test);
+        this.calls.stack.results.append(task.choice.present);
+        appendRow(this.forks, move(arms));
+        this.calls.stack.push(new Alternatives(task.request));
+        this.calls.stack.push(new Otherwise(task.choice.fallback));
+    }
+
     private next(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Pair, reports: mut<Reports>): void {
         const first = this.calls.stack.results.pop();
         const role = task.data.operator;
@@ -99,13 +110,7 @@ class Spine {
                 this.calls.stack.results.append(faulty(context, rows, request.node));
                 return;
             }
-            let arms = new Arms(context, rows, choice.test, reports);
-            arms.enter(context, true);
-            this.calls.stack.results.append(choice.test);
-            this.calls.stack.results.append(choice.present);
-            appendRow(this.forks, move(arms));
-            this.calls.stack.push(new Alternatives(request));
-            this.calls.stack.push(new Otherwise(choice.fallback));
+            this.fallback(context, rows, new Fallback(choice, request), reports);
             return;
         }
         if (role.same(binaryLogicalAnd) || role.same(binaryLogicalOr)) {
@@ -303,9 +308,10 @@ class Spine {
         if (ends) context.exits.active = false;
     }
 
-    run(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, start: Request | OperatorUse,
+    run(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, start: Request | OperatorUse | Fallback,
         reports: mut<Reports>): ExpressionId | null {
         if (is<Request>(start)) this.calls.stack.push(start);
+        else if (is<Fallback>(start)) this.fallback(context, rows, start, reports);
         else this.declared(start);
         while (!this.calls.stack.empty()) {
             const task = this.calls.stack.next();
@@ -371,6 +377,12 @@ export function checkLock(context: mut<Context>, rows: mut<TypedRows>, source: N
 
 // The operands were checked before, except for a written number.
 export function checkOperator(context: mut<Context>, rows: mut<TypedRows>, use: OperatorUse, reports: mut<Reports>): ExpressionId | null {
+    let spine = new Spine(null);
+    return spine.run(context, rows, use, reports);
+}
+
+// The default of a pattern. What it stands for was checked before.
+export function checkFallback(context: mut<Context>, rows: mut<TypedRows>, use: Fallback, reports: mut<Reports>): ExpressionId | null {
     let spine = new Spine(null);
     return spine.run(context, rows, use, reports);
 }

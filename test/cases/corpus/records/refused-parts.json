@@ -1,0 +1,291 @@
+{
+  "rules": [
+    {
+      "rule": "What a pattern refuses",
+      "cases": [
+        {
+          "name": "a-number",
+          "source": [
+            "export function run(p: int32): int32 { const { a, b: c } = p; return a + c; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN01", "at": "{ a, b: c }", "start": 45, "end": 56, "related": [{ "at": "p", "start": 59, "end": 60 }] }
+          ]
+        },
+        {
+          "name": "a-union",
+          "source": [
+            "export function run(p: { a: int32 } | { a: int32, b: int32 }): int32 { const { a } = p; return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN01", "at": "{ a }", "start": 77, "end": 82, "related": [{ "at": "p", "start": 85, "end": 86 }] }
+          ]
+        },
+        {
+          "name": "a-value-that-can-be-missing",
+          "source": [
+            "export function run(p: { a: int32 } | null): int32 { const { a } = p; return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN01", "at": "{ a }", "start": 59, "end": 64, "related": [{ "at": "p", "start": 67, "end": 68 }] }
+          ]
+        },
+        {
+          "name": "an-interface",
+          "source": [
+            "interface Named { name(): string; }",
+            "export function run(p: Named): int32 { const { name } = p; return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN01", "at": "{ name }", "start": 81, "end": 89, "related": [{ "at": "p", "start": 92, "end": 93 }] }
+          ]
+        },
+        {
+          "name": "names-of-an-array",
+          "source": [
+            "export function run(p: int32[]): int32 { const { count } = p; return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN01", "at": "{ count }", "start": 47, "end": 56, "related": [{ "at": "p", "start": 59, "end": 60 }] }
+          ]
+        },
+        {
+          "name": "positions-of-a-record",
+          "source": [
+            "export function run(p: { a: int32 }): int32 { const [a] = p; return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN01", "at": "[a]", "start": 52, "end": 55, "related": [{ "at": "p", "start": 58, "end": 59 }] }
+          ]
+        },
+        {
+          "name": "positions-of-a-text",
+          "source": [
+            "export function run(p: string): int32 { const [a] = p; return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN01", "at": "[a]", "start": 46, "end": 49, "related": [{ "at": "p", "start": 52, "end": 53 }] }
+          ]
+        },
+        {
+          "name": "an-unknown-field",
+          "source": [
+            "export function run(p: { a: int32 }): int32 { const { b } = p; return b; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "b", "start": 54, "end": 55, "related": [] }
+          ]
+        },
+        {
+          "name": "an-unknown-field-of-a-new-value",
+          "source": [
+            "class Two { a: int32; constructor() { this.a = 1; } get(): int32 { return 1; } }",
+            "export function run(): int32 { const { b, get } = new Two(); return b; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "b", "start": 120, "end": 121, "related": [{ "at": "Two", "start": 6, "end": 9 }] },
+            { "code": "FIELD04", "at": "get", "start": 123, "end": 126, "related": [{ "at": "Two", "start": 6, "end": 9 }] }
+          ]
+        },
+        {
+          "name": "a-private-field",
+          "source": [
+            "class Two { private a: int32; constructor() { this.a = 1; } }",
+            "export function run(p: Two): int32 { const { a } = p; return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD02", "at": "a", "start": 107, "end": 108, "related": [{ "at": "a", "start": 20, "end": 21 }] }
+          ]
+        },
+        {
+          "name": "a-private-field-in-its-class",
+          "source": [
+            "class Two { private a: int32; constructor() { this.a = 1; } get(): int32 { const { a } = this; return a; } }",
+            "export function run(p: Two): int32 { return p.get(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD02", "at": "a", "start": 83, "end": 84, "related": [{ "at": "a", "start": 20, "end": 21 }] }
+          ]
+        },
+        {
+          "name": "a-private-field-of-a-new-value",
+          "source": [
+            "class Two { private a: int32; constructor() { this.a = 1; } }",
+            "export function run(): int32 { const { a } = new Two(); return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD02", "at": "a", "start": 101, "end": 102, "related": [{ "at": "a", "start": 20, "end": 21 }] }
+          ]
+        },
+        {
+          "name": "a-default-that-is-never-used",
+          "source": [
+            "export function run(p: { a: int32 }): int32 { const { a = 1 } = p; return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN02", "at": "1", "start": 58, "end": 59, "related": [] }
+          ]
+        },
+        {
+          "name": "a-default-of-a-new-value-that-is-never-used",
+          "source": [
+            "export function run(): int32 { const { a = 1 } = { a: 2 }; return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN02", "at": "1", "start": 43, "end": 44, "related": [] }
+          ]
+        },
+        {
+          "name": "a-rest-without-fields",
+          "source": [
+            "export function run(): int32 { const { a, ...others } = { a: 2 }; return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN02", "at": "...others", "start": 42, "end": 51, "related": [] }
+          ]
+        },
+        {
+          "name": "a-rest-of-a-place",
+          "source": [
+            "export function run(p: { a: int32, b: int32 }): int32 { const { a, ...others } = p; return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN03", "at": "...others", "start": 67, "end": 76, "related": [] }
+          ]
+        },
+        {
+          "name": "a-rest-of-a-list-that-is-lent",
+          "source": [
+            "export function run(p: int32[]): int32 { const [a, ...others] = p; return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN03", "at": "...others", "start": 51, "end": 60, "related": [] }
+          ]
+        },
+        {
+          "name": "a-class-with-a-hook",
+          "source": [
+            "class Two { a: int32; constructor() { this.a = 1; } @drop close(this: mut<Two>): void {} }",
+            "export function run(): int32 { const { a } = new Two(); return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN03", "at": "{ a }", "start": 128, "end": 133, "related": [{ "at": "close", "start": 58, "end": 63 }] }
+          ]
+        },
+        {
+          "name": "a-class-that-is-finished",
+          "source": [
+            "class Two { a: int32; constructor() { this.a = 1; } @finish close(this: owned<Two>): void {} }",
+            "export function run(): int32 { const { a } = new Two(); return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN03", "at": "{ a }", "start": 132, "end": 137, "related": [{ "at": "Two", "start": 6, "end": 9 }] }
+          ]
+        },
+        {
+          "name": "a-shared-class",
+          "source": [
+            "@reference class Two { a: int32; constructor() { this.a = 1; } }",
+            "export function run(): int32 { const { a } = new Two(); return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN03", "at": "{ a }", "start": 102, "end": 107, "related": [{ "at": "Two", "start": 17, "end": 20 }] }
+          ]
+        },
+        {
+          "name": "a-field-with-a-loan",
+          "source": [
+            "class Two { a: borrow<string, a>; constructor(a: string) { this.a = a; } }",
+            "export function run(s: string): int32 { const { a } = new Two(s); return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN03", "at": "{ a }", "start": 121, "end": 126, "related": [{ "at": "a", "start": 12, "end": 13 }] }
+          ]
+        },
+        {
+          "name": "a-loan-for-change",
+          "source": [
+            "class Two { a: int32; constructor() { this.a = 1; } }",
+            "export function run(p: mut<Two>): int32 { const { a }: mut<Two> = p; return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN03", "at": "mut<Two>", "start": 109, "end": 117, "related": [] }
+          ]
+        },
+        {
+          "name": "a-type-that-does-not-fit",
+          "source": [
+            "export function run(): int32 { const { a }: { a: string } = { a: 1 }; return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "1", "start": 65, "end": 66, "related": [] }
+          ]
+        },
+        {
+          "name": "a-default-of-another-type",
+          "source": [
+            "export function run(p: { a: int32 | null }): int32 { const { a = \"x\" } = p; return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "\"x\"", "start": 65, "end": 68, "related": [{ "at": "a", "start": 61, "end": 62 }] }
+          ]
+        },
+        {
+          "name": "a-name-before-its-value",
+          "source": [
+            "export function run(): int32 { const { a = b, b } = make(); return b; }",
+            "function make(): { a: int32 | null, b: int32 } { return { a: null, b: 1 }; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "b", "start": 43, "end": 44, "related": [{ "at": "b", "start": 46, "end": 47 }] }
+          ]
+        },
+        {
+          "name": "a-name-that-is-not-there",
+          "source": [
+            "export function run(): int32 { const { a } = missing; return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND04", "at": "missing", "start": 45, "end": 52, "related": [] }
+          ]
+        },
+        {
+          "name": "a-constant-is-not-written-to",
+          "source": [
+            "export function run(): int32 { const { a } = { a: 1 }; a = 2; return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL02", "at": "a", "start": 55, "end": 56, "related": [{ "at": "a", "start": 39, "end": 40 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

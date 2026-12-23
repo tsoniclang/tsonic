@@ -1,0 +1,396 @@
+{
+  "rules": [
+    {
+      "rule": "A pattern takes a new value apart",
+      "cases": [
+        {
+          "name": "every-field",
+          "source": [
+            "function make(n: int32): { a: int32, b: string } { return { a: n, b: \"xy\" }; }",
+            "export function run(n: int32): string { const { a, b } = make(n); return a === 1 ? b : \"other\"; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [1], "gives": "xy" }, { "call": "run", "with": [2], "gives": "other" }]
+        },
+        {
+          "name": "nested-and-renamed",
+          "source": [
+            "function make(): { a: { c: string, d: int32 }, b: int32 } { return { a: { c: \"q\", d: 4 }, b: 2 }; }",
+            "export function run(): int32 { const { a: { c, d: e }, b: z } = make(); return c === \"q\" ? e * 10 + z : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 42 }]
+        },
+        {
+          "name": "a-default",
+          "source": [
+            "function make(x: int32 | null): { a: int32 | null, b: int32 } { return { a: x, b: 3 }; }",
+            "export function run(x: int32 | null): int32 { const { b, a = b + 4 } = make(x); return a * 10 + b; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [2], "gives": 23 }, { "call": "run", "with": [null], "gives": 73 }]
+        },
+        {
+          "name": "a-default-that-is-not-evaluated",
+          "source": [
+            "class Count { n: int32; constructor() { this.n = 0; } }",
+            "function next(c: mut<Count>): int32 { c.n += 1; return c.n; }",
+            "function make(x: int32 | null): { a: int32 | null } { return { a: x }; }",
+            "export function run(x: int32 | null): int32 { let c = new Count(); const { a = next(c) } = make(x); return a * 10 + c.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [4], "gives": 40 }, { "call": "run", "with": [null], "gives": 11 }]
+        },
+        {
+          "name": "a-default-of-a-part-with-parts",
+          "source": [
+            "function make(x: int32): { p: { a: int32 } | null } { if (x === 0) return { p: null }; return { p: { a: x } }; }",
+            "export function run(x: int32): int32 { const { p: { a } = { a: 9 } } = make(x); return a; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 9 }, { "call": "run", "with": [3], "gives": 3 }]
+        },
+        {
+          "name": "the-rest-is-a-record",
+          "source": [
+            "function make(): { a: int32, b: string, c: int32 } { return { a: 1, b: \"x\", c: 3 }; }",
+            "export function run(): int32 { const { a, ...others } = make(); return others.b === \"x\" ? others.c * 10 + a : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 31 }]
+        },
+        {
+          "name": "a-rest-with-names-again",
+          "source": [
+            "function make(): { a: int32, b: int32, c: int32 } { return { a: 1, b: 2, c: 3 }; }",
+            "export function run(): int32 { const { a, ...rest } = make(); const { b, ...last } = move(rest); const { c } = last; return a * 100 + b * 10 + c; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 123 }]
+        },
+        {
+          "name": "a-class",
+          "source": [
+            "class Point { readonly x: int32; readonly y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }",
+            "export function run(): int32 { const { y, x } = new Point(1, 2); return x * 10 + y; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "the-rest-of-a-class-has-the-public-fields",
+          "source": [
+            "class Point { private readonly z: int32; readonly x: int32; readonly y: int32; constructor(x: int32, y: int32) { this.z = 5; this.x = x; this.y = y; } sum(): int32 { return this.x + this.z; } }",
+            "export function run(): int32 { const { x, ...rest } = new Point(1, 2); const only: { y: int32 } = rest; return x * 10 + only.y; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "a-field-is-moved-out",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Two { a: Box; b: Box; constructor() { this.a = new Box(1); this.b = new Box(2); } }",
+            "export function run(): int32 { const { b } = new Two(); let c = move(b); c.n += 5; return c.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 7 }]
+        },
+        {
+          "name": "with-let",
+          "source": [
+            "function make(): { a: int32, b: int32 } { return { a: 1, b: 2 }; }",
+            "export function run(): int32 { let { a, b } = make(); a = b * 10; b = 3; return a + b; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 23 }]
+        },
+        {
+          "name": "a-written-type",
+          "source": [
+            "export function run(): int32 { const { a, b }: { a: int32, b: int32 | null } = { a: 1, b: null }; return b === null ? a : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "the-value-is-evaluated-once",
+          "source": [
+            "class Count { n: int32; constructor() { this.n = 0; } }",
+            "function next(c: mut<Count>): { a: int32, b: int32 } { c.n += 1; return { a: c.n, b: c.n * 2 }; }",
+            "export function run(): int32 { let c = new Count(); const { a, b } = next(c); return c.n * 100 + a * 10 + b; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 112 }]
+        },
+        {
+          "name": "the-order-of-release-of-names",
+          "source": [
+            "class Item { log: Shared<Atomic<int32>>; k: int32; constructor(log: owned<Shared<Atomic<int32>>>, k: int32) { this.log = move(log); this.k = k; } @drop close(this: mut<Item>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }",
+            "function use(log: Shared<Atomic<int32>>): void { const { c, a } = { a: new Item(copy(log), 1), b: new Item(copy(log), 2), c: new Item(copy(log), 3), d: new Item(copy(log), 4) }; }",
+            "export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); use(log); return log.value.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4213 }]
+        },
+        {
+          "name": "a-function-in-a-field",
+          "source": [
+            "function make(): { run: (x: int32) => int32 } { return { run: x => x + 1 }; }",
+            "export function run(): int32 { const { run: go } = make(); return go(2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "a-default-that-fails-releases-everything",
+          "source": [
+            "class Item { log: Shared<Atomic<int32>>; k: int32; constructor(log: owned<Shared<Atomic<int32>>>, k: int32) { this.log = move(log); this.k = k; } @drop close(this: mut<Item>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }",
+            "function no(): int32 { throw new Error(\"no\"); }",
+            "function make(log: Shared<Atomic<int32>>): { a: Item, b: int32 | null, c: Item, d: Item } { return { a: new Item(copy(log), 1), b: null, c: new Item(copy(log), 3), d: new Item(copy(log), 4) }; }",
+            "function use(log: Shared<Atomic<int32>>): void { const { c, b = no(), a } = make(log); }",
+            "export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); try { use(log); } catch (error) { return log.value.load(); } return 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4130 }]
+        }
+      ]
+    },
+    {
+      "rule": "A pattern on a place",
+      "cases": [
+        {
+          "name": "fields-of-an-input",
+          "source": [
+            "export function run(n: int32): int32 { return f({ a: n, b: \"xy\" }); }",
+            "function f(p: { a: int32, b: string }): int32 { const { a, b } = p; return b === \"xy\" ? a : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [5], "gives": 5 }]
+        },
+        {
+          "name": "each-name-has-its-own-loan",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Two { a: Box; b: Box; constructor() { this.a = new Box(1); this.b = new Box(2); } }",
+            "function f(t: mut<Two>): int32 { const { a } = t; t.b = new Box(4); return a.n * 10 + t.b.n; }",
+            "export function run(): int32 { let t = new Two(); return f(t); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 14 }]
+        },
+        {
+          "name": "the-storage-of-a-name-changes",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Two { a: Box; b: Box; constructor() { this.a = new Box(1); this.b = new Box(2); } }",
+            "export function run(t: mut<Two>): int32 { const { a, b } = t; t.a = new Box(4); return a.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "a.n", "start": 239, "end": 242, "related": [{ "at": "a", "start": 202, "end": 203 }] }
+          ]
+        },
+        {
+          "name": "let-of-something-that-is-lent",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Two { a: Box; b: Box; constructor() { this.a = new Box(1); this.b = new Box(2); } }",
+            "export function run(t: Two): int32 { let { a } = t; return a.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "a", "start": 195, "end": 196, "related": [{ "at": "a", "start": 74, "end": 75 }] }
+          ]
+        },
+        {
+          "name": "let-of-a-number",
+          "source": [
+            "class Two { a: int32; b: int32; constructor() { this.a = 1; this.b = 2; } }",
+            "export function run(): int32 { const t = new Two(); let { a } = t; a += 5; return t.a * 10 + a; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 16 }]
+        },
+        {
+          "name": "a-narrowed-place",
+          "source": [
+            "function f(p: { a: int32 } | null): int32 { if (p === null) return 0; const { a } = p; return a; }",
+            "export function run(n: int32): int32 { return n === 0 ? f(null) : f({ a: n }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 0 }, { "call": "run", "with": [4], "gives": 4 }]
+        },
+        {
+          "name": "a-narrowed-field",
+          "source": [
+            "function f(p: { a: int32 | null }): int32 { if (p.a === null) return 0; const { a } = p; return a; }",
+            "export function run(n: int32 | null): int32 { return f({ a: n }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [null], "gives": 0 }, { "call": "run", "with": [4], "gives": 4 }]
+        },
+        {
+          "name": "a-default-of-a-place",
+          "source": [
+            "function f(p: { a: int32 | null, b: int32 }): int32 { const { a = 7, b } = p; return a * 10 + b; }",
+            "export function run(n: int32 | null): int32 { return f({ a: n, b: 1 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [null], "gives": 71 }, { "call": "run", "with": [2], "gives": 21 }]
+        },
+        {
+          "name": "a-default-that-is-new",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(p: { a: Box | null }): int32 { const { a = new Box(1) } = p; return a.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "a", "start": 121, "end": 122, "related": [{ "at": "p: { a: Box | null }", "start": 82, "end": 102 }] }
+          ]
+        },
+        {
+          "name": "a-loan-from-a-call",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Two { a: Box; b: Box; constructor() { this.a = new Box(1); this.b = new Box(2); } }",
+            "class Holder { two: Two; count: int32; constructor() { this.two = new Two(); this.count = 0; } get(this: mut<Holder>): borrow<Two, this> { this.count += 1; return this.two; } }",
+            "export function run(): int32 { let h = new Holder(); const { a, b } = h.get(); const sum = a.n * 10 + b.n; return h.count * 100 + sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 112 }]
+        },
+        {
+          "name": "a-class-with-a-private-field",
+          "source": [
+            "class Point { private readonly z: int32; readonly x: int32; constructor(x: int32) { this.z = 5; this.x = x; } both(): int32 { const { x } = this; return x * 10 + this.z; } }",
+            "export function run(): int32 { return new Point(3).both(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 35 }]
+        },
+        {
+          "name": "a-place-or-a-new-value",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Two { a: Box; b: Box; constructor() { this.a = new Box(1); this.b = new Box(2); } }",
+            "export function run(t: Two, c: boolean): int32 { const { a, b } = c ? t : new Two(); return a.n + b.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "t", "start": 222, "end": 223, "related": [{ "at": "t: Two", "start": 172, "end": 178 }] }
+          ]
+        },
+        {
+          "name": "two-places",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Two { a: Box; b: Box; constructor(n: int32) { this.a = new Box(n); this.b = new Box(2); } }",
+            "export function run(c: boolean): int32 { const s = new Two(3); const t = new Two(4); const { a, b } = c ? s : t; return a.n * 10 + b.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 32 }, { "call": "run", "with": [false], "gives": 42 }]
+        },
+        {
+          "name": "a-bound-with-fields",
+          "source": [
+            "function f<T extends { a: int32, b: int32 }>(p: T): int32 { const { b, a } = p; return a * 10 + b; }",
+            "export function run(): int32 { return f({ a: 1, b: 2, c: 3 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "a-new-value-of-an-open-type",
+          "source": [
+            "export function run<T extends { a: int32 }>(p: owned<T>): int32 { const { a } = move(p); return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN03", "at": "{ a }", "start": 72, "end": 77, "related": [] }
+          ]
+        },
+        {
+          "name": "an-open-type-without-fields",
+          "source": [
+            "export function run<T>(p: T): int32 { const { a } = p; return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN01", "at": "{ a }", "start": 44, "end": 49, "related": [{ "at": "p", "start": 52, "end": 53 }] }
+          ]
+        },
+        {
+          "name": "a-shared-object",
+          "source": [
+            "@reference class Two { a: int32; constructor(a: int32) { this.a = a; } }",
+            "export function run(): int32 { const t = new Two(4); const { a } = t; return a; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        },
+        {
+          "name": "an-object-of-this",
+          "source": [
+            "class Two { a: int32; b: int32; constructor() { this.a = 1; this.b = 2; } sum(): int32 { const { a, b } = this; return a * 10 + b; } }",
+            "export function run(): int32 { return new Two().sum(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "a-field-of-a-place",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Two { a: Box; b: Box; constructor() { this.a = new Box(1); this.b = new Box(2); } }",
+            "export function run(): int32 { const t = new Two(); const { a: { n }, b: { n: m } } = t; return n * 10 + m; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "a-loan-does-not-leave-the-function",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Two { a: Box; b: Box; constructor() { this.a = new Box(1); this.b = new Box(2); } }",
+            "export function run(t: Two): Box { const { a } = t; return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "a", "start": 211, "end": 212, "related": [{ "at": "a", "start": 195, "end": 196 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

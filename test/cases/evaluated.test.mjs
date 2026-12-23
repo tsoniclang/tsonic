@@ -44,7 +44,9 @@ function check(text, { call, with: given = [], gives, throws }, index) {
 }
 
 // It counts with an `Atomic`, which the compiler does not evaluate.
-const skipped = ["lists/release:the-last-one-comes-first", "loops/indexed:the-order-of-the-calls", "maps/release:the-order"];
+const skipped = ["lists/release:the-last-one-comes-first", "loops/indexed:the-order-of-the-calls", "maps/release:the-order",
+    "lists/parts:the-release-of-what-is-left", "lists/parts:a-default-before-a-missing-position",
+    "records/parts:the-order-of-release-of-names", "records/parts:a-default-that-fails-releases-everything"];
 
 test("the calls of cases have the same results in the compiler", async () => {
     const wrong = [];

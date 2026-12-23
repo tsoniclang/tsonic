@@ -106,7 +106,9 @@ class PendingBlock {
 }
 
 export function slotName(local: Local): SlotName {
-    return new SlotName(local.name, new Origin(local.site, roleWritten));
+    const name = local.name;
+    if (name === null) throw new Error("Expected a local with a name");
+    return new SlotName(name, new Origin(local.site, roleWritten));
 }
 
 export class Frame {
@@ -129,6 +131,8 @@ export class Frame {
     readonly object: SlotId | null;
     // For the body and for each finalizer that is open one more than the slot of its returns, or zero.
     private results: Uint32Vector;
+    // The block of the names of a pattern while its own scope is open.
+    private naming: ScopeId | null;
     private blocks: List<PendingBlock>;
 
     constructor(body: TypedBody | BodyResult, around: Surroundings, targets: Targets, constants: mut<Arena<Constant>>, reports: mut<Reports>) {
@@ -151,6 +155,7 @@ export class Frame {
         this.object = output.constructing ? builder.result(output.type, output.access) : null;
         this.results = new Uint32Vector(0xffff_ffff);
         this.results.append(0);
+        this.naming = null;
         let captures = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(around.inputs); i += 1) {
             const input = rowAt(around.inputs, i);
@@ -208,13 +213,30 @@ export class Frame {
 
     declare(this: mut<Frame>, id: LocalId, local: Local): void {
         if (this.locals.count() + this.outer !== id.position) throw new Error("Unexpected order of local declarations");
-        const scope = this.scope();
+        const inner = this.scope();
+        if (local.name === null) {
+            this.locals.append(this.builder.loan(local.type, local.content, inner));
+            return;
+        }
+        const scope = this.naming ?? inner;
         this.locals.append(this.builder.local(local.type, local.content, slotName(local), scope));
     }
 
     slot(local: LocalId): SlotId {
         const inputs = this.builder.inputCount();
         return this.locals.at(local.position < inputs ? local.position : local.position - this.outer);
+    }
+
+    // The names of the pattern belong to the scope that is open now. Everything else ends with the pattern.
+    beginPattern(this: mut<Frame>): void {
+        const outer = this.scope();
+        this.beginExpression();
+        this.naming = outer;
+    }
+
+    endPattern(this: mut<Frame>, origin: Origin): void {
+        this.naming = null;
+        this.endExpression(origin);
     }
 
     encloses(): boolean { return this.captures.count() !== 0; }

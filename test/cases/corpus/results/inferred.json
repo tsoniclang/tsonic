@@ -485,6 +485,61 @@
           "accepted": true
         }
       ]
+    },
+    {
+      "rule": "A finally that replaces a return",
+      "cases": [
+        {
+          "name": "two-types-wait",
+          "source": [
+            "function f(b: boolean) { try { if (b) return \"a\"; return 2; } finally { return; } }",
+            "export function run(b: boolean): int32 { f(b); return 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 1 }, { "call": "run", "with": [false], "gives": 1 }]
+        },
+        {
+          "name": "two-owners-wait",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Item { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop close(this: mut<Item>): void { this.log.n = this.log.n * 10 + 1; } }",
+            "class Other { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop close(this: mut<Other>): void { this.log.n = this.log.n * 10 + 2; } }",
+            "function f(log: mut<Log>, b: boolean) { try { if (b) return new Item(log); return new Other(log); } finally { return; } }",
+            "export function run(b: boolean): int32 { let log = new Log(); f(log, b); return log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 1 }, { "call": "run", "with": [false], "gives": 2 }]
+        },
+        {
+          "name": "one-in-a-try-with-its-own-finally",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Item { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop close(this: mut<Item>): void { this.log.n = this.log.n * 10 + 1; } }",
+            "class Other { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop close(this: mut<Other>): void { this.log.n = this.log.n * 10 + 2; } }",
+            "class Count { n: int32; constructor() { this.n = 0; } }",
+            "function f(log: mut<Log>, count: mut<Count>, b: boolean) { try { try { if (b) return new Item(log); } finally { count.n += 5; } return new Other(log); } finally { count.n += 1; return; } }",
+            "export function run(b: boolean): int32 { let log = new Log(); let count = new Count(); f(log, count, b); return log.n * 10 + count.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 16 }, { "call": "run", "with": [false], "gives": 26 }]
+        },
+        {
+          "name": "the-inner-finally-replaces-the-first-value",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Item { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop close(this: mut<Item>): void { this.log.n = this.log.n * 10 + 1; } }",
+            "class Other { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop close(this: mut<Other>): void { this.log.n = this.log.n * 10 + 2; } }",
+            "function f(log: mut<Log>, b: boolean) { try { try { if (b) return new Item(log); } finally { if (b) return 3; } return new Other(log); } finally { return; } }",
+            "export function run(b: boolean): int32 { let log = new Log(); f(log, b); return log.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 1 }, { "call": "run", "with": [false], "gives": 2 }]
+        }
+      ]
     }
   ]
 }
