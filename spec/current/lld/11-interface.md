@@ -194,7 +194,7 @@ A description brings no source, so it opens no row. A name of a described module
 | Function | Meaning |
 | --- | --- |
 | `describeModule(project, instance, module, native, content)` | begins a module without a file. `native` is its name for messages, `content` the state of the library. |
-| `declareItem(project, id, name, native, text)` | one function, constant or alias. `name` is the name that `text` declares, `native` the one in the library. |
+| `declareItem(project, id, name, native, text)` | one function without a body, constant or alias. `name` is the name that `text` declares, `native` the one in the library. |
 | `declareType(project, id, name, native, head)` | a class or an interface. `head` is its text without the braces. It is a function of its own, so that a class without a described member is known as one and nobody has to read the text. |
 | `declareMember(project, id, native, text)` | a member of the type that was declared last |
 | `referTo(project, name, id)` | in this module, `name` is the type with this id, which can be in another module |

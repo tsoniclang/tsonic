@@ -19,7 +19,7 @@ import type { Catalog } from "../source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, type Fact } from "../source/facts.js";
 import { inputFormNamed, Item, Items, itemMember, ItemPlace, itemType, itemWhole, memberName, Omission } from "../source/items.js";
 import { type ModuleId, ModuleKey, SourcePaths } from "../source/project.js";
-import { contractExternalClass } from "../syntax/declaration-roles.js";
+import { classRole, contractExternalClass } from "../syntax/declaration-roles.js";
 import { Constructor, Contract, externalOperation, Parameter, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -378,6 +378,13 @@ function external(syntax: Syntax, node: NodeId): boolean {
     return (is<Routine>(data) || is<Constructor>(data)) && externalOperation(data);
 }
 
+// A function or a class of the program. A library is described and has no code here.
+function coded(syntax: Syntax, node: NodeId): boolean {
+    const data = syntax.production(node);
+    if (is<Contract>(data) && !classRole(data.role)) return false;
+    return is<Contract | Routine | Constructor>(data) && !external(syntax, node);
+}
+
 // The one declaration of a file with this name. A name with types also chooses between overloads.
 function named(syntax: Syntax, file: uint32, name: string): NodeId | null {
     const typed = findUnits(name, "(", 0) !== null;
@@ -419,6 +426,7 @@ function follow(syntax: mut<Syntax>, file: uint32, row: DescribedInput, start: u
         const member = item.place.form.same(itemMember);
         const placed = begins !== null && syntax.span(node).start() === begins && member === (owner !== null);
         if (!placed || (!member && spelling(syntax, definitionName(syntax, node)) !== item.name)) return invalid(row, id, "declaration");
+        if (!member && coded(syntax, node)) return invalid(row, id, "declaration");
         if (item.place.form.same(itemType)) head = position;
         syntax.items.place(node.position, start + next);
         next += 1;
