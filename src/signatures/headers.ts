@@ -15,6 +15,7 @@ import { type ThreadClaim } from "./threads.js";
 import { checkCallbacks } from "./callbacks.js";
 import { checkClass, checkValues, ruleOf } from "./categories.js";
 import { contractOf, ExternalHead } from "./external.js";
+import { endingTypes } from "./growth.js";
 import { declareLayouts } from "./origin-paths.js";
 import { typeOrder } from "../names/type-order.js";
 import type { Bindings } from "../names/scopes.js";
@@ -305,6 +306,13 @@ export class HeaderTasks {
 
     finishStorage(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
         if (this.members.storage.complete) throw new Error("Storage already closed");
+        const ends = endingTypes(bindings, this.view(), reports);
+        if (ends === null) return false;
+        // Nothing can be closed. The finding ends the check before anybody asks for storage.
+        if (!ends) {
+            this.members.storage.complete = true;
+            return true;
+        }
         if (!reports.hasErrors() && !this.members.storage.components(bindings, this.table,
             this.signatures.annotations, reports)) return false;
         const valid = this.members.storage.close(bindings, this.table, this.signatures.annotations, reports);

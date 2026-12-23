@@ -2313,6 +2313,17 @@ generics/capabilities:scalar-copy-keeps-constant-bits-1
 generics/capabilities:scalar-copy-keeps-constant-bits-2
 generics/captured-projection:explicit-generic-closure
 generics/captured-projection:inferred-generic-closure
+generics/endless-types:class-in-a-function-type
+generics/endless-types:class-in-use
+generics/endless-types:class-that-nobody-uses
+generics/endless-types:exchanged-arguments
+generics/endless-types:fixed-argument
+generics/endless-types:grows-into-another-class
+generics/endless-types:interface
+generics/endless-types:interface-in-use
+generics/endless-types:method-of-a-class
+generics/endless-types:same-argument
+generics/endless-types:two-classes
 generics/instances:answers-of-two-instances
 generics/instances:equal-callable-signatures-do-not
 generics/instances:implementation-of-each-argument

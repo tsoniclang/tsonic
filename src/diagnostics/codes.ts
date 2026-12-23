@@ -84,6 +84,7 @@ export const issueOP02 = new DiagnosticCode("OP02", 70);
 export const issueOP03 = new DiagnosticCode("OP03", 71);
 export const issueSIG10 = new DiagnosticCode("SIG10", 72);
 export const issueSIG11 = new DiagnosticCode("SIG11", 133);
+export const issueSIG12 = new DiagnosticCode("SIG12", 150);
 export const issueBOUND01 = new DiagnosticCode("BOUND01", 73);
 export const issueCALL06 = new DiagnosticCode("CALL06", 74);
 export const issueLOOP01 = new DiagnosticCode("LOOP01", 75);
