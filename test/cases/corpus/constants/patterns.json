@@ -216,6 +216,70 @@
         {"name": "a-circle-of-two-modules", "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import { c } from \"./other.js\"; export const [a, b] = [c, 1]; export function run(): int32 { return a; }"}, {"instance": "app", "module": "other", "logical": "other.ts", "path": "src/other.ts", "text": "import { a } from \"./entry.js\"; export const { c } = { c: a };"}], "library": true, "refused": [{"code": "CONST01", "at": "[a, b]", "start": 45, "end": 51, "related": [{"at": "c", "start": 55, "end": 56}, {"module": ["app", "other"], "at": "a", "start": 58, "end": 59}]}]},
         {"name": "the-field-is-not-the-name", "modules": [{"instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import { rest } from \"./sizes.js\"; export function run(): int32 { return rest; }"}, {"instance": "app", "module": "sizes", "logical": "sizes.ts", "path": "src/sizes.ts", "text": "export const { rest: other } = { rest: 1 };"}], "library": true, "refused": [{"code": "LINK03", "at": "rest", "start": 9, "end": 13, "related": []}]}
       ]
+    },
+    {
+      "rule": "Whether a pattern of a module gives a name",
+      "cases": [
+        {
+          "name": "no-name",
+          "source": [
+            "const [,] = [1]; export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN02", "at": "[,]", "start": 6, "end": 9, "related": [] }
+          ]
+        },
+        {
+          "name": "no-name-exported",
+          "source": [
+            "export const [,] = [1]; export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN02", "at": "[,]", "start": 13, "end": 16, "related": [] }
+          ]
+        },
+        {
+          "name": "no-name-inside",
+          "source": [
+            "const [[,]] = [[1]]; export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN02", "at": "[[,]]", "start": 6, "end": 11, "related": [] }
+          ]
+        },
+        {
+          "name": "no-name-in-a-field",
+          "source": [
+            "const { a: [,] } = { a: [1] }; export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN02", "at": "{ a: [,] }", "start": 6, "end": 16, "related": [] }
+          ]
+        },
+        {
+          "name": "gaps-and-a-name",
+          "source": [
+            "const [, b, ,] = [1, 2, 3]; const { a: [, c] } = { a: [4, 5] }; export function run(): int32 { return b * 10 + c; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 25 }]
+        },
+        {
+          "name": "no-name-in-a-function",
+          "source": [
+            "function two(): int32[2] { return [1, 2]; }",
+            "export function run(): int32 { const [,,] = two(); const [,] = [3]; return 6; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6 }]
+        }
+      ]
     }
   ]
 }

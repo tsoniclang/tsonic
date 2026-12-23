@@ -435,16 +435,21 @@ export function named(context: mut<Context>, rows: mut<TypedRows>, node: NodeId,
 }
 
 // `const { a, b } = value` of a module. The value of the body is a record of all new names, each with a value of its own.
+// Nothing could use a pattern without a name.
 export function record(context: mut<Context>, rows: mut<TypedRows>, given: Given, reports: mut<Reports>): Divided | null {
     const site = context.bindings.syntax().span(given.pattern);
+    let names = new IdList<Node>();
+    partNames(context.bindings.syntax(), given.pattern, names);
+    if (names.count() === 0) {
+        reports.report(Finding.plain(issuePATTERN02, site, null));
+        return null;
+    }
     let naming = new Naming(rows, moduleNames);
     context.exits.openScope();
     naming.declared(context, rows, given, reports);
     const group = naming.close(context, rows, given.pattern, reports);
     closeScope(context, site, reports);
     if (group === null) return null;
-    let names = new IdList<Node>();
-    partNames(context.bindings.syntax(), given.pattern, names);
     let all = new Gathering();
     for (let position: uint32 = 0; position < names.count(); position += 1) {
         const syntax = context.bindings.syntax();
