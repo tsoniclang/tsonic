@@ -1,4 +1,5 @@
 import { Id } from "../base/id.js";
+import { compareScalars } from "../base/text-order.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Join } from "../core/build.js";
 import { BuiltInTarget, type Call } from "../core/call.js";
@@ -75,19 +76,6 @@ function counted(text: string, bytes: boolean): uint32 {
         if (bytes) count += byteWidth(scalar);
         else count += 1;
         offset += width(scalar);
-    }
-}
-
-// By the numbers of the characters: 0 for the same text, 1 if the left one comes first, 2 otherwise.
-function order(left: string, right: string): uint32 {
-    let offset: uint32 = 0;
-    while (true) {
-        const first = scalarAt(left, offset);
-        const second = scalarAt(right, offset);
-        if (first === null) return second === null ? 0 : 1;
-        if (second === null) return 2;
-        if (first !== second) return first < second ? 1 : 2;
-        offset += width(first);
     }
 }
 
@@ -323,8 +311,8 @@ class TextCall {
         if (operation.same(builtEndsWith)) {
             return this.give(machine, source, truth(length <= size && startsAt(text, size - length, other)));
         }
-        const relation = order(text, other);
-        const sign = relation === 0 ? new NumericBits(0, 0) : relation === 2 ? new NumericBits(0, 1) : new NumericBits(0, 0xffff_ffff);
+        const relation = compareScalars(text, other);
+        const sign = relation === 0 ? new NumericBits(0, 0) : relation > 0 ? new NumericBits(0, 1) : new NumericBits(0, 0xffff_ffff);
         return this.give(machine, source, Scalar.number(domainInt32, sign));
     }
 

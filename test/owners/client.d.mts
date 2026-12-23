@@ -214,6 +214,7 @@ export class Components {
     end(group: uint32): uint32;
     file(position: uint32): uint32;
 }
+export class CopyRequirement { private constructor(); private readonly brand: void; }
 export class Counter {
     private readonly brand: void; constructor(dimension: Budget, ceiling: uint32);
     used(): uint32;
@@ -468,6 +469,10 @@ export class TypeId {
     constructor(ordinal: uint32); private readonly brand: void;
     readonly position: uint32;
 }
+export class RecordFields {
+    private readonly brand: void; constructor();
+    append(this: mut<RecordFields>, name: string, type: TypeId): void;
+}
 export class TypeList {
     private readonly brand: void; constructor();
     append(this: mut<TypeList>, type: TypeId): void;
@@ -490,6 +495,10 @@ export class Types {
     domain(id: TypeId): uint32;
     parameterAccess(id: TypeId, position: uint32): PassingMode;
     library(this: mut<Types>, kind: Kind, actuals: TypeList): TypeId;
+    record(this: mut<Types>, fields: RecordFields, reports: mut<Reports>, span: Span): TypeId | null;
+    fieldName(record: TypeId, position: uint32): string;
+    fieldPosition(record: TypeId, name: string): uint32 | null;
+    union(this: mut<Types>, members: TypeList, reports: mut<Reports>, span: Span): TypeId | null;
     layouts: OriginLayouts;
 }
 export class Uint32Vector {
@@ -546,6 +555,7 @@ export function stateNumber(project: mut<SourceProject>, id: string, position: u
 export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void;
 export function admitLimits(input: ProjectInput, problems: mut<Problems>): ProjectLimits | null;
 export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null;
+export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean;
 export function comparison(operator: NumericOperator): boolean;
 export function decodeSource(bytes: InputBytes, byteLimit: uint32): Choice<SourceText, boolean>;
 export function encodeLiteral(value: Literal, negative: boolean, domain: NumericDomain): NumericBits | null;

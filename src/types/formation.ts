@@ -1,6 +1,7 @@
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
+import { OrderedPositions } from "../base/order.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
@@ -13,11 +14,12 @@ import { kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNeve
     kindUInt32, kindVoid, kindWildcard, type Kind, libraryArity, numeric, kindEntry } from "./domains.js";
 import { Environments, type Environment } from "./environments.js";
 import { OriginLayouts, ResultBindings, type ResultBinding, type ResultBindingId } from "./origins.js";
+import { type RecordFields, Records } from "./records.js";
 import { Sequences } from "./sequences.js";
-import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Primitive, SelfType, Signature,
+import { Application, ClassType, ConstructorType, InterfaceType, LibraryType, Primitive, RecordType, SelfType, Signature,
     StaticValue, TypeRow, UnionType, Variable, Wildcard, sameTypeId, type Input, type ParameterList,
-    type PassingMode, type TypeId, type TypeList, type TypeRange } from "./type-rows.js";
-import { normalized } from "./unions.js";
+    type PassingMode, type RecordNames, type TypeId, type TypeList, type TypeRange } from "./type-rows.js";
+import { admitOrdering, normalized } from "./unions.js";
 import { Scalar } from "./value.js";
 
 export class Types {
@@ -44,6 +46,8 @@ export class Types {
     private interfaces: PairIndex;
     private libraries: PairIndex;
     private unions: PairIndex;
+    private records: Records;
+    private recordTypes: PairIndex;
 
     constructor() {
         this.bounds = new TypeBounds();
@@ -69,6 +73,8 @@ export class Types {
         this.interfaces = new PairIndex();
         this.libraries = new PairIndex();
         this.unions = new PairIndex();
+        this.records = new Records();
+        this.recordTypes = new PairIndex();
     }
 
     count(): uint32 { return this.rows.count(); }
@@ -378,6 +384,7 @@ export class Types {
         if (is<InterfaceType>(shape)) return shape.actuals;
         if (is<LibraryType>(shape)) return shape.actuals;
         if (is<Application>(shape)) return shape.actuals;
+        if (is<RecordType>(shape)) return shape.fields;
         throw new Error("Expected an application");
     }
 
@@ -387,6 +394,37 @@ export class Types {
         const range = is<TypeRange>(id) ? id : this.actuals(id);
         return this.sequences.argument(range, position);
     }
+
+    // The names are different. The types of the fields are the arguments of the record, in the order of the names.
+    record(this: mut<Types>, fields: RecordFields, reports: mut<Reports>, span: Span): TypeId | null {
+        const count = fields.count();
+        if (!admitOrdering(count, reports, span)) return null;
+        const order = new OrderedPositions(count, (left, right) => fields.compare(left, right));
+        let types = new IdList<TypeRow>();
+        for (let position: uint32 = 0; position < count; position += 1) types.append(fields.type(order.at(position)));
+        const names = this.records.names(fields, order);
+        return this.recordOf(names, types);
+    }
+
+    // The record with these names and other types.
+    recordOf(this: mut<Types>, names: RecordNames, types: TypeList): TypeId {
+        if (types.count() !== names.count) throw new Error("Wrong number of fields");
+        const domain = this.sequences.intern(types);
+        const index = this.count();
+        const known = this.recordTypes.insert(names.set, domain, index);
+        if (known !== null) return new Id<TypeRow>(known);
+        const range = this.sequences.retain(this.rows, domain, types);
+        return this.rows.add(new TypeRow(new RecordType(names, range), range.open, range.patterned));
+    }
+
+    recordNames(id: TypeId): RecordNames {
+        const shape = this.at(id).shape;
+        if (!is<RecordType>(shape)) throw new Error("Expected a record");
+        return shape.names;
+    }
+
+    fieldName(record: TypeId, position: uint32): string { return this.records.name(this.recordNames(record), position); }
+    fieldPosition(record: TypeId, name: string): uint32 | null { return this.records.position(this.recordNames(record), name); }
 
     private alternatives(id: TypeId): TypeRange {
         const shape = this.at(id).shape;

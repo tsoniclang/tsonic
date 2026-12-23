@@ -1,4 +1,4 @@
-import type { ArithmeticPolicy, Budget, DiagnosticCode, Fault, Kind, NumericDomain, NumericOperator, PassingMode, Activity } from "./client.mjs";
+import type { ArithmeticPolicy, Budget, CopyRequirement, DiagnosticCode, Fault, Kind, NumericDomain, NumericOperator, PassingMode, Activity } from "./client.mjs";
 
 export const budgetBytes: Budget;
 export const budgetDiagnostics: Budget;
@@ -17,10 +17,12 @@ export const domainUInt16: NumericDomain;
 export const domainUInt32: NumericDomain;
 export const domainUInt64: NumericDomain;
 export const domainUInt8: NumericDomain;
+export const explicitCopy: CopyRequirement;
 export const faultConversionRange: Fault;
 export const faultOverflow: Fault;
 export const faultShiftRange: Fault;
 export const faultZeroDivisor: Fault;
+export const implicitCopy: CopyRequirement;
 export const issueSYN03: DiagnosticCode;
 export const kindBoolean: Kind;
 export const kindGuard: Kind;
@@ -28,6 +30,7 @@ export const kindInt16: Kind;
 export const kindInt32: Kind;
 export const kindInt8: Kind;
 export const kindNever: Kind;
+export const kindShared: Kind;
 export const kindString: Kind;
 export const kindVoid: Kind;
 export const modeChecked: ArithmeticPolicy;
