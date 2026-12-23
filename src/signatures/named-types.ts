@@ -6,10 +6,11 @@ import { typeParameterCount } from "../names/inputs.js";
 import { type TypeId, type TypeList } from "../types/type-rows.js";
 import { is, Error, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { type TypeBinding, type TypeBinder, type DeclaredType, typeSource } from "../names/symbol.js";
-import { Kind, libraryKind, scalarDomain, atomicDomain, kindVoid, kindWildcard } from "../types/domains.js";
+import { Kind, libraryKind, scalarDomain, atomicDomain, kindVoid, kindWildcard, hasEntries } from "../types/domains.js";
 import { libraryAtomic, libraryTask } from "../names/standard.js";
 import { chargeSubstitution } from "../diagnostics/dimensions.js";
-import { issueCAP01, issueKIND02, issueKIND03, issueRESOURCE01, issueSIG03, issueSIG04, issueSIG08 } from "../diagnostics/codes.js";
+import { issueCAP01, issueKIND02, issueKIND03, issueRESOURCE01, issueSIG03, issueSIG04, issueSIG08,
+    issueMAP01 } from "../diagnostics/codes.js";
 import type { CoreDeclaration } from "../names/core.js";
 import type { Bindings } from "../names/scopes.js";
 import { type NodeId } from "../syntax/node.js";
@@ -17,6 +18,7 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Types } from "../types/formation.js";
 import { Kinds } from "./kinds.js";
+import { isKey } from "../types/keys.js";
 import { inputPosition, lentPosition, sized } from "../types/requirements.js";
 import { Substitutions } from "../types/substitution.js";
 import { Annotations } from "./type-syntax.js";
@@ -106,6 +108,10 @@ export class NamedTypes {
                 if (actual === null) return null;
                 if (target.denotes(libraryAtomic) && !types.kind(actual).same(kindWildcard) && !atomicDomain(types.kind(actual))) {
                     reports.report(Finding.plain(issueRESOURCE01, syntax.span(argument), syntax.span(head)));
+                    return null;
+                }
+                if (index === 1 && hasEntries(libraryKind(target)) && !isKey(types.kind(actual))) {
+                    reports.report(Finding.plain(issueMAP01, syntax.span(argument), syntax.span(head)));
                     return null;
                 }
                 if (target.denotes(libraryTask) && !sized(types, actual, reports, syntax.span(argument))) return null;

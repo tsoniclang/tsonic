@@ -128,7 +128,7 @@ export function discard(machine: mut<Machine>, source: Source, account: mut<Acco
     return null;
 }
 
-// An element that was never written is zero and owns nothing.
+// An element that was never written is zero and owns nothing. Neither does the place of an entry that was removed.
 export function element(machine: mut<Machine>, account: mut<Account>, elements: Elements): void {
     if (elements.left === 0) {
         machine.pop();
@@ -137,7 +137,7 @@ export function element(machine: mut<Machine>, account: mut<Account>, elements: 
     if (!account.takeSteps(1)) return;
     const position = elements.left - 1;
     machine.replace(new Elements(elements.object, elements.type, position));
-    if (!machine.memory.has(elements.object, position)) return;
+    if (!machine.memory.has(elements.object, position) || machine.memory.gap(elements.object, position)) return;
     machine.push(new Discarding(new CellPlace(elements.object, position), elements.type, 0));
 }
 

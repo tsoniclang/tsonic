@@ -23,6 +23,7 @@ import type { RegionId } from "../flow/regions.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import { type Kind, kindNever, kindVoid } from "../types/domains.js";
+import type { BuiltIn } from "../types/operations.js";
 import { type PassingMode, type TypeId, type Input } from "../types/type-rows.js";
 import { BodyResult, TypedBody } from "../typing/body.js";
 import type { ExpressionId } from "../typing/expressions.js";
@@ -79,6 +80,8 @@ export interface Targets {
     alternative(type: TypeId, position: uint32): TypeId;
     access(target: Selected, position: uint32): PassingMode;
     primitive(kind: Kind): TypeId;
+    // How an operation on a value of this type gets the input at this position.
+    passing(operation: BuiltIn, type: TypeId, position: uint32): PassingMode;
     // The inputs and the result of a function type.
     input(type: TypeId, position: uint32): Input;
     output(type: TypeId): PassingMode;

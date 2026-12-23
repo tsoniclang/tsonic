@@ -11,7 +11,7 @@ import { Error, is, type mut } from "../platform/core.js";
 import type { Fault } from "../types/operators.js";
 import type { Account } from "./account.js";
 import { Breaking, Calling, Departure, Draining, Failing, Hooked, InBody, InChoice, InFinalizer, InHandler, InLoop,
-    InScope, Replacing, Requested, scopeEnd, ScopeEnd, Shrinking, Steps } from "./activity.js";
+    InScope, Installing, Replacing, Requested, scopeEnd, ScopeEnd, Shrinking, Steps } from "./activity.js";
 import { close, resultCell } from "./call.js";
 import { booleanAt } from "./compute.js";
 import { codeOf } from "./frame.js";
@@ -154,16 +154,17 @@ function drained(machine: mut<Machine>, source: Source, account: mut<Account>, d
         }
         if (is<ScopeEnd>(then.goal)) machine.advance(source);
         else machine.departure = then;
-    } else if (is<Replacing | Shrinking>(then)) {
+    } else if (is<Replacing | Installing | Shrinking>(then)) {
         if (is<Replacing>(then)) {
             const code = codeOf(source, machine.frame().code);
             store(machine, source, account, code, then.write);
         }
+        if (is<Installing>(then)) machine.memory.write(then.place.object, then.place.position, then.value);
         if (error === null) {
             machine.advance(source);
             return;
         }
-        const operation = is<Replacing>(then) ? then.operation : then.operation;
+        const operation = is<Replacing>(then) ? then.operation : is<Installing>(then) ? then.operation : then.operation;
         machine.pass(operation, wayReleased);
         machine.departure = new Departure(new Edge(operation, wayReleased), new Failing(error));
     } else if (error !== null) machine.blame(error);

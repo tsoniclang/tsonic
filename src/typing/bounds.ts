@@ -7,7 +7,7 @@ import { type borrow, is, move, type mut, type uint32 } from "../platform/core.j
 import type { NodeId } from "../syntax/node.js";
 import { Evaluation } from "../syntax/statement.js";
 import type { Syntax } from "../syntax/tree.js";
-import { lengthVaries } from "../types/domains.js";
+import { insideAt } from "../types/domains.js";
 import { shiftWidth } from "../types/faults.js";
 import type { Types } from "../types/formation.js";
 import type { NumericOperation } from "../types/operators.js";
@@ -49,7 +49,7 @@ export class Bounds {
         if (is<Calculation>(form)) {
             return shiftLimit(this.syntax, row.node, form.operation, known.constant(rows.expressions, form.right));
         }
-        if (!is<Element>(form) || form.bound === null || lengthVaries(this.types.kind(form.bound))) return null;
+        if (!is<Element>(form) || form.bound === null || insideAt(this.types.kind(form.bound)) !== null) return null;
         const value = known.constant(rows.expressions, form.index);
         if (!is<Scalar>(value)) return null;
         const base = rows.expressions.at(form.base).node;

@@ -19,7 +19,7 @@ export class BodyPlace implements ImplicitlyCopyable {
 export class LoanEdge implements ImplicitlyCopyable {
     readonly from: uint32;
     readonly to: uint32;
-    // The way goes into another object: the field of a `@reference` object, an element of a list, or a shared value.
+    // The way goes into another object: the field of a `@reference` object, an element of a list, a value of a map, or a shared value.
     readonly crosses: boolean;
     // What is lent. Null if both are the same loan, or if a release or an operation lends a part.
     readonly place: BodyPlace | null;

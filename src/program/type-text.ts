@@ -4,8 +4,8 @@ import type { Run } from "../core/run.js";
 import { NumericDomain, Library } from "../names/standard.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendText, createText, finishText, type TextPieces } from "../platform/unicode.js";
-import { kindAbsence, kindArray, kindBoolean, kindCallable, kindInterface, kindList, kindNever, kindNominal, kindStaticValue, kindString, kindUnion,
-    kindVoid } from "../types/domains.js";
+import { kindAbsence, kindArray, kindBoolean, kindCallable, kindInterface, kindList, kindNever, kindNominal, kindStaticValue,
+    kindString, kindUnion, kindVoid, kindEntry } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { signedInteger, widthOf } from "../types/numbers.js";
 import { ConstructorType, type PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
@@ -129,6 +129,7 @@ class TypeWriter {
         else if (kind.same(kindString)) this.text("string");
         else if (kind.same(kindAbsence)) this.text("null");
         else if (kind.same(kindNever)) this.text("never");
+        else if (kind.same(kindEntry)) this.text("entry");
         else if (kind.same(kindVoid)) this.text("void");
         else throw new Error("Open type in a program");
     }

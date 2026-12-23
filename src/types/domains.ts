@@ -3,7 +3,7 @@ import type { ConversionRule as ConversionName, TypeKind } from "../platform/voc
 import type { CoreDeclaration } from "../names/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
     domainUInt64, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, librarySlice, libraryShared, libraryWeak,
-    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryError, libraryPosition, NumericDomain,
+    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryError, libraryPosition, libraryMap, librarySet, NumericDomain,
     Library } from "../names/standard.js";
 
 class Builtin implements ImplicitlyCopyable {
@@ -61,6 +61,10 @@ export const kindTask = new Kind(libraryTask);
 export const kindSequence = new Kind(librarySequence);
 export const kindError = new Kind(libraryError);
 export const kindPosition = new Kind(libraryPosition);
+export const kindMap = new Kind(libraryMap);
+export const kindSet = new Kind(librarySet);
+// One entry of a map or a set, or none. Only the compiler has values of this type.
+export const kindEntry = new Kind(new Builtin("Entry"));
 export const kindSelf = new Kind(new Builtin("Self"));
 export const kindTypeConstructor = new Kind(new Builtin("TypeConstructor"));
 export const kindStaticValue = new Kind(new Builtin("StaticValue"));
@@ -80,6 +84,16 @@ export function numeric(kind: Kind): NumericDomain | null {
 // The number of elements is known only when the program runs.
 export function lengthVaries(kind: Kind): boolean { return kind.same(kindList) || kind.same(kindSlice); }
 export function hasElements(kind: Kind): boolean { return kind.same(kindArray) || lengthVaries(kind); }
+export function hasEntries(kind: Kind): boolean { return kind.same(kindMap) || kind.same(kindSet); }
+// It owns any number of values.
+export function grows(kind: Kind): boolean { return kind.same(kindList) || hasEntries(kind); }
+
+// Which type argument is the type of what is inside: an element, the value of an entry, or the key in a set.
+export function insideAt(kind: Kind): uint32 | null {
+    if (kind.same(kindMap)) return 1;
+    if (hasElements(kind) || kind.same(kindSet)) return 0;
+    return null;
+}
 
 export function scalarDomain(declaration: CoreDeclaration): NumericDomain {
     const value = declaration.meaning;

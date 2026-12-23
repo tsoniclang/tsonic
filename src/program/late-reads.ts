@@ -8,7 +8,7 @@ import type { Constant } from "../core/constant.js";
 import { Advance, Await, Yield } from "../core/control.js";
 import { Inputs } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
-import { ElementStep, type PlaceId, type Taken, TargetStep } from "../core/place.js";
+import { type PlaceId, selector, type Taken, TargetStep } from "../core/place.js";
 import { InputSlot, type Slot, type SlotId, SlotUse, temporarySlot } from "../core/slot.js";
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
@@ -217,9 +217,8 @@ export class LateReads implements ReadRule {
         const place = body.places.at(id);
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
             const step = body.steps.at(body.pool.at(place.steps, position));
-            if (!is<ElementStep>(step)) continue;
-            const index = step.index;
-            if (!is<Id<Slot>>(index)) continue;
+            const index = selector(step);
+            if (index === null) continue;
             const found = this.inside(index, new LateRead(index, time, needWay, false));
             for (let row: uint32 = 0; row < rowCount(found); row += 1) {
                 const inner = rowAt(found, row);

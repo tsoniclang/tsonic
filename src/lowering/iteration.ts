@@ -6,14 +6,14 @@ import { Arithmetic, Compare } from "../core/compute.js";
 import { Advance, BreakExit, Choose, Leave, Loop as Repeat, Scope, Yield } from "../core/control.js";
 import type { LoopId, ScopeId } from "../core/marks.js";
 import { Origin, roleWritten } from "../core/origin.js";
-import { ElementStep, type Operand, type Taken } from "../core/place.js";
+import { ElementStep, type Operand, type Taken, EntryStep } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
 import { domainUInt32 } from "../names/standard.js";
 import { is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { opAdd } from "../syntax/operators.js";
-import { kindBoolean, kindString, kindUInt32 } from "../types/domains.js";
-import { type BuiltIn, builtCodeAt, builtWidth } from "../types/operations.js";
+import { kindBoolean, kindString, kindUInt32, hasEntries, kindEntry } from "../types/domains.js";
+import { type BuiltIn, builtCodeAt, builtWidth, builtFirst, builtFollowing } from "../types/operations.js";
 import { modeWrapping, NumericOperation, relationLess } from "../types/operators.js";
 import { ownedPassing, readPassing, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
@@ -24,6 +24,7 @@ import { lengthOf, unsigned } from "./arrays.js";
 import { granted } from "./expressions.js";
 import type { Frame } from "./frame.js";
 import { extended, through } from "./places.js";
+import { present } from "./resources.js";
 import { read } from "./transfers.js";
 import { install, operand } from "./values.js";
 
@@ -35,7 +36,9 @@ export class Walk implements ImplicitlyCopyable {
     private readonly loop: LoopId;
     // Whether the index counts the units of a text. Then it goes on with each character.
     private readonly characters: boolean;
-    // The source. The other two are null for a sequence.
+    // Whether the index is an entry of a map or a set.
+    private readonly entries: boolean;
+    // The source. The index is null for a sequence, and the count also for entries.
     private readonly source: SlotId;
     private readonly index: SlotId | null;
     private readonly count: Operand | null;
@@ -44,9 +47,12 @@ export class Walk implements ImplicitlyCopyable {
         this.origin = origin;
         this.scope = scope;
         this.source = source;
-        this.characters = count !== null && frame.targets.kind(frame.builder.rows.slots.at(source).type).same(kindString);
         this.count = count;
-        this.index = count === null ? null : first(frame, origin);
+        const kind = frame.targets.kind(frame.builder.rows.slots.at(source).type);
+        const entries = hasEntries(kind);
+        this.characters = kind.same(kindString);
+        this.entries = entries;
+        this.index = entries ? entry(frame, origin, source, null) : count === null ? null : first(frame, origin);
         this.loop = frame.builder.loop();
         this.round = frame.builder.scope();
     }
@@ -73,7 +79,8 @@ export class Walk implements ImplicitlyCopyable {
             frame.emit(new Origin(node, roleWritten), new Scope(scope, block));
             return null;
         }
-        const count = bound === null ? null : counted(frame, origin, kept, bound);
+        const entries = bound !== null && hasEntries(frame.targets.kind(bound));
+        const count = bound === null || entries ? null : counted(frame, origin, kept, bound);
         const walk = new Walk(new Origin(node, roleWritten), frame, scope, kept, count);
         frame.begin(scope, walk.loop);
         frame.begin(walk.round, walk.loop);
@@ -84,6 +91,32 @@ export class Walk implements ImplicitlyCopyable {
         frame.arm();
         frame.emit(this.origin, new Leave(new BreakExit(this.loop)));
         return frame.end();
+    }
+
+    private unless(frame: mut<Frame>, valid: SlotId): void {
+        const end = this.leave(frame);
+        const test = frame.builder.place(valid);
+        frame.emit(this.origin, new Choose(test, new Block(0, 0), end));
+    }
+
+    // Loans of the key and of the value of the entry, or only of the key in a set.
+    private entry(frame: mut<Frame>, rows: TypedRows, item: LocalId, index: SlotId): void {
+        const valid = present(frame, this.origin, index);
+        this.unless(frame, valid);
+        this.part(frame, rows, item, index, true);
+        const other = rows.locals.valueOf(item);
+        if (other !== null) this.part(frame, rows, other, index, false);
+    }
+
+    private part(frame: mut<Frame>, rows: TypedRows, item: LocalId, index: SlotId, key: boolean): void {
+        const local = rows.locals.at(item);
+        const map = through(frame, this.source);
+        const step = frame.builder.rows.steps.add(new EntryStep(index, key, local.type));
+        const place = extended(frame, map, step, local.type);
+        const value = read(frame, local.site, place, readPassing);
+        frame.declare(item, local);
+        const slot = frame.slot(item);
+        install(frame, new Origin(local.site, roleWritten), slot, value);
     }
 
     // The next value of the sequence, in a temporary.
@@ -101,15 +134,17 @@ export class Walk implements ImplicitlyCopyable {
         const index = this.index;
         const count = this.count;
         let value: Taken | null = null;
+        if (index !== null && this.entries) {
+            this.entry(frame, rows, item, index);
+            return;
+        }
         if (index === null || count === null) value = this.step(frame, local.type);
         else {
             const logical = frame.targets.primitive(kindBoolean);
             const valid = frame.temporary(logical);
             const position = operand(frame, index);
             frame.emit(this.origin, new Compare(valid, relationLess, domainUInt32, position, count));
-            const end = this.leave(frame);
-            const test = frame.builder.place(valid);
-            frame.emit(this.origin, new Choose(test, new Block(0, 0), end));
+            this.unless(frame, valid);
             if (this.characters) {
                 value = this.character(frame, index);
                 frame.declare(item, local);
@@ -158,7 +193,12 @@ export class Walk implements ImplicitlyCopyable {
         const body = frame.end();
         frame.begin(this.scope, this.loop);
         const index = this.index;
-        if (index !== null && !this.characters) {
+        if (index !== null && this.entries) {
+            frame.beginExpression();
+            const next = entry(frame, this.origin, this.source, index);
+            install(frame, this.origin, index, next);
+            frame.endExpression(this.origin);
+        } else if (index !== null && !this.characters) {
             frame.beginExpression();
             const one = unsigned(frame, 1);
             this.advance(frame, index, one);
@@ -182,6 +222,29 @@ function asked(frame: mut<Frame>, origin: Origin, operation: BuiltIn, one: Taken
     const target = new BuiltInTarget(operation, frame.targets.primitive(kindString));
     frame.emit(origin, new Call(result, target, run));
     return result;
+}
+
+// The first entry in a slot of its own, or in a temporary the one after another.
+function entry(frame: mut<Frame>, origin: Origin, source: SlotId, before: SlotId | null): SlotId {
+    const place = through(frame, source);
+    const map = read(frame, origin.node, place, readPassing);
+    let inputs = new IdList<Taken>();
+    inputs.append(frame.builder.rows.taken.add(map));
+    if (before !== null) {
+        const reached = frame.builder.place(before);
+        const copied = read(frame, origin.node, reached, ownedPassing);
+        inputs.append(frame.builder.rows.taken.add(copied));
+    }
+    const run = frame.builder.rows.pool.run(inputs);
+    const type = frame.targets.primitive(kindEntry);
+    const result = frame.temporary(type);
+    const target = new BuiltInTarget(before === null ? builtFirst : builtFollowing, frame.builder.rows.slots.at(source).type);
+    frame.emit(origin, new Call(result, target, run));
+    if (before !== null) return result;
+    const scope = frame.scope();
+    const kept = frame.builder.kept(type, ownedPassing, scope);
+    install(frame, origin, kept, result);
+    return kept;
 }
 
 function first(frame: mut<Frame>, origin: Origin): SlotId {

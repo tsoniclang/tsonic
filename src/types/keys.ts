@@ -1,0 +1,22 @@
+import { type Kind, kindBoolean, kindMap, kindSet, kindString, numeric, floating } from "./domains.js";
+import type { Types } from "./formation.js";
+import type { BuiltIn } from "./operations.js";
+import { ownedPassing, type PassingMode, readPassing, type TypeId } from "./type-rows.js";
+import type { uint32 } from "../platform/core.js";
+
+// Whether values of this kind can be the keys of a map or a set.
+export function isKey(kind: Kind): boolean {
+    const domain = numeric(kind);
+    return kind.same(kindString) || kind.same(kindBoolean) || (domain !== null && !floating(domain));
+}
+
+// A search only reads a text. A number is smaller than a loan of it.
+export function keyPassing(kind: Kind): PassingMode { return kind.same(kindString) ? readPassing : ownedPassing; }
+
+// How an operation on a value of this type gets the input at this position.
+export function passing(types: Types, operation: BuiltIn, type: TypeId, position: uint32): PassingMode {
+    const mode = operation.inputs.at(position);
+    const kind = types.kind(type);
+    const key = position === 1 && mode.read() && (kind.same(kindMap) || kind.same(kindSet));
+    return key ? keyPassing(types.kind(types.argument(type, 0))) : mode;
+}

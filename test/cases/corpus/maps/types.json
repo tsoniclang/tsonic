@@ -1,0 +1,178 @@
+{
+  "rules": [
+    {
+      "rule": "A key is a text, a truth value or an exact number",
+      "cases": [
+        {
+          "name": "numbers-texts-and-truth-values",
+          "source": "export function run(): uint32 { let a = new Map<string, int32>(); let b = new Map<uint64, string>(); let c = new Set<boolean>(); a.set(\"x\", 1); b.set(2, \"y\"); c.add(true); return a.count + b.count + c.count; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "not-a-fraction",
+          "source": "export function run(items: Map<float64, int32>): void {}",
+          "library": true,
+          "refused": [
+            { "code": "MAP01", "at": "float64", "start": 31, "end": 38, "related": [{ "at": "Map", "start": 27, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "not-a-class",
+          "source": [
+            "class Point { x: int32; constructor() { this.x = 0; } }",
+            "export function run(items: Set<Point>): void {}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "MAP01", "at": "Point", "start": 87, "end": 92, "related": [{ "at": "Set", "start": 83, "end": 86 }] }
+          ]
+        },
+        {
+          "name": "not-a-type-parameter",
+          "source": "export function run<K>(items: Map<K, int32>): void {}",
+          "library": true,
+          "refused": [
+            { "code": "MAP01", "at": "K", "start": 34, "end": 35, "related": [{ "at": "Map", "start": 30, "end": 33 }] }
+          ]
+        },
+        {
+          "name": "not-a-union",
+          "source": "export function run(): void { let a = new Set<string | null>(); }",
+          "library": true,
+          "refused": [
+            { "code": "MAP01", "at": "string | null", "start": 46, "end": 59, "related": [{ "at": "Set", "start": 42, "end": 45 }] }
+          ]
+        },
+        {
+          "name": "the-value-is-any-type",
+          "source": [
+            "class Task1 { name: string; constructor() { this.name = \"a\"; } }",
+            "export function run<T>(a: Map<string, T>, b: Map<int32, Task1>, c: Map<string, Map<string, int32[]>>): uint32 { return a.count + b.count + c.count; }"
+          ],
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "two-type-arguments",
+          "source": "export function run(items: Map<string>): void {}",
+          "library": true,
+          "refused": [{ "code": "SIG03", "at": "Map<string>", "start": 27, "end": 38, "expected": 2, "actual": 1 }]
+        },
+        {
+          "name": "one-type-argument",
+          "source": "export function run(items: Set<string, int32>): void {}",
+          "library": true,
+          "refused": [{ "code": "SIG03", "at": "Set<string, int32>", "start": 27, "end": 45, "expected": 1, "actual": 2 }]
+        }
+      ]
+    },
+    {
+      "rule": "A new map is empty and says its types",
+      "cases": [
+        {
+          "name": "without-type-arguments",
+          "source": "export function run(): void { let a = new Map(); }",
+          "library": true,
+          "refused": [{ "code": "SIG03", "at": "Map", "start": 42, "end": 45, "expected": 2, "actual": 0 }]
+        },
+        {
+          "name": "with-an-input",
+          "source": "export function run(other: Map<string, int32>): void { let a = new Map<string, int32>(other); }",
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "new Map<string, int32>(other)", "start": 63, "end": 92, "related": [{ "at": "Map<string, int32>", "start": 67, "end": 85 }], "expected": 0, "actual": 1 }
+          ]
+        },
+        {
+          "name": "of-a-name-for-the-type",
+          "source": [
+            "type Ages = Map<string, int32>;",
+            "export function run(): uint32 { let a: Ages = new Map<string, int32>(); a.set(\"a\", 1); return a.count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "a-literal-is-no-map",
+          "source": "export function run(): void { let a: Map<string, int32> = []; }",
+          "library": true,
+          "refused": [{ "code": "CALL06", "at": "[]", "start": 58, "end": 60 }]
+        },
+        {
+          "name": "an-own-class-with-this-name",
+          "source": [
+            "class Map { n: int32; constructor() { this.n = 4; } }",
+            "export function run(): int32 { const a = new Map(); return a.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        }
+      ]
+    },
+    {
+      "rule": "A map belongs to one owner",
+      "cases": [
+        {
+          "name": "it-is-not-copied",
+          "source": "export function run(a: owned<Map<string, int32>>): uint32 { const b = a; return b.count; }",
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "a", "start": 70, "end": 71, "related": [{ "at": "a: owned<Map<string, int32>>", "start": 20, "end": 48 }], "expected": "ImplicitlyCopyable", "actual": "Map" }
+          ]
+        },
+        {
+          "name": "not-with-copy-either",
+          "source": "export function run(a: Map<string, int32>): Map<string, int32> { return copy(a); }",
+          "library": true,
+          "refused": [
+            { "code": "CAP04", "at": "a", "start": 77, "end": 78, "related": [{ "at": "copy", "start": 72, "end": 76 }] }
+          ]
+        },
+        {
+          "name": "it-can-move",
+          "source": "export function run(a: owned<Map<string, int32>>): Map<string, int32> { return move(a); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "it-has-no-start-value",
+          "source": "export function run(): void { let a: Map<string, int32>[2] = []; }",
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "[]", "start": 61, "end": 63, "expected": 2, "actual": 0 }]
+        },
+        {
+          "name": "two-maps-are-not-compared",
+          "source": "export function run(a: Map<string, int32>, b: Map<string, int32>): boolean { return a === b; }",
+          "library": true,
+          "refused": [{ "code": "BODY03", "at": "a", "start": 84, "end": 85, "expected": "Scalar", "actual": "Map" }]
+        },
+        {
+          "name": "the-type-itself-does-not-contain-itself",
+          "source": [
+            "type Tree = null | Map<string, Tree>;",
+            "export function run(all: Tree): boolean { return all === null; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND03", "at": "Tree", "start": 31, "end": 35, "related": [{ "at": "Tree", "start": 5, "end": 9 }] }
+          ]
+        },
+        {
+          "name": "a-map-in-a-union-with-itself",
+          "source": [
+            "class Members { members: Map<string, Json>; constructor() { this.members = new Map<string, Json>(); } }",
+            "type Json = null | boolean | string | Members;",
+            "export function run(): uint32 { let all = new Members(); let inner = new Members(); inner.members.set(\"c\", \"text\"); all.members.set(\"a\", move(inner)); all.members.set(\"b\", true); return all.members.count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        }
+      ]
+    }
+  ]
+}

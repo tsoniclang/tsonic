@@ -7,7 +7,7 @@ import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
-import { ArmStep, ElementStep, FieldStep, PayloadStep, type Place, type PlaceId, type Step, stepType, TargetStep } from "../core/place.js";
+import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, type Step, stepType, TargetStep } from "../core/place.js";
 import { InputSlot, isLoop, Slot, type SlotId } from "../core/slot.js";
 import type { Facts } from "../flow/facts.js";
 import type { Region, RegionId } from "../flow/regions.js";
@@ -320,6 +320,8 @@ export class Ledger {
             const known = !shifted && is<Id<Constant>>(index) ? this.evidence.index(index) : null;
             return this.storage.element(region, known, step.type);
         }
+        // The key of an entry is apart from its value, but not from the key of another one.
+        if (is<EntryStep>(step) && step.key) return this.storage.field(region, 0, step.type, true);
         return is<ArmStep>(step) ? region : this.storage.element(region, null, stepType(step));
     }
 

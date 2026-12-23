@@ -1,0 +1,129 @@
+{
+  "rules": [
+    {
+      "rule": "The values are released when their entry goes",
+      "cases": [
+        {
+          "name": "the-order",
+          "source": [
+            "class Log { n: Atomic<int32>; constructor() { this.n = new Atomic<int32>(0); } }",
+            "class Item { log: Shared<Log>; k: int32; constructor(log: owned<Shared<Log>>, k: int32) { this.log = move(log); this.k = k; } @drop close(this: mut<Item>): void { this.log.value.n.store(this.log.value.n.load() * 10 + this.k); } }",
+            "export function clear(): int32 { const log = new Shared<Log>(new Log()); let all = new Map<int32, Item>(); for (let i: int32 = 1; i < 4; i += 1) all.set(i, new Item(copy(log), i)); all.clear(); return log.value.n.load(); }",
+            "export function leave(): int32 { const log = new Shared<Log>(new Log()); { let all = new Map<int32, Item>(); for (let i: int32 = 1; i < 4; i += 1) all.set(i, new Item(copy(log), i)); all.remove(2); } return log.value.n.load(); }",
+            "export function change(): int32 { const log = new Shared<Log>(new Log()); let all = new Map<int32, Item>(); all.set(1, new Item(copy(log), 1)); all.set(2, new Item(copy(log), 2)); all.set(1, new Item(copy(log), 3)); all[2] = new Item(copy(log), 4); all.clear(); return log.value.n.load(); }",
+            "export function replace(): int32 { const log = new Shared<Log>(new Log()); let all = new Map<int32, Item>(); all.set(1, new Item(copy(log), 1)); { const old = all.replace(1, new Item(copy(log), 3)); log.value.n.store(7); } return log.value.n.load(); }"
+          ],
+          "library": true,
+          "accepted": ["clear", "leave", "change", "replace"],
+          "calls": [
+            { "call": "clear", "with": [], "gives": 321 },
+            { "call": "leave", "with": [], "gives": 231 },
+            { "call": "change", "with": [], "gives": 1243 },
+            { "call": "replace", "with": [], "gives": 71 }
+          ]
+        },
+        {
+          "name": "setting-can-fail",
+          "source": "export function run(items: mut<Map<string, Task<void>>>, work: owned<Task<void>>): int32 { try { items.set(\"a\", move(work)); return 1; } catch (e) {} }",
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 150, "end": 151, "related": [{ "at": "int32", "start": 83, "end": 88 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "clearing-can-fail",
+          "source": "export function run(items: mut<Map<string, Task<void>>>): int32 { try { items.clear(); return 1; } catch (e) {} }",
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 112, "end": 113, "related": [{ "at": "int32", "start": 58, "end": 63 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "setting-a-number-cannot-fail",
+          "source": "export function run(items: mut<Map<string, int32>>): int32 { try { items.set(\"a\", 1); items.clear(); return 1; } catch (e) {} }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "finding-can-fail",
+          "source": "export function run(items: Map<string, int32>): int32 { try { return items[\"a\"]; } catch (e) {} }",
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 96, "end": 97, "related": [{ "at": "int32", "start": 48, "end": 53 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "an-entry-without-a-value-to-release",
+          "source": "export function run(items: mut<Set<string>>): int32 { try { items.clear(); return 1; } catch (e) {} }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-map-in-a-class",
+          "source": [
+            "class Box<T> { items: Map<string, T>; constructor() { this.items = new Map<string, T>(); } }",
+            "export function quiet(all: mut<Box<int32>[]>): int32 { try { all.clear(); return 1; } catch (e) {} }",
+            "export function fails(all: mut<Box<Task<void>>[]>): int32 { try { all.clear(); return 1; } catch (e) {} }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 298, "end": 299, "related": [{ "at": "int32", "start": 246, "end": 251 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A value that must be finished cannot be in a map",
+      "cases": [
+        {
+          "name": "it-is-set",
+          "source": [
+            "class File { constructor() {} @finish close(this: owned<File>): void {} }",
+            "export function run(all: mut<Map<string, File>>): void { all.set(\"a\", new File()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "all.set(\"a\", new File())", "start": 131, "end": 155, "related": [{ "at": "File", "start": 6, "end": 10 }] }
+          ]
+        },
+        {
+          "name": "in-generic-code",
+          "source": [
+            "class File { constructor() {} @finish close(this: owned<File>): void {} }",
+            "class Names<T> { items: Map<string, T>; constructor() { this.items = new Map<string, T>(); } add(this: mut<Names<T>>, value: owned<T>): void { this.items.set(\"a\", move(value)); } }",
+            "export function run(): void { let all = new Names<File>(); all.add(new File()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "this.items.set(\"a\", move(value))", "start": 217, "end": 249, "related": [{ "at": "File", "start": 6, "end": 10 }, { "at": "all.add(new File())", "start": 314, "end": 333 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A map goes to another thread as its values do",
+      "cases": [
+        {
+          "name": "a-function-does-not",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "export function run(items: Map<string, () => void>): void { send(items); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BOUND01", "at": "items", "start": 114, "end": 119, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }
+          ]
+        },
+        {
+          "name": "a-number-does",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "export function run(items: Map<string, int32>, names: Set<string>): void { send(items); send(names); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    }
+  ]
+}

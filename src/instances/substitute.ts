@@ -2,11 +2,11 @@ import { Id } from "../base/id.js";
 import { Body, BodyRows, Result } from "../core/body.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Widen } from "../core/build.js";
 import { Call, EvaluationTarget } from "../core/call.js";
-import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../core/compute.js";
+import { Arithmetic, Bound, Compare, Convert, Find, Not, Test, Unary } from "../core/compute.js";
 import { Await, Choose, Leave, ThrowExit, Yield } from "../core/control.js";
 import { LoopMark, ScopeMark } from "../core/marks.js";
 import { type Operation, OperationRow } from "../core/operation.js";
-import { ArmStep, ElementStep, FieldStep, PayloadStep, Place, type Step, type Taken, TargetStep } from "../core/place.js";
+import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, Place, type Step, type Taken, TargetStep } from "../core/place.js";
 import { Run } from "../core/run.js";
 import { ModuleConstantKey } from "../core/key.js";
 import { Slot } from "../core/slot.js";
@@ -20,6 +20,7 @@ import type { Relocation } from "./relocate.js";
 function step(map: Relocation, row: Step): Step {
     if (is<FieldStep>(row)) return new FieldStep(row.position, map.type(row.type));
     if (is<ElementStep>(row)) return new ElementStep(map.taken(row.index), map.type(row.type));
+    if (is<EntryStep>(row)) return new EntryStep(row.entry, row.key, map.type(row.type));
     if (is<ArmStep>(row)) return new ArmStep(map.type(row.type));
     if (is<TargetStep>(row)) return new TargetStep(map.type(row.type));
     return new PayloadStep(map.type(row.type));
@@ -57,6 +58,7 @@ function operation(types: Types, map: Relocation, op: Operation, rows: mut<BodyR
     if (is<Bound>(op)) {
         return new Bound(map.operand(op.index), map.operand(op.length), map.fails(position, op.fails));
     }
+    if (is<Find>(op)) return new Find(op.result, op.map, map.operand(op.key), op.fails);
     if (is<Test>(op)) return test(types, map, op, rows.pool);
     if (is<Begin>(op)) return new Begin(op.result, map.type(op.type));
     if (is<ArrayBuild>(op)) return new ArrayBuild(op.result, map.type(op.type), op.elements);

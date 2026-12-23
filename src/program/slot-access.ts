@@ -3,7 +3,7 @@ import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { BodyRows } from "../core/body.js";
 import { Inputs, resultOf } from "../core/inputs.js";
 import type { OperationRow } from "../core/operation.js";
-import { ElementStep, type PlaceId } from "../core/place.js";
+import { type PlaceId, selector } from "../core/place.js";
 import { type Continuation, type LivePlace, Release, type ReleaseStep } from "../core/release.js";
 import type { Slot, SlotId } from "../core/slot.js";
 import { Borrow, Write } from "../core/transfer.js";
@@ -56,9 +56,8 @@ export class SlotAccess {
         if (is<Id<Slot>>(root)) this.kept.set(root, 1);
         for (let position: uint32 = 0; position < row.steps.count; position += 1) {
             const step = body.steps.at(body.pool.at(row.steps, position));
-            if (!is<ElementStep>(step)) continue;
-            const index = step.index;
-            if (is<Id<Slot>>(index)) this.kept.set(index, 1);
+            const part = selector(step);
+            if (part !== null) this.kept.set(part, 1);
         }
     }
 

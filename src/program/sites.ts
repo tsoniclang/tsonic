@@ -30,7 +30,7 @@ import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statemen
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ungroup } from "../typing/calls.js";
-import { kindGuard, kindList, kindNever, kindNominal, kindUnion, kindSlice } from "../types/domains.js";
+import { kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt } from "../types/domains.js";
 import { type Input, noArguments, readPassing, type TypeId } from "../types/type-rows.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise } from "../verify/evidence.js";
 import { Contents } from "./contents.js";
@@ -289,7 +289,7 @@ export class BodyEvidence implements Evidence {
 
     returns(target: Target, callee: TypeId | null): boolean {
         if (is<BuiltInTarget | EvaluationTarget | Id<InstanceKey>>(target)) return true;
-        if (is<Id<ExternalKey>>(target)) return this.rules(target).effects.ends;
+        if (is<Id<ExternalKey>>(target)) return this.rules(target).effects.ends ?? true;
         let signature = is<RequirementTarget>(target) ? target.signature : null;
         if (is<SlotTarget>(target) && callee !== null) signature = this.demand.promises.signatureOfSlot(callee, target.position);
         const types = this.headers.types();
@@ -439,7 +439,9 @@ export class BodyEvidence implements Evidence {
     duty(type: TypeId): Duty { return this.demand.layouts.duty(this.headers, type); }
     element(type: TypeId): TypeId | null {
         const types = this.headers.types();
-        return types.kind(type).same(kindList) ? types.argument(type, 0) : null;
+        const kind = types.kind(type);
+        const at = insideAt(kind);
+        return at !== null && grows(kind) ? types.argument(type, at) : null;
     }
     partial(type: TypeId): boolean { return this.headers.types().kind(type).same(kindSlice); }
     armCount(type: TypeId): uint32 {

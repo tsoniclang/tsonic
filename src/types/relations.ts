@@ -2,8 +2,8 @@ import type { Types } from "./formation.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { IdList } from "../base/id-list.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
-import { kindAbsence, kindBoolean, kindIndex, kindNever, kindNominal, kindPosition, kindShared, kindString, kindUnion, kindVariable,
-    kindVoid, kindWeak } from "./domains.js";
+import { kindAbsence, kindBoolean, kindIndex, kindNever, kindNominal, kindPosition, kindShared, kindString, kindUnion,
+    kindVariable, kindVoid, kindWeak, kindEntry } from "./domains.js";
 import { type TransferCapability, copyable, implicitlyCopyable } from "../names/standard.js";
 import { type TypeId, type TypeRow } from "./type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -63,7 +63,7 @@ export function offersCopy(types: Types, type: TypeId, requirement: CopyRequirem
         return grantsTransfer(offered, requirement.grant);
     }
     if (kind.same(kindShared) || kind.same(kindWeak)) return !requirement.grant.implicit();
-    return kind.numeric() || kind.same(kindIndex) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindPosition)
+    return kind.numeric() || kind.same(kindIndex) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindPosition) || kind.same(kindEntry)
         || kind.same(kindAbsence) || kind.same(kindNever);
 }
 

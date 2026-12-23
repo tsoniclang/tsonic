@@ -110,6 +110,7 @@ A language fault has a fixed text, the same on every target:
 | Fault | Text |
 | --- | --- |
 | an index is outside | `The index is out of range` |
+| `m[k]` finds no entry | `The key is not in the map` |
 | division by zero, or its remainder | `Division by zero` |
 | a conversion that does not fit | `The value does not fit the type` |
 | a shift by the width of the type or more | `The shift count is out of range` |

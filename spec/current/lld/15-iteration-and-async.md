@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Tasks and sequences](09-concurrency.md) · [Resources](../RESOURCES.md) · [Ownership](../OWNERSHIP.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of` over arrays, lists, texts and sequences, and `yield*` (section 1), the text of an error (section 5), and generic code (section 7). The rest is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of` over arrays, lists, texts, maps, sets and sequences, and `yield*` (section 1), the text of an error (section 5), and generic code (section 7). The rest is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
 
 ## 1. `for…of`
 
@@ -13,7 +13,7 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of`
 | an array `T[N]`, a list `T[]`, a `Slice<T>`, and a class that implements `Indexed<T>` | a loan of the element, for reading | lent for reading. It cannot be changed, moved or lent for change. |
 | `Sequence<T>` | an owned value | belongs to the loop |
 | `string` | each character as a `uint32`, built ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)) | lent for reading |
-| `Map`, `Set` | [part 18](18-text-and-maps.md) | lent for reading |
+| `Map`, `Set` | loans of the key and the value, or of the key ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)) | lent for reading |
 
     interface Indexed<T> {
         count(): uint32;
@@ -37,7 +37,7 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of`
 
 **Syntax.** `ForEach(item, source, body)`. The item is a `Parameter` with the role `LoopItem`, as the name in a `catch`. It must be `const` and has no type: the source gives it. After `for (const name` the word `of` decides. A name of the loop is visible in the whole loop, also in the source, where it has no value yet (LOCAL01).
 
-**Typing.** `typing/iteration` checks the source and declares the item. The source is checked once, before the first round. An array or a list is lent for reading. A sequence is an owned value, so a name needs `move` (BODY04). Any other type is LOOP03 at the source. The typed statement is `Iteration { source, item, element, stepped, body }`. For the facts about places the head of each round can end the loop, and for a sequence it can also fail. The loop shares its rounds with `for` and `while`.
+**Typing.** `typing/iteration` checks the source and declares the item. The source is checked once, before the first round. An array or a list is lent for reading. A sequence is an owned value, so a name needs `move` (BODY04). Any other type is LOOP03 at the source. The typed statement is `Iteration { source, item, bound, body, holds }`. The item of a map is the name of the key, and `typing/locals` knows the name of the value that belongs to it. For the facts about places the head of each round can end the loop, and for a sequence it can also fail. The loop shares its rounds with `for` and `while`.
 
 `yield* source` is `Relaying { source, element }`. The operand has the type of the sequence of the body: another type is BODY02.
 

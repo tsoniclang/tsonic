@@ -1,0 +1,127 @@
+{
+  "rules": [
+    {
+      "rule": "A map in the compiler",
+      "cases": [
+        {
+          "name": "every-operation",
+          "source": [
+            "function made(): uint32 {",
+            "    let a = new Map<string, uint32>();",
+            "    for (let i: uint32 = 0; i < 5; i += 1) a.set(`k${i}`, i * i);",
+            "    a.set(\"k1\", 7);",
+            "    const x = a.remove(\"k2\") ?? 0;",
+            "    const y = a.replace(\"k3\", 1) ?? 0;",
+            "    const z = a.get(\"none\") ?? 3;",
+            "    a[\"k4\"] += 1;",
+            "    let sum: uint32 = 0;",
+            "    for (const entry of a) sum = sum * 10 + entry.value % 10;",
+            "    return x + y + z + sum + a.count;",
+            "}",
+            "const n: uint32 = comptime(made());",
+            "export function run(): void { const a: int32[n] = []; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "[]", "start": 490, "end": 492, "expected": 737, "actual": 0 }]
+        },
+        {
+          "name": "the-last-value-is-released-first",
+          "source": [
+            "class Log { n: uint32; constructor() { this.n = 0; } }",
+            "class Item { log: mut<Log, log>; k: uint32; constructor(log: mut<Log>, k: uint32) { this.log = log; this.k = k; } @drop close(this: mut<Item>): void { this.log.n = this.log.n * 10 + this.k; } }",
+            "function made(): uint32 { let log = new Log(); { let a = new Map<string, Item>(); a.set(\"a\", new Item(log, 1)); } return log.n; }",
+            "const n: uint32 = comptime(made());",
+            "export function run(): void { const a: int32[n] = []; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "[]", "start": 465, "end": 467, "expected": 1, "actual": 0 }]
+        },
+        {
+          "name": "a-key-that-is-not-there",
+          "source": [
+            "function made(): int32 { let a = new Map<string, int32>(); return a[\"x\"]; }",
+            "const n: int32 = comptime(made());"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "n", "start": 82, "end": 83, "related": [{ "at": "made()", "start": 102, "end": 108 }, { "at": "a[\"x\"]", "start": 66, "end": 72 }], "actual": "Key" }
+          ]
+        },
+        {
+          "name": "a-map-is-no-constant",
+          "source": "const all: Map<string, int32> = comptime(new Map<string, int32>());",
+          "library": true,
+          "refused": [
+            { "code": "CONST03", "at": "all", "start": 6, "end": 9, "related": [{ "at": "comptime(new Map<string, int32>())", "start": 32, "end": 66 }] }
+          ]
+        },
+        {
+          "name": "it-grows-beyond-the-limit",
+          "source": [
+            "function made(): uint32 { let a = new Set<uint32>(); let i: uint32 = 0; while (true) { a.add(i); i += 1; } }",
+            "const n: uint32 = comptime(made());"
+          ],
+          "library": true,
+          "limited": { "dimension": "evaluationBytes", "used": 33554416, "requested": "64" }
+        },
+        {
+          "name": "keys-with-the-same-bits",
+          "source": [
+            "function made(): uint32 { let a = new Set<int64>(); a.add(-1); a.add(4294967295); a.add(4294967295); let b = new Set<uint64>(); b.add(1); b.add(4294967297); return a.count * 10 + b.count; }",
+            "const n: uint32 = comptime(made());",
+            "export function run(): void { const a: int32[n] = []; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "[]", "start": 276, "end": 278, "expected": 22, "actual": 0 }]
+        }
+      ]
+    },
+    {
+      "rule": "A reader of nested data",
+      "cases": [
+        {
+          "name": "members-lists-and-texts",
+          "source": [
+            "class JsonMember { value: JsonValue; constructor(value: owned<JsonValue>) { this.value = move(value); } }",
+            "class JsonObject { members: Map<string, JsonMember>; constructor() { this.members = new Map<string, JsonMember>(); } }",
+            "class JsonList { items: JsonValue[]; constructor(items: owned<JsonValue[]>) { this.items = move(items); } }",
+            "type JsonValue = null | boolean | float64 | string | JsonList | JsonObject;",
+            "function add(into: mut<JsonObject>, name: string, value: owned<JsonValue>): void { into.members.set(name, new JsonMember(move(value))); }",
+            "function write(value: JsonValue): string {",
+            "    if (value === null) return \"null\";",
+            "    if (is<boolean>(value)) return value ? \"true\" : \"false\";",
+            "    if (is<string>(value)) return value;",
+            "    if (is<JsonObject>(value)) {",
+            "        let text = \"{\";",
+            "        for (const entry of value.members) text += entry.key + \":\" + write(entry.value.value) + \";\";",
+            "        return text + \"}\";",
+            "    }",
+            "    if (is<float64>(value)) return \"number\";",
+            "    let text = \"[\";",
+            "    for (const item of value.items) text += write(item) + \";\";",
+            "    return text + \"]\";",
+            "}",
+            "export function run(): string {",
+            "    let inner = new JsonObject();",
+            "    add(inner, \"z\", null);",
+            "    add(inner, \"y\", true);",
+            "    let all = new JsonObject();",
+            "    let items: JsonValue[] = [];",
+            "    items.add(\"one\");",
+            "    items.add(move(inner));",
+            "    add(all, \"list\", new JsonList(move(items)));",
+            "    add(all, \"name\", \"old\");",
+            "    add(all, \"last\", 1.5);",
+            "    add(all, \"name\", \"new\");",
+            "    if (all.members.has(\"name\")) { const member: borrow<JsonMember> = all.members[\"name\"]; if (member.value !== null && is<string>(member.value)) return write(all) + member.value; }",
+            "    return \"\";",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "{list:[one;{z:null;y:true;};];name:new;last:number;}new" }]
+        }
+      ]
+    }
+  ]
+}

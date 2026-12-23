@@ -44,8 +44,8 @@ export class ParameterRule {
 
 export class OperationRule implements ImplicitlyCopyable {
     readonly mayFail: boolean;
-    // Whether it can return.
-    readonly ends: boolean;
+    // Whether it can return. Null if its result is a type parameter and nobody has said it.
+    readonly ends: boolean | null;
     // Every thread can call it.
     readonly independent: boolean;
     // What the author of the program has to acknowledge for the whole operation.
@@ -53,7 +53,7 @@ export class OperationRule implements ImplicitlyCopyable {
     // Why no program can use the operation yet, or null.
     readonly unsupported: string | null;
 
-    constructor(mayFail: boolean, ends: boolean, independent: boolean, condition: string | null, unsupported: string | null) {
+    constructor(mayFail: boolean, ends: boolean | null, independent: boolean, condition: string | null, unsupported: string | null) {
         this.mayFail = mayFail;
         this.ends = ends;
         this.independent = independent;
