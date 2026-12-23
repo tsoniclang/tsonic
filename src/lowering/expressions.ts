@@ -209,7 +209,7 @@ class Expressions {
     private choose(this: mut<Expressions>, rows: TypedRows, choice: Choice, mode: PassingMode): void {
         const check = rows.expressions.at(choice.test).meaning;
         const test = new Visit(choice.test, ownedPassing);
-        if (is<Tested>(check) && check.retain) {
+        if (is<Tested>(check) && check.question.retain) {
             this.push(new Finish(test));
             const access = retained(rows.expressions.at(check.subject), mode);
             this.push(new Visit(check.subject, access));
@@ -313,7 +313,7 @@ class Expressions {
         } else if (is<Tested>(op)) {
             const source = popRow(this.values);
             // The first arm of a coalescing choice takes this value immediately after the predicate.
-            if (op.retain) this.put(source);
+            if (op.question.retain) this.put(source);
             value = tested(frame, rows.expressions.at(op.subject), op, source);
         } else if (is<Choice | ShortCircuit>(op)) {
             const fork = Fork.begin(frame, rows, row, popRow(this.values), visit.mode);

@@ -179,6 +179,8 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | types/operators | Arithmetic policy, scalar faults and selected numeric and comparison descriptors | syntax lookup |
 | types/operations | One constant for each operation of a type of the library: how inputs are passed, whether it fails, what it does with elements | names of members |
 | types/type-names | Display names for types and scalar domains | equality by display name |
+| types/type-text | the text of a whole type for people, also of an open one; it asks for the names of declarations | identity |
+| signatures/declared-text | the text of a type before there is a program, for a finding | identity |
 | types/type-rows | Type cases, interned row, typed ids, argument ranges, access and partition | constructing a second identity from an ordinal |
 | types/sequences | Intern ordered runs of type ids and parameter modes | sorting callable inputs |
 | types/formation | `Types` owns the arena, canonical keys and primitive identities | interpreting annotations |

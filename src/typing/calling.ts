@@ -31,7 +31,7 @@ import { Pattern } from "./patterns.js";
 import { Apply } from "./application.js";
 import { FirstElement, Listed, Method, Ready, Require, Through } from "./tasks.js";
 import { Receiver, requiredMembers } from "./interfaces.js";
-import { instanceMember, member, SelectField } from "./members.js";
+import { inRecord, instanceMember, member, SelectField } from "./members.js";
 import { domainFloat64, type NumericDomain } from "../names/standard.js";
 import { offered } from "./offers.js";
 import { hasPayload, ResourceMember, ResourceUse } from "./resources.js";
@@ -241,7 +241,8 @@ export class Calls {
             this.operate(context, rows, task, new ResourceMember(offer, receiver), reports);
             return;
         }
-        const inside = offer !== null || (!faulted && hasPayload(context.headers.types(), value.type, written));
+        const inside = offer !== null || (!faulted && (hasPayload(context.headers.types(), value.type, written)
+            || inRecord(context.headers.types(), value.type, written)));
         const supplied = new Receiver(receiver, value.type, null);
         const bound = faulted || inside ? null : requiredMembers(context, supplied, task.name, rows.requirements, reports);
         if (bound !== null) {

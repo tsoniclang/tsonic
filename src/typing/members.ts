@@ -13,6 +13,7 @@ import { FieldHeader } from "../signatures/publication.js";
 import { Constructor, Field, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindInterface, kindNominal, kindRecord, kindString, kindUInt32, kindVariable } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
 import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
@@ -23,6 +24,7 @@ import type { LocalId } from "./locals.js";
 import { leftOutMember } from "./overloads.js";
 import { rights } from "./places.js";
 import { offered } from "./offers.js";
+import { sharedField, WrittenField } from "./shared-fields.js";
 import { hasPayload, payload, property, ResourceMember } from "./resources.js";
 
 // The number of the only character of a text that is known here.
@@ -91,6 +93,11 @@ export function instanceMember(context: Context, type: TypeId, name: NodeId, rep
     return member(context, owner, name, false, reports);
 }
 
+// Whether the value is a record with this field.
+export function inRecord(types: Types, type: TypeId, name: string): boolean {
+    return types.kind(type).same(kindRecord) && types.fieldPosition(type, name) !== null;
+}
+
 // The key or the value of an entry of a map.
 function partOfEntry(rows: TypedRows, meaning: Meaning, name: string): LocalId | null {
     if (!is<Read>(meaning)) return null;
@@ -153,8 +160,10 @@ export class SelectField implements ImplicitlyCopyable {
             const access = around(context, rows, value);
             const type = types.argument(value.type, position);
             const own = access.project(access.site, ownedPassing, false);
-            return rows.expression(this.node, type, new Projection(base, null, position, own));
+            return rows.expression(this.node, type, new Projection(base, null, position, null, own));
         }
+        const shared = sharedField(context, rows, new WrittenField(this.node, this.name), base, reports);
+        if (shared !== null || reports.stopped()) return shared;
         const field = instanceMember(context, value.type, this.name, reports);
         if (field === null) return null;
         const bindings: borrow<Bindings> = context.bindings;
@@ -170,6 +179,6 @@ export class SelectField implements ImplicitlyCopyable {
         if (type === null) return null;
         const access = around(context, rows, value).project(site, new PassingMode(header.access), declaration.frozen);
         const slot = bindings.fieldPosition(header.owner, field);
-        return rows.expression(this.node, type, new Projection(base, field, slot, access));
+        return rows.expression(this.node, type, new Projection(base, field, slot, null, access));
     }
 }

@@ -5,12 +5,13 @@ import { issueENTRY01, issueENTRY02, issueENTRY03, issueENTRY04, issueENTRY05 } 
 import { chargeSelection } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { type DeclarationId, spelling } from "../names/declaration.js";
+import { type DeclarationId } from "../names/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import { Family } from "../names/symbol.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
+import { declaredText } from "../signatures/declared-text.js";
 import { CallableHeader } from "../signatures/publication.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
@@ -24,7 +25,6 @@ import { noArguments, type TypeId } from "../types/type-rows.js";
 import { Entry } from "./boundary.js";
 import type { Demand } from "./demand.js";
 import type { ProgramRows } from "./program.js";
-import { type TypeSource, writtenType } from "./type-text.js";
 
 export class Roots {
     readonly application: boolean;
@@ -34,20 +34,6 @@ export class Roots {
         this.application = application;
         this.positions = positions;
     }
-}
-
-// The names of a program that is not made yet.
-class DeclaredSource implements TypeSource {
-    private readonly bindings: borrow<Bindings, bindings>;
-    private readonly headers: borrow<Headers, headers>;
-
-    constructor(bindings: Bindings, headers: Headers) {
-        this.bindings = bindings;
-        this.headers = headers;
-    }
-
-    types(): borrow<Types> { return this.headers.types(); }
-    nameOf(declaration: DeclarationId): string { return spelling(this.bindings.syntax(), this.bindings.nameNode(declaration)); }
 }
 
 // A program that waits gives a task without a value.
@@ -79,7 +65,7 @@ function signature(bindings: Bindings, headers: Headers, id: DeclarationId, repo
     const types = headers.types();
     const result = types.resultType(header.signature);
     if (!ends(types, result)) {
-        const actual = writtenType(new DeclaredSource(bindings, headers), result);
+        const actual = declaredText(bindings, headers, result);
         const span = syntax.span(data.written().of(node));
         reports.report(Finding.difference(issueENTRY02, span, null, "void or Task<void>", actual));
         return null;

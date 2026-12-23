@@ -36,6 +36,7 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
 - A record has one owner and is moved or lent like a class. Its fields are read, lent, moved out and restored as public fields of a class are: after `move(row.file)` the hole has to be filled on every path (MOVE02). They change only through `let` or `mut`.
 - It is `Copyable` if all fields are, and is copied implicitly if all fields are. Whether it can go to another thread, and whether it has to be finished, follows from the fields too. Nothing is declared.
 - A complete record releases its fields in the reverse order of their positions. **Reason:** the order in which they are written is not part of the type. While the values of a literal are evaluated, there is no record yet: they are temporaries, and are released in the reverse order of the evaluation if one of them fails.
+- A function in a field is called through the record: `holder.callback()`. The field is selected as in a read, and the record is evaluated once.
 - A record is no class, has no hook and implements no interface. `===` does not compare two records. There is no `a["name"]`.
 
 ## 4. `is` and `has`
@@ -190,6 +191,7 @@ A `FieldStep` has one position in one class. For `x: Cat | Person` and for `T ex
 - **Checked once.** The template is typed and verified with the step. For verify, two shared steps with different names are apart, and one with the same name is the same place. A shared step overlaps with a `FieldStep` below the same union if one of its rows has this position or an open one. The whole union overlaps with all of them. So a loan of `x.age` excludes a change of `x` and none of a neighbour.
 - **Instances.** `instances/shared-fields` asks `signatures/shapes` with the closed type. For a class or a record the step becomes a `FieldStep`. For a union it gets its positions. If two members have become one, they have one row. Nothing is selected again, and an instance cannot miss a field, because the bound was checked. An instance can have a row for a member that the test before it has excluded, if this member has the field too. That changes nothing.
 - **`has` on a `T`.** `Test` gets the shape beside its arms: in a template `Test { result, place, arms, shape }`, in an instance only the arms, found again with the closed type. Where the test holds, typing keeps the fact "has this shape" for the place, and `x.age` is a shared step. In an instance where nothing fits, the test has no arm, and control cannot get to the access. The operation that would use the place becomes `Stop`, and the rest of its block is left out. After a `Stop` nothing goes on, so no way leads from it into a join. A closed body has no `SharedStep` without a row: verify, evaluation, the layouts and the backends never ask for a position that is not there. A backend writes code for `Stop` that ends the program, or nothing. In a template, verify concludes nothing about the arms from a `Test` with a shape: an owner that is there before the test is there in both blocks.
+- **The fact of a shape.** Typing has one table of facts: a place and the type that is known for it. The fact that a `T` has a shape needs no second table. For each field of the shape it is a fact at the place of the field, `x.age` below `x`, with the type of the field. So the present rules hold for it without a change: it holds after a join only if it holds on all ways, a new value for `x` removes it, and a test of `x.age` itself makes it narrower. The fact is written only if a member that is left depends on a type parameter. For all others `signatures/shapes` has the answer.
 - **Loans.** A shared step always leads to a value and never to a loan. A field that is a loan is not a part of a shape, so `has` does not see it.
 - **Constants.** The place of a constant of a module keeps its shared step, and the step is resolved as in a slot.
 - **Why one step and no `Choose` with a `FieldStep` in each arm.** Verify and the loans would see several sources for one read. Each read would be a branch in core, also on a target that needs none. The step is one place, and each target decides.
@@ -207,9 +209,11 @@ A `FieldStep` has one position in one class. For `x: Cat | Person` and for `T ex
 - **Operand.** It has to be a place that keeps its facts: a variable, a field, or an element with a known index. Otherwise SWITCH04. Each case reads it with the facts that the cases before it have left.
 - **Cases.** `is<T>` and `null` give the same `Tested` as `is<T>(x)` and `x === null`. Several cases with one body are joined as with `||`. The facts of the ways into a body are united, and what is left goes to the next case.
 - **Dead cases.** A test that is known to fail, a case after which nothing is left before it, and such a `default` are SWITCH02. The finding names the first case before it that took a part of the same type. If the operand never had the member, it names none.
-- **The end.** If something is left, there is one SWITCH01 for each member. If nothing is left after a case, this case gets no test at all: its body is the last branch. A `switch` with one body is a read of the operand and the body.
+- **The end.** If something is left, there is one SWITCH01 for each member, with the text of its type: `{ x: int32 }`, `Cat`, `Box<T>`. If nothing is left after a case, this case gets no test at all: its body is the last branch. A `switch` with one body is a read of the operand and the body.
 - **`break`.** The checker knows whether it is directly in a case. A loop ends that, and so does the body of an arrow.
-- **Nesting.** Each body stands one level deeper than the one before it, as after `else if`, and counts so for the limit of nesting. So a `switch` has at most about 120 bodies. **Reason:** core has only branches with two sides.
+- **Nesting.** The whole `switch` counts one level, whatever the number of its cases. A union can have hundreds of members, and the author has written one level.
+- **No stage goes deeper with each case.** In core the next test stands in the block `no` of the one before it. A walk that called itself for each of them would need a stack as deep as the union is wide. So every walk over branches follows this chain in a loop, or keeps its own stack: `lowering/lower`, `typing/endings`, `typing/installation`, and all walks over core. The same holds for a backend: the last `Choose` in a block `no` is the next one of the chain, as in `else if`.
+- **Why no row of its own in core.** Its walks have explicit stacks already and take a chain of any length. A row with many arms would need its own rules in verify, evaluation, the instances and each backend for the same facts.
 
 ### Bounds by shape
 
@@ -322,7 +326,7 @@ How the grammar tells the forms apart:
 | File | Owns | Excludes |
 | --- | --- | --- |
 | typing/records | record literals, and the choice of a member of an expected union | the identity of a record |
-| typing/shared-fields (not written yet) | `has`, the fact of a shape, and a field that all remaining members have | which fields a type has |
+| typing/shared-fields | `has`, the fact of a shape, and a field that all remaining members have | which fields a type has |
 | typing/switches | the members left for each case, missing and dead cases, facts of each body | ways out of a body |
 | typing/pattern-sources (not written yet) | whether a pattern has a place or a new value, and what a name gets | order |
 | typing/pattern-bindings (not written yet) | patterns that make names, with defaults and rest, in declarations, inputs and loops | assignments |
@@ -357,6 +361,7 @@ A step is merged when its cases pass. `types/records` comes first and alone, bec
 | RECORD01 | the fields of a literal are not those of the expected record: the field that is missing or too much |
 | RECORD02 | no member, or more than one, of an expected union fits a literal |
 | SHAPE01 | a `has` with a known answer |
+| SHAPE02 | the type of a `has` is no record type |
 | SWITCH01 | a member without a case |
 | SWITCH02 | a case or `default` that nothing can reach, related to the case that took the members |
 | SWITCH03 | `break` directly in a case |

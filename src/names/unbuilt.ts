@@ -4,23 +4,16 @@ import type { Reports } from "../diagnostics/reports.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import type { Production } from "../platform/vocabulary.js";
 import { Routine } from "../syntax/declaration.js";
-import { valueNameRole } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { Parts } from "../syntax/parts.js";
-import { Identifier } from "../syntax/production.js";
-import { CaseTest } from "../syntax/statement.js";
-import { CoreDeclaration } from "./core.js";
 import type { Bindings } from "./scopes.js";
 
 // The forms that have a grammar and names, but no types yet. Each has one line. The change that builds a form removes its line.
 function unbuilt(bindings: Bindings, node: NodeId): Production | null {
     const data = bindings.syntax().production(node);
     if (is<Parts>(data)) return "Parts";
-    if (is<CaseTest>(data)) return data.shape ? "ShapeTest" : null;
     if (is<Routine>(data)) return data.result === null ? "Result" : null;
-    if (!is<Identifier>(data) || !data.role.same(valueNameRole)) return null;
-    const value = bindings.value(node);
-    return is<CoreDeclaration>(value) && value.isShapeOperation() ? "ShapeTest" : null;
+    return null;
 }
 
 // Refuses the program if it has such a form. No later stage sees one.
