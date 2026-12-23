@@ -294,7 +294,7 @@ If this fails, one loan is the **cause**: the nearest one, from the used loan ou
 
 | The cause is in | Finding |
 | --- | --- |
-| a named slot | LOAN02 with the declaration of this slot. The position is the use. If a temporary is used, it is the operation that filled it. |
+| a named slot | LOAN02 with the declaration of this slot. The position is the use. If a temporary is used, it is the operation that filled it. For a write through the loan it is the whole assignment, `p.n = 8`. A compound assignment reads first, so in `p.n += 8` it is the place `p.n`. After a suspension (SUSPEND03) it is always the place. |
 | a temporary | ACCESS03 at each operation that broke it, with the operation that filled the used slot |
 
 A temporary was filled after a use of everything it depends on. So for its use only the breaks between these two operations count. The others have a finding already. If the arms of a choice have put different loans into the used slot, the related site is the arm whose loan is broken: `x` for `two(b ? x : y, x)`. An arm that is a choice again passes on the site of its own arm, and `x ?? y` counts as a choice. After ACCESS03 the breaks are removed, so it comes once. Several uses of a named loan give several findings, as in 0.2.0. A refused operation gives its result no loans, and a refused write leaves its place as it is.
