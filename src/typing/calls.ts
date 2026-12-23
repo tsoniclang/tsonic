@@ -100,6 +100,7 @@ function called(value: CoreDeclaration): boolean {
         || value.isScalar() || value.isOverflowScope();
 }
 
+export type Construction = Overloads | DeclaredCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse;
 export type Selection = Overloads | FunctionValue | PartialCall | Collection | NewError | ResourceUse | DeclaredCall | ScalarCall | CheckedCall
     | Explicit | Pattern;
 
@@ -194,6 +195,17 @@ export class Invocation implements ImplicitlyCopyable {
         return new DeclaredCall(selected, result, input);
     }
 
+    // One of the functions, methods or constructors that share the name of this one. Also a single one is a choice if the
+    // target has left out others.
+    chosen(context: mut<Context>, id: DeclarationId, receiver: Receiver | null, constructed: TypeId | null,
+        reports: mut<Reports>): Overloads | DeclaredCall | PartialCall | null {
+        const family = context.bindings.siblings(id);
+        if (family.count() === 1 && leftOut(context.bindings, id) === null) {
+            return this.declared(context, id, receiver, constructed, reports);
+        }
+        return new Overloads(family, null, receiver, constructed);
+    }
+
     // The callee is a value that has been evaluated.
     through(context: Context, rows: TypedRows, callee: NodeId, id: ExpressionId, reports: mut<Reports>): FunctionValue | null {
         const value = rows.expressions.at(id);
@@ -218,7 +230,7 @@ export class Invocation implements ImplicitlyCopyable {
         return factory(context, this.call, callee, list, reports);
     }
 
-    construct(context: mut<Context>, rows: TypedRows, data: Construct, reports: mut<Reports>): DeclaredCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse | null {
+    construct(context: mut<Context>, rows: TypedRows, data: Construct, reports: mut<Reports>): Construction | null {
         const syntax = context.bindings.syntax();
         const target = data.target.of(this.call);
         const name = syntax.child(target, 0);
@@ -243,7 +255,7 @@ export class Invocation implements ImplicitlyCopyable {
         const constructor = context.bindings.initializer(value.owner);
         if (constructor !== null) {
             if (!accessible(context, constructor, value.owner, name, reports)) return null;
-            return this.declared(context, constructor, null, type, reports);
+            return this.chosen(context, constructor, null, type, reports);
         }
         if (!this.arity(context.bindings.syntax(), context.bindings.nameNode(value.owner), 0, reports)) return null;
         return new DefaultObject(type);
@@ -286,7 +298,7 @@ export class Invocation implements ImplicitlyCopyable {
         if (value === null) return null;
         if (is<Family>(value)) {
             // Also one overload is a choice if others were left out.
-            if (value.count() !== 1 || leftOut(context.bindings, value.first) !== null) return new Overloads(value, null);
+            if (value.count() !== 1 || leftOut(context.bindings, value.first) !== null) return Overloads.functions(value);
             return this.declared(context, value.first, null, null, reports);
         }
         if (is<CoreDeclaration>(value)) {

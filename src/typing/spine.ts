@@ -210,7 +210,7 @@ class Spine {
             this.arguments(context, rows, invocation, selected, reports);
         } else if (is<ClassValue>(binding)) {
             const id = member(context, binding.owner, name, true, reports);
-            const selected = id === null ? null : invocation.declared(context, id, null, null, reports);
+            const selected = id === null ? null : invocation.chosen(context, id, null, null, reports);
             this.arguments(context, rows, invocation, selected, reports);
         } else {
             this.base = root;
@@ -256,7 +256,7 @@ class Spine {
         const supplied = new Receiver(receiver, value.type, null);
         const bound = faulted || inside ? null : requiredMembers(context, supplied, task.name, rows.requirements, reports);
         if (bound !== null) {
-            const choices = new Overloads(bound, null);
+            const choices = new Overloads(bound, null, null, null);
             if (bound.count() > 1) {
                 this.arguments(context, rows, task.invocation, choices, reports);
                 return;
@@ -275,7 +275,7 @@ class Spine {
             this.through(context, rows, new Through(task.invocation, task.callee), reports);
             return;
         }
-        const target = id === null ? null : task.invocation.declared(context, id, supplied, null, reports);
+        const target = id === null ? null : task.invocation.chosen(context, id, supplied, null, reports);
         this.arguments(context, rows, task.invocation, target, reports);
     }
 

@@ -4,6 +4,7 @@ import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../platform/list.js";
+import { appendText, createText, finishText } from "../platform/unicode.js";
 import { type AllowedValue, fits, sameKind, type Statement } from "./facts.js";
 import type { ModuleKey } from "./project.js";
 
@@ -38,6 +39,15 @@ export class Item {
         appendRow(this.statements, row);
         return true;
     }
+}
+
+// What is left out of a class has the name of the class in front, so that it cannot be taken for a function.
+export function memberName(owner: string, name: string): string {
+    let text = createText();
+    appendText(text, owner);
+    appendText(text, ".");
+    appendText(text, name);
+    return finishText(text);
 }
 
 // The kinds that an input without a type in this language can take.

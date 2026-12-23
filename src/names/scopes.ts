@@ -77,6 +77,9 @@ export class Bindings {
 
     initializer(owner: DeclarationId): DeclarationId | null { return this.declared.members.initializer(owner); }
 
+    // The members that share the name of this one.
+    siblings(id: DeclarationId): Family { return this.declared.members.family(id); }
+
     instanceMember(owner: DeclarationId, site: NodeId): DeclarationId | null {
         return this.declared.members.lookup(this.tree, owner, site, false);
     }

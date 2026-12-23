@@ -1,7 +1,6 @@
 import { nameId, type DeclarationId } from "../names/declaration.js";
 import { is, Error, type mut, type uint32 } from "../platform/core.js";
-import { routineStaticMethod, routineFunction, routineExternalFunction } from "../syntax/declaration-roles.js";
-import { Routine } from "../syntax/declaration.js";
+import { Constructor, externalOperation, Routine } from "../syntax/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import { type TypeId } from "../types/type-rows.js";
 import { issueBIND01, issueOP02, issueOP03 } from "../diagnostics/codes.js";
@@ -40,21 +39,23 @@ export function checkOverloads(bindings: Bindings, types: mut<Types>, formation:
     let families = new PairIndex();
     let signatures = new PairIndex();
     let operators = new PairIndex();
+    let members = new PairIndex();
     for (let position: uint32 = 0; position < bindings.count(); position += 1) {
         const id = bindings.declarationAt(position);
         const definition = bindings.definition(id);
         const kind = syntax.production(definition);
-        if (!is<Routine>(kind)) continue;
-        const role = kind.modifiers.role;
-        const operator = role.same(routineStaticMethod) ? bindings.operatorMethod(id) : null;
-        if (!role.same(routineFunction) && !role.same(routineExternalFunction) && operator === null) continue;
+        if (!is<Routine>(kind) && !is<Constructor>(kind)) continue;
+        const operator = is<Routine>(kind) ? bindings.operatorMethod(id) : null;
+        const member = operator === null && bindings.parent(id) !== null;
+        if (member && !externalOperation(kind)) continue;
         const callable = formation.annotations.get(definition);
         if (callable === null) continue;
         const name = bindings.nameNode(id);
         const arity = typeParameterCount(syntax, definition);
         if (operator !== null && !validSlot(bindings, types, id, callable, reports)) return false;
         const shape = formation.work().kinds.shape(id);
-        const prior = operator === null ? families.insert(nameId(syntax, name).position, shape, position)
+        const prior = member ? members.insert(bindings.siblings(id).first.position, shape, position)
+            : operator === null ? families.insert(nameId(syntax, name).position, shape, position)
             : operators.insert(operator.family.first.position, shape, position);
         const group = prior ?? position;
         const rename = new Renaming(id, bindings.declarationAt(group), arity);

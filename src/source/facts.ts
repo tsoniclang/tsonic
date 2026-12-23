@@ -38,11 +38,13 @@ export class Subject implements ImplicitlyCopyable {
 }
 
 export const subjectWhole = new Subject("whole");
+export const subjectReceiver = new Subject("receiver");
 export const subjectInput = new Subject("input");
 
 // Null for a subject about which nothing can be stated yet.
 export function subjectNamed(name: string): Subject | null {
     if (subjectWhole.called(name)) return subjectWhole;
+    if (subjectReceiver.called(name)) return subjectReceiver;
     return subjectInput.called(name) ? subjectInput : null;
 }
 
@@ -157,7 +159,7 @@ export type AllowedValue = AllowedText | AllowedNumber | AllowedTruth;
 export type Fact = Fails | Ends | Reenters | Keeps | Escapes | Accepts | Writes | Calls | Requires | AnyThread | ProgramThread
     | InputThread | AllowedText | AllowedNumber | AllowedTruth;
 
-// `position` counts the inputs and is 0 for the whole.
+// `position` counts the inputs and is 0 for the whole and the receiver.
 export class Statement implements ImplicitlyCopyable {
     readonly subject: Subject;
     readonly position: uint32;
@@ -178,6 +180,7 @@ function truthNamed(value: string): boolean | null {
 // Whether this can be stated about the subject.
 export function fits(subject: Subject, fact: Fact): boolean {
     if (is<Requires>(fact)) return true;
+    if (is<Escapes | Writes>(fact)) return !subject.same(subjectWhole);
     return subject.same(is<Fails | Ends | Reenters | AnyThread | ProgramThread | InputThread>(fact) ? subjectWhole : subjectInput);
 }
 

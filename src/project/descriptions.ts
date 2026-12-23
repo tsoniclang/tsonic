@@ -18,8 +18,7 @@ import type { Catalog } from "../source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, type Fact } from "../source/facts.js";
 import { inputFormNamed, Item, Items, Omission } from "../source/items.js";
 import { type ModuleId, ModuleKey, SourcePaths } from "../source/project.js";
-import { routineExternalFunction } from "../syntax/declaration-roles.js";
-import { Parameter, Routine } from "../syntax/declaration.js";
+import { externalOperation, Parameter, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { DescribedInput, OmittedRow, ProjectInput, ReferenceInput, StatementInput } from "./input-data.js";
@@ -359,7 +358,7 @@ function written(syntax: Syntax, node: NodeId): string {
 
 function external(syntax: Syntax, node: NodeId): boolean {
     const data = syntax.production(node);
-    return is<Routine>(data) && data.modifiers.role.same(routineExternalFunction);
+    return is<Routine>(data) && externalOperation(data);
 }
 
 // The one function of a file with this name. A name with types also chooses between overloads.

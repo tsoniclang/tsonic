@@ -1,10 +1,10 @@
-import { routineRequirement, routineMethod, routineExternalFunction, contractInterface } from "../syntax/declaration-roles.js";
+import { routineRequirement, routineMethod, contractInterface } from "../syntax/declaration-roles.js";
 import { is, move, Error, type origins, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Headers, Members } from "./completed.js";
 import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, Declarations, FieldHeader,
     InterfaceHeader, type Header } from "./publication.js";
 import { definitionName, type DeclarationList, type DeclarationId } from "../names/declaration.js";
-import { Contract as Aggregate, Constructor, TypeAlias, ModuleConstant, Routine, Field } from "../syntax/declaration.js";
+import { Contract as Aggregate, Constructor, externalOperation, TypeAlias, ModuleConstant, Routine, Field } from "../syntax/declaration.js";
 import { checkOverloads } from "./overloads.js";
 import { StaticValue, type TypeId, type PassingMode } from "../types/type-rows.js";
 import { Id } from "../base/id.js";
@@ -12,7 +12,7 @@ import { chargeDependency, chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueKIND03 } from "../diagnostics/codes.js";
 import { kindVoid } from "../types/domains.js";
 import { type ThreadClaim } from "./threads.js";
-import { contractOf } from "./external.js";
+import { contractOf, ExternalHead } from "./external.js";
 import { declareLayouts } from "./origin-paths.js";
 import { typeOrder } from "../names/type-order.js";
 import type { Bindings } from "../names/scopes.js";
@@ -152,11 +152,11 @@ export class HeaderTasks {
                         if (!hook.check(bindings, this.rows.hooks, reports)) return false;
                     }
                 }
-                if (role.same(routineExternalFunction)) {
-                    const rules = contractOf(syntax, definition, this.table, type, reports);
-                    if (rules === null) return !reports.stopped();
-                    external = this.rows.contract(move(rules));
-                }
+            }
+            if ((is<Routine>(data) || is<Constructor>(data)) && externalOperation(data)) {
+                const rules = contractOf(syntax, new ExternalHead(definition, type, receiver), this.table, reports);
+                if (rules === null) return !reports.stopped();
+                external = this.rows.contract(move(rules));
             }
             if (reports.findingCount() !== before) return true;
             const body = this.bodyResult(syntax, id, type);

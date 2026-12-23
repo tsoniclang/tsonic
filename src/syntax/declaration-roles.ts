@@ -11,7 +11,6 @@ class RoutineRole implements ImplicitlyCopyable {
 export type { RoutineRole };
 
 export const routineFunction = new RoutineRole("Function");
-export const routineExternalFunction = new RoutineRole("ExternalFunction");
 export const routineMethod = new RoutineRole("Method");
 export const routineStaticMethod = new RoutineRole("StaticMethod");
 export const routineRequirement = new RoutineRole("Requirement");
@@ -26,6 +25,7 @@ class ContractRole implements ImplicitlyCopyable {
 export type { ContractRole };
 
 export const contractClass = new ContractRole("Class");
+export const contractExternalClass = new ContractRole("ExternalClass");
 export const contractInterface = new ContractRole("Interface");
 
 class ParameterRole implements ImplicitlyCopyable {

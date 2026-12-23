@@ -66,26 +66,37 @@ export class ExternalRules {
     readonly effects: OperationRule;
     // The operation or one of its inputs has a condition, so its use has to be acknowledged.
     readonly unsafe: boolean;
+    // Null for a function and a constructor.
+    readonly receiver: ParameterRule | null;
     private readonly parameters: List<ParameterRule>;
 
-    constructor(id: string, effects: OperationRule, parameters: owned<List<ParameterRule>>) {
-        let unsafe = effects.condition !== null;
+    constructor(id: string, effects: OperationRule, receiver: owned<ParameterRule | null>, parameters: owned<List<ParameterRule>>) {
+        let unsafe = effects.condition !== null || (receiver !== null && receiver.condition !== null);
         for (let slot: uint32 = 0; slot < rowCount(parameters); slot += 1) {
             if (rowAt(parameters, slot).condition !== null) unsafe = true;
         }
         this.id = id;
         this.effects = effects;
         this.unsafe = unsafe;
+        this.receiver = move(receiver);
         this.parameters = move(parameters);
     }
 
     copied(): ExternalRules {
         let rows = createList<ParameterRule>();
         for (let slot: uint32 = 0; slot < this.parameterCount(); slot += 1) appendRow(rows, rowAt(this.parameters, slot).copied());
-        return new ExternalRules(this.id, this.effects, move(rows));
+        const receiver = this.receiver === null ? null : this.receiver.copied();
+        return new ExternalRules(this.id, this.effects, move(receiver), move(rows));
     }
 
     parameterCount(): uint32 { return rowCount(this.parameters); }
+
+    // The rule of an input of a call, in which the receiver comes first.
+    input(position: owned<uint32>): borrow<ParameterRule> {
+        if (this.receiver === null) return rowAt(this.parameters, position);
+        return position === 0 ? this.receiver : rowAt(this.parameters, position - 1);
+    }
+
     parameter(slot: owned<uint32>): borrow<ParameterRule> { return rowAt(this.parameters, slot); }
 
     // Some input takes only certain values, which a function type cannot say.
