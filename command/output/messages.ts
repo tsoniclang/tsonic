@@ -26,7 +26,7 @@ const sentences = [
     "SYN13", "Write the closing / of the pattern on the same line.",
     "REG01", "This is no pattern.",
     "REG02", "Use only the flags i, m and s, each once. The flag u is always on.",
-    "BIND01", "This name is already declared in the same scope.",
+    "BIND01", "This name is already declared in the same scope, or one assignment writes this place twice.",
     "BIND02", "No type with this name is visible here.",
     "BIND03", "Expanding this type alias leads back to its own definition.",
     "BIND04", "No value with this name is visible here.",

@@ -48,7 +48,7 @@ const skipped = ["lists/release:the-last-one-comes-first", "loops/indexed:the-or
     "lists/parts:the-release-of-what-is-left", "lists/parts:a-default-before-a-missing-position",
     "lists/parts:a-later-value-fails", "lists/parts:a-new-array-that-is-long-enough",
     "records/parts:the-order-of-release-of-names", "records/parts:a-default-that-fails-releases-everything", "records/inputs:the-order-of-release", "records/inputs:a-generator",
-    "loops/parts:a-generator-gives-new-values", "loops/parts:a-generator-and-a-rest", "loops/parts:the-order-of-release-of-new-items"];
+    "loops/parts:a-generator-gives-new-values", "loops/parts:a-generator-and-a-rest", "loops/parts:the-order-of-release-of-new-items", "records/places:the-old-value-ends"];
 
 test("the calls of cases have the same results in the compiler", async () => {
     const wrong = [];

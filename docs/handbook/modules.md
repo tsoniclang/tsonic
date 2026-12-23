@@ -47,6 +47,8 @@ export function circumference(radius: float64): float64 {
 }
 ```
 
+A [pattern](variables.md#several-names-from-one-value) makes a constant for each of its names: `export const [low, high] = [1, 9];`. The value on the right is worked out once.
+
 A constant can call ordinary functions. See [Running code in the compiler](comptime.md).
 
 State that several functions use is an object. Make it in `main` and pass it to the functions that need it.
