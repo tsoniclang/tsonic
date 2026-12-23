@@ -682,6 +682,8 @@ closures/calls:owned-captures-3
 closures/calls:owned-captures-4
 closures/calls:owned-captures-5
 closures/calls:owned-captures-6
+closures/capture-write:capture-after-write
+closures/capture-write:write-invalidates-capture
 closures/captures:arrow-captures-for-arrows-inside-1
 closures/captures:arrow-captures-for-arrows-inside-2
 closures/captures:arrow-captures-for-arrows-inside-3
@@ -769,6 +771,8 @@ closures/contextual-calls:body-decides-4
 closures/contextual-calls:body-decides-5
 closures/contextual-calls:body-decides-6
 closures/contextual-calls:body-decides-7
+closures/iteration-counters:closure-loop-branch-callbacks
+closures/iteration-counters:closure-loop-two-state
 closures/retention:function-can-keep-view-only-1
 closures/retention:function-can-keep-view-only-2
 closures/retention:function-hands-demand-callers-1
@@ -1166,6 +1170,8 @@ concurrency/waiting:yielded-value-checked-like-returned-6
 concurrency/waiting:yielded-value-checked-like-returned-7
 concurrency/waiting:yielded-value-checked-like-returned-8
 concurrency/waiting:yielded-value-checked-like-returned-9
+constants/array-extent:fixed-extent-comptime
+constants/array-extent:fixed-extent-literal
 constants/calls:actual-selected-definition-supplies-result-1
 constants/calls:actual-selected-definition-supplies-result-2
 constants/calls:call-inputs-retained-cursors-share-1
@@ -1504,6 +1510,8 @@ failure/finalizer-observations:loop-break-continue-finally-order
 failure/finalizer-observations:nested-finally-inner-before-outer
 failure/finalizer-observations:protected-return-normal-early
 failure/finalizer-observations:protected-return-selected-call-once
+failure/lazy-division:lazy-guard-derived-denominator
+failure/lazy-division:lazy-guard-three-modes
 failure/order:error-leaves-through-handlers-callers-1
 failure/order:error-leaves-through-handlers-callers-2
 failure/order:finalizer-runs-on-every-way-1
@@ -2059,6 +2067,8 @@ generics/capabilities:recursive-stored-claims-cannot-justify-3
 generics/capabilities:recursive-stored-claims-cannot-justify-4
 generics/capabilities:scalar-copy-keeps-constant-bits-1
 generics/capabilities:scalar-copy-keeps-constant-bits-2
+generics/captured-projection:explicit-generic-closure
+generics/captured-projection:inferred-generic-closure
 generics/instances:answers-of-two-instances
 generics/instances:equal-callable-signatures-do-not
 generics/instances:implementation-of-each-argument
@@ -4114,6 +4124,8 @@ unions/arms-that-end:one-operand-decides-1
 unions/arms-that-end:one-operand-decides-2
 unions/arms-that-end:one-operand-decides-3
 unions/arms-that-end:one-operand-decides-4
+unions/class-fallback:nullable-class-branch
+unions/class-fallback:nullable-class-coalesce
 unions/closed-selection:generic-caller-supplies-distinct-literal
 unions/coalesce:coalescing-binds-before-conditional-groups-1
 unions/coalesce:coalescing-binds-before-conditional-groups-2

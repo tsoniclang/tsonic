@@ -1,0 +1,83 @@
+{
+  "rules": [
+    {
+      "rule": "each iteration gives its callback an independent mutable counter that survives the loop",
+      "cases": [
+        {
+          "name": "closure-loop-two-state",
+          "source": [
+            "export function f(seed: int32, step: int32): int32 {",
+            "    let first: () => int32 = (): int32 => 0;",
+            "    let second: () => int32 = (): int32 => 0;",
+            "    let total: int32 = 0;",
+            "    for (let i: int32 = 0; i < 2; i = i + 1) {",
+            "        let state: int32 = seed + i;",
+            "        const amount = step;",
+            "        let read = move((): int32 => {",
+            "            const old = state;",
+            "            state += amount;",
+            "            return old;",
+            "        });",
+            "        const before = read();",
+            "        const after = read();",
+            "        if (i === 0) {",
+            "            first = move(read);",
+            "            total = total + before;",
+            "        } else {",
+            "            second = move(read);",
+            "            total = total + after;",
+            "        }",
+            "    }",
+            "    return first() + second() + total;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call": "f", "with": [10, 3], "gives": 57},
+            {"call": "f", "with": [10, -4], "gives": 22},
+            {"call": "f", "with": [-3, 2], "gives": 0}
+          ]
+        },
+        {
+          "name": "closure-loop-branch-callbacks",
+          "source": [
+            "export function f(seed: int32, delta: int32): int32 {",
+            "    let left: () => int32 = (): int32 => 0;",
+            "    let right: () => int32 = (): int32 => 0;",
+            "    let marks: int32 = 0;",
+            "    for (let i: int32 = 3; i > 0; i = i - 1) {",
+            "        let local: int32 = seed + i * 2;",
+            "        const amount = delta;",
+            "        let read = move((): int32 => {",
+            "            const old = local;",
+            "            local -= amount;",
+            "            return old;",
+            "        });",
+            "        const before = read();",
+            "        const after = read();",
+            "        if (i === 3) {",
+            "            left = move(read);",
+            "            marks = marks + before;",
+            "        } else if (i === 2) {",
+            "            right = move(read);",
+            "            marks = marks + after;",
+            "        } else {",
+            "            marks = marks + left() + right();",
+            "        }",
+            "    }",
+            "    return left() + right() + marks;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call": "f", "with": [1, 4], "gives": -8},
+            {"call": "f", "with": [1, -2], "gives": 58},
+            {"call": "f", "with": [-5, 3], "gives": -33}
+          ]
+        }
+      ]
+    }
+  ]
+}

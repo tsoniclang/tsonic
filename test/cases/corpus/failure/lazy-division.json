@@ -1,0 +1,66 @@
+{
+  "rules": [
+    {
+      "rule": "a conditional must skip the division in each unselected arm",
+      "cases": [
+        {
+          "name": "lazy-guard-three-modes",
+          "source": [
+            "export function f(mode: int32, use: boolean, d: int32): int32 {",
+            "    const base: int32 = 84;",
+            "    const result: int32 =",
+            "        mode === 0",
+            "            ? (use ? (d !== 0 ? base / d : 5) : 6)",
+            "            : (mode === 1",
+            "                ? (d !== 0 && use ? base / d : 7)",
+            "                : (d === 0 || !use ? 8 : base / d));",
+            "    return result;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call": "f", "with": [0, true, 0], "gives": 5},
+            {"call": "f", "with": [0, false, 3], "gives": 6},
+            {"call": "f", "with": [0, true, 4], "gives": 21},
+            {"call": "f", "with": [1, true, 0], "gives": 7},
+            {"call": "f", "with": [1, false, 4], "gives": 7},
+            {"call": "f", "with": [1, true, -2], "gives": -42},
+            {"call": "f", "with": [2, true, 0], "gives": 8},
+            {"call": "f", "with": [2, false, 4], "gives": 8},
+            {"call": "f", "with": [2, true, 3], "gives": 28}
+          ]
+        },
+        {
+          "name": "lazy-guard-derived-denominator",
+          "source": [
+            "export function f(kind: int32, allow: boolean, d: int32): int32 {",
+            "    const room: int32 = 96;",
+            "    const denom: int32 = d - 6;",
+            "    const out: int32 =",
+            "        kind === 2",
+            "            ? (denom === 0 || !allow ? 9 : room / denom)",
+            "            : (kind === 1",
+            "                ? (allow && denom !== 0 ? room / denom : 10)",
+            "                : (allow ? (denom !== 0 ? room / denom : 11) : 12));",
+            "    return out;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call": "f", "with": [0, true, 6], "gives": 11},
+            {"call": "f", "with": [0, false, 9], "gives": 12},
+            {"call": "f", "with": [0, true, 10], "gives": 24},
+            {"call": "f", "with": [1, true, 6], "gives": 10},
+            {"call": "f", "with": [1, false, 10], "gives": 10},
+            {"call": "f", "with": [1, true, 4], "gives": -48},
+            {"call": "f", "with": [2, true, 6], "gives": 9},
+            {"call": "f", "with": [2, false, 10], "gives": 9},
+            {"call": "f", "with": [2, true, 9], "gives": 32}
+          ]
+        }
+      ]
+    }
+  ]
+}
