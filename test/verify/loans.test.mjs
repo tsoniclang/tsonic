@@ -1,34 +1,9 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { compileClient } from "../../bootstrap/client.mjs";
-import { build, random } from "./bodies.mjs";
-import { describeLoans, generateLoans, lendings, TooManyPaths } from "./loan-bodies.mjs";
+import { check, client, types, start } from "./check-loans.mjs";
 
-const most = 0xffff_ffff, text = " ".repeat(20000);
 const int = 0, pair = 1, editor = 2, view = 3, guard = 4, plain = 6, loans = 7, numbers = 8;
-let client, types, effects;
-before(async () => {
-    client = await compileClient("test/verify/client.tsonic.ts");
-    types = describeLoans(client);
-    const summaries = client.createSummaries(30);
-    for (let i = 0; i < 40; i += 1) client.declare(summaries, true, false);
-    effects = client.solveAll(summaries);
-});
-
-// An operation is its number, the closing brace of a scope is `}` and its operation, a slot is `s`, the function is `f`.
-function label(position) {
-    if (position === most) return "nowhere";
-    if (position < 5000) return String(position);
-    if (position < 10000) return "}" + (position - 5000);
-    return position === 18000 ? "f" : position < 15000 ? "s" + (position - 10000) : "t" + (position - 15000);
-}
-const findings = answer => Array.from({ length: client.findings(answer) }, (_, i) =>
-    [client.codeAt(answer, i), label(client.foundAt(answer, i)), label(client.declaredAt(answer, i))].join(" ")).sort();
-const check = (body, role = "", work = most) => {
-    const answer = client.check(build(client, types, body), effects, types, role, work, text);
-    assert.equal(client.accepted(answer), client.findings(answer) === 0 && !client.stopped(answer));
-    return client.stopped(answer) ? "stopped" : findings(answer);
-};
+before(start);
 
 const local = (type, content = "owned", scope = 0) => ({ kind: "local", type, content, scope });
 const temporary = (type, scope = 0) => ({ kind: "temporary", type, scope }), loan = (type, content, scope = 0) => ({ kind: "loan", type, content, scope });
@@ -245,36 +220,3 @@ test("the result of a return is needed until the last finalizer has ended", () =
     assert.deepEqual(leaves(), []);
     assert.deepEqual(leaves(set([0, "*"])), ["LOAN02 4 2"]);
 });
-
-function compare(guarded) {
-    const counts = { bodies: 0, accepted: 0, refused: 0, exact: 0, skipped: 0 }, wrong = [];
-    for (let seed = 1; seed <= 6000; seed += 1) {
-        const body = generateLoans(random(seed), guarded);
-        const answer = client.check(build(client, types, body), effects, types, "", most, text), found = findings(answer);
-        let real;
-        try { real = lendings(body); } catch (error) {
-            if (!(error instanceof TooManyPaths)) throw new Error("seed " + seed, { cause: error });
-            counts.skipped += 1;
-            continue;
-        }
-        const has = new Set(found.map(item => item.split(" ").slice(0, 2).join(" ")));
-        const other = found.filter(item => !/^(ACCESS03|LOAN02|ORIGIN02)/.test(item));
-        counts.bodies += 1;
-        counts[found.length === 0 ? "accepted" : "refused"] += 1;
-        const missed = real.finds.filter(causes => !causes.some(cause => "origin" in cause ? has.has("ORIGIN02 " + cause.origin)
-            : has.has("LOAN02 " + cause.use) || has.has("ACCESS03 " + cause.kills)));
-        // A refused operation gives no loans, also on the paths on which it was right. So something later can be missing.
-        const first = Math.min(...found.map(item => Number(item.split(" ")[1].replace("}", ""))));
-        const late = causes => causes.every(cause => first <= ("origin" in cause ? cause.at : Math.max(cause.kills, Number(cause.use.replace("}", "")))));
-        if (missed.some(causes => !late(causes))) wrong.push({ seed, missed: missed.find(causes => !late(causes)), found });
-        if (other.length !== 0 || real.ambiguous) continue;
-        counts.exact += 1;
-        if (found.length !== 0 && real.finds.length === 0) wrong.push({ seed, extra: found });
-    }
-    console.log(JSON.stringify(counts));
-    assert.deepEqual(wrong.slice(0, 6), [], wrong.length + " bodies differ");
-}
-
-test("random bodies have the findings that real loans give", () => compare(false));
-
-test("random bodies with protected regions do too", () => compare(true));

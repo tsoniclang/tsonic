@@ -210,11 +210,14 @@ export class CapturedPlace implements ImplicitlyCopyable {
     readonly source: ExpressionId;
     readonly access: PassingMode;
     readonly region: RegionId;
+    // The use in the arrow that needs this access.
+    readonly use: NodeId;
 
-    constructor(source: ExpressionId, access: PassingMode, region: RegionId) {
+    constructor(source: ExpressionId, access: PassingMode, region: RegionId, use: NodeId) {
         this.source = source;
         this.access = access;
         this.region = region;
+        this.use = use;
     }
 }
 

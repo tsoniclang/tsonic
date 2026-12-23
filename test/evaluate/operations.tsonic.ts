@@ -23,7 +23,7 @@ import { compareIdentity, type CompareSubject, compareText, compareTruth, modeCh
 import type { Node } from "../../src/syntax/node.js";
 import { checked } from "./checked.tsonic.js";
 import { Error, type mut, type uint32 } from "../../src/platform/core.js";
-import { passing, placeAt, slotAt, typeAt } from "./builder.tsonic.js";
+import { origin, passing, placeAt, slotAt, typeAt } from "./builder.tsonic.js";
 import { domain } from "./types.tsonic.js";
 import type { Draft } from "./bodies.tsonic.js";
 
@@ -205,7 +205,7 @@ export function writesConstant(draft: mut<Draft>, destination: uint32, value: ui
 export function callsMember(draft: mut<Draft>, result: uint32, member: uint32): void { calls(draft, result, new SlotTarget(member)); }
 
 export function capture(draft: mut<Draft>, value: uint32, source: uint32): void {
-    draft.captured.append(draft.code.captures.add(new Capture(slotAt(value), placeAt(source))));
+    draft.captured.append(draft.code.captures.add(new Capture(slotAt(value), placeAt(source), origin())));
 }
 
 export function closes(draft: mut<Draft>, result: uint32, body: uint32): void {

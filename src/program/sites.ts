@@ -2,7 +2,7 @@ import type { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
-import { builtAtomic, BuiltInTarget, builtLock, builtMutex, builtShared, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../core/call.js";
+import { BuiltInTarget, builtLock, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../core/call.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant } from "../core/constant.js";
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
@@ -19,7 +19,7 @@ import { ClassHeader } from "../signatures/publication.js";
 import type { ExternalRules } from "../source/external.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
-import { Routine } from "../syntax/declaration.js";
+import { Constructor, Routine } from "../syntax/declaration.js";
 import { Arrow, Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
 import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statement.js";
 import type { Node, NodeId } from "../syntax/node.js";
@@ -352,12 +352,19 @@ export class BodyEvidence implements Evidence {
 
     // The loan that a lock takes stays in the guard, which the result says.
     keeps(target: Target, input: uint32): boolean {
-        if (is<BuiltInTarget>(target)) {
-            const built = target.operation;
-            return built.same(builtShared) || built.same(builtMutex) || built.same(builtAtomic);
-        }
+        if (is<BuiltInTarget>(target)) return target.operation.stores;
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
         return this.rules(target).parameter(input).retained;
+    }
+
+    stores(target: Target): boolean {
+        if (is<BuiltInTarget>(target)) return target.operation.stores;
+        if (!is<Id<InstanceKey>>(target)) return false;
+        const key = this.demand.key(target.position);
+        const owner = key.owner;
+        if (owner === null || !this.demand.layouts.shared(this.headers, owner)) return false;
+        const bindings: borrow<Bindings> = this.demand.bindings;
+        return is<Constructor>(bindings.syntax().production(bindings.definition(key.declaration)));
     }
 
     supplied(constant: ConstantId): InstanceId | ExternalId | null {
@@ -365,13 +372,13 @@ export class BodyEvidence implements Evidence {
         return is<CallableConstant>(row) ? row.target : null;
     }
 
-    private contents(type: TypeId): Contents { return new Contents(this.headers, this.demand.layouts, type); }
+    private contents(type: TypeId): Contents { return new Contents(this.headers, this.demand.layouts, type, false); }
 
     obliged(type: TypeId): Span | null {
         const types = this.headers.types();
-        const inside = this.contents(type);
-        for (let position: uint32 = 0; position < inside.count(); position += 1) {
-            const part = inside.at(position);
+        const owing = new Contents(this.headers, this.demand.layouts, type, true);
+        for (let position: uint32 = 0; position < owing.count(); position += 1) {
+            const part = owing.at(position);
             if (!types.kind(part).same(kindNominal)) continue;
             const owner = types.nominalOwner(part);
             if (this.headers.requiresFinish(owner)) return this.demand.span(this.demand.bindings.nameNode(owner));

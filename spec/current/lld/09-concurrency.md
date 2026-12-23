@@ -69,7 +69,8 @@ Core already has `Start`, `Await`, `Yield`, `PayloadStep`, `BuiltInTarget` and `
 | `unreliable(type)` | its release can fail: it owns a task, a sequence, a function, an interface value or an open type |
 | `conceals(type)` | it owns a function or an interface value, so nobody knows what its release runs |
 | `hooks(type)` | the cleanup methods that its release runs |
-| `obliged(type)` | the class that has to be finished |
+| `obliged(type)` | the class that somebody has to finish in a value of this type |
+| `stores(target)` | the call puts its inputs into new shared storage: the constructor of `Shared`, `Mutex`, `Atomic` or of a `@reference` class |
 | `guard(type)` | it is a `Guard` |
 | `sendable(type)`, `reliances(type)` | the capability, and the methods that it relies on |
 
@@ -189,7 +190,7 @@ A handler does not help, because the operation has run. A release runs the hooks
 | `a.load()`, `a.store(v)` | `Call`, the receiver is read | no |
 
 - A payload must not depend on anything: `keeps` is true for the input of all three constructors, so `verify/retention` gives ORIGIN02. A store through `g.value` goes to a persistent place, by the same rule as a store into a `@reference` object.
-- A payload with a type that has to be finished is FINISH02 at the `new`, with the class. This is a rule of verify, so it holds for each instance.
+- A payload that has to be finished is FINISH02 at the `new` ([open ownership](05-generics.md#open-ownership)).
 - `s.value` is read only (FIELD06 for a store) and nothing can be moved out of it or out of `g.value` (MOVE01).
 - Another member is FIELD04. A member that is not called is BODY05. A wrong number of arguments is CALL02.
 - RESOURCE01 for `Atomic` is in signatures. The constructor asks the same function.

@@ -16,7 +16,6 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../pl
 import { kindNominal } from "../types/domains.js";
 import { type Demands, ownerOf } from "../verify/demands.js";
 import type { Effects } from "../verify/effects.js";
-import { dutyFinish } from "../verify/evidence.js";
 import { Handover } from "../verify/handover.js";
 import { Misuse } from "../verify/journal.js";
 import { convert } from "../verify/retention.js";
@@ -34,7 +33,7 @@ function hidden(facts: Facts): PairIndex {
     for (let i: uint32 = 0; i < demand.deliveries.count(); i += 1) {
         const type = demand.deliveries.at(new Id<DeliveryKey>(i)).concrete;
         // An application asks this for the class of a type parameter.
-        if (facts.headers.types().kind(type).same(kindNominal) && demand.layouts.duty(facts.headers, type).same(dutyFinish)) found.insert(i, 0, i);
+        if (facts.headers.types().kind(type).same(kindNominal) && demand.layouts.owes(facts.headers, type)) found.insert(i, 0, i);
     }
     return move(found);
 }

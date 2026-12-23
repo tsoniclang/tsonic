@@ -216,6 +216,7 @@ class Answers implements Evidence, SourceIndex {
     independent(external: ExternalId): boolean { return external.position < 10; }
     supplied(constant: ConstantId): InstanceId | ExternalId | null { return null; }
     obliged(type: TypeId): Span | null { return this.shape(type).duty.same(dutyFinish) ? this.span(at(routines)) : null; }
+    stores(target: Target): boolean { return false; }
     unreliable(type: TypeId): boolean { return this.shape(type).trait === "unreliable" || this.conceals(type); }
     conceals(type: TypeId): boolean { return this.shape(type).trait === "conceals"; }
     hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
@@ -502,7 +503,7 @@ export function capture(draft: mut<Draft>, type: uint32, content: string): void 
 // The next capture gets the value of the slot. It came from the current place.
 export function keep(draft: mut<Draft>, slot: uint32): void {
     const source = current(draft);
-    draft.captures.append(draft.builder.rows.captures.add(new Capture(slotAt(slot), source)));
+    draft.captures.append(draft.builder.rows.captures.add(new Capture(slotAt(slot), source, at(slot))));
 }
 
 export function buildClosure(draft: mut<Draft>, result: uint32, closure: uint32): void {

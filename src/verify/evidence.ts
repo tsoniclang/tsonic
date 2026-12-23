@@ -96,8 +96,11 @@ export interface Evidence {
     // The function that a constant is. Null for any other constant.
     supplied(constant: ConstantId): InstanceId | ExternalId | null;
     duty(type: TypeId): Duty;
-    // The name of the class in the type that somebody has to finish. Null if the type is open.
+    // The name of the class that somebody has to finish in a value of the type. Null if there is none, or if only the
+    // instance knows it.
     obliged(type: TypeId): Span | null;
+    // Whether the call puts its inputs into new shared storage.
+    stores(target: Target): boolean;
     // Whether the release of a value can fail, because it owns a task, a sequence, a function, an interface value or a value
     // of an open type.
     unreliable(type: TypeId): boolean;

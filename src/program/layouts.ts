@@ -56,8 +56,8 @@ function resource(kind: Kind): boolean {
         || kind.same(kindTask) || kind.same(kindSequence);
 }
 
-// Nobody can finish what is shared, so that is refused where the storage is made.
-function passesDuty(kind: Kind): boolean { return !kind.same(kindShared) && !kind.same(kindMutex); }
+// A task or a sequence hands its values out.
+function produces(kind: Kind): boolean { return kind.same(kindTask) || kind.same(kindSequence); }
 
 // Follow all fields for layout. A cleanup reaches its containers only along owned fields.
 export class Layouts {
@@ -65,9 +65,11 @@ export class Layouts {
     private positions: PairIndex;
     private order: IdList<TypeRow>;
     private parents: List<IdList<TypeRow>>;
-    // The same, but only where a value that has to be finished may be.
+    // The same, but only where a value that has to be finished may be, and only where a template asks that for every type.
     private obliged: List<IdList<TypeRow>>;
+    private undecided: List<IdList<TypeRow>>;
     private finishes: Reachable;
+    private unknown: Reachable;
     private releases: Reachable;
     private reads: Reachable;
     // The release can fail, and nobody knows what it runs.
@@ -81,7 +83,9 @@ export class Layouts {
         this.order = new IdList<TypeRow>();
         this.parents = createList<IdList<TypeRow>>();
         this.obliged = createList<IdList<TypeRow>>();
+        this.undecided = createList<IdList<TypeRow>>();
         this.finishes = new Reachable();
+        this.unknown = new Reachable();
         this.releases = new Reachable();
         this.reads = new Reachable();
         this.unreliable = new Reachable();
@@ -110,16 +114,24 @@ export class Layouts {
         return this.bindings.syntax().span(this.bindings.definition(declaration));
     }
 
-    private needsFinish(headers: Headers, type: TypeId): boolean {
+    // Several owners can have it, and nobody knows the last one. So nobody can finish a value in it.
+    shared(headers: Headers, type: TypeId): boolean {
         const types = headers.types();
         const kind = types.kind(type);
-        if (kind.same(kindVariable) || kind.same(kindApplication)) return true;
-        if (kind.same(kindNominal) && headers.requiresFinish(types.nominalOwner(type))) return true;
-        return this.finishes.has(type);
+        if (kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic)) return true;
+        if (!kind.same(kindNominal)) return false;
+        const header = headers.at(types.nominalOwner(type));
+        return is<ClassHeader>(header) && header.reference;
+    }
+
+    // Whether somebody has to finish the value or something in it, as far as the classes are known.
+    owes(headers: Headers, type: TypeId): boolean {
+        const types = headers.types();
+        return this.finishes.has(type) || (types.kind(type).same(kindNominal) && headers.requiresFinish(types.nominalOwner(type)));
     }
 
     duty(headers: Headers, type: TypeId): Duty {
-        if (this.needsFinish(headers, type)) return dutyFinish;
+        if (this.owes(headers, type) || open(headers.types().kind(type)) || this.unknown.has(type)) return dutyFinish;
         if (this.releasesValue(type)) return dutyRelease;
         return this.owners.lookup(type.position, 0) === null ? dutyNothing : dutyPlain;
     }
@@ -160,19 +172,26 @@ export class Layouts {
         this.order.append(type);
         appendRow(this.parents, new IdList<TypeRow>());
         appendRow(this.obliged, new IdList<TypeRow>());
+        appendRow(this.undecided, new IdList<TypeRow>());
     }
 
     private contain(this: mut<Layouts>, headers: Headers, type: TypeId, child: TypeId): void {
         this.include(headers, child);
-        const kind = headers.types().kind(type);
-        if (passesDuty(kind) && this.needsFinish(headers, child)) this.finishes.mark(type);
-        if (open(headers.types().kind(child))) this.unreliable.mark(type);
+        const passes = !this.shared(headers, type);
+        const asks = passes && !produces(headers.types().kind(type));
+        if (passes && this.owes(headers, child)) this.finishes.mark(type);
+        if (open(headers.types().kind(child))) {
+            this.unreliable.mark(type);
+            if (asks) this.unknown.mark(type);
+        }
         const position = this.positions.lookup(child.position, 0);
         if (position === null) return;
-        if (passesDuty(kind)) editRow(this.obliged, position).append(type);
+        if (passes) editRow(this.obliged, position).append(type);
+        if (asks) editRow(this.undecided, position).append(type);
         editRow(this.parents, position).append(type);
         if (this.releases.has(child)) this.releases.mark(type);
         if (this.reads.has(child)) this.reads.mark(type);
+        if (asks && this.unknown.has(child)) this.unknown.mark(type);
         if (this.unreliable.has(child)) this.unreliable.mark(type);
         if (this.conceals.has(child)) this.conceals.mark(type);
     }
@@ -232,6 +251,7 @@ export class Layouts {
 
     propagate(this: mut<Layouts>): void {
         this.finishes.propagate(this.positions, this.obliged);
+        this.unknown.propagate(this.positions, this.undecided);
         this.releases.propagate(this.positions, this.parents);
         this.reads.propagate(this.positions, this.parents);
         this.unreliable.propagate(this.positions, this.parents);

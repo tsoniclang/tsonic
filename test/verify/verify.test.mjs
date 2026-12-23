@@ -1,97 +1,9 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { compileClient } from "../../bootstrap/client.mjs";
-import { build, describe, each, failure, generate, repair } from "./bodies.mjs";
-import { owners, TooMany } from "./owners.mjs";
+import { build, failure } from "./bodies.mjs";
+import { check, client, count, effectsOf, instances, known, label, most, plain, start, steps, text, waits } from "./check.mjs";
 
-const most = 0xffff_ffff;
-const text = " ".repeat(20000);
-let client, known;
-before(async () => {
-    client = await compileClient("test/verify/client.tsonic.ts");
-    known = describe(client);
-});
-
-// Instances are { fails, completes }. A body that throws makes one fail.
-function effectsOf(instances) {
-    const summaries = client.createSummaries(instances.length);
-    for (const { completes } of instances) client.declare(summaries, completes, false);
-    instances.forEach(({ fails }, instance) => {
-        const operations = [{ kind: "set", to: 0 }];
-        if (fails) operations.push({ kind: "throw", error: 0 });
-        assert.equal(client.scanBody(summaries, instance, build(client, known, { slots: [{ kind: "temporary" }], operations }), known), true);
-    });
-    return client.solveAll(summaries);
-}
-
-// An operation is its number, the closing brace of a scope is `}` and its operation, a slot is `s`, and field 1 of type 4 is `t4.1`.
-function label(position) {
-    if (position === most) return "nowhere";
-    if (position < 5000) return String(position);
-    if (position < 10000) return "}" + (position - 5000);
-    if (position < 15000) return "s" + (position - 10000);
-    return "t" + Math.floor((position - 15000) / 20) + "." + (position - 15000) % 20;
-}
-
-function check(body, instances = [], work = most) {
-    const answer = client.check(build(client, known, body), effectsOf(instances), known, body.terminal ? "finish" : body.waiting ? "suspend" : "", work, text);
-    const finds = [];
-    for (let i = 0; i < client.findings(answer); i += 1) {
-        const code = client.codeAt(answer, i);
-        assert.equal(client.foundLength(answer, i), { LOCAL01: 1, FIELD05: 2 }[code] ?? 0, code);
-        const related = label(client.declaredAt(answer, i));
-        assert.equal(client.declaredLength(answer, i), ["FINISH02", "ARROW02"].includes(code) && related.startsWith("s") ? 3 : 0, code);
-        finds.push([code, label(client.foundAt(answer, i)), related].join(" "));
-    }
-    const result = { answer, stopped: client.stopped(answer), finds: finds.sort(), exits: null };
-    if (!client.accepted(answer)) return result;
-    result.exits = [...exitsOf(answer, body).keys()].sort();
-    return result;
-}
-
-function exitsOf(answer, body) {
-    const result = new Map();
-    for (let scope = 0; scope < (body.scopes ?? 1); scope += 1) {
-        for (let i = 0; i < client.exits(answer, scope); i += 1) {
-            const key = [scope, client.exitOperation(answer, scope, i), client.exitWay(answer, scope, i)].join(" ");
-            assert.ok(!result.has(key), "exit twice: " + key);
-            result.set(key, client.exitSteps(answer, scope, i));
-        }
-    }
-    return result;
-}
-
-// What waits for the finalizer: the operation and its way, and the slot with the error or the result.
-const waits = (answer, { id }) => count(client.waitCount(answer, id), i => [client.waitOperation(answer, id, i), client.waitWay(answer, id, i),
-    client.waitSlot(answer, id, i) - 1].join(" ")).sort();
-const count = (length, make) => Array.from({ length }, (_, i) => make(i));
-
-function steps(answer, list) {
-    return count(client.stepCount(list), i => {
-        const flag = client.stepFlag(answer, list, i);
-        if (client.isEither(answer, list, i)) {
-            return { flag, first: steps(answer, client.firstSteps(answer, list, i)), second: steps(answer, client.secondSteps(answer, list, i)) };
-        }
-        const fields = count(client.releasedDepth(answer, list, i), depth => client.releasedField(answer, list, i, depth));
-        return { flag, plain: client.isPlain(answer, list, i), place: [client.releasedSlot(answer, list, i), ...fields] };
-    });
-}
-
-// The facts as the reference reads them.
-function plain(answer, body) {
-    const exits = exitsOf(answer, body);
-    const changes = (flag, value) => count(client.changeCount(answer, flag, value), i => ({
-        value, operation: client.changeOperation(answer, flag, value, i), way: client.changeWay(answer, flag, value, i),
-        unless: client.changeUnless(answer, flag, value, i),
-    }));
-    return {
-        exit: (...key) => steps(answer, exits.get(key.join(" "))),
-        previous: operation => steps(answer, client.previousSteps(answer, operation)),
-        flags: count(client.flags(answer), flag => ({
-            scope: client.flagScope(answer, flag), start: client.flagStart(answer, flag), changes: [...changes(flag, true), ...changes(flag, false)],
-        })),
-    };
-}
+before(start);
 
 const input = { kind: "input" }, local = { kind: "local" }, temporary = { kind: "temporary" };
 
@@ -232,7 +144,6 @@ test("long bodies and deep nesting need no stack", () => {
     assert.equal(check({ slots: [], scopes: 1501, operations }).exits.length, 1501);
 });
 
-const instances = [{ fails: false, completes: true }, { fails: true, completes: true }, { fails: true, completes: false }];
 
 // A body with its own temporaries: `fresh(type)` makes a value, `store` puts a new value into a place, `drop` moves one out.
 function writer(first, kind = "input") {
@@ -486,107 +397,6 @@ test("many edges into one finalizer, and many finalizers around one edge, cost l
     };
     assert.equal(nest(60, it => [it.fail(0)]), false);
     assert.equal(nest(60, it => [it.fail(1)]), false);
-});
-
-// Compares everything about one body, and counts what it had.
-function compare(body, seen, name) {
-    const actual = check(body, instances), wanted = owners(body, instances), stores = new Set();
-    // Two returns with the same state wait together. The finding names one of them.
-    each(body.operations, ({ kind, to, id }) => { if (kind === "write" && body.slots[to]?.kind === "result") stores.add(String(id)); });
-    const one = item => { const [code, at, related] = item.split(" "); return code === "FINISH02" && stores.has(related) ? code + " " + at + " result" : item; };
-    // Several regions can have closed the body on the way to one suspension. The finding names one of them.
-    actual.finds = actual.finds.map(item => item.startsWith("CLOSE01") && wanted.closings.has(Number(item.split(" ")[2])) ? item.replace(/\d+$/, "") : item);
-    for (const answer of [actual, wanted]) answer.finds = [...new Set(answer.finds.map(one))].sort();
-    // It is not known which fields are there together. So an object can seem complete, or a field alone, that never is.
-    const parts = ["0", "t" + body.slots[0].type + ".0"], unknown = item => body.building && item.startsWith("FINISH02") && parts.includes(item.split(" ")[2]);
-    const loose = actual.finds.filter(item => !wanted.finds.includes(item) && unknown(item));
-    assert.deepEqual(actual.finds.filter(item => !loose.includes(item)), wanted.finds, "findings of " + name);
-    const add = (key, count = 1) => { seen[key] = (seen[key] ?? 0) + count; };
-    for (const code of new Set(wanted.finds.map(item => item.split(" ")[0]))) add(code);
-    if (actual.finds.length !== 0) return;
-    add("accepted");
-    assert.deepEqual(actual.exits, wanted.exits, "exits of " + name);
-    for (const [id, [fails, completes]] of wanted.outcomes) {
-        assert.equal(client.fails(actual.answer, id), fails, name + " operation " + id);
-        assert.equal(client.completes(actual.answer, id), completes, name + " operation " + id);
-    }
-    each(body.operations, ({ kind, id }) => {
-        if (!["start", "await", "yield"].includes(kind)) return;
-        const slots = count(client.liveCount(actual.answer, id), i => client.liveSlot(actual.answer, id, i)).sort((a, b) => a - b);
-        assert.deepEqual(slots, [...wanted.live].map(item => item.split(" ").map(Number)).filter(([at]) => at === id).map(([, slot]) => slot).sort((a, b) => a - b),
-            "what lives across operation " + id + " of " + name);
-        add("suspensions");
-        add("living", slots.length);
-    });
-    const facts = plain(actual.answer, body);
-    assert.deepEqual(owners(body, instances, facts).wrong.slice(0, 3), [], "releases of " + name);
-    add("flags", facts.flags.length);
-    add("conditions", facts.flags.filter(({ changes }) => changes.some(({ unless }) => unless !== null)).length);
-    for (const key of [...exitsOf(actual.answer, body).values()]) if (steps(actual.answer, key).some(({ first }) => first !== undefined)) add("choices");
-}
-
-function several(from, to, make) {
-    const seen = {};
-    for (let seed = from; seed <= to; seed += 1) {
-        try {
-            compare(make(seed), seen, "seed " + seed);
-        } catch (error) {
-            if (!(error instanceof TooMany)) throw error;
-            seen.large = (seen.large ?? 0) + 1;
-        }
-    }
-    return seen;
-}
-
-test("random bodies have the findings that real owners give", () => {
-    const seen = several(1, 3000, seed => generate(seed));
-    for (const code of ["FIELD01", "FIELD03", "FIELD05", "FINISH02", "LOCAL01", "MOVE02"]) assert.ok(seen[code] > 50, JSON.stringify(seen));
-});
-
-test("accepted random bodies release each owner once and in order", () => {
-    const seen = several(1, 3000, seed => {
-        const body = generate(seed, true);
-        for (let finds = check(body, instances).finds; finds.length !== 0 && repair(body, finds);) finds = check(body, instances).finds;
-        return body;
-    });
-    assert.ok(seen.accepted > 2000 && seen.flags > 1000 && seen.conditions > 50 && seen.choices > 100, JSON.stringify(seen));
-});
-
-test("random bodies with protected regions have the findings that real owners give", () => {
-    const seen = several(1, 4000, seed => generate(seed, false, true));
-    console.log(JSON.stringify(seen));
-    for (const code of ["FIELD01", "FINISH02", "LOCAL01", "MOVE02"]) assert.ok(seen[code] > 50, JSON.stringify(seen));
-});
-
-test("accepted random bodies with protected regions release each owner once and in order", () => {
-    const seen = several(1, 4000, seed => {
-        const body = generate(seed, true, true);
-        for (let finds = check(body, instances).finds; finds.length !== 0 && repair(body, finds);) finds = check(body, instances).finds;
-        return body;
-    });
-    console.log(JSON.stringify(seen));
-    assert.ok(seen.accepted > 2000 && seen.flags > 1000 && seen.conditions > 50 && seen.choices > 100, JSON.stringify(seen));
-});
-
-test("random bodies with suspensions have the findings that real owners give", () => {
-    const seen = several(1, 1500, seed => {
-        const body = generate(seed, seed % 4 < 2, seed % 2 === 0, true);
-        if (seed % 4 >= 2) return body;
-        // CLOSE01 comes only where nothing else is found.
-        const others = () => check(body, instances).finds.filter(text => !text.startsWith("CLOSE01"));
-        for (let finds = others(); finds.length !== 0 && repair(body, finds);) finds = others();
-        return body;
-    });
-    for (const code of ["CLOSE01", "FINISH02", "LOCAL01", "MOVE02"]) assert.ok(seen[code] > 50, JSON.stringify(seen));
-});
-
-test("accepted random bodies with suspensions keep what is needed and release it at each of them", () => {
-    const seen = several(1, 1500, seed => {
-        const body = generate(seed, true, seed % 2 === 0, true);
-        for (let finds = check(body, instances).finds; finds.length !== 0 && repair(body, finds);) finds = check(body, instances).finds;
-        return body;
-    });
-    assert.ok(seen.accepted > 1000 && seen.suspensions > 2000 && seen.living > 4000, JSON.stringify(seen));
 });
 
 test("a captured value is whole when the closure ends", () => {
