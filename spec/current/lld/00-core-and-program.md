@@ -270,7 +270,7 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | `instances()`, `instance(id)` | `Instance { module, name, form, signature, body }`. The form is ordinary, task or sequence. |
 | `closure(id)` | signature, form and body of an arrow |
 | `delivery(id)` | class type, interface type, and one instance for each slot of the interface |
-| `externals()`, `external(id)` | module, name, revision, signature, and the effects of the contract |
+| `externals()`, `external(id)` | module, name, signature and rules. The rules have the id by which a target links the function, its effects, and those of each input. |
 | `entries()` | exported name, module and instance, for each root |
 | `main()` | instance of the program, or null for a library |
 | `site(origin)` | package, module path, start and end in the source |
@@ -304,6 +304,41 @@ A closed instance appears once for each distinct declaration, owner type and arg
 A `Choose` whose two blocks consist of nested operations and a last write to the same temporary counts as one operation that writes it: `test ? a : b`. The same holds for a `Scope`, if no way out of it has a release that is not plain. If other operations come before the nested ones in such a `Scope`, they stay before the use. So the test of `if (i === 3)`, which has a scope of its own, can be written in the `if`.
 
 The rules assume a target that evaluates inputs from left to right. A backend can still give a nested temporary a name, for example to check its range. Then it names those that are nested before it in the same operation as well, because their order would change otherwise.
+
+### Answers that several backends need *(not built)*
+
+The designs of the targets .NET and Mojo ask the questions below. An answer that would be the same in every backend is given once, here. What depends on a platform, such as a size or a form, stays in the backend.
+
+**For the operations of parts 17 and 18**, built together with them:
+
+| Operation | Meaning |
+| --- | --- |
+| `Join { result, parts }` | one text from several parts. A chain of `+` between texts is one `Join`, and so is a template. A part is a text, a number or a truth value that was computed before, and it is not made into a text first. So the order of evaluation does not change, and a target can measure all parts before it copies. |
+| `Find { result, map, key }` | one search in a map. The result is a slot that says which entry was found, or none. A test of it is `has`, and a step of a place leads from it to the value. Both use one search where nothing between them can change the map or the key. |
+| a call for each function of a list, a slice, a text, a map or a set | a constant with its closed type, never a name that a backend has to know. `fails` answers for this use. The slot of an element says whether it is moved, copied or lent. |
+
+`split` and the entry of a map give two results in two slots. There is no object for the pair.
+
+**Of `Program`**, built before the first part of a backend that needs them:
+
+| Question | Answer |
+| --- | --- |
+| Which temporaries can be written at their use, if the target reads a place only when the operation runs? | A second function in `program/nesting`, beside the one for targets that read from left to right. A read is nested only if nothing until the use can change its root, an index, a loan on its path or a parent. Without a proof it is not nested. |
+| What is filled at each way out, also at a close? | all slots with their flags, the pending exit and the releases that are left, for every type. A backend leaves out what costs nothing on its platform. |
+| What lives across a suspension? | `live`, and in addition the flags that are read later, the sequence of a loop, and for a loan of a temporary the place from which it is made again |
+| Who made this task or sequence? | the one call that fills the slot, or unknown |
+| Which functions can start a task? | yes or no for each instance, with its hooks and what it calls. Yes is always correct. |
+| Which functions that wait contain themselves? | the groups |
+| Where does a loan come from, and what is done through it? | `program/loan-flow`: nodes, edges and uses, computed when a backend asks. From it follow whether an address is needed, whether two loans of one call are proved to be separate, and the last use. |
+| Can the environment of an arrow exist after the function that made it has ended? | yes or no for each `ClosureBuild` and each `InterfaceBuild` that owns its object. Yes is always correct. |
+| What does a closed type contain? | loans for reading, loans for change, a function or an interface value, itself |
+| Can an owner of this `Shared` reach another thread? | yes or no for the whole program. Everything that goes to external code counts. |
+| Line and column | for a `Site`, from the offsets at which lines begin |
+| Name of an instance for people | with its closed arguments: `combine<int32, Point>` |
+
+What `tsonic-js` has today and what contains nothing of JavaScript moves here before a second backend starts: numbers of bodies and slots, the blocks of a body as a tree, the choice of releases, what the exports need, the comparison of links, and the runner of the shared cases.
+
+**Start and end of a program.** The same for every target: an error that nobody caught writes `Error: <text>` and its place to the error output, and the exit code is 1.
 
 ## 8. What each stage uses
 
