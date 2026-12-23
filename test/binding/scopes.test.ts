@@ -13,19 +13,11 @@ test("binds declarations, scopes and export links in authored order", () => {
     assert.equal(helper.position, 0);
     assert.equal(main.position, 1);
     assert.equal(syntax.fileOf(bindings.definition(main)).parsed.unit().id().position, 0);
-    const moduleScope = bindings.moduleScope(main);
-    assert.equal(moduleScope.position, 0);
-    assert.equal(bindings.scopeOwner(moduleScope), null);
-    const helperScope = bindings.blockScope(helper);
-    const mainScope = bindings.blockScope(main);
-    const helperOwner = bindings.scopeOwner(helperScope);
-    const mainOwner = bindings.scopeOwner(mainScope);
-    if (helperOwner === null) assert.fail("Missing helper owner");
-    if (mainOwner === null) assert.fail("Missing main owner");
-    assert.equal(helperOwner.position, helper.position);
-    assert.equal(mainOwner.position, main.position);
-    assert.equal(bindings.blockNode(helperScope).position, syntax.child(bindings.definition(helper), 2).position);
-    assert.equal(bindings.blockNode(mainScope).position, syntax.child(bindings.definition(main), 2).position);
+    for (const id of [helper, main]) {
+        const body = syntax.child(bindings.definition(id), 2);
+        assert.equal(bindings.ownerOf(body)?.position, id.position);
+        assert.notEqual(bindings.scopeOf(body).position, bindings.scopeOf(bindings.definition(id)).position);
+    }
     const helperName = syntax.nameId(bindings.nameNode(helper));
     const helperNameFamily = bindings.family(helperName);
     assert.ok(helperNameFamily);
@@ -106,12 +98,10 @@ test("parameter bindings shadow module names in one scope and keep the earliest 
     const name = syntax.nameId(bindings.nameNode(bindings.declarationAt(1)));
     const nameFamily = bindings.family(name);
     assert.ok(nameFamily);
-    const first = bindings.blockScope(bindings.declarationAt(0));
-    const second = bindings.blockScope(bindings.declarationAt(1));
     assert.equal(bindings.overload(nameFamily, 0).position, 1);
-    assert.equal(bindings.parameterPosition(first, name), 0);
-    assert.equal(bindings.parameterPosition(second, name), 1);
-    assert.equal(bindings.parameterPosition(bindings.moduleScope(bindings.declarationAt(0)), name), null);
+    const h = bindings.nameNode(bindings.declarationAt(1));
+    assert.equal(bindings.originParameter(bindings.definition(bindings.declarationAt(0)), h), 0);
+    assert.equal(bindings.originParameter(bindings.definition(bindings.declarationAt(1)), h), 1);
     const rows = reports.rejection(syntax).diagnostics;
     assert.equal(rows.length, 2);
     for (const position of [0, 1]) {

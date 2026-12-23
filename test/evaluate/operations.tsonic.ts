@@ -17,7 +17,7 @@ import { appendRow, popRow } from "../../src/platform/list.js";
 import { type NumericOperator, opAdd, opBitAnd, opBitOr, opBitXor, opComplement, opDivide, opMultiply, opNegate, opPositive, opRemainder,
     opShiftLeft, opShiftRight, opSubtract } from "../../src/syntax/operators.js";
 import { arithmeticFails, conversionFails, unaryFails } from "../../src/types/faults.js";
-import { compareIdentity, compareIndex, type CompareSubject, compareText, compareTruth, modeChecked, modeWrapping, NumericConversion, NumericOperation, policy,
+import { compareIdentity, type CompareSubject, compareText, compareTruth, modeChecked, modeWrapping, NumericConversion, NumericOperation, policy,
     type Relation, relationEqual, relationGreater, relationGreaterEqual, relationLess, relationLessEqual,
     relationNotEqual } from "../../src/types/operators.js";
 import type { Node } from "../../src/syntax/node.js";
@@ -117,7 +117,6 @@ function relation(name: string): Relation {
 function subject(name: string): CompareSubject {
     if (name === "truth") return compareTruth;
     if (name === "text") return compareText;
-    if (name === "index") return compareIndex;
     return name === "identity" ? compareIdentity : domain(name);
 }
 export function computes(draft: mut<Draft>, result: uint32, name: string, type: string, checked: boolean): void {

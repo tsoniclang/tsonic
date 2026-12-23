@@ -2,7 +2,7 @@ import { issueBODY05, issueLOCAL01, issueUNSAFE01 } from "../diagnostics/codes.j
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
-import { Absence, BinderValue, ClassValue, ConstantValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
+import { Absence, BinderValue, ClassValue, ConstantValue, Family, LocalValue } from "../names/symbol.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { type Binary, type Unary } from "../syntax/expression.js";
 import { falseLiteral, Literal, literalThis, nullLiteral, trueLiteral } from "../syntax/leaves.js";

@@ -31,8 +31,6 @@ export class TypeBounds {
         return this.kinds.lookup(owner.position, position) ?? 0;
     }
 
-    hasStaticParameters(): boolean { return this.staticDomains.count() !== 0; }
-
     declareStatic(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, domain: TypeId): void {
         if (this.staticDomains.insert(owner.position, position, domain.position) !== null) throw new Error("Duplicate static binder");
     }

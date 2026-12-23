@@ -3,7 +3,7 @@ import { type Region } from "../flow/regions.js";
 import { Routes } from "../flow/routes.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { type borrow, Error, type ImplicitlyCopyable, type mut, type owned } from "../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, type mut, type owned } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindAbsence, kindBoolean, kindFloat32, kindFloat64, kindInt8, kindInt16, kindInt32, kindInt64, kindNever,

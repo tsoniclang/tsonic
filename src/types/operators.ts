@@ -93,7 +93,6 @@ export const relationGreaterEqual = new Relation("greater or equal");
 
 export const compareTruth = new PlainSubject("truth");
 export const compareText = new PlainSubject("text");
-export const compareIndex = new PlainSubject("index");
 // Two loans of the same object.
 export const compareIdentity = new PlainSubject("identity");
 

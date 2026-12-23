@@ -184,6 +184,7 @@ export const intended = new Map([
     ...["open-arm-2", "changeable-part-1", "changeable-part-3"].map(name => ["unions/open-parts:" + name, types]),
     ...[9, 11, 12].map(number => ["unions/open-parts:changeable-part-" + number,
         "0.2.0 reports LOAN01. A changeable loan of only a part of a union is ACCESS02 (high-level design, section 11)."]),
+    ["numbers/bit-operands:bit-operand-20", "0.2.0 gives two literals the default type if a union is expected. An operation on bits hands on every expected type (high-level design, section 11)."],
     [contextual + "arrow-waits-7", "0.2.0 names the later argument. Typed arguments come first, so the place is the arrow (low-level design 05, section 3)."],
     [contextual + "arrow-waits-10", "0.2.0 relates only the application. The input that the value depends on is related too (high-level design, section 11)."],
     [contextual + "arrow-waits-8", "0.2.0 reports CALL03. An arrow with a wrong number of parameters is ARROW01 in every call (high-level design, section 11)."],

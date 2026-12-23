@@ -128,7 +128,8 @@ export async function probes() {
                 .replace("Finding.entryResult(span, actual)",
                     'Finding.difference(issueENTRY02, span, null, "Void", typeName(actual))'));
         } else if (m.owner === "LineLookup") {
-            const read = m.name === "ordinal" ? "is<Position>(view) ? view.line" : "is<BeyondScan>(view) ? view.limit";
+            const read = { ordinal: "is<Position>(view) ? view.line", column: "is<Position>(view) ? view.column",
+                scannedLimit: "is<BeyondScan>(view) ? view.limit" }[m.name];
             lines.push("export function " + symbol(m) + "(view: LineLookup): uint32 | null { return " + read + " : null; }");
         } else if (m.owner === "UnitSource" && m.ctor) {
             lines.push(body(m).replace("key, logicalPath, diagnosticPath, text,",

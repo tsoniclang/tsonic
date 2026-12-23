@@ -1,6 +1,6 @@
 import { InputIssue } from "../diagnostics/input.js";
 import type { Problems } from "../diagnostics/admission.js";
-import { isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { isUint32, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { type SourceText, validLabel } from "../platform/text.js";
 import { ExternalRules } from "../source/external.js";

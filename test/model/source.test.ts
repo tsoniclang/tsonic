@@ -44,7 +44,7 @@ test("a diagnostic offset can address a code unit but a scalar or text slice can
     const cursor = new SourceCursor(source);
     cursor.read();
     cursor.read();
-    assert.equal(cursor.columnAt(2), 2);
+    assert.equal(cursor.lineAt(2).column(), 2);
 });
 
 test("line zero is a real success; an unscanned offset carries the actual scanned limit", () => {
@@ -55,13 +55,13 @@ test("line zero is a real success; an unscanned offset carries the actual scanne
     assert.equal(first.scannedLimit(), null);
     assert.equal(missing.ordinal(), null);
     assert.equal(missing.scannedLimit(), 0);
-    assert.equal(cursor.columnAt(1), null);
+    assert.equal(cursor.lineAt(1).column(), null);
     assert.equal(cursor.read(), 97);
     assert.equal(cursor.lineAt(1).ordinal(), 0);
     assert.equal(cursor.lineAt(2).scannedLimit(), 1);
     assert.equal(cursor.read(), 10);
     assert.equal(cursor.lineAt(2).ordinal(), 1);
-    assert.equal(cursor.columnAt(2), 0);
+    assert.equal(cursor.lineAt(2).column(), 0);
     assert.equal(first.ordinal(), 0);
     assert.equal(missing.scannedLimit(), 0);
 });
@@ -77,12 +77,12 @@ test("one traversal tracks UTF-8 bytes, UTF-16 diagnostics and complete line bre
             offset += scalar.length;
             bytes += encoder.encode(scalar).length;
             assert.equal(cursor.position(), offset);
-            assert.equal(cursor.bytePosition(), bytes);
+            assert.equal(cursor.mark().bytes, bytes);
         }
         assert.equal(cursor.read(), null);
         assert.equal(cursor.read(), null);
         assert.equal(cursor.position(), source.length);
-        assert.equal(cursor.bytePosition(), source.byteLength);
+        assert.equal(cursor.mark().bytes, source.byteLength);
         const starts = [0];
         for (const match of text.matchAll(/\r\n|[\r\n\u2028\u2029]/gu)) starts.push(match.index + match[0].length);
         for (let point = 0; point <= text.length; point += 1) {
@@ -90,7 +90,7 @@ test("one traversal tracks UTF-8 bytes, UTF-16 diagnostics and complete line bre
             const start = starts[line];
             assert.ok(start !== undefined);
             assert.equal(cursor.lineAt(point).ordinal(), line);
-            assert.equal(cursor.columnAt(point), point - start);
+            assert.equal(cursor.lineAt(point).column(), point - start);
         }
         assert.equal(cursor.lineAt(maximum).scannedLimit(), source.length);
     }
@@ -101,6 +101,6 @@ test("line starts survive repeated growth through a final empty line", () => {
     while (cursor.read() !== null) continue;
     for (const offset of [0, 32_768, 65_535, 65_536]) {
         assert.equal(cursor.lineAt(offset).ordinal(), offset);
-        assert.equal(cursor.columnAt(offset), 0);
+        assert.equal(cursor.lineAt(offset).column(), 0);
     }
 });

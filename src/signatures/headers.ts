@@ -29,7 +29,6 @@ import { BinderDomain, ConstantAnswer, Failed, Finished, HeaderInputs, NeedConst
 import { Witnesses } from "./interfaces.js";
 import { Applications } from "./applications.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
-import type { BodyAnnotation } from "./requests.js";
 import { SignatureFormation } from "./annotations.js";
 
 export class HeaderMark implements ImplicitlyCopyable {
@@ -68,10 +67,6 @@ export class HeaderTasks {
     editFormation(this: mut<HeaderTasks>): mut<SignatureFormation> {
         this.signatures.requireOpen();
         return this.signatures;
-    }
-
-    resumeAnnotation(this: mut<HeaderTasks>, bindings: Bindings, range: BodyAnnotation, reports: mut<Reports>): boolean {
-        return this.signatures.resume(bindings, this.table, range, reports);
     }
 
     mark(this: mut<HeaderTasks>): HeaderMark {

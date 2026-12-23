@@ -6,7 +6,6 @@ import { Charge } from "./charge.js";
 import { budgetDiagnostics, budgetNodes, type Activity, type Budget } from "./dimensions.js";
 import type { DiagnosticCode } from "./detail.js";
 import { LimitIssue, Usage } from "./refusal.js";
-import type { EvaluationSite, EvaluationTrail } from "./trail.js";
 
 export class Counter {
     private readonly dimension: Budget;
@@ -50,10 +49,6 @@ export class Counter {
 
     admit(this: mut<Counter>, request: uint32, site: owned<Charge>): LimitIssue | null {
         return this.take(request) ? null : this.refuse(request, move(site));
-    }
-
-    admitEvaluation(this: mut<Counter>, request: uint32, site: EvaluationSite, trail: mut<EvaluationTrail>): LimitIssue | null {
-        return this.take(request) ? null : this.refuse(request, trail.refuse(site));
     }
 
     admitDiagnostic(this: mut<Counter>, code: DiagnosticCode, span: Span): LimitIssue | null {

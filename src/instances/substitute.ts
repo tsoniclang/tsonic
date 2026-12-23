@@ -3,7 +3,6 @@ import { Body, BodyRows, Result } from "../core/body.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Widen } from "../core/build.js";
 import { Call, EvaluationTarget } from "../core/call.js";
 import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../core/compute.js";
-import type { Constant } from "../core/constant.js";
 import { Await, Choose, Leave, ThrowExit, Yield } from "../core/control.js";
 import { LoopMark, ScopeMark } from "../core/marks.js";
 import { type Operation, OperationRow } from "../core/operation.js";

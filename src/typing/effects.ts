@@ -2,7 +2,6 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { RegionId } from "../flow/regions.js";
 import { is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import type { NodeId } from "../syntax/node.js";
 import { kindNever } from "../types/domains.js";
 import type { TypedRows } from "./body.js";
 import type { DeclaredCall } from "./calls.js";

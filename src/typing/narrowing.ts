@@ -6,7 +6,7 @@ import { Facts } from "../flow/facts.js";
 import { type Merge, Paths } from "../flow/paths.js";
 import type { Passage } from "../flow/routes.js";
 import type { Region, RegionId } from "../flow/regions.js";
-import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation.js";

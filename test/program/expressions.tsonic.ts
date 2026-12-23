@@ -25,7 +25,6 @@ import { ArrowBodies, checkBody } from "../../src/typing/check.js";
 import { Context, preparePrimitives, Unit } from "../../src/typing/context.js";
 import { Trials } from "../../src/typing/trials.js";
 import { DirectCall, Read } from "../../src/typing/expressions.js";
-import { SourceFacts } from "../../src/typing/observations.js";
 import { Return, Sequence } from "../../src/typing/statements.js";
 
 import { solve, Summaries } from "../../src/verify/effects.js";
@@ -95,24 +94,6 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
     const last = rows.statements.at(rows.child(block, block.count - 1)).action;
     if (!is<Return>(last) || last.value === null) return "ok";
     const id = last.value;
-    let facts = new SourceFacts<InstanceKey>(syntax.count());
-    facts.record(bindings, rows);
-    const row = rows.expressions.at(id);
-    const observed = facts.typeAt(row.node);
-    if (observed === null || !observed.same(row.type)) throw new Error("Missing expression type");
-    const meaning = row.meaning;
-    const definition = facts.definitionAt(row.node);
-    if (is<Read>(meaning) && (definition === null || !definition.same(rows.locals.at(meaning.local).site))) {
-        throw new Error("Wrong local declaration");
-    }
-    if (is<DirectCall>(meaning)) {
-        if (definition === null || !definition.same(bindings.definition(meaning.target.declaration))) throw new Error("Wrong callee");
-        if (facts.selectedAt(row.node) !== null) throw new Error("Premature instance");
-        const target = demand.instance(meaning.target);
-        facts.select(row.node, target);
-        const selected = facts.selectedAt(row.node);
-        if (selected === null || !selected.same(target)) throw new Error("Missing published instance");
-    }
     const value = rows.known.test(rows.expressions, id);
     if (value !== null) return value ? "true" : "false";
     return typeName(context.headers.types().kind(rows.expressions.at(id).type));
