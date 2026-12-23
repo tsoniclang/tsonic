@@ -19,7 +19,7 @@ export class Syntax implements SourceIndex {
     private definitions: Uint32Vector;
     private ends: Uint32Vector;
     private parents: Uint32Vector;
-    private readonly names: uint32;
+    private names: uint32;
     // The first definition of each file, and behind them the count of all.
     private firsts: Uint32Vector;
     // What is described and stated about declarations of these files.
@@ -81,6 +81,25 @@ export class Syntax implements SourceIndex {
         this.firsts.append(this.definitions.count());
     }
 
+    // The position of the source of the language, or null if the project does not have it.
+    language(): uint32 | null {
+        const last = this.fileCount() - 1;
+        return this.file(last).parsed.unit().key().language() ? last : null;
+    }
+
+    // Takes the source of the language away. It is the last one, so nothing else changes its number.
+    withdraw(this: mut<Syntax>): void {
+        if (this.language() === null) throw new Error("The project does not have the source of the language");
+        const file = popRow(this.files);
+        this.units.truncate(file.start);
+        this.names = file.nameBase;
+        this.firsts.pop();
+        const definitions = this.firsts.at(this.firsts.count() - 1);
+        this.definitions.truncate(definitions);
+        this.parents.truncate(definitions);
+        this.ends.truncate(definitions);
+    }
+
     count(): uint32 { return this.units.count(); }
     nameCount(): uint32 { return this.names; }
     fileCount(): uint32 { return rowCount(this.files); }
@@ -105,6 +124,8 @@ export class Syntax implements SourceIndex {
     admitPass(phase: Activity, reports: mut<Reports>): boolean {
         for (let position: uint32 = 0; position < this.fileCount(); position += 1) {
             const file = this.file(position);
+            // Its size is always the same.
+            if (file.parsed.unit().key().language()) continue;
             if (!reports.admitWork(phase, file.parsed.count(), this.span(file.root()))) return false;
         }
         return true;

@@ -152,6 +152,12 @@ export class Headers {
     dropHook(id: DeclarationId): DeclarationId | null { return this.declarations.dropHook(id); }
     requiresFinish(id: DeclarationId): boolean { return this.declarations.requiresFinish(id); }
 
+    // The type whose claims an application of a class has.
+    private claimant(type: TypeId): TypeId {
+        const header = this.table.kind(type).same(kindNominal) ? this.at(this.table.nominalOwner(type)) : null;
+        return is<ClassHeader>(header) ? header.type : type;
+    }
+
     claimCount(type: TypeId): uint32 {
         const group = this.members.contracts.groupIndex(type);
         return group === null ? 0 : this.members.contracts.group(group).count();
@@ -172,8 +178,7 @@ export class Headers {
         const index = claims.groupIndex(variable);
         if (index === null) return null;
         const actual = this.table.argument(scope.actuals, slot);
-        const header = this.table.kind(actual).same(kindNominal) ? this.at(this.table.nominalOwner(actual)) : null;
-        const receiver: TypeId = is<ClassHeader>(header) ? header.type : actual;
+        const receiver = this.claimant(actual);
         const group = claims.group(index);
         for (let i: uint32 = 0; i < group.count(); i += 1) {
             const bound = claims.inGroup(group, i);
@@ -185,17 +190,14 @@ export class Headers {
 
     witness(this: mut<Headers>, actual: TypeId, owner: DeclarationId, inputs: TypeList,
         site: Span, reports: mut<Reports>): NodeId | null {
-        const header = this.at(this.table.nominalOwner(actual));
-        if (!is<ClassHeader>(header)) throw new Error("Expected a concrete implementation");
-        const receiver: TypeId = header.type;
+        const receiver = this.claimant(actual);
         let search = new ClaimSearch(this.table, this.formation.substitutions, this.members.contracts, reports, site);
         return search.matching(receiver, actual, owner, inputs, false);
     }
 
     // The claim of a class or the bound of a type parameter for exactly this applied interface.
     shows(this: mut<Headers>, type: TypeId, seen: TypeId, site: Span, reports: mut<Reports>): NodeId | null {
-        const header = this.table.kind(type).same(kindNominal) ? this.at(this.table.nominalOwner(type)) : null;
-        const receiver: TypeId = is<ClassHeader>(header) ? header.type : type;
+        const receiver = this.claimant(type);
         const owner = this.table.nominalOwner(seen);
         let inputs = new IdList<TypeRow>();
         for (let slot: uint32 = 0; slot < this.table.argumentCount(seen); slot += 1) inputs.append(this.table.argument(seen, slot));

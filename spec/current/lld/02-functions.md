@@ -26,6 +26,7 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | typing/assignment | Destination, compound operation and result check | Write order |
 | typing/exits | The ways out of a statement with the narrowed types of places | Which destination takes a way out |
 | typing/findings | Body diagnostic details and related sites | Sorting |
+| typing/indexed | The one `Indexed<T>` of a source, and the calls of its two functions | Rounds of a loop |
 | typing/iteration | The source and the item of a loop over values, and the operand of `yield*` | Rounds of a loop |
 | typing/joining | The parts of a text that is joined, by `+`, `+=` or a template | Opening one inside another |
 | lowering/joining | One `Join` from all parts of nested ones | Which values are parts |

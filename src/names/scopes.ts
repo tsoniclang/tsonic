@@ -13,7 +13,8 @@ import type { CoreCatalog, CoreDeclaration } from "./core.js";
 import { nameId, type DeclarationId, type ScopeId, type Declaration } from "./declaration.js";
 import { Links } from "./links.js";
 import { Declarations, type OperatorGroup } from "./members.js";
-import { missingValue, Resolution, Resolver } from "./resolve-names.js";
+import { Resolution } from "./resolution.js";
+import { missingValue, Resolver } from "./resolve-names.js";
 import { Family, type InputSource, type NamedLink, type StaticInput, type TypeBinding, type TypeTarget,
     type ValueBinding } from "./symbol.js";
 
@@ -50,6 +51,12 @@ export class Bindings {
 
     exportedValue(name: NameId): ValueBinding | null {
         return this.symbols.value(this.declared.heads, name, true);
+    }
+
+    // `Indexed` of the language, if a name of the program leads there.
+    indexed(): DeclarationId | null {
+        const type = this.declared.heads.indexed;
+        return type === null ? null : type.owner;
     }
 
     scopeCount(): uint32 { return this.rows.scopes.count(); }
@@ -174,12 +181,17 @@ export class Bindings {
 
 export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null {
     if (reports.stopped() || !syntax.admitPass(chargeBinding, reports)) return null;
-    let declared = new Declarations(syntax);
-    if (!declared.collect(syntax, reports)) return null;
-    const symbols = Links.bind(syntax, closure, declared.heads, reports);
+    let tree = move(syntax);
+    let declared = new Declarations(tree);
+    if (!declared.collect(tree, reports)) return null;
+    const symbols = Links.bind(tree, closure, declared.heads, reports);
     if (symbols === null) return null;
-    let rows = new Resolution(syntax);
-    let resolver = new Resolver(syntax, declared, symbols, rows, reports);
+    let rows = new Resolution(tree);
+    let resolver = new Resolver(tree, declared, symbols, rows, reports);
     if (!resolver.run()) return null;
-    return new Bindings(move(syntax), move(declared), move(rows), move(symbols));
+    if (rows.indexed === null && tree.language() !== null) {
+        tree.withdraw();
+        declared.withdraw(tree.definitionCount());
+    }
+    return new Bindings(move(tree), move(declared), move(rows), move(symbols));
 }

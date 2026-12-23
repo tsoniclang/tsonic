@@ -23,7 +23,12 @@ export class ModuleKey implements ImplicitlyCopyable {
 
     valid(): boolean { return validLabel(this.instance) && validLabel(this.module); }
 
+    // The source of the language itself. No module of a project has an empty name.
+    language(): boolean { return this.instance === ""; }
+
+    // That of the language comes last.
     compare(other: ModuleKey): int32 {
+        if (this.language() !== other.language()) return this.language() ? 1 : -1;
         const order = compareText(this.instance, other.instance);
         return order === 0 ? compareText(this.module, other.module) : order;
     }

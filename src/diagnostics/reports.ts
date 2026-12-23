@@ -52,6 +52,8 @@ export class Reports {
     private findings: List<Finding>;
     private requests: List<List<Span>> | null;
     private flowDepth: uint32;
+    // The place in the program that is named for one in the source of the language.
+    private place: Span | null;
 
     beginTrial(this: mut<Reports>): TrialFindings {
         const depth = this.flowDepth;
@@ -100,6 +102,7 @@ export class Reports {
         this.findings = createList<Finding>();
         this.requests = null;
         this.flowDepth = 0;
+        this.place = null;
         this.nodes = new Counter(budgetNodes, limits.source.nodes);
         this.diagnostics = new Counter(budgetDiagnostics, limits.source.diagnostics);
         this.work = move(work);
@@ -107,6 +110,8 @@ export class Reports {
         this.depth = limits.analysis.depth < maximumNesting ? limits.analysis.depth : maximumNesting;
         this.limits = limits.evaluation;
     }
+
+    standIn(this: mut<Reports>, place: Span): void { this.place = place; }
 
     evaluation(): EvaluationLimits { return this.limits; }
 
@@ -173,7 +178,8 @@ export class Reports {
         const issue = move(this.refusal);
         this.refusal = null;
         if (issue === null) throw new Error("No reported limit");
-        return move(issue);
+        const place = this.place;
+        return place === null ? move(issue) : move(issue).shown(place);
     }
 
     admitInstance(this: mut<Reports>, span: Span): boolean {
@@ -227,12 +233,13 @@ export class Reports {
 
     report(this: mut<Reports>, finding: owned<Finding>): boolean {
         if (this.stopped() || this.priorNodes !== null) return false;
+        if (finding.span.key().language()) throw new Error("Finding in the source of the language");
         if (this.flowDepth !== 0 && rowCount(this.findings) - this.diagnostics.used() > this.diagnostics.remaining()) return true;
         if (this.flowDepth === 0) {
             this.refusal = this.diagnostics.admitDiagnostic(finding.code(), finding.span);
             if (this.refusal !== null) return false;
         }
-        appendRow(this.findings, move(finding));
+        appendRow(this.findings, move(finding).shown());
         return true;
     }
 

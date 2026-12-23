@@ -30,6 +30,7 @@ A declaration or an import with the same name comes first, in the file that has 
 | [`T[N]`](arrays.md) | `[a, b]` with `N` values, or `new T[N]()`; `a[i]` |
 | [`T[]`](lists.md) | `[a, b]`, `[]`; `a[i]`, `.count`, `.add(value)`, `.pop()`, `.remove(i)`, `.clear()`, `.reserve(n)`, `.resize(n, value)` |
 | [`Index<N>`](arrays.md) | `Index.from<N>(i)` gives `Index<N> \| null` |
+| [`Indexed<T>`](interfaces.md#indexed) | An interface: `count(): uint32`, `at(position: uint32): borrow<T, this>` |
 
 ## Maps and sets
 

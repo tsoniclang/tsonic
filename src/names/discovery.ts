@@ -3,19 +3,22 @@ import { IdList } from "../base/id-list.js";
 import { OrderedPositions } from "../base/order.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { issueLINK01, issueLINK07, issueLINK09 } from "../diagnostics/codes.js";
-import { chargeResolution } from "../diagnostics/dimensions.js";
+import { Counter } from "../diagnostics/counter.js";
+import { budgetWork, chargeResolution } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
-import type { Reports } from "../diagnostics/reports.js";
+import { maximumNesting, Reports } from "../diagnostics/reports.js";
 import { is, move, Error, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Catalog } from "../source/catalog.js";
 import type { Items } from "../source/items.js";
+import { AnalysisLimits, EvaluationLimits, ProjectLimits, SourceLimits } from "../source/limits.js";
 import { type ModuleId, ModuleKey } from "../source/project.js";
 import type { Span } from "../source/span.js";
 import { parseModule } from "../syntax/declarations.js";
 import type { ParsedFile, SyntaxFile } from "../syntax/file.js";
 import { Syntax } from "../syntax/tree.js";
 import type { Closure, ModuleTarget } from "./closure.js";
+import { indexedName, languageModule } from "./language.js";
 import { Address, type AddressId, type ModulePaths } from "./paths.js";
 import { relative, sourcePath, validPackagePath } from "./relative.js";
 
@@ -151,7 +154,9 @@ export class Discovery {
         for (let index: uint32 = 0; index < this.roots.count(); index += 1) {
             closure.roots.append(ranks.at(this.visits.at(this.roots.at(index).position) - 1));
         }
-        return new Syntax(ordered(this.files, order), move(items));
+        let files = ordered(this.files, order);
+        if (mentionsIndexed(files)) appendRow(files, languageFile(catalog.count()));
+        return new Syntax(move(files), move(items));
     }
 
     // `open`: an import that nobody has answered is a finding.
@@ -176,6 +181,25 @@ export class Discovery {
         reports.report(Finding.named(issueLINK09, file.pathSpan(slot), file.pathText(slot), null));
         return false;
     }
+}
+
+// Whether a name can lead to `Indexed` of the language. The resolver decides whether one does.
+function mentionsIndexed(files: List<ParsedFile>): boolean {
+    for (let position: uint32 = 0; position < rowCount(files); position += 1) {
+        if (rowAt(files, position).rows.words.lookup(indexedName) !== null) return true;
+    }
+    return false;
+}
+
+// The limits of the project are about its own sources, and this one never changes.
+function languageFile(position: uint32): ParsedFile {
+    const most: uint32 = 1000;
+    const limits = new ProjectLimits(new SourceLimits(1, 0xffff_ffff, most, 0), new AnalysisLimits(maximumNesting, most, 0),
+        new EvaluationLimits(0, 0, 0));
+    let reports = new Reports(limits, new Counter(budgetWork, most));
+    const file = parseModule(languageModule(position), reports);
+    if (file === null || !file.complete()) throw new Error("Invalid source of the language");
+    return move(file);
 }
 
 function addressed(file: ParsedFile, text: string, site: Span, reports: mut<Reports>): Address | null {

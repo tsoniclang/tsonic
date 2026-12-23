@@ -165,6 +165,43 @@ export function example(): int32 {
 
 A class can implement several interfaces: `implements Shape, Source<int32>`. A bound can ask for several with `&`: `<T extends Shape & Source<int32>>`.
 
+## Indexed
+
+`Indexed<T>` is an interface of the language, for everything that has elements with a number.
+
+```ts
+interface Indexed<T> {
+    count(): uint32;
+    at(position: uint32): borrow<T, this>;
+}
+```
+
+Arrays, lists and slices implement it. A class that implements it can stand in a `for...of`.
+
+```ts run example() = 66
+class Pages implements Indexed<int32> {
+    private readonly pages: int32[];
+    constructor(pages: owned<int32[]>) { this.pages = move(pages); }
+    count(): uint32 { return this.pages.count; }
+    at(position: uint32): borrow<int32, this> { return this.pages[position]; }
+}
+
+function sum(items: Indexed<int32>): int32 {
+    let total = 0;
+    for (const item of items) total += item;
+    return total;
+}
+
+export function example(): int32 {
+    const list: int32[] = [1, 2, 3];
+    return sum(new Pages([10, 20, 30])) + sum(list);
+}
+```
+
+The loop asks for `count()` once, before the first round, and for `at(position)` in each round. If `at` throws, the loop ends with that error. The value is borrowed until the loop is left.
+
+A list has `items.count` as before. `count()` and `at` exist only where the type is `Indexed<T>` or a type parameter with this bound. A slice can become an `Indexed<T>`, but it cannot be a type argument, because it has no size of its own.
+
 ## Interfaces that only work as bounds
 
 A value of an interface type hides its class. Some methods need to know it: a method with its own type parameters, and a method that takes or returns `this` as a value.

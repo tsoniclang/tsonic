@@ -66,6 +66,9 @@ export class Module implements ImplicitlyCopyable {
         this.name = name;
         this.path = path;
     }
+
+    // The source with `Indexed`. It is the last one and has no name for people.
+    language(): boolean { return this.packageInstance === ""; }
 }
 
 export class Site implements ImplicitlyCopyable {

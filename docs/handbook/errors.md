@@ -119,7 +119,7 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `INDEX02` | Use an index type valid for this collection and length. |
 | `LOOP01` | This jump has no enclosing loop in the current function. |
 | `LOOP02` | Loop-dependent choices do not converge on a consistent operation. |
-| `LOOP03` | Only an array, a list, a map, a set, a text or a sequence can stand after `of`. After `for await` it is an `AsyncSequence`. |
+| `LOOP03` | Only an array, a list, a map, a set, a text, a sequence or a value with exactly one `Indexed<T>` can stand after `of`. After `for await` it is an `AsyncSequence`. |
 | `MAP01` | A key is a string, a boolean or an integer. |
 | `MAP02` | Write `.key` or `.value` after the name of an entry. |
 

@@ -194,11 +194,19 @@ export class Declarations {
         const data = syntax.production(definition);
         const key = nameId(syntax, name);
         if (is<Contract>(data) || is<TypeAlias>(data)) {
-            const prior = this.heads.declareNamedType(key, new DeclaredType(id, definition));
+            const type = new DeclaredType(id, definition);
+            const prior = this.heads.declareNamedType(key, type);
+            if (syntax.fileOf(definition).parsed.unit().key().language()) this.heads.indexed = type;
             if (prior !== null) return prior.owner;
             if (!is<Contract>(data) || data.role.same(contractInterface)) return null;
         }
         return this.heads.declare(syntax, key, id);
+    }
+
+    // Takes the declarations of the source of the language away. No key of an index can lead there afterwards.
+    withdraw(this: mut<Declarations>, count: uint32): void {
+        while (this.rows.count() > count) this.rows.pop();
+        this.heads.indexed = null;
     }
 
     collect(this: mut<Declarations>, syntax: Syntax, reports: mut<Reports>): boolean {

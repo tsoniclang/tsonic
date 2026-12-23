@@ -37,11 +37,14 @@ export function required(frame: mut<Frame>, row: TypedExpression, target: Evalua
 export function invoke(frame: mut<Frame>, row: TypedExpression, call: DirectCall,
     values: mut<List<Taken | null>>): SlotId | null {
     const run = argumentsOf(frame, call.count, values);
-    if (run === null) return null;
-    const mode = frame.targets.resultAccess(call.target);
+    return run === null ? null : directed(frame, row, call.target, run);
+}
+
+export function directed(frame: mut<Frame>, row: TypedExpression, selected: Selected, run: Run<Taken>): SlotId | null {
+    const mode = frame.targets.resultAccess(selected);
     const scope = frame.scope();
     const result = mode.owned() ? resultOfExpression(frame, row.type) : frame.builder.loan(row.type, mode, scope);
-    const target = frame.targets.call(call.target);
+    const target = frame.targets.call(selected);
     frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
     return result;
 }

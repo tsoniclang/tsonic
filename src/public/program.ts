@@ -32,7 +32,9 @@ export class EntryRow {
 export function moduleRows(program: Program): List<ModuleRow> {
     let result = createList<ModuleRow>();
     for (let position: uint32 = 0; position < program.rows.modules.count(); position += 1) {
-        appendRow(result, new ModuleRow(program.rows.modules.at(new Id<ModuleKey>(position))));
+        const module = program.rows.modules.at(new Id<ModuleKey>(position));
+        // A project does not have the source of the language.
+        if (!module.language()) appendRow(result, new ModuleRow(module));
     }
     return move(result);
 }
