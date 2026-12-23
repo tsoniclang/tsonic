@@ -277,10 +277,7 @@ class Derivation {
                 this.demand(receiver, types.argument(type, 0), shareable);
             } else if (kind.same(kindMutex)) {
                 this.demand(receiver, types.argument(type, 0), sendable);
-            } else if (produces(kind)) {
-                if (!capability.send) return false;
-                if (!types.kind(types.argument(type, 0)).same(kindVoid)) this.demand(receiver, types.argument(type, 0), capability);
-            } else if (kind.same(kindGuard) || kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindSelf) || kind.same(kindWildcard)
+            } else if (produces(kind) || kind.same(kindGuard) || kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindSelf) || kind.same(kindWildcard)
                 || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)
                 || kind.same(kindUnknown)) {
                 return false;

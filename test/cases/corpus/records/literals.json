@@ -1,0 +1,422 @@
+{
+  "rules": [
+    {
+      "rule": "a literal gives a record",
+      "cases": [
+        {
+          "name": "inferred",
+          "source": [
+            "export function run(n: int32): int32 { const p = { x: n, done: true }; return p.done ? p.x + 1 : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [3], "gives": 4 }]
+        },
+        {
+          "name": "in-another-order",
+          "source": [
+            "export function run(n: int32): int32 { const p: { x: int32, y: int32 } = { y: 4, x: n }; return p.x * 10 + p.y; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [3], "gives": 34 }]
+        },
+        {
+          "name": "the-order-of-the-source",
+          "source": [
+            "class Count { n: int32; constructor() { this.n = 0; } next(this: mut<Count>): int32 { this.n += 1; return this.n; } }",
+            "export function run(): int32 { let c = new Count(); const p = { b: c.next(), a: c.next() }; return p.a * 10 + p.b; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 21 }]
+        },
+        {
+          "name": "a-literal-as-an-argument",
+          "source": [
+            "function twice(p: { x: int32 }): int32 { return p.x * 2; }",
+            "export function run(n: int32): int32 { return twice({ x: n }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [3], "gives": 6 }]
+        },
+        {
+          "name": "a-record-in-a-record",
+          "source": [
+            "export function run(n: int32): int32 { const p = { inner: { x: n }, y: 1 }; return p.inner.x + p.y; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [4], "gives": 5 }]
+        },
+        {
+          "name": "in-a-list",
+          "source": [
+            "export function run(): int32 { const rows: { x: int32 }[] = [{ x: 1 }, { x: 2 }]; let n: int32 = 0; for (const row of rows) n += row.x; return n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "a-constant",
+          "source": [
+            "const p = { x: 1, y: 2 };",
+            "export function run(): int32 { return p.x + p.y; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "a-value-that-waits",
+          "source": [
+            "async function pause(): Task<int32> { return 1; }",
+            "export async function run(): Task<int32> { const p = { a: await pause(), b: await pause() }; return p.a + p.b + await pause(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-type-parameter",
+          "source": [
+            "function wrap<A extends ImplicitlyCopyable>(a: A): { a: A, n: int32 } { return { n: 1, a: a }; }",
+            "export function run(): int32 { return wrap<int32>(1).a; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "null-has-no-type",
+          "source": [
+            "export function run(): void { const p = { x: null }; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL06", "at": "null", "start": 45, "end": 49, "related": [] }
+          ]
+        },
+        {
+          "name": "null-with-a-type",
+          "source": [
+            "export function run(): void { const p: { x: int32 | null } = { x: null }; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-call-without-a-value",
+          "source": [
+            "function f(): void {}",
+            "export function run(): void { const p = { x: f() }; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG01", "at": "f()", "start": 67, "end": 70, "related": [] }
+          ]
+        },
+        {
+          "name": "a-number-is-expected",
+          "source": [
+            "export function run(): void { const p: int32 = { x: 1 }; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "{ x: 1 }", "start": 47, "end": 55, "related": [{ "at": "int32", "start": 39, "end": 44 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the names are those of the expected record",
+      "cases": [
+        {
+          "name": "a-name-is-missing",
+          "source": [
+            "export function run(): void { const p: { x: int32, y: int32 } = { x: 1 }; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "RECORD01", "at": "{ x: 1 }", "start": 64, "end": 72, "related": [] }
+          ]
+        },
+        {
+          "name": "a-name-is-too-much",
+          "source": [
+            "export function run(): void { const p: { x: int32 } = { x: 1, z: 2 }; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "RECORD01", "at": "z", "start": 62, "end": 63, "related": [] }
+          ]
+        },
+        {
+          "name": "another-name",
+          "source": [
+            "export function run(): void { const p: { x: int32 } = { y: 1 }; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "RECORD01", "at": "{ y: 1 }", "start": 54, "end": 62, "related": [] },
+            { "code": "RECORD01", "at": "y", "start": 56, "end": 57, "related": [] }
+          ]
+        },
+        {
+          "name": "another-type",
+          "source": [
+            "export function run(): void { const p: { x: int32 } = { x: \"a\" }; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "\"a\"", "start": 59, "end": 62, "related": [] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the member of a union",
+      "cases": [
+        {
+          "name": "the-member-that-fits",
+          "source": [
+            "type U = { kind: string, x: int32 } | { kind: string, x: string };",
+            "function pick(b: boolean): U { if (b) return { kind: \"n\", x: 5 }; return { x: \"a\", kind: \"s\" }; }",
+            "export function run(b: boolean): int32 { const u = pick(b); return is<{ kind: string, x: int32 }>(u) ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 1 }, { "call": "run", "with": [false], "gives": 2 }]
+        },
+        {
+          "name": "no-member-fits",
+          "source": [
+            "type U = { kind: string, x: int32 } | { kind: string, x: string };",
+            "export function run(): void { const u: U = { kind: \"a\", x: true }; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "RECORD02", "at": "{ kind: \"a\", x: true }", "start": 110, "end": 132, "related": [] }
+          ]
+        },
+        {
+          "name": "two-members-fit",
+          "source": [
+            "export function run(): void { const u: { x: int32 } | { x: int64 } = { x: 1 }; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "RECORD02", "at": "{ x: 1 }", "start": 69, "end": 77, "related": [] }
+          ]
+        },
+        {
+          "name": "no-member-has-the-names",
+          "source": [
+            "export function run(): void { const u: { x: int32 } | null = { y: 1 }; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "RECORD02", "at": "{ y: 1 }", "start": 61, "end": 69, "related": [] }
+          ]
+        },
+        {
+          "name": "nothing-remains-of-a-try",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type M = { c: C, k: int32 } | { c: C, k: string };",
+            "export function run(): int32 { const c = new C(1); const m: M = { c: move(c), k: \"a\" }; const d = new C(2); return d.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-try-in-a-loop",
+          "source": [
+            "type M = { a: int32, k: int32 } | { a: int32, k: string };",
+            "export function run(x: int32 | null): void { let y = x; while (y !== null) { const a: M = { a: y, k: \"a\" }; y = null; const b: M = { a: y ?? 1, k: 1 }; } }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-union-in-a-union",
+          "source": [
+            "type M = { a: { x: int32 } | { x: string }, b: int32 } | { a: { x: int32 } | { x: string }, b: string };",
+            "export function run(): void { const m: M = { a: { x: 1 }, b: \"s\" }; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-test-narrows-a-value",
+          "source": [
+            "type M = { a: int32, k: int32 } | { a: int32, k: string };",
+            "export function run(x: int32 | null): void { if (x !== null) { const m: M = { a: x, k: 1 }; } const n: M = { a: x, k: 1 }; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "RECORD02", "at": "{ a: x, k: 1 }", "start": 166, "end": 180, "related": [] }
+          ]
+        },
+        {
+          "name": "cases-of-a-switch",
+          "source": [
+            "type M = { x: int32 } | { y: int32 } | null;",
+            "function pick(n: int32): M { if (n === 0) return { x: 1 }; if (n === 1) return { y: 2 }; return null; }",
+            "export function run(n: int32): int32 { const m = pick(n); switch (m) { case is<{ x: int32 }>: return m.x; case is<{ y: int32 }>: return m.y; case null: return 0; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 1 }, { "call": "run", "with": [1], "gives": 2 }, { "call": "run", "with": [2], "gives": 0 }]
+        }
+      ]
+    },
+    {
+      "rule": "a record owns its fields",
+      "cases": [
+        {
+          "name": "a-copy",
+          "source": [
+            "export function run(): int32 { const p = { x: 1 }; let q = p; q.x = 2; return p.x * 10 + q.x; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "a-lent-value-is-not-moved-in",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(c: C): void { const p = { c: c }; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "c", "start": 109, "end": 110, "related": [{ "at": "c: C", "start": 80, "end": 84 }] }
+          ]
+        },
+        {
+          "name": "a-class-is-not-copied",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(): void { const p = { c: new C(1) }; const q = p; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "p", "start": 127, "end": 128, "related": [{ "at": "p", "start": 96, "end": 97 }] }
+          ]
+        },
+        {
+          "name": "a-field-is-moved-and-restored",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(n: int32): int32 { let p = { n: n + 1, c: new C(n) }; const c = move(p.c); p.c = new C(7); return p.n + c.n + p.c.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [3], "gives": 14 }]
+        },
+        {
+          "name": "a-field-is-not-restored",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(n: int32): int32 { let p = { c: new C(n) }; const c = move(p.c); return c.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "MOVE02", "at": "return c.n;", "start": 145, "end": 156, "related": [{ "at": "p", "start": 103, "end": 104 }] }
+          ]
+        },
+        {
+          "name": "written-through-const",
+          "source": [
+            "export function run(): void { const p = { x: 1 }; p.x = 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD06", "at": "p.x", "start": 50, "end": 53, "related": [{ "at": "p", "start": 36, "end": 37 }] }
+          ]
+        },
+        {
+          "name": "written-through-mut",
+          "source": [
+            "export function run(p: mut<{ x: int32 }>): void { p.x = 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "written-through-a-loan",
+          "source": [
+            "export function run(p: { x: int32 }): void { p.x = 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD06", "at": "p.x", "start": 45, "end": 48, "related": [{ "at": "p: { x: int32 }", "start": 20, "end": 35 }] }
+          ]
+        },
+        {
+          "name": "has-to-be-finished",
+          "source": [
+            "class File { n: int32; constructor(n: int32) { this.n = n; } @finish close(this: owned<File>): void {} }",
+            "export function run(): void { const p = { file: new File(1) }; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 168, "end": 169, "related": [{ "at": "const p = { file: new File(1) };", "start": 135, "end": 167 }] }
+          ]
+        },
+        {
+          "name": "a-field-cannot-be-finished-without-a-move",
+          "source": [
+            "class File { n: int32; constructor(n: int32) { this.n = n; } @finish close(this: owned<File>): void {} }",
+            "export function run(): void { const p = { file: new File(1), n: 1 }; p.file.close(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "p.file", "start": 174, "end": 180, "related": [{ "at": "p", "start": 141, "end": 142 }] }
+          ]
+        },
+        {
+          "name": "no-such-field",
+          "source": [
+            "export function run(p: { x: int32 }): int32 { return p.y; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "y", "start": 55, "end": 56, "related": [] }
+          ]
+        },
+        {
+          "name": "a-test-of-a-field",
+          "source": [
+            "export function run(p: { x: int32 | null }): int32 { return p.x === null ? 0 : p.x; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "two-loans-of-two-fields",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function both(a: mut<C>, b: mut<C>): void { a.n = b.n; }",
+            "export function run(): void { let p = { a: new C(1), b: new C(2) }; both(p.a, p.b); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "two-loans-of-one-field",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function both(a: mut<C>, b: mut<C>): void { a.n = b.n; }",
+            "export function run(): void { let p = { a: new C(1), b: new C(2) }; both(p.a, p.a); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "p.a", "start": 195, "end": 198, "related": [{ "at": "p.a", "start": 190, "end": 193 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

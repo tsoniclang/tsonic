@@ -3,7 +3,7 @@ import { is, move, Error, type borrow, type mut, type uint32 } from "../platform
 import { Preparation, Requests, WrittenRange, type BodyAnnotation, argumentRole, localRole } from "./requests.js";
 import { isStaticLiteral } from "./static.js";
 import { type DeclarationId } from "../names/declaration.js";
-import { Local, Uninitialized } from "../syntax/statement.js";
+import { CaseTest, Local, Uninitialized } from "../syntax/statement.js";
 import { ArrayType, TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
 import { type Primitive, primitiveSelfType } from "../syntax/leaves.js";
 import { Arrow, Call } from "../syntax/expression.js";
@@ -48,7 +48,8 @@ function writtenType(syntax: Syntax, node: NodeId, self: TypeId | null): Written
     const form = syntax.production(node);
     if (is<ArrayType>(form)) return WrittenRange.argument(syntax, node, self, false, true);
     const annotation = is<Uninitialized>(form) ? form.annotation.of(node)
-        : is<Local>(form) && form.annotation !== null ? form.annotation.of(node) : null;
+        : is<Local>(form) && form.annotation !== null ? form.annotation.of(node)
+        : is<CaseTest>(form) && !form.shape ? form.type.of(node) : null;
     return annotation === null ? null : new WrittenRange(annotation.position, syntax.subtreeEnd(annotation), self, null, localRole);
 }
 

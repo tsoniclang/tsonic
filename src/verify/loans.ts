@@ -143,7 +143,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         }
         this.drain(held);
         if (suspends(row)) {
-            this.ledger.suspend(held);
+            this.ledger.suspend(held, this.handover.crossings);
             this.certain(issueSUSPEND03, operation);
         }
         return this.charge(operation, reports);

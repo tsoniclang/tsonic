@@ -49,18 +49,17 @@ const move = (to, from) => ({ kind: "move", to, from }), write = (to, value) => 
 const wait = (taken, to = null) => ({ kind: "await", task: taken, to }), give = value => ({ kind: "yield", value }), start = { kind: "start" };
 const scope = (mark, ...body) => ({ kind: "scope", mark, body });
 
-test("a name that is used after a suspension has to be sendable, and the use is the site", () => {
+test("a name lives across a suspension if it is used later, whatever its type is", () => {
     const body = (type, ...rest) => ({ slots: [input(type), temporary(task), temporary(int), temporary(type)], operations: [call([], 1), wait(1, 2), ...rest] });
-    assert.deepEqual(check(body(handle, copy(3, 0), call([3]))), ["SEND01 2 s0"]);
-    assert.deepEqual(check(body(handle)), []);
+    assert.deepEqual(live(accepted(body(handle, copy(3, 0), call([3]))), 1), ["0"]);
+    assert.deepEqual(live(accepted(body(handle)), 1), []);
     assert.deepEqual(live(accepted(body(int, copy(3, 0), call([3]))), 1), ["0"]);
     assert.deepEqual(live(accepted(body(int)), 1), []);
 });
 
 test("a temporary lives across the suspension as soon as it is there", () => {
     const body = type => ({ slots: [input(type), temporary(task), temporary(int), temporary(type)], operations: [copy(3, 0), call([], 1), wait(1, 2), call([3])] });
-    assert.deepEqual(check(body(handle)), ["SEND01 2 0"]);
-    assert.deepEqual(live(accepted(body(int)), 2), ["3"]);
+    for (const type of [handle, int]) assert.deepEqual(live(accepted(body(type)), 2), ["3"]);
 });
 
 test("an owner with a release lives across every suspension until it is moved", () => {
@@ -93,17 +92,16 @@ test("a suspension breaks a loan of the caller, and a loan in the frame", () => 
     assert.deepEqual(check(lent), ["SUSPEND03 2 s0"]);
     const held = { slots: [local(int), loan(int), temporary(task)], operations: [set(0), { kind: "lend", to: 1, from: 0, access: "read" }, call([], 2), wait(2), call([1])] };
     assert.deepEqual(check(held), ["SUSPEND03 3 1"]);
-    // The loan came inside of an owned input. So it is still there, but no other thread can have it.
+    // The loan came inside of an owned input. So the body keeps the input, and its type shows the loan.
     const inside = { slots: [input(view), temporary(task), temporary(int)], operations: [call([], 1), wait(1), copy(2, [0, 0, "*"]), call([2])] };
-    assert.deepEqual(check(inside), ["SEND01 2 s0"]);
+    assert.deepEqual(check(inside, "wait"), ["ORIGIN02 s0 1"]);
 });
 
 test("a loan of a temporary that is prepared for a call can wait, if nothing is lent in the temporary", () => {
     const lend = (to, from) => ({ kind: "lend", to, from, access: "read" });
     // use(made(), await step());
     const made = type => ({ slots: [temporary(type), loan(type), temporary(task)], operations: [call([], 0), lend(1, 0), call([], 2), wait(2), call([1])] });
-    assert.deepEqual(live(accepted(made(int)), 3), ["0", "1"]);
-    assert.deepEqual(check(made(handle)), ["SEND01 3 0"]);
+    for (const type of [int, handle]) assert.deepEqual(live(accepted(made(type)), 3), ["0", "1"]);
     // A field of the temporary, and a loan that is passed on.
     const field = { slots: [temporary(holder), loan(resource), loan(resource), temporary(task)],
         operations: [call([], 0), lend(1, [0, 0]), lend(2, [1, "*"]), call([], 3), wait(3), call([2])] };
@@ -188,31 +186,34 @@ test("shared storage cannot have a value that has to be finished", () => {
     assert.deepEqual(check(body(ticket, kept), ""), ["FINISH02 1 f"]);
 });
 
-// Closure 0 is a value that lives across a suspension of instance 0, and calls the instances after that.
-function group(bodies) {
+// The bodies, and those that must be able to run in any thread, each asked for at 10,100.
+function group(bodies, needs = []) {
     let whole = client.createGroup();
     const evidence = role => client.answersFor(text, types, role);
-    for (const { id, body, role = "" } of bodies) {
-        client.include(whole, build(client, types, body), typeof id === "string" ? client.closureAt(Number(id.slice(1))) : client.instanceAt(id), effects, evidence(role));
-    }
+    const named = id => typeof id === "string" ? client.closureAt(Number(id.slice(1))) : client.instanceAt(id);
+    for (const { id, body, role = "" } of bodies) client.include(whole, build(client, types, body), named(id), effects, evidence(role));
+    for (const id of needs) client.need(whole, evidence(""), 10100, named(id));
     return findings(client.close(whole, evidence("")));
 }
 const calls = instance => ({ slots: [], operations: [{ kind: "call", instance, inputs: [], to: null }] });
 const outside = external => ({ slots: [], operations: [set0, { kind: "outside", external, inputs: [] }] });
 const set0 = { kind: "call", instance: 5, inputs: [], to: null };
 
-test("a function can live across a suspension if nothing that it calls is tied to its thread", () => {
-    const held = { slots: [local(callable), temporary(callable), temporary(task)], operations: [{ kind: "close", to: 1, closure: 0, captures: [] }, write(0, 1), call([], 2), wait(2)] };
-    const first = { id: 0, body: held, role: "suspend" }, closure = { id: "#0", body: calls(1) };
-    const chain = external => [{ id: 1, body: calls(2) }, { id: 2, body: outside(external) }];
-    assert.deepEqual(group([first, closure, ...chain(1)]), []);
-    assert.deepEqual(group([first, closure, ...chain(11)]), ["SEND01 s0 1"]);
-    assert.deepEqual(group([...chain(11).reverse(), closure, first]), ["SEND01 s0 1"]);
+test("a body is tied to its thread through the bodies that it calls, in any order", () => {
+    const closure = { id: "#0", body: calls(1) }, chain = external => [{ id: 1, body: calls(2) }, { id: 2, body: outside(external) }];
+    assert.deepEqual(group([closure, ...chain(1)], ["#0"]), []);
+    assert.deepEqual(group([closure, ...chain(11)], ["#0"]), ["SEND01 s100 1"]);
+    assert.deepEqual(group([...chain(11).reverse(), closure], ["#0"]), ["SEND01 s100 1"]);
+    assert.deepEqual(group([closure, ...chain(11)]), []);
     // Two bodies that call each other.
-    assert.deepEqual(group([first, closure, { id: 1, body: calls(2) }, { id: 2, body: calls(1) }]), []);
-    // Nobody knows what an input is.
+    assert.deepEqual(group([closure, { id: 1, body: calls(2) }, { id: 2, body: calls(1) }], ["#0"]), []);
+});
+
+test("a function can live across a suspension, also if what it calls is tied to its thread", () => {
+    const held = { slots: [local(callable), temporary(callable), temporary(task)], operations: [{ kind: "close", to: 1, closure: 0, captures: [] }, write(0, 1), call([], 2), wait(2)] };
+    assert.deepEqual(group([{ id: 0, body: held, role: "wait" }, { id: "#0", body: outside(11) }]), []);
     const passed = { slots: [input(callable), temporary(task)], operations: [call([], 1), wait(1)] };
-    assert.deepEqual(group([{ id: 0, body: passed, role: "suspend" }]), ["SEND01 1 s0"]);
+    assert.deepEqual(live(accepted(passed, "wait"), 1), ["0 owner"]);
 });
 
 test("a thousand suspensions with a thousand locals keep only what is used later", () => {

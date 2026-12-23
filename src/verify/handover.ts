@@ -13,12 +13,14 @@ import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { Ledger, Lending, Reach } from "./access.js";
-import { dutyFinish } from "./evidence.js";
+import { Crossings } from "./crossings.js";
+import { dutyFinish, type Evidence } from "./evidence.js";
 import { captureNumber, closureOwner, type DemandId, type Demands, type Owner, ownerOf, partBehind, partFirst,
-    partLoan } from "./demands.js";
+    partKept, partLoan } from "./demands.js";
 import { Misuse } from "./journal.js";
 import type { SupportId } from "./supports.js";
 import type { Threads } from "./threads.js";
+import type { TypeId } from "../types/type-rows.js";
 
 // A region that a function gets, and which part of its input that is.
 class Exposed implements ImplicitlyCopyable {
@@ -101,6 +103,7 @@ export class Handover {
     private refused: PairIndex;
     private kept: PairIndex;
     private readonly request: Span | null;
+    crossings: Crossings;
     // False in a walk that only gives facts.
     active: boolean;
 
@@ -111,12 +114,24 @@ export class Handover {
         this.threads = threads;
         this.refused = new PairIndex();
         this.kept = new PairIndex();
+        this.crossings = new Crossings();
         this.active = true;
     }
 
     // False if the operation was here in an earlier round.
     first(this: mut<Handover>, operation: OperationId): boolean {
         return this.kept.insert(0xffff_ffff, operation.position, 0) === null;
+    }
+
+    // The body keeps the loans inside of this input, and its callers have to know it. Only they know what is inside of a
+    // function, of an interface value or of a type argument. False if the declaration of the function shows a loan there.
+    keepsInput(this: mut<Handover>, evidence: Evidence, input: uint32, type: TypeId): boolean {
+        for (let next: uint32 = 0; next < evidence.loanCount(type); next += 1) {
+            if (!evidence.loan(type, next).access.owned() && this.request === null) return false;
+            const own = this.demands.node(this.owner, input, partKept);
+            this.demands.mark(own);
+        }
+        return true;
     }
 
     // Somebody keeps a loan that `by` has put into an input: this body, or `callee` if it does.

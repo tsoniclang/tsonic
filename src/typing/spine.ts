@@ -4,7 +4,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { routeClosed } from "../flow/routes.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow } from "../platform/list.js";
-import { ArrayLiteral, Arrow, Binary, Call, Conditional, Construct, Index, Member, Template,
+import { ArrayLiteral, RecordLiteral, Arrow, Binary, Call, Conditional, Construct, Index, Member, Template,
     Unary } from "../syntax/expression.js";
 import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGroupedExpression,
     unaryLogicalNot } from "../syntax/operation-roles.js";
@@ -30,7 +30,7 @@ import { faulty } from "./findings.js";
 import { refine } from "./places.js";
 import { fixedInput, operatorOverloads } from "./overloads.js";
 import { Apply } from "./application.js";
-import { Alternatives, Arms, FirstElement, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Require, Then, Through, Weave,
+import { Alternatives, Arms, Contest, FirstElement, Gathered, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Require, Then, Through, Weave,
     Selector } from "./tasks.js";
 import { SelectField, entryName } from "./members.js";
 import { domainFloat64 } from "../names/standard.js";
@@ -40,17 +40,20 @@ import { waitingArrow } from "./waiting.js";
 import { Operands, Request } from "./operands.js";
 import { binaryOperator } from "./operators.js";
 import { recall } from "./static.js";
+import { gathered, RecordSite } from "./records.js";
 import { Calls } from "./calling.js";
 
 class Spine {
     private calls: Calls;
     private forks: List<Arms>;
     private failing: boolean;
+    private records: RecordSite;
 
     constructor(locking: NodeId | null) {
         this.calls = new Calls(locking);
         this.forks = createList<Arms>();
         this.failing = false;
+        this.records = new RecordSite();
     }
 
     private pair(this: mut<Spine>, context: Context, request: Request, data: Binary, reports: mut<Reports>): void {
@@ -185,6 +188,8 @@ class Spine {
             }
         } else if (is<ArrayLiteral>(data)) {
             this.calls.literal(context, rows, new Listed(request, data), reports);
+        } else if (is<RecordLiteral>(data)) {
+            this.records.visit(context, rows, this.calls.stack, new Contest(request, data), reports);
         } else if (is<Arrow>(data)) {
             this.calls.stack.results.append(new ArrowSite(node, node, false).check(context, rows, request.expected, reports));
         } else {
@@ -221,7 +226,7 @@ class Spine {
         return result;
     }
 
-    private finish(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Require | Prefix | Joined | Weave | Alternatives | Apply | SelectField | Subscript,
+    private finish(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Require | Prefix | Joined | Weave | Gathered | Alternatives | Apply | SelectField | Subscript,
         reports: mut<Reports>): ExpressionId {
         if (is<Apply>(task)) {
             const result = task.finish(context, rows, this.calls.stack.results, this.calls.stack.checks, reports);
@@ -232,6 +237,10 @@ class Spine {
             const parts = this.calls.stack.last(task.count);
             const text = woven(context, rows, task.node, parts, reports);
             return text === null ? faulty(context, rows, task.node) : text;
+        }
+        if (is<Gathered>(task)) {
+            const values = this.calls.stack.last(task.data.fields.count);
+            return gathered(context, rows, task, values, reports);
         }
         const value = this.calls.stack.results.pop();
         if (is<Require>(task)) {
@@ -303,6 +312,7 @@ class Spine {
             if (is<Request>(task)) this.visit(context, rows, task, reports);
             else if (is<Ready>(task)) this.calls.stack.results.append(task.id);
             else if (is<FirstElement>(task)) this.calls.alike(context, rows, task, reports);
+            else if (is<Contest>(task)) this.records.judge(context, rows, this.calls.stack, task, reports);
             else if (is<Selector>(task)) this.select(context, rows, task);
             else if (is<Method>(task)) this.calls.method(context, rows, task, reports);
             else if (is<Through>(task)) this.calls.through(context, rows, task, reports);

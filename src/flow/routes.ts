@@ -145,6 +145,17 @@ class Ending<K, V> {
     }
 }
 
+// How it was before a walk that is only tried.
+export class Detached implements ImplicitlyCopyable {
+    readonly active: boolean;
+    readonly floor: uint32;
+
+    constructor(active: boolean, floor: uint32) {
+        this.active = active;
+        this.floor = floor;
+    }
+}
+
 // The open scopes, loops and protected regions of one walk. Each way out arrives at the innermost one that takes it.
 export class Routes<K, V> {
     // Whether control gets here.
@@ -159,6 +170,18 @@ export class Routes<K, V> {
         this.frames = createList<Frame<K, V>>();
         this.loops = 0;
         this.floor = 0;
+    }
+
+    // For a walk that is only tried: nothing arrives at the frames that are open now.
+    detach(this: mut<Routes<K, V>>): Detached {
+        const mark = new Detached(this.active, this.floor);
+        this.floor = rowCount(this.frames);
+        return mark;
+    }
+
+    attach(this: mut<Routes<K, V>>, mark: Detached): void {
+        this.active = mark.active;
+        this.floor = mark.floor;
     }
 
     // Keeps every path inside the frames that are opened from now on.

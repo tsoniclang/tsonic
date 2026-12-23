@@ -7,7 +7,7 @@ import type { Types } from "../types/formation.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { ArrayValue, ArrowValue, Awaiting, Choice, DefaultObject, DirectCall, type ExpressionId, FunctionReference, type Meaning,
+import { ArrayValue, RecordValue, ArrowValue, Awaiting, Choice, DefaultObject, DirectCall, type ExpressionId, FunctionReference, type Meaning,
     Present, Required, ResourceCall, Shown, Transfer, type TypedExpression, ValueCall, View } from "./expressions.js";
 import { calledSignature, rights } from "./places.js";
 import { Declaration, type Action } from "./statements.js";
@@ -37,7 +37,7 @@ function makes(context: Context, rows: TypedRows, value: TypedExpression): boole
     if (is<DirectCall | ValueCall>(form)) return rights(context, rows, value).content.owned();
     if (is<ResourceCall>(form)) return !form.operation.effect.lends;
     if (is<Transfer>(form)) return form.moving;
-    return is<ArrayValue | ArrowValue | DefaultObject | Awaiting>(form);
+    return is<ArrayValue | RecordValue | ArrowValue | DefaultObject | Awaiting>(form);
 }
 
 function takes(rows: TypedRows, first: uint32, position: uint32, taken: mut<PairIndex>): void {
@@ -62,6 +62,11 @@ function consume(types: Types, rows: TypedRows, meaning: Meaning, taken: mut<Pai
         }
     } else if (is<ArrayValue>(meaning) && !meaning.fill) {
         for (let position: uint32 = 0; position < meaning.count; position += 1) takes(rows, meaning.first, position, taken);
+    } else if (is<RecordValue>(meaning)) {
+        for (let position: uint32 = 0; position < meaning.count; position += 1) {
+            const part = rows.part(meaning, position);
+            taken.insert(part.value.position, 0, 0);
+        }
     } else if (is<Awaiting>(meaning)) taken.insert(meaning.task.position, 0, 0);
 }
 

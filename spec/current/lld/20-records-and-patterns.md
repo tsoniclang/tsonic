@@ -35,7 +35,7 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
 
 - A record has one owner and is moved or lent like a class. Its fields are read, lent, moved out and restored as public fields of a class are: after `move(row.file)` the hole has to be filled on every path (MOVE02). They change only through `let` or `mut`.
 - It is `Copyable` if all fields are, and is copied implicitly if all fields are. Whether it can go to another thread, and whether it has to be finished, follows from the fields too. Nothing is declared.
-- A complete record releases its fields in the reverse order of their positions. **Reason:** the order in which they are written is not part of the type. A record that is not complete yet releases what it has in the reverse order of the evaluation.
+- A complete record releases its fields in the reverse order of their positions. **Reason:** the order in which they are written is not part of the type. While the values of a literal are evaluated, there is no record yet: they are temporaries, and are released in the reverse order of the evaluation if one of them fails.
 - A record is no class, has no hook and implements no interface. `===` does not compare two records. There is no `a["name"]`.
 
 ## 4. `is` and `has`
@@ -153,7 +153,10 @@ What counts is the value, not how it is written: a call can give a loan, and `fl
 
 ### Records
 
-A record type is a row in `types` with its fields in the order of positions: name and type. The row is the identity. The order of a literal stays in the typed tree. A shape in a bound or in `has` is the same row, read as a requirement. A record has a `RecordLayout` in `Program` with the same `Field` rows as a class, without a declaration, a hook or `@reference`. The origin of such a field is null. `fieldsOf` gives the fields of a class or a record, for readers that do not care which of the two it is. Walks over what a value contains ask `types` for the parts of a type: the members of a union or the fields of a record. `Begin`, the writes in the order of the source and `Complete` make it, so an unfinished record is released as an unfinished object is ([part 3](03-ownership.md#3-releases)).
+A record type is a row in `types` with its fields in the order of positions: name and type. The row is the identity. The order of a literal stays in the typed tree. A shape in a bound or in `has` is the same row, read as a requirement. A record has a `RecordLayout` in `Program` with the same `Field` rows as a class, without a declaration, a hook or `@reference`. The origin of such a field is null. `fieldsOf` gives the fields of a class or a record, for readers that do not care which of the two it is. Walks over what a value contains ask `types` for the parts of a type: the members of a union or the fields of a record. A literal is made in two steps, so that no unfinished record is there while a value is evaluated:
+
+1. Each value is evaluated in the order of the source, converted to the type of its field and kept in a temporary, as the arguments of a call are. If one fails or its evaluation is closed at an `await`, the ordinary lists release the temporaries before it, from the last to the first.
+2. `Begin`, a `Write` for each field and `Complete` make the record. Nothing between them can fail or wait.
 
 `signatures/shapes` is the only place that answers "does this type have a public field with this name and this type, and at which position". It reads headers of classes and rows of records. `has`, bounds, common fields and the instances use it. The types of the fields of a generic class are formed first (`prepareShape`). In an instance the layouts have already done that.
 
@@ -165,6 +168,18 @@ A record type is a row in `types` with its fields in the order of positions: nam
 - Below an array or a union a record has no steps, as a class has none there: everything below shares one origin.
 - **What an input contributes.** A result `{ a: R, b: int32 }` with `R = { a: View, b: View }` and an input `r: R` has the path `a.b`, and its loan is that of `r.b`, not of `r.a`. The rest of the path that belongs to the input begins where the type of the result at that place is the type of the input. Names do not decide this, because the outer and the inner record have the same names. The same holds for a class that contains itself through a type argument, such as `Pair<Pair<View>>`. If the type at the place is not known and more than one place could be the input, every loan of the input counts.
 - A map of origins names the fields of a record as it names those of a class: `origins<{ a: View, b: View }, { a: x; b: y }>`.
+
+**Checking a literal** (`typing/records`). The task is a part of the spine like an array in brackets, and the values are requests in the order of the source.
+
+| Expected | What happens |
+| --- | --- |
+| a record | The names have to be the same (RECORD01, at the literal with the name that is missing, or at the name that is too much). Each value gets the type of its field as its expected type. |
+| a union in which one member is a record with these names | as with this member alone |
+| a union in which several are | Each member gets an `Attempt` of its own, with facts, exits and the log of writes put back after it. If exactly one fits, it is checked again and kept. Otherwise RECORD02 at the literal. The work of all of them counts. |
+| a union with records, but none with these names | RECORD02 |
+| nothing, or a type that is no record and no such union | Each value is typed alone, and the type is formed from the results. `null` or `[]` alone is CALL06. For another type the finding is that of any value that does not fit. |
+
+The typed tree gets one row, `RecordValue`, with the values in the order of the source and the position of each field.
 
 ### A field that several members have
 
@@ -184,6 +199,17 @@ A `FieldStep` has one position in one class. For `x: Cat | Person` and for `T ex
 | JavaScript | none: `x.age` reads by name. Only if the members are stored in a wrapper, the wrapper is opened first, as for any member. |
 | .NET, Mojo, later Rust, a bound with a class or a record | none: a direct field |
 | .NET, Mojo, later Rust, a union | none if the field has the same offset in all members that are left. Otherwise one branch on the member for each read, or for each loan. The loan then has an address, and its uses have no branch. |
+
+### A `switch`
+
+`typing/switches` checks the cases in their order and makes a chain of ordinary branches from them, so no later stage has a row or a file for `switch`.
+
+- **Operand.** It has to be a place that keeps its facts: a variable, a field, or an element with a known index. Otherwise SWITCH04. Each case reads it with the facts that the cases before it have left.
+- **Cases.** `is<T>` and `null` give the same `Tested` as `is<T>(x)` and `x === null`. Several cases with one body are joined as with `||`. The facts of the ways into a body are united, and what is left goes to the next case.
+- **Dead cases.** A test that is known to fail, a case after which nothing is left before it, and such a `default` are SWITCH02. The finding names the first case before it that took a part of the same type. If the operand never had the member, it names none.
+- **The end.** If something is left, there is one SWITCH01 for each member. If nothing is left after a case, this case gets no test at all: its body is the last branch. A `switch` with one body is a read of the operand and the body.
+- **`break`.** The checker knows whether it is directly in a case. A loop ends that, and so does the body of an arrow.
+- **Nesting.** Each body stands one level deeper than the one before it, as after `else if`, and counts so for the limit of nesting. So a `switch` has at most about 120 bodies. **Reason:** core has only branches with two sides.
 
 ### Taking a value apart
 
@@ -284,9 +310,9 @@ How the grammar tells the forms apart:
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| typing/records (not written yet) | record literals, and the choice of a member of an expected union | the identity of a record |
+| typing/records | record literals, and the choice of a member of an expected union | the identity of a record |
 | typing/shared-fields (not written yet) | `has`, the fact of a shape, and a field that all remaining members have | which fields a type has |
-| typing/switches (not written yet) | the members left for each case, missing and dead cases, facts of each body | ways out of a body |
+| typing/switches | the members left for each case, missing and dead cases, facts of each body | ways out of a body |
 | typing/pattern-sources (not written yet) | whether a pattern has a place or a new value, and what a name gets | order |
 | typing/pattern-bindings (not written yet) | patterns that make names, with defaults and rest, in declarations, inputs and loops | assignments |
 | typing/pattern-assignments (not written yet) | parts first, then destinations, and the two sides of a list literal | |
@@ -294,7 +320,6 @@ How the grammar tells the forms apart:
 | typing/arrow-results (not written yet) | rounds of arrows and their equations | trials between candidates |
 | core/parts | `Unpack`, `UnpackList` | `Split`, which is in part 17 |
 | lowering/patterns (not written yet) | the scope of a pattern, defaults, release of what is left | |
-| lowering/switches (not written yet) | a `switch` as a chain of `Test` and `Choose` | |
 | instances/shared-fields | positions of shared steps, and the arms of a `has` in an instance | |
 | verify/parts | states, origins and duties before and after the two operations | the release lists |
 | evaluate/parts | running the two operations | |
@@ -324,6 +349,7 @@ A step is merged when its cases pass. `types/records` comes first and alone, bec
 | SWITCH01 | a member without a case |
 | SWITCH02 | a case or `default` that nothing can reach, related to the case that took the members |
 | SWITCH03 | `break` directly in a case |
+| SWITCH04 | the operand is no place that a test can say something about |
 | PATTERN01 | the value has no such parts: a union, a type without a bound by shape, a pattern of names for an array |
 | PATTERN02 | a default that is never used, or a rest without a field |
 | PATTERN03 | the value cannot be taken apart: a hook, `@reference`, a type parameter, or a rest of something that is lent |

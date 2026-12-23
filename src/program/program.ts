@@ -105,6 +105,12 @@ export class ProgramRows {
         return position === null ? null : this.classes.at(new Id<ClassLayout>(position));
     }
 
+    // The class is `@reference`, so its values are objects with several names.
+    shared(type: TypeId): boolean {
+        const layout = this.classLayout(type);
+        return layout !== null && layout.form.reference;
+    }
+
     recordLayout(type: TypeId): RecordLayout | null {
         const position = this.recordOf.lookup(type.position, 0);
         return position === null ? null : this.records.at(new Id<RecordLayout>(position));

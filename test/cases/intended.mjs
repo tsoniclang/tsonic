@@ -35,7 +35,8 @@ const namespaces = "0.2.0 does not know `import * as` and imports without `.js` 
 const texts = "0.2.0 has no operations of a text (low-level design 18, section 1).";
 const slices = "0.2.0 has no `Slice` (low-level design 17, section 2).";
 const maps = "0.2.0 has no `Map` and no `Set` (low-level design 18, section 4).";
-const waits = "0.2.0 does not check the task that is awaited (high-level design, section 11).";
+const waits = "0.2.0 asks for Sendable at a suspension. A task stays on its thread (low-level design 09, section 6).";
+const keeps = "0.2.0 refuses the input because it is not sendable. The input is kept, and its loan is the reason (low-level design 09, section 9).";
 const releases = "0.2.0 does not see that a release can fail inside of a `try` (low-level design 08, section 3).";
 const copyable = "0.2.0 asks for the end of a value that can be copied. It never has to be finished (high-level design, section 11).";
 const left = "0.2.0 accepts it. The test of a union ends the duty only for the choice that it decides, if no arm that is left has a release (high-level design, section 11).";
@@ -139,7 +140,6 @@ export const intended = new Map([
     ...[guards + "names-library-program-8", threads + "methods-call-through-bound-1", threads + "methods-call-through-bound-2",
         threads + "methods-call-through-bound-6"].map(name => [name, closed]),
     [waiting + "what-caller-lends-task-sequence-2", "0.2.0 reports a generator once for a value that must be finished (high-level design, section 11)."],
-    [waiting + "what-caller-lends-task-sequence-3", "0.2.0 reports the loan of the input only at its declaration."],
     [waiting + "loans-suspension-meets-2", types],
     [waiting + "loans-suspension-meets-6", "0.2.0 names the await. The place is the assignment that needs the loan after it (high-level design, section 11)."],
     ...[2, 3, 6].map(number => [waiting + "no-suspension-while-sequence-closed-" + number,
@@ -222,10 +222,20 @@ export const intended = new Map([
     ["concurrency/suspension:temporary-waits-3", "0.2.0 relates only the object. The related place is the whole operand that makes the loan (low-level design 09, section 5)."],
     ...["tied-by-release-1", "tied-by-release-3"].map(name => [threads + name,
         "0.2.0 relates the function that is called or captured. The related place is the declaration of what is released (low-level design 09, section 6)."]),
-    ...["function-across-await-4", "function-across-await-5"].map(name => [threads + name, broken]),
+    ...["function-across-await-2", "function-across-await-4", "function-across-await-5", "methods-type-argument-relies-8",
+        "methods-type-argument-relies-10", "methods-type-argument-relies-11"].map(name => [threads + name, waits]),
+    ...[3, 4, 5, 6, 10].map(number => [waiting + "owners-live-across-suspension-" + number, waits]),
+    [waiting + "what-caller-lends-task-sequence-6", keeps],
+    ...["the-result-of-a-task", "an-open-type", "a-task", "a-sequence", "a-mutex-of-a-task", "a-class-with-a-task", "a-function-without-a-loan",
+        "a-type-argument-that-is-not-needed-later"].map(name => ["concurrency/one-thread:" + name, waits]),
+    ...["a-function", "a-function-that-is-only-released", "moved-into-an-arrow", "in-a-sequence", "in-a-field", "a-value-of-an-interface",
+        "a-type-argument", "a-type-argument-of-a-sequence", "a-loan-that-the-type-shows", "through-another-function"]
+        .map(name => ["concurrency/one-thread:" + name, keeps]),
+    ...["a-method-of-an-interface", "a-function-value"].map(name => ["concurrency/one-thread:" + name,
+        "0.2.0 relates the use in the arrow. The related place is the declaration of what is lent (high-level design, section 11)."]),
+    ["concurrency/one-thread:an-unknown-value", unknowns],
     ...["loan-inside-input-1", "loan-inside-input-2"].map(name => [threads + name,
-        "0.2.0 reports SUSPEND03. A loan inside of an owned input does not refer to the frame, but it is not sendable (low-level design 09, section 6)."]),
-    [threads + "sequence-start-1", "0.2.0 accepts a function as the input of a sequence. The sequence can go to another thread with it (low-level design 09, section 6)."],
+        "0.2.0 reports SUSPEND03. The body keeps the input, and the place is its declaration (low-level design 09, section 9)."]),
     ["loans/absent-arms:arm-of-choice-1", hooks],
     ["loans/loan-sources:behind-one-class-4", "0.2.0 accepts it. The third object of one class on a path stands for all below it (low-level design 03, section 5)."],
     ["loans/loan-sources:payload-keeps-loan-1", backing],
