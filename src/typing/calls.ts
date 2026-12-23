@@ -100,7 +100,7 @@ export class CheckedCall implements ImplicitlyCopyable {
 
 // The other names of the core are types, or are only meant for `new`.
 function called(value: CoreDeclaration): boolean {
-    return value.isComptimeOperation() || value.isPatternOperation() || value.isMoveOperation() || value.isCopyOperation()
+    return value.isComptimeOperation() || value.isPatternOperation() || value.isShapeOperation() || value.isMoveOperation() || value.isCopyOperation()
         || value.isScalar() || value.isOverflowScope();
 }
 
@@ -360,13 +360,13 @@ export class Invocation implements ImplicitlyCopyable {
                 }
                 return null;
             }
-            if (value.isPatternOperation()) {
+            if (value.isPatternOperation() || value.isShapeOperation()) {
                 if (this.count() !== 1) {
                     this.arity(syntax, callee, 1, reports);
                     return null;
                 }
                 const list = this.supplied;
-                return Pattern.select(context, callee, list === null ? null : list.of(this.call), reports);
+                return Pattern.select(context, callee, list === null ? null : list.of(this.call), value.isShapeOperation(), reports);
             }
             if (value.isMoveOperation() || value.isCopyOperation()) {
                 if (!this.arity(syntax, callee, 1, reports)) return null;

@@ -24,6 +24,7 @@ import type { LocalId } from "./locals.js";
 import { leftOutMember } from "./overloads.js";
 import { rights } from "./places.js";
 import { offered } from "./offers.js";
+import { sharedField, WrittenField } from "./shared-fields.js";
 import { hasPayload, payload, property, ResourceMember } from "./resources.js";
 
 // The number of the only character of a text that is known here.
@@ -159,8 +160,10 @@ export class SelectField implements ImplicitlyCopyable {
             const access = around(context, rows, value);
             const type = types.argument(value.type, position);
             const own = access.project(access.site, ownedPassing, false);
-            return rows.expression(this.node, type, new Projection(base, null, position, own));
+            return rows.expression(this.node, type, new Projection(base, null, position, null, own));
         }
+        const shared = sharedField(context, rows, new WrittenField(this.node, this.name), base, reports);
+        if (shared !== null || reports.stopped()) return shared;
         const field = instanceMember(context, value.type, this.name, reports);
         if (field === null) return null;
         const bindings: borrow<Bindings> = context.bindings;
@@ -176,6 +179,6 @@ export class SelectField implements ImplicitlyCopyable {
         if (type === null) return null;
         const access = around(context, rows, value).project(site, new PassingMode(header.access), declaration.frozen);
         const slot = bindings.fieldPosition(header.owner, field);
-        return rows.expression(this.node, type, new Projection(base, field, slot, access));
+        return rows.expression(this.node, type, new Projection(base, field, slot, null, access));
     }
 }

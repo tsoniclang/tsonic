@@ -315,7 +315,7 @@ How the grammar tells the forms apart:
 | File | Owns | Excludes |
 | --- | --- | --- |
 | typing/records | record literals, and the choice of a member of an expected union | the identity of a record |
-| typing/shared-fields (not written yet) | `has`, the fact of a shape, and a field that all remaining members have | which fields a type has |
+| typing/shared-fields | `has`, the fact of a shape, and a field that all remaining members have | which fields a type has |
 | typing/switches | the members left for each case, missing and dead cases, facts of each body | ways out of a body |
 | typing/pattern-sources (not written yet) | whether a pattern has a place or a new value, and what a name gets | order |
 | typing/pattern-bindings (not written yet) | patterns that make names, with defaults and rest, in declarations, inputs and loops | assignments |
@@ -350,6 +350,7 @@ A step is merged when its cases pass. `types/records` comes first and alone, bec
 | RECORD01 | the fields of a literal are not those of the expected record: the field that is missing or too much |
 | RECORD02 | no member, or more than one, of an expected union fits a literal |
 | SHAPE01 | a `has` with a known answer |
+| SHAPE02 | the type of a `has` is no record type |
 | SWITCH01 | a member without a case |
 | SWITCH02 | a case or `default` that nothing can reach, related to the case that took the members |
 | SWITCH03 | `break` directly in a case |

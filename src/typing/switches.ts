@@ -107,7 +107,7 @@ export class Cases {
     // The test of one case with the members that are left, or null after a finding.
     private test(this: mut<Cases>, context: mut<Context>, rows: mut<TypedRows>, label: NodeId, reports: mut<Reports>): ExpressionId | null {
         const data = context.bindings.syntax().production(label);
-        const pattern = is<CaseTest>(data) ? Pattern.of(context, label, data.type.of(label), reports) : null;
+        const pattern = is<CaseTest>(data) ? Pattern.of(context, label, data.type.of(label), data.shape, reports) : null;
         if (is<CaseTest>(data) && pattern === null) {
             this.valid = false;
             return null;

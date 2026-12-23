@@ -181,6 +181,13 @@ export class Narrowing {
         if (is<Tested>(meaning)) {
             const path = rows.places.stable(meaning.subject);
             if (path !== null) this.facts.set(path, answer ? meaning.split.matched : meaning.split.remaining);
+            const shape = meaning.question.shape;
+            if (answer && shape !== null) {
+                for (let position: uint32 = 0; position < shape.count; position += 1) {
+                    const lesson = rowAt(rows.lessons, shape.first + position);
+                    this.facts.set(lesson.place, lesson.type);
+                }
+            }
         }
         edge.collect(this.facts, join);
         this.facts.undo(edge.mark);
