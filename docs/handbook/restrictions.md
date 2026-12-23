@@ -47,7 +47,6 @@ These depend on the object model of JavaScript, where anything can change while 
 | `do` | `while` |
 | `switch` over numbers and texts | `if` |
 | Spread | Name the fields one by one |
-| Patterns in assignments and in constants of a module | Name the parts one by one |
 | `++` and `--` | `i += 1` |
 | Exponent `**`, unsigned shift `>>>`, `??=`, `&&=`, `\|\|=` | Write the operation in full |
 | Default exports, `export *` | Named exports and imports |

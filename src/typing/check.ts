@@ -35,6 +35,7 @@ import type { LocalId } from "./locals.js";
 import { errorName, thrown } from "./failure.js";
 import { installations } from "./installation.js";
 import { relayed, Visited } from "./iteration.js";
+import { distribute } from "./pattern-assignments.js";
 import { parted, Whole } from "./pattern-bindings.js";
 import { ReturnSource } from "../signatures/results.js";
 import { conclude, type Returned, type Unresolved, Way } from "./returned.js";
@@ -383,7 +384,7 @@ class Checker {
     }
 
     private evaluate(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
-        reports: mut<Reports>): Evaluation | Store | Update | Extend | Combine | Throw | Yielding | Relaying | null {
+        reports: mut<Reports>): Evaluation | Store | Update | Extend | Combine | Sequence | Throw | Yielding | Relaying | null {
         if (data.role.same(evaluateThrow)) {
             const site = context.bindings.syntax().span(node);
             const result = thrown(context, this.rows, node, data, reports);
@@ -395,7 +396,10 @@ class Checker {
         if (!data.role.same(evaluateStatement) && !data.role.same(evaluateForUpdate)) throw new Error("Expected a statement");
         const source = data.expression.of(node);
         const value = context.bindings.syntax().production(source);
-        if (is<Assignment>(value)) return assign(context, this.rows, source, value, reports);
+        if (is<Assignment>(value)) {
+            if (hasParts(context.bindings.syntax(), value.target.of(source))) return distribute(context, this.rows, source, value, reports);
+            return assign(context, this.rows, source, value, reports);
+        }
         const id = checkExpression(context, this.rows, new Request(source, null, false,false), reports);
         return id === null ? null : new Evaluation(id);
     }

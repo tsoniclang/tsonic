@@ -4,7 +4,6 @@ import type { LimitIssue } from "../diagnostics/refusal.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Closure } from "../names/closure.js";
 import { bindProject } from "../names/scopes.js";
-import { refuseUnbuilt } from "../names/unbuilt.js";
 import { Error, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { compile } from "../program/compile.js";
 import { Roots } from "../program/entries.js";
@@ -62,9 +61,6 @@ function checkCollected(collection: mut<Collection>, input: ProjectInput, report
     if (misplaced !== null) return move(misplaced);
     const bindings = bindProject(move(syntax), closure, reports);
     if (bindings === null) return move(reports).limit();
-    if (refuseUnbuilt(bindings, reports)) {
-        return reports.stopped() ? move(reports).limit() : reports.rejection(new Places(bindings.syntax(), input.ambients));
-    }
     const roots = new Roots(input.application, closure.roots);
     const program = compile(bindings, roots, reports);
     if (reports.stopped()) return move(reports).limit();
