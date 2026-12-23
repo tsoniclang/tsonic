@@ -74,9 +74,10 @@ function checkKind(tree: ts.SourceFile, node: ts.Node): void {
     }
 }
 
-// The file that a name is imported from, or undefined.
-function importedFrom(tree: ts.SourceFile, name: string): string | undefined {
+// The file that declares a name which this one uses, or undefined.
+function declaredIn(tree: ts.SourceFile, name: string): string | undefined {
     for (const row of tree.statements) {
+        if (ts.isClassDeclaration(row) && row.name?.text === name) return tree.fileName;
         if (!ts.isImportDeclaration(row) || !ts.isStringLiteral(row.moduleSpecifier)) continue;
         const names = row.importClause?.namedBindings;
         if (names === undefined || !ts.isNamedImports(names) || !names.elements.some(item => item.name.text === name)) continue;
@@ -89,7 +90,7 @@ function checkChoice(rules: Rules, tree: ts.SourceFile, node: ts.NewExpression, 
     const name = node.expression.getText(tree);
     const owner = rules.choices.get(name);
     // Another class can have the same name in another file.
-    if (owner === undefined || (importedFrom(tree, name) ?? owner) !== owner) return;
+    if (owner === undefined || (declaredIn(tree, name) ?? owner) !== owner) return;
     assert.equal(tree.fileName, owner, name + " belongs to " + owner);
     const inputs: readonly ts.Expression[] = node.arguments ?? [];
     const texts = inputs.filter(row => ts.isStringLiteral(row));

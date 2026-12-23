@@ -76,6 +76,7 @@ test("standard spellings and their public domain labels are unique", () => {
     assert.throws(() => inspect("names/core.ts", module), /belongs to/);
     assert.throws(() => inspect("names/core.ts", 'import { StandardModule } from "./standard.js";' + module), /belongs to/);
     inspect("names/core.ts", 'import { StandardModule } from "../source/project.js";' + module);
+    inspect("names/core.ts", "class StandardModule { constructor(readonly name: string) {} }" + module);
 });
 
 test("signature dependencies run from validation through collection to formation", () => {
