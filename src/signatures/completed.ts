@@ -78,6 +78,11 @@ export class Headers {
         return this.formation.substitutions.requirements().value(this.table, type, inputPosition, reports, site);
     }
 
+    implementationDomains(this: mut<Headers>, syntax: Syntax, reports: mut<Reports>): boolean {
+        const values = this.formation.substitutions.requirements();
+        return this.members.conformance.domains(syntax, this.table, values, this.members.contracts, reports);
+    }
+
     finishRequirements(this: mut<Headers>, reports: mut<Reports>): boolean {
         return this.formation.substitutions.requirements().finishRequirements(this.table, reports);
     }

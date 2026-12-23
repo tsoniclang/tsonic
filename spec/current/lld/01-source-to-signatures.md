@@ -355,3 +355,9 @@ Establish the missing controls on the reference first. These are R042, R071, R14
 - The input boundary retains guarded reads of host records. Replace trivial internal accessors with fields. Keep computations and checks, including validation of a supplied limit.
 - The written nesting ceiling is 128. A smaller project depth wins. On default Node and with a 1 MiB process stack and a 512 KiB V8 stack, type applications, grouped types, function types, both arrow bodies, controls, groups, blocks, indices and mixed paths accepted 128 and refused 129 at the inducing token. The refusal reports depth, used 128 and ceiling 128 even when the project requests a larger budget. Flat lists and long left spines do not consume a level per item. Repeat this measurement with each new target.
 - How much do completion storage and union dispatch cost on the compiler itself? Compare elapsed time and peak memory with the reference before choosing any representation changes.
+
+### Origins and restrictions after substitution
+
+A shared origin of a union or fixed array can come from an open type. Project it when the result closes. For example, the result of `next(): T | null` keeps no provider for `int32 | null`. It still carries a shared origin if the non-null arm contains a loan. Compare the applied signature with the signature of the implementation after projecting both the result and its origins.
+
+Retain each pair of a generic requirement and its implementation. Check the relation between their value domains once the headers are complete and again when the proofs have propagated restrictions through calls. An implementation that now needs a value where the requirement permits `void` receives IMPL02 at its method name, related to the interface method.

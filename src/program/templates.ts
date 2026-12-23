@@ -233,7 +233,8 @@ export class Templates {
             if (!written(bindings, headers, id) || this.has(id) || !generic(bindings, headers, id)) continue;
             if (group.reserveDefinition(headers, id, reports) === null) return false;
         }
-        return this.verify(headers, group, reports);
+        return this.verify(headers, group, reports) && headers.implementationDomains(bindings.syntax(), reports)
+            && !reports.hasErrors();
     }
 
     count(): uint32 { return this.groups.count(); }
