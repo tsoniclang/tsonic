@@ -6,26 +6,58 @@ import { Error, type ImplicitlyCopyable, is, type uint32 } from "../platform/cor
 import { CallableHeader } from "../signatures/publication.js";
 import { type NumericOperator, operatorSlot, type SlotOperator } from "../syntax/operators.js";
 import { ClassType, type TypeId } from "../types/type-rows.js";
+import type { TypedRows } from "./body.js";
+import { BoundFamily, type Receiver } from "./interfaces.js";
 import type { Context } from "./context.js";
+
+export class Candidate implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId;
+    readonly receiver: Receiver | null;
+
+    constructor(declaration: DeclarationId, receiver: Receiver | null) {
+        this.declaration = declaration;
+        this.receiver = receiver;
+    }
+
+    equivalent(other: Candidate): boolean {
+        if (!this.declaration.same(other.declaration)) return false;
+        const left = this.receiver;
+        const right = other.receiver;
+        if (left === null || right === null || left.requirement === null || right.requirement === null) return false;
+        return left.requirement.signature.same(right.requirement.signature);
+    }
+}
 
 // The candidates of a call, in the order in which a failure is explained.
 export class Overloads implements ImplicitlyCopyable {
-    private readonly first: Family;
+    private readonly first: Family | BoundFamily;
     private readonly second: Family | null;
 
-    constructor(first: Family, second: Family | null) {
+    constructor(first: Family | BoundFamily, second: Family | null) {
         this.first = first;
         this.second = second;
     }
 
     count(): uint32 {
+        const first = this.first;
+        if (is<BoundFamily>(first)) return first.count();
         const second = this.second;
-        return second === null ? this.first.count() : this.first.count() + second.count();
+        return second === null ? first.count() : first.count() + second.count();
+    }
+
+    choice(bindings: Bindings, rows: TypedRows, position: uint32): Candidate {
+        const first = this.first;
+        if (!is<BoundFamily>(first)) return new Candidate(this.at(bindings, position), null);
+        const receiver = first.at(rows.requirements, position);
+        if (receiver.requirement === null) throw new Error("Expected a required member");
+        return new Candidate(receiver.requirement.member, receiver);
     }
 
     at(bindings: Bindings, position: uint32): DeclarationId {
-        const count = this.first.count();
-        if (position < count) return bindings.overload(this.first, position);
+        const first = this.first;
+        if (is<BoundFamily>(first)) throw new Error("Expected an ordinary family");
+        const count = first.count();
+        if (position < count) return bindings.overload(first, position);
         const second = this.second;
         if (second === null) throw new Error("Missing candidate");
         return bindings.overload(second, position - count);

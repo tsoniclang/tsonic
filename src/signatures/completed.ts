@@ -10,33 +10,46 @@ import type { Span } from "../source/span.js";
 import type { ExternalSlot } from "../syntax/external-slot.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
+import { kindNominal } from "../types/domains.js";
 import type { Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import type { ResultMode } from "../types/origins.js";
 import { inputPosition, type SubstitutionMark, type ValuePosition } from "../types/requirements.js";
 import { ClassType, type ParameterList, type PassingMode, type TypeId, type TypeList, type TypeRow, type Variable } from "../types/type-rows.js";
 
-import { CallableHeader, FieldHeader, type Header, type Declarations, type MemberEvidence } from "./publication.js";
+import { CallableHeader, ClassHeader, FieldHeader, type Header, type Declarations } from "./publication.js";
+import { type Contract, Contracts, ClaimSearch } from "./contracts.js";
+import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "./annotations.js";
 import { CallableOrigins, resultBinding } from "./origins.js";
 import { permitsThreads, type ThreadInput } from "./applications.js";
 import { ThreadBounds, ThreadClaim } from "./threads.js";
 
+export class Members {
+    contracts: Contracts;
+    conformance: Conformance;
+
+    constructor() {
+        this.contracts = new Contracts();
+        this.conformance = new Conformance();
+    }
+}
+
 export class Headers {
     private table: mut<Types, types>;
     private formation: mut<SignatureFormation, formation>;
     private declarations: mut<Declarations, rows>;
-    private readonly evidence: borrow<MemberEvidence, evidence>;
+    private readonly members: borrow<Members, members>;
     // Of the type arguments in signatures, in annotations and, as they are checked, in bodies.
     claims: mut<List<ThreadClaim>, claims>;
 
-    constructor(types: mut<Types>, rows: mut<Declarations>, formation: mut<SignatureFormation>, evidence: MemberEvidence,
+    constructor(types: mut<Types>, rows: mut<Declarations>, formation: mut<SignatureFormation>, members: Members,
         claims: mut<List<ThreadClaim>>) {
         this.claims = claims;
         this.formation = formation;
         this.table = types;
         this.declarations = rows;
-        this.evidence = evidence;
+        this.members = members;
     }
 
     substitutionMark(this: mut<Headers>): SubstitutionMark { return this.formation.substitutions.mark(); }
@@ -122,12 +135,52 @@ export class Headers {
     dropHook(id: DeclarationId): DeclarationId | null { return this.declarations.dropHook(id); }
     requiresFinish(id: DeclarationId): boolean { return this.declarations.requiresFinish(id); }
 
+    claimCount(type: TypeId): uint32 {
+        const group = this.members.contracts.groupIndex(type);
+        return group === null ? 0 : this.members.contracts.group(group).count();
+    }
+
+    claim(type: TypeId, slot: uint32): Contract {
+        const group = this.members.contracts.groupIndex(type);
+        if (group === null) throw new Error("Missing claim group");
+        return this.members.contracts.inGroup(this.members.contracts.group(group), slot);
+    }
+
+    bound(head: NodeId): Contract { return this.members.contracts.atHead(head); }
+
+    missing(this: mut<Headers>, scope: Environment, enclosing: Environment | null, slot: uint32,
+        site: Span, reports: mut<Reports>): NodeId | null {
+        const variable = this.table.parameter(scope.owner, slot);
+        const claims: borrow<Contracts> = this.members.contracts;
+        const index = claims.groupIndex(variable);
+        if (index === null) return null;
+        const actual = this.table.argument(scope.actuals, slot);
+        const header = this.table.kind(actual).same(kindNominal) ? this.at(this.table.nominalOwner(actual)) : null;
+        const receiver: TypeId = is<ClassHeader>(header) ? header.type : actual;
+        const group = claims.group(index);
+        for (let i: uint32 = 0; i < group.count(); i += 1) {
+            const bound = claims.inGroup(group, i);
+            let search = new ClaimSearch(this.table, this.formation.substitutions, claims, reports, site);
+            if (search.find(receiver, actual, bound, enclosing, scope) === null) return bound.head;
+        }
+        return null;
+    }
+
+    witness(this: mut<Headers>, actual: TypeId, owner: DeclarationId, inputs: TypeList,
+        site: Span, reports: mut<Reports>): NodeId | null {
+        const header = this.at(this.table.nominalOwner(actual));
+        if (!is<ClassHeader>(header)) throw new Error("Expected a concrete implementation");
+        const receiver: TypeId = header.type;
+        let search = new ClaimSearch(this.table, this.formation.substitutions, this.members.contracts, reports, site);
+        return search.matching(receiver, actual, owner, inputs, false);
+    }
+
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null {
-        return this.evidence.implementation(head, required);
+        return this.members.conformance.evidence.implementation(head, required);
     }
 
     requirement(head: NodeId, required: DeclarationId): TypeId | null {
-        return this.evidence.requirement(head, required);
+        return this.members.conformance.evidence.requirement(head, required);
     }
 
     receiverAccess(id: DeclarationId): PassingMode | null {

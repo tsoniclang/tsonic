@@ -2,7 +2,7 @@ import type { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
-import { builtAtomic, BuiltInTarget, builtLock, builtMutex, builtShared, EvaluationTarget, type Target, ValueTarget } from "../core/call.js";
+import { builtAtomic, BuiltInTarget, builtLock, builtMutex, builtShared, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/call.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant } from "../core/constant.js";
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
@@ -284,6 +284,7 @@ export class BodyEvidence implements Evidence {
     }
 
     private promises(target: Target | null, callee: TypeId | null): borrow<List<OriginPromise>, this> {
+        if (is<RequirementTarget>(target)) return this.demand.promises.ofMethod(target.owner, target.signature);
         if (is<Id<InstanceKey>>(target)) return this.demand.promises.of(target);
         if (is<Id<ExternalKey>>(target)) return this.demand.promises.ofExternal(target);
         if (target !== null && !is<ValueTarget>(target)) throw new Error("Unresolved call in a direct body");

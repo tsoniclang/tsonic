@@ -2,7 +2,7 @@ import type { IdList } from "../base/id-list.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
-import type { EvaluationTarget } from "../core/call.js";
+import type { EvaluationTarget, RequirementTarget } from "../core/call.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import { ClosureKey, type ExternalKey, type InstanceKey, ModuleConstantKey } from "../core/key.js";
@@ -10,6 +10,7 @@ import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { checks, Dimensions } from "../instances/checks.js";
 import { Relocation } from "../instances/relocate.js";
+import { witness } from "../instances/witnesses.js";
 import { substitute } from "../instances/substitute.js";
 import { Conversion, type GroupCode, type References, type Template } from "../instances/template.js";
 import { Arrows } from "../lowering/closures.js";
@@ -19,7 +20,7 @@ import type { Headers } from "../signatures/completed.js";
 import type { Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation.js";
-import { bind, project } from "./applications.js";
+import { bind, Methods, project } from "./applications.js";
 import type { Demand } from "./demand.js";
 import { Externals } from "./externals.js";
 import { DimensionSites } from "./sites.js";
@@ -111,6 +112,22 @@ export class Expansion {
         }
     }
 
+    private requirements(headers: mut<Headers>, context: Specialization, demand: mut<Demand>,
+        map: mut<Relocation>, reports: mut<Reports>): boolean {
+        let projection = new Methods(headers, context, this.site);
+        const selected: borrow<List<RequirementTarget>> = this.template.references.requirements;
+        for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
+            const target = rowAt(selected, i);
+            if (map.witnesses.lookup(target) !== null) continue;
+            const key = witness(projection, target, reports);
+            if (key === null) return false;
+            const instance = demand.request(key, this.site, reports);
+            if (instance === null) return false;
+            map.witnesses.remember(target, instance);
+        }
+        return true;
+    }
+
     private answers(key: InstanceKey, demand: Demand, map: mut<Relocation>, output: mut<Arena<Constant>>): void {
         const sites: borrow<List<EvaluationTarget>> = this.template.references.evaluations;
         for (let i: uint32 = 0; i < rowCount(sites); i += 1) {
@@ -131,6 +148,7 @@ export class Expansion {
         let map = new Relocation(this.template.range, output.count(), demand.arrows.count());
         if (!this.types(headers, context, demand, map, reports)) return null;
         if (!this.calls(headers, context, demand, map, reports)) return null;
+        if (!this.requirements(headers, context, demand, map, reports)) return null;
         if (!demand.expand(headers, key.declaration, start, reports)) return null;
         this.share(headers.types(), demand, map, output);
         this.answers(key, demand, map, output);

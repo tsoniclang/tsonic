@@ -6,7 +6,7 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Block } from "../core/block.js";
 import { type Body, Result } from "../core/body.js";
 import { Builder } from "../core/builder.js";
-import type { EvaluationTarget } from "../core/call.js";
+import type { EvaluationTarget, Target } from "../core/call.js";
 import type { Constant } from "../core/constant.js";
 import { Scope } from "../core/control.js";
 import type { ClosureId, ClosureKey, ExternalId, InstanceId, ModuleConstantId } from "../core/key.js";
@@ -71,6 +71,7 @@ export class Surroundings {
 
 export interface Targets {
     required(node: NodeId): Constant | ModuleConstantId | EvaluationTarget;
+    call(target: Selected): Target;
     target(target: Selected): InstanceId | ExternalId;
     resultAccess(target: Selected): PassingMode;
     parameter(target: Selected, position: uint32): TypeId | null;

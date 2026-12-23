@@ -1,4 +1,6 @@
 import { IdList } from "../base/id-list.js";
+import type { RequirementTarget } from "../core/call.js";
+import type { Projection } from "../instances/witnesses.js";
 import { InstanceKey } from "../core/key.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
@@ -7,7 +9,7 @@ import { CallableHeader } from "../signatures/publication.js";
 import { Application, type Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
 import { projectedBinding, ResultProjection } from "../types/origin-projection.js";
-import { ParameterList, type TypeId, type TypeRow } from "../types/type-rows.js";
+import { ParameterList, type TypeId, type TypeList, type TypeRange, type TypeRow } from "../types/type-rows.js";
 
 // Rebind the already selected callable. The arguments here belong to the caller.
 export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): Specialization | null {
@@ -62,4 +64,37 @@ export function project(headers: mut<Headers>, context: Specialization, key: Ins
     const application = new Application(key.declaration, owner).bind(headers, inputs, site, reports);
     if (application === null) return null;
     return new InstanceKey(key.declaration, owner, application.actuals());
+}
+
+export class Methods implements Projection {
+    private headers: mut<Headers, headers>;
+    private readonly context: Specialization;
+    private readonly site: Span;
+
+    constructor(headers: mut<Headers>, context: Specialization, site: Span) {
+        this.headers = headers;
+        this.context = context;
+        this.site = site;
+    }
+
+    bound(target: RequirementTarget): TypeRange { return this.headers.bound(target.head).environment.actuals; }
+    term(range: TypeRange, index: uint32): TypeId { return this.headers.types().argument(range, index); }
+
+    apply(this: mut<Methods>, term: TypeId, reports: mut<Reports>): TypeId | null {
+        return this.context.project(this.headers, term, this.site, reports);
+    }
+
+    method(this: mut<Methods>, target: RequirementTarget, receiver: TypeId, wanted: TypeList,
+        actuals: TypeList, reports: mut<Reports>): InstanceKey | null {
+        const bound = this.headers.bound(target.head);
+        const claim = this.headers.witness(receiver, bound.environment.owner, wanted, this.site, reports);
+        if (claim === null) {
+            if (reports.stopped()) return null;
+            throw new Error("Missing implementation claim for an applied requirement");
+        }
+        const method = this.headers.implementation(claim, target.requirement);
+        if (method === null) throw new Error("Unproved interface member");
+        const applied = new Application(method, receiver).bind(this.headers, actuals, this.site, reports);
+        return applied === null ? null : new InstanceKey(method, receiver, applied.actuals());
+    }
 }

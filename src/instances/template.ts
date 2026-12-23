@@ -3,7 +3,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import type { BodyRows } from "../core/body.js";
 import { ArrayBuild, ArrayFill, Begin, Widen } from "../core/build.js";
-import { BuiltInTarget, Call, EvaluationTarget } from "../core/call.js";
+import { BuiltInTarget, Call, EvaluationTarget, RequirementTarget } from "../core/call.js";
 import { Test } from "../core/compute.js";
 import { AbsentConstant, CallableConstant, type Constant, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
 import { type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
@@ -23,12 +23,14 @@ export class References {
     calls: IdList<InstanceKey>;
     externals: IdList<ExternalKey>;
     evaluations: List<EvaluationTarget>;
+    requirements: List<RequirementTarget>;
 
     constructor() {
         this.types = new IdList<TypeRow>();
         this.calls = new IdList<InstanceKey>();
         this.externals = new IdList<ExternalKey>();
         this.evaluations = createList<EvaluationTarget>();
+        this.requirements = createList<RequirementTarget>();
     }
 
     private operation(this: mut<References>, rows: BodyRows, op: Operation): void {
@@ -37,6 +39,7 @@ export class References {
             if (is<Id<InstanceKey>>(target)) this.calls.append(target);
             else if (is<Id<ExternalKey>>(target)) this.externals.append(target);
             else if (is<BuiltInTarget>(target)) this.types.append(target.type);
+            else if (is<RequirementTarget>(target)) appendRow(this.requirements, target);
             else if (is<EvaluationTarget>(target)) appendRow(this.evaluations, target);
         } else if (is<Test>(op)) {
             for (let i: uint32 = 0; i < op.arms.count; i += 1) this.types.append(rows.pool.at(op.arms, i));

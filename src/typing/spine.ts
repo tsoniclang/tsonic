@@ -21,12 +21,13 @@ import { Collection, Subscript } from "./arrays.js";
 import { FunctionValue, noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
 import { coalesce } from "./coalesce.js";
-import { CheckedCall, DeclaredCall, Invocation, LiteralInput, operatorSite, OperatorUse, Receiver, type Selection, ungroup } from "./calls.js";
+import { CheckedCall, DeclaredCall, Invocation, LiteralInput, operatorSite, OperatorUse, type Selection, ungroup } from "./calls.js";
 import { PartialCall } from "./callee.js";
 import { type Context, type Expectation } from "./context.js";
 import { ScalarCall } from "./conversions.js";
 import { canFail, NewError } from "./errors.js";
 import { fail, go } from "./exits.js";
+import { bound } from "./effects.js";
 import { acknowledged, performed, refused } from "./externals.js";
 import { guardName, misplacedLock } from "./guards.js";
 import { Awaiting, Calculation, Conversion, DefaultObject, DirectCall, type ExpressionId, Faulty, lockMutex, Required, type TypedExpression,
@@ -37,6 +38,7 @@ import { fixedInput, operatorOverloads, Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { Apply } from "./application.js";
 import { Alternatives, Arms, Joined, Method, Otherwise, Pair, Prefix, Require, type Task, Then, Through } from "./tasks.js";
+import { Receiver, requiredMembers } from "./interfaces.js";
 import { instanceMember, member, SelectField } from "./members.js";
 import { domainFloat64 } from "../names/standard.js";
 import { Peers } from "./peers.js";
@@ -247,6 +249,19 @@ class Spine {
             return;
         }
         const inside = !faulted && hasPayload(context.headers.types(), value.type, written);
+        const supplied = new Receiver(receiver, value.type, null);
+        const bound = faulted || inside ? null : requiredMembers(context, supplied, task.name, rows.requirements, reports);
+        if (bound !== null) {
+            const choices = new Overloads(bound, null);
+            if (bound.count() > 1) {
+                this.arguments(context, rows, task.invocation, choices, reports);
+                return;
+            }
+            const only = choices.choice(context.bindings, rows, 0);
+            const call = task.invocation.declared(context, only.declaration, only.receiver, null, reports);
+            this.arguments(context, rows, task.invocation, call, reports);
+            return;
+        }
         const id = faulted || inside ? null : instanceMember(context, value.type, task.name, reports);
         if (inside || (id !== null && is<FieldHeader>(context.headers.at(id)))) {
             const field = new SelectField(task.callee, task.name).select(context, rows, receiver, reports);
@@ -256,7 +271,6 @@ class Spine {
             this.through(context, rows, new Through(task.invocation, task.callee), reports);
             return;
         }
-        const supplied = new Receiver(receiver, value.type);
         const target = id === null ? null : task.invocation.declared(context, id, supplied, null, reports);
         this.arguments(context, rows, task.invocation, target, reports);
     }
@@ -422,7 +436,9 @@ class Spine {
             if (is<Awaiting>(meaning)) suspends = true;
             if (!is<DirectCall>(meaning)) continue;
             const site = context.bindings.syntax().span(value.node);
+            const mark = context.flow.facts.mark();
             if (performed(context, rows, meaning, site, reports)) this.failing = true;
+            if (meaning.target.header.external !== null) bound(context, rows, new Id<TypedExpression>(i), mark, reports);
         }
         if (fails && context.exits.active) {
             const site = context.bindings.syntax().span(value.node);
@@ -430,8 +446,10 @@ class Spine {
             fail(context, site, reports);
             if (suspends) go(context, routeClosed, site, reports);
         }
-        if (is<Faulty>(value.meaning) || !context.headers.types().kind(value.type).same(kindNever)) return;
-        context.exits.active = false;
+        if (is<Faulty>(value.meaning)) return;
+        const choice = context.choices.find(value.node);
+        const ends = choice === null ? context.headers.types().kind(value.type).same(kindNever) : context.choices.ends(choice);
+        if (ends) context.exits.active = false;
     }
 
     run(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, start: Request | OperatorUse,

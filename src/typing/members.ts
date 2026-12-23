@@ -1,13 +1,14 @@
 import { issueBODY05, issueDROP02, issueFIELD02, issueFIELD04 } from "../diagnostics/codes.js";
+import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { is, type borrow, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { is, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { FieldHeader } from "../signatures/publication.js";
 import { Constructor, Field, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindNominal } from "../types/domains.js";
+import { kindNominal, kindVariable } from "../types/domains.js";
 import { PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
@@ -48,6 +49,15 @@ export function member(context: Context, owner: DeclarationId | null, name: Node
 
 export function instanceMember(context: Context, type: TypeId, name: NodeId, reports: mut<Reports>): DeclarationId | null {
     const types = context.headers.types();
+    if (types.kind(type).same(kindVariable)) {
+        const count = context.headers.claimCount(type);
+        if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(name))) return null;
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const claim = context.headers.claim(type, i);
+            const required = context.bindings.instanceMember(claim.environment.owner, name);
+            if (required !== null) return required;
+        }
+    }
     const owner = types.kind(type).same(kindNominal) ? types.nominalOwner(type) : null;
     return member(context, owner, name, false, reports);
 }

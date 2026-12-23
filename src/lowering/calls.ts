@@ -42,7 +42,7 @@ export function invoke(frame: mut<Frame>, row: TypedExpression, call: DirectCall
     const mode = frame.targets.resultAccess(call.target);
     const scope = frame.scope();
     const result = mode.owned() ? resultOfExpression(frame, row.type) : frame.builder.loan(row.type, mode, scope);
-    const target = frame.targets.target(call.target);
+    const target = frame.targets.call(call.target);
     frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
     return result;
 }

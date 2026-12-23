@@ -135,6 +135,8 @@ A declared function as a value is a `CallableConstant`. A generic or overloaded 
 
 ## 8. Retention
 
+The finding that a call can retain a loan belongs to the caller. When the caller is a closed application, keep its first request site alongside that finding in the graph. The called body can make the finding necessary after the caller and its arrows have all been checked. At that point report the argument, its source and then the request. Different applications can report at the same argument. A proof and an ordinary function have no request to add. Findings from immediate checks of cleanup keep their own related sites.
+
 A function **keeps** an input if loans inside it can get to a place that outlives the call without the result saying so. Those places are:
 
 - a field of a `@reference` object, and the content of `Shared`, `Mutex` and `Atomic`,

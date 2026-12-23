@@ -13,7 +13,7 @@ import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
 import { type Action, Sequence, Update, type StatementId, TypedStatement } from "./statements.js";
-import type { Selected } from "./targets.js";
+import type { Requirement, Selected } from "./targets.js";
 
 export class Boundary implements ImplicitlyCopyable {
     readonly locals: uint32;
@@ -25,6 +25,7 @@ export class Boundary implements ImplicitlyCopyable {
     readonly known: uint32;
     readonly arrows: uint32;
     readonly captures: uint32;
+    readonly requirements: uint32;
 
     constructor(rows: TypedRows, inputs: uint32, actions: uint32, captures: uint32) {
         this.locals = rows.locals.count();
@@ -36,6 +37,7 @@ export class Boundary implements ImplicitlyCopyable {
         this.known = rows.known.mark();
         this.arrows = rowCount(rows.arrows);
         this.captures = captures;
+        this.requirements = rowCount(rows.requirements);
     }
 }
 
@@ -61,6 +63,7 @@ export class TypedRows {
     // The function expressions whose call changes something that the function captured.
     private changing: PairIndex;
     arrows: List<TypedBody>;
+    requirements: List<Requirement>;
     private captures: List<CapturedPlace>;
     pendingBounds: boolean;
     hasRequests: boolean;
@@ -79,6 +82,7 @@ export class TypedRows {
         this.written = new PairIndex();
         this.changing = new PairIndex();
         this.arrows = createList<TypedBody>();
+        this.requirements = createList<Requirement>();
         this.captures = createList<CapturedPlace>();
         this.pendingBounds = false;
         this.hasRequests = false;
@@ -100,6 +104,7 @@ export class TypedRows {
         discard(this.changing, mark.expressions);
         while (rowCount(this.arrows) > mark.arrows) popRow(this.arrows);
         while (rowCount(this.captures) > mark.captures) popRow(this.captures);
+        while (rowCount(this.requirements) > mark.requirements) popRow(this.requirements);
         this.known.rewind(mark.expressions, mark.known);
         while (this.expressions.count() > mark.expressions) this.expressions.pop();
         this.locals.discardFrom(mark.locals, mark.declarations);

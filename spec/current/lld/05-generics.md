@@ -22,8 +22,10 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/inference | Equations, solutions and pending equations with the source of each | Checking a contextual body |
 | typing/static | Read an ordinary, constructor or static argument in the current context | Evaluating a fragment |
 | typing/solutions | Assemble a call from its written prefix, structural evidence and numeric defaults | Enumerating candidates |
-| typing/dependencies (not written yet) | Provisional facts and their dependencies on selections at a loop header | Joining flow states |
-| typing/interfaces (not written yet) | Select a required member or an interface conversion and its access | Building a delivery table |
+| typing/dependencies | The open and settled choices of an outermost loop, and which run comes next | What a candidate does |
+| typing/effects | What the candidates of a choice do to its receiver and arguments, and the effect of a run | Selecting a candidate |
+| instances/witnesses | Project the chosen bound and method arguments and select its recorded implementation | Searching members by name |
+| typing/interfaces | Select a required member or an interface conversion and its access | Building a delivery table |
 | lowering/interfaces (not written yet) | Install the chosen conversion and receiver in core | Conformance |
 | instances/keys | Intern a declaration, owner and ordered arguments by value | Reachability |
 | instances/template | The verified bodies of a group, its ranges of constants, closures and conversions, and references to types and selected targets | Checking syntax |
@@ -92,9 +94,28 @@ An immutable scalar initializer supplies its known value on paths where the loca
 
 ## 4. Loops
 
-Give each provisional header fact a source place. Record a dependence from a selection to each provisional fact it used. Record the reverse dependence when a selection determines a write, exclusive use or whether a back edge exists. A write common to every viable choice weakens the fact independently. A test inside the loop can establish a fresh fact. Only paths that could reach the header contribute, including a path cut off by the selected nonreturning overload itself.
+A loop is checked in rounds until the facts at its header stay the same. A header fact only gets weaker, so the rounds end. For most loops that is all.
 
-At the back edge use strongly connected components. Report each cyclic selection with the intervening choice and original fact sites in source order. Outside cycles, replay with the weaker facts using the existing loop rounds. Discard provisional diagnostics and rows, keeping the work charge. Declaration order cannot decide the result.
+A choice between overloads can need such a fact and also decide whether the fact holds. In
+
+```ts
+for (let i: uint32 = 0; i < n; i += 1) { step(a.value, b); step(b.value, a); }
+```
+
+with `step(value: int32, dst: mut<Cell>)` and `step(value: int32 | null, dst: Cell)`, the first choice changes `b` only if `a.value` is present, and the second changes `a` only if `b.value` is present. Two answers fit, and the order of the source must not decide between them. That is LOOP02.
+
+A choice **varies** if its applicable candidates differ in what they do to the receiver or an argument, or if some of them never return. If the rounds of an outermost loop have met no such choice, nothing follows. Otherwise the same loop is checked again under two bounds. Every choice is open at first.
+
+1. **High**: an open choice does only what all its applicable candidates do. If one of them never returns, the path ends. This gives the strongest facts that can hold.
+2. **Low**: an open choice does everything that one of its candidates does, in this run or under the high bound, and the path goes on if one of them returns. This gives the weakest facts.
+3. A choice that selects the same candidate in both runs is settled: the same declaration, and for a bound the same projected signature. From then on it does what this candidate does. If a run has settled something and open choices are left, start again at 1.
+4. If all are settled, check the loop once more in the ordinary way and publish that round. If nothing was settled, the open choices depend on each other.
+
+For the finding, take the first open choice and run again with the low bound for the open choices in source order, one more each time and the high bound for the others. The choice at which the selection changes is its cause. Go on from the cause until a choice comes back. Each choice of that cycle is LOOP02, related to its cause and to the test that gave the fact before the loop. The fact is that of the first argument whose type has changed, followed through `const` locals to their initializer.
+
+Example: `while (flag) { gate(value); value = null; }` with `gate(item: int32): never` and `gate(item: int32 | null): boolean`. High ends the path at the call and `value` stays present. Low goes on, and `value` can be null at the header. The selection differs, and the choice is its own cause. With `if (flag) gate(value); value = null;` the write reaches the header in both runs, so the second overload is selected in both.
+
+All these runs use the rows, marks and work account of ordinary rounds, and their findings are discarded. Loops inside the outermost one take part in its runs. The body of an arrow has facts of its own and is not affected.
 
 ## 5. From a template to an instance
 
@@ -103,7 +124,7 @@ At the back edge use strongly connected components. Report each cyclic selection
 A definition without binders of its own or of its owner is already closed. Verify it once. For an open definition use the same effect scan and solver over declarations, with recursive groups together. The template evidence makes only claims that hold independently of the instance.
 
 - An open binder owes no cleanup and adds no hook or hidden loan to the open proof. Its bounds determine copy and transfer permission. Explicit loans and declared origins still apply.
-- A requirement or evaluation target introduces no failure edge during the open proof. It can complete subject to its declared result. Closed targets supply their actual effects.
+- A completed evaluation supplies a value without a runtime call. A required method can fail or depend on its thread. Keep both possibilities in the proof and use the selected implementation's effects in the closed body. A handler around a required call must be checked even if one implementation cannot fail.
 - A check that depends on a missing value keeps the operation and its origin. When the information is absent from core, the template keeps the delayed check with its type, inputs and site.
 
 Only a verified body can supply an instance. Use the body and discard the open proof's decisions about flags, releases and continuations.
@@ -142,6 +163,47 @@ An implementation is the one proved for a particular claim and requirement by pa
 
 For conversion to an interface, record the concrete type, applied interface and chosen access. A `DeliveryKey` is the pair of types. Its delivery contains implementations in interface slot order. Reserve each implementation with the concrete receiver. Lower to `InterfaceBuild` with the granted value or loan. A call through the interface has a `SlotTarget` and the interface value at input zero. A call on a constrained binder retains the requirement and its arguments until substitution supplies the witness. An owned receiver consumes the object. A read or mutable receiver keeps the same backing and restrictions through the conversion.
 
+### Interface values
+
+A value reaches an interface at a destination: an argument, a return, an initialization or a replacement. It fits in this order.
+
+1. The types are equal, or the value is included in the union of the destination. Nothing is converted.
+2. The destination is an interface, or a union with interfaces, and the value has a class or a binder as its type. Each interface arm fits if the class has a claim, or the binder has a bound, for exactly this applied interface. Several proofs of one arm count once, and the first is kept. Exactly one arm must fit. The result enters the union afterwards by the ordinary widening.
+
+A conversion is no equation for inference and gives an overload no exact position. It has the same grade as an inclusion. A stored union such as `Tile | null` does not fit `Shape | null`, because no expression of an arm can be converted. In `flag ? new Tile() : new UnitSquare()` with an expected `Shape`, each arm converts by itself. The conversion belongs to the arm that supplies the value, so only the arm that runs is converted.
+
+| Access of the destination | What the interface value holds |
+| --- | --- |
+| owned | The object. It is moved or copied by the rule for the class. |
+| read | A loan of the object. |
+| mutable | Not possible: ACCESS02. A callee could replace a `Shape` by an object of another class. The storage has to be an interface value already. |
+
+An owned conversion hides the class, so nobody could finish the object any more. A class with an open duty to finish is FINISH02 at the value, related to the written interface. Loans in the object stay: the interface value has one loan position, and `verify/supply` puts all loans of the object there.
+
+`typing/interfaces` records a `Shown` row with the source, the access and the head of the proof. The type of the row is the applied interface. `lowering/interfaces` evaluates the source with that access and installs it with `InterfaceBuild`.
+
+**Deliveries.** `program/deliveries` interns the pair of the class and the applied interface. For each member of the interface in the order of its declaration it takes the implementation from the evidence of the claim and reserves it with the class as its owner. The position of a member is therefore the same in every delivery of that interface. In a template with a binder as the source, the pair is open and has no functions. The template lists it like an open requirement. The instance projects both types. If they have become equal, as in `measure<Shape>(…)`, the interface value is there already and the operation becomes a plain transfer of its input. Otherwise the instance interns the closed pair.
+
+**Calls.** A call on a value with an interface type selects the member in its declaration and gets a `SlotTarget` with the position of the member. Its receiver is input zero. The call can fail and promises only what the signature of the interface says. If a requirement of a binder closes over an interface, its witness is that position and not a function. A closed body therefore has a function or a position for each requirement.
+
+Example: `function pick(large: boolean): Shape { if (large) return new Tile(); return new UnitSquare(); }` builds two interface values with the deliveries (`Tile`, `Shape`) and (`UnitSquare`, `Shape`). `read(pick(true))` calls position 0 of `Shape`, which is `Tile.area`.
+
+### Bound receivers
+
+| Row | Contents |
+| --- | --- |
+| `RequirementTarget` | Head of the selected bound, owner, requirement, method arguments and projected signature. This target exists only inside a proof. |
+
+A closed body must contain neither kind of open target. Check this while publishing each closed body. An unresolved target is a compiler error.
+
+Keep the claim index alongside the recorded member evidence in the view supplied to body checking. The receiver's binder identifies a group of claims. For each claim, use its declared interface to look up the requested member. The projected signature already includes the binder as self and the arguments of that claim. The caller supplies only method arguments. A candidate retains the exact claim head and requirement declaration. Record the candidates as a range in the body rows, and discard the range on rollback. Each overload trial keeps its receiver and the head of its claim. Check the method arguments in each environment before comparing successes. Even equal projections of a member can impose different bounds on its method arguments.
+
+Two successes count once if the declaration and projected signature before applying method arguments agree. Keep the first successful head. Distinct projections remain separate even when applying a type function makes their final inputs equal. A distinct declaration with an equally good parameter list remains a competing choice. Reading a required method as a value gives BODY05 at the member name with the requirement as the related site.
+
+Store the requirement row with the other call targets. Member lookup takes the receiver including its expression and type. The body holds a range of these rows independently of the context that selected them.
+
+Collect the origin promises of the projected signature with its receiver at input zero. Lower the selected method to a requirement target, without reserving a function for a declaration that has no body. In an instance, project the receiver and bound arguments through the enclosing and callable environments. Match the exact applied claim and ask the recorded evidence for its implementation. Reserve that method with the applied receiver and the projected method arguments. Retain the result slot and all supplied inputs. The closed effect solver sees an ordinary direct call.
+
 ## 7. Checks
 
 | Rules | Proof |
@@ -166,3 +228,11 @@ The first implementation covers application identity, explicit arguments and tem
 When a project contains generic operands, keep the typed sources of ordinary definitions that can start an application, including unused definitions. Start from these and the module initializers. Follow the selected calls and function values, including those in arrows and nested requests. Intern the complete key before continuing the walk. Charge the edges, project actuals through the selected application, and keep the requesting site separately. This walk allocates no executable id. It uses the same selected keys as substitution. A proof alone cannot start a closed evaluation.
 
 Reserve the projected result types in operand order. Expand each operand from its verified template and its own range, with the owner's applied key. A private reader copies the module value from its reserved position. A public reader installs the completed constant in the original result slot. Neither reader contains a call after substitution. An evaluation result promises no origin from inputs.
+
+The instance walk receives an interface to projection, the argument ranges of the bound and the lookup of a proved implementation. Program supplies these from the completed headers and the current application. Only instances decides which target must be closed and in what order. A proof must not depend on the construction of a header table.
+
+### Claim availability
+
+A header input may call a constrained function before all declarations can be published. Ask the conformance pass to prove available claims when it can first see their signatures. It retains each answer. A failed claim stops the dependent request. The final pass covers any remaining claims.
+
+At a completed call, project each bound of the callable in the receiver and callable environments. Match it against the supplied type's exact claims. If a claim is missing, report BOUND01 on the written type argument or the expression that inferred it and relate the head of the bound. A partial call still waiting for evidence cannot decide a bound that mentions the missing arguments.

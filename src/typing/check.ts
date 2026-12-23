@@ -17,6 +17,7 @@ import { kindVoid } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
 import type { TypeId } from "../types/type-rows.js";
 import { assign, declare } from "./assignment.js";
+import { Round } from "./attempt.js";
 import { type BodyResult, TypedBody, TypedRows } from "./body.js";
 import { expressionBody, Result } from "./fragment.js";
 import { bindInputs } from "./construction.js";
@@ -81,17 +82,38 @@ class Checker {
         const initial = data.initializer;
         const initializer = initial === null ? null : this.statement(context, initial.of(node), reports);
         if (reports.stopped() || (initial !== null && initializer === null)) return null;
+        const outermost = context.choices.enter(node);
+        const entered = context.exits.active;
+        const start = new Round(context, this.rows);
+        while (true) {
+            const findings = reports.beginFlow();
+            const result = this.rounds(context, node, data, initializer, reports);
+            if (reports.stopped()) return null;
+            const clean = context.choices.bounded() || reports.findingCount() === findings;
+            if (!outermost || !clean || !context.choices.advance(context.bindings.syntax(), this.rows, node, reports)) {
+                if (outermost) context.choices.reset();
+                context.choices.leave();
+                return reports.commitFlow(findings) ? result : null;
+            }
+            reports.discardFlow(findings);
+            start.rewind(context, this.rows);
+            context.exits.active = entered;
+            if (context.choices.bounded()) context.exits.isolate();
+            else context.exits.connect();
+        }
+    }
+
+    private rounds(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForLoop, initializer: StatementId | null,
+        reports: mut<Reports>): Loop | null {
         const site = context.bindings.syntax().span(node);
         const mark = context.flow.facts.mark();
         let header = exits(mark);
         context.flow.collect(header, context.headers.editTypes(), site, reports);
-        const boundary = this.rows.boundary();
-        const annotations = context.headers.annotationMark();
-            const claims = context.headers.claimMark();
-        const inputs = context.flow.inputs.count();
+        const start = new Round(context, this.rows);
         while (!reports.stopped()) {
             header.resume(context.flow.facts);
             const findings = reports.beginFlow();
+            context.choices.restart();
             context.exits.openLoop(mark);
             const guard = data.test;
             const test = guard === null ? null : this.test(context, guard.of(node), reports);
@@ -108,11 +130,8 @@ class Checker {
             const last = update === null ? null : this.statement(context, update.of(node), reports);
             if (context.exits.active && context.flow.collect(header, context.headers.editTypes(), site, reports)) {
                 reports.discardFlow(findings);
-                this.rows.rewind(boundary);
-                context.headers.rewindAnnotations(annotations);
-                context.headers.rewindClaims(claims);
-                while (context.flow.inputs.count() > inputs) context.flow.inputs.pop();
                 context.exits.closeLoop(context.flow.facts, true);
+                start.rewind(context, this.rows);
                 context.flow.forgetAnswer();
                 continue;
             }
