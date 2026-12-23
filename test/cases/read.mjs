@@ -1,8 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { excerpt, positioned, textOf } from "./text.mjs";
 
-const corpus = new URL("corpus/", import.meta.url);
-
 // The limits of the command of 0.2.0, except the number of diagnostics.
 export const limits = {
     modules: 4096, bytes: 64 * 1024 * 1024, nodes: 4_000_000, diagnostics: 10_000, depth: 512, work: 500_000_000, instances: 100_000,
@@ -62,9 +60,9 @@ function checkCase(name, content) {
 }
 
 // All cases of a file with their full names.
-async function readFileOfCases(file) {
+async function readFileOfCases(folder, file) {
     const names = new Set();
-    const { rules } = JSON.parse(await readFile(new URL(file + ".json", corpus), "utf8"));
+    const { rules } = JSON.parse(await readFile(new URL(file + ".json", folder), "utf8"));
     return rules.flatMap(({ cases }) => cases.map(content => {
         const name = file + ":" + content.name;
         if (names.has(name)) complain(name, "second case with this name");
@@ -75,11 +73,20 @@ async function readFileOfCases(file) {
 }
 
 // A choice is the name of a case, a file or a group. Without a choice all cases are read.
-export async function readCases(choices = []) {
-    const files = (await readdir(corpus, { recursive: true })).filter(path => path.endsWith(".json"))
+async function readFolder(folder, choices) {
+    const files = (await readdir(folder, { recursive: true })).filter(path => path.endsWith(".json"))
         .map(path => path.replaceAll("\\", "/").slice(0, -5)).sort();
-    const cases = (await Promise.all(files.map(readFileOfCases))).flat();
+    const cases = (await Promise.all(files.map(file => readFileOfCases(folder, file)))).flat();
     const selected = (name, choice) => name === choice || name.startsWith(choice + ":") || name.startsWith(choice + "/");
     for (const choice of choices) if (!cases.some(({ name }) => selected(name, choice))) complain(choice, "no such case");
     return choices.length === 0 ? cases : cases.filter(({ name }) => choices.some(choice => selected(name, choice)));
+}
+
+export function readCases(choices = []) {
+    return readFolder(new URL("corpus/", import.meta.url), choices);
+}
+
+// Extended programs are selected explicitly. The normal reader never scans their directory.
+export function readExtended(choices = []) {
+    return readFolder(new URL("extended/", import.meta.url), choices);
 }

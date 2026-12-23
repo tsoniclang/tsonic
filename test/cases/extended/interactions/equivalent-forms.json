@@ -1,0 +1,116 @@
+{
+  "rules": [
+    {
+      "rule": "a callback can take its type from a generic call",
+      "cases": [
+        {
+          "name": "arrow-explicit-typed",
+          "source": [
+            "function apply<T>(value: T, step: (x: T) => int32): int32 {",
+            "    return step(value);",
+            "}",
+            "",
+            "export function f(n: int32): int32 {",
+            "    return apply(n, (x: int32): int32 => x * 3 + 1);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [-4], "gives": -11}, {"call": "f", "with": [3], "gives": 10}]
+        },
+        {
+          "name": "arrow-contextual-typed",
+          "source": [
+            "function apply<T>(value: T, step: (x: T) => int32): int32 {",
+            "    return step(value);",
+            "}",
+            "",
+            "export function f(n: int32): int32 {",
+            "    return apply(n, x => x * 3 + 1);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [-4], "gives": -11}, {"call": "f", "with": [3], "gives": 10}]
+        }
+      ]
+    },
+    {
+      "rule": "a pure call agrees inside and outside comptime",
+      "cases": [
+        {
+          "name": "local-constant-runtime",
+          "source": [
+            "function triple(n: int32): int32 {",
+            "    return n * 3 - 1;",
+            "}",
+            "",
+            "export function f(n: int32): int32 {",
+            "    const base: int32 = triple(-2);",
+            "    return n + base;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [-5], "gives": -12}, {"call": "f", "with": [4], "gives": -3}]
+        },
+        {
+          "name": "local-constant-comptime",
+          "source": [
+            "function triple(n: int32): int32 {",
+            "    return n * 3 - 1;",
+            "}",
+            "",
+            "export function f(n: int32): int32 {",
+            "    const base: int32 = comptime(triple(-2));",
+            "    return n + base;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [-5], "gives": -12}, {"call": "f", "with": [4], "gives": -3}]
+        }
+      ]
+    },
+    {
+      "rule": "narrowing and coalescing select the same fallback",
+      "cases": [
+        {
+          "name": "coalesce-conditional",
+          "source": [
+            "export function f(n: int32 | null): int32 {",
+            "    const chosen: int32 = n ?? -6;",
+            "    return chosen < 0 ? chosen * 2 : chosen + 1;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call": "f", "with": [null], "gives": -12},
+            {"call": "f", "with": [-2], "gives": -4},
+            {"call": "f", "with": [5], "gives": 6}
+          ]
+        },
+        {
+          "name": "narrowed-if",
+          "source": [
+            "export function f(n: int32 | null): int32 {",
+            "    let chosen: int32;",
+            "    if (n === null) chosen = -6;",
+            "    else chosen = n;",
+            "    if (chosen < 0) return chosen * 2;",
+            "    return chosen + 1;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call": "f", "with": [null], "gives": -12},
+            {"call": "f", "with": [-2], "gives": -4},
+            {"call": "f", "with": [5], "gives": 6}
+          ]
+        }
+      ]
+    }
+  ]
+}

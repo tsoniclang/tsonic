@@ -1,9 +1,9 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { intended } from "./intended.mjs";
 import { judge } from "./judge.mjs";
-import { readCases } from "./read.mjs";
+import { readCases, readExtended } from "./read.mjs";
 
-const usage = "Usage: node test/cases/run.mjs current [NAME ...] | released PACKAGE [NAME ...] | agree";
+const usage = "Usage: node test/cases/run.mjs current [--extended] [NAME ...] | released PACKAGE [--extended] [NAME ...] | agree";
 const agreed = new URL("agreed.txt", import.meta.url);
 const [mode, ...words] = process.argv.slice(2);
 if (!["current", "released", "agree"].includes(mode) || mode === "released" && words.length === 0 || mode === "agree" && words.length > 0) {
@@ -11,11 +11,14 @@ if (!["current", "released", "agree"].includes(mode) || mode === "released" && w
 }
 
 const compiler = mode === "released" ? await (await import("./released.mjs")).released(words.shift()) : (await import("./current.mjs")).current;
+const extended = words[0] === "--extended";
+if (extended) words.shift();
+const read = extended ? readExtended : readCases;
 const results = ["agrees", "differs"];
 
 async function judged(choices) {
     const rows = [];
-    for (const { name, content } of await readCases(choices)) rows.push({ name, content, ...await judge(compiler, content) });
+    for (const { name, content } of await read(choices)) rows.push({ name, content, ...await judge(compiler, content) });
     return rows;
 }
 
@@ -34,7 +37,7 @@ function table(rows) {
 
 // A case that the list names must differ in 0.2.0, and no other case may.
 function expected({ name, result }) {
-    return (result === "differs") === (mode === "released" && intended.has(name));
+    return (result === "differs") === (!extended && mode === "released" && intended.has(name));
 }
 
 function report(rows) {

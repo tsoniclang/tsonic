@@ -1,0 +1,136 @@
+{
+  "rules": [
+    {
+      "rule": "a field moved out of a pair must be filled before the next read",
+      "cases": [
+        {
+          "name": "branch-refill-restores-pair",
+          "source": [
+            "class Pair {",
+            "    left: int32;",
+            "    right: int32;",
+            "    constructor(left: int32, right: int32) {",
+            "        this.left = left;",
+            "        this.right = right;",
+            "    }",
+            "}",
+            "export function f(flag: boolean): int32 {",
+            "    let p = new Pair(1, 2);",
+            "    const held = move(p.left);",
+            "    if (flag) {",
+            "        p.left = held + 10;",
+            "    } else {",
+            "        p.left = held + 20;",
+            "    }",
+            "    return p.left * 10 + p.right;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [true], "gives": 112}, {"call": "f", "with": [false], "gives": 212}]
+        },
+        {
+          "name": "hole-read-before-refill",
+          "source": [
+            "class Pair {",
+            "    left: int32;",
+            "    right: int32;",
+            "    constructor(left: int32, right: int32) {",
+            "        this.left = left;",
+            "        this.right = right;",
+            "    }",
+            "}",
+            "export function f(): void {",
+            "    let p = new Pair(1, 2);",
+            "    const held = move(p.left);",
+            "    const bad = p.left;",
+            "    p.left = held;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "MOVE02",
+              "at": "p.left",
+              "related": [{"at": "left", "start": 17, "end": 21}],
+              "start": 258,
+              "end": 264
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "refilling a nested field restores the value along the selected path",
+      "cases": [
+        {
+          "name": "nested-branch-refill-restores-pair",
+          "source": [
+            "class Pair {",
+            "    left: int32;",
+            "    right: int32;",
+            "    constructor(left: int32, right: int32) {",
+            "        this.left = left;",
+            "        this.right = right;",
+            "    }",
+            "}",
+            "class Box {",
+            "    pair: Pair;",
+            "    constructor() {",
+            "        this.pair = new Pair(1, 2);",
+            "    }",
+            "}",
+            "export function f(flag: boolean): int32 {",
+            "    let box = new Box();",
+            "    const held = move(box.pair.left);",
+            "    if (flag) {",
+            "        box.pair.left = held + 10;",
+            "    } else {",
+            "        box.pair.left = held + 20;",
+            "    }",
+            "    return box.pair.left * 10 + box.pair.right;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [true], "gives": 112}, {"call": "f", "with": [false], "gives": 212}]
+        },
+        {
+          "name": "nested-hole-read-before-refill",
+          "source": [
+            "class Pair {",
+            "    left: int32;",
+            "    right: int32;",
+            "    constructor(left: int32, right: int32) {",
+            "        this.left = left;",
+            "        this.right = right;",
+            "    }",
+            "}",
+            "class Box {",
+            "    pair: Pair;",
+            "    constructor() {",
+            "        this.pair = new Pair(1, 2);",
+            "    }",
+            "}",
+            "export function f(): void {",
+            "    let box = new Box();",
+            "    const held = move(box.pair.left);",
+            "    const bad = box.pair.left;",
+            "    box.pair.left = held;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "MOVE02",
+              "at": "box.pair.left",
+              "related": [{"at": "left", "start": 17, "end": 21}],
+              "start": 354,
+              "end": 367
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

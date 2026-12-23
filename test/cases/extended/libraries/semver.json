@@ -1,0 +1,73 @@
+{
+  "rules": [
+    {
+      "rule": "major, minor and patch determine precedence in order",
+      "cases": [
+        {
+          "name": "semver-core",
+          "source": [
+            "class Version {",
+            "    readonly major: int32;",
+            "    readonly minor: int32;",
+            "    readonly patch: int32;",
+            "",
+            "    constructor(major: int32, minor: int32, patch: int32) {",
+            "        this.major = major;",
+            "        this.minor = minor;",
+            "        this.patch = patch;",
+            "    }",
+            "",
+            "    compareMain(other: Version): int32 {",
+            "        if (this.major < other.major) {",
+            "            return -1;",
+            "        }",
+            "        if (this.major > other.major) {",
+            "            return 1;",
+            "        }",
+            "        if (this.minor < other.minor) {",
+            "            return -1;",
+            "        }",
+            "        if (this.minor > other.minor) {",
+            "            return 1;",
+            "        }",
+            "        if (this.patch < other.patch) {",
+            "            return -1;",
+            "        }",
+            "        if (this.patch > other.patch) {",
+            "            return 1;",
+            "        }",
+            "        return 0;",
+            "    }",
+            "}",
+            "",
+            "export function compareVersions(a: int32, b: int32, c: int32, x: int32, y: int32, z: int32): int32 {",
+            "    const left = new Version(a, b, c);",
+            "    const right = new Version(x, y, z);",
+            "    return left.compareMain(right);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["compareVersions"],
+          "calls": [
+            {"call": "compareVersions", "with": [1, 2, 3, 1, 2, 3], "gives": 0},
+            {"call": "compareVersions", "with": [2, 0, 0, 1, 9, 9], "gives": 1},
+            {"call": "compareVersions", "with": [1, 9, 9, 2, 0, 0], "gives": -1},
+            {"call": "compareVersions", "with": [1, 2, 3, 1, 2, 4], "gives": -1},
+            {"call": "compareVersions", "with": [1, 3, 0, 1, 2, 9], "gives": 1},
+            {"call": "compareVersions", "with": [0, 0, 0, 0, 0, 1], "gives": -1},
+            {"call": "compareVersions", "with": [0, 1, 0, 0, 0, 999], "gives": 1},
+            {"call": "compareVersions", "with": [10, 2, 0, 10, 1, 99], "gives": 1},
+            {"call": "compareVersions", "with": [2147483647, 0, 0, 2147483647, 0, 1], "gives": -1},
+            {
+              "call": "compareVersions",
+              "with": [2147483647, 2147483647, 2147483647, 2147483647, 2147483647, 2147483647],
+              "gives": 0
+            },
+            {"call": "compareVersions", "with": [1, 1, 9, 1, 2, 0], "gives": -1},
+            {"call": "compareVersions", "with": [1, 0, 2, 1, 0, 1], "gives": 1}
+          ]
+        }
+      ]
+    }
+  ]
+}
