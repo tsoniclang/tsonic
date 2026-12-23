@@ -314,6 +314,18 @@ The facts are shortened to what is special.
 
 **Not supported yet.** The contract then has a reason instead of a permission, and each use of the operation is LINK10 with it, as a call and as a value. At first these are: a function that can be called on another thread or overlapping with itself, a function that must not fail (`accepts` is `no`), and `thread` with an input. An operation that is not used is no fault.
 
+**Classes.** A class of a library takes the way of every class, and what has no body takes the way of every external operation. No stage has a second way for it.
+
+1. *Text.* `declareItem` gives the head, `declareMember` the members. `project/descriptions` writes `head { members }`. A member has its own `Item`, and its place is the beginning of its text, as for a function.
+2. *Syntax.* `declare class` is a `Contract` with the role `contractExternalClass`. Its methods, static methods and constructors have no body and end with `;`. `body` of a `Constructor` can be null. A member with a body, a decorator, or `private` on anything but a constructor is a finding of the grammar. In a file of a program the form is refused (SYN05): a native file offers functions, and classes come from a library.
+3. *What is external.* A routine without a body that is no requirement of an interface, and a constructor without a body. One question answers it, `externalOperation` in `syntax/declaration`. The role `routineExternalFunction` is gone, because it said the same a second time.
+4. *Header.* `ClassHeader` has the `Category` of the class or null for a class of the program. The category is stated, and the head has to agree: `implements ImplicitlyCopyable` for a handle and a value, nothing for an owner and a view. Otherwise the declaration is EXTERNAL02, which is IN10 for a library.
+5. *Contract.* `signatures/external` makes it as for a function. The receiver has a rule of its own (`subject` is `"receiver"`). It is lent, so it is never kept, and it can be changed only if it is `mut`. A constructor has no receiver, and its result is a new value.
+6. *Use.* `new C(…)` without a body is a `Call` of the external operation and no construction in core. `x.m(…)` is a `Call` with the receiver as first input. Both ask the one contract, also for a condition and for what is not supported yet.
+7. *Storage.* A handle is one opaque value: no fields, copied without a hook, no release, `===` allowed. `ClassLayout` names the category, so a target knows that the form is its own. A value has the fields of its text, and each has to be a number, a text, a truth value, a handle or such a value.
+
+At first `owner` and `view`, type parameters of a class and interfaces in its head are not supported yet. The class is then known, and each use of it is LINK10 with this reason.
+
 **Omissions.** The known types of omitted inputs are aliases in the text of the module that nothing can name, so they are resolved like every other type. `typing/omissions` compares them with the arguments before an overload is chosen. The choice itself does not know them.
 
 **Loading.** The rule that a described library does nothing that can be noticed when it is loaded is in BOUNDARIES. A `.d.ts` file does not say this. See section 12.
@@ -328,7 +340,7 @@ The facts are shortened to what is special.
 | source/items | the ids of a project with their names and statements, and what was left out | the meaning of a statement |
 | project/descriptions | the form of an answer, the text of a module, the place of each id | meaning of a fact |
 | typing/omissions | whether a call could mean something that was left out | the choice of an overload |
-| signatures/categories (not written yet) | what follows from the category of a class | layout |
+| signatures/categories (not written yet) | the category of each class of a library, whether its head agrees, and what follows from it | layout |
 | signatures/conformance (not written yet) | external suppliers of requirements, in the mechanism that exists | a second search |
 
 `signatures/external` exists and changes: it makes the contract of an operation and does not know who stated a fact. `source/external` holds the finished contract.
