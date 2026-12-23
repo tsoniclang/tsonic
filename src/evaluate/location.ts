@@ -12,8 +12,8 @@ import type { Account } from "./account.js";
 import { armOf, flat, isUnion, valueOf, zeroOf } from "./constants.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
-import { Cell, CellPlace, ConstantPlace, emptyCell, type Location, type ObjectId, ObjectMark, plainCell, ShownValue,
-    type Value, ZeroPlace } from "./value.js";
+import { Cell, CellPlace, ConstantPlace, emptyCell, type Location, type ObjectId, ObjectMark, plainCell, ShownValue, type Value,
+    ZeroPlace, placeOf, SlicePlace } from "./value.js";
 
 // Where a place is. `arm` is set if a loan on the way shows a value as this arm of a union.
 export class Spot implements ImplicitlyCopyable {
@@ -117,11 +117,19 @@ function referent(machine: Machine, spot: Spot): Spot {
     if (!is<CellPlace>(place)) throw new Error("A constant holds no loan");
     const cell = machine.memory.read(place.object, place.position);
     const value = cell.value;
-    if (is<CellPlace>(value)) return new Spot(value, cell.arm);
-    if (is<ConstantPlace>(value)) return new Spot(value, cell.arm);
-    if (is<ZeroPlace>(value)) return new Spot(value, cell.arm);
+    const target = placeOf(value);
+    if (target !== null) return new Spot(target, cell.arm);
     if (is<ShownValue>(value)) return spot;
     throw new Error("Expected a loan");
+}
+
+// An element of an array, a list or a slice. `type` is the type of the element.
+export function elementAt(machine: Machine, source: Source, location: Location, index: uint32, type: TypeId): Spot {
+    const place = is<SlicePlace>(location) ? location.whole : location;
+    const position = is<SlicePlace>(location) ? location.start + index : index;
+    if (is<CellPlace>(place)) return new Spot(new CellPlace(objectAt(machine, place), position), null);
+    if (!is<ConstantPlace>(place)) throw new Error("A zero has no elements");
+    return new Spot(element(source, source.value(place.constant), position, type), null);
 }
 
 function follow(machine: Machine, source: Source, code: Verified, spot: Spot, step: Step): Spot {
@@ -136,9 +144,7 @@ function follow(machine: Machine, source: Source, code: Verified, spot: Spot, st
     if (!is<ElementStep>(step)) throw new Error("No shared value exists in the compiler");
     const at = step.index;
     const index = scalar(is<Id<Slot>>(at) ? slotCell(machine, code, at).value : flat(source.value(at))).bits.low;
-    if (is<CellPlace>(location)) return new Spot(new CellPlace(objectAt(machine, location), index), null);
-    if (!is<ConstantPlace>(location)) throw new Error("A zero has no elements");
-    return new Spot(element(source, source.value(location.constant), index, step.type), null);
+    return elementAt(machine, source, location, index, step.type);
 }
 
 export function resolve(machine: Machine, source: Source, code: Verified, id: PlaceId): Spot {
@@ -169,7 +175,7 @@ export function owned(spot: Spot): CellPlace {
 function seen(types: Types, type: TypeId, spot: Spot, cell: Cell): Cell {
     const value = cell.value;
     if (value === null) throw new Error("The place is empty");
-    if (is<CellPlace>(value) || is<ConstantPlace>(value) || is<ZeroPlace>(value)) return cell;
+    if (placeOf(value) !== null) return cell;
     if (!isUnion(types, type)) return plainCell(value);
     const arm = spot.arm ?? cell.arm;
     if (arm === null) throw new Error("A union without an arm");
@@ -187,6 +193,7 @@ export function present(machine: Machine, source: Source, spot: Spot, type: Type
         if (zero === null) throw new Error("The type has no zero value");
         return seen(source.types(), type, spot, zero);
     }
+    if (!is<ConstantPlace>(location)) throw new Error("A slice is no value");
     const constant = source.value(location.constant);
     const inside = is<AggregateConstant>(constant) && isUnion(source.types(), constant.type);
     const arm = inside ? armAt(machine, source, spot) : null;

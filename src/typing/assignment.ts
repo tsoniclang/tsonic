@@ -11,13 +11,13 @@ import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { declareFunction, factAfter, settled, stored } from "./callables.js";
 import type { Context } from "./context.js";
-import { Building, DirectCall, Faulty, Projection, ValueCall, View, type TypedExpression } from "./expressions.js";
+import { Building, Faulty, Projection, View, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { GuardSite } from "./guards.js";
-import { shown } from "./interfaces.js";
+import { held } from "./interfaces.js";
 import { Local } from "./locals.js";
 import { Request } from "./operands.js";
-import { rights, writable } from "./places.js";
+import { mayLend, rights, writable } from "./places.js";
 import { Grant, lasting } from "./transfers.js";
 import { recall, remember, resolve } from "./static.js";
 import { checkExpression, checkLock } from "./spine.js";
@@ -56,8 +56,8 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     const required = annotation === null ? null : declaredType(context, annotation);
     const checked = checkExpression(context, rows, new Request(source, required, false,false), reports);
     if (checked === null) return null;
-    const changing = annotation !== null && context.headers.loanAccess(annotation).mutable();
-    const expression = required === null || changing ? checked : shown(context, rows, required, checked, reports);
+    const written = annotation === null ? ownedPassing : new PassingMode(context.headers.loanAccess(annotation));
+    const expression = required === null ? checked : held(context, rows, Grant.binding(written, required), checked, reports);
     const value: TypedExpression = rows.expressions.at(expression);
     if (is<Faulty>(value.meaning)) return null;
     const syntax = context.bindings.syntax();
@@ -67,8 +67,7 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
         return null;
     }
     if (required !== null && !Destination.value(required, annotation).fits(context, source, value.type, reports)) return null;
-    const mode = annotation !== null ? new PassingMode(context.headers.loanAccess(annotation))
-        : is<DirectCall | ValueCall>(value.meaning) ? rights(context, rows, value).content : ownedPassing;
+    const mode = annotation === null && mayLend(value.meaning) ? rights(context, rows, value).content : written;
     const grant = Grant.binding(mode, type);
     const input = grant.source(rows, expression);
     if (!grant.accepts(context, rows, rows.expressions.at(input), reports)) return null;
@@ -110,10 +109,11 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     }
     const source = checkExpression(context, rows, new Request(data.value.of(node), left.type, false,false), reports);
     if (source === null) return null;
-    const expression = initial && access.content.mutable() ? source : shown(context, rows, left.type, source, reports);
+    const grant = Grant.binding(initial ? access.content : ownedPassing, left.type);
+    const expression = held(context, rows, grant, source, reports);
     const value: TypedExpression = rows.expressions.at(expression);
     if (is<Faulty>(value.meaning)) return null;
-    if (!initial && !Grant.binding(ownedPassing, left.type).accepts(context, rows, value, reports)) return null;
+    if (!initial && !grant.accepts(context, rows, value, reports)) return null;
     if (!Destination.value(left.type, access.site).fits(context, data.value.of(node), value.type, reports)) return null;
     // The value was checked in any case, so that both errors are known.
     if (!allowed || !stored(context, rows, id, expression, reports)) return null;

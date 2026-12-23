@@ -15,7 +15,7 @@ import { appendRow, createList, popRow, rowCount, type List } from "../platform/
 import { PairIndex } from "../base/pair-index.js";
 import { type Environment } from "./environments.js";
 import type { Types } from "./formation.js";
-import type { SubstitutionMark, ValuePosition, ValueRequirements } from "./requirements.js";
+import { sized, type SubstitutionMark, type ValuePosition, type ValueRequirements } from "./requirements.js";
 
 export class Renaming implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
@@ -166,6 +166,7 @@ export class Substitutions {
         if (types.constructorArity(actual) !== types.bounds.binderArity(owner, slot)
             || !sameTypeId(types.staticDomain(actual), types.bounds.binderDomain(owner, slot))) return false;
         if (this.obligations === null) return true;
+        if (!sized(types, actual, reports, site)) return false;
         const reason = this.obligations.get(owner, slot);
         if (reason === null) this.obligations.forward(types, owner, slot, actual, site);
         else if (!this.obligations.value(types, actual, reason, reports, site)) return false;

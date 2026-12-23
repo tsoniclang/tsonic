@@ -15,8 +15,8 @@ import type { Items } from "../source/items.js";
 import type { Span } from "../source/span.js";
 import { Field as FieldSyntax } from "../syntax/declaration.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../types/relations.js";
-import { type Kind, kindApplication, kindAtomic, kindCallable, kindArray, kindGuard, kindInterface, kindList, kindMutex, kindNominal, kindSequence,
-    kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../types/domains.js";
+import { type Kind, kindApplication, kindAtomic, kindCallable, kindArray, kindGuard, kindInterface, kindList, kindMutex,
+    kindNominal, kindSequence, kindShared, kindTask, kindUnion, kindVariable, kindWeak, lengthVaries, hasElements } from "../types/domains.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
 import type { ProgramRows } from "./program.js";
@@ -183,7 +183,7 @@ export class Layouts {
 
     include(this: mut<Layouts>, headers: Headers, type: TypeId): void {
         const kind = headers.types().kind(type);
-        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindArray) && !kind.same(kindList) && !hidden(kind) && !resource(kind)) return;
+        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !hasElements(kind) && !hidden(kind) && !resource(kind)) return;
         const next = this.order.count();
         if (this.positions.insert(type.position, 0, next) !== null) return;
         this.order.append(type);
@@ -270,8 +270,10 @@ export class Layouts {
             else this.contain(headers, type, element);
             return true;
         }
-        if (kind.same(kindList)) {
-            this.contain(headers, type, types.argument(type, 0));
+        if (lengthVaries(kind)) {
+            const element = types.argument(type, 0);
+            if (kind.same(kindList)) this.contain(headers, type, element);
+            else this.include(headers, element);
             return reports.admitWork(chargePublication, 1, site);
         }
         const count = this.fieldCount(headers, type);

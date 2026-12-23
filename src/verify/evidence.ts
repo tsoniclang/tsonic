@@ -116,6 +116,8 @@ export interface Evidence {
     field(type: TypeId, position: uint32): Field;
     // The type of the elements of a list. Null for any other type.
     element(type: TypeId): TypeId | null;
+    // The type is a slice. The numbers of its elements are not those of its source.
+    partial(type: TypeId): boolean;
     // The arms of a union. Other types have none.
     armCount(type: TypeId): uint32;
     arm(type: TypeId, position: uint32): TypeId;

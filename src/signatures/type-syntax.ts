@@ -21,7 +21,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
-import { armPosition, inputPosition, ValueRequirements } from "../types/requirements.js";
+import { armPosition, inputPosition, lentPosition, sized, ValueRequirements } from "../types/requirements.js";
 
 export class Annotations {
     private rows: Uint32Vector;
@@ -144,6 +144,7 @@ export function callable(bindings: Bindings, site: CallableSite, types: mut<Type
     const origins = new CallableOrigins(node, owner, receiver, items, result);
     const binding = resultBinding(bindings, types, annotations.loans, origins, reports);
     if (binding === null) return null;
+    if (output !== null && types.binding(binding).access.value() && !sized(types, result, reports, syntax.span(output))) return null;
     const modifier = is<Routine>(data) ? data.modifiers.suspension : null;
     if (modifier !== null && output !== null) {
         const expected = !modifier.generator ? kindTask : kindSequence;
@@ -229,7 +230,8 @@ export class TypeReader {
             const annotation = kind.annotation.of(node);
             const type = this.annotations.get(annotation);
             if (type === null) return null;
-            if (!this.requirements.value(types, type, inputPosition, reports, syntax.span(annotation))) return null;
+            const position = this.annotations.access(syntax, node).owned() ? inputPosition : lentPosition;
+            if (!this.requirements.value(types, type, position, reports, syntax.span(annotation))) return null;
             this.annotations.assign(kind.name.of(node), type);
             return type;
         }

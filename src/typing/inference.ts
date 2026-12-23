@@ -11,7 +11,7 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from 
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { Node, NodeId } from "../syntax/node.js";
-import { kindCallable, kindUnion } from "../types/domains.js";
+import { kindCallable, kindUnion, hasElements, kindSlice } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { Application, ClassType, InterfaceType, LibraryType, PassingMode, Signature, type TypeId, type TypeList, type TypeRow,
     Variable } from "../types/type-rows.js";
@@ -243,8 +243,10 @@ export class Inference {
             return true;
         }
         let work = new Equations(site);
-        if (is<Id<TypeRow>>(operand)) work.add(pattern, operand);
-        else work.arrow(context, pattern, operand);
+        if (!is<Id<TypeRow>>(operand)) work.arrow(context, pattern, operand);
+        else if (types.kind(pattern).same(kindSlice) && hasElements(types.kind(operand))) {
+            work.add(types.argument(pattern, 0), types.argument(operand, 0));
+        } else work.add(pattern, operand);
         return work.solve(context, this.slots, reports);
     }
 

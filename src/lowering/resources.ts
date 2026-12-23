@@ -12,7 +12,9 @@ import { resultOfExpression } from "./values.js";
 export function operate(frame: mut<Frame>, row: TypedExpression, call: ResourceCall, values: mut<List<Taken | null>>): SlotId | null {
     const run = argumentsOf(frame, call.count, values);
     if (run === null) return null;
-    const result = resultOfExpression(frame, row.type);
+    const scope = frame.scope();
+    const result = call.operation.effect.lends ? frame.builder.loan(row.type, call.operation.inputs.at(0), scope)
+        : resultOfExpression(frame, row.type);
     const target = new BuiltInTarget(call.operation, call.type);
     frame.emit(new Origin(row.node, roleWritten), new Call(result, target, run));
     return result;

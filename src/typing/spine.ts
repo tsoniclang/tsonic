@@ -19,7 +19,7 @@ import { Kind, kindFloat64, kindInt32, kindNever, kindUInt32, kindVoid } from ".
 import { builtLock } from "../types/operations.js";
 import { modeChecked } from "../types/operators.js";
 import type { TypedRows } from "./body.js";
-import { Collection, measured, placed, Subscript, wanted } from "./arrays.js";
+import { Collection, measured, placed, Subscript, wanted, lentElement } from "./arrays.js";
 import { FunctionValue, noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
 import { coalesce } from "./coalesce.js";
@@ -34,6 +34,7 @@ import { acknowledged, performed, refused } from "./externals.js";
 import { guardName, misplacedLock } from "./guards.js";
 import { Awaiting, Calculation, Conversion, DefaultObject, DirectCall, type ExpressionId, Faulty, Required, type TypedExpression,
     UnaryCalculation } from "./expressions.js";
+import { faulty } from "./findings.js";
 import { refine } from "./places.js";
 import { Explicit } from "./transfers.js";
 import { fixedInput, operatorOverloads, Overloads } from "./overloads.js";
@@ -49,7 +50,7 @@ import { offered } from "./offers.js";
 import { hasPayload, ResourceMember, ResourceUse } from "./resources.js";
 import { writtenNumber } from "./literals.js";
 import { waiting, waitingArrow } from "./waiting.js";
-import { faulty, Operands, Request } from "./operands.js";
+import { Operands, Request } from "./operands.js";
 import { binaryOperator } from "./operators.js";
 import { recall } from "./static.js";
 
@@ -258,6 +259,12 @@ class Spine {
         const array = wanted(context.headers.types(), request.expected);
         if (array !== null) {
             this.elements(context, rows, listed, placed(context, node, array, count, reports), null);
+            return;
+        }
+        const lent = lentElement(context.headers.types(), request.expected);
+        if (lent !== null) {
+            const target = measured(context, lent, count);
+            this.elements(context, rows, listed, target, null);
             return;
         }
         let domain: NumericDomain | null = null;

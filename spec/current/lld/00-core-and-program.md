@@ -151,7 +151,7 @@ Not in core: a load of a constant, because a constant is an operand; `while`, `f
 | `RequirementTarget` | Head of the selected bound, receiver type, requirement declaration, method arguments and projected signature. This target exists only inside a proof. |
 | `EvaluationTarget` | a compile-time request that depends on open types |
 
-Built in, one constant each in `types/operations`: create `Shared`, `Atomic`, `Mutex` and `Error`; `error text`; `weaken`, `upgrade`, `load`, `store`, `lock`; for [lists](17-arrays.md#8-the-frontend) `count`, `add`, `pop`, `remove`, `clear`, `reserve`, `resize` and `join`; for [texts and positions](18-text-and-maps.md#5-how-the-frontend-does-it) the members in the tables there, and `units`, `code at` and `width` for a loop over characters. The type of `parse` is the number that it gives. Releasing a guard or an owner is not a call but part of a release.
+Built in, one constant each in `types/operations`: create `Shared`, `Atomic`, `Mutex` and `Error`; `error text`; `weaken`, `upgrade`, `load`, `store`, `lock`; for [lists](17-arrays.md#8-the-frontend) `count`, `add`, `pop`, `remove`, `clear`, `reserve` and `resize`; for lists, arrays and slices `part` and `part to change`; for lists and slices of texts `join`; for [texts and positions](18-text-and-maps.md#5-how-the-frontend-does-it) the members in the tables there, and `units`, `code at` and `width` for a loop over characters. The type of `parse` is the number that it gives. Releasing a guard or an owner is not a call but part of a release.
 
 The [template table](05-generics.md#5-from-a-template-to-an-instance) can hold a selected declaration applied to symbolic arguments. An instance substitutes those arguments and maps the id to the closed program table. An id in a published body always denotes a closed instance.
 
@@ -344,7 +344,7 @@ The designs of the targets .NET and Mojo ask the questions below. An answer that
 | --- | --- |
 | `Join { result, parts }` | one text from several parts. A chain of `+` between texts is one `Join`, and so is a template. A part is a text, a number or a truth value that was computed before, and it is not made into a text first. So the order of evaluation does not change, and a target can measure all parts before it copies. |
 | `Find { result, map, key }` | one search in a map. The result is a slot that says which entry was found, or none. A test of it is `has`, and a step of a place leads from it to the value. Both use one search where nothing between them can change the map or the key. |
-| a call for each function of a list, a slice, a text, a map or a set | a constant with its closed type, never a name that a backend has to know. `fails` answers for this use. The slot of an element says whether it is moved, copied or lent. |
+| a call for each function of a list, a slice, a text, a map or a set | a constant with its closed type, never a name that a backend has to know. `fails` answers for this use. The slot of an element says whether it is moved, copied or lent. Every one that is built is in a table with its inputs, its result and its errors: [lists and slices](17-arrays.md#9-what-a-backend-does-for-these-types), [texts](18-text-and-maps.md#6-what-a-backend-does-for-texts). |
 
 `split` and the entry of a map give two results in two slots. There is no object for the pair.
 

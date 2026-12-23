@@ -11,22 +11,22 @@ import { type borrow, Error, is, move, type mut, type uint32 } from "../platform
 import { findUnits, lastUnits, scalarAt, sliceUnits, startsAt, unitLength } from "../platform/strings.js";
 import { SourceText } from "../platform/text.js";
 import { appendScalar, appendText, createText, finishText } from "../platform/unicode.js";
-import { kindAbsence, numeric } from "../types/domains.js";
+import { kindAbsence, numeric, type Kind, kindString, kindUInt8 } from "../types/domains.js";
 import { type BuiltIn, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtCode, builtCodeAt, builtCompare, builtContains,
     builtEnd, builtEndsWith, builtFind, builtFindLast, builtFromBytes, builtFromCode, builtIsEmpty, builtJoin, builtLower, builtNext,
     builtOffset16, builtParse, builtPrevious, builtSlice, builtSplit, builtStart, builtStartsWith, builtToBytes, builtTrim, builtUnits,
     builtUpper, builtWidth, familyText } from "../types/operations.js";
 import { type Fault, faultForeign, faultOrder, faultSeparator } from "../types/operators.js";
-import type { TypeId } from "../types/type-rows.js";
+import { readPassing, type TypeId } from "../types/type-rows.js";
 import { Scalar, truth } from "../types/value.js";
 import type { Account } from "./account.js";
 import { isUnion, valueOf, zeroOf } from "./constants.js";
 import { numberIn, numberText } from "./digits.js";
-import { give, present, Spot, take } from "./location.js";
+import { give, present, Spot, take, elementAt, lentConstant } from "./location.js";
+import { countAt, location } from "./lists.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
-import { Cell, CellPlace, ConstantPlace, type ObjectId, ObjectMark, plainCell, PositionValue, TextValue, type Value,
-    ZeroPlace } from "./value.js";
+import { Cell, ConstantPlace, plainCell, PositionValue, TextValue, type Value, placeOf, type Location } from "./value.js";
 
 // Whether the call is an operation that this file has. The other two need tables of a platform.
 export function ofText(call: Call): boolean {
@@ -153,8 +153,8 @@ class TextCall {
         const taken = this.code.body.rows.taken.at(this.code.body.rows.pool.at(this.call.inputs, position));
         const cell = take(machine, source, account, this.code, taken);
         if (cell === null) return null;
-        const value = cell.value;
-        if (!is<Id<Slot>>(taken) || !is<CellPlace | ConstantPlace | ZeroPlace>(value)) return value;
+        const value = placeOf(cell.value);
+        if (!is<Id<Slot>>(taken) || value === null) return cell.value;
         const known = present(machine, source, new Spot(value, cell.arm), this.code.body.rows.slots.at(taken).type);
         if (known !== null) return known.value;
         if (!is<ConstantPlace>(value)) throw new Error("Expected a constant");
@@ -224,19 +224,29 @@ class TextCall {
         return this.give(machine, source, list);
     }
 
-    private list(machine: mut<Machine>, source: Source, account: mut<Account>, position: uint32): ObjectId | null {
-        const value = this.value(machine, source, account, position);
-        if (value === null) return null;
-        if (!is<Id<ObjectMark>>(value)) throw new Error("Expected a list");
-        return account.takeSteps(machine.memory.count(value)) ? value : null;
+    // The list or the slice that is the first input.
+    private elements(machine: mut<Machine>, source: Source, account: mut<Account>): Location | null {
+        const taken = this.code.body.rows.taken.at(this.code.body.rows.pool.at(this.call.inputs, 0));
+        const cell = lentConstant(taken, readPassing) ?? take(machine, source, account, this.code, taken);
+        if (cell === null) return null;
+        const place = location(cell);
+        return account.takeSteps(countAt(machine, source, place)) ? place : null;
+    }
+
+    private element(machine: Machine, source: Source, place: Location, position: uint32, kind: Kind): Value {
+        const type = source.types().existingPrimitive(kind);
+        const cell = present(machine, source, elementAt(machine, source, place, position, type), type);
+        if (cell === null || cell.value === null) throw new Error("Expected a value without parts");
+        return cell.value;
     }
 
     private fromBytes(machine: mut<Machine>, source: Source, account: mut<Account>): null {
-        const list = this.list(machine, source, account, 0);
+        const list = this.elements(machine, source, account);
         if (list === null) return null;
+        const count = countAt(machine, source, list);
         let bytes = new Uint32Vector(0xffff_ffff);
-        for (let position: uint32 = 0; position < machine.memory.count(list); position += 1) {
-            const value = machine.memory.read(list, position).value;
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const value = this.element(machine, source, list, position, kindUInt8);
             if (!is<Scalar>(value)) throw new Error("Expected a byte");
             bytes.append(value.bits.low);
         }
@@ -261,12 +271,13 @@ class TextCall {
     }
 
     private together(machine: mut<Machine>, source: Source, account: mut<Account>): null {
-        const list = this.list(machine, source, account, 0);
+        const list = this.elements(machine, source, account);
         const separator = this.text(machine, source, account, 1);
         if (list === null || separator === null) return null;
+        const count = countAt(machine, source, list);
         let output = createText();
-        for (let position: uint32 = 0; position < machine.memory.count(list); position += 1) {
-            const value = machine.memory.read(list, position).value;
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const value = this.element(machine, source, list, position, kindString);
             if (!is<TextValue>(value)) throw new Error("Expected a text");
             if (position !== 0) appendText(output, separator);
             appendText(output, value.text);

@@ -28,6 +28,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | typing/effects | What the candidates of a choice do to its receiver and arguments, and the effect of a run | Selecting a candidate |
 | instances/witnesses | Project the chosen bound and method arguments and select its recorded implementation | Searching members by name |
 | typing/interfaces | Select a required member or an interface conversion | Building a delivery table |
+| typing/slices | An array, a list or a part as the slice that a place asks for, and whether it can change | Checking the loan |
 | lowering/interfaces | Install the chosen conversion in core | Conformance |
 | instances/keys | Intern a declaration, owner and ordered arguments by value | Reachability |
 | instances/template | The verified bodies of a group, its ranges of constants, closures and conversions, and references to types and selected targets | Checking syntax |

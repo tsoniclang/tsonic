@@ -13,7 +13,7 @@ import { settled } from "./callables.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty } from "./expressions.js";
 import { Destination } from "./findings.js";
-import { shown } from "./interfaces.js";
+import { held } from "./interfaces.js";
 import { Request } from "./operands.js";
 import { checkExpression } from "./spine.js";
 import { resolve } from "./static.js";
@@ -33,7 +33,7 @@ export class Result {
     take(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, id: ExpressionId, reports: mut<Reports>): Return {
         const grant = Grant.binding(this.output.access, this.output.type);
         const place = grant.source(rows, id);
-        const input = grant.mode.mutable() ? place : shown(context, rows, this.output.type, place, reports);
+        const input = held(context, rows, grant, place, reports);
         const value = rows.expressions.at(input);
         const destination = Destination.value(this.output.type, this.annotation);
         // Only storage of exactly this type can be changed as this type.

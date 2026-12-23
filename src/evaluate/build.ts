@@ -12,7 +12,7 @@ import { armAt, give, includes, lentConstant, put, Spot, take } from "./location
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
 import { join } from "./texts.js";
-import { Cell, CellPlace, ConstantPlace, FunctionValue, plainCell, ShownValue, ZeroPlace } from "./value.js";
+import { Cell, CellPlace, FunctionValue, plainCell, ShownValue, placeOf } from "./value.js";
 
 function begin(machine: mut<Machine>, source: Source, account: mut<Account>, operation: Begin): void {
     const layout = source.layout(operation.type);
@@ -105,17 +105,15 @@ function show(machine: mut<Machine>, source: Source, account: mut<Account>, code
         give(machine, operation.result, plainCell(new ShownValue(operation.delivery, place, true)));
         return;
     }
-    const loan = cell.value;
-    if (!is<CellPlace>(loan) && !is<ConstantPlace>(loan) && !is<ZeroPlace>(loan)) throw new Error("Expected a loan");
+    const loan = placeOf(cell.value);
+    if (loan === null) throw new Error("Expected a loan");
     give(machine, operation.result, plainCell(new ShownValue(operation.delivery, loan, false)));
 }
 
 // The arm of a value of a union. A loan has none of its own, except if it was widened itself.
 function activeArm(machine: Machine, source: Source, cell: Cell): TypeId {
-    const value = cell.value;
-    if (is<CellPlace>(value) || is<ConstantPlace>(value) || is<ZeroPlace>(value)) {
-        return armAt(machine, source, new Spot(value, cell.arm));
-    }
+    const place = placeOf(cell.value);
+    if (place !== null) return armAt(machine, source, new Spot(place, cell.arm));
     const arm = cell.arm;
     if (arm === null) throw new Error("A union without an arm");
     return arm;

@@ -11,7 +11,7 @@ import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEq
     unaryLogicalNot } from "../syntax/operation-roles.js";
 import { opAdd } from "../syntax/operators.js";
 import { TextLiteral } from "../syntax/production.js";
-import { Kind, kindAbsence, kindBoolean, kindNever, kindPosition, kindString, kindUnion, kindVoid } from "../types/domains.js";
+import { Kind, kindAbsence, kindBoolean, kindPosition, kindString, kindUnion, kindVoid } from "../types/domains.js";
 import { arithmeticFails, unaryFails } from "../types/faults.js";
 import { comparePosition, relationEqual, relationNotEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
@@ -22,7 +22,7 @@ import { ChoiceSite, condition, equality } from "./conditions.js";
 import { type Context, type Expectation } from "./context.js";
 import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, ModuleRead, Negation, Present, Read, ShortCircuit, StaticRead,
     type TypedExpression, UnaryCalculation, Undecided } from "./expressions.js";
-import { invalidOperand } from "./findings.js";
+import { faulty, invalidOperand } from "./findings.js";
 import { join, joins, sound } from "./joining.js";
 import { fitNumber } from "./literals.js";
 import { refusedValue } from "./externals.js";
@@ -32,10 +32,6 @@ import { noArguments } from "../types/type-rows.js";
 import { CallableHeader, ConstantHeader } from "../signatures/publication.js";
 import { typeParameterCount } from "../names/inputs.js";
 import { arithmetic, ArithmeticRequest, binaryOperator, orderedRelation, shiftInRange, unaryOperator } from "./operators.js";
-
-export function faulty(context: Context, rows: mut<TypedRows>, node: NodeId): ExpressionId {
-    return rows.expression(node, context.headers.types().existingPrimitive(kindNever), new Faulty());
-}
 
 export class Request implements ImplicitlyCopyable {
     readonly node: NodeId;

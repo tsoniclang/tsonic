@@ -1,22 +1,23 @@
 import { Id } from "../base/id.js";
 import { BuiltInTarget, type Call } from "../core/call.js";
 import { type BuiltIn, builtAdd, builtClear, builtCount, builtPop, builtRemove, builtReserve, builtResize, familyList } from "../types/operations.js";
-import { AggregateConstant } from "../core/constant.js";
+import { AggregateConstant, FilledConstant } from "../core/constant.js";
 import type { Slot } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
 import { domainUInt32 } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
-import { type Fault, faultBounds } from "../types/operators.js";
-import type { TypeId } from "../types/type-rows.js";
+import { type Fault, faultBounds, faultOrder } from "../types/operators.js";
+import { readPassing, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { Account } from "./account.js";
 import { Discarding, Draining, Shrinking } from "./activity.js";
 import { copyOf, isUnion, valueOf, zeroOf } from "./constants.js";
-import { give, present, Spot, take } from "./location.js";
+import { give, present, Spot, take, lentConstant } from "./location.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
-import { Cell, CellPlace, ConstantPlace, type Location, type ObjectId, ObjectMark, plainCell, ZeroPlace } from "./value.js";
+import { CellPlace, ConstantPlace, type Location, type ObjectId, ObjectMark, plainCell, placeOf, SlicePlace,
+    Cell } from "./value.js";
 
 // Whether the call is an operation of a list.
 export function ofList(call: Call): boolean {
@@ -25,9 +26,9 @@ export function ofList(call: Call): boolean {
 }
 
 export function location(cell: Cell): Location {
-    const value = cell.value;
-    if (is<CellPlace>(value) || is<ConstantPlace>(value) || is<ZeroPlace>(value)) return value;
-    throw new Error("Expected a loan");
+    const place = placeOf(cell.value);
+    if (place === null) throw new Error("Expected a loan");
+    return place;
 }
 
 function objectAt(machine: Machine, place: Location): ObjectId {
@@ -36,12 +37,15 @@ function objectAt(machine: Machine, place: Location): ObjectId {
     return value;
 }
 
+// The number of elements of an array, a list or a slice.
 export function countAt(machine: Machine, source: Source, place: Location): uint32 {
+    if (is<SlicePlace>(place)) return place.count;
     if (!is<ConstantPlace>(place)) {
         const object = objectAt(machine, place);
         return machine.memory.count(object);
     }
     const constant = source.value(place.constant);
+    if (is<FilledConstant>(constant)) return source.types().size(source.types().extent(constant.type)) ?? 0;
     if (!is<AggregateConstant>(constant)) throw new Error("Expected a constant list");
     if (!isUnion(source.types(), constant.type)) return constant.components.count;
     const payload = source.value(source.component(constant.components, 0));
@@ -71,8 +75,15 @@ class ListCall {
         return take(machine, source, account, this.code, taken);
     }
 
-    private number(machine: mut<Machine>, source: Source, account: mut<Account>): uint32 | null {
-        const cell = this.input(machine, source, account, 1);
+    // What the first input refers to.
+    private receiver(machine: mut<Machine>, source: Source, account: mut<Account>): Location | null {
+        const taken = this.code.body.rows.taken.at(this.code.body.rows.pool.at(this.call.inputs, 0));
+        const cell = lentConstant(taken, readPassing) ?? take(machine, source, account, this.code, taken);
+        return cell === null ? null : location(cell);
+    }
+
+    private number(machine: mut<Machine>, source: Source, account: mut<Account>, input: uint32): uint32 | null {
+        const cell = this.input(machine, source, account, input);
         if (cell === null) return null;
         const value = cell.value;
         if (!is<Scalar>(value)) throw new Error("Expected a number");
@@ -108,12 +119,28 @@ class ListCall {
 
     private remove(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): Fault | null {
         const count = machine.memory.count(list);
-        const position = this.number(machine, source, account);
+        const position = this.number(machine, source, account, 1);
         if (position === null) return null;
         if (position >= count) return faultBounds;
         if (!account.takeSteps(count - position)) return null;
         const cell = machine.memory.remove(list, position);
         this.result(machine, cell);
+        return null;
+    }
+
+    // A loan of a part. The end is checked first.
+    private part(machine: mut<Machine>, source: Source, account: mut<Account>, place: Location): Fault | null {
+        const count = countAt(machine, source, place);
+        const written = this.call.inputs.count;
+        const none: uint32 = 0;
+        const start = written < 2 ? none : this.number(machine, source, account, 1);
+        const end = written < 3 ? count : this.number(machine, source, account, 2);
+        if (start === null || end === null) return null;
+        if (end > count || (written === 2 && start > count)) return faultBounds;
+        if (end < start) return faultOrder;
+        const whole = is<SlicePlace>(place) ? place.whole : place;
+        const first = is<SlicePlace>(place) ? place.start : none;
+        this.result(machine, plainCell(new SlicePlace(whole, first + start, end - start)));
         return null;
     }
 
@@ -136,7 +163,7 @@ class ListCall {
 
     // False if the operation goes on with releases.
     private resize(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): boolean {
-        const count = this.number(machine, source, account);
+        const count = this.number(machine, source, account, 1);
         if (count === null) return true;
         if (count < machine.memory.count(list)) {
             this.shrink(machine, list, count);
@@ -157,9 +184,13 @@ class ListCall {
 
     run(machine: mut<Machine>, source: Source, account: mut<Account>): Fault | null {
         const operation = this.operation;
-        const receiver = this.input(machine, source, account, 0);
-        if (receiver === null) return null;
-        const place = location(receiver);
+        const place = this.receiver(machine, source, account);
+        if (place === null) return null;
+        if (operation.effect.lends) {
+            const fault = this.part(machine, source, account, place);
+            if (fault === null) machine.advance(source);
+            return fault;
+        }
         if (operation.same(builtCount)) {
             const count = countAt(machine, source, place);
             this.result(machine, plainCell(Scalar.number(domainUInt32, new NumericBits(0, count))));

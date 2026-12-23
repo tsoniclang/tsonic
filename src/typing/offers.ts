@@ -1,13 +1,13 @@
 import type { CoreDeclaration } from "../names/core.js";
 import { type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
 import { type Kind, kindAbsence, kindAtomic, kindError, kindList, kindMutex, kindPosition, kindShared, kindString, kindUnion,
-    kindWeak } from "../types/domains.js";
+    kindWeak, lengthVaries, hasElements } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { type BuiltIn, builtAdd, builtAfter, builtAt16, builtByteCount, builtCharacterCount, builtClear, builtCode, builtCompare,
     builtContains, builtCount, builtEnd, builtEndsWith, builtErrorText, builtFind, builtFindLast, builtFromBytes, builtFromCode,
     builtIsEmpty, builtJoin, builtLoad, builtLock, builtLower, builtNext, builtOffset16, builtParse, builtPop, builtPrevious,
-    builtRemove, builtReserve, builtResize, builtSlice, builtSplit, builtStart, builtStartsWith, builtStore, builtToBytes, builtTrim,
-    builtUpgrade, builtUpper, builtWeaken } from "../types/operations.js";
+    builtRemove, builtReserve, builtResize, builtSlice, builtSplit, builtStart, builtStartsWith, builtStore, builtToBytes,
+    builtTrim, builtUpgrade, builtUpper, builtWeaken, builtPart } from "../types/operations.js";
 import type { TypeId } from "../types/type-rows.js";
 
 // A type as a member of a library type sees it.
@@ -32,6 +32,9 @@ export const shapeText = new Shape("text");
 export const shapePosition = new Shape("position");
 export const shapeTexts = new Shape("texts");
 export const shapeBytes = new Shape("bytes");
+export const shapeByteView = new Shape("byte view");
+// A part of the receiver.
+export const shapeSlice = new Shape("slice");
 export const shapeOwner = new Shape("owner");
 export const shapeObserver = new Shape("observer");
 export const shapeGuard = new Shape("guard");
@@ -111,15 +114,23 @@ function absent(types: Types, type: TypeId): boolean {
 
 // `pop` would give `null` for two reasons if an element can be `null`.
 function ofList(types: Types, inside: TypeId, name: string): Offer | null {
-    if (name === "count") return property(builtCount, count);
     if (name === "add") return method(builtAdd, element, nothing);
     if (name === "pop") return absent(types, inside) ? null : method(builtPop, none, new Result(shapeInside, true));
     if (name === "remove") return method(builtRemove, number, new Result(shapeInside, false));
     if (name === "clear") return method(builtClear, none, nothing);
     if (name === "reserve") return method(builtReserve, number, nothing);
-    if (name === "resize") return method(builtResize, new Takes(2, shapeCount, shapeInside), nothing);
-    if (name === "join") return types.kind(inside).same(kindString) ? method(builtJoin, texts, text) : null;
-    return null;
+    return name === "resize" ? method(builtResize, new Takes(2, shapeCount, shapeInside), nothing) : null;
+}
+
+// What an array, a list and a slice have in common.
+function ofElements(types: Types, type: TypeId, name: string): Offer | null {
+    const kind = types.kind(type);
+    if (name === "slice") return method(builtPart, new Takes(1, shapeCount, shapeCount), new Result(shapeSlice, false));
+    if (!lengthVaries(kind)) return null;
+    if (name === "count") return property(builtCount, count);
+    const element = types.argument(type, 0);
+    if (name === "join" && types.kind(element).same(kindString)) return method(builtJoin, texts, text);
+    return kind.same(kindList) ? ofList(types, element, name) : null;
 }
 
 function ofText(name: string): Offer | null {
@@ -166,7 +177,7 @@ export function offered(types: Types, type: TypeId, name: string): Offer | null 
     const kind = types.kind(type);
     if (kind.same(kindString)) return ofText(name);
     if (kind.same(kindPosition)) return ofPosition(name);
-    if (kind.same(kindList)) return ofList(types, types.argument(type, 0), name);
+    if (hasElements(kind)) return ofElements(types, type, name);
     return ofResource(kind, name);
 }
 
@@ -174,5 +185,5 @@ export function offered(types: Types, type: TypeId, name: string): Offer | null 
 export function offeredByName(owner: CoreDeclaration, name: string): Offer | null {
     if (owner.isScalar()) return name === "parse" ? method(builtParse, texts, new Result(shapeNumber, true)) : null;
     if (name === "fromCode") return method(builtFromCode, number, maybeText);
-    return name === "fromBytes" ? method(builtFromBytes, new Takes(1, shapeBytes, null), maybeText) : null;
+    return name === "fromBytes" ? method(builtFromBytes, new Takes(1, shapeByteView, null), maybeText) : null;
 }

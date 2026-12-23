@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Iteration](15-iteration-and-async.md) · [Descriptions](14-descriptions.md) · [Ownership](../OWNERSHIP.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `T[N]` with its literal, `Index`, and lists. Slices are not built yet. A name or an operation that the text calls proposed can still change, in the design first.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `T[N]` with its literal, `Index`, lists and slices. `split` is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
 
 ## 1. Three forms
 
@@ -52,11 +52,12 @@ If the number is a static parameter, the count is checked for each closed use.
 | `data: mut<Slice<int32>>` | can change the elements, not their number, and cannot put another slice in the place |
 | `borrow<Slice<int32>, this>`, `mut<Slice<int32>, this>` | as a result, with its origin |
 
-- A slice has no size that is known at compile time. A type parameter and the result of a `typefn` always stand for a type with a size, also after inference, so `T = Slice<int32>` is refused. `Slice<T>` with `T = int32` is fine.
+- A slice has no size that is known at compile time. A type parameter and the result of a `typefn` always stand for a type with a size, also after inference, so `T = Slice<int32>` is refused. `Slice<T>` with `T = int32` is fine. An alias `type Bytes = Slice<uint8>` is a name for it and can stand where the slice can.
+- So `Slice<T>` stands only where a loan is: as an input for reading, or directly in `borrow<…>` or `mut<…>`. Every other place is SIG11: an `owned<…>` input, a field, a local or a result without a loan, a module constant, an arm of a union, an element, and every type argument.
 - A slice cannot be a variable that owns, and it cannot be copied. It lives by the rules of every loan: it ends before its source, and not across `await` or `yield`.
-- A whole array or list fits an input `Slice<T>`. `a.slice(start, end)` lends a part. The end is not included, both are checked once, and an empty part is allowed.
-- A part that can change is only given by a source that can be changed. A `const` never gives one.
-- While a part is lent for reading, nobody can change the elements, and a list cannot grow, shrink or move. While a part is lent for change, the source cannot be used at all. For single elements with known, different indexes the rule of today stays.
+- A whole array or list fits an input `Slice<T>`. `a.slice(start, end)` lends a part, and `a.slice(start)` everything from there on. The end is not included, both are checked once, and an empty part is allowed. An end behind the last element fails like `a[i]`, and an end before the start fails like that of a text.
+- The place says whether a part can change: `a.slice(1, 3)` for a `mut<Slice<T>>` is one that can, and everywhere else it reads. Without an annotation a local gets one that reads. A part that can change is only given by a source that can be changed. A `const` never gives one (ACCESS01). The source is then lent for change before `start` and `end` are read, as for any method, so `a.slice(1, a.count)` needs a name for the count there.
+- While a part is lent for reading, nobody can change the elements, and a list cannot grow, shrink or move. While a part is lent for change, the source cannot be used at all. Single elements with known, different indexes are separate places, as in an array. This also holds for the elements of an input `data: Slice<T>`. But the check of an index of a list or a slice reads the count, and this ends a loan for change of another element. So two such loans at once need an array, or `split`. For a part that the same body has made it does not: `part[0]` is not the first element of the source, so all elements of such a part count as one place.
 - `a.split(at)` lends both halves at once, and both can be changed. Only the two halves of one split, and parts of them, are known to be separate. Two calls of `slice` never are.
 
 **Elements with an owner** can be taken out of a list with `pop` or `remove`, and not out of a fixed array. Elements that must be finished cannot be in a list.
@@ -65,7 +66,7 @@ If the number is a static parameter, the count is checked for each closed use.
 
 | Written | Declared as |
 | --- | --- |
-| `a.count` | the number of elements, a `uint32` |
+| `a.count` | the number of elements, a `uint32`. A slice has it too. |
 | `a.add(value)` | `add(this: mut<T[]>, value: owned<T>): void` |
 | `a.pop()` | `pop(this: mut<T[]>): T \| null`. The last element, or `null` if there is none. |
 | `a.remove(i)` | `remove(this: mut<T[]>, index: uint32): T`. Fails like `a[i]`. |
@@ -112,7 +113,7 @@ What .NET does not say in its metadata, such as whether an input is kept, follow
 
 ## 6. Order and size of the work
 
-As estimated by Codex, from the frontend to JavaScript: arrays with a fixed size medium, lists large, slices large. Slices for reading come first, then those that can change, then `split`.
+As estimated by Codex, from the frontend to JavaScript: arrays with a fixed size medium, lists large, slices large. Slices for reading and for change are one step, because the second differs only in the access of the loan. `split` comes after it.
 
 ## 7. Not in these forms
 
@@ -128,3 +129,36 @@ Vectors for SIMD, memory that is not set to zero first, a prescribed layout or a
 - **Operations of a list.** `typing/offers` finds the operation behind a name, and `typing/resources` checks its inputs, as for every other type of the library ([part 18](18-text-and-maps.md#5-how-the-frontend-does-it)). The result is a `ResourceCall`. Each `BuiltIn` says how it takes its receiver and its inputs. Lowering makes a `Call` with a `BuiltInTarget` from it, and the first input is a loan of the list. So all rules for calls hold without a second mechanism, and a backend needs one function for each operation. `a[i]` is `Borrow a`, `Call count`, `Bound`, and then the place with an `ElementStep`.
 - **What verify needs to know.** `BuiltIn` has three facts for this. `adds`: the last input goes into an element of the first one. `takes`: the result is an element that leaves the list. `releases`: elements of the first input are released when the operation has ended. For `adds` the loans of the value join those of the elements, by the rules of a `Write` to an element with an unknown index. For `releases` the loans that a hook uses must hold, and an error of such a release leaves by the `released` edge, as after a `Write`. For `takes` the result depends on what the loans in the elements depend on. A value that must be finished cannot be an element (FINISH02 where the list is made or filled).
 - **Program.** A literal is an `ArrayBuild`, also for a list, `new T[4]()` an `ArrayFill`. `ArrayFill` of an array of arrays gives every inner array its own object. The evaluator builds them, and a backend has to do the same.
+
+**Slices.**
+
+- **Type.** `Slice` is a library type with one argument and a name in the catalog. `types/requirements` knows for each written position whether a loan stands there. `sized` refuses the slice everywhere else, also as a written or inferred type argument (SIG11). A value of the type itself never exists, so no other check of a value has to know it.
+- **Operation.** Two constants, `part` and `part to change`, take a loan of an array, a list or a slice. They differ in the access of this loan. One input gives the whole, a second one is the start, a third one the end. `BuiltIn.effect.lends` says that the result is a loan with the access of the first input and that it depends on what this input refers to. Verify reads that as an `OriginPromise` and needs nothing else.
+- **Conversion.** `typing/slices` makes a part with one input where the place asks for a `Slice<T>` and the value is a `T[N]` or a `T[]`. That is an input, a local with a type, a field that holds a loan, and a result. The elements must have exactly this type. For a place that changes, it also turns a written `part` into a `part to change`. A literal at such a place is an array of its own length. The type of the elements is inferred through this conversion, and an overload can be chosen by it.
+- **Places.** `s[i]` is `Borrow s`, `Call count`, `Bound`, then the steps `TargetStep` and `ElementStep`. The index counts from the start of the slice. `for…of` is the same as for a list.
+- **Verify.** The place behind a slice is the place of its source. An element with a known index is told apart from another one only if the loan came from the caller unchanged. Else the index is unknown to verify, because it does not count from the start of the source.
+- **Program.** `program/loans`, `program/layouts` and `program/type-contents` treat the slice as a type that names its element and owns nothing.
+- **Evaluator.** The value of such a loan is a source, a start and a count. A loan of a loan is the same value.
+
+## 9. What a backend does for these types
+
+Core has no operation for a list or a slice beside a `Call` with a `BuiltInTarget`. Its `type` is the type that the operation works on, and the constant is one of `types/operations`. The operations of texts are in [part 18](18-text-and-maps.md#6-what-a-backend-does-for-texts).
+
+| Constant | Inputs | Result | What it does |
+| --- | --- | --- | --- |
+| `builtCount` | loan of a list or a slice | `uint32` | the number of elements |
+| `builtAdd` | loan for change, value | | puts the value behind the last element |
+| `builtPop` | loan for change | element or `null` | takes the last element out |
+| `builtRemove` | loan for change, `uint32` | element | takes one out, the later ones move down. Fails with Bounds. |
+| `builtClear` | loan for change | | releases from the last to the first. The block stays. |
+| `builtReserve` | loan for change, `uint32` | | room for this number of elements in all |
+| `builtResize` | loan for change, `uint32`, loan for reading or a constant | | releases from the last one down, or adds copies of the third input |
+| `builtPart` | loan for reading of an array, a list or a slice; start; end | loan for reading of a `Slice<T>` | a start and a count in the same elements. Without the end up to the last element, without both everything. |
+| `builtPartToChange` | loan for change of the same, start, end | loan for change of a `Slice<T>` | the same |
+
+- `fails(inputs)` of the constant says for one call whether it can fail. A part with one input cannot. With a start or an end it fails with the text of `faultBounds` if the end, or the start without an end, is greater than the count, and otherwise with `faultOrder` if the end is before the start.
+- A slot or a field with a loan of a `Slice<T>` holds the view itself, never the address of a variable with a view. So `Borrow` of a place whose type is a slice gives the same view again, and a `TargetStep` to a slice does nothing. A `Slice<T>` is never the type of a slot with an owned value.
+- An `ElementStep` below a slice has an index from the start of the slice, which was compared with its count.
+- `clear` and a smaller `resize` release elements after the operation. If a release fails, the others still run, and the error leaves by the `released` edge.
+- `ArrayBuild` and `AggregateConstant` can have the type of a list. `ArrayFill` of an array of arrays gives each inner array its own object.
+- `for…of` over an array, a list or a slice is a `Loop` with an index slot of the role `loop`, a `Compare` with the count from before the loop and an `ElementStep` without a `Bound`. Its index step cannot fail. Over a sequence it is an `Advance`.

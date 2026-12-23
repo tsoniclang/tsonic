@@ -21,8 +21,8 @@ import { BodyResult, type TypedBody, type TypedRows } from "./body.js";
 import { type Bodies, Context, type Expectation, Unit } from "./context.js";
 import { openArrow } from "./enclosing.js";
 import { CapturedPlace, Element, type ExpressionId, Payload, Projection, Read, Transfer, type TypedExpression, View } from "./expressions.js";
+import { faulty } from "./findings.js";
 import type { Local } from "./locals.js";
-import { faulty } from "./operands.js";
 import { rights } from "./places.js";
 import { contradicted, outerTypes } from "./trials.js";
 

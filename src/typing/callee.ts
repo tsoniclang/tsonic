@@ -10,6 +10,7 @@ import type { CallableHeader } from "../signatures/publication.js";
 import { Application, type Specialization } from "../signatures/specialize.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { kindVoid } from "../types/domains.js";
+import { sized } from "../types/requirements.js";
 import { noArguments, sameTypeId, type TypeId, type TypeList, type TypeRow, Variable } from "../types/type-rows.js";
 import type { ExpressionId } from "./expressions.js";
 import type { Context } from "./context.js";
@@ -29,6 +30,7 @@ export class Argument implements ImplicitlyCopyable {
         const domain = context.headers.types().bounds.binderDomain(this.declaration, this.index);
         const types = context.headers.types();
         const syntax = context.bindings.syntax();
+        if (!sized(types, actual, reports, syntax.span(site))) return null;
         if (types.kind(actual).same(kindVoid)) {
             const reason = context.headers.valueRequirement(this.declaration, this.index);
             if (reason !== null) {

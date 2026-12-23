@@ -29,7 +29,7 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | `Call` of an instance | if its body can let an error out |
 | `Call` of a function value whose body is known (part 6) | if this body can let an error out |
 | `Call` of another function value, an interface or an open target | always |
-| `Call` of a built-in operation | if its constant in `types/operations` says so: `lock`, `remove` of a list, `split`, and `slice` and `offset16` of a text |
+| `Call` of a built-in operation | if its constant in `types/operations` says so: `lock`, `remove` of a list, `slice` of an array, a list or a slice, `split`, and `slice` and `offset16` of a text |
 | `Compare` of two positions | always, because their texts can be different |
 | `Await` | always |
 | `Bound` | When `fails` is true. Typing skips this operation for a known valid index. An open length keeps the failure edge. After substitution both operands can be known. A valid index clears the flag in the closed body, an invalid one gives INDEX01. |
