@@ -586,10 +586,10 @@ The same with every exported function and class, once each with the smallest num
 
 | | Works | Refused with a reason | Needs an object, a function or a list |
 | --- | --- | --- | --- |
-| 22 versions of packages | 224 | 140, of them 97 because the package has only types | 1164 |
-| 57 modules of Node | 479 | 49 | 314 |
+| 22 versions of packages | 242 | 122, of them 97 because the package has only types | 1164 |
+| 57 modules of Node | 494 | 34 | 314 |
 
-"Works" means that it was built and that the link names an export. For the packages that was read in their files. For 55 functions of `dayjs` and `typescript` the files do not show it to a reader. Of the 479 for Node, 7 are in the types and not in the installed Node, for example `StatsFs` of `node:fs`.
+"Works" means that it was built and that the link names an export. For the packages that was read in their files. For 55 functions of `dayjs` and `typescript` the files do not show it to a reader. Of the 494 for Node, 7 are in the types and not in the installed Node, for example `StatsFs` of `node:fs`.
 
 A third run imported all names of these modules and named every member of their types. All 78 descriptions were accepted.
 
