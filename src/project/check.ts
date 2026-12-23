@@ -30,7 +30,7 @@ export function checkProject(project: SourceProject): Outcome {
     let closure = new Closure();
     const syntax = closure.discover(move(input), selected, paths, positions, reports);
     if (syntax === null) return move(reports).limit();
-    const bindings = bindProject(move(syntax), closure, project.prelude, reports);
+    const bindings = bindProject(move(syntax), closure, reports);
     if (bindings === null) return move(reports).limit();
     const roots = new Roots(project.application, positions);
     const program = compile(bindings, roots, reports);

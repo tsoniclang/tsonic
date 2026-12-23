@@ -14,8 +14,8 @@ function addContract(api, project, { instance, module, revision, text, operation
     }
 }
 
-export function build(api, { modules, roots, library, maps, prelude, limits }) {
-    const project = api.createProject(!library, prelude);
+export function build(api, { modules, roots, library, maps, limits }) {
+    const project = api.createProject(!library);
     api.limitSource(project, limits.modules, limits.bytes, limits.nodes, limits.diagnostics);
     api.limitAnalysis(project, limits.depth, limits.work, limits.instances);
     api.limitEvaluation(project, limits.evaluationSteps, limits.evaluationFrames, limits.evaluationBytes);

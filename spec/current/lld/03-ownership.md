@@ -9,7 +9,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | File | Owns | Excludes |
 | --- | --- | --- |
 | verify/subjects | What the state is about: a slot, a field of another subject, or which of two fields arrived first. One id for each, and the fields below a subject | State |
-| verify/state | `Empty`, `Full`, `Maybe`, `Unfinished`, and how two of them are joined | Subjects |
+| verify/state | `Empty`, `Full`, `Maybe`, `Unfinished`, `Idle`, `Spent`, and how two of them are joined | Subjects |
 | verify/ownership | The rule: what each operation does to the state, and LOCAL01, MOVE02, FIELD01, FIELD03, FIELD05. | Releases |
 | verify/arrival | The release order of the fields of an unfinished object | Named owners |
 | verify/release | What one owner contributes to an edge, the release before a write, MOVE02 on an edge, and FINISH02 | When an edge exists |
@@ -31,6 +31,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/origins | What a written value may depend on: ORIGIN02 | Inference of origins in a signature |
 | verify/loans | The rule: what each operation does to the loans | The state of owners |
 | verify/arms | Which temporaries hold no loan in one arm of a choice, and whether two views have an arm in common | The state of owners |
+| verify/idle | Which owner is `Idle` in one arm of a choice | How long that lasts |
 | verify/quiet | Which operations have nothing to do with loans | The state of the walk |
 | verify/handover | What one body does to the whole of what a caller has lent: writes, and calls that get it. DROP03 and FINISH03 | Calls of calls, which are in [verify/demands](06-closures.md) |
 | verify/unfinished | A value that somebody has to finish is put into shared storage or a closure ([open ownership](05-generics.md#open-ownership)) | An object behind an interface, which `program/groups` checks |
@@ -66,8 +67,10 @@ A slot, and each field of an object that is taken apart, has a state. It says wh
 | `Empty` | there is no value | finding |
 | `Full` | there is a value | allowed |
 | `Maybe` | both | finding |
+| `Idle` | there is a value, and it is in an arm of its union that owes nothing | allowed |
+| `Spent` | there is no value, or one as in `Idle` | finding |
 
-`Empty` and `Full` do not compare; both are below `Maybe`. A join is the union of the possible cases. This replaces the state `Ready` of part 2: a slot was ready if it is `Full`.
+`Empty` and `Full` do not compare; both are below `Maybe`. `Idle` is below `Full`. `Spent` is above `Empty` and `Idle` and below `Maybe`. A join is the union of the possible cases. This replaces the state `Ready` of part 2: a slot was ready if it is `Full`.
 
 **An object and its fields are independent.** The state of a slot says whether the object is there. The state of a field says whether this part is there, *if* the object is there. So these two are different, also for a class with one field:
 
@@ -77,6 +80,17 @@ A slot, and each field of an object that is taken apart, has a state. It says wh
 - A slot without a row is `Empty`. A field without a row is `Full`. A row with this default is removed, so equal states have equal rows, and the walk compares nothing else. A join works key by key.
 - When a slot or a field becomes `Empty` or gets a new value as a whole, the rows below it are removed.
 - An object has a **hole** if a field at any depth can be `Empty`. If one path moves the whole object and another one moves a field, the object is `Maybe` and the field can be `Empty`. So the hole is still seen at the end, and it is MOVE02 because of the second path.
+
+**An arm that owes nothing.** `if (row === null)` leaves nothing to finish on the way on which it holds, for every type of `row`. The test does not move the value. So on that way the owner is `Idle`: it can be read, lent, moved and overwritten, and its end needs no release and gives no FINISH02.
+
+    if (row === null) return;          // row is Idle here, nothing is owed
+    finish(move(row));                 // here it is still owed
+
+- An owner becomes `Idle` at the start of an arm of a choice, if the operand of the choice is the result of a test of this owner, or its negation, and no arm of the union that is left has a duty. An arm that only has to be released is not such an arm: its release stays.
+- The test has to be the whole condition of an `if`, a loop, `? :`, or of one side of `&&`, `||` or `??`. After the two ways of `a && b` have joined, nothing is known about `a`.
+- `verify/idle` takes the place of the test from the operations directly before the choice: `Borrow` to read, `Test`, `Not`, and the `Write` of the answer to a slot without a name. So nothing can change the owner between the test and the choice.
+- A loan that can change the owner, or an object around it, ends `Idle`, and so does a new value. The owner is `Full` then. A field of an unfinished object is never `Idle`.
+- A finding for the other way does not change. `Full` and `Idle` join to `Full`, because the value is still owed on one of the paths.
 
 **Rules for places**
 
@@ -243,7 +257,7 @@ A **region** is a place as a path from a root: `flow/regions` has a tree of them
 
 A type has **loan positions**: the borrows in it, each with its path of fields, as `types/origin-projection` lists them. A function value and an interface value have one position, because they can hold loans. Everything below an array or a union shares one position. A **cell** is a region that holds a loan: a slot or a field with a loan as its content, or an array or a union that has loans inside. Cells are the keys of the walk.
 
-`program/loans` lists the positions of each closed type once. Most types have none, and that is decided first: a type holds a loan if it is a function or an interface value, if a path of its layout ends at a loan, or if the actual type at the end of another path, an arm or an element holds one. The answer is kept for each type on the way, so each type looks at its own paths once, and `n` types that contain each other, like `Box<Box<Box<int32>>>`, cost `n` steps and not `n²`. A type can contain itself by way of an array without elements, as `Tree<F>` with a field `F<Tree<F>>` does for `type None<T> = FixedArray<T, 0>`. The types of such a cycle reach each other, so they get their answer together, from the first of them that was begun. Every other way back to a type ends before: a `@reference` class has no paths, because its storage keeps no loan, and a class that contains itself by value is SIG06. Only a type that holds a loan is expanded into positions. That costs the length of all its paths, which is the size of the answer.
+`program/loans` lists the positions of each closed type once. Most types have none, and that is decided first: a type holds a loan if it is a function or an interface value, if a path of its layout ends at a loan, or if the actual type at the end of another path, an arm or an element holds one. The answer is kept for each type on the way, so each type looks at its own paths once, and `n` types that contain each other, like `Box<Box<Box<int32>>>`, cost `n` steps and not `n²`. A type can contain itself by way of an array without elements, as `Tree<F>` with a field `F<Tree<F>>` does for `type None<T> = T[0]`. The types of such a cycle reach each other, so they get their answer together, from the first of them that was begun. Every other way back to a type ends before: a `@reference` class has no paths, because its storage keeps no loan, and a class that contains itself by value is SIG06. Only a type that holds a loan is expanded into positions. That costs the length of all its paths, which is the size of the answer.
 
 The fact of a cell is a `Support { entries, breaks }`.
 

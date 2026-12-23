@@ -11,7 +11,7 @@ A backend includes the frontend. If you use one, import everything from its pack
 ```js
 import * as api from "@tsonic/host";
 
-const project = api.createProject(true, true);
+const project = api.createProject(true);
 api.limitSource(project, 100, 1000000, 200000, 20);
 api.limitAnalysis(project, 256, 10000000, 1000);
 api.limitEvaluation(project, 100000, 64, 1000000);
@@ -28,7 +28,7 @@ accepted
 
 ## Describe the project
 
-`createProject(application, prelude)` makes an empty project. An application has one root, and this module exports `main(): void`. A library has one or more roots. With `prelude` the usual names, such as `int32`, need no import.
+`createProject(application)` makes an empty project. An application has one root, and this module exports `main(): void`. A library has one or more roots. The names of the language, such as `int32`, need no import.
 
 The other functions add to the project from top to bottom:
 
@@ -44,7 +44,7 @@ The package and the name identify a module. Two packages can have modules with t
 ```js
 import * as api from "@tsonic/host";
 
-const project = api.createProject(false, true);
+const project = api.createProject(false);
 api.limitSource(project, 100, 1000000, 200000, 20);
 api.limitAnalysis(project, 256, 10000000, 1000);
 api.limitEvaluation(project, 100000, 64, 1000000);
@@ -86,7 +86,7 @@ A module with `declare` functions needs a [contract](../handbook/external.md#the
 ```js
 import * as api from "@tsonic/host";
 
-const project = api.createProject(false, true);
+const project = api.createProject(false);
 api.limitSource(project, 100, 1000000, 200000, 20);
 api.limitAnalysis(project, 256, 10000000, 1000);
 api.limitEvaluation(project, 100000, 64, 1000000);
@@ -130,7 +130,7 @@ IN09 external native.ts
 import * as api from "@tsonic/host";
 
 function check(text, nodes) {
-    const project = api.createProject(false, true);
+    const project = api.createProject(false);
     api.limitSource(project, 100, 1000000, nodes, 20);
     api.limitAnalysis(project, 256, 10000000, 1000);
     api.limitEvaluation(project, 100000, 64, 1000000);
@@ -149,7 +149,7 @@ function describe({ program, issue, diagnostics, limit }) {
 const text = "export function half(x: int32): int32 {\n    return x > 1;\n}\n";
 console.log(describe(check(text, 1000)));
 console.log(describe(check(text, 10)));
-console.log(describe(api.checkSource(api.createProject(false, true))));
+console.log(describe(api.checkSource(api.createProject(false))));
 ```
 
 ```text

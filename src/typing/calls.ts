@@ -4,7 +4,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
-import { libraryError, libraryFixedArray } from "../names/standard.js";
+import { libraryError } from "../names/standard.js";
 import { BinderValue, ClassValue, Family, firstSource, LocalValue, ParameterValue, type ValueBinding } from "../names/symbol.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
@@ -15,10 +15,11 @@ import { Call, Construct, Unary } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import { unaryGroupedExpression } from "../syntax/operation-roles.js";
 import type { Syntax } from "../syntax/tree.js";
+import { ArrayType } from "../syntax/type-syntax.js";
 import { scalarDomain } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
 import { type TypeId } from "../types/type-rows.js";
-import { array, type Collection, factory } from "./arrays.js";
+import { type Collection, factory, zeros } from "./arrays.js";
 import type { TypedRows } from "./body.js";
 import { FunctionValue, isFunction } from "./callables.js";
 import type { Context } from "./context.js";
@@ -221,11 +222,11 @@ export class Invocation implements ImplicitlyCopyable {
     construct(context: mut<Context>, rows: TypedRows, data: Construct, reports: mut<Reports>): DeclaredCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse | null {
         const syntax = context.bindings.syntax();
         const target = data.target.of(this.call);
+        if (is<ArrayType>(syntax.production(target))) return zeros(context, this.call, target, this.count(), reports);
         const name = syntax.child(target, 0);
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
-        if (is<CoreDeclaration>(value) && value.isCollection()) {
-            if (value.denotes(libraryFixedArray)) return array(context, this.call, target, this.count(), reports);
+        if (is<CoreDeclaration>(value) && value.isIndex()) {
             reports.report(Finding.expectedName(issueCALL05, syntax.span(name), null, "Constructor", spelling(syntax, name)));
             return null;
         }

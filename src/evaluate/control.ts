@@ -28,13 +28,13 @@ function run(machine: mut<Machine>, block: Block): void { machine.push(new Steps
 function thrown(machine: mut<Machine>, source: Source, account: mut<Account>, error: ErrorValue): ErrorValue | null {
     if (error.trail !== null) return error;
     if (!account.takeTrail(machine.depth())) return null;
-    return new ErrorValue(error.fault, machine.keepTrail(source));
+    return new ErrorValue(error.fault, error.text, machine.keepTrail(source));
 }
 
 // The operation leaves by its error edge.
 export function fail(machine: mut<Machine>, source: Source, account: mut<Account>, operation: OperationId,
     fault: Fault): void {
-    const error = thrown(machine, source, account, new ErrorValue(fault, null));
+    const error = thrown(machine, source, account, new ErrorValue(fault, fault.text, null));
     if (error === null) return;
     machine.pass(operation, wayFailed);
     machine.departure = new Departure(new Edge(operation, wayFailed), new Failing(error));

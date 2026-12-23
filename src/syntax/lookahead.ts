@@ -1,4 +1,5 @@
 import type { mut, uint32 } from "../platform/core.js";
+import { word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 import { tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenEnd, tokenGreater, tokenLBrace,
     tokenLBracket, tokenLess, tokenLParen, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen,
@@ -34,6 +35,32 @@ export function arrowBeforeAlternative(scanner: mut<Scanner>): boolean {
     const answer = parameterHead(scanner) ?? returnBeforeAlternative(scanner);
     scanner.restore(saved);
     return answer;
+}
+
+// Whether the type after `new` has an extent, as in `new uint8[4]()`.
+export function arrayTarget(scanner: mut<Scanner>): boolean {
+    const saved = scanner.bookmark();
+    const answer = sized(scanner);
+    scanner.restore(saved);
+    return answer;
+}
+
+function sized(scanner: mut<Scanner>): boolean {
+    const group = scanner.kind().same(tokenLParen);
+    if (!group && !word(scanner.kind())) return false;
+    if (!group && !scanner.preview()) return false;
+    if (group || (scanner.kind().same(tokenLess) && !scanner.lineBefore())) {
+        let depth: uint32 = 0;
+        while (true) {
+            const kind = scanner.kind();
+            if (kind.same(tokenEnd) || kind.same(tokenSemicolon)) return false;
+            if (kind.same(tokenLParen) || kind.same(tokenLess) || kind.same(tokenLBracket) || kind.same(tokenLBrace)) depth += 1;
+            if (kind.same(tokenRParen) || kind.same(tokenGreater) || kind.same(tokenRBracket) || kind.same(tokenRBrace)) depth -= 1;
+            if (!scanner.preview()) return false;
+            if (depth === 0) break;
+        }
+    }
+    return scanner.kind().same(tokenLBracket) && !scanner.lineBefore();
 }
 
 function parameters(head: Terminal | null): boolean {

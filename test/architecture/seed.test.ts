@@ -94,7 +94,6 @@ test("the driver supplies every portable body and host declaration in root order
     assert.deepEqual(files.sort(), [...portable, ...standalone].sort());
     for (const file of standalone) assert.equal(dependencies(file, readFileSync(join("src", file), "utf8")).size, 0, file);
     const project = await frontend();
-    assert.equal(project.spec.prelude, false);
     assert.deepEqual(project.spec.roots, [...portable, ...host]);
     assert.deepEqual(project.files.map(unit => unit.path), [...portable, ...host]);
     for (const {path,bytes,external} of project.files) {

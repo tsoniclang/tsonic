@@ -27,7 +27,7 @@ export function projectOfCommand(words, files) {
     const declared = new Map((rows(contracts).modules ?? []).map(row => [row.source, contractOf(instance, row)]));
     return {
         modules: paths.map(path => ({ instance, module: path, logical: path, path, bytes: bytesOf(files[path]), contract: declared.get(path) ?? null })),
-        roots: [[instance, paths[0]]], library, maps: [], prelude: true, limits: { ...limits, diagnostics: Number(diagnostics) },
+        roots: [[instance, paths[0]]], library, maps: [], limits: { ...limits, diagnostics: Number(diagnostics) },
         exports, worker, providers: (rows(providers).bindings ?? []).map(providerOf),
     };
 }

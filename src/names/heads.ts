@@ -6,7 +6,6 @@ import type { NameId, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { CoreCatalog, typeRole, valueRole } from "./core.js";
 import { type DeclarationId, exported } from "./declaration.js";
-import type { StandardModule } from "./standard.js";
 import { ClassValue, ConstantValue, DeclaredType, Families, Family, firstSource, Targets,
     type SourceValue } from "./symbol.js";
 
@@ -18,8 +17,8 @@ export class Heads {
     private values: Table<string, SourceValue | null>;
     private published: Table<string, SourceValue | null>;
 
-    constructor(syntax: Syntax, prelude: boolean) {
-        this.core = new CoreCatalog(prelude);
+    constructor(syntax: Syntax) {
+        this.core = new CoreCatalog();
         this.families = new Families();
         this.types = new Table<string, DeclaredType | null>();
         this.values = new Table<string, SourceValue | null>();
@@ -39,8 +38,9 @@ export class Heads {
         return null;
     }
 
-    intrinsic(module: StandardModule, name: string): Targets | null {
-        const binding = this.core.lookup(module, name);
+    // The language's own declaration of a name.
+    language(name: string): Targets | null {
+        const binding = this.core.lookup(name);
         return binding === null ? null : new Targets(typeRole(binding), valueRole(binding));
     }
 

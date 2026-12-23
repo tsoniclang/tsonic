@@ -6,7 +6,7 @@ import { AbsentConstant, AggregateConstant, ChangedElement, type Constant, type 
 import type { ClassLayout } from "../core/layout.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
-import { kindAbsence, kindFixedArray } from "../types/domains.js";
+import { kindAbsence, kindArray } from "../types/domains.js";
 import { sameTypeId, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { Account } from "./account.js";
@@ -135,7 +135,7 @@ class Storing {
     // False if the object cannot be a constant.
     private object<R extends ConstantRows>(this: mut<Storing>, rows: R, memory: Memory, object: ObjectId,
         type: TypeId): boolean {
-        if (rows.types().kind(type).same(kindFixedArray)) {
+        if (rows.types().kind(type).same(kindArray)) {
             this.array(rows, memory, object, type);
             return true;
         }

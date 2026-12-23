@@ -13,7 +13,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueORIGIN01 } from "../diagnostics/codes.js";
-import { kindApplication, kindCallable, kindFixedArray, kindInterface, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
+import { kindApplication, kindCallable, kindArray, kindInterface, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
 import { type NodeList } from "../syntax/node.js";
 import type { Bindings } from "../names/scopes.js";
 import { inputDepth } from "../types/origin-projection.js";
@@ -140,7 +140,7 @@ function possible(bindings: Bindings, types: Types, input: TypeId, site: NodeId,
     const syntax = bindings.syntax();
     const kind = types.kind(input);
     if (kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindApplication) || kind.same(kindVariable)) return true;
-    if (!kind.same(kindNominal) && !kind.same(kindFixedArray) && !kind.same(kindUnion)) return false;
+    if (!kind.same(kindNominal) && !kind.same(kindArray) && !kind.same(kindUnion)) return false;
     const annotation = syntax.childCount(site) < 2 ? null : syntax.child(site, 1);
     if (annotation === null) return true;
     const leaves = loanPaths(bindings, annotation, null, types.layouts, reports);
@@ -290,7 +290,7 @@ export function resultBinding(bindings: Bindings, types: mut<Types>, positions: 
     const term = constructing ? null : written(syntax, positions, annotation);
     const form = types.kind(callable.result);
     if (access.value() && !constructing && !form.same(kindCallable) && !form.same(kindUnion) && !form.same(kindVariable)
-        && !form.same(kindApplication) && !form.same(kindInterface) && !form.same(kindNominal) && !form.same(kindFixedArray)) {
+        && !form.same(kindApplication) && !form.same(kindInterface) && !form.same(kindNominal) && !form.same(kindArray)) {
         return term === null ? types.ownedBinding() : invalid(syntax, annotation, reports);
     }
     const paths = loanPaths(bindings, annotation, constructing ? callable.owner : null, types.layouts, reports);

@@ -10,7 +10,7 @@ export const limits = {
 };
 
 const kinds = ["accepted", "refused", "limited", "invalid"];
-const fields = new Set([...kinds, "name", "source", "modules", "roots", "library", "maps", "prelude", "limits", "cuts", "calls"]);
+const fields = new Set([...kinds, "name", "source", "modules", "roots", "library", "maps", "limits", "cuts", "calls"]);
 const details = new Set(["code", "module", "at", "start", "end", "related", "expected", "actual", "spelling", "production"]);
 
 function complain(name, text) { throw new Error(name + ": " + text); }
@@ -35,7 +35,7 @@ export function projectOf(content) {
         : [moduleOf({ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts", text: content.source })];
     return {
         modules, roots: content.roots ?? [["app", "entry"]], library: content.library ?? false, maps: content.maps ?? [],
-        prelude: content.prelude ?? true, limits: { ...limits, ...content.limits },
+        limits: { ...limits, ...content.limits },
     };
 }
 

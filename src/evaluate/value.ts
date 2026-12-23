@@ -78,11 +78,13 @@ export class ShownValue implements ImplicitlyCopyable {
 
 export class ErrorValue implements ImplicitlyCopyable {
     readonly fault: Fault;
+    readonly text: string;
     // Where it was thrown for the first time.
     readonly trail: TrailId | null;
 
-    constructor(fault: Fault, trail: TrailId | null) {
+    constructor(fault: Fault, text: string, trail: TrailId | null) {
         this.fault = fault;
+        this.text = text;
         this.trail = trail;
     }
 }

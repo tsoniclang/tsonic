@@ -1,23 +1,25 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
+import { issueCALL06, issueSIG01 } from "../diagnostics/codes.js";
 import { chargeCandidate, chargeExpression } from "../diagnostics/dimensions.js";
+import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { routeClosed } from "../flow/routes.js";
 import { CoreDeclaration } from "../names/core.js";
 import { spelling } from "../names/declaration.js";
 import { ClassValue, Family } from "../names/symbol.js";
-import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
-import { Arrow, Binary, Call, Conditional, Construct, Index, Member, Unary } from "../syntax/expression.js";
+import { ArrayLiteral, Arrow, Binary, Call, Conditional, Construct, Index, Member, Unary } from "../syntax/expression.js";
 import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGroupedExpression, unaryLogicalNot } from "../syntax/operation-roles.js";
 import type { NodeId } from "../syntax/node.js";
 import { Identifier } from "../syntax/production.js";
 import { FieldHeader } from "../signatures/publication.js";
 import { bits, comparison, shift } from "../syntax/operators.js";
-import { kindFloat64, kindInt32, kindNever, kindUInt32 } from "../types/domains.js";
+import { Kind, kindFloat64, kindInt32, kindNever, kindUInt32, kindVoid } from "../types/domains.js";
 import { modeChecked } from "../types/operators.js";
 import type { TypedRows } from "./body.js";
-import { Collection, Subscript } from "./arrays.js";
+import { Collection, measured, placed, Subscript, wanted } from "./arrays.js";
 import { FunctionValue, noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
 import { coalesce } from "./coalesce.js";
@@ -37,10 +39,10 @@ import { Explicit } from "./transfers.js";
 import { fixedInput, operatorOverloads, Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { Apply } from "./application.js";
-import { Alternatives, Arms, Joined, Method, Otherwise, Pair, Prefix, Require, type Task, Then, Through } from "./tasks.js";
+import { Alternatives, Arms, FirstElement, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Require, type Task, Then, Through } from "./tasks.js";
 import { Receiver, requiredMembers } from "./interfaces.js";
 import { instanceMember, member, SelectField } from "./members.js";
-import { domainFloat64 } from "../names/standard.js";
+import { domainFloat64, type NumericDomain } from "../names/standard.js";
 import { Peers } from "./peers.js";
 import { hasPayload, operationOf, ResourceMember, ResourceUse } from "./resources.js";
 import { writtenNumber } from "./literals.js";
@@ -48,6 +50,17 @@ import { waiting, waitingArrow } from "./waiting.js";
 import { faulty, Operands, Request } from "./operands.js";
 import { binaryOperator } from "./operators.js";
 import { recall } from "./static.js";
+
+// The element that has been evaluated before the others.
+class Known implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+    readonly position: uint32;
+
+    constructor(id: ExpressionId, position: uint32) {
+        this.id = id;
+        this.position = position;
+    }
+}
 
 class Spine {
     private pending: List<Task>;
@@ -205,7 +218,7 @@ class Spine {
         const name = form.name.of(site);
         const root = ungroup(syntax, receiver);
         const binding = is<Identifier>(syntax.production(root)) ? context.bindings.value(root) : null;
-        if (context.bindings.finFactory(invocation.call) !== null) {
+        if (context.bindings.indexFactory(invocation.call) !== null) {
             const selected = invocation.factory(context, callee, reports);
             this.arguments(context, rows, invocation, selected, reports);
         } else if (is<ClassValue>(binding)) {
@@ -226,6 +239,71 @@ class Spine {
         const data = inner === null ? null : context.bindings.syntax().production(inner.call);
         if (inner === null || !is<Call>(data)) this.results.append(faulty(context, rows, whole.node));
         else this.invoke(context, rows, inner, data, reports);
+    }
+
+    // `[a, b]`. Without a type from its place, the first element that is no bare number gives the type of all.
+    private literal(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, listed: Listed,
+        reports: mut<Reports>): void {
+        const syntax = context.bindings.syntax();
+        const request = listed.request;
+        const data = listed.data;
+        const node = request.node;
+        const count = data.elements.count;
+        const array = wanted(context.headers.types(), request.expected);
+        if (array !== null) {
+            this.elements(context, rows, listed, placed(context, node, array, count, reports), null);
+            return;
+        }
+        let domain: NumericDomain | null = null;
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const element = syntax.child(node, data.elements.first + i);
+            const number = this.peers.inspect(syntax, element, reports);
+            if (reports.stopped()) return;
+            if (number === null) {
+                this.push(new FirstElement(listed, i));
+                this.push(request.child(element, null));
+                return;
+            }
+            if (domain === null || number.same(domainFloat64)) domain = number;
+        }
+        if (domain === null) {
+            reports.report(Finding.plain(issueCALL06, syntax.span(node), null));
+            this.results.append(faulty(context, rows, node));
+            return;
+        }
+        const element = context.headers.types().existingPrimitive(new Kind(domain));
+        const target = measured(context, element, count);
+        this.elements(context, rows, listed, target, null);
+    }
+
+    private alike(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, first: FirstElement, reports: mut<Reports>): void {
+        const id = this.results.pop();
+        const value: TypedExpression = rows.expressions.at(id);
+        const nothing = context.headers.types().kind(value.type).same(kindVoid);
+        if (nothing) reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(value.node), null));
+        const collection = nothing || is<Faulty>(value.meaning) ? null : measured(context, value.type, first.array.data.elements.count);
+        this.elements(context, rows, first.array, collection, new Known(id, first.position));
+    }
+
+    private elements(this: mut<Spine>, context: Context, rows: mut<TypedRows>, listed: Listed,
+        target: Collection | null, known: Known | null): void {
+        const request = listed.request;
+        const data = listed.data;
+        const node = request.node;
+        if (target === null) {
+            this.results.append(faulty(context, rows, node));
+            return;
+        }
+        const invocation = new Invocation(node, node, data.elements, request.checked, null);
+        const prior = this.checks;
+        this.push(new Apply(invocation, target, prior));
+        for (let i = data.elements.count; i > 0; i -= 1) {
+            if (known !== null && known.position === i - 1) this.push(new Ready(known.id));
+            else {
+                const element = invocation.argument(context.bindings.syntax(), i - 1);
+                this.push(request.child(element, target.input.type));
+            }
+        }
     }
 
     // An operation of a library type. A lock needs its own place.
@@ -366,6 +444,8 @@ class Spine {
             this.push(request.child(receiver, null));
         } else if (is<Call | Construct>(data)) {
             this.call(context, rows, request, data, reports);
+        } else if (is<ArrayLiteral>(data)) {
+            this.literal(context, rows, new Listed(request, data), reports);
         } else if (is<Arrow>(data)) {
             this.results.append(new ArrowSite(node, node, false).check(context, rows, request.expected, reports));
         } else {
@@ -470,6 +550,8 @@ class Spine {
         while (rowCount(this.pending) !== 0) {
             const task = popRow(this.pending);
             if (is<Request>(task)) this.visit(context, rows, task, reports);
+            else if (is<Ready>(task)) this.results.append(task.id);
+            else if (is<FirstElement>(task)) this.alike(context, rows, task, reports);
             else if (is<Method>(task)) this.method(context, rows, task, reports);
             else if (is<Through>(task)) this.through(context, rows, task, reports);
             else if (is<Pair>(task)) this.next(context, rows, task, reports);

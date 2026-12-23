@@ -6,14 +6,14 @@ import type { CoreDeclaration } from "../names/core.js";
 import { libraryAtomic, libraryMutex, libraryShared } from "../names/standard.js";
 import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { atomicDomain, type Kind, kindAbsence, kindAtomic, kindGuard, kindMutex, kindShared, kindVoid, kindWeak,
+import { atomicDomain, type Kind, kindAbsence, kindAtomic, kindError, kindGuard, kindMutex, kindShared, kindString, kindVoid, kindWeak,
     libraryKind } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { settled } from "./callables.js";
 import type { Context } from "./context.js";
-import { createAtomic, createMutex, createShared, type ExpressionId, Faulty, loadAtomic, lockMutex, Payload,
+import { createAtomic, createMutex, createShared, type ExpressionId, Faulty, loadAtomic, lockMutex, Payload, readMessage,
     type ResourceOperation, Rights, storeAtomic, type TypedExpression, upgradeWeak, weakenShared } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { resolve } from "./static.js";
@@ -34,6 +34,17 @@ export function operationOf(types: Types, type: TypeId, name: string): ResourceO
 export function hasPayload(types: Types, type: TypeId, name: string): boolean {
     const kind = types.kind(type);
     return name === "value" && (kind.same(kindShared) || kind.same(kindGuard));
+}
+
+// The text of an error, as a value of its own.
+export function message(context: Context, rows: mut<TypedRows>, node: NodeId, base: ExpressionId): ExpressionId {
+    const type = rows.expressions.at(base).type;
+    const call = rows.resource(readMessage, type, base, null, null);
+    return rows.expression(node, context.headers.types().existingPrimitive(kindString), call);
+}
+
+export function hasMessage(types: Types, type: TypeId, name: string): boolean {
+    return name === "message" && types.kind(type).same(kindError);
 }
 
 // The value inside. A guard gives it for change, but nobody can take it out.

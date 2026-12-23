@@ -1,9 +1,8 @@
 import { Id } from "../base/id.js";
 import { chargeResolution } from "../diagnostics/dimensions.js";
-import { standardModule, type StandardModule } from "./standard.js";
 import type { ModuleId, ModuleKey } from "../source/project.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { is, move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, swapRows, type List } from "../platform/list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { AdmittedProject } from "../source/catalog.js";
@@ -13,9 +12,8 @@ import { Syntax } from "../syntax/tree.js";
 import type { ModulePaths } from "./paths.js";
 
 // Discovery follows catalog keys. A reached file only gets its final id after ordering.
-type Request = ModuleId | StandardModule | null;
-export type Destination = Id<SyntaxFile> | StandardModule;
-export type ModuleTarget = Destination | null;
+type Request = ModuleId | null;
+export type ModuleTarget = Id<SyntaxFile> | null;
 
 export class Closure {
     private edges: List<List<Request>>;
@@ -41,11 +39,6 @@ export class Closure {
                 const site = file.pathSpan(slot);
                 if (!reports.admitWork(chargeResolution, 1, site)) return null;
                 const text = file.pathText(slot);
-                const standard = standardModule(text);
-                if (standard !== null) {
-                    appendRow<Request>(row, standard);
-                    continue;
-                }
                 const destination = paths.resolveSource(file.unit(), text, site, reports);
                 if (destination === null) {
                     if (reports.stopped()) return null;
@@ -64,9 +57,7 @@ export class Closure {
 
     target(file: uint32, edge: uint32): ModuleTarget {
         const request = rowAt(rowAt(this.edges, file), edge);
-        if (request === null) return null;
-        if (is<StandardModule>(request)) return request;
-        return new Id<SyntaxFile>(this.order.at(request.position) - 1);
+        return request === null ? null : new Id<SyntaxFile>(this.order.at(request.position) - 1);
     }
 }
 

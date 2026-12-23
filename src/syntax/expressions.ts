@@ -4,7 +4,7 @@ import { arrowParameterRole } from "./declaration-roles.js";
 import { UnaryOperator, unaryGroupedExpression, BinaryOperator } from "./operation-roles.js";
 import { parameter } from "./declaration-data.js";
 import { expression, member } from "./expression-data.js";
-import { arrowBeforeAlternative, beginsArrow } from "./arrow-lookahead.js";
+import { arrowBeforeAlternative, beginsArrow } from "./lookahead.js";
 import { chargeExpression, chargeParameter } from "../diagnostics/dimensions.js";
 import { type Terminal, tokenArrow, tokenColon, tokenComma, tokenDot, tokenLBrace, tokenLBracket, tokenLParen,
     tokenLess, tokenQuestion, tokenRBracket, tokenRParen, tokenName } from "./terminals.js";
@@ -14,7 +14,7 @@ import { appendRow, popRow, rowAt, rowCount, type List } from "../platform/list.
 import { Children, Spelling, type Completion, type Completions } from "./events.js";
 import { failure, unsupported, keyword, memberName } from "./grammar.js";
 import type { Scanner } from "./scan.js";
-import { type Operation, matches, ArrowHead, CallHead, openConditional, openConstruct, openIndex, allowsArrow,
+import { type Operation, matches, ArrowHead, CallHead, openArray, openConditional, openConstruct, openIndex, allowsArrow,
     binary, mixedCoalescing, prefix, priority } from "./precedence.js";
 import { arrowInputs, callAngles, construction, operand } from "./operands.js";
 
@@ -50,8 +50,10 @@ function bindingName(event: Completion): boolean {
     return is<Spelling>(data) && data.role.same(bindingNameRole);
 }
 
-function call(form: Operation): boolean {
-    return is<CallHead>(form) || matches(form, openConstruct);
+// What ends a list of expressions, or null if this is no list.
+function listEnd(form: Operation): Terminal | null {
+    if (matches(form, openArray)) return tokenRBracket;
+    return is<CallHead>(form) || matches(form, openConstruct) ? tokenRParen : null;
 }
 
 function reduces(top: Operation, infix: BinaryOperator | null, token: Terminal): boolean {
@@ -124,11 +126,19 @@ class ExpressionParser {
         }
         const frame = this.open();
         const open = frame === null ? null : frame.form;
-        if (this.scanner.kind().same(tokenRParen) && frame !== null && call(frame.form)) {
+        const last = open === null ? null : listEnd(open);
+        if (frame !== null && last !== null && this.scanner.kind().same(last)) {
             popRow(this.pending);
             const data = expression(frame.form, new Children(this.events, frame.first));
             this.events.close(data, this.scanner.range(frame.start, this.scanner.end()), frame.first);
             this.needOperand = false;
+            return this.next();
+        }
+        if (this.scanner.kind().same(tokenLBracket)) {
+            if (!this.reports.enter(chargeExpression, depth, this.scanner.span())) return false;
+            const first = this.events.count();
+            const start = this.scanner.start();
+            appendRow<Pending>(this.pending, new Operator(openArray, first, start, false));
             return this.next();
         }
         const form = prefix(this.scanner);
@@ -181,7 +191,7 @@ class ExpressionParser {
             appendRow<Pending>(this.pending, new Operator(openConditional, operator.first, operator.start, nested));
             this.needOperand = true;
         } else {
-            const closer = matches(operator.form, openIndex) ? tokenRBracket : tokenRParen;
+            const closer = matches(operator.form, openIndex) ? tokenRBracket : listEnd(operator.form) ?? tokenRParen;
             if (!token.same(closer)) return failure(this.scanner, this.reports, tokenName(closer), "Expression");
             const data = expression(operator.form, new Children(this.events, operator.first));
             this.events.close(data, this.scanner.range(operator.start, this.scanner.end()), operator.first);
@@ -222,7 +232,7 @@ class ExpressionParser {
             if (frame !== null) {
                 const top = frame.form;
                 if (infix !== null && mixedCoalescing(top, infix)) return unsupported(this.scanner, this.reports, "Expression");
-                if (call(top) && token.same(tokenComma)) {
+                if (listEnd(top) !== null && token.same(tokenComma)) {
                     if (!this.next()) return false;
                     blockEnd = false;
                     this.needOperand = true;

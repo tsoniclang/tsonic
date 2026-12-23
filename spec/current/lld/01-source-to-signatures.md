@@ -11,7 +11,7 @@ A project can contain files that no root reaches. Check the inventory first. The
 | Admission | Source records, roots, package routes, provider contracts and limits | An `AdmittedProject`, an input issue or the first refusal |
 | `Closure.discover` | Admitted project, selected roots, module paths and reports | Ordered `Syntax` and the edges in the closure, or refusal |
 | `parseModule` | One owned `UnitSource` and reports | A `ParsedFile` with its cursor and completeness bit, or refusal |
-| `bindProject` | Owned syntax, closure, prelude selection and reports | `Bindings` with declarations, scopes, links and resolved references |
+| `bindProject` | Owned syntax, closure and reports | `Bindings` with declarations, scopes, links and resolved references |
 | `resolveHeaders` | Bindings and reports | `Headers` with interned types, header tasks, claims and checked signatures |
 | Finish pending headers | Ready prerequisite and its typed constant value, or a failed prerequisite | Completed header or a recorded failure, with dependants made ready |
 
@@ -58,7 +58,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 
 | Module | Functions |
 | --- | --- |
-| core | the types and operations of `tsonic/core` and `Error`, the test of a `uint32` that JavaScript supplied, and the refusal of a wrong position |
+| core | the names of the language that the sources use, the test of a `uint32` that JavaScript supplied, and the refusal of a wrong position |
 | list | a growing list: count, read, edit, append, replace, exchange, swap, remove the last row |
 | names | texts with dense positions |
 | words | the hash of a pair of positions |
@@ -105,7 +105,7 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/punctuation | Punctuation and contextual angle splitting | expression precedence |
 | syntax/scan | `Scanner` with current token, trivia line break and restorable cursor | grammar recovery |
 | syntax/grammar | Keyword, reserved name, binding and member rules, expected and unsupported diagnostics | selecting a declaration |
-| syntax/arrow-lookahead | Parenthesized head and conditional-colon preview | keeping speculative events |
+| syntax/lookahead | Preview of a parenthesized head, of a conditional colon, and of an extent after `new` | keeping speculative events |
 | syntax/precedence | Prefix and binary choices, open delimiters, reduction and coalescing restrictions | value semantics |
 | syntax/assignment | Assignment token to assignment operator | desugaring |
 | syntax/operators | Numeric operation vocabulary and the overloadable subset | resolving overloads |
@@ -117,8 +117,8 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/node | Node and name identities | storing a row, type or binding |
 | syntax/production | `Production` union, module, identifier with name id, quoted text and path | reverse projection to a tag |
 | syntax/declaration | Routines, fields, constructors, classes, interfaces, aliases, module constants, parameters, links and decorators | inferred declarations |
-| syntax/type-syntax | Application, signature, union, group, sequence, binder and negative argument | normalization |
-| syntax/expression | Operand edges for unary, binary, conditional, member, index, call, construction and arrow | selected operations |
+| syntax/type-syntax | Application, array, signature, union, group, sequence, binder and negative argument | normalization |
+| syntax/expression | Operand edges for unary, binary, conditional, member, index, call, construction, array literal and arrow | selected operations |
 | syntax/statement | Local, assignment, branch, loop, protection, handler, exit and block edges | control-flow facts |
 | syntax/events | Postorder `Completion(data, span, width)`, pending roots and child view | translating a tag to a production |
 | syntax/declaration-data | Place declaration edges using slots supplied by the grammar | recovering roles from child cases |
@@ -149,8 +149,8 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | names/modules | Select roots and look up a composite module key | parsing |
 | names/paths | Sorted source and package directories, route lookup and ambiguity | filesystem probing |
 | names/relative | Logical segments and relative source suffix | crossing a package root |
-| names/standard | Recognize the standard module specifiers and their vocabulary | type interning |
-| names/core | Index standard declarations by module, namespace and spelling | inferring a standard operation from a user name |
+| names/standard | The number types, library types and capabilities of the language | type interning |
+| names/core | Index the names of the language by spelling, with their roles as type and as value | inferring a standard operation from a user name |
 | names/closure | Work queue, reached files and edges to a source file or standard module | recursive discovery |
 | names/components | Iterative visit, low links, component order and limits | resolving symbols |
 | names/declaration | Declaration and scope rows, ids and declaration lists | type information |
@@ -168,7 +168,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 - `DeclarationId = Id<Declaration>`. A row identifies its definition, name, optional parent and extent. A field's slot belongs to its containing class. `ScopeId = Id<Scope>` identifies a lexical root and its parent. An occurrence indexes a table with its owner and scope.
 - A value symbol is a function family, class value, module constant, standard declaration, absence, local site, parameter slot or static binder. Each case carries just its target. A family retains source order and a distinct exported subset. A type target denotes a declaration, a binder with owner and slot, or a standard declaration. A name can have both targets. Unresolved, failed and resolved forwarding groups are distinct.
 - A core declaration has an identity, spelling and meaning. A numeric name carries its domain. A library constructor names its family. A capability carries its requirement. Operations, decorators and access words have their own choices. Standard lookup decides identity. Types decides what is legal for that identity.
-- Resolve edges before walking bodies. A type-only edge drops the value and retains the site for a later value-use error. An unresolved cycle keeps its ordered evidence. Do not retry a broken edge as a prelude lookup.
+- Resolve edges before walking bodies. A type-only edge drops the value and retains the site for a later value-use error. An unresolved cycle keeps its ordered evidence. Do not look for a broken edge among the names of the language. An export list without a path passes a name of the language on, if the file neither declares nor imports it.
 - A possible static input keeps both the type answer and a value source when available. The value source is a binder, a local site or a constant declaration. Each capture records the occurrence, root and intervening arrow if present.
 
 ## 6. Types
@@ -210,7 +210,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 
 `Types` returns an existing id on an equal key. Exact pair indices and interned prefixes are implementation details. A storage index never selects a type case. A singleton union returns its member. Reject invalid written constituents before simplifying. Substituting two variables to one type can collapse two arms. Keep the original occurrence and its source span for checks in part 5.
 
-`types/origin-projection` expands the paths of a closed type. Below an array or a union the path is opaque: all loans there share one path. So an opaque part expands each type once, and a second time would add nothing. That is also why the expansion ends. A class that contains itself by value is SIG06, and a `@reference` class has no paths. A class can still contain itself through an array of length 0, as `Tree<None>` does with `type None<T> = FixedArray<T, 0>` and a field `F<Tree<F>>`. Such a way back goes through the array, so it is opaque.
+`types/origin-projection` expands the paths of a closed type. Below an array or a union the path is opaque: all loans there share one path. So an opaque part expands each type once, and a second time would add nothing. That is also why the expansion ends. A class that contains itself by value is SIG06, and a `@reference` class has no paths. A class can still contain itself through an array of length 0, as `Tree<None>` does with `type None<T> = T[0]` and a field `F<Tree<F>>`. Such a way back goes through the array, so it is opaque.
 
 `ResultBinding` records result access and ordered origins. Each origin names receiver or parameter, access, path extent, and any carried projection. Substitution projects both type and binding. An environment is scoped by its owner, receiver and ordered arguments. Failed speculative obligations rewind to their mark without deleting canonical types used by other headers.
 

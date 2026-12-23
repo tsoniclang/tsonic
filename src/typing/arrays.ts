@@ -1,13 +1,16 @@
 import { IdList } from "../base/id-list.js";
 import { indexLimit } from "./bounds.js";
-import { issueCALL02, issueINDEX02, issueSIG01, issueSIG03 } from "../diagnostics/codes.js";
+import { issueCALL02, issueINDEX02, issueSIG03 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { domainUInt32 } from "../names/standard.js";
+import { NumericBits } from "../platform/bits.js";
 import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindAbsence, kindBoolean, kindFin, kindFixedArray, kindNever, kindUInt32, kindVoid } from "../types/domains.js";
+import { kindAbsence, kindArray, kindBoolean, kindIndex, kindNever, kindUInt32, kindUnion } from "../types/domains.js";
+import type { Span } from "../source/span.js";
+import type { Types } from "../types/formation.js";
 import { modeExact, NumericConversion } from "../types/operators.js";
 import { accepts } from "../types/relations.js";
 import { typeName } from "../types/type-names.js";
@@ -17,7 +20,7 @@ import type { TypedRows } from "./body.js";
 import { settled } from "./callables.js";
 import type { Context } from "./context.js";
 import { conversion } from "./conversions.js";
-import { Element, type ExpressionId, Faulty, FinFrom, Rights, type TypedExpression } from "./expressions.js";
+import { Element, type ExpressionId, Faulty, IndexFrom, Rights, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { rights } from "./places.js";
 import { resolve } from "./static.js";
@@ -58,47 +61,78 @@ export class Collection implements ImplicitlyCopyable {
             const extent = context.headers.types().extent(finite);
             const operation = new NumericConversion(domainUInt32, domainUInt32, modeExact);
             const index = conversion(rows, operation, values.at(0));
-            return rows.expression(node, this.result, new FinFrom(index, extent, finite));
+            return rows.expression(node, this.result, new IndexFrom(index, extent, finite));
         }
         const array = rows.array(input.type, values, this.fill);
         return rows.expression(node, this.result, array);
     }
 }
 
-export function array(context: mut<Context>, node: NodeId, target: NodeId, count: uint32,
-    reports: mut<Reports>): Collection | null {
+// Whether `new T[n]()` can give such an element a value: numbers, `boolean`, a type with `null`, and arrays of these.
+function starts(types: Types, element: TypeId, reports: mut<Reports>, site: Span): boolean {
+    let type = element;
+    while (types.kind(type).same(kindArray)) {
+        if (types.emptyExtent(types.extent(type))) return true;
+        type = types.argument(type, 0);
+    }
+    const kind = types.kind(type);
+    return kind.numeric() || kind.same(kindBoolean) || accepts(types, type, types.existingPrimitive(kindAbsence), reports, site);
+}
+
+function counted(context: Context, node: NodeId, extent: TypeId, count: uint32, reports: mut<Reports>): boolean {
+    const size = context.headers.types().size(extent);
+    if (size === null || size === count) return true;
+    reports.report(Finding.difference(issueCALL02, context.bindings.syntax().span(node), null, size, count));
+    return false;
+}
+
+// `new T[n]()`. Every element has the start value of its type.
+export function zeros(context: mut<Context>, node: NodeId, target: NodeId, count: uint32, reports: mut<Reports>): Collection | null {
     const syntax = context.bindings.syntax();
-    const supplied = syntax.childCount(target) - 1;
-    if (supplied !== 2) {
-        reports.report(Finding.difference(issueSIG03, syntax.span(target), null, 2, supplied));
+    const site = syntax.span(node);
+    if (count !== 0) {
+        reports.report(Finding.difference(issueCALL02, site, syntax.span(target), 0, count));
         return null;
     }
-    const first = syntax.child(target, 1);
-    const second = syntax.child(target, 2);
-    if (!resolve(context, first, reports) || !resolve(context, second, reports)) return null;
-    const element = context.headers.typeAt(first);
-    const extent = context.headers.typeAt(second);
-    if (element === null || extent === null) return null;
+    if (!resolve(context, target, reports)) return null;
+    const array = context.headers.typeAt(target);
+    if (array === null) return null;
     const types = context.headers.types();
-    const kind = types.kind(element);
-    if (kind.same(kindVoid)) {
-        reports.report(Finding.plain(issueSIG01, context.bindings.syntax().span(first), null));
-        return null;
+    const element = types.argument(array, 0);
+    const extent = types.extent(array);
+    const fill = !types.emptyExtent(extent) && starts(types, element, reports, site);
+    if (reports.stopped() || (!fill && !counted(context, node, extent, 0, reports))) return null;
+    return new Collection(Destination.value(element, null), array, fill, null);
+}
+
+// The array type that this place asks for, or null.
+export function wanted(types: Types, expected: TypeId | null): TypeId | null {
+    if (expected === null || types.kind(expected).same(kindArray)) return expected;
+    let found: TypeId | null = null;
+    if (!types.kind(expected).same(kindUnion)) return null;
+    for (let i: uint32 = 0; i < types.alternativeCount(expected); i += 1) {
+        const arm = types.alternative(expected, i);
+        if (!types.kind(arm).same(kindArray)) continue;
+        if (found !== null) return null;
+        found = arm;
     }
-    const site = context.bindings.syntax().span(node);
-    const size = types.size(extent);
-    const fill = count === 0 && !types.emptyExtent(extent) && (kind.numeric() || kind.same(kindBoolean)
-        || accepts(types, element, types.existingPrimitive(kindAbsence), reports, site));
-    if (reports.stopped()) return null;
-    if (!fill && size !== null && size !== count) {
-        reports.report(Finding.difference(issueCALL02, site, context.bindings.syntax().span(target), size, count));
-        return null;
-    }
+    return found;
+}
+
+// `[a, b]` as an array that the place asks for.
+export function placed(context: Context, node: NodeId, array: TypeId, count: uint32, reports: mut<Reports>): Collection | null {
+    const types = context.headers.types();
+    if (!counted(context, node, types.extent(array), count, reports)) return null;
+    return new Collection(Destination.value(types.argument(array, 0), null), array, false, null);
+}
+
+// `[a, b]` with a known type of the elements, where the place asks for nothing.
+export function measured(context: mut<Context>, element: TypeId, count: uint32): Collection {
+    let types = context.headers.editTypes();
     let inputs = new IdList<TypeRow>();
     inputs.append(element);
-    inputs.append(extent);
-    const output = context.headers.editTypes().library(kindFixedArray, inputs);
-    return new Collection(Destination.parameter(element, target), output, fill, null);
+    inputs.append(types.constant(Scalar.number(domainUInt32, new NumericBits(0, count))));
+    return new Collection(Destination.value(element, null), types.library(kindArray, inputs), false, null);
 }
 
 export function factory(context: mut<Context>, node: NodeId, callee: NodeId, list: NodeId | null,
@@ -115,7 +149,7 @@ export function factory(context: mut<Context>, node: NodeId, callee: NodeId, lis
     if (extent === null) return null;
     let inputs = new IdList<TypeRow>();
     inputs.append(extent);
-    const finite = context.headers.editTypes().library(kindFin, inputs);
+    const finite = context.headers.editTypes().library(kindIndex, inputs);
     let arms = new IdList<TypeRow>();
     arms.append(finite);
     arms.append(context.headers.types().existingPrimitive(kindAbsence));
@@ -138,13 +172,13 @@ export class Subscript implements ImplicitlyCopyable {
         const types = context.headers.types();
         const syntax = context.bindings.syntax();
         const site = syntax.span(left.node);
-        if (!types.kind(left.type).same(kindFixedArray)) {
-            reports.report(Finding.difference(issueINDEX02, site, null, "FixedArray", typeName(types.kind(left.type))));
+        if (!types.kind(left.type).same(kindArray)) {
+            reports.report(Finding.difference(issueINDEX02, site, null, "Array", typeName(types.kind(left.type))));
             return null;
         }
         const extent = types.extent(left.type);
         const domain = types.kind(right.type);
-        const proved = domain.same(kindFin) && types.extent(right.type).same(extent);
+        const proved = domain.same(kindIndex) && types.extent(right.type).same(extent);
         if (!proved && !domain.same(kindUInt32) && !domain.same(kindNever)) {
             reports.report(Finding.difference(issueINDEX02, syntax.span(right.node), site, "UInt32", typeName(domain)));
             return null;

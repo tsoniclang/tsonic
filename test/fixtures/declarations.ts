@@ -28,17 +28,16 @@ export function discovered(project: SourceProject) {
     const paths = ModulePaths.create(input, issues);
     assert.ok(paths);
     const reports = new Reports(input.limits(), issues.takeWork());
-    const prelude = input.prelude;
     const positions = new Uint32Vector(input.rootCount());
     const closure = new Closure();
     const syntax = closure.discover(input, roots, paths, positions, reports);
     assert.ok(syntax);
-    return { closure, syntax, positions, prelude, reports };
+    return { closure, syntax, positions, reports };
 }
 
 export function bound(text: string, diagnostics = 0xffff_ffff) {
     const discovery = discovered(projectOf(root(), [entry(text)], { modules: 1, diagnostics }));
-    const bindings = bindProject(discovery.syntax, discovery.closure, discovery.prelude, discovery.reports);
+    const bindings = bindProject(discovery.syntax, discovery.closure, discovery.reports);
     if (bindings === null) assert.fail("Unexpected stop during binding");
     return { ...discovery, syntax: bindings.syntax(), bindings };
 }

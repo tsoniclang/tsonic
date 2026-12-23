@@ -5,7 +5,7 @@
       "cases": [
         {
           "name": "explicit-move-retains-core-operation",
-          "source": "import { move as take } from \"tsonic/core\";@reference class File{}function consume():File{const owner=new File();return (take)(owner);}export function main(): void {}",
+          "source": "@reference class File{}function consume():File{const owner=new File();return (move)(owner);}export function main(): void {}",
           "accepted": true
         }
       ]
@@ -22,16 +22,16 @@
         },
         {
           "name": "move-intrinsic-only-for-owned-2",
-          "source": "import { move as take } from \"tsonic/core\";@reference class File{}function bad():File{return (take)(new File());}export function main(): void {}",
+          "source": "@reference class File{}function bad():File{return (move)(new File());}export function main(): void {}",
           "refused": [
-            { "code": "MOVE01", "at": "new File()", "start": 100, "end": 110, "related": [{ "at": "(take)", "start": 93, "end": 99 }] }
+            { "code": "MOVE01", "at": "new File()", "start": 57, "end": 67, "related": [{ "at": "(move)", "start": 50, "end": 56 }] }
           ]
         },
         {
           "name": "move-intrinsic-only-for-owned-3",
-          "source": "import { move as take } from \"tsonic/core\";@reference class File{}function bad(owner:File):File{return (take)(owner);}export function main(): void {}",
+          "source": "@reference class File{}function bad(owner:File):File{return (move)(owner);}export function main(): void {}",
           "refused": [
-            { "code": "MOVE01", "at": "owner", "start": 110, "end": 115, "related": [{ "at": "(take)", "start": 103, "end": 109 }] }
+            { "code": "MOVE01", "at": "owner", "start": 67, "end": 72, "related": [{ "at": "(move)", "start": 60, "end": 66 }] }
           ]
         }
       ]

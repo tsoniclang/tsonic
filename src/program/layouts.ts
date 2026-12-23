@@ -13,8 +13,8 @@ import type { Headers } from "../signatures/completed.js";
 import { ClassHeader, FieldHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { Field as FieldSyntax } from "../syntax/declaration.js";
-import { implicitCopy, supportsCopy } from "../types/relations.js";
-import { type Kind, kindApplication, kindAtomic, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSequence,
+import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../types/relations.js";
+import { type Kind, kindApplication, kindAtomic, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSequence,
     kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../types/domains.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
@@ -49,6 +49,16 @@ class Reachable {
 
 function hidden(kind: Kind): boolean { return kind.same(kindCallable) || kind.same(kindInterface); }
 function open(kind: Kind): boolean { return kind.same(kindVariable) || kind.same(kindApplication); }
+
+// A type of a template whose values perhaps have to be finished. A value that can be copied never has to be.
+function undecided(headers: Headers, type: TypeId): boolean {
+    return open(headers.types().kind(type)) && !offersCopy(headers.types(), type, explicitCopy);
+}
+
+// A type of a template whose values perhaps have a release, although nobody has to finish them.
+function releasable(headers: Headers, type: TypeId): boolean {
+    return open(headers.types().kind(type)) && !undecided(headers, type) && !offersCopy(headers.types(), type, implicitCopy);
+}
 
 function resource(kind: Kind): boolean {
     return kind.same(kindShared) || kind.same(kindWeak) || kind.same(kindAtomic) || kind.same(kindMutex) || kind.same(kindGuard)
@@ -130,8 +140,8 @@ export class Layouts {
     }
 
     duty(headers: Headers, type: TypeId): Duty {
-        if (this.owes(headers, type) || open(headers.types().kind(type)) || this.unknown.has(type)) return dutyFinish;
-        if (this.releasesValue(type)) return dutyRelease;
+        if (this.owes(headers, type) || undecided(headers, type) || this.unknown.has(type)) return dutyFinish;
+        if (this.releasesValue(type) || releasable(headers, type)) return dutyRelease;
         return this.owners.lookup(type.position, 0) === null ? dutyNothing : dutyPlain;
     }
 
@@ -165,7 +175,7 @@ export class Layouts {
 
     include(this: mut<Layouts>, headers: Headers, type: TypeId): void {
         const kind = headers.types().kind(type);
-        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindFixedArray) && !hidden(kind) && !resource(kind)) return;
+        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindArray) && !hidden(kind) && !resource(kind)) return;
         const next = this.order.count();
         if (this.positions.insert(type.position, 0, next) !== null) return;
         this.order.append(type);
@@ -179,7 +189,8 @@ export class Layouts {
         const passes = !this.shared(headers, type);
         const asks = passes && !produces(headers.types().kind(type));
         if (passes && this.owes(headers, child)) this.finishes.mark(type);
-        if (asks && open(headers.types().kind(child))) this.unknown.mark(type);
+        if (asks && undecided(headers, child)) this.unknown.mark(type);
+        if (releasable(headers, child)) this.releases.mark(type);
         const position = this.positions.lookup(child.position, 0);
         if (position === null) return;
         if (passes) editRow(this.obliged, position).append(type);
@@ -225,7 +236,7 @@ export class Layouts {
             for (let i: uint32 = 0; i < count; i += 1) this.contain(headers, type, types.alternative(type, i));
             return true;
         }
-        if (kind.same(kindFixedArray)) {
+        if (kind.same(kindArray)) {
             if (!reports.admitWork(chargePublication, 1, site)) return false;
             const element = types.argument(type, 0);
             if (types.emptyExtent(types.extent(type))) this.include(headers, element);
@@ -260,7 +271,7 @@ export class Layouts {
         if (!kind.same(kindNominal)) {
             if (!this.releasesValue(type)) return;
             let parts = new IdList<CleanupPart>();
-            if (kind.same(kindFixedArray)) {
+            if (kind.same(kindArray)) {
                 parts.append(rows.parts.add(new ElementsPart(types.argument(type, 0))));
             } else if (kind.same(kindUnion)) {
                 for (let i: uint32 = 0; i < types.alternativeCount(type); i += 1) {

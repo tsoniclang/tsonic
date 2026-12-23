@@ -3,8 +3,6 @@
 A function with `function*` produces values one at a time. Its result is a `Sequence`.
 
 ```ts run [...count(3)] = [0, 1, 2]
-import { Sequence } from "tsonic/resources";
-
 export function* count(limit: owned<uint32>): Sequence<uint32> {
     for (let i: uint32 = 0; i < limit; i += 1) yield i;
 }
@@ -27,8 +25,6 @@ A loop with `for...of` in Tsonic is planned. Until then, code in Tsonic that nee
 The function runs after the call has returned. So it cannot borrow from its caller.
 
 ```ts fails SUSPEND01
-import { Sequence } from "tsonic/resources";
-
 class Range {
     readonly end: uint32;
     constructor(end: uint32) { this.end = end; }
@@ -51,8 +47,6 @@ With `range: owned<Range>` it is correct. The values are owned too: a sequence c
 If the reader stops, the function ends at the `yield` where it waits. Its objects are cleaned up and its `finally` blocks run. These blocks cannot `yield` again.
 
 ```ts fails CLOSE01
-import { Sequence } from "tsonic/resources";
-
 export function* broken(): Sequence<int32> {
     try {
         yield 1;

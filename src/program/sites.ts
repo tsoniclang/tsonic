@@ -20,7 +20,7 @@ import type { ExternalRules } from "../source/external.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
 import { Constructor, Routine } from "../syntax/declaration.js";
-import { Arrow, Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
+import { ArrayLiteral, Arrow, Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
 import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statement.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -114,7 +114,7 @@ export class DimensionSites implements Sites {
     array(origin: Origin): Span {
         const node = origin.node;
         const data = this.syntax.production(node);
-        if (!is<Construct>(data)) throw new Error("Expected an array construction");
+        if (!is<Construct | ArrayLiteral>(data)) throw new Error("Expected an array construction");
         return this.syntax.span(node);
     }
 }

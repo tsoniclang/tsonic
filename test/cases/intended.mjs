@@ -29,6 +29,9 @@ const once = "0.2.0 reports what follows from a refused expression. It has one f
 const value = "0.2.0 does not check the value if the place may not be written (high-level design, section 11).";
 const applied = "0.2.0 refuses the generic body for every type. Only an application with an origin is refused (high-level design, section 11).";
 const parameter = "0.2.0 relates the name of a parameter of an arrow. It is the whole parameter (low-level design 06, section 10).";
+const language = "0.2.0 has the names of the language only by import, and passes them on as names of a module (low-level design 13, section 6).";
+const copyable = "0.2.0 asks for the end of a value that can be copied. It never has to be finished (high-level design, section 11).";
+const left = "0.2.0 accepts it. The test of a union ends the duty only for the choice that it decides, if no arm that is left has a release (high-level design, section 11).";
 const contextual = "closures/contextual-calls:";
 const waiting = "concurrency/waiting:";
 const guards = "concurrency/guards:";
@@ -42,6 +45,7 @@ const part = "0.2.0 reports LOAN01 for a binding. It is ACCESS02 at the value, a
 const lent = "0.2.0 accepts a closure that is lent for change but has no output for it (JS_OPERATION).";
 const fields = "classes/fields:constructor-completion-read-authority-visibility-";
 const branches = "functions/branches:constructor-field-order-read-permission-";
+const idle = "ownership/idle-owners:";
 const terminal = "ownership/terminal-ownership:";
 
 const numbered = (name, count, reason) => Array.from({ length: count }, (_, i) => [name + "-" + (i + 1), reason]);
@@ -163,10 +167,10 @@ export const intended = new Map([
         "inactive-call-still-checks-own-3"].map(name => [choices + name, dead]),
     ["ownership/nested-fields:nested-field-holes-reject-ancestor-3", "0.2.0 includes the name of the method. The place is the receiver with the hole (high-level design, section 11)."],
     ...["lifetime-runs-through-all-arguments-4", "lifetime-runs-through-all-arguments-11"].map(name => ["loans/access:" + name, grouped]),
-    ...["arrays/factory:ordinary-integer-different-bound-missing-11", "classes/operator-slots:only-bound-compiler-table-introduces-2",
+    ...[
         "generics/static-arguments:bound-names-compiler-declaration-open-2", "generics/static-arguments:bounds-value-namespace-ordinary-types-19",
         "generics/transfer-bounds:unused-generic-body-gets-only-4", "generics/transfer-bounds:unused-generic-body-gets-only-5",
-        "unions/type-tests:pattern-spelling-does-not-confer-2", "syntax/recovery:independent-body-3", "syntax/recovery:independent-body-4"]
+        "syntax/recovery:independent-body-3", "syntax/recovery:independent-body-4"]
         .map(name => [name, reached]),
     ...["functions/calls:refusals-identify-actual-callee-arity-6",
         ...[2, 3, 4].map(number => "generics/wildcards:recognition-follows-resolved-operation-through-" + number)].map(name => [name, once]),
@@ -220,4 +224,19 @@ export const intended = new Map([
     [contextual + "arrow-waits-10", "0.2.0 relates only the application. The input that the value depends on is related too (high-level design, section 11)."],
     [contextual + "arrow-waits-8", "0.2.0 reports CALL03. An arrow with a wrong number of parameters is ARROW01 in every call (high-level design, section 11)."],
     ["functions/loops:nested-and-later-loops-6", "0.2.0 reports LOOP02. The call can fail inside of the try, so the write in the handler reaches the header whichever overload is chosen (low-level design 05, section 4)."],
+    ...["classes/classes:renamed-core-decorator-class-both", "classes/classes:decorator-authority-comes-only-from-10",
+        guards + "storage-shared-nothing-finish-lends-9", guards + "names-library-program-1", guards + "names-library-program-2",
+        "generics/capabilities:only-actual-type-value-bindings-1", "numbers/core:name-passed-on-by-a-file-1",
+        "unions/type-tests:pattern-spelling-does-not-confer-1"].map(name => [name, language]),
+    ...["import-from-core", "import-from-collections", "import-from-resources", "pass-on-from-core", "old-array-construction", "old-index-factory",
+        "a-guard-has-no-name", "types-and-values", "through-two-files", "only-as-a-type", "an-operation-is-no-type",
+        "passed-on-at-an-entry"].map(name => ["modules/language-names:" + name, language]),
+    ...["the-other-way-still-owes-it", "two-classes-that-have-to-be-finished", "a-field-does-not-discharge-its-object", "other-bounds",
+        "an-unknown-class-with-a-type-that-can-be-copied"].map(name => [idle + name, brace]),
+    ...["dropped", "overwritten", "a-copy-that-nobody-uses", "inside-of-an-object", "its-release-is-still-a-use-of-a-loan"]
+        .map(name => [idle + name, copyable]),
+    ...["an-arm-with-a-release", "one-side-of-and"].map(name => [idle + name, left]),
+    [idle + "a-temporary", "0.2.0 names the comparison. The place is the operation that made the temporary (high-level design, section 11)."],
+    [idle + "a-method-that-can-change-the-object-around-it", member],
+    [idle + "an-arrow-that-can-change-it", broken],
 ]);

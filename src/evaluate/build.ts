@@ -1,7 +1,10 @@
 import { ArrayBuild, ArrayFill, Begin, type Build, ClosureBuild, Complete, InterfaceBuild,
     type Widen } from "../core/build.js";
 import type { Verified } from "../core/verified.js";
-import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
+import { kindArray } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Account } from "./account.js";
 import { isUnion, zeroOf } from "./constants.js";
@@ -33,13 +36,39 @@ function array(machine: mut<Machine>, source: Source, account: mut<Account>, cod
     give(machine, operation.result, plainCell(object));
 }
 
+// A new array and the place in the array around it.
+class Filling implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly into: CellPlace | null;
+
+    constructor(type: TypeId, into: CellPlace | null) {
+        this.type = type;
+        this.into = into;
+    }
+}
+
+// Each inner array is an object of its own.
 function fill(machine: mut<Machine>, source: Source, account: mut<Account>, operation: ArrayFill): void {
-    const zero = zeroOf(source.types(), source.types().argument(operation.type, 0));
-    const length = source.types().size(source.types().extent(operation.type));
-    if (zero === null || length === null) throw new Error("Expected an array of a type with a zero value");
-    if (!account.takeFilled()) return;
-    const object = machine.memory.fill(length, zero);
-    give(machine, operation.result, plainCell(object));
+    const types: borrow<Types> = source.types();
+    let pending = createList<Filling>();
+    appendRow(pending, new Filling(operation.type, null));
+    while (rowCount(pending) !== 0) {
+        const next = popRow(pending);
+        const element = types.argument(next.type, 0);
+        const length = types.size(types.extent(next.type));
+        if (length === null) throw new Error("Open array length");
+        const nested = types.kind(element).same(kindArray) || length === 0;
+        const zero = nested ? null : zeroOf(types, element);
+        if (!nested && zero === null) throw new Error("Expected an array of a type with a zero value");
+        if (zero === null ? !account.takeSteps(length) || !account.takeObject(length) : !account.takeFilled()) return;
+        const object = zero === null ? machine.memory.make(length) : machine.memory.fill(length, zero);
+        for (let position: uint32 = zero === null ? length : 0; position > 0; position -= 1) {
+            appendRow(pending, new Filling(element, new CellPlace(object, position - 1)));
+        }
+        const into = next.into;
+        if (into === null) give(machine, operation.result, plainCell(object));
+        else machine.memory.write(into.object, into.position, plainCell(object));
+    }
 }
 
 function close(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,

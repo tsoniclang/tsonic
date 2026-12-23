@@ -74,7 +74,8 @@ function unnamed(slot: Slot): boolean {
     return slot.name === null && is<SlotUse>(role) && role.same(temporarySlot);
 }
 
-function named(body: Body, test: Test, arm: TypeId): boolean {
+// Whether the test asks for this arm.
+export function named(body: Body, test: Test, arm: TypeId): boolean {
     for (let position: uint32 = 0; position < test.arms.count; position += 1) {
         if (body.rows.pool.at(test.arms, position).same(arm)) return true;
     }

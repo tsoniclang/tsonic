@@ -92,18 +92,21 @@ function unused(): int32 { return "one"; }
 
 ## Names that are always there
 
-The number types and words such as `mut`, `owned`, `move`, `copy`, `is` and `comptime` can be used without an import. They come from the module `tsonic/core`, and can also be imported from there, under another name if you like.
+The number types, words such as `mut`, `owned`, `move`, `copy`, `is` and `comptime`, and classes such as `Error`, `Task` and `Shared` belong to the language. They can be used without an import, and there is no module with them. [All these names](library.md) are on one page.
 
-```ts run example() = 7
-import { int32 as Word } from "tsonic/core";
+A name that the file declares or imports comes first. So a program can have its own class `Shared`, and the other files still mean the one of the language. To use a name of the language beside your own, pass it on under another name:
 
-export function example(): Word {
-    const n: Word = 7;
-    return n;
-}
+```ts
+// names.ts
+export { Shared as Counted };
+
+// main.ts
+import { Counted } from "./names.js";
+
+class Shared { count: int32; constructor() { this.count = 0; } }
+
+export function example(): Counted<Shared> { return new Counted<Shared>(new Shared()); }
 ```
-
-The other standard modules are `tsonic/collections` and `tsonic/resources`. See [Standard modules](library.md).
 
 ## Restrictions
 

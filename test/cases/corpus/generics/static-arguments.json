@@ -5,8 +5,7 @@
       "cases": [
         {
           "name": "bound-names-compiler-declaration-open-1",
-          "source": "import type {comptime as fixed, uint32 as size} from \"tsonic/core\";export function width<N extends fixed<size>>():size{return N;}export function main(): void {}",
-          "prelude": false,
+          "source": "export function width<N extends comptime<uint32>>():uint32{return N;}export function main(): void {}",
           "accepted": true
         },
         {

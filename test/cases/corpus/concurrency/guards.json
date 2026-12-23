@@ -6,18 +6,14 @@
         {
           "name": "guard-belongs-using-1",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { using a = m.lock(); const b = a; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "LOCK01", "at": "a", "start": 108, "end": 109, "related": [{ "at": "a", "start": 84, "end": 85 }] }
-          ]
+          "refused": [{ "code": "LOCK01", "at": "a", "start": 66, "end": 67, "related": [{ "at": "a", "start": 42, "end": 43 }] }]
         },
         {
           "name": "guard-belongs-using-2",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function see(n: int32): int32 { return n; }",
             "function f(m: Mutex<int32>): void { using a = m.lock(); a.value = 2; see(a.value); a.value += 1; }",
             "export function main(): void {}"
@@ -27,30 +23,27 @@
         {
           "name": "guard-belongs-using-3",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(): void { const m = new Mutex<int32>(1); using a = m.lock(); eatM(move(m)); }",
             "function eatM(m: owned<Mutex<int32>>): void {}",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "LOAN02", "at": "m", "start": 124, "end": 125, "related": [{ "at": "using a = m.lock();", "start": 94, "end": 113 }] }
+            { "code": "LOAN02", "at": "m", "start": 82, "end": 83, "related": [{ "at": "using a = m.lock();", "start": 52, "end": 71 }] }
           ]
         },
         {
           "name": "guard-belongs-using-4",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(): void { let m = new Mutex<int32>(1); using a = m.lock(); m = new Mutex<int32>(2); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "LOAN02", "at": "m", "start": 112, "end": 113, "related": [{ "at": "using a = m.lock();", "start": 92, "end": 111 }] }
+            { "code": "LOAN02", "at": "m", "start": 70, "end": 71, "related": [{ "at": "using a = m.lock();", "start": 50, "end": 69 }] }
           ]
         },
         {
           "name": "guard-belongs-using-5",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>, q: boolean): void { if (q) { using a = m.lock(); } using b = m.lock(); }",
             "export function main(): void {}"
           ],
@@ -59,64 +52,54 @@
         {
           "name": "guard-belongs-using-6",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "class M { a: Mutex<int32>; b: Mutex<int32>; constructor() { this.a = new Mutex<int32>(1); this.b = new Mutex<int32>(1); } }",
             "function f(m: M): void { using a = m.a.lock(); using b = m.b.lock(); using c = m.a.lock(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "LOCK02", "at": "using c = m.a.lock();", "start": 235, "end": 256, "related": [{ "at": "using a = m.a.lock();", "start": 191, "end": 212 }] }
+            { "code": "LOCK02", "at": "using c = m.a.lock();", "start": 193, "end": 214, "related": [{ "at": "using a = m.a.lock();", "start": 149, "end": 170 }] }
           ]
         },
         {
           "name": "guard-belongs-using-7",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { using a = m; }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "LOCK01", "at": "m", "start": 88, "end": 89, "related": [{ "at": "using a = m;", "start": 78, "end": 90 }] }
+            { "code": "LOCK01", "at": "m", "start": 46, "end": 47, "related": [{ "at": "using a = m;", "start": 36, "end": 48 }] }
           ]
         },
         {
           "name": "guard-belongs-using-8",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { using a = 1; }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "LOCK01", "at": "1", "start": 88, "end": 89, "related": [{ "at": "using a = 1;", "start": 78, "end": 90 }] }
+            { "code": "LOCK01", "at": "1", "start": 46, "end": 47, "related": [{ "at": "using a = 1;", "start": 36, "end": 48 }] }
           ]
         },
         {
           "name": "guard-belongs-using-9",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { m.lock(); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "LOCK01", "at": "m.lock()", "start": 78, "end": 86, "related": [] }
-          ]
+          "refused": [{ "code": "LOCK01", "at": "m.lock()", "start": 36, "end": 44, "related": [] }]
         },
         {
           "name": "guard-belongs-using-10",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function see(n: int32): int32 { return n; }",
             "function f(m: Mutex<int32>): void { using a = (m.lock()); see(m.lock().value); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "LOCK01", "at": "m.lock()", "start": 148, "end": 156, "related": [] }
-          ]
+          "refused": [{ "code": "LOCK01", "at": "m.lock()", "start": 106, "end": 114, "related": [] }]
         },
         {
           "name": "guard-belongs-using-11",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function see(n: int32): int32 { return n; }",
             "function f(m: Mutex<int32 | null>): void { using a = m.lock(); if (a.value !== null) see(a.value); note(); }",
             "function note(): void {}",
@@ -127,33 +110,30 @@
         {
           "name": "guard-belongs-using-12",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function eatP(p: owned<P>): void {}",
             "function f(m: Mutex<P>): void { using a = m.lock(); eatP(move(a.value)); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "MOVE01", "at": "a.value", "start": 222, "end": 229, "related": [{ "at": "move", "start": 217, "end": 221 }] }
+            { "code": "MOVE01", "at": "a.value", "start": 180, "end": 187, "related": [{ "at": "move", "start": 175, "end": 179 }] }
           ]
         },
         {
           "name": "guard-belongs-using-13",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function eatP(p: owned<P>): void {}",
             "function f(m: Shared<P>): void { eatP(move(m.value)); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "MOVE01", "at": "m.value", "start": 204, "end": 211, "related": [{ "at": "move", "start": 199, "end": 203 }] }
+            { "code": "MOVE01", "at": "m.value", "start": 161, "end": 168, "related": [{ "at": "move", "start": 156, "end": 160 }] }
           ]
         },
         {
           "name": "guard-belongs-using-14",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { const k = (): void => { using a = m.lock(); }; using b = m.lock(); k(); }",
             "export function main(): void {}"
           ],
@@ -162,7 +142,6 @@
         {
           "name": "guard-belongs-using-15",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { while (ask()) { using a = m.lock(); } }",
             "function ask(): boolean { return true; }",
             "export function main(): void {}"
@@ -177,19 +156,17 @@
         {
           "name": "storage-shared-nothing-finish-lends-1",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class K { @finish end(this: owned<K>): void {} }",
             "function f(): void { const k = new K(); const s = new Shared<K>(move(k)); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "new Shared<K>(move(k))", "start": 142, "end": 164, "related": [{ "at": "K", "start": 49, "end": 50 }] }
+            { "code": "FINISH02", "at": "new Shared<K>(move(k))", "start": 99, "end": 121, "related": [{ "at": "K", "start": 6, "end": 7 }] }
           ]
         },
         {
           "name": "storage-shared-nothing-finish-lends-2",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class K { @finish end(this: owned<K>): void {} }",
             "function f(s: Shared<K>): void { }",
             "export function main(): void {}"
@@ -199,45 +176,41 @@
         {
           "name": "storage-shared-nothing-finish-lends-3",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class V { a: borrow<int32, a>; b: borrow<int32, b>; constructor(a: int32, b: int32) { this.a = a; this.b = b; } }",
             "function f(x: int32): void { const s = new Shared<V>(new V(x, x)); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "ORIGIN02", "at": "new V(x, x)", "start": 210, "end": 221, "related": [{ "at": "x: int32", "start": 168, "end": 176 }] }
+            { "code": "ORIGIN02", "at": "new V(x, x)", "start": 167, "end": 178, "related": [{ "at": "x: int32", "start": 125, "end": 133 }] }
           ]
         },
         {
           "name": "storage-shared-nothing-finish-lends-4",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class V { a: borrow<int32, a>; b: borrow<int32, b>; constructor(a: int32, b: int32) { this.a = a; this.b = b; } }",
             "function f<T>(x: owned<T>): Shared<T> { return new Shared<T>(move(x)); }",
             "function g(x: int32): void { f<V>(new V(x, x)); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "ORIGIN02", "at": "new V(x, x)", "start": 264, "end": 275, "related": [{ "at": "x: int32", "start": 241, "end": 249 }] }
+            { "code": "ORIGIN02", "at": "new V(x, x)", "start": 221, "end": 232, "related": [{ "at": "x: int32", "start": 198, "end": 206 }] }
           ]
         },
         {
           "name": "storage-shared-nothing-finish-lends-5",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class K { @finish end(this: owned<K>): void {} }",
             "function f<T>(x: owned<T>): Shared<T> { return new Shared<T>(move(x)); }",
             "function g(): void { f<K>(new K()); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "new Shared<T>(move(x))", "start": 139, "end": 161, "related": [{ "at": "K", "start": 49, "end": 50 }, { "at": "f<K>(new K())", "start": 186, "end": 199 }] }
+            { "code": "FINISH02", "at": "new Shared<T>(move(x))", "start": 96, "end": 118, "related": [{ "at": "K", "start": 6, "end": 7 }, { "at": "f<K>(new K())", "start": 143, "end": 156 }] }
           ]
         },
         {
           "name": "storage-shared-nothing-finish-lends-6",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function see(n: int32): int32 { return n; }",
             "function f(s: Shared<P>): void { const w = s.weak(); const u = w.upgrade(); if (u !== null) see(u.value.n); const c = copy(s); const d = copy(w); }",
@@ -248,43 +221,40 @@
         {
           "name": "storage-shared-nothing-finish-lends-7",
           "source": [
-            "import { Atomic } from \"tsonic/resources\";",
             "function f(a: Atomic<int32>): void { a.store(a.load() + 1); a.store(); a.load(1); const l = a.load; }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "CALL02", "at": "a.store()", "start": 103, "end": 112, "related": [{ "at": "a.store", "start": 103, "end": 110 }] },
-            { "code": "CALL02", "at": "a.load(1)", "start": 114, "end": 123, "related": [{ "at": "a.load", "start": 114, "end": 120 }] },
-            { "code": "BODY05", "at": "load", "start": 137, "end": 141, "related": [] }
+            { "code": "CALL02", "at": "a.store()", "start": 60, "end": 69, "related": [{ "at": "a.store", "start": 60, "end": 67 }] },
+            { "code": "CALL02", "at": "a.load(1)", "start": 71, "end": 80, "related": [{ "at": "a.load", "start": 71, "end": 77 }] },
+            { "code": "BODY05", "at": "load", "start": 94, "end": 98, "related": [] }
           ]
         },
         {
           "name": "storage-shared-nothing-finish-lends-8",
           "source": [
-            "import { Shared, Atomic } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(a: Atomic<int32>, s: Shared<P>): void { a.value; s.weak; s.value.n = 1; }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FIELD04", "at": "value", "start": 186, "end": 191, "related": [] },
-            { "code": "BODY05", "at": "weak", "start": 195, "end": 199, "related": [] },
-            { "code": "FIELD06", "at": "s.value.n", "start": 201, "end": 210, "related": [{ "at": "n", "start": 61, "end": 62 }] }
+            { "code": "FIELD04", "at": "value", "start": 135, "end": 140, "related": [] },
+            { "code": "BODY05", "at": "weak", "start": 144, "end": 148, "related": [] },
+            { "code": "FIELD06", "at": "s.value.n", "start": 150, "end": 159, "related": [{ "at": "n", "start": 10, "end": 11 }] }
           ]
         },
         {
           "name": "storage-shared-nothing-finish-lends-9",
           "source": [
-            "import { Shared, Weak, Task } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(a: Weak<P>): void { new Weak<P>(); new Task<int32>(); new Shared<P, P>(new P(1)); new Shared<P>(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "LINK06", "at": "Weak", "start": 172, "end": 176, "related": [{ "at": "Weak", "start": 17, "end": 21 }] },
-            { "code": "LINK06", "at": "Task", "start": 187, "end": 191, "related": [{ "at": "Task", "start": 23, "end": 27 }] },
-            { "code": "SIG03", "at": "Shared<P, P>", "start": 206, "end": 218, "related": [] },
-            { "code": "CALL02", "at": "new Shared<P>()", "start": 230, "end": 245, "related": [{ "at": "Shared<P>", "start": 234, "end": 243 }] }
+            { "code": "BIND04", "at": "Weak", "start": 117, "end": 121, "spelling": "Weak" },
+            { "code": "BIND04", "at": "Task", "start": 132, "end": 136, "spelling": "Task" },
+            { "code": "SIG03", "at": "Shared<P, P>", "start": 151, "end": 163, "expected": 1, "actual": 2 },
+            { "code": "CALL02", "at": "new Shared<P>()", "start": 175, "end": 190, "related": [{ "at": "Shared<P>", "start": 179, "end": 188 }], "expected": 1, "actual": 0 }
           ]
         }
       ]
@@ -295,7 +265,6 @@
         {
           "name": "what-test-says-about-payload-1",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32 | null>): int32 { using g = m.lock(); if (g.value !== null) { return g.value; } return 1; }",
             "export function main(): void {}"
           ],
@@ -331,7 +300,6 @@
         {
           "name": "what-test-says-about-payload-5",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "class Q { v: int32 | null; constructor() { this.v = null; } }",
             "function f(m: Mutex<Q>): int32 { using g = m.lock(); g.value.v = 3; const n: int32 = g.value.v; return n; }",
             "export function main(): void {}"
@@ -341,7 +309,6 @@
         {
           "name": "what-test-says-about-payload-6",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(s: Shared<P | null>): int32 { if (s.value !== null) { return s.value.n; } return 1; }",
             "export function main(): void {}"
@@ -351,7 +318,6 @@
         {
           "name": "what-test-says-about-payload-7",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(m: Mutex<P | null>): void { using g = m.lock(); if (g.value !== null) { g.value.n = 3; } }",
             "export function main(): void {}"
@@ -361,19 +327,15 @@
         {
           "name": "what-test-says-about-payload-8",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(m: Mutex<P | null>): int32 { using g = m.lock(); if (g.value !== null) { g.value = null; return g.value.n; } return 1; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "FIELD04", "at": "n", "start": 239, "end": 240, "related": [] }
-          ]
+          "refused": [{ "code": "FIELD04", "at": "n", "start": 197, "end": 198, "related": [] }]
         },
         {
           "name": "what-test-says-about-payload-9",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(s: Shared<P>): void { const k = (): Shared<P> => copy(s); }",
             "export function main(): void {}"
@@ -388,7 +350,6 @@
         {
           "name": "operations-shared-storage-1",
           "source": [
-            "import { Shared, Weak } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(s: owned<Shared<P>>): void { const j = move((): Weak<P> => s.weak()); j(); }",
             "export function main(): void {}"
@@ -398,54 +359,47 @@
         {
           "name": "operations-shared-storage-2",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(s: Shared<P>): void { const x = s; }",
             "function g(s: Shared<P>): void { const x = copy(s); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "BODY04", "at": "s", "start": 168, "end": 169, "related": [{ "at": "s: Shared<P>", "start": 136, "end": 148 }] }
+            { "code": "BODY04", "at": "s", "start": 125, "end": 126, "related": [{ "at": "s: Shared<P>", "start": 93, "end": 105 }] }
           ]
         },
         {
           "name": "operations-shared-storage-3",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "function f(n: int32): void { const u = Shared<int32>; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SYN03", "at": ";", "start": 95, "end": 96, "related": [] }
-          ]
+          "refused": [{ "code": "SYN03", "at": ";", "start": 52, "end": 53, "related": [] }]
         },
         {
           "name": "operations-shared-storage-4",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "async function f(x: int32): Task<int32> { return await (x); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND02", "at": "(x)", "start": 96, "end": 99, "related": [{ "at": "async", "start": 41, "end": 46 }] }
+            { "code": "SUSPEND02", "at": "(x)", "start": 55, "end": 58, "related": [{ "at": "async", "start": 0, "end": 5 }] }
           ]
         },
         {
           "name": "operations-shared-storage-5",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
             "async function f(): Task<int32> { return await await pau(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND02", "at": "await pau()", "start": 136, "end": 147, "related": [{ "at": "async", "start": 89, "end": 94 }] }
+            { "code": "SUSPEND02", "at": "await pau()", "start": 95, "end": 106, "related": [{ "at": "async", "start": 48, "end": 53 }] }
           ]
         },
         {
           "name": "operations-shared-storage-6",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
             "async function g(): Task<Task<int32>> { return pau(); }",
             "async function f(): Task<int32> { return await await g(); }",
@@ -456,7 +410,6 @@
         {
           "name": "operations-shared-storage-7",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
             "async function f(): Task<int32> { await pau(); await pau(); return 1; }",
             "async function v(): Task<void> { return; }",
@@ -468,13 +421,12 @@
         {
           "name": "operations-shared-storage-8",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "async function f(): Task<void> { const x = await v(); }",
             "async function v(): Task<void> { }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "LOCAL03", "at": "await v()", "start": 84, "end": 93, "related": [{ "at": "x", "start": 80, "end": 81 }] }
+            { "code": "LOCAL03", "at": "await v()", "start": 43, "end": 52, "related": [{ "at": "x", "start": 39, "end": 40 }] }
           ]
         }
       ]
@@ -485,79 +437,58 @@
         {
           "name": "names-library-program-1",
           "source": [
-            "import { type Guard } from \"tsonic/resources\"; function f(g: Guard<int32>): int32 { return g.value; }",
+            "function f(g: Guard<int32>): int32 { return g.value; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "LINK03", "at": "Guard", "start": 14, "end": 19, "related": [] }
-          ]
+          "refused": [{ "code": "BIND02", "at": "Guard", "start": 14, "end": 19, "spelling": "Guard" }]
         },
         {
           "name": "names-library-program-2",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
-            "import { type Guard } from \"tsonic/resources\"; function f(m: Mutex<int32>): int32 { using g: Guard<int32> = m.lock(); return g.value; }",
+            "function f(m: Mutex<int32>): int32 { using g: Guard<int32> = m.lock(); return g.value; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "LINK03", "at": "Guard", "start": 56, "end": 61, "related": [] },
-            { "code": "SYN03", "at": ":", "start": 133, "end": 134, "related": [] }
-          ]
+          "refused": [{ "code": "SYN03", "at": ":", "start": 44, "end": 45, "expected": "Assign", "actual": "Colon" }]
         },
         {
           "name": "names-library-program-3",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { const u = move; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "BODY05", "at": "move", "start": 88, "end": 92, "related": [] }
-          ]
+          "refused": [{ "code": "BODY05", "at": "move", "start": 46, "end": 50, "related": [] }]
         },
         {
           "name": "names-library-program-4",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { const u = int32; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "BODY05", "at": "int32", "start": 88, "end": 93, "related": [] }
-          ]
+          "refused": [{ "code": "BODY05", "at": "int32", "start": 46, "end": 51, "related": [] }]
         },
         {
           "name": "names-library-program-5",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { const u = checked; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "BODY05", "at": "checked", "start": 88, "end": 95, "related": [] }
-          ]
+          "refused": [{ "code": "BODY05", "at": "checked", "start": 46, "end": 53, "related": [] }]
         },
         {
           "name": "names-library-program-6",
           "source": [
-            "import { Error, Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { const u = Error; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "BODY05", "at": "Error", "start": 95, "end": 100, "related": [] }
-          ]
+          "refused": [{ "code": "BODY05", "at": "Error", "start": 46, "end": 51, "related": [] }]
         },
         {
           "name": "names-library-program-7",
           "source": [
-            "import { Error, Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { const u = Error(\"a\"); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "BODY05", "at": "Error", "start": 95, "end": 100, "related": [] }
-          ]
+          "refused": [{ "code": "BODY05", "at": "Error", "start": 46, "end": 51, "related": [] }]
         },
         {
           "name": "names-library-program-8",
@@ -591,63 +522,53 @@
         {
           "name": "where-lock-may-taken-1",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { using g = m.lock(); using h = g; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "LOCK01", "at": "g", "start": 108, "end": 109, "related": [{ "at": "g", "start": 84, "end": 85 }] }
-          ]
+          "refused": [{ "code": "LOCK01", "at": "g", "start": 66, "end": 67, "related": [{ "at": "g", "start": 42, "end": 43 }] }]
         },
         {
           "name": "where-lock-may-taken-2",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>, n: Mutex<int32>, b: boolean): void { using g = b ? m.lock() : n.lock(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "LOCK01", "at": "m.lock()", "start": 121, "end": 129, "related": [] },
-            { "code": "LOCK01", "at": "n.lock()", "start": 132, "end": 140, "related": [] }
+            { "code": "LOCK01", "at": "m.lock()", "start": 79, "end": 87, "related": [] },
+            { "code": "LOCK01", "at": "n.lock()", "start": 90, "end": 98, "related": [] }
           ]
         },
         {
           "name": "where-lock-may-taken-3",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { using g = 1; }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "LOCK01", "at": "1", "start": 88, "end": 89, "related": [{ "at": "using g = 1;", "start": 78, "end": 90 }] }
+            { "code": "LOCK01", "at": "1", "start": 46, "end": 47, "related": [{ "at": "using g = 1;", "start": 36, "end": 48 }] }
           ]
         },
         {
           "name": "where-lock-may-taken-4",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { using g = null; }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "LOCK01", "at": "null", "start": 88, "end": 92, "related": [{ "at": "using g = null;", "start": 78, "end": 93 }] }
+            { "code": "LOCK01", "at": "null", "start": 46, "end": 50, "related": [{ "at": "using g = null;", "start": 36, "end": 51 }] }
           ]
         },
         {
           "name": "where-lock-may-taken-5",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { for (using g = m.lock(); true; ) {} }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SYN03", "at": "g", "start": 89, "end": 90, "related": [] }
-          ]
+          "refused": [{ "code": "SYN03", "at": "g", "start": 47, "end": 48, "related": [] }]
         },
         {
           "name": "where-lock-may-taken-6",
           "source": [
-            "import { Sequence } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function* f(): Sequence<P> { yield new P(1); }",
             "function g(): void { const s = f(); }",
@@ -658,7 +579,6 @@
         {
           "name": "where-lock-may-taken-7",
           "source": [
-            "import { Mutex, Task } from \"tsonic/resources\";",
             "async function f(m: Mutex<int32>): Task<void> { using g = m.lock(); g.value = 1; }",
             "export function main(): void {}"
           ],
@@ -667,7 +587,6 @@
         {
           "name": "where-lock-may-taken-8",
           "source": [
-            "import { Error, Task } from \"tsonic/resources\";",
             "async function f(): Task<never> { throw new Error(\"a\"); }",
             "async function g(): Task<int32> { await f(); }",
             "export function main(): void {}"
@@ -677,13 +596,12 @@
         {
           "name": "where-lock-may-taken-9",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
             "async function f<T extends Sendable>(t: owned<T>): Task<T> { await pau(); return move(t); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "await pau()", "start": 150, "end": 161, "related": [{ "at": "t: owned<T>", "start": 126, "end": 137 }] }
+            { "code": "FINISH02", "at": "await pau()", "start": 109, "end": 120, "related": [{ "at": "t: owned<T>", "start": 85, "end": 96 }] }
           ]
         }
       ]
@@ -717,76 +635,63 @@
         {
           "name": "operands-members-library-types-3",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "async function f(p: owned<P>): Task<int32> { return await p; }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "SUSPEND02", "at": "p", "start": 181, "end": 182, "related": [{ "at": "async", "start": 123, "end": 128 }] }
+            { "code": "SUSPEND02", "at": "p", "start": 140, "end": 141, "related": [{ "at": "async", "start": 82, "end": 87 }] }
           ]
         },
         {
           "name": "operands-members-library-types-4",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(a: Shared<P>): void { a.value = new P(1); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FIELD06", "at": "value", "start": 160, "end": 165, "related": [{ "at": "a", "start": 158, "end": 159 }] }
+            { "code": "FIELD06", "at": "value", "start": 117, "end": 122, "related": [{ "at": "a", "start": 115, "end": 116 }] }
           ]
         },
         {
           "name": "operands-members-library-types-5",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(a: Shared<P>): void { (a).value = new P(1); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FIELD06", "at": "value", "start": 162, "end": 167, "related": [{ "at": "a", "start": 159, "end": 160 }] }
+            { "code": "FIELD06", "at": "value", "start": 119, "end": 124, "related": [{ "at": "a", "start": 116, "end": 117 }] }
           ]
         },
         {
           "name": "operands-members-library-types-6",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { using a = m.lock(); a = 1; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "LOCK01", "at": "a", "start": 98, "end": 99, "related": [{ "at": "a", "start": 84, "end": 85 }] }
-          ]
+          "refused": [{ "code": "LOCK01", "at": "a", "start": 56, "end": 57, "related": [{ "at": "a", "start": 42, "end": 43 }] }]
         },
         {
           "name": "operands-members-library-types-7",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { using a = m.lock(); a.foo; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "FIELD04", "at": "foo", "start": 100, "end": 103, "related": [] }
-          ]
+          "refused": [{ "code": "FIELD04", "at": "foo", "start": 58, "end": 61, "related": [] }]
         },
         {
           "name": "operands-members-library-types-8",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { using a = m.lock(); const k = (): void => { a.value; }; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "LOCK01", "at": "a", "start": 122, "end": 123, "related": [{ "at": "a", "start": 84, "end": 85 }] }
-          ]
+          "refused": [{ "code": "LOCK01", "at": "a", "start": 80, "end": 81, "related": [{ "at": "a", "start": 42, "end": 43 }] }]
         },
         {
           "name": "operands-members-library-types-9",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { using a = m.lock(); (a).value = 3; }",
             "export function main(): void {}"
           ],
@@ -795,135 +700,119 @@
         {
           "name": "operands-members-library-types-10",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { using a = missing; a.value; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "BIND04", "at": "missing", "start": 88, "end": 95, "related": [] }
-          ]
+          "refused": [{ "code": "BIND04", "at": "missing", "start": 46, "end": 53, "related": [] }]
         },
         {
           "name": "operands-members-library-types-11",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { using a = m.lock(1); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "CALL02", "at": "m.lock(1)", "start": 88, "end": 97, "related": [{ "at": "m.lock", "start": 88, "end": 94 }] }
+            { "code": "CALL02", "at": "m.lock(1)", "start": 46, "end": 55, "related": [{ "at": "m.lock", "start": 46, "end": 52 }] }
           ]
         },
         {
           "name": "operands-members-library-types-12",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { const a = m.lock(1); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "CALL02", "at": "m.lock(1)", "start": 88, "end": 97, "related": [{ "at": "m.lock", "start": 88, "end": 94 }] }
+            { "code": "CALL02", "at": "m.lock(1)", "start": 46, "end": 55, "related": [{ "at": "m.lock", "start": 46, "end": 52 }] }
           ]
         },
         {
           "name": "operands-members-library-types-13",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { m.lock; m.value; }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "BODY05", "at": "lock", "start": 80, "end": 84, "related": [] },
-            { "code": "FIELD04", "at": "value", "start": 88, "end": 93, "related": [] }
+            { "code": "BODY05", "at": "lock", "start": 38, "end": 42, "related": [] },
+            { "code": "FIELD04", "at": "value", "start": 46, "end": 51, "related": [] }
           ]
         },
         {
           "name": "operands-members-library-types-14",
           "source": [
-            "import { Atomic } from \"tsonic/resources\";",
             "function f(a: Atomic<int32>): void { a.store(true); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "CALL03", "at": "true", "start": 88, "end": 92, "related": [] }
-          ]
+          "refused": [{ "code": "CALL03", "at": "true", "start": 45, "end": 49, "related": [] }]
         },
         {
           "name": "operands-members-library-types-15",
           "source": [
-            "import { Atomic } from \"tsonic/resources\";",
             "function f(a: Atomic<int32>): void { a.load<int32>(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "SIG03", "at": "<int32>", "start": 86, "end": 93, "related": [{ "at": "a.load", "start": 80, "end": 86 }] }
+            { "code": "SIG03", "at": "<int32>", "start": 43, "end": 50, "related": [{ "at": "a.load", "start": 37, "end": 43 }] }
           ]
         },
         {
           "name": "operands-members-library-types-16",
           "source": [
-            "import { Atomic } from \"tsonic/resources\";",
             "function f(a: Atomic<int32>): void { a.store<int32>(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "SIG03", "at": "<int32>", "start": 87, "end": 94, "related": [{ "at": "a.store", "start": 80, "end": 87 }] }
+            { "code": "SIG03", "at": "<int32>", "start": 44, "end": 51, "related": [{ "at": "a.store", "start": 37, "end": 44 }] }
           ]
         },
         {
           "name": "operands-members-library-types-17",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(): void { new Shared<int32>(true); new Shared<P>(1); new Shared<void>(1); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "CALL03", "at": "true", "start": 164, "end": 168, "related": [] },
-            { "code": "CALL03", "at": "1", "start": 185, "end": 186, "related": [] },
-            { "code": "SIG01", "at": "void", "start": 200, "end": 204, "related": [] }
+            { "code": "CALL03", "at": "true", "start": 121, "end": 125, "related": [] },
+            { "code": "CALL03", "at": "1", "start": 142, "end": 143, "related": [] },
+            { "code": "SIG01", "at": "void", "start": 157, "end": 161, "related": [] }
           ]
         },
         {
           "name": "operands-members-library-types-18",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(p: P): void { new Shared<P>(p); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "BODY04", "at": "p", "start": 164, "end": 165, "related": [{ "at": "p: P", "start": 136, "end": 140 }] }
+            { "code": "BODY04", "at": "p", "start": 121, "end": 122, "related": [{ "at": "p: P", "start": 93, "end": 97 }] }
           ]
         },
         {
           "name": "operands-members-library-types-19",
           "source": [
-            "import { Shared, Atomic } from \"tsonic/resources\";",
             "function f(): void { new Shared(1); new Atomic<string>(\"a\"); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "SIG03", "at": "Shared", "start": 76, "end": 82, "related": [] },
-            { "code": "RESOURCE01", "at": "string", "start": 98, "end": 104, "related": [{ "at": "Atomic", "start": 91, "end": 97 }] }
+            { "code": "SIG03", "at": "Shared", "start": 25, "end": 31, "related": [] },
+            { "code": "RESOURCE01", "at": "string", "start": 47, "end": 53, "related": [{ "at": "Atomic", "start": 40, "end": 46 }] }
           ]
         },
         {
           "name": "operands-members-library-types-20",
           "source": [
-            "import { Shared, Mutex } from \"tsonic/resources\";",
             "function f(): void { const s = Shared; Mutex(1); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "BODY05", "at": "Shared", "start": 81, "end": 87, "related": [] },
-            { "code": "BODY05", "at": "Mutex", "start": 89, "end": 94, "related": [] }
+            { "code": "BODY05", "at": "Shared", "start": 31, "end": 37, "related": [] },
+            { "code": "BODY05", "at": "Mutex", "start": 39, "end": 44, "related": [] }
           ]
         },
         {
           "name": "operands-members-library-types-21",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "function f(s: Shared<() => int32>): int32 { return s.value(); }",
             "export function main(): void {}"
           ],
@@ -932,7 +821,6 @@
         {
           "name": "operands-members-library-types-22",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<() => int32>): int32 { using g = m.lock(); return g.value(); }",
             "export function main(): void {}"
           ],
@@ -941,7 +829,6 @@
         {
           "name": "operands-members-library-types-23",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { using g = m.lock(); inc(g.value); }",
             "function inc(x: mut<int32>): void { x += 1; }",
             "export function main(): void {}"
@@ -951,43 +838,39 @@
         {
           "name": "operands-members-library-types-24",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "function f(m: Shared<int32>): void { inc(m.value); }",
             "function inc(x: mut<int32>): void { x += 1; }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "ACCESS01", "at": "m.value", "start": 84, "end": 91, "related": [{ "at": "x: mut<int32>", "start": 109, "end": 122 }] }
+            { "code": "ACCESS01", "at": "m.value", "start": 41, "end": 48, "related": [{ "at": "x: mut<int32>", "start": 66, "end": 79 }] }
           ]
         },
         {
           "name": "operands-members-library-types-25",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(m: Shared<P>): P { return m.value; }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "BODY04", "at": "m.value", "start": 162, "end": 169, "related": [{ "at": "value", "start": 164, "end": 169 }] }
+            { "code": "BODY04", "at": "m.value", "start": 119, "end": 126, "related": [{ "at": "value", "start": 121, "end": 126 }] }
           ]
         },
         {
           "name": "operands-members-library-types-26",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(m: Mutex<P>): void { using g = m.lock(); const p = g.value; }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "BODY04", "at": "g.value", "start": 186, "end": 193, "related": [{ "at": "value", "start": 188, "end": 193 }] }
+            { "code": "BODY04", "at": "g.value", "start": 144, "end": 151, "related": [{ "at": "value", "start": 146, "end": 151 }] }
           ]
         },
         {
           "name": "operands-members-library-types-27",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function see(n: int32): int32 { return n; }",
             "function f(m: Shared<P>): void { const p: borrow<P> = m.value; see(p.n); }",
@@ -998,16 +881,13 @@
         {
           "name": "operands-members-library-types-28",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function see(n: int32): int32 { return n; }",
             "function mks(): Shared<P> { return new Shared<P>(new P(1)); }",
             "function f(): void { see(mks().value.n); const p: borrow<P> = mks().value; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "LOAN01", "at": "mks()", "start": 293, "end": 298, "related": [] }
-          ]
+          "refused": [{ "code": "LOAN01", "at": "mks()", "start": 250, "end": 255, "related": [] }]
         },
         {
           "name": "operands-members-library-types-29",
@@ -1126,38 +1006,33 @@
             "function f<U extends Sendable & Copyable>(a: A<U>): void { send(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "FINISH02", "at": "}", "start": 168, "end": 169, "related": [{ "at": "const u = copy(this.t);", "start": 144, "end": 167 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "operands-members-library-types-39",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function call(k: owned<() => int32>): int32 { return k(); }",
             "function f(m: Mutex<int32>): void { using g = m.lock(); call(move((): int32 => g.value)); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "LOCK01", "at": "g", "start": 181, "end": 182, "related": [{ "at": "g", "start": 144, "end": 145 }] }
+            { "code": "LOCK01", "at": "g", "start": 139, "end": 140, "related": [{ "at": "g", "start": 102, "end": 103 }] }
           ]
         },
         {
           "name": "operands-members-library-types-40",
           "source": [
-            "import { Sequence } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function* f(): Sequence<P> { const p = new P(1); yield p; }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "BODY04", "at": "p", "start": 182, "end": 183, "related": [{ "at": "p", "start": 162, "end": 163 }] }
+            { "code": "BODY04", "at": "p", "start": 137, "end": 138, "related": [{ "at": "p", "start": 117, "end": 118 }] }
           ]
         },
         {
           "name": "operands-members-library-types-41",
           "source": [
-            "import { Sequence } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function* f(): Sequence<P> { const p = new P(1); yield move(p); }",
             "export function main(): void {}"
@@ -1167,7 +1042,6 @@
         {
           "name": "operands-members-library-types-42",
           "source": [
-            "import { Sequence } from \"tsonic/resources\";",
             "function* f(): Sequence<int32 | null> { yield 1; yield null; }",
             "export function main(): void {}"
           ],
@@ -1176,18 +1050,14 @@
         {
           "name": "operands-members-library-types-43",
           "source": [
-            "import { Sequence } from \"tsonic/resources\";",
             "function* f(): Sequence<void> { yield; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SYN03", "at": ";", "start": 82, "end": 83, "related": [] }
-          ]
+          "refused": [{ "code": "SYN03", "at": ";", "start": 37, "end": 38, "related": [] }]
         },
         {
           "name": "operands-members-library-types-44",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
             "async function f(): Task<int32> { const k = (): void => { pau(); }; k(); return 1; }",
             "export function main(): void {}"
@@ -1197,29 +1067,22 @@
         {
           "name": "operands-members-library-types-45",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { using g = m.lock(); const h = move(g); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "LOCK01", "at": "g", "start": 113, "end": 114, "related": [{ "at": "g", "start": 84, "end": 85 }] }
-          ]
+          "refused": [{ "code": "LOCK01", "at": "g", "start": 71, "end": 72, "related": [{ "at": "g", "start": 42, "end": 43 }] }]
         },
         {
           "name": "operands-members-library-types-46",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32>): void { using g = m.lock(); g; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "LOCK01", "at": "g", "start": 98, "end": 99, "related": [{ "at": "g", "start": 84, "end": 85 }] }
-          ]
+          "refused": [{ "code": "LOCK01", "at": "g", "start": 56, "end": 57, "related": [{ "at": "g", "start": 42, "end": 43 }] }]
         },
         {
           "name": "operands-members-library-types-47",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "function f(s: Shared<int32 | null>): int32 { if (s.value !== null) { return s.value; } return 1; }",
             "export function main(): void {}"
           ],
@@ -1228,30 +1091,27 @@
         {
           "name": "operands-members-library-types-48",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<int32 | null>): int32 { using g = m.lock(); g.value = 3; const n: int32 = g.value; return n; }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "BODY02", "at": "g.value", "start": 136, "end": 143, "related": [{ "at": "int32", "start": 128, "end": 133 }] }
+            { "code": "BODY02", "at": "g.value", "start": 94, "end": 101, "related": [{ "at": "int32", "start": 86, "end": 91 }] }
           ]
         },
         {
           "name": "operands-members-library-types-49",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(s: Shared<P>): void { const w = s.weak(); const k = (): int32 => s.value.n; k(); const j = move((): int32 => s.value.n); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "ARROW02", "at": "s.value.n", "start": 245, "end": 254, "related": [{ "at": "s: Shared<P>", "start": 136, "end": 148 }] }
+            { "code": "ARROW02", "at": "s.value.n", "start": 202, "end": 211, "related": [{ "at": "s: Shared<P>", "start": 93, "end": 105 }] }
           ]
         },
         {
           "name": "operands-members-library-types-50",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(s: owned<Shared<P>>): void { const j = move((): int32 => s.value.n); j(); }",
             "export function main(): void {}"
@@ -1266,7 +1126,6 @@
         {
           "name": "payload-new-storage-1",
           "source": [
-            "import { Mutex } from \"tsonic/resources\";",
             "function f(m: Mutex<uint8>): void { using g = m.lock(); g.value = 3; }",
             "export function main(): void {}"
           ],
@@ -1275,7 +1134,6 @@
         {
           "name": "payload-new-storage-2",
           "source": [
-            "import { Shared, Mutex, Atomic } from \"tsonic/resources\";",
             "function f(): void { new Atomic<uint8>(3); new Shared<uint8 | null>(3); new Mutex<float64>(1); }",
             "export function main(): void {}"
           ],
@@ -1284,24 +1142,18 @@
         {
           "name": "payload-new-storage-3",
           "source": [
-            "import { Atomic } from \"tsonic/resources\";",
             "function f(a: Atomic<uint8>): void { a.store(3); a.store(300); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "CALL03", "at": "300", "start": 100, "end": 103, "related": [] }
-          ]
+          "refused": [{ "code": "CALL03", "at": "300", "start": 57, "end": 60, "related": [] }]
         },
         {
           "name": "payload-new-storage-4",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "function f(): void { new Shared<int32>(1.5); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "CALL03", "at": "1.5", "start": 82, "end": 85, "related": [] }
-          ]
+          "refused": [{ "code": "CALL03", "at": "1.5", "start": 39, "end": 42, "related": [] }]
         }
       ]
     }

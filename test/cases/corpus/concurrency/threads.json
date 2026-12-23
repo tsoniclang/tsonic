@@ -91,20 +91,18 @@
         {
           "name": "methods-type-argument-relies-8",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
             "async function f(): Task<int32> { const k = (): void => { hh((): void => {}); }; await pau(); k(); return 1; }",
             "function hh(g: () => void): void { g(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "SEND01", "at": "const k = (): void => { hh((): void => {…", "start": 123, "end": 169, "related": [{ "at": "g()", "start": 235, "end": 238 }] }
+            { "code": "SEND01", "at": "const k = (): void => { hh((): void => {…", "start": 82, "end": 128, "related": [{ "at": "g()", "start": 194, "end": 197 }] }
           ]
         },
         {
           "name": "methods-type-argument-relies-9",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "async function f(): Task<int32> { const p = new P(1); await pau(); return 1; }",
@@ -115,28 +113,26 @@
         {
           "name": "methods-type-argument-relies-10",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
             "async function f(): Task<int32> { const s = new S2(); await pau(); return 1; }",
             "class S2 { k: () => void; constructor() { this.k = (): void => {}; } }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "SEND01", "at": "await pau()", "start": 143, "end": 154, "related": [{ "at": "const s = new S2();", "start": 123, "end": 142 }] }
+            { "code": "SEND01", "at": "await pau()", "start": 102, "end": 113, "related": [{ "at": "const s = new S2();", "start": 82, "end": 101 }] }
           ]
         },
         {
           "name": "methods-type-argument-relies-11",
           "source": [
-            "import { Shared, Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
             "async function f(): Task<int32> { const s = new S2(); await pau(); s; return 1; }",
             "class S2 { v: Shared<Task<int32>>; constructor() { this.v = new Shared<Task<int32>>(pau()); } }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "SEND01", "at": "await pau()", "start": 151, "end": 162, "related": [{ "at": "const s = new S2();", "start": 131, "end": 150 }] },
-            { "code": "SEND01", "at": "s", "start": 164, "end": 165, "related": [{ "at": "const s = new S2();", "start": 131, "end": 150 }] }
+            { "code": "SEND01", "at": "await pau()", "start": 102, "end": 113, "related": [{ "at": "const s = new S2();", "start": 82, "end": 101 }] },
+            { "code": "SEND01", "at": "s", "start": 115, "end": 116, "related": [{ "at": "const s = new S2();", "start": 82, "end": 101 }] }
           ]
         }
       ]
@@ -508,42 +504,36 @@
         {
           "name": "each-type-argument-use-own-6",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "function f(): void { const s = new Shared<void>(1); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SIG01", "at": "void", "start": 85, "end": 89, "related": [] }
-          ]
+          "refused": [{ "code": "SIG01", "at": "void", "start": 42, "end": 46, "related": [] }]
         },
         {
           "name": "each-type-argument-use-own-7",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(s: Shared<P>): void { const j = move((): int32 => s.value.n); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "ARROW02", "at": "s.value.n", "start": 186, "end": 195, "related": [{ "at": "s: Shared<P>", "start": 136, "end": 148 }] }
+            { "code": "ARROW02", "at": "s.value.n", "start": 143, "end": 152, "related": [{ "at": "s: Shared<P>", "start": 93, "end": 105 }] }
           ]
         },
         {
           "name": "each-type-argument-use-own-8",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function f(s: Shared<P>): void { const j = move((): Shared<P> => copy(s)); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "ARROW02", "at": "s", "start": 195, "end": 196, "related": [{ "at": "s: Shared<P>", "start": 136, "end": 148 }] }
+            { "code": "ARROW02", "at": "s", "start": 152, "end": 153, "related": [{ "at": "s: Shared<P>", "start": 93, "end": 105 }] }
           ]
         },
         {
           "name": "each-type-argument-use-own-9",
           "source": [
-            "import { Shared } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
             "function see(n: int32): int32 { return n; }",
             "function f(s: owned<Shared<P>>): void { const j = move((): int32 => { see(s.value.n); const q = copy(s); return 1; }); }",
@@ -786,7 +776,6 @@
         {
           "name": "function-across-await-1",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "async function w(): Task<int32> { return 1; }",
             "export async function f(k: owned<int32>): Task<int32> { const g = move((): int32 => k); const a = await w(); return a + g(); }"
           ],
@@ -796,20 +785,19 @@
         {
           "name": "function-across-await-2",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "class Q { n: int32; constructor() { this.n = 0; } go(): int32 { return this.n; } run(k: () => void): void { k(); } }",
             "async function w(): Task<int32> { return 1; }",
             "export async function f(k: owned<Q>): Task<int32> { const g = move((): int32 => k.go()); const a = await w(); return a + g(); }"
           ],
           "library": true,
           "refused": [
-            { "code": "SEND01", "at": "const g = move((): int32 => k.go());", "start": 256, "end": 292, "related": [{ "at": "k()", "start": 149, "end": 152 }] }
+            { "code": "SEND01", "at": "const g = move((): int32 => k.go());", "start": 215, "end": 251, "related": [{ "at": "k()", "start": 108, "end": 111 }] }
           ]
         },
         {
           "name": "function-across-await-3",
           "modules": [
-            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function local(): int32;", "import { Task } from \"tsonic/resources\";", "async function w(): Task<int32> { return 1; }", "export async function f(): Task<int32> { const h: () => int32 = local; const a = await w(); return a + h(); }"], "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "reentrant": true, "independent": true, "parameters": [] }] } }
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function local(): int32;", "async function w(): Task<int32> { return 1; }", "export async function f(): Task<int32> { const h: () => int32 = local; const a = await w(); return a + h(); }"], "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "reentrant": true, "independent": true, "parameters": [] }] } }
           ],
           "library": true,
           "accepted": true
@@ -817,29 +805,29 @@
         {
           "name": "function-across-await-4",
           "modules": [
-            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function local(): int32;", "import { Task } from \"tsonic/resources\";", "async function w(): Task<int32> { return 1; }", "export async function f(): Task<int32> { const h: () => int32 = local; const a = await w(); return a + h(); }"], "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "reentrant": true, "parameters": [] }] } }
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function local(): int32;", "async function w(): Task<int32> { return 1; }", "export async function f(): Task<int32> { const h: () => int32 = local; const a = await w(); return a + h(); }"], "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "reentrant": true, "parameters": [] }] } }
           ],
           "library": true,
           "refused": [
-            { "code": "SEND01", "at": "await w()", "start": 208, "end": 217, "related": [{ "at": "const h: () => int32 = local;", "start": 168, "end": 197 }] },
-            { "code": "SEND01", "at": "h", "start": 230, "end": 231, "related": [{ "at": "const h: () => int32 = local;", "start": 168, "end": 197 }] }
+            { "code": "SEND01", "at": "await w()", "start": 167, "end": 176, "related": [{ "at": "const h: () => int32 = local;", "start": 127, "end": 156 }] },
+            { "code": "SEND01", "at": "h", "start": 189, "end": 190, "related": [{ "at": "const h: () => int32 = local;", "start": 127, "end": 156 }] }
           ]
         },
         {
           "name": "function-across-await-5",
           "modules": [
-            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function local(): int32;", "import { Task } from \"tsonic/resources\";", "async function w(): Task<int32> { return 1; }", "export async function f(): Task<int32> {", "  const h: () => int32 = local; const g = move((): int32 => h()); const a = await w(); return a + g();", "}"], "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "reentrant": true, "parameters": [] }] } }
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function local(): int32;", "async function w(): Task<int32> { return 1; }", "export async function f(): Task<int32> {", "  const h: () => int32 = local; const g = move((): int32 => h()); const a = await w(); return a + g();", "}"], "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "reentrant": true, "parameters": [] }] } }
           ],
           "library": true,
           "refused": [
-            { "code": "SEND01", "at": "await w()", "start": 244, "end": 253, "related": [{ "at": "const g = move((): int32 => h());", "start": 200, "end": 233 }] },
-            { "code": "SEND01", "at": "g", "start": 266, "end": 267, "related": [{ "at": "const g = move((): int32 => h());", "start": 200, "end": 233 }] }
+            { "code": "SEND01", "at": "await w()", "start": 203, "end": 212, "related": [{ "at": "const g = move((): int32 => h());", "start": 159, "end": 192 }] },
+            { "code": "SEND01", "at": "g", "start": 225, "end": 226, "related": [{ "at": "const g = move((): int32 => h());", "start": 159, "end": 192 }] }
           ]
         },
         {
           "name": "known-external-1",
           "modules": [
-            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function local(): int32;", "import { Task } from \"tsonic/resources\";", "async function w(): Task<int32> { return 1; }", "export async function f(): Task<int32> { const h: () => int32 = local; const g = move((): int32 => h()); const a = await w(); return a + g(); }"], "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "reentrant": true, "independent": true, "parameters": [] }] } }
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function local(): int32;", "async function w(): Task<int32> { return 1; }", "export async function f(): Task<int32> { const h: () => int32 = local; const g = move((): int32 => h()); const a = await w(); return a + g(); }"], "contract": { "instance": "app", "module": "entry", "revision": "reviewed-v1", "operations": [{ "start": 0, "mayFail": true, "reentrant": true, "independent": true, "parameters": [] }] } }
           ],
           "library": true,
           "accepted": true
@@ -855,7 +843,6 @@
         {
           "name": "function-across-await-6",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "async function w(): Task<int32> { return 1; }",
             "export async function f(): Task<int32> { const g = make(); const h = move(g); take(move(h)); return await w(); }",
             "function make(): () => void { return (): void => {}; }",
@@ -872,7 +859,6 @@
         {
           "name": "loan-inside-input-1",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "class C { n: int32; constructor() { this.n = 0; } }",
             "class V { c: borrow<C, c>; constructor(c: C) { this.c = c; } }",
             "async function w(): Task<int32> { return 1; }",
@@ -880,13 +866,12 @@
           ],
           "library": true,
           "refused": [
-            { "code": "SEND01", "at": "c", "start": 312, "end": 313, "related": [{ "at": "const c: borrow<C> = v.c;", "start": 254, "end": 279 }] }
+            { "code": "SEND01", "at": "c", "start": 271, "end": 272, "related": [{ "at": "const c: borrow<C> = v.c;", "start": 213, "end": 238 }] }
           ]
         },
         {
           "name": "loan-inside-input-2",
           "source": [
-            "import { Task } from \"tsonic/resources\";",
             "class C { n: int32; constructor() { this.n = 0; } }",
             "class V { c: borrow<C, c>; constructor(c: C) { this.c = c; } }",
             "async function w(): Task<int32> { return 1; }",
@@ -895,8 +880,8 @@
           ],
           "library": true,
           "refused": [
-            { "code": "SEND01", "at": "await w()", "start": 329, "end": 338, "related": [{ "at": "new V(d.c)", "start": 315, "end": 325 }] },
-            { "code": "SEND01", "at": "await w()", "start": 329, "end": 338, "related": [{ "at": "new V(d.c).c", "start": 315, "end": 327 }] }
+            { "code": "SEND01", "at": "await w()", "start": 288, "end": 297, "related": [{ "at": "new V(d.c)", "start": 274, "end": 284 }] },
+            { "code": "SEND01", "at": "await w()", "start": 288, "end": 297, "related": [{ "at": "new V(d.c).c", "start": 274, "end": 286 }] }
           ]
         }
       ]
@@ -907,12 +892,11 @@
         {
           "name": "sequence-start-1",
           "source": [
-            "import { Sequence } from \"tsonic/resources\";",
             "export function* f(k: owned<() => void>): Sequence<int32> { }"
           ],
           "library": true,
           "refused": [
-            { "code": "SEND01", "at": "*", "start": 60, "end": 61, "related": [{ "at": "k: owned<() => void>", "start": 64, "end": 84 }] }
+            { "code": "SEND01", "at": "*", "start": 15, "end": 16, "related": [{ "at": "k: owned<() => void>", "start": 19, "end": 39 }] }
           ]
         }
       ]

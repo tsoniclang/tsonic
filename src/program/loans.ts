@@ -10,7 +10,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../platform/l
 import type { Headers } from "../signatures/completed.js";
 import { FieldHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
-import { kindCallable, kindFixedArray, kindInterface, kindNominal, kindUnion } from "../types/domains.js";
+import { kindCallable, kindArray, kindInterface, kindNominal, kindUnion } from "../types/domains.js";
 import { expandOrigins } from "../types/origin-projection.js";
 import type { LoanPath, ResultBinding } from "../types/origins.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
@@ -109,7 +109,7 @@ function partCount(headers: Headers, type: TypeId): uint32 {
     const types = headers.types();
     const kind = types.kind(type);
     if (kind.same(kindUnion)) return types.alternativeCount(type);
-    if (kind.same(kindFixedArray)) return 1;
+    if (kind.same(kindArray)) return 1;
     if (!kind.same(kindNominal)) return 0;
     const owner = types.nominalOwner(type);
     if (types.layouts.empty(owner)) return 0;
@@ -123,7 +123,7 @@ function partOf(headers: Headers, type: TypeId, position: uint32): TypeId | null
     const types = headers.types();
     const kind = types.kind(type);
     if (kind.same(kindUnion)) return types.alternative(type, position);
-    if (kind.same(kindFixedArray)) return types.argument(type, 0);
+    if (kind.same(kindArray)) return types.argument(type, 0);
     const path = types.layouts.path(types.nominalOwner(type), position);
     if (!path.shape.subtree()) return null;
     const slot = path.slot;

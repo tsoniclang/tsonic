@@ -102,7 +102,7 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `BODY04` | This use requires an implicit copy that the value does not support. |
 | `BODY05` | Select a concrete callable before using it as a value. |
 | `CALL01` | This expression cannot be called. |
-| `CALL02` | No signature accepts this number of arguments. |
+| `CALL02` | No signature accepts this number of arguments, or an array has another number of elements. |
 | `CALL03` | The argument does not match its parameter. |
 | `CALL04` | No single overload is a better match than all the others. |
 | `CALL05` | This value cannot be used as a constructor. |

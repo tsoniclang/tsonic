@@ -110,7 +110,7 @@ class Input {
 }
 
 export function readSource(bytes: owned<InputBytes>): Input {
-    let project = createProject(false, true);
+    let project = createProject(false);
     limitSource(project, 1, 0xffff_ffff, 1000000, 1000);
     limitAnalysis(project, 128, 100000000, 1000);
     limitEvaluation(project, 10000, 128, 100000);
@@ -128,7 +128,7 @@ export function readSource(bytes: owned<InputBytes>): Input {
     let closure = new Closure();
     const syntax = closure.discover(move(input), roots, paths, positions, reports);
     if (syntax === null) throw new Error("Discovery failed");
-    const bindings = bindProject(move(syntax), closure, true, reports);
+    const bindings = bindProject(move(syntax), closure, reports);
     if (bindings === null) throw new Error("Binding failed");
     return new Input(move(bindings), move(reports));
 }

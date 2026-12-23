@@ -18,7 +18,7 @@ import { Misuse } from "./journal.js";
 import { type ListId, type ListRow, noReleases } from "./lists.js";
 import type { Holdings, Records } from "./records.js";
 import { givenBy, returnOf } from "./returns.js";
-import { empty, full, maybe, present, type State, type StateId, unfinished } from "./state.js";
+import { empty, maybe, present, settled, type State, type StateId, unfinished, whole } from "./state.js";
 import type { Subject, SubjectId } from "./subjects.js";
 
 // The way out of a scope for which the releases are asked.
@@ -89,13 +89,13 @@ function abandoned(records: mut<Records>, subject: SubjectId, call: Request): vo
 // The release of a slot or a field that can be there.
 function single(records: mut<Records>, held: Holdings, subject: SubjectId, call: Request): ListId {
     const duty = records.subjects.duty(subject);
-    if (duty.same(dutyNothing)) return noReleases();
+    const state = stateOf(records.subjects, held, subject);
+    if (duty.same(dutyNothing) || settled(state)) return noReleases();
     if (duty.same(dutyFinish)) {
         abandoned(records, subject, call);
         return noReleases();
     }
-    const flagged = stateOf(records.subjects, held, subject).same(maybe());
-    return records.lists.owner(subject, flagged);
+    return records.lists.owner(subject, state.same(maybe()));
 }
 
 // The fields of an unfinished object in order of declaration, and the state of each one.
@@ -124,7 +124,7 @@ class Fields {
         return count;
     }
 
-    missing(position: uint32): boolean { return !this.states.at(position).same(full()); }
+    missing(position: uint32): boolean { return !whole(this.states.at(position)); }
 }
 
 function fieldsOf(records: mut<Records>, held: Holdings, object: SubjectId): Fields {
@@ -149,7 +149,7 @@ function parts(records: mut<Records>, held: Holdings, fields: Fields, without: u
         const state = fields.states.at(position);
         const duty = records.subjects.duty(field);
         if (!present(state) || (without !== null && without === position)) continue;
-        const known = state.same(full()) || (without !== null && position < without);
+        const known = whole(state) || (without !== null && position < without);
         if (duty.same(dutyPlain)) plain.append(records.lists.owner(field, !known));
         if (!duty.same(dutyRelease)) continue;
         order.append(field);
@@ -170,7 +170,7 @@ function unfinishedObject(records: mut<Records>, held: Holdings, object: Subject
     const fields = fieldsOf(records, held, object);
     const duty = records.subjects.duty(object);
     const unsure = fields.unsure();
-    const whole = unsure === 0;
+    const complete = unsure === 0;
     for (let position: uint32 = 0; position < fields.subjects.count(); position += 1) {
         const field = fields.subjects.at(position);
         // If only this field can be missing, it is there together with the whole object.
@@ -179,7 +179,7 @@ function unfinishedObject(records: mut<Records>, held: Holdings, object: Subject
         if (records.subjects.duty(field).same(dutyFinish)) abandoned(records, field, call);
     }
     if (duty.same(dutyFinish) && !fields.some(empty())) abandoned(records, object, call);
-    if (whole && duty.same(dutyRelease)) return records.lists.owner(object, false);
+    if (complete && duty.same(dutyRelease)) return records.lists.owner(object, false);
     if (!duty.same(dutyRelease) || fields.some(empty())) return parts(records, held, fields, null, call);
     // From the last field that can be missing to the first one.
     let result = records.lists.owner(object, false);
@@ -223,7 +223,7 @@ function ending(records: mut<Records>, held: Holdings, object: SubjectId, call: 
     for (let position = records.subjects.fieldCount(object); position > 0; position -= 1) {
         const field = records.subjects.field(object, position - 1);
         const finished = records.subjects.duty(field).same(dutyFinish);
-        if (finished || stateOf(records.subjects, held, field).same(full())) list.append(owner(records, held, field, call));
+        if (finished || whole(stateOf(records.subjects, held, field))) list.append(owner(records, held, field, call));
         else lost(records, field, call);
     }
     return records.lists.join(move(list));
@@ -257,7 +257,7 @@ export function abandoning(records: mut<Records>, subject: SubjectId, edge: Edge
 export function replaced(records: mut<Records>, held: Holdings, subject: SubjectId, operation: OperationId): ListId {
     const state = stateOf(records.subjects, held, subject);
     const duty = records.subjects.duty(subject);
-    if (!present(state) || duty.same(dutyNothing)) return noReleases();
+    if (settled(state) || duty.same(dutyNothing)) return noReleases();
     if (!duty.same(dutyFinish)) return records.lists.owner(subject, state.same(maybe()));
     const site = records.span(operation);
     const related = records.source(subject, site);

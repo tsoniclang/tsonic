@@ -6,7 +6,7 @@
         {
           "name": "generator-star-belongs-ordinary-named-1",
           "source": [
-            "import { type int32 } from \"tsonic/core\"; import { type Sequence } from \"tsonic/resources\"; function* f(): Sequence<int32> { yield 1; }",
+            " function* f(): Sequence<int32> { yield 1; }",
             "export function main(): void {}"
           ],
           "accepted": true

@@ -75,6 +75,24 @@ and optional `finally` (at least one). The catch binding owns the error.
 Language faults such as bounds failure and lock reentry enter the same
 error path with a defined category and originating operation. No arbitrary
 foreign object or string throw. A provider must define its error translation.
+
+`error.message` is the text of an error, a `string` of its own. Reading it
+lends nothing and runs no code of a library. Nobody can change it, and an
+error has no other field. `new Error(text)` has the text that it was given.
+A language fault has a fixed text, the same on every target:
+
+| Fault | Text |
+| --- | --- |
+| an index is outside | `The index is out of range` |
+| division by zero, or its remainder | `Division by zero` |
+| a conversion that does not fit | `The value does not fit the type` |
+| a shift by the width of the type or more | `The shift count is out of range` |
+| `checked` arithmetic that does not fit | `The result does not fit the type` |
+| a lock that its owner takes again | `The lock is already held` |
+
+The text stays the same through `catch`, a new `throw`, `finally` and an
+evaluation in the compiler. An `Error` itself cannot be a constant.
+
 Process termination, host resource exhaustion and corrupted foreign state
 are not ordinary language exits. No guarantee of recovery from those events.
 

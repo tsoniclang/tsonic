@@ -14,7 +14,7 @@ import { mutablePassing, ownedPassing, readPassing, type PassingMode } from "../
 import { compareIdentity, PlainSubject } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
-import { ArrayValue, ArrowValue, Awaiting, Building, Element, FinFrom, Payload, Present, Projection, ResourceCall, Tested, View, Transfer, Calculation,
+import { ArrayValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Payload, Present, Projection, ResourceCall, Tested, View, Transfer, Calculation,
     Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, Read, StaticRead,
     ShortCircuit, Shown, type TypedExpression, UnaryCalculation, ValueCall } from "../typing/expressions.js";
 import { buildArray, finite, Snapshot } from "./arrays.js";
@@ -143,7 +143,7 @@ class Expressions {
                 this.push(new ConvertInput(id, op.element, ownedPassing));
                 this.push(new Visit(id, ownedPassing));
             }
-        } else if (is<FinFrom>(op)) this.push(new Visit(op.conversion.operand, ownedPassing));
+        } else if (is<IndexFrom>(op)) this.push(new Visit(op.conversion.operand, ownedPassing));
         else if (is<Choice>(op)) this.choose(rows, op, visit.mode ?? ownedPassing);
         else if (is<ShortCircuit>(op)) this.push(new Visit(op.left, ownedPassing));
         else if (is<Calculation>(op)) this.pair(op.left, op.right, ownedPassing);
@@ -282,7 +282,7 @@ class Expressions {
             value = invokeValue(frame, row, rows.expressions.at(op.callee).type, op, this.values);
         } else if (is<ArrayValue>(op)) {
             value = buildArray(frame, row, op, this.values);
-        } else if (is<FinFrom>(op)) {
+        } else if (is<IndexFrom>(op)) {
             value = finite(frame, row, op, popRow(this.values));
         } else if (is<Awaiting>(op)) {
             value = wait(frame, row, popRow(this.values));

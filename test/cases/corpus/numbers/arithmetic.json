@@ -30,7 +30,7 @@
           "library": true,
           "accepted": ["pair", "main"],
           "calls": [
-            { "call": "pair", "with": [0], "throws": "ZeroDivisor" },
+            { "call": "pair", "with": [0], "throws": "Division by zero" },
             { "call": "pair", "with": [-1], "gives": -2 },
             { "call": "pair", "with": [3], "gives": 0 }
           ]
@@ -721,7 +721,7 @@
             { "call": "flip", "with": [1], "gives": 65534 },
             { "call": "right", "with": [-8, 1], "gives": -4 },
             { "call": "logical", "with": [4294967288, 1], "gives": 2147483644 },
-            { "call": "right", "with": [1, 32], "throws": "ShiftRange" }
+            { "call": "right", "with": [1, 32], "throws": "The shift count is out of range" }
           ]
         }
       ]
@@ -768,7 +768,7 @@
       "cases": [
         {
           "name": "overflow-scope-uses-core-identity-1",
-          "source": "import {checked as protect} from \"tsonic/core\";function inc(value:int8):int8{return value+1;}function use(value:int16):int8{return (protect)(inc(int8(value - 1)) + 2);}export function main(): void {}",
+          "source": "function inc(value:int8):int8{return value+1;}function use(value:int16):int8{return (checked)(inc(int8(value - 1)) + 2);}export function main(): void {}",
           "accepted": true
         },
         {
@@ -777,11 +777,6 @@
           "library": true,
           "accepted": ["use", "main"],
           "calls": [{ "call": "use", "with": [127], "gives": -128 }]
-        },
-        {
-          "name": "overflow-scope-uses-core-identity-3",
-          "source": "import type { checked } from \"tsonic/core\";export function main(): void {}",
-          "refused": [{ "code": "LINK05", "at": "checked", "start": 14, "end": 21 }]
         },
         {
           "name": "overflow-scope-uses-core-identity-4",
@@ -820,17 +815,16 @@
         {
           "name": "scope-of-a-check",
           "source": [
-            "import {checked as protect} from \"tsonic/core\";",
             "function inc(value:int8):int8{return value+1;}",
-            "export function use(value:int16):int8{return (protect)(inc(int8(value - 1)) + 2);}"
+            "export function use(value:int16):int8{return (checked)(inc(int8(value - 1)) + 2);}"
           ],
           "library": true,
           "accepted": ["use"],
           "calls": [
             { "call": "use", "with": [1], "gives": 3 },
             { "call": "use", "with": [128], "gives": -126 },
-            { "call": "use", "with": [129], "throws": "Overflow" },
-            { "call": "use", "with": [126], "throws": "Overflow" }
+            { "call": "use", "with": [129], "throws": "The result does not fit the type" },
+            { "call": "use", "with": [126], "throws": "The result does not fit the type" }
           ]
         }
       ]

@@ -45,6 +45,7 @@ export const builtShared = new BuiltIn("create Shared", true);
 export const builtAtomic = new BuiltIn("create Atomic", true);
 export const builtMutex = new BuiltIn("create Mutex", true);
 export const builtError = new BuiltIn("create Error", false);
+export const builtErrorText = new BuiltIn("error text", false);
 export const builtWeaken = new BuiltIn("weaken", false);
 export const builtUpgrade = new BuiltIn("upgrade", false);
 export const builtLoad = new BuiltIn("load", false);

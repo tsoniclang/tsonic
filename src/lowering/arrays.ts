@@ -15,7 +15,7 @@ import { relationLess } from "../types/operators.js";
 import type { TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
-import type { ArrayValue, Element, ExpressionId, FinFrom, TypedExpression } from "../typing/expressions.js";
+import type { ArrayValue, Element, ExpressionId, IndexFrom, TypedExpression } from "../typing/expressions.js";
 import { argumentsOf } from "./calls.js";
 import type { Frame } from "./frame.js";
 import { unpin } from "./pins.js";
@@ -77,8 +77,8 @@ export class Snapshot implements ImplicitlyCopyable {
     }
 }
 
-// The success edge proves the number is a Fin. On failure the factory returns absence.
-export function finite(frame: mut<Frame>, row: TypedExpression, from: FinFrom, value: Taken | null): Taken | null {
+// The success edge proves that the number is an index. On failure the factory returns absence.
+export function finite(frame: mut<Frame>, row: TypedExpression, from: IndexFrom, value: Taken | null): Taken | null {
     if (value === null) return null;
     const length = lengthOf(frame, from.extent);
     const index = operand(frame, value);

@@ -71,6 +71,6 @@ The samples are complete programs. Those with a result are compiled and run, and
 ### Reference
 
 - [List of types](types.md)
-- [Standard modules](library.md)
+- [Names of the language](library.md)
 - [Compiler errors](errors.md)
 - [Targets](targets.md)

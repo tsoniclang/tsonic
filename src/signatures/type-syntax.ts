@@ -1,5 +1,5 @@
 import { type borrow, type ImplicitlyCopyable, is, Error, type mut, type uint32 } from "../platform/core.js";
-import { TypeApplication, GroupedType, UnionType, FunctionType } from "../syntax/type-syntax.js";
+import { ArrayType, TypeApplication, GroupedType, UnionType, FunctionType } from "../syntax/type-syntax.js";
 import { type Primitive, primitiveVoidType, primitiveBooleanType, primitiveStringType, primitiveNeverType,
     primitiveNullType, primitiveUndefinedType } from "../syntax/leaves.js";
 import { routineMethod, routineRequirement } from "../syntax/declaration-roles.js";
@@ -9,7 +9,7 @@ import { sameTypeId, type TypeId, type TypeRow, mutablePassing, ownedPassing, re
     ParameterList, type TypeList } from "../types/type-rows.js";
 import { Id } from "../base/id.js";
 import { issueSUSPEND01 } from "../diagnostics/codes.js";
-import { kindAbsence, kindBoolean, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../types/domains.js";
+import { kindAbsence, kindArray, kindBoolean, kindNever, kindSequence, kindString, kindTask, kindUInt32, kindVoid } from "../types/domains.js";
 import { conventionRoot, LoanPositions, CallableOrigins, resultBinding } from "./origins.js";
 import type { Bindings } from "../names/scopes.js";
 import type { StaticInput } from "../names/symbol.js";
@@ -194,6 +194,23 @@ export class TypeReader {
         return items.count() === 1 ? items.at(0) : types.union(items, reports, syntax.span(node));
     }
 
+    private array(this: mut<TypeReader>, node: NodeId, data: ArrayType, types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        const syntax = this.bindings.syntax();
+        const annotations: borrow<Annotations> = this.annotations;
+        const element = data.element.of(node);
+        let type = annotations.get(element);
+        if (type === null || !this.requirements.value(types, type, inputPosition, reports, syntax.span(element))) return null;
+        for (let slot = data.extents.count; slot > 0; slot -= 1) {
+            const extent = annotations.get(syntax.child(node, data.extents.first + slot - 1));
+            if (extent === null) return null;
+            this.items.clear();
+            this.items.append(type);
+            this.items.append(extent);
+            type = types.library(kindArray, this.items);
+        }
+        return type;
+    }
+
     resolve(this: mut<TypeReader>, node: NodeId, types: mut<Types>, reports: mut<Reports>): TypeId | null {
         const syntax = this.bindings.syntax();
         const kind = syntax.production(node);
@@ -215,6 +232,7 @@ export class TypeReader {
         }
         if (is<FunctionType>(kind)) return callable(this.bindings, new CallableSite(node, null), types, this.annotations, reports);
         if (is<UnionType>(kind)) return this.union(node, types, reports);
+        if (is<ArrayType>(kind)) return this.array(node, kind, types, reports);
         throw new Error("Unexpected type syntax");
     }
 }

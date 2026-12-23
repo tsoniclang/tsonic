@@ -117,8 +117,8 @@ executes arbitrary provider code to infer trust during compilation.
   that aliases cannot exist, or that a wrapper can be erased. Require
   compiler-understood native guarantees for those decisions. No package
   whitelist, trait-name optimization or compensating reflection.
-- Canonical library roles such as `Mutex`, `Shared`, `FixedArray` and
-  `Fin` have source contracts specified in these pages. Only the actual
+- Canonical library roles such as `Mutex`, `Shared`, arrays and
+  `Index` have source contracts specified in these pages. Only the actual
   selected library declarations receive those semantics. Their implementations
   are not arbitrary providers that can claim those roles in a manifest.
 - A JS target requires a real supported module with exactly compatible

@@ -1,5 +1,5 @@
 import { Id } from "../base/id.js";
-import { type BuiltIn, builtError, BuiltInTarget, type Call, SlotTarget, ValueTarget } from "../core/call.js";
+import { type BuiltIn, builtError, builtErrorText, BuiltInTarget, type Call, SlotTarget, ValueTarget } from "../core/call.js";
 import { CallableConstant } from "../core/constant.js";
 import { ordinaryForm } from "../core/function.js";
 import type { ClosureId, ClosureKey, ExternalId, ExternalKey, InstanceId, InstanceKey } from "../core/key.js";
@@ -15,7 +15,7 @@ import { give, lentConstant, owned, slotCell, Spot, take } from "./location.js";
 import type { Machine } from "./machine.js";
 import { NeededInstance, Prohibited } from "./outcome.js";
 import type { Source } from "./source.js";
-import { type Cell, CellPlace, emptyCell, ErrorValue, FunctionValue, type ObjectId, plainCell, ShownValue,
+import { type Cell, CellPlace, emptyCell, ErrorValue, FunctionValue, type ObjectId, plainCell, ShownValue, TextValue,
     type Value } from "./value.js";
 
 type Target = InstanceId | ClosureId | ExternalId | BuiltIn;
@@ -62,11 +62,10 @@ export function neededByCall(machine: Machine, source: Source, code: Verified, c
 }
 
 // Only ordinary functions of the program and the creation of an error may run.
-function permitted(source: Source, target: Target): boolean {
-    if (is<Id<ExternalKey>>(target)) return false;
+function permitted(source: Source, target: InstanceId | ClosureId | BuiltIn): boolean {
     if (is<Id<InstanceKey>>(target)) return source.instance(target).form.same(ordinaryForm);
     if (is<Id<ClosureKey>>(target)) return source.closure(target).form.same(ordinaryForm);
-    return target.same(builtError);
+    return target.same(builtError) || target.same(builtErrorText);
 }
 
 // The slots of a new body, or null if the account does not have enough.
@@ -132,16 +131,36 @@ function enter(machine: mut<Machine>, source: Source, account: mut<Account>, cal
     begin(machine, source, id, slots, environment);
 }
 
+// A new error with its text. Null if the account does not have enough.
+function created(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified, operation: Call): Cell | null {
+    const taken = code.body.rows.taken.at(code.body.rows.pool.at(operation.inputs, 0));
+    const cell = take(machine, source, account, code, taken);
+    if (cell === null) return null;
+    const text = cell.value;
+    if (!is<TextValue>(text)) throw new Error("Expected a text");
+    return plainCell(new ErrorValue(faultThrow, text.text, null));
+}
+
+// The text of an error.
+function told(machine: Machine, code: Verified, operation: Call): Cell {
+    const receiver = code.body.rows.taken.at(code.body.rows.pool.at(operation.inputs, 0));
+    if (!is<Id<Slot>>(receiver)) throw new Error("An error is no constant");
+    const value = behind(machine, slotCell(machine, code, receiver).value);
+    if (!is<ErrorValue>(value)) throw new Error("Expected an error");
+    return plainCell(new TextValue(value.text));
+}
+
 // Enters the body. The operation is complete when that ends, or here for an error that is created.
 export function call(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
     operation: Call): Prohibited | null {
     const target = targetOf(machine, source, code, operation);
-    if (!permitted(source, target)) return new Prohibited(machine.keepTrail(source));
+    if (is<Id<ExternalKey>>(target) || !permitted(source, target)) return new Prohibited(machine.keepTrail(source));
     if (is<Id<InstanceKey>>(target)) enter(machine, source, account, operation, target);
     else if (is<Id<ClosureKey>>(target)) enter(machine, source, account, operation, target);
     else {
-        // An error is created. Nothing can read its message, so it stays where it is.
-        if (operation.result !== null) give(machine, operation.result, plainCell(new ErrorValue(faultThrow, null)));
+        const cell = target.same(builtError) ? created(machine, source, account, code, operation) : told(machine, code, operation);
+        if (cell === null) return null;
+        if (operation.result !== null) give(machine, operation.result, cell);
         machine.advance(source);
     }
     return null;

@@ -2,7 +2,6 @@ import { Id } from "../base/id.js";
 import { issueLINK01, issueLINK02 } from "../diagnostics/codes.js";
 import { InputIssue } from "../diagnostics/input.js";
 import { type Problems } from "../diagnostics/admission.js";
-import { standardModule } from "./standard.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
@@ -103,7 +102,7 @@ export class ModulePaths {
             const mapping = input.mapping(position);
             const key = mapping.destination;
             const destination = lookupModule(input, key);
-            if (standardModule(mapping.specifier) !== null || destination === null || !packageExists(input, mapping.owner)
+            if (destination === null || !packageExists(input, mapping.owner)
                 || !validPackagePath(mapping.specifier)) return issues.invalid(InputIssue.mapping(key));
             appendRow(routes, new Address(mapping.owner, mapping.specifier, destination));
         }

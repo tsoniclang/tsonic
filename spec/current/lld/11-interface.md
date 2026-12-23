@@ -47,7 +47,6 @@ A number from outside is checked once, in `project/input` and `project/contracts
 
     export class SourceProject {
         readonly application: boolean;
-        readonly prelude: boolean;
         limits: InputLimits;
         inputs: List<SourceInput>;
         roots: List<ModuleKey>;
@@ -74,7 +73,7 @@ Keys of roots and mappings are texts, not positions, because a root that is miss
 
 | Function | Does |
 | --- | --- |
-| `createProject(application, prelude)` | a project without modules and limits |
+| `createProject(application)` | a project without modules and limits |
 | `limitSource(project, modules, bytes, nodes, diagnostics)`, `limitAnalysis(project, depth, work, instances)`, `limitEvaluation(project, steps, frames, bytes)` | sets one group of limits |
 | `addModule(project, instance, module, bytes)` | adds a module. Both paths are the name of the module. |
 | `nameModule(project, logical, diagnostic)` | other paths for the last module |

@@ -134,7 +134,7 @@ export class Bindings {
 
     decorator(id: DeclarationId): CoreDeclaration | null { return this.rows.decorators.at(id); }
 
-    finFactory(call: NodeId): CoreDeclaration | null { return this.rows.finFactory(this.tree, call); }
+    indexFactory(call: NodeId): CoreDeclaration | null { return this.rows.indexFactory(this.tree, call); }
 
     hasRequests(id: DeclarationId): boolean { return this.rows.required.lookup(id.position, 0) !== null; }
 
@@ -163,9 +163,9 @@ export class Bindings {
 
 }
 
-export function bindProject(syntax: owned<Syntax>, closure: Closure, prelude: boolean, reports: mut<Reports>): Bindings | null {
+export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null {
     if (reports.stopped() || !syntax.admitPass(chargeBinding, reports)) return null;
-    let declared = new Declarations(syntax, prelude);
+    let declared = new Declarations(syntax);
     if (!declared.collect(syntax, reports)) return null;
     const symbols = Links.bind(syntax, closure, declared.heads, reports);
     if (symbols === null) return null;

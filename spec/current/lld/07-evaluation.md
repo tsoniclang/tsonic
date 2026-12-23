@@ -79,7 +79,7 @@ A `trail` is a list of origins: the operation, then the calls that led to it, fr
 | `ObjectId` | an object of a class, an array |
 | `FunctionValue` | instance, closure or external function, and the environment object or null |
 | `ShownValue` | an interface value: delivery, the location of the object, and whether it owns the object |
-| `ErrorValue` | the fault, and the trail of the first time it was thrown, or null before that |
+| `ErrorValue` | the fault, its text, and the trail of the first time it was thrown, or null before that |
 | `Location` | a loan |
 
 A **cell** holds a value or is empty. If its type is a union, `arm` names the active arm. The value itself has no wrapper, so a loan of the payload is a loan of the same cell, and narrowing costs nothing. `Widen` sets the arm. If it converts from one union to another, the active arm must be one of the destination. Otherwise this is a fault of the compiler. For a loan this is the arm of what it refers to.
@@ -175,7 +175,7 @@ An error in a release does not end the list. The rest runs, and then the departu
 
 ## 7. What may not run
 
-`Prohibited` with the origin of the operation: a call of an external function, a call of a body that is a task or a sequence, `Start`, `Await`, `Yield`, and every built-in operation except creating an `Error`. The restriction counts when such an operation is reached, not when it is written.
+`Prohibited` with the origin of the operation: a call of an external function, a call of a body that is a task or a sequence, `Start`, `Await`, `Yield`, and every built-in operation except creating an `Error` and reading its text. The restriction counts when such an operation is reached, not when it is written.
 
 ## 8. Costs
 

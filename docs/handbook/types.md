@@ -53,9 +53,9 @@ After `extends` in a list of type parameters:
 
 A class can claim `Copyable` and `ImplicitlyCopyable` with `implements`. The compiler decides about the others.
 
-## In the standard modules
+## Types of the language
 
-`FixedArray`, `Fin`, `Shared`, `Weak`, `Atomic`, `Mutex`, `Error`, `Task` and `Sequence`. See [Standard modules](library.md).
+`T[N]`, `Index`, `Shared`, `Weak`, `Atomic`, `Mutex`, `Error`, `Task` and `Sequence`. See [Names of the language](library.md).
 
 ## Classes, not structures
 

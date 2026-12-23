@@ -4,7 +4,7 @@ import { Preparation, Requests, WrittenRange, type BodyAnnotation, argumentRole,
 import { isStaticLiteral } from "./static.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { Local, Uninitialized } from "../syntax/statement.js";
-import { TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
+import { ArrayType, TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
 import { type Primitive, primitiveSelfType } from "../syntax/leaves.js";
 import { Arrow, Call } from "../syntax/expression.js";
 import { routineStaticMethod, contractInterface, sequenceConstructorTarget, sequenceTypeArguments } from "../syntax/declaration-roles.js";
@@ -41,6 +41,15 @@ class SignatureWork {
         this.items = new IdList<TypeRow>();
         this.kinds = new Kinds();
     }
+}
+
+// The type that a local or a new array has in the source.
+function writtenType(syntax: Syntax, node: NodeId, self: TypeId | null): WrittenRange | null {
+    const form = syntax.production(node);
+    if (is<ArrayType>(form)) return WrittenRange.argument(syntax, node, self, false, true);
+    const annotation = is<Uninitialized>(form) ? form.annotation.of(node)
+        : is<Local>(form) && form.annotation !== null ? form.annotation.of(node) : null;
+    return annotation === null ? null : new WrittenRange(annotation.position, syntax.subtreeEnd(annotation), self, null, localRole);
 }
 
 export class SignatureFormation {
@@ -274,14 +283,10 @@ export class SignatureFormation {
                 position = form.body.of(target).position - 1;
                 continue;
             }
-            if (is<Local>(form) || is<Uninitialized>(form)) {
-                const annotation = is<Uninitialized>(form) ? form.annotation.of(target)
-                    : is<Local>(form) && form.annotation !== null ? form.annotation.of(target) : null;
-                if (annotation === null) continue;
-                const after = syntax.subtreeEnd(annotation);
-                if (!this.resolveRange(bindings, types,
-                    new WrittenRange(annotation.position, after, self, null, localRole), reports)) return false;
-                position = after - 1;
+            const written = writtenType(syntax, target, self);
+            if (written !== null) {
+                if (!this.resolveRange(bindings, types, written, reports)) return false;
+                position = written.end - 1;
                 continue;
             }
             if (!is<TypeSequence>(form)) continue;

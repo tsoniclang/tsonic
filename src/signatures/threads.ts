@@ -2,7 +2,7 @@ import { type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 }
 import { routineMethod } from "../syntax/declaration-roles.js";
 import { Routine, Field } from "../syntax/declaration.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
-import { kindApplication, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal,
+import { kindApplication, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal,
     kindSelf, kindSequence, kindShared, kindStaticValue, kindTask, kindTypeConstructor, kindUnion,
     kindVariable, kindVoid, kindWeak, kindWildcard } from "../types/domains.js";
 import { sendable, shareable, type ThreadCapability } from "../names/standard.js";
@@ -209,7 +209,7 @@ class Derivation {
                 for (let index: uint32 = 0; index < count; index += 1) {
                     this.demand(receiver, types.alternative(type, index), capability);
                 }
-            } else if (kind.same(kindFixedArray)) {
+            } else if (kind.same(kindArray)) {
                 if (!types.emptyExtent(types.extent(type))) this.demand(receiver, types.argument(type, 0), capability);
             } else if (kind.same(kindShared) || kind.same(kindWeak)) {
                 this.demand(receiver, types.argument(type, 0), sendable);

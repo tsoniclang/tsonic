@@ -122,7 +122,7 @@ export class ArrayValue implements ImplicitlyCopyable {
     }
 }
 
-export class FinFrom implements ImplicitlyCopyable {
+export class IndexFrom implements ImplicitlyCopyable {
     readonly conversion: Conversion;
     readonly extent: TypeId;
     readonly finite: TypeId;
@@ -386,6 +386,7 @@ export const createAtomic = new ResourceOperation("create Atomic");
 export const createMutex = new ResourceOperation("create Mutex");
 export const weakenShared = new ResourceOperation("weaken");
 export const upgradeWeak = new ResourceOperation("upgrade");
+export const readMessage = new ResourceOperation("error text");
 export const loadAtomic = new ResourceOperation("load");
 export const storeAtomic = new ResourceOperation("store");
 export const lockMutex = new ResourceOperation("lock");
@@ -435,7 +436,7 @@ export class Faulty implements ImplicitlyCopyable {
 }
 
 export type Meaning = Scalar | string | StaticRead | Required | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
-    | Element | ArrayValue | FinFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
+    | Element | ArrayValue | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
     | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {

@@ -11,11 +11,10 @@ import { moduleExportList, moduleTypeExport, moduleTypeImport, typeOnlyLink } fr
 import type { SyntaxFile } from "../syntax/file.js";
 import type { NameId, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Closure, Destination, ModuleTarget } from "./closure.js";
+import type { Closure, ModuleTarget } from "./closure.js";
 import { Components } from "./components.js";
 import { definitionName, nameId, spelling } from "./declaration.js";
 import type { Heads } from "./heads.js";
-import type { StandardModule } from "./standard.js";
 import { DeclaredType, firstSource, NamedLink, Targets, type TypeTarget, type ValueBinding } from "./symbol.js";
 
 class Edge implements ImplicitlyCopyable {
@@ -38,13 +37,13 @@ class Edge implements ImplicitlyCopyable {
         this.source = source;
         this.external = external;
         this.typeOnly = typeOnly || link.role.same(typeOnlyLink);
-        this.key = source === null || is<StandardModule>(source) ? null
+        this.key = source === null ? null
             : syntax.file(source.position).findName(spelling(syntax, requested));
     }
 }
 
 // Keep the first failed site even while the remaining edges are being
-// resolved. A later import cannot turn a broken group into a prelude lookup.
+// resolved. A later import cannot turn a broken group into a name of the language.
 class Waiting implements ImplicitlyCopyable {}
 class Resolved implements ImplicitlyCopyable {}
 
@@ -130,8 +129,8 @@ class Group {
     }
 }
 
-function missing(syntax: Syntax, heads: Heads, edge: Edge, source: Destination, reports: mut<Reports>): void {
-    if (!is<StandardModule>(source) && !syntax.file(source.position).parsed.complete()) return;
+function missing(syntax: Syntax, heads: Heads, edge: Edge, source: Id<SyntaxFile>, reports: mut<Reports>): void {
+    if (!syntax.file(source.position).parsed.complete()) return;
     const hidden = edge.key === null ? null : heads.definition(syntax, edge.key);
     const related = hidden === null ? null : syntax.span(definitionName(syntax, hidden));
     reports.report(Finding.named(issueLINK03, syntax.span(edge.requested), spelling(syntax, edge.requested), related));
@@ -268,8 +267,10 @@ export class Links {
             }
             return select(syntax, heads, edge, group.answer, reports);
         }
-        const direct = is<StandardModule>(source) ? heads.intrinsic(source, spelling(syntax, edge.requested))
-            : edge.key === null ? null : heads.direct(syntax, edge.key, edge.external);
+        const declared = edge.key === null ? null : heads.direct(syntax, edge.key, edge.external);
+        const absent = declared === null || (declared.type === null && declared.value === null);
+        // A list without a path can pass a name of the language on.
+        const direct = absent && !edge.external ? heads.language(spelling(syntax, edge.requested)) : declared;
         return select(syntax, heads, edge, direct, reports);
     }
 

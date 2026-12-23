@@ -237,9 +237,9 @@ are closed. A compound update must be able to put the actual result back.
 
 ```ts
 class Matrix<R extends comptime<uint32>, C extends comptime<uint32>> {
-    cells: FixedArray<FixedArray<float32, C>, R>;
+    cells: float32[R][C];
 
-    constructor(cells: owned<FixedArray<FixedArray<float32, C>, R>>) {
+    constructor(cells: owned<float32[R][C]>) {
         this.cells = move(cells);
     }
 
@@ -299,8 +299,8 @@ user function for this purpose.
 ```ts
 function readSamples<N extends comptime<uint32>>(
     microphone: mut<Microphone>
-): FixedArray<float32, N> {
-    let samples = new FixedArray<float32, N>();
+): float32[N] {
+    let samples = new float32[N]();
     for (let index: uint32 = 0; index < N; index += 1) {
         samples[index] = microphone.read();
     }
@@ -311,7 +311,7 @@ function readSamples<N extends comptime<uint32>>(
 - A static value parameter occupies a generic slot. Its declared scalar
   domain is a fixed-width integer or boolean. Accept a fitting literal,
   another static parameter or a named constant of that domain at
-  that type-argument position. The name denotes its bound value there, not
+  that type-argument position. The extent of an array accepts the same. The name denotes its bound value there, not
   a same-spelled type. An expression such as `N + 1` is an expression, not
   TypeScript type syntax. Compute it as a named constant where closed; do
   not invent angle-bracket arithmetic, type-level expression strings or a
@@ -325,13 +325,15 @@ function readSamples<N extends comptime<uint32>>(
   because a caller happens to pass the same number. Factor a common parameter
   into the signature. No dependent pattern matching, proof terms, implicit
   equation solver or arbitrary runtime integer in a type.
-- `FixedArray<T,N>` has exactly N directly stored elements. Empty is legal,
-  owns no T, has no valid index and requires no dummy T. The empty-argument
-  constructor is defined for zero extent and elements with a specified
-  implicit zero (numeric, boolean false or a type admitting absence).
-  Other elements require exactly N initialized elements supplied in order
-  to the library constructor. This is an extent-indexed constructor
-  signature, not a variadic call mechanism for user functions. Never invent
+- `T[N]` has exactly N directly stored elements. `T[R][C]` is an array of R
+  arrays of C elements, so the first index is the first extent. Empty is legal,
+  owns no T, has no valid index and requires no dummy T. `new T[N]()` is
+  defined for zero extent and for elements with a specified implicit zero
+  (numeric, boolean false, a type admitting absence, or an array of these).
+  For other elements write a literal: `[a, b]` has exactly N elements,
+  evaluated in order. Its element type is the one that its place expects.
+  Without one it is the type of the elements, which must be the same, and
+  number literals are `int32`. `[]` needs an expected type. Never invent
   an empty handle. Finish or unwind each element like an owned field.
   Distinguish valid dimensions from target storage and address-size limits.
 - An ordinary index has type `uint32`. A statically known out-of-range
@@ -339,15 +341,15 @@ function readSamples<N extends comptime<uint32>>(
   faults if outside. For a formal N a constant-index validity requirement
   depending on N is attached to that checked use and checked at specialization.
   Direct indexing, bound validity and disjointness are three separate facts.
-- `Fin<N>` is a bounded unsigned index into [0,N). The trusted library
-  constructor `Fin.from<N>(i)` takes `uint32` and returns `Fin<N> | null`;
-  no unchecked constructor or unchecked conversion. `Fin<0>` has no values.
-  An index known to be `Fin<N>` needs no new check at a matching extent.
+- `Index<N>` is a bounded unsigned index into [0,N). The trusted library
+  constructor `Index.from<N>(i)` takes `uint32` and returns `Index<N> | null`;
+  no unchecked constructor or unchecked conversion. `Index<0>` has no values.
+  An index known to be `Index<N>` needs no new check at a matching extent.
   No implicit relation between different extents, no assertion of disjointness.
 
 ```ts
-function read(values: FixedArray<float32, 4>, index: uint32): float32 | null {
-    const bounded = Fin.from<4>(index);
+function read(values: float32[4], index: uint32): float32 | null {
+    const bounded = Index.from<4>(index);
     if (bounded === null) return null;
     return values[bounded];
 }
@@ -358,7 +360,7 @@ function read(values: FixedArray<float32, 4>, index: uint32): float32 | null {
 ```ts
 function square(value: uint32): uint32 { return value * value; }
 const extent: uint32 = comptime(square(8));
-type Tile = FixedArray<float32, extent>;
+type Tile = float32[extent];
 ```
 
 `comptime(expr)` requests a value now. A module constant already has the

@@ -1,6 +1,6 @@
 # Low-level design, part 9: tasks, sequences, locks, threads and external operations
 
-This part covers `async`, `await`, `function*`, `yield`, the types of `tsonic/resources`, `using`, the check of what may go to another thread, and calls of external operations with their contracts.
+This part covers `async`, `await`, `function*`, `yield`, `Task`, `Sequence`, `Shared`, `Weak`, `Atomic` and `Mutex`, `using`, the check of what may go to another thread, and calls of external operations with their contracts.
 
 ## 1. Files
 

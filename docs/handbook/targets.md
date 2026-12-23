@@ -13,7 +13,7 @@ The meaning of a program does not depend on the platform. The compiler checks th
 - Whole numbers up to 32 bits are JavaScript numbers. The generated code keeps them in range.
 - `int64` and `uint64` are `BigInt`. They are exact and slower than the smaller types. Use them where the range is needed.
 - `float32` is rounded after each operation, as on other platforms.
-- A `FixedArray` of numbers is a typed array.
+- An array of numbers is a typed array.
 - Memory of objects is freed by JavaScript. [Cleanup](cleanup.md) still runs at the exact place that the language says.
 - Borrows, origins and moves do not exist in the output.
 

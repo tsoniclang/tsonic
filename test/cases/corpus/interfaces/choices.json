@@ -285,7 +285,6 @@
         {
           "name": "choice-parameter-21",
           "source": [
-            "import { operators } from \"tsonic/core\";",
             "interface S { area(): int32; }",
             "class A implements S { area(): int32 { return 1; } }",
             "class B implements S { area(): int32 { return 2; } }",
@@ -294,13 +293,12 @@
           ],
           "library": true,
           "refused": [
-            { "code": "BODY03", "at": "new B()", "start": 377, "end": 384, "related": [{ "at": "new A()", "start": 367, "end": 374 }] }
+            { "code": "BODY03", "at": "new B()", "start": 336, "end": 343, "related": [{ "at": "new A()", "start": 326, "end": 333 }] }
           ]
         },
         {
           "name": "choice-parameter-22",
           "source": [
-            "import { operators } from \"tsonic/core\";",
             "interface S { area(): int32; }",
             "class A implements S { area(): int32 { return 1; } }",
             "class B implements S { area(): int32 { return 2; } }",
@@ -309,7 +307,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "BODY03", "at": "new B()", "start": 317, "end": 324, "related": [{ "at": "new A()", "start": 307, "end": 314 }] }
+            { "code": "BODY03", "at": "new B()", "start": 276, "end": 283, "related": [{ "at": "new A()", "start": 266, "end": 273 }] }
           ]
         }
       ]
@@ -732,7 +730,6 @@
         {
           "name": "behind-interface-1",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "interface S { area(): int32; }",
             "class A implements S { area(): int32 { throw new Error(\"x\"); } }",
             "function m<T extends S>(t: T): int32 { return t.area(); }",
@@ -741,14 +738,13 @@
           ],
           "library": true,
           "refused": [
-            { "code": "FINISH02", "at": "return t.area();", "start": 242, "end": 258, "related": [{ "at": "t: owned<T>", "start": 220, "end": 231 }] },
-            { "code": "FINISH02", "at": "t.area()", "start": 249, "end": 257, "related": [{ "at": "t: owned<T>", "start": 220, "end": 231 }] }
+            { "code": "FINISH02", "at": "return t.area();", "start": 200, "end": 216, "related": [{ "at": "t: owned<T>", "start": 178, "end": 189 }] },
+            { "code": "FINISH02", "at": "t.area()", "start": 207, "end": 215, "related": [{ "at": "t: owned<T>", "start": 178, "end": 189 }] }
           ]
         },
         {
           "name": "behind-interface-2",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "interface S { area(): int32; }",
             "class A implements S { area(): int32 { throw new Error(\"x\"); } }",
             "function m<T extends S>(t: T): int32 { return t.area(); }",

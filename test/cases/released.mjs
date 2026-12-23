@@ -13,7 +13,8 @@ export async function released(directory) {
         async call(project, calls) {
             const output = emit(api, project, [...new Set(calls.map(row => row.call))]);
             if (output.project === null) return { failed: output.diagnostic.code + " " + output.diagnostic.message };
-            return callAll(await store(output.project), calls);
+            const answer = await callAll(await store(output.project), calls);
+            return { ...answer, calls: answer.calls?.map(row => ({ ...row, ...(faults[row.throws] === undefined ? {} : { throws: faults[row.throws] }) })) };
         },
     };
 }
@@ -30,24 +31,62 @@ function contractOf(api, { instance, module, revision, text, operations }) {
 const marked = (path, position) => path === "" ? "" : position + ":" + path;
 const unmarked = path => path === null ? null : path.replace(/^\d+:/, "");
 
-export function build(api, { modules, roots, library, maps, prelude, limits }) {
+// An error of 0.2.0 has the kind of the fault as its message. The language has a text for each kind now.
+const faults = {
+    Bounds: "The index is out of range", ConversionRange: "The value does not fit the type", Overflow: "The result does not fit the type",
+    ShiftRange: "The shift count is out of range", ZeroDivisor: "Division by zero",
+};
+
+// 0.2.0 knows these names only by import.
+const imported = ["Atomic", "Error", "Guard", "Mutex", "Sequence", "Shared", "Task", "Weak"];
+const bare = text => text.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, " ");
+const declares = (text, name) => new RegExp(`\\b(?:class|interface|type|function|const|let)\\s+${name}\\b|\\bimport\\b[^;]*\\b${name}\\b[^;]*;`).test(text);
+
+// The import stands in front of the first line. `outcomeOf` takes its length off again.
+const sourceOf = ({ text, bytes }) => text === undefined ? Buffer.from(bytes).toString() : text;
+
+function header(row) {
+    const text = sourceOf(row);
+    if (text === null) return "";
+    const code = bare(text), names = imported.filter(name => new RegExp(`\\b${name}\\b`).test(code) && !declares(code, name));
+    return names.length === 0 ? "" : `import { ${names.join(", ")} } from "tsonic/resources"; `;
+}
+
+function readied(row) {
+    const added = header(row), { contract } = row;
+    if (added === "") return row;
+    return {
+        ...row, bytes: Buffer.from(added + sourceOf(row)),
+        contract: contract === null ? null : { ...contract, text: added + contract.text,
+            operations: contract.operations.map(operation => ({ ...operation, start: operation.start + added.length })) },
+    };
+}
+
+// 0.2.0 has no array with brackets, no `Index` and no text of an error, so such a project has no reference.
+export function comparable({ modules }) {
+    return modules.every(row => sourceOf(row) === null || !/\[|\bIndex\b|\.message\b/.test(bare(sourceOf(row))));
+}
+
+export function build(api, { modules, roots, library, maps, limits }) {
     const keys = new Map(modules.map(row => [row.instance + "\0" + row.module, api.moduleKey(row.instance, row.module)]));
     const key = ([instance, module]) => keys.get(instance + "\0" + module) ?? api.moduleKey(instance, module);
-    const inputs = modules.map((row, i) => api.projectSource(key([row.instance, row.module]), row.logical, marked(row.path, i), row.bytes,
+    const inputs = modules.map(readied).map((row, i) => api.projectSource(key([row.instance, row.module]), row.logical, marked(row.path, i), row.bytes,
         row.contract === null ? null : contractOf(api, row.contract)));
     const mappings = maps.map(([owner, specifier, target]) => api.mapModule(owner, specifier, key(target)));
     const ceilings = api.projectLimits(...dimensions.map(name => limits[name]));
-    return library ? api.library(roots.map(key), inputs, mappings, ceilings, prelude)
-        : api.application(key(roots[0]), inputs, mappings, ceilings, prelude);
+    return library ? api.library(roots.map(key), inputs, mappings, ceilings, true)
+        : api.application(key(roots[0]), inputs, mappings, ceilings, true);
 }
 
-function diagnosticOf(api, result, index, moduleOf) {
+function diagnosticOf(api, result, index, moduleOf, addedTo) {
     const related = Array.from({ length: api.relatedCount(result, index) }, (_, n) => ({
-        module: moduleOf(api.relatedPath(result, index, n)), start: api.relatedStart(result, index, n), end: api.relatedEnd(result, index, n),
+        module: moduleOf(api.relatedPath(result, index, n)), start: api.relatedStart(result, index, n) - addedTo(api.relatedPath(result, index, n)),
+        end: api.relatedEnd(result, index, n) - addedTo(api.relatedPath(result, index, n)),
     }));
+    const added = addedTo(api.diagnosticPath(result, index));
     return {
         code: api.diagnosticCode(result, index), module: moduleOf(api.diagnosticPath(result, index)),
-        start: api.diagnosticStart(result, index), end: api.diagnosticEnd(result, index), related,
+        start: api.diagnosticStart(result, index) - added, end: api.diagnosticEnd(result, index) - added, related,
         expected: api.diagnosticExpected(result, index), actual: api.diagnosticActual(result, index),
         spelling: api.diagnosticSpelling(result, index), production: api.diagnosticProduction(result, index),
     };
@@ -66,11 +105,12 @@ function exportsOf(api, result, project) {
 
 export function outcomeOf(api, result, project) {
     const paths = new Map(project.modules.map((row, i) => [marked(row.path, i), [row.instance, row.module]]));
+    const added = new Map(project.modules.map((row, i) => [marked(row.path, i), header(row).length]));
     switch (api.outcomeKind(result)) {
         case "Accepted":
             return { accepted: exportsOf(api, result, project) };
         case "Rejected":
-            return { refused: Array.from({ length: api.diagnosticCount(result) }, (_, i) => diagnosticOf(api, result, i, path => paths.get(path) ?? null)) };
+            return { refused: Array.from({ length: api.diagnosticCount(result) }, (_, i) => diagnosticOf(api, result, i, path => paths.get(path) ?? null, path => added.get(path) ?? 0)) };
         case "Limited":
             return { limited: { dimension: api.limitDimension(result), used: api.limitUsed(result), requested: String(api.limitRequested(result)) } };
         default:

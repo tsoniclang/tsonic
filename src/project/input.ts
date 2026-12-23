@@ -136,7 +136,6 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
         || (size === 1 && !rowAt(project.roots, 0).valid())) {
         return problems.invalid(InputIssue.envelope("root"));
     }
-    if (!validFlag(project.prelude)) return problems.invalid(InputIssue.envelope("prelude"));
     const limits = checkedLimits(project.limits, problems);
     if (limits === null) return null;
     const count = rowCount(project.inputs);
@@ -148,6 +147,6 @@ export function admit(project: SourceProject, problems: mut<Problems>): Admitted
     if (routes === null) return null;
     const catalog = readCatalog(project.inputs, problems);
     if (catalog === null) return null;
-    const selection = new Selection(project.application, project.prelude, move(roots));
+    const selection = new Selection(project.application, move(roots));
     return new AdmittedProject(move(selection), limits, move(catalog), move(routes));
 }

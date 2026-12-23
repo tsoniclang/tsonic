@@ -14,7 +14,7 @@ The same storage can be seen as a union or as the arm that a test established. A
 | typing/narrowing | Arm facts, forks, invalidation, loop inputs and continuing exits | Loans, moves and cleanup |
 | typing/patterns | Selection of a type test, presence check and matched alternatives | Union normalization |
 | typing/coalesce | Selected type and grants for the present and absent cases | Evaluation order |
-| typing/arrays | Fixed extents, construction, subscripts and Fin checks | Runtime representation |
+| typing/arrays | Fixed extents, construction, literals, subscripts and `Index` checks | Runtime representation |
 | lowering/tasks | Pending evaluations, projections, branch destinations and incoming values | Choosing which expression to evaluate next |
 | lowering/unions | Test, payload step and widening | Selection of a source arm |
 | lowering/coalesce | Single evaluation and conditional result of coalescing | Type inference |
@@ -59,9 +59,9 @@ A layout follows every alternative and every element type. A releasable union ha
 
 ## 6. Arrays and checks
 
-Recognize the resolved collection declaration. A closed `FixedArray<T, N>` has a type id, element type and extent. Check all supplied values in order against T. Use `ArrayBuild` for those values or `ArrayFill` when the zero value is defined. Reject an invalid arity or unavailable default with CALL02. Closed numeric, boolean and nullable elements admit their language defaults. Type and value argument errors use the same SIG and CALL rules as other calls.
+A closed `T[N]` has a type id, element type and extent. Check all supplied values in order against T. Use `ArrayBuild` for those values or `ArrayFill` when the zero value is defined. Reject a wrong count or an unavailable default with CALL02. Numbers, `boolean`, types with `null` and arrays of these have a default. [Part 17](17-arrays.md) has the rules of a literal.
 
-A subscript has an array, index, element type and a proof or a required check. A known unsigned index outside the extent gives INDEX01 at the index with the array as related position. An invalid subject or index type gives INDEX02. A literal still goes through the unsigned numeric checks. A `Fin<N>` proves the bound for its extent. `Fin.from<N>` returns the checked value or absence. A dynamic unsigned index without proof needs a `Bound` before the element is used.
+A subscript has an array, index, element type and a proof or a required check. A known unsigned index outside the extent gives INDEX01 at the index with the array as related position. An invalid subject or index type gives INDEX02. A literal still goes through the unsigned numeric checks. An `Index<N>` proves the bound for its extent. `Index.from<N>` returns the checked value or absence. A dynamic unsigned index without proof needs a `Bound` before the element is used.
 
 Prepare the receiver and index once, in order. The array is [pinned](00-core-and-program.md) while the index is evaluated, so the index cannot change it or make a narrowed one absent. A nonconstant index is a snapshot in a slot. Use that slot in the check and in every `ElementStep` for this use. A simple assignment prepares the address before its value. A compound assignment holds the same exclusive loan throughout. Reading or lending an element respects the receiver's access. Moving an element out is MOVE01. An unwritable destination gives FIELD06.
 

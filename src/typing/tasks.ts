@@ -5,7 +5,7 @@ import type { Subscript } from "./arrays.js";
 import type { TypedRows } from "./body.js";
 import { Fork } from "./narrowing.js";
 import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import type { Binary, Unary } from "../syntax/expression.js";
+import type { ArrayLiteral, Binary, Unary } from "../syntax/expression.js";
 import type { CoreDeclaration } from "../names/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Invocation, LiteralInput } from "./calls.js";
@@ -53,6 +53,28 @@ export class Alternatives implements ImplicitlyCopyable {
     readonly request: Request;
 
     constructor(request: Request) { this.request = request; }
+}
+
+// An array with its elements in brackets.
+export class Listed implements ImplicitlyCopyable {
+    readonly request: Request;
+    readonly data: ArrayLiteral;
+
+    constructor(request: Request, data: ArrayLiteral) {
+        this.request = request;
+        this.data = data;
+    }
+}
+
+// The first element that is more than a number. Its type is the type of all elements.
+export class FirstElement implements ImplicitlyCopyable {
+    readonly array: Listed;
+    readonly position: uint32;
+
+    constructor(array: Listed, position: uint32) {
+        this.array = array;
+        this.position = position;
+    }
 }
 
 // `callee` is the whole member expression.
@@ -165,4 +187,11 @@ export class Require implements ImplicitlyCopyable {
     }
 }
 
-export type Task = Require | Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Alternatives | Apply;
+// An operand that has its value already.
+export class Ready implements ImplicitlyCopyable {
+    readonly id: ExpressionId;
+
+    constructor(id: ExpressionId) { this.id = id; }
+}
+
+export type Task = Ready | FirstElement | Require | Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Alternatives | Apply;

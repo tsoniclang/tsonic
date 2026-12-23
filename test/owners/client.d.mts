@@ -123,7 +123,6 @@ export class Check {
 export class AdmittedProject {
     private constructor(); private readonly brand: void;
     limits(): ProjectLimits;
-    readonly prelude: boolean;
     rootCount(): uint32;
     count(): uint32;
     keyAt(position: uint32): ModuleKey;
@@ -487,7 +486,7 @@ export class ValueBinding {
     constant(): DeclarationId | null;
 }
 
-export function createProject(application: boolean, prelude: boolean): SourceProject;
+export function createProject(application: boolean): SourceProject;
 export function limitSource(project: mut<SourceProject>, modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32): void;
 export function limitAnalysis(project: mut<SourceProject>, depth: uint32, work: uint32, instances: uint32): void;
 export function limitEvaluation(project: mut<SourceProject>, steps: uint32, frames: uint32, bytes: uint32): void;
@@ -501,7 +500,7 @@ export function addParameter(project: mut<SourceProject>, normal: string, failur
 export function requireCondition(project: mut<SourceProject>, condition: string, obligation: string | null): void;
 export function requireObligation(project: mut<SourceProject>, obligation: string): void;
 export function admit(project: SourceProject, problems: mut<Problems>): AdmittedProject | null;
-export function bindProject(syntax: owned<Syntax>, closure: Closure, prelude: boolean, reports: mut<Reports>): Bindings | null;
+export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null;
 export function comparison(operator: NumericOperator): boolean;
 export function decodeSource(bytes: InputBytes, byteLimit: uint32): Choice<SourceText, boolean>;
 export function encodeLiteral(value: Literal, negative: boolean, domain: NumericDomain): NumericBits | null;

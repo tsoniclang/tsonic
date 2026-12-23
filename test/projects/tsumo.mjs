@@ -54,7 +54,7 @@ async function project(folder) {
         providers.push(...providersFor(row, "../native/" + name + ".mjs", evidence));
     }
     return {
-        modules, roots: [[instance, "src/main.ts"]], library: true, maps: [], prelude: true, limits, exports: entries, worker: false, providers,
+        modules, roots: [[instance, "src/main.ts"]], library: true, maps: [], limits, exports: entries, worker: false, providers,
         files: { ...files, "client.mjs": client(folder, await sitesOf(folder)) }, runs: [{ arguments: ["client.mjs"] }],
     };
 }

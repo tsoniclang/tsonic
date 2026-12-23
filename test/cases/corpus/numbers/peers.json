@@ -312,7 +312,7 @@
             { "call": "readShifted", "gives": 6 },
             { "call": "readOther", "gives": 12 },
             { "call": "shift", "with": [7], "gives": 128 },
-            { "call": "shift", "with": [8], "throws": "ShiftRange" }
+            { "call": "shift", "with": [8], "throws": "The shift count is out of range" }
           ]
         },
         {

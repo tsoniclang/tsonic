@@ -76,15 +76,13 @@ function lastRow<Row>(rows: mut<List<Row>>): mut<Row, rows> {
 
 export class SourceProject {
     readonly application: boolean;
-    readonly prelude: boolean;
     limits: InputLimits;
     inputs: List<SourceInput>;
     roots: List<ModuleKey>;
     mappings: List<Route>;
 
-    constructor(application: boolean, prelude: boolean) {
+    constructor(application: boolean) {
         this.application = application;
-        this.prelude = prelude;
         this.limits = new InputLimits();
         this.inputs = createList<SourceInput>();
         this.roots = createList<ModuleKey>();

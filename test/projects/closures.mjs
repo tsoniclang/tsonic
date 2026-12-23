@@ -2,7 +2,6 @@ import { limits } from "../cases/read.mjs";
 
 // Programs with closures that a number selects. The same number always gives the same program. About half of them are refused.
 const declarations = [
-    'import { move } from "tsonic/core";',
     "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { this.n = 0; } }",
     "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n + 1; } }",
     "function eat(r: owned<R>): int32 { return r.n; }",
@@ -105,7 +104,7 @@ export function closureText(seed) {
 
 function closure(seed) {
     const place = ["app", "entry"], row = { instance: "app", module: "entry", logical: "entry", path: "entry.ts", bytes: Buffer.from(closureText(seed)), contract: null };
-    return { modules: [row], roots: [place], library: true, maps: [], prelude: true, limits, exports: ["run"], worker: false, providers: [],
+    return { modules: [row], roots: [place], library: true, maps: [], limits, exports: ["run"], worker: false, providers: [],
         files: { "client.mjs": 'import { run } from "./out/@entry";\nfor (const a of [1, 6]) for (const b of [true, false]) console.log(run(a, b));\n' }, runs: [{ arguments: ["client.mjs"] }] };
 }
 

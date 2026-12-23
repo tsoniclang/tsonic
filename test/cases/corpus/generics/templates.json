@@ -109,21 +109,21 @@
       "cases": [
         {
           "name": "generic-function-that-loops",
-          "source": "import {type int32,type owned} from \"tsonic/core\";function stop<T>(value:owned<T>):T {for(;;){}}export function f(run:boolean):int32 {return run?stop<int32>(1):2;}",
+          "source": "function stop<T>(value:owned<T>):T {for(;;){}}export function f(run:boolean):int32 {return run?stop<int32>(1):2;}",
           "library": true,
           "accepted": ["f"],
           "calls": [{ "call": "f", "with": [false], "gives": 2 }]
         },
         {
           "name": "generic-method-that-throws",
-          "source": "import type {int32} from \"tsonic/core\";import {Error} from \"tsonic/resources\";class Box<T> {value:int32;constructor(value:int32){this.value=value;}take():Box<T>|null {throw new Error(\"empty\");}}export function f(run:boolean):int32 {const box=new Box<boolean>(3);if(run){const next=box.take();return next===null?1:next.value;}return box.value;}",
+          "source": "class Box<T> {value:int32;constructor(value:int32){this.value=value;}take():Box<T>|null {throw new Error(\"empty\");}}export function f(run:boolean):int32 {const box=new Box<boolean>(3);if(run){const next=box.take();return next===null?1:next.value;}return box.value;}",
           "library": true,
           "accepted": ["f"],
           "calls": [{ "call": "f", "with": [false], "gives": 3 }]
         },
         {
           "name": "arrow-in-generic-function-that-loops",
-          "source": "import type {int32} from \"tsonic/core\";function make<T>(step:()=>T):int32 {return 1;}function use<T>():int32 {return make<T>(():T=>{for(;;){}});}export function f():int32 {return use<boolean>();}",
+          "source": "function make<T>(step:()=>T):int32 {return 1;}function use<T>():int32 {return make<T>(():T=>{for(;;){}});}export function f():int32 {return use<boolean>();}",
           "library": true,
           "accepted": ["f"],
           "calls": [{ "call": "f", "gives": 1 }]

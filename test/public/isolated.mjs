@@ -17,7 +17,7 @@ const bytes = text => "new Uint8Array([" + new TextEncoder().encode(text) + "])"
 const client = new SourceTextModule(`
     import * as api from "@tsonic/host";
     function check(bytes) {
-        const project = api.createProject(false, true);
+        const project = api.createProject(false);
         api.limitSource(project, 1, 1024, 256, 10);
         api.limitAnalysis(project, 128, 100000, 10);
         api.limitEvaluation(project, 1000, 50, 65536);

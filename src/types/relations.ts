@@ -2,7 +2,7 @@ import type { Types } from "./formation.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { IdList } from "../base/id-list.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
-import { kindAbsence, kindBoolean, kindFin, kindNever, kindNominal, kindShared, kindString, kindUnion, kindVariable,
+import { kindAbsence, kindBoolean, kindIndex, kindNever, kindNominal, kindShared, kindString, kindUnion, kindVariable,
     kindVoid, kindWeak } from "./domains.js";
 import { type TransferCapability, copyable, implicitlyCopyable } from "../names/standard.js";
 import { type TypeId, type TypeRow } from "./type-rows.js";
@@ -54,7 +54,8 @@ export function joinAbsence(types: mut<Types>, left: TypeId, right: TypeId,
     return types.union(pair, reports, site);
 }
 
-function copyArm(types: Types, type: TypeId, requirement: CopyRequirement): boolean {
+// For a type that is no union.
+export function offersCopy(types: Types, type: TypeId, requirement: CopyRequirement): boolean {
     const kind = types.kind(type);
     if (kind.same(kindNominal) || kind.same(kindVariable)) {
         const variable = kind.same(kindVariable) ? types.variable(type) : null;
@@ -62,15 +63,15 @@ function copyArm(types: Types, type: TypeId, requirement: CopyRequirement): bool
         return grantsTransfer(offered, requirement.grant);
     }
     if (kind.same(kindShared) || kind.same(kindWeak)) return !requirement.grant.implicit();
-    return kind.numeric() || kind.same(kindFin) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindAbsence) || kind.same(kindNever);
+    return kind.numeric() || kind.same(kindIndex) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindAbsence) || kind.same(kindNever);
 }
 
 export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean {
-    if (!types.kind(type).same(kindUnion)) return copyArm(types, type, requirement);
+    if (!types.kind(type).same(kindUnion)) return offersCopy(types, type, requirement);
     const count = types.alternativeCount(type);
     if (!reports.admitWork(chargeRelation, count, site)) return false;
     for (let index: uint32 = 0; index < count; index += 1) {
-        if (!copyArm(types, types.alternative(type, index), requirement)) return false;
+        if (!offersCopy(types, types.alternative(type, index), requirement)) return false;
     }
     return true;
 }

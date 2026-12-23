@@ -7,6 +7,7 @@ import { Finding } from "../diagnostics/finding.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { Siblings } from "../syntax/children.js";
 import { Constructor, Contract, Parameter, Routine } from "../syntax/declaration.js";
 import { contractClass, ordinaryParameter, routineMethod, sequenceOriginMap,
     sequenceTypeArguments } from "../syntax/declaration-roles.js";
@@ -19,15 +20,14 @@ import { operatorKey } from "../syntax/operators.js";
 import { Identifier } from "../syntax/production.js";
 import { Block, ForLoop, Handler } from "../syntax/statement.js";
 import type { Syntax } from "../syntax/tree.js";
-import { GroupedType, TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
+import { ArrayType, GroupedType, TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
 import { Captures } from "./captures.js";
-import { typeRole, valueRole, type CoreCatalog, type CoreDeclaration } from "./core.js";
+import { typeRole, valueRole, type CoreDeclaration } from "./core.js";
 import { Scopes, nameId, spelling, type Declaration, type DeclarationId } from "./declaration.js";
 import { Inputs, parameters, typeParameters } from "./inputs.js";
 import type { Links } from "./links.js";
 import { LexicalNames, Region } from "./locals.js";
 import { Operators, type Declarations } from "./members.js";
-import { coreModule, libraryFin } from "./standard.js";
 import { Absence, BinderValue, ClassValue, ConstantValue, DeclaredType, Family, LocalValue, ParameterValue,
     firstSource, type TypeTarget, type ValueBinding } from "./symbol.js";
 
@@ -81,14 +81,14 @@ export class Resolution {
         return variableName(syntax, site) ? this.values.at(site) : null;
     }
 
-    finFactory(syntax: Syntax, call: NodeId): CoreDeclaration | null {
+    indexFactory(syntax: Syntax, call: NodeId): CoreDeclaration | null {
         const node = ungroup(syntax, syntax.child(call, 0));
         const member = syntax.production(node);
         if (!is<Member>(member) || spelling(syntax, member.name.of(node)) !== "from") return null;
         const base = ungroup(syntax, member.receiver.of(node));
         if (!variableName(syntax, base)) return null;
         const value = this.values.at(base);
-        return is<CoreDeclaration>(value) && value.isCollection() && value.denotes(libraryFin) ? value : null;
+        return is<CoreDeclaration>(value) && value.isIndex() ? value : null;
     }
 }
 
@@ -136,8 +136,7 @@ export class Resolver {
         if (this.links.broken(name, false) || this.links.importedType(name) !== null) return null;
         const label = spelling(this.syntax, site);
         if (label === "undefined") return new Absence();
-        const core: borrow<CoreCatalog> = this.declared.heads.core;
-        return core.prelude ? valueRole(core.lookup(coreModule, label)) : null;
+        return valueRole(this.declared.heads.core.lookup(label));
     }
 
     private operator(this: mut<Resolver>, method: DeclarationId, site: NodeId): boolean {
@@ -199,8 +198,7 @@ export class Resolver {
         }
     }
 
-    private extent(this: mut<Resolver>, owner: DeclarationId, list: NodeId): void {
-        const site = this.syntax.child(list, this.syntax.childCount(list) - 1);
+    private extent(this: mut<Resolver>, owner: DeclarationId, site: NodeId): void {
         this.rows.inputs.markExtent(site);
         this.candidate(owner, site, null);
     }
@@ -231,7 +229,10 @@ export class Resolver {
                 const first = this.syntax.child(site, 2);
                 return this.origin(site, first);
             }
-            if (type.isCollection() && count === type.arity() + 1) this.extent(owner, site);
+            if (type.isIndex() && count === 2) {
+                const size = this.syntax.child(site, 1);
+                this.extent(owner, size);
+            }
         } else if (is<DeclaredType>(type)) {
             const list = typeParameters(this.syntax, type.site);
             if (list !== null) this.argumentsOf(owner, site, list, 1);
@@ -253,9 +254,7 @@ export class Resolver {
         let target: TypeTarget | null = this.rows.inputs.variable(this.syntax, owner, name)
             ?? this.links.type(this.declared.heads, name);
         if (target === null && this.links.broken(name, false)) return true;
-        if (target === null && this.declared.heads.core.prelude) {
-            target = typeRole(this.declared.heads.core.lookup(coreModule, label));
-        }
+        if (target === null) target = typeRole(this.declared.heads.core.lookup(label));
         if (target === null) {
             if (this.rows.inputs.pending(site)) this.missing.append(site);
             else if (this.rows.inputs.source(this.syntax, site) === null) return this.unknown(site);
@@ -282,9 +281,9 @@ export class Resolver {
         if (is<ClassValue>(value)) {
             const list = typeParameters(this.syntax, this.syntax.definition(value.owner.position));
             if (list !== null) this.argumentsOf(owner, application, list, 1);
-        } else if (is<CoreDeclaration>(value) && value.isCollection()
-            && this.syntax.childCount(application) === value.arity() + 1) {
-            this.extent(owner, application);
+        } else if (is<CoreDeclaration>(value) && value.isIndex() && this.syntax.childCount(application) === 2) {
+            const size = this.syntax.child(application, 1);
+            this.extent(owner, size);
         }
     }
 
@@ -334,19 +333,28 @@ export class Resolver {
             if (is<CoreDeclaration>(target) && target.isPatternOperation()) {
                 this.patternCall = call;
                 this.patternEnd = this.syntax.subtreeEnd(site);
-            } else if (target === null && this.syntax.childCount(site) === 1 && this.rows.finFactory(this.syntax, call) !== null) {
-                this.extent(owner, site);
+            } else if (target === null && this.syntax.childCount(site) === 1 && this.rows.indexFactory(this.syntax, call) !== null) {
+                const size = this.syntax.child(site, 0);
+                this.extent(owner, size);
                 return;
             }
         }
         if (site.position >= this.patternEnd) this.argumentsOf(owner, site, null, 0);
     }
 
-    private wildcards(this: mut<Resolver>, site: NodeId, application: TypeApplication): void {
+    private array(this: mut<Resolver>, owner: DeclarationId, site: NodeId, data: ArrayType): void {
+        this.wildcards(site, new Siblings(0, data.extents.count + 1));
+        for (let slot: uint32 = 0; slot < data.extents.count; slot += 1) {
+            const size = this.syntax.child(site, data.extents.first + slot);
+            this.extent(owner, size);
+        }
+    }
+
+    private wildcards(this: mut<Resolver>, site: NodeId, inputs: Siblings): void {
         const call = this.patternCall;
         if (call === null || site.position >= this.patternEnd) return;
-        for (let slot: uint32 = 0; slot < application.inputs.count; slot += 1) {
-            let argument = this.syntax.child(site, application.inputs.first + slot);
+        for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
+            let argument = this.syntax.child(site, inputs.first + slot);
             while (true) {
                 const data = this.syntax.production(argument);
                 if (is<GroupedType>(data)) argument = data.inner.of(argument);
@@ -437,7 +445,8 @@ export class Resolver {
         if (is<Arrow>(data)) this.markArrow(site, data);
         else if (is<Handler>(data)) this.pendingCatch = site;
         else if (is<Call>(data)) this.markCall(site, data);
-        else if (is<TypeApplication>(data)) this.wildcards(site, data);
+        else if (is<TypeApplication>(data)) this.wildcards(site, data.inputs);
+        else if (is<ArrayType>(data)) this.array(owner, site, data);
         else if (is<TypeSequence>(data)) {
             if (data.role.same(sequenceOriginMap)) {
                 if (!this.reports.report(Finding.plain(issueSIG08, this.syntax.span(site), null))) return false;

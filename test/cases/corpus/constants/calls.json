@@ -325,7 +325,7 @@
           "accepted": ["f", "main", "readOut"],
           "calls": [
             { "call": "readOut", "gives": 5 },
-            { "call": "f", "with": [1], "throws": "ZeroDivisor" }
+            { "call": "f", "with": [1], "throws": "Division by zero" }
           ]
         }
       ]

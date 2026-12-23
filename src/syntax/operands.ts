@@ -6,13 +6,14 @@ import { parameter } from "./declaration-data.js";
 import { sequence } from "./type-data.js";
 import { chargeExpression, chargeParameter, chargeType } from "../diagnostics/dimensions.js";
 import { type Terminal, tokenArrow, tokenColon, tokenComma, tokenFloat, tokenGreater, tokenInteger,
-    tokenLParen, tokenLess, tokenRParen, tokenString } from "./terminals.js";
+    tokenLBracket, tokenLParen, tokenLess, tokenRParen, tokenString } from "./terminals.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type mut, type uint32 } from "../platform/core.js";
 import { Children, type Completions } from "./events.js";
 import { binding, failure, unsupported, keyword, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
-import { readResult, readType, readTypeArgument } from "./types.js";
+import { arrayTarget } from "./lookahead.js";
+import { readArray, readResult, readType, readTypeArgument } from "./types.js";
 import { ArrowHead, allowsArrow, prefix, type Operation } from "./precedence.js";
 
 function literal(kind: Terminal): boolean {
@@ -21,7 +22,7 @@ function literal(kind: Terminal): boolean {
 
 export function startsExpression(scanner: Scanner): boolean {
     const kind = scanner.kind();
-    if (prefix(scanner) !== null || literal(kind)) return true;
+    if (prefix(scanner) !== null || literal(kind) || kind.same(tokenLBracket)) return true;
     return word(kind) && (!reserved(scanner) || keyword(scanner, "this") || keyword(scanner, "new")
         || keyword(scanner, "true") || keyword(scanner, "false") || keyword(scanner, "null"));
 }
@@ -94,6 +95,11 @@ export function construction(scanner: mut<Scanner>, events: mut<Completions>, de
     reports: mut<Reports>): boolean {
     const first = events.count();
     if (!reports.enter(chargeExpression, depth, scanner.span()) || !scanner.scan(reports)) return false;
+    if (arrayTarget(scanner)) {
+        if (!readArray(scanner, events, reports, depth + 1)) return false;
+        if (!scanner.kind().same(tokenLParen)) return failure(scanner, reports, "LParen", "Expression");
+        return scanner.scan(reports);
+    }
     if (!word(scanner.kind()) || reserved(scanner)) return failure(scanner, reports, "BindingName", "Expression");
     const name = scanner.span();
     if (!reports.admitNodes(chargeExpression, 2, name)) return false;

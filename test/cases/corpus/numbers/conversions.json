@@ -104,8 +104,8 @@
             { "call": "readLargestSigned", "gives": { "integer": "9223372036854774784" } },
             { "call": "readLargestUnsigned", "gives": { "integer": "18446744073709549568" } },
             { "call": "asUint8", "with": [-0.875], "gives": 0 },
-            { "call": "asUint8", "with": [-1], "throws": "ConversionRange" },
-            { "call": "asUint8", "with": [256], "throws": "ConversionRange" },
+            { "call": "asUint8", "with": [-1], "throws": "The value does not fit the type" },
+            { "call": "asUint8", "with": [256], "throws": "The value does not fit the type" },
             { "call": "asInt8", "with": [127.999], "gives": 127 }
           ]
         },

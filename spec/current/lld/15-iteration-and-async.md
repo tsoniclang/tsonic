@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Tasks and sequences](09-concurrency.md) · [Resources](../RESOURCES.md) · [Ownership](../OWNERSHIP.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Not built yet. A name or an operation that the text calls proposed can still change, in the design first.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: the text of an error (section 5) and generic code (section 7). The rest is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
 
 ## 1. `for…of`
 
@@ -116,6 +116,8 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 
 1. **An arm without a value owes nothing.** After `if (row === null)` nothing is left to finish on that way, for every `T`. The compiler reports FINISH02 today, against RESOURCES. The place stays readable and is not treated as moved. The other way still owes the value.
 2. **A copyable value never has to be finished.** This is already true for every class that may be copied, but part 5 does not let generic code rely on it. The rule becomes: with `T extends Copyable` or `ImplicitlyCopyable`, a value can be dropped and overwritten. Its release, its loans and its rules for threads stay. For other `T` nothing changes. This changes part 5, section on open ownership, and one case.
+
+Both are built: the first in [part 3](03-ownership.md), section 2, the second in [part 5](05-generics.md#open-ownership). The first one holds for every arm that owes nothing, not only for `null`.
 
 Not part of this PR: moving a field out of an owned object without putting something back (`return move(box.item)`). It is refused on purpose today. Allowing it is a change of the language with its own design: the order in which the other fields are released, conditions, errors in between, `@drop` and `@finish`.
 

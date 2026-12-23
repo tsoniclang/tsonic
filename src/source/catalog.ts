@@ -57,25 +57,21 @@ export class Route implements ImplicitlyCopyable {
 
 export class Selection {
     readonly application: boolean;
-    readonly prelude: boolean;
     readonly roots: List<ModuleKey>;
 
-    constructor(application: boolean, prelude: boolean, roots: owned<List<ModuleKey>>) {
+    constructor(application: boolean, roots: owned<List<ModuleKey>>) {
         this.application = application;
-        this.prelude = prelude;
         this.roots = move(roots);
     }
 }
 
 export class AdmittedProject {
-    readonly prelude: boolean;
     private readonly selection: Selection;
     private readonly routes: List<Route>;
     private readonly bounds: ProjectLimits;
     private catalog: Catalog;
 
     constructor(selection: owned<Selection>, limits: ProjectLimits, catalog: owned<Catalog>, routes: owned<List<Route>>) {
-        this.prelude = selection.prelude;
         this.selection = move(selection);
         this.bounds = limits;
         this.catalog = move(catalog);

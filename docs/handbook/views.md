@@ -3,8 +3,6 @@
 A class can hold a place that belongs to something else. The field has the type `borrow<T>` or `mut<T>`.
 
 ```ts run example() = 25
-import { FixedArray } from "tsonic/collections";
-
 class Counter {
     slot: mut<int32>;
     constructor(slot: mut<int32>) { this.slot = slot; }
@@ -13,7 +11,7 @@ class Counter {
 }
 
 export function example(): int32 {
-    let row = new FixedArray<int32, 3>(10, 20, 30);
+    let row: int32[3] = [10, 20, 30];
     let middle = new Counter(row[1]);
     middle.add(5);
     return row[1];            // 25

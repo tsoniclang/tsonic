@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { intended } from "./intended.mjs";
 import { judge } from "./judge.mjs";
-import { readCases } from "./read.mjs";
+import { projectOf, readCases } from "./read.mjs";
 
 const usage = "Usage: node test/cases/run.mjs current [NAME ...] | released PACKAGE [NAME ...] | agree";
 const agreed = new URL("agreed.txt", import.meta.url);
@@ -10,12 +10,18 @@ if (!["current", "released", "agree"].includes(mode) || mode === "released" && w
     throw new Error(usage);
 }
 
-const compiler = mode === "released" ? await (await import("./released.mjs")).released(words.shift()) : (await import("./current.mjs")).current;
+const old = mode === "released" ? await import("./released.mjs") : null;
+const compiler = old === null ? (await import("./current.mjs")).current : await old.released(words.shift());
 const results = ["agrees", "differs"];
 
 async function judged(choices) {
     const rows = [];
-    for (const { name, content } of await readCases(choices)) rows.push({ name, content, ...await judge(compiler, content) });
+    let without = 0;
+    for (const { name, content } of await readCases(choices)) {
+        if (old !== null && !old.comparable(projectOf(content))) without += 1;
+        else rows.push({ name, content, ...await judge(compiler, content) });
+    }
+    if (old !== null) console.log(without + " cases without a reference: 0.2.0 does not have their syntax");
     return rows;
 }
 

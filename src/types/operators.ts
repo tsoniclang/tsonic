@@ -7,19 +7,28 @@ import type { EvaluationFault, ArithmeticPolicy as ArithmeticName } from "../pla
 
 class Fault implements ImplicitlyCopyable {
     readonly label: EvaluationFault;
+    // What `error.message` gives.
+    readonly text: string;
 
-    constructor(label: EvaluationFault) { this.label = label; }
+    constructor(label: EvaluationFault, text: string) {
+        this.label = label;
+        this.text = text;
+    }
+
     same(other: Fault): boolean { return this.label === other.label; }
 }
 
 export type { Fault };
 
-export const faultOverflow = new Fault("Overflow");
-export const faultZeroDivisor = new Fault("ZeroDivisor");
-export const faultShiftRange = new Fault("ShiftRange");
-export const faultConversionRange = new Fault("ConversionRange");
-export const faultBounds = new Fault("Bounds");
-export const faultThrow = new Fault("Throw");
+export const faultOverflow = new Fault("Overflow", "The result does not fit the type");
+export const faultZeroDivisor = new Fault("ZeroDivisor", "Division by zero");
+export const faultShiftRange = new Fault("ShiftRange", "The shift count is out of range");
+export const faultConversionRange = new Fault("ConversionRange", "The value does not fit the type");
+export const faultBounds = new Fault("Bounds", "The index is out of range");
+// The program gives the text.
+export const faultThrow = new Fault("Throw", "");
+// No evaluation takes a lock, so this is no fault of one. A backend uses the text.
+export const reentryText = "The lock is already held";
 
 class ArithmeticPolicy implements ImplicitlyCopyable {
     readonly label: ArithmeticName;

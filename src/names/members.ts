@@ -143,10 +143,10 @@ export class Declarations {
     members: Members;
     heads: Heads;
 
-    constructor(syntax: Syntax, prelude: boolean) {
+    constructor(syntax: Syntax) {
         this.rows = new Arena<Declaration>();
         this.members = new Members(syntax.definitionCount());
-        this.heads = new Heads(syntax, prelude);
+        this.heads = new Heads(syntax);
     }
 
     private insert(this: mut<Declarations>, syntax: Syntax, position: uint32): DeclarationId | null {

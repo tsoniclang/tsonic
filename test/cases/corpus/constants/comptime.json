@@ -5,17 +5,10 @@
       "cases": [
         {
           "name": "explicit-scalar-request-has-one-1",
-          "source": "import {comptime as now, uint64} from \"tsonic/core\";export function width():uint64{return (now)(18446744073709551615);}export function main(): void {}",
-          "prelude": false,
+          "source": "export function width():uint64{return (comptime)(18446744073709551615);}export function main(): void {}",
           "library": true,
           "accepted": ["width", "main"],
           "calls": [{ "call": "width", "gives": { "integer": "18446744073709551615" } }]
-        },
-        {
-          "name": "explicit-scalar-request-has-one-2",
-          "source": "const flag=comptime(true);export function main(): void {}",
-          "prelude": false,
-          "refused": [{ "code": "BIND04", "at": "comptime", "start": 11, "end": 19 }]
         }
       ]
     },

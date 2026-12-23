@@ -4,7 +4,7 @@ This is the design that the compiler is built to. Code that differs from it is a
 
 The language is described in the other chapters of this folder. The design does not change it.
 
-Parts 13 to 18 of the low-level design are agreed and not built yet. This chapter describes the compiler with them. A sentence that is not true of the code yet is marked with *(not built)*.
+Parts 13 to 18 of the low-level design are agreed and not completely built yet. This chapter describes the compiler with them. A sentence that is not true of the code yet is marked with *(not built)*.
 
 ## 1. Stages
 
@@ -102,7 +102,7 @@ Sets without data (punctuation, operators, numeric domains) are not unions of em
 
 **A library of a platform** *(not built)* is a module like every other one after collecting: text, one contract for each external operation, and a link for the backend. No stage asks where a module came from. A question that a stage has about a declaration has a place in the description, and a missing answer is either a careful value that only forbids more, or the declaration is left out with a reason. ([Descriptions](lld/14-descriptions.md))
 
-**Names of the language** *(not built)* are in no module. A name is looked up in the file, then in the language, then in the ambient modules of the package. Syntax leads to a role of the language directly and not through a name.
+**Names of the language** are in no module. A name is looked up in the file, then in the language, then in the ambient modules of the package *(ambient modules: not built)*. Syntax leads to a role of the language directly and not through a name.
 
 ## 4. Typing
 
@@ -157,7 +157,7 @@ Which operations can fail is a property of the operation, defined once in core. 
 
 Structured regions, not a graph of blocks: JavaScript and Mojo have no goto, and rules join only at Choose, Loop, Protect and Leave. One walker (`core/walk`) defines execution order. Nothing else does.
 
-**Values of many elements** *(not built)*. `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
+**Values of many elements.** `T[N]` is a value with its elements in place. *(The others are not built:)* `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
 
 A loan says two things that can differ: what it may **reach**, and what it **excludes** while it lives.
 
@@ -275,7 +275,7 @@ Example of the intended style (lowering/coalesce.ts):
 
 ## 11. Differences from the released compiler 0.2.0
 
-Parts 13 to 18 also change the language *(not built)*. Programs for 0.2.0 have to be changed: the modules `tsonic/core`, `tsonic/collections`, `tsonic/resources` and the option `prelude` are gone, `FixedArray<T, N>` is `T[N]`, and `Fin<N>` is `Index<N>`. There is no second way to write them. The released compiler builds the first generation, so the source of the compiler itself takes these names from `platform/core` until the next release ([modules](lld/13-modules.md), section 12).
+Parts 13 to 18 also change the language. Programs for 0.2.0 have to be changed: the modules `tsonic/core`, `tsonic/collections`, `tsonic/resources` and the option `prelude` are gone, `FixedArray<T, N>` is `T[N]`, and `Fin<N>` is `Index<N>`. There is no second way to write them. The released compiler builds the first generation, so the source of the compiler itself takes these names from `platform/core` until the next release ([modules](lld/13-modules.md), section 12).
 
 The other differences:
 
@@ -335,11 +335,14 @@ The other differences:
 - For `const x = true || input`, a rejected `comptime(x)` identifies the runtime input `input`. This location stays the same if an earlier `if (x)` tested the value. In that case 0.2.0 pointed to the whole initializer.
 - If neither operand fits a declared operator, each has its own CALL03, as in a call. The previous compiler reported the first one.
 - After a refused declaration, a body that mentions it, also through other declarations, is not checked until the declaration is right. All other bodies still get their type findings. The previous compiler checked every body and could report what only follows from the first error. ([Evaluation](lld/07-evaluation.md#independent-failures))
-- A refused expression gives one finding. The previous compiler could add another one for its type arguments, for example KIND03 at the `4` in `FixedArray<boolean, 4>` if `FixedArray` is not imported, or for the arguments of a call whose function is unknown.
+- A refused expression gives one finding. The previous compiler could add another one for its type arguments, for example for the arguments of a call whose function is unknown.
 - After `x += f(x)` the place `x` has the type of the result, also if the assignment itself is refused. The previous compiler took it as unknown.
 - In the choice between candidates, a missing return in the body of an arrow does not count if the body asks for a `comptime` answer that is not known yet. Two candidates that both stay are CALL04. The previous compiler reported CALL03 for some of these.
 - Copying a number in an evaluation charges no bytes, because it allocates nothing. A loop that only computes numbers, such as `while (true) { n = 1 - n; }`, ends with the limit `evaluationSteps`. The previous compiler charged bytes for each value and could end it with `evaluationBytes`. ([Evaluation](lld/07-evaluation.md))
 - Calling a name that is no function is CALL01 at the name, also with type arguments: `n<int32>()` for a constant `n`. The previous compiler reported SIG03 at the type arguments.
+- The message of an error that the language makes is a text, for example `Division by zero`. In 0.2.0 it was the name of the fault, `ZeroDivisor`. ([Failure](lld/08-failure.md))
+- A value of an open type that can be copied never has to be finished, so `function f<T extends Copyable>(value: owned<T>): void {}` is accepted. The previous compiler reported FINISH02. ([Generics](lld/05-generics.md#open-ownership))
+- A test of a union ends the duty to finish only for the choice that it decides, and only if no arm that is left has a release. After `if (w === null && b) return;`, and where a test leaves an arm with a `@drop` hook, FINISH02 stays. The previous compiler accepted both. ([Ownership](lld/03-ownership.md), section 2)
 - Generic definitions are proved before the bodies that the program reaches. If a generic definition has an ownership finding, those of ordinary functions follow when it is corrected. The previous compiler reported both together. ([Evaluation](lld/07-evaluation.md))
 - If the shift width of a function that runs during evaluation is out of range, only NUM04 at the width is reported, not also the constant whose evaluation reached it.
 - The operands of `&`, `|`, `^` and shifts receive the expected type also if it is a union and both are literals: `const x: uint32 | null = 1 | 2`. The previous compiler gave them the default type. ([Values](VALUES.md))

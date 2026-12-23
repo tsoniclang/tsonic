@@ -760,7 +760,6 @@
         {
           "name": "nested-and-later-loops-6",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function gate(item:int32):never{for(;;){}}",
             "function gate(item:int32|null):boolean{return false;}",
             "function risk():void{throw new Error(\"a\");}",
