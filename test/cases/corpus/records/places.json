@@ -375,6 +375,81 @@
           "calls": [{ "call": "run", "with": [], "gives": 21 }]
         }
       ]
+    },
+    {
+      "rule": "The type of a place before the assignment",
+      "cases": [
+        {
+          "name": "an-element-of-a-place-that-is-not-there-yet",
+          "source": [
+            "export function run(): int64 { let x: int64[] | null = null; [x, x[0]] = [[int64(3)], 5]; return x[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "5", "start": 86, "end": 87, "related": [{ "at": "x", "start": 65, "end": 66 }] }
+          ]
+        },
+        {
+          "name": "a-field-of-a-place-that-is-not-there-yet",
+          "source": [
+            "export function run(): int64 { let x: { n: int64 } | null = null; [x, x.n] = [{ n: int64(3) }, 5]; return x.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "5", "start": 95, "end": 96, "related": [{ "at": "x", "start": 35, "end": 36 }] }
+          ]
+        },
+        {
+          "name": "an-element-of-a-later-place-with-its-type",
+          "source": [
+            "export function run(): int64 { let x: int64[] | null = null; [x, x[0]] = [[int64(3)], int64(5)]; return x[0]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": { "integer": "5" } }]
+        },
+        {
+          "name": "a-field-of-a-later-place-with-its-type",
+          "source": [
+            "export function run(): int64 { let x: { n: int64 } | null = null; [x, x.n] = [{ n: int64(3) }, int64(5)]; return x.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": { "integer": "5" } }]
+        },
+        {
+          "name": "an-index-that-ends-what-is-known-of-the-value",
+          "source": [
+            "function edit(n: mut<int32 | null>): uint32 { n = null; return 0; }",
+            "export function run(): int32 { let n: int32 | null = 4; let xs: int32[] = [0]; if (n === null) return 0; [xs[edit(n)]] = [n + 1]; return xs[0]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 5 }]
+        },
+        {
+          "name": "a-use-after-an-index-that-ends-what-is-known",
+          "source": [
+            "function edit(n: mut<int32 | null>): uint32 { n = null; return 0; }",
+            "export function run(): int32 { let n: int32 | null = 4; let xs: int32[] = [0]; if (n === null) return 0; [xs[edit(n)]] = [n + 1]; return n + xs[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "n", "start": 205, "end": 206, "related": [] }
+          ]
+        },
+        {
+          "name": "an-earlier-element-ends-what-is-known",
+          "source": [
+            "function edit(n: mut<int32 | null>): uint32 { n = null; return 0; }",
+            "export function run(): int32 { let n: int32 | null = 4; let i: uint32 = 0; let m = 0; if (n === null) return 0; [i, m] = [edit(n), n + 1]; return m; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "n", "start": 199, "end": 200, "related": [] }
+          ]
+        }
+      ]
     }
   ]
 }

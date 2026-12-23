@@ -203,6 +203,70 @@
           "calls": [{ "call": "run", "with": [], "gives": 12 }]
         }
       ]
+    },
+    {
+      "rule": "Whether a pattern of a module gives a name",
+      "cases": [
+        {
+          "name": "no-name",
+          "source": [
+            "const [,] = [1]; export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN02", "at": "[,]", "start": 6, "end": 9, "related": [] }
+          ]
+        },
+        {
+          "name": "no-name-exported",
+          "source": [
+            "export const [,] = [1]; export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN02", "at": "[,]", "start": 13, "end": 16, "related": [] }
+          ]
+        },
+        {
+          "name": "no-name-inside",
+          "source": [
+            "const [[,]] = [[1]]; export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN02", "at": "[[,]]", "start": 6, "end": 11, "related": [] }
+          ]
+        },
+        {
+          "name": "no-name-in-a-field",
+          "source": [
+            "const { a: [,] } = { a: [1] }; export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN02", "at": "{ a: [,] }", "start": 6, "end": 16, "related": [] }
+          ]
+        },
+        {
+          "name": "gaps-and-a-name",
+          "source": [
+            "const [, b, ,] = [1, 2, 3]; const { a: [, c] } = { a: [4, 5] }; export function run(): int32 { return b * 10 + c; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 25 }]
+        },
+        {
+          "name": "no-name-in-a-function",
+          "source": [
+            "function two(): int32[2] { return [1, 2]; }",
+            "export function run(): int32 { const [,,] = two(); const [,] = [3]; return 6; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6 }]
+        }
+      ]
     }
   ]
 }

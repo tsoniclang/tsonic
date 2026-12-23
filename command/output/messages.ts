@@ -90,7 +90,7 @@ const sentences = [
     "RECORD01", "The fields of a literal are not those of the expected record. The finding names the field that is missing or too much.",
     "RECORD02", "No member of the expected union fits the literal, or more than one does.",
     "PATTERN01", "The value has no such parts. Test a union first, use names for a record or a class and positions for an array or a list, and write as many names as there are values.",
-    "PATTERN02", "This default is never used, or no field is left for the rest. Leave it out.",
+    "PATTERN02", "This default is never used, no field is left for the rest, or the pattern of a module gives no name. Leave it out.",
     "PATTERN03", "This value cannot be taken apart, because its parts belong together or to something else.",
     "RESULT02", "Some ways through the function give a value and others end without one. Write the result, or give a value on every way.",
     "SHAPE01", "The answer of this has is known: no member of the value has these fields, or every member has them.",
