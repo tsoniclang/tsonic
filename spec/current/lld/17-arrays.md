@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Iteration](15-iteration-and-async.md) · [Descriptions](14-descriptions.md) · [Ownership](../OWNERSHIP.md)
 
-State: the three forms were agreed on 2026-12-23. The rest is proposed and not reviewed. Nothing in this file is built.
+State: the three forms were agreed on 2026-12-23. The rest is proposed, with the review of Codex (A-395). Nothing in this file is built.
 
 ## 1. Three forms
 
@@ -20,21 +20,35 @@ State: the three forms were agreed on 2026-12-23. The rest is proposed and not r
 
 - With a number the size is fixed, without one it can grow. A literal is fixed unless a type asks for a list. `[]` needs a type.
 - The compiler never changes one form into another. A list or an array can be lent as a `Slice`, and that is written by the type of the input.
-- `int32[2][3]` is 2 rows of 3: `grid[row][column]`.
+- `int32[2][3]` is 2 rows of 3: `grid[row][column]`. The first number is the outer one, also with a name for the row: with `type Row = int32[3]`, `Row[2]` is the same type. `int32[][3]` is a list of rows of 3, `int32[2][]` holds two lists. Brackets around a part keep it together: `(int32[2])[3]` is three pairs.
+- `new uint8[4096]()` needs an element that has a start: numbers, `boolean`, a type with `null`, and arrays of these. Other elements are given one by one. The name before the bracket is a type.
 - `N` in `int32[N]` can be a static parameter.
 - `const` covers the contents, so a list that changes is a `let`.
 - `FixedArray` is removed. There is no second way to write it.
 
 ## 2. Rules
 
-- Every index is checked, at compile time where it is known. No check is needed for a `Fin<N>` or for the elements of `for…of`.
-- While a slice or a loan of an element lives, the source cannot change, grow or move. `mut<Slice<T>>` can change elements and not the count.
-- The parts of `split(at)` do not overlap, so both can be changed at the same time.
-- An element with an owner can be taken out of a list with `pop` or `remove`, and not out of a fixed array.
+**Index.** Every index is checked, at compile time where it is known. A `Fin<N>` needs no check for `T[N]` with the same `N`. For a list or a slice it says nothing. The elements of `for…of` need no check, because the source cannot change during the loop.
+
+**`Slice<T>` stands for the elements themselves**, not for an object that points to them. So the access of the language works without a new rule:
+
+| Written | Meaning |
+| --- | --- |
+| `data: Slice<int32>` | reads the elements |
+| `data: mut<Slice<int32>>` | can change the elements, not their number, and cannot put another slice in the place |
+| `borrow<Slice<int32>, this>`, `mut<Slice<int32>, this>` | as a result, with its origin |
+
+- A slice cannot be a variable that owns, and it cannot be copied. It lives by the rules of every loan: it ends before its source, and not across `await` or `yield`.
+- A whole array or list fits an input `Slice<T>`. `a.slice(start, end)` lends a part. The end is not included, both are checked once, and an empty part is allowed.
+- A part that can change is only given by a source that can be changed. A `const` never gives one.
+- While a part is lent for reading, nobody can change the elements, and a list cannot grow, shrink or move. While a part is lent for change, the source cannot be used at all. For single elements with known, different indexes the rule of today stays.
+- `a.split(at)` lends both halves at once, and both can be changed. Only the two halves of one split, and parts of them, are known to be separate. Two calls of `slice` never are.
+
+**Elements with an owner** can be taken out of a list with `pop` or `remove`, and not out of a fixed array. Elements that must be finished cannot be in a list.
 
 ## 3. A list has what a program needs for speed
 
-`count`, `add`, `pop`, `remove`, `clear`, `reserve(count)` for one allocation instead of many, `resize(count, value)` for a size that is only known when the program runs. The names are proposed.
+`count`, `add`, `pop`, `remove`, `clear`, `reserve(count)` for one allocation instead of many, `resize(count, value)` for a size that is only known when the program runs. `pop` of an empty list gives `null`, `remove` checks the index. `resize` needs a value that can be copied. If adding or resizing fails, the list is as before. The names are proposed.
 
 ## 4. On each platform
 
@@ -54,13 +68,21 @@ It has a size that is known when the program runs, and it cannot grow. A Tsonic 
 
 | At the boundary | What happens |
 | --- | --- |
-| input `Span<int>`, `ReadOnlySpan<int>` | a slice, no copy |
-| input `int[]`, only read during the call | the block of the list if it is full, else a copy |
-| input `int[]` that the library can keep | a copy, or the list is given away with `move` |
+| input `ReadOnlySpan<int>` | a slice, no copy |
+| input `Span<int>` | a slice that can be changed, no copy |
+| input `int[]` | a copy of exactly the elements, or the list is given away with `move` |
+| given away with `move` | the block itself if it is full, else a copy of the elements. The spare places are never visible. |
+| input `int[]` that the library changes, such as `Array.Reverse` | needs a handle, see below, because a change of a copy would be lost |
 | result `int[]` | a handle, because the library may still hold it. It can be passed on without a copy, and `toList()` copies it. |
+
+`toArray()` makes such a handle from a list. Then the program sees what the library changes. The rule for an input does not depend on spare places: the library could compare two inputs, and the answer must not change with the capacity.
 
 What .NET does not say in its metadata, such as whether an input is kept, follows the careful values of [part 14](14-descriptions.md).
 
-## 6. Not in these forms
+## 6. Order and size of the work
+
+As estimated by Codex, from the frontend to JavaScript: arrays with a fixed size medium, lists large, slices large. Slices for reading come first, then those that can change, then `split`.
+
+## 7. Not in these forms
 
 Vectors for SIMD, memory that is not set to zero first, a prescribed layout or alignment, and memory at a given address (`unsafe`). Each needs its own design. None of them changes the three forms.
