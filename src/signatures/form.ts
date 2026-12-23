@@ -137,10 +137,12 @@ class Forms {
         return result;
     }
 
-    // The functions with one name. Each has one that is the same on the other side. No two of a side are the same.
+    // The functions with one name. Each has one that is the same on the other side. No two of a side are the same. Those that
+    // are left stand for each other in their order, so each difference has one finding.
     private functions(this: mut<Forms>, sides: Sides, left: IdList<Declaration>, right: IdList<Declaration>, site: NodeId, related: NodeId): void {
         const bindings: borrow<Bindings> = sides.bindings;
         let used = new PairIndex();
+        let missing = new IdList<Declaration>();
         for (let slot: uint32 = 0; slot < left.count(); slot += 1) {
             let found = false;
             for (let other: uint32 = 0; !found && other < right.count(); other += 1) {
@@ -149,16 +151,15 @@ class Forms {
                 found = true;
             }
             if (this.reports.stopped()) return;
-            if (found) continue;
-            const single = left.count() === 1 && right.count() === 1;
-            this.differs(sides, single ? bindings.nameNode(right.at(0)) : site, bindings.nameNode(left.at(slot)));
-            return;
+            if (!found) missing.append(left.at(slot));
         }
+        let next: uint32 = 0;
         for (let other: uint32 = 0; other < right.count(); other += 1) {
             if (used.lookup(other, 0) !== null) continue;
-            this.differs(sides, bindings.nameNode(right.at(other)), related);
-            return;
+            this.differs(sides, bindings.nameNode(right.at(other)), next < missing.count() ? bindings.nameNode(missing.at(next)) : related);
+            next += 1;
         }
+        for (; next < missing.count(); next += 1) this.differs(sides, site, bindings.nameNode(missing.at(next)));
     }
 
     private open(sides: Sides, id: DeclarationId): boolean {

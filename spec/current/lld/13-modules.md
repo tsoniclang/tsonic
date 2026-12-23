@@ -109,7 +109,7 @@ Only the headers of `p.ts` are used:
 | F2 | An import counts if a header uses its name. Other imports are not followed and not asked for, and neither is a name that no header uses. `export { a } from` always counts. |
 | F3 | The declarations of `p.ts` stand for those of `p.t.ts`. A type of `p.ts` is the same as the exported type with this name in the file of the target. A type that is not exported and that an exported type mentions corresponds to the type with its name and is compared too. All other types have to be the same declaration. |
 | F4 | `p.ts` is no module of the program: nobody can import it, a backend does not see it, and its constants are not in the output. Its bytes, nodes and work count for the limits. |
-| F5 | LINK08 is looked for when the headers of all files are without a finding. |
+| F5 | LINK08 is looked for when the headers of all files are without a finding. All differences are then reported at once: first those of the headers, then the values of the constants whose types agree. What uses a declaration with a difference is not checked ([part 7](07-evaluation.md), intact declarations), so nothing is reported that only follows from it. |
 | F6 | The file of a target is for this target only, so it can import modules for this target. `p.ts` cannot (LINK09). |
 
 What is compared:
@@ -154,11 +154,11 @@ There is no fifth case, and no list of replacements in a configuration file.
 
 | Rule | |
 | --- | --- |
-| N1 | A path starts with `./` or `../`. `./a/b.ts`, `./a/b.js` and `./a/b` mean the same module, the file `b.ts` in `a`. An ending `.ts` or `.js` is taken off, and anything else belongs to the name. A path to a folder is LINK01; no `index.ts` is looked for. The output always has the form that its platform needs. `.ts` is the form in our own code. |
+| N1 | A path starts with `./` or `../`. `./a/b.ts`, `./a/b.js` and `./a/b` mean the same module, the file `b.ts` in `a`. An ending `.ts` or `.js` is taken off, and anything else belongs to the name. A path to a folder is LINK01; no `index.ts` is looked for. If there is one, the command says to write its path. The output always has the form that its platform needs. `.ts` is the form in our own code. |
 | N2 | A path stays inside its package. |
 | N3 | The language has no module and is never imported. Its names are always there (section 6). |
 | N4 | Every other text is a library name, also `a/b` without `./`. It can have any form on every target, for example `x/y`, `@x/y` or `x:y`, because an installed library can have a name of any form (section 6). What no library has is passed on unchanged. A target accepts every form that is natural on its platform and decides alone what it means: `"fs"` and `"@scope/name/part"` on JavaScript, `"System.IO"` on .NET, `"std.os.path"` on Mojo, `"std::fs"` on Rust. No form is prescribed or forbidden by the compiler. |
-| N5 | `import { a }`, `import { a as b }`, `import type`, `export { a } from` and `import * as n` work for paths and for library names. |
+| N5 | `import { a }`, `import { a as b }`, `import type`, `export { a } from` and `import * as n` work for paths and for library names. There is no `import a from`. If a library exports something without a name, as the default export of an npm package, its target gives it a name ([part 14](14-descriptions.md), section 7). |
 | N6 | `import * as n` makes `n` a name for a module, not a value. It can stand only before a point: `n.read()`, `n.File`. It has no type and cannot be passed on, also not with `export { n }` (BODY05). A local name `n` hides it in expressions, but not in the place of a type. `import type * as n` gives only types. It costs nothing when the program runs. |
 | N7 | An import of a Tsonic module runs nothing. `import "x"` does not exist. |
 

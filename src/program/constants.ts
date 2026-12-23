@@ -406,8 +406,8 @@ export class Constants {
         this.evaluations = move(evaluations);
     }
 
-    // What the constants of a refused project say for themselves.
-    independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>,
+    // What the constants of a refused project say for themselves. `formed`: the forms of its modules were compared.
+    independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>, formed: boolean,
         reports: mut<Reports>): void {
         let demand = new Demand(bindings, false);
         let code = new ProgramRows();
@@ -417,6 +417,7 @@ export class Constants {
         if (!group.verify(headers, bodies, demand, code, reports)) return;
         let execution = new Execution(bindings, group, bodies, move(code));
         execution.evaluate(headers, this.evaluations, reports);
+        if (formed && !reports.stopped()) execution.forms(headers, reports);
     }
 
     finish(this: mut<Constants>, demand: mut<Demand>, headers: mut<Headers>, bodies: mut<Bodies>, rows: mut<ProgramRows>,

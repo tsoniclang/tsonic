@@ -27,6 +27,26 @@ export class Ruled {
     id(name: string): string { return `${this.instance}/${this.module}#${name}`; }
 }
 
+// A file with rules, for a message about one of its names.
+export class RulesFile {
+    readonly ruled: Ruled;
+    readonly file: FileText;
+
+    constructor(ruled: owned<Ruled>, file: owned<FileText>) {
+        this.ruled = move(ruled);
+        this.file = move(file);
+    }
+
+    // The place of the name with this id, or `null` if the id is not from this file.
+    place(id: string): Span | null {
+        const value = read(this.file.text);
+        if (is<Wrong>(value)) return null;
+        const fields = new Fields(move(value), "");
+        for (const name of fields.names()) if (this.ruled.id(name) === id) return fields.place(name);
+        return null;
+    }
+}
+
 // What a rule is about.
 class Part {
     readonly id: string;

@@ -14,6 +14,7 @@ import type { Bindings } from "../names/scopes.js";
 import { ConstantValue } from "../names/symbol.js";
 import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
+import { ConstantHeader } from "../signatures/publication.js";
 import { Comparison, Counterparts, Sides } from "../signatures/counterpart.js";
 import type { Span } from "../source/span.js";
 import type { ProgramRows } from "./program.js";
@@ -84,6 +85,13 @@ class FixedValues {
         return true;
     }
 
+    // A difference of the types has its finding already.
+    typed(this: mut<FixedValues>, sides: Sides, left: DeclarationId, right: DeclarationId, site: Span, reports: mut<Reports>): boolean {
+        const own = sides.headers.at(left);
+        const other = sides.headers.at(right);
+        return is<ConstantHeader>(own) && is<ConstantHeader>(other) && this.comparison.same(sides, own.type, other.type, site, reports);
+    }
+
     same(this: mut<FixedValues>, known: Known, left: ConstantId, right: ConstantId, site: Span, reports: mut<Reports>): boolean {
         const rows: borrow<ProgramRows> = known.rows;
         this.lefts.clear();
@@ -130,7 +138,8 @@ export function compareValues(bindings: Bindings, headers: Headers, rows: Progra
             const left = valueOf(headers, values, own.owner);
             const right = valueOf(headers, values, other.owner);
             const site = syntax.span(place);
-            if (left === null || right === null || fixed.same(known, left, right, site, reports)) continue;
+            if (left === null || right === null || !fixed.typed(sides, own.owner, other.owner, site, reports)) continue;
+            if (fixed.same(known, left, right, site, reports)) continue;
             if (reports.stopped()) return false;
             if (!reports.report(Finding.named(issueLINK08, site, text, syntax.span(related)))) return false;
         }

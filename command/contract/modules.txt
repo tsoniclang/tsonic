@@ -396,7 +396,26 @@ export function main(): void {}
 export function b(): void {}
 $ check
 ! src/main.ts:1:19 LINK01 "./none" The module path does not resolve to an available source.
-! src/main.ts:2:19 LINK01 "./folder" The module path does not resolve to an available source.
+! src/main.ts:2:19 LINK01 "./folder" The module path does not resolve to an available source. A folder is no module. Write ./folder/index.ts.
+= 1
+
+== a rule for a name that the module does not have
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { half } from "./native";
+export function main(): void { half(3.0); }
+-- src/native.ts
+export declare function half(value: float64): float64;
+-- src/native.native
+half
+-- src/native.rules.json
+{
+    "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] },
+    "hlaf": { "fails": false }
+}
+$ check
+! src/native.rules.json:3:5 IN10 The module has no declaration without a body for this name, or it has several.
 = 1
 
 == a mistake in a source comes before the question to the target

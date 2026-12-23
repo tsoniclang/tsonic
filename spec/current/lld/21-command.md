@@ -218,7 +218,7 @@ The package of the command is the instance `project`. One round answers every op
 | another name | | none in this round |
 
 - **Ambient modules.** With the first module of a package comes `useAmbient` for each entry of `ambient` in its settings, with the place of the entry.
-- **A module with a rules file** gets `nameItems` and what the file states, directly after its module. For a module that has only the file of the target, the rules are those of that file: `render.js.rules.json`.
+- **A module with a rules file** gets `nameItems` and what the file states, directly after its module. The command keeps the place of each name in the file. An IN10 about one of these ids is reported at this place, and if the module has no such declaration, the sentence says so. For a module that has only the file of the target, the rules are those of that file: `render.js.rules.json`.
 - A round without an answer ends the rounds, and so do `complete` and `stopped`. Then `describe` gets all open rows at once, with the folder of the package that asks for each, and the list of `spelledMembers`.
 - The compiler asks again about nothing that is described, so this happens once.
 - `checkSource` follows in every case. It is the only place that reports findings in sources.
@@ -227,7 +227,7 @@ The package of the command is the instance `project`. One round answers every op
 
 An input of an omission can be of several types. `Answer` makes one omission for each combination, up to 16. With more, the kinds of all types of an input stand for them, which can refuse a call but never lets a wrong one pass.
 
-**A path that names the file of a target**, such as `./words.js.ts`, is `answerMissing`. The report adds what to write: `Write ./words.ts, which means the file for the target that is built.`
+**A path that names the file of a target**, such as `./words.js.ts`, is `answerMissing`. The report adds what to write: `Write ./words.ts, which means the file for the target that is built.` For a path to a folder that has an `index.ts` it says: `A folder is no module. Write ./shapes/index.ts.`
 
 ## 7. Writing the output
 

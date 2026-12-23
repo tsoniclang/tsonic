@@ -18,6 +18,7 @@ import { Local } from "./locals.js";
 
 export function checkConstructors(bindings: Bindings, headers: Headers, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
+    const before = reports.findingCount();
     for (let i: uint32 = 0; i < bindings.count(); i += 1) {
         const owner = bindings.declarationAt(i);
         const header = headers.at(owner);
@@ -31,7 +32,7 @@ export function checkConstructors(bindings: Bindings, headers: Headers, reports:
             if (!reports.report(Finding.plain(issueFIELD01, name, syntax.span(bindings.nameNode(field))))) return false;
         }
     }
-    return !reports.hasErrors();
+    return reports.findingCount() === before;
 }
 
 export function enclosingType(context: Context): TypeId {

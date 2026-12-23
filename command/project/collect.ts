@@ -14,7 +14,7 @@ import { Span } from "../settings/value";
 import type { Target } from "../target";
 import { Answer, Reply } from "./answer";
 import { Question, Use } from "./question";
-import { Ruled, stateRules } from "./rules";
+import { Ruled, RulesFile, stateRules } from "./rules";
 
 const mostModules: uint32 = 4096;
 
@@ -22,6 +22,7 @@ export class Collecting {
     project: SourceProject;
     libraries: Libraries;
     findings: Findings;
+    rulesFiles: RulesFile[];
     private sources: Sources;
     // The modules that the project has, and the packages with their ambient modules.
     private added: Set<string>;
@@ -31,6 +32,7 @@ export class Collecting {
         this.project = createProject(application);
         this.libraries = move(libraries);
         this.findings = new Findings();
+        this.rulesFiles = [];
         this.sources = new Sources();
         this.added = new Set<string>();
         this.opened = new Set<uint32>();
@@ -140,14 +142,16 @@ export class Collecting {
         for (const row of settings.uses.ambient) useAmbient(this.project, instance, row.text, settings.file.path, row.at.start, row.at.end);
     }
 
-    private rules(this: mut<Collecting>, owner: uint32, ruled: Ruled, path: string): void {
+    private rules(this: mut<Collecting>, owner: uint32, ruled: owned<Ruled>, path: string): void {
         const beside = `${withoutEnding(path)}.rules.json`;
         if (!isFile(beside)) return;
         if (this.libraries.packages[owner].isCommon()) {
             this.findings.add(shown(beside), "FILE02", "The library is made for several targets and has rules for functions of one of them.");
         }
         const file = this.sources.text(beside, this.findings);
-        if (file !== null) stateRules(this.project, ruled, file, this.findings);
+        if (file === null) return;
+        stateRules(this.project, ruled, file, this.findings);
+        this.rulesFiles.add(new RulesFile(move(ruled), move(file)));
     }
 
     // Asks the target for all names that are left. It is asked once also if there are none, because it can have to read something for `emit`.

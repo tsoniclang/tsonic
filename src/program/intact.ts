@@ -42,25 +42,22 @@ function covers(outer: Span, inner: Span): boolean {
     return outer.key().compare(inner.key()) === 0 && outer.start() <= inner.start() && inner.end() <= outer.end();
 }
 
-// Whether a declaration starts at or before the span, in the order of the sources.
-function starts(declaration: Span, span: Span): boolean {
-    const order = declaration.key().compare(span.key());
-    return order < 0 || (order === 0 && declaration.start() <= span.start());
-}
-
-// The innermost declaration around a span. The last one that starts before it is this one or a member of it.
+// The innermost declaration around a span. The last one of its file that starts before it is this one or a member of it.
 function around(bindings: Bindings, span: Span, reports: mut<Reports>): DeclarationId | null {
     const syntax = bindings.syntax();
-    let first: uint32 = 0;
-    let limit = bindings.count();
+    const file = syntax.find(span.key());
+    if (file === null) return null;
+    const start = syntax.firstDefinition(file);
+    let first = start;
+    let limit = syntax.firstDefinition(file + 1);
     while (first < limit) {
         if (!reports.admitWork(chargeDependency, 1, span)) return null;
         const width = limit - first;
         const middle = first + (width - width % 2) / 2;
-        if (starts(syntax.span(syntax.definition(middle)), span)) first = middle + 1;
+        if (syntax.span(syntax.definition(middle)).start() <= span.start()) first = middle + 1;
         else limit = middle;
     }
-    let position: uint32 | null = first === 0 ? null : bindings.whole(bindings.declarationAt(first - 1)).position;
+    let position: uint32 | null = first === start ? null : bindings.whole(bindings.declarationAt(first - 1)).position;
     while (position !== null) {
         if (covers(syntax.span(syntax.definition(position)), span)) return bindings.declarationAt(position);
         position = syntax.containingDeclaration(position);
