@@ -1270,6 +1270,172 @@
      ]
     },
     {
+     "name": "same-shape",
+     "library": true,
+     "modules": [
+      {
+       "instance": "app",
+       "module": "p.t.ts",
+       "logical": "p.ts",
+       "path": "src/p.t.ts",
+       "text": "export class A { n: int32; constructor() { this.n = 1; } }\nexport function f<U extends { name: string } & { a: A }>(a: U): void {}"
+      },
+      {
+       "instance": "app",
+       "module": "p.ts",
+       "form": true,
+       "logical": "p.ts",
+       "path": "src/p.ts",
+       "text": "export class A { n: int32; constructor() { this.n = 1; } }\nexport function f<T extends { a: A, name: string }>(a: T): void {}"
+      }
+     ],
+     "roots": [
+      [
+       "app",
+       "p.t.ts"
+      ]
+     ],
+     "accepted": true
+    },
+    {
+     "name": "shape-with-another-type",
+     "library": true,
+     "modules": [
+      {
+       "instance": "app",
+       "module": "p.t.ts",
+       "logical": "p.ts",
+       "path": "src/p.t.ts",
+       "text": "export function f<T extends { name: string }>(a: T): void {}"
+      },
+      {
+       "instance": "app",
+       "module": "p.ts",
+       "form": true,
+       "logical": "p.ts",
+       "path": "src/p.ts",
+       "text": "export function f<T extends { name: int32 }>(a: T): void {}"
+      }
+     ],
+     "roots": [
+      [
+       "app",
+       "p.t.ts"
+      ]
+     ],
+     "refused": [
+      {
+       "code": "LINK08",
+       "at": "f",
+       "start": 16,
+       "end": 17,
+       "related": [
+        {
+         "module": [
+          "app",
+          "p.ts"
+         ],
+         "at": "f",
+         "start": 16,
+         "end": 17
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "shape-with-one-more-field",
+     "library": true,
+     "modules": [
+      {
+       "instance": "app",
+       "module": "p.t.ts",
+       "logical": "p.ts",
+       "path": "src/p.t.ts",
+       "text": "export function f<T extends { name: string, age: int32 }>(a: T): void {}"
+      },
+      {
+       "instance": "app",
+       "module": "p.ts",
+       "form": true,
+       "logical": "p.ts",
+       "path": "src/p.ts",
+       "text": "export function f<T extends { name: string }>(a: T): void {}"
+      }
+     ],
+     "roots": [
+      [
+       "app",
+       "p.t.ts"
+      ]
+     ],
+     "refused": [
+      {
+       "code": "LINK08",
+       "at": "f",
+       "start": 16,
+       "end": 17,
+       "related": [
+        {
+         "module": [
+          "app",
+          "p.ts"
+         ],
+         "at": "f",
+         "start": 16,
+         "end": 17
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "shape-and-no-bound",
+     "library": true,
+     "modules": [
+      {
+       "instance": "app",
+       "module": "p.t.ts",
+       "logical": "p.ts",
+       "path": "src/p.t.ts",
+       "text": "export function f<T extends { name: string }>(a: T): void {}"
+      },
+      {
+       "instance": "app",
+       "module": "p.ts",
+       "form": true,
+       "logical": "p.ts",
+       "path": "src/p.ts",
+       "text": "export function f<T>(a: T): void {}"
+      }
+     ],
+     "roots": [
+      [
+       "app",
+       "p.t.ts"
+      ]
+     ],
+     "refused": [
+      {
+       "code": "LINK08",
+       "at": "f",
+       "start": 16,
+       "end": 17,
+       "related": [
+        {
+         "module": [
+          "app",
+          "p.ts"
+         ],
+         "at": "f",
+         "start": 16,
+         "end": 17
+        }
+       ]
+      }
+     ]
+    },
+    {
      "name": "interface-bound",
      "library": true,
      "modules": [

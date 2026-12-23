@@ -189,7 +189,8 @@ function rebuilt(outer: mut<TypedRows>, inner: TypedRows, place: ExpressionId): 
         const row = inner.expressions.at(path.pop());
         const part = row.meaning;
         if (is<Projection>(part)) {
-            result = outer.expression(row.node, row.type, new Projection(result, part.field, part.position, part.rights));
+            const shared = part.shared === null ? null : outer.adopt(inner, part.shared);
+            result = outer.expression(row.node, row.type, new Projection(result, part.field, part.position, shared, part.rights));
             continue;
         }
         if (!is<Element>(part)) throw new Error("Expected a step of a capture");

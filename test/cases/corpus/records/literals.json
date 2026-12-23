@@ -417,6 +417,86 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a function in a field is called through the record",
+      "cases": [
+        {
+          "name": "a-function-in-a-field",
+          "source": [
+            "type Holder = { callback: () => int32 };",
+            "function three(): int32 { return 3; }",
+            "export function run(): int32 { const holder: Holder = { callback: three }; return holder.callback(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "after-a-wait",
+          "source": [
+            "type Holder = { callback: () => int32 };",
+            "function three(): int32 { return 3; }",
+            "async function pause(): Task<void> {}",
+            "export async function run(): Task<int32> { const holder: Holder = { callback: three }; await pause(); return holder.callback(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "through-a-loan",
+          "source": [
+            "function call(holder: { callback: (n: int32) => int32 }): int32 { return holder.callback(2); }",
+            "export function run(n: int32): int32 { return call({ callback: (m: int32): int32 => m + n }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [4], "gives": 6 }]
+        },
+        {
+          "name": "after-a-test-of-the-union",
+          "source": [
+            "type Holder = { callback: () => int32 };",
+            "function three(): int32 { return 3; }",
+            "function call(holder: Holder | null): int32 { return holder === null ? 0 : holder.callback(); }",
+            "export function run(some: boolean): int32 { return some ? call({ callback: three }) : call(null); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 3 }, { "call": "run", "with": [false], "gives": 0 }]
+        },
+        {
+          "name": "the-record-is-evaluated-once",
+          "source": [
+            "type Holder = { callback: () => int32 };",
+            "class Count { n: int32; constructor() { this.n = 0; } next(this: mut<Count>): Holder { this.n += 1; const n = this.n; return { callback: move((): int32 => n) }; } }",
+            "export function run(): int32 { let c = new Count(); const a = c.next().callback(); return a * 10 + c.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 11 }]
+        },
+        {
+          "name": "the-field-is-no-function",
+          "source": [
+            "export function run(): int32 { const holder = { callback: 3 }; return holder.callback(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL01", "at": "holder.callback", "start": 70, "end": 85, "related": [] }
+          ]
+        },
+        {
+          "name": "no-field-to-call",
+          "source": [
+            "export function run(): int32 { const holder = { callback: 3 }; return holder.other(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "other", "start": 77, "end": 82, "related": [] }
+          ]
+        }
+      ]
     }
   ]
 }

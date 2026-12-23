@@ -118,21 +118,30 @@ class Installation {
         if (this.context.headers.types().kind(type).same(kindNever)) this.exits.active = false;
     }
 
-    private branch(this: mut<Installation>, action: Branch, reports: mut<Reports>): void {
-        this.evaluate(action.test);
-        if (!this.exits.active) return;
-        const known = this.rows.known.test(this.rows.expressions, action.test);
+    // All branches of a chain begin with the same facts, because a test stores nothing.
+    private branch(this: mut<Installation>, first: Branch, reports: mut<Reports>): void {
         let end = new Paths<Declaration, Fill>(this.facts.mark());
-        if (known === null || known) {
-            this.walk(action.yes, reports);
-            if (this.exits.active) end.collect(this.facts, this.join);
+        let current = first;
+        while (true) {
+            this.evaluate(current.test);
+            if (!this.exits.active) break;
+            const known = this.rows.known.test(this.rows.expressions, current.test);
+            if (known === null || known) {
+                this.walk(current.yes, reports);
+                if (this.exits.active) end.collect(this.facts, this.join);
+                this.facts.undo(end.mark);
+            }
+            this.exits.active = known === null || !known;
+            const no = current.no;
+            if (!this.exits.active || no === null) break;
+            const next = this.rows.statements.at(no).action;
+            if (!is<Branch>(next)) {
+                this.walk(no, reports);
+                break;
+            }
+            current = next;
         }
-        this.facts.undo(end.mark);
-        if (known === null || !known) {
-            this.exits.active = true;
-            if (action.no !== null) this.walk(action.no, reports);
-            if (this.exits.active) end.collect(this.facts, this.join);
-        }
+        if (this.exits.active) end.collect(this.facts, this.join);
         this.exits.active = end.resume(this.facts);
     }
 

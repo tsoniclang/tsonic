@@ -50,7 +50,7 @@ function writtenType(syntax: Syntax, node: NodeId, self: TypeId | null): Written
     if (is<ArrayType>(form)) return WrittenRange.argument(syntax, node, self, false, true);
     const annotation = is<Uninitialized>(form) ? form.annotation.of(node)
         : is<Local>(form) && form.annotation !== null ? form.annotation.of(node)
-        : is<CaseTest>(form) && !form.shape ? form.type.of(node) : null;
+        : is<CaseTest>(form) ? form.type.of(node) : null;
     return annotation === null ? null : new WrittenRange(annotation.position, syntax.subtreeEnd(annotation), self, null, localRole);
 }
 
@@ -286,7 +286,7 @@ export class SignatureFormation {
             const form = syntax.production(target);
             if (is<Call>(form) && form.typeArguments !== null) {
                 const value = bindings.callTarget(target);
-                if (is<CoreDeclaration>(value) && value.isPatternOperation()) pattern = form.typeArguments.of(target);
+                if (is<CoreDeclaration>(value) && (value.isPatternOperation() || value.isShapeOperation())) pattern = form.typeArguments.of(target);
             }
             if (is<Arrow>(form)) {
                 for (let slot: uint32 = 0; slot < form.parameters.count; slot += 1) {

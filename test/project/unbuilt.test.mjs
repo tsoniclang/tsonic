@@ -17,9 +17,7 @@ function check(source) {
 // Part 20, section 11. The change that builds a form removes its row here and in names/unbuilt.
 const forms = [
     ["export function run(p: int32[2]): void { const [a, b] = p; }", "[a, b]"],
-    ["export function run(p: int32 | null): void { switch (p) { case has<int32>: ; default: ; } }", "has<int32>"],
     ["function run() { return 1; }", "run"],
-    ["export function run(p: int32): boolean { return has<int32>(p); }", "has"],
 ];
 
 test("a form without types is refused where it stands", () => {
