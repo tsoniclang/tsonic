@@ -192,7 +192,7 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 
 `Plan` has the folder of the package, the folder of the output, the entries, and where the native file of a module is: `plan.native(instance, module)`. The pattern `native` belongs to the command and the ending to the target. Whether the file is there and has the function is a question for `emit`, because only the target can read it.
 
-`Output` takes the result: `text(path, content)`, `bytes(path, content)`, `copy(path, from)` for a file that belongs to the backend, `link(path, instance)`, `next(line)`, and for what cannot be built `refuse(code, sentence)` and `refuseAt(instance, module, start, code, sentence)`. A path is relative, with `/`, stays inside of the folder and comes once. Anything else is a defect of the target and ends with exit code 3. If the target refuses something, nothing is written, also if it has given files before.
+`Output` takes the result: `text(path, content)`, `bytes(path, content)`, `copy(path, from)` for a file that belongs to the backend, `link(path, instance)`, `uses(path)` for a file that the target has read (section 7), `next(line)`, and for what cannot be built `refuse(code, sentence)` and `refuseAt(instance, module, start, code, sentence)`. A path is relative, with `/`, stays inside of the folder and comes once. Anything else is a defect of the target and ends with exit code 3. If the target refuses something, nothing is written, also if it has given files before.
 
 **A link to native files.** `output.link(path, instance)` makes a link at `path` to the folder that contains all native files of a package: the part of the pattern `native` before `{path}`, in the folder of the sources. The target names the package and not the folder, so a link cannot lead anywhere else. Nothing can have a path below a link. The link is relative, and the command compares where it leads before the output is replaced. Without links two packages with a module `views/render` could not be told apart by a compiler that looks for modules in folders, as the one for Mojo does: with an include path for each package both would be `views.render`. With the link, the first part of the name is the package, and the files stay in place (B2).
 
@@ -236,10 +236,23 @@ An input of an omission can be of several types. `Answer` makes one omission for
 | Rule | |
 | --- | --- |
 | No part of the path below the package is a link | nothing is written or removed through one |
-| The folder is not there, is empty, or has a marker | a marker is the ordinary file `.tsonic`. Its first line is the name of the target, the second one the program with its version. The target has to be the same, the version not. |
-| No package that the build uses is in it | |
+| The folder is not there, is empty, or has a marker | A marker is the ordinary file `.tsonic` with exactly two complete lines: the name of the target, and `tsonic-<target>` with a version. The target has to be the same, the version not. A part of a marker marks nothing. |
+| No input of the build is in it | An input is a file that the build reads, or the folder of an installed package. The marker says that a build has made the folder. It says nothing about a file that somebody has put there later. |
 | The folder of a link and the output do not contain each other | by their real paths |
-| `<output>.new` and `<output>.old` are not there | another build is running, or one has left them. The message says which it is and what to do. The command does not remove them, because `<output>.old` can be the only complete output. |
+| `<output>.new` and `<output>.old` are not there | Another build is running, or one has left them, or they have nothing to do with Tsonic. The message names the path and asks the author to look at it and to move it away. It never asks to remove it, because `<output>.old` can be the last complete output. The command does not touch them. |
+
+**The inputs.** `output/destination` compares the path of each input as it was used, and its real path. So a file in the output is found through a link too, and so is a link in the output that leads to a file elsewhere. A package whose sources are in its root (`"source": "."`) can be built as long as no input is in the output.
+
+| Input | Known from |
+| --- | --- |
+| sources, also the file for all targets that is not in force, and rules files | `package/sources`, which reads them |
+| `tsonic.json` of each package | `package/libraries` |
+| the folder of each installed package of which the target has told, also if it is no library of Tsonic | `package/libraries` |
+| the native file of each module of the program, if it is there | `project/plan` |
+| a file that the output copies | `output/output` |
+| a file that the target has read for itself, such as the assembly for .NET (B8) | the target, with `output.uses(path)` |
+
+What a native file loads when the program runs is not known to the command.
 
 **The steps of `build`,** and what is there if one of them fails:
 

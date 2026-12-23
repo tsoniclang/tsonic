@@ -33,6 +33,8 @@ export class Meaning {
 
 export class Libraries {
     packages: Package[];
+    // The folders of all installed packages, also of those that are no library of Tsonic.
+    folders: string[];
     private places: Map<string, uint32>;
     // The direct libraries of a package, read when it asks for its first name.
     private direct: Map<uint32, uint32[]>;
@@ -41,6 +43,7 @@ export class Libraries {
         this.places = new Map<string, uint32>();
         this.places.set(application.instance, 0);
         this.packages = [];
+        this.folders = [];
         this.packages.add(move(application));
         this.direct = new Map<uint32, uint32[]>();
     }
@@ -77,6 +80,7 @@ export class Libraries {
         const folder = this.packages[asks].folder;
         let found: uint32[] = [];
         for (const row of target.installed(folder, !this.packages[asks].library)) {
+            this.folders.add(row.folder);
             const known = this.places.get(row.instance);
             if (known !== null) {
                 found.add(known);
@@ -97,7 +101,8 @@ export class Libraries {
 function libraryIn(instance: string, folder: string, target: string, findings: mut<Findings>): Package | null {
     const path = join(folder, settingsName);
     if (!isFile(path)) return null;
-    const file = new Sources().text(path, findings);
+    let sources = new Sources();
+    const file = sources.text(path, findings);
     if (file === null) return null;
     let own = noFields();
     const settings = readSettings(move(file), target, own, findings);

@@ -10,8 +10,32 @@ import { LinkedFolder, Output, marker } from "./output";
 export function newFolder(output: string): string { return `${output}.new`; }
 export function oldFolder(output: string): string { return `${output}.old`; }
 
+function isNumber(text: string): boolean {
+    for (const code of text) if (code < "0".code || code > "9".code) return false;
+    return !text.isEmpty;
+}
+
+// The name of the program for a target and a version, which is at least three numbers: `tsonic-js 0.3.0`.
+function isProgram(target: string, text: string): boolean {
+    const words = text.split(" ");
+    if (words.count !== 2 || words[0] !== `tsonic-${target}`) return false;
+    const parts = words[1].split("-")[0].split(".");
+    if (parts.count !== 3) return false;
+    for (const part of parts) if (!isNumber(part)) return false;
+    return true;
+}
+
 // The target on the first line, so that no other target replaces the folder.
-export function markerText(target: string, program: string): string { return `${target}\n${program}\n`; }
+export function markerText(target: string, program: string): string {
+    if (!isProgram(target, program)) throw new Error(`The target ${target} gave a wrong name for its program: ${program}`);
+    return `${target}\n${program}\n`;
+}
+
+// Whether a text is a complete marker of a build for the target. The version can be another one.
+function marks(text: string, target: string): boolean {
+    const lines = text.split("\n");
+    return lines.count === 3 && lines[0] === target && isProgram(target, lines[1]) && lines[2].isEmpty;
+}
 
 function has(names: string[], name: string): boolean {
     for (const other of names) if (other === name) return true;
@@ -33,7 +57,7 @@ export function ours(path: string, target: string): boolean {
     const found = lstatSync(mark);
     if (!found.isFile() || found.size > 4096) return false;
     const text = string.fromBytes(readFileSync(mark));
-    return text !== null && text.startsWith(`${target}\n`);
+    return text !== null && marks(text, target);
 }
 
 // The real path of the folder that a link means.
@@ -52,12 +76,24 @@ function broken(plan: Plan): string | null {
     return null;
 }
 
-// Something that the build reads must not be in the folder that it replaces, and no link may lead back into it.
-function overlap(plan: Plan, output: Output, folders: string[]): string | null {
-    const place = forward(realFolder(plan.output));
-    for (const folder of folders) {
-        if (holds(place, forward(realpathSync(folder)))) return `The package in ${shown(folder)} is in this folder, and the build uses it.`;
+// The first input that is in the output by its path or by its real path. It would be removed with the older output.
+function inputIn(plan: Plan, inputs: string[]): string | null {
+    if (!present(plan.output)) return null;
+    const name = forward(plan.output);
+    const place = forward(realpathSync(plan.output));
+    for (const path of inputs) {
+        if (holds(name, forward(path))) return path;
+        const real = realpathSync(path);
+        if (holds(place, forward(real))) return real;
     }
+    return null;
+}
+
+// Something that the build reads must not be in the folder that it replaces, and no link may lead back into it.
+function overlap(plan: Plan, output: Output, inputs: string[]): string | null {
+    const inside = inputIn(plan, inputs);
+    if (inside !== null) return `${shown(inside)} is in this folder, and the build uses it.`;
+    const place = forward(realFolder(plan.output));
     for (const entry of output.files) {
         if (!is<LinkedFolder>(entry.value)) continue;
         const folder = forward(linked(plan, entry.value));
@@ -66,14 +102,14 @@ function overlap(plan: Plan, output: Output, folders: string[]): string | null {
     return null;
 }
 
-// Why the output cannot be written, or `null`. `folders` are those of all packages.
-export function obstacle(plan: Plan, output: Output, target: string, folders: string[]): string | null {
+// Why the output cannot be written, or `null`. `inputs` are the files and packages that the build uses.
+export function obstacle(plan: Plan, output: Output, target: string, inputs: string[]): string | null {
     const wrong = broken(plan);
     if (wrong !== null) return wrong;
     const made = newFolder(plan.output);
-    if (present(made)) return `${shown(made)} is there. Another build writes this output, or one was stopped. If none is running, remove that folder.`;
+    if (present(made)) return `${shown(made)} is there. Another build can be writing it, or one has left it, or it is something else. If no build is running, look at it and move it away.`;
     const old = oldFolder(plan.output);
-    if (present(old)) return `${shown(old)} is there. It is an older output that a build has left. Remove it if it is not needed.`;
+    if (present(old)) return `${shown(old)} is there. It can be the last complete output, which a build has left, or something else. Look at it and move it away.`;
     if (present(plan.output) && !ours(plan.output, target)) return `This folder is not the output of a build for ${target}, so it is not replaced.`;
-    return overlap(plan, output, folders);
+    return overlap(plan, output, inputs);
 }

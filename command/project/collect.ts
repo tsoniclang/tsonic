@@ -4,11 +4,12 @@ import { addForm, addModule, addRoot, answerMissing, answerUnknown, createProjec
 import { List, rowAt, rowCount } from "@platform/list";
 import type { SourceProject } from "@project/project";
 import type { WantedRow } from "@public/wanted";
+import { join } from "node:path";
 import { Findings } from "../output/finding";
 import { Located, Package, locate, withoutEnding } from "../package/files";
 import { Libraries, Meaning } from "../package/libraries";
 import { Sources, isFile, mostBytes, shown } from "../package/sources";
-import { Settings } from "../settings/package";
+import { Settings, settingsName } from "../settings/package";
 import { Span } from "../settings/value";
 import type { Target } from "../target";
 import { Answer, Reply } from "./answer";
@@ -48,6 +49,14 @@ export class Collecting {
     // A mistake in the settings of the package of the command.
     refuse(this: mut<Collecting>, at: Span, sentence: string): void {
         this.findings.at(this.libraries.packages[0].settings.file, "SET03", at, sentence);
+    }
+
+    // The files that were read: sources, rules, and the settings of each package.
+    files(): string[] {
+        let files: string[] = [];
+        for (const path of this.sources.files) files.add(path);
+        for (const row of this.libraries.packages) files.add(join(row.folder, settingsName));
+        return move(files);
     }
 
     // The number of modules with a source.

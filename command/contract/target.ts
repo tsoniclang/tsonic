@@ -22,6 +22,8 @@ export class Invented<Backend extends Target> implements Target {
     private links: boolean;
     // The path of one more file, right or wrong.
     private more: string | null;
+    // The path of a file that the target says it has read.
+    private reads: string | null;
     // How often the target was asked for descriptions.
     private asked: uint32;
 
@@ -30,6 +32,7 @@ export class Invented<Backend extends Target> implements Target {
         this.flag = false;
         this.links = false;
         this.more = null;
+        this.reads = null;
         this.asked = 0;
     }
 
@@ -45,6 +48,8 @@ export class Invented<Backend extends Target> implements Target {
         this.links = links !== null && links.value;
         const more = own.text("more");
         if (more !== null) this.more = more.text;
+        const reads = own.text("reads");
+        if (reads !== null) this.reads = reads.text;
         const entry = own.text("entry");
         if (entry !== null) plan.entry(entry, "go");
     }
@@ -100,6 +105,8 @@ export class Invented<Backend extends Target> implements Target {
         output.copy("copied.txt", join(plan.folder, "tsonic.json"));
         const more = this.more;
         if (more !== null) output.text(more, "more\n");
+        const reads = this.reads;
+        if (reads !== null) output.uses(join(plan.folder, reads));
         output.next("Start it with x.");
     }
 

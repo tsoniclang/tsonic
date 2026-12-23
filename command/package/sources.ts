@@ -27,8 +27,13 @@ export function realFolder(path: string): string {
 
 export class Sources {
     private left: int64;
+    // The paths of everything that was read.
+    files: string[];
 
-    constructor() { this.left = int64(mostBytes); }
+    constructor() {
+        this.left = int64(mostBytes);
+        this.files = [];
+    }
 
     // The content of a source. `null` if the limit is reached.
     bytes(this: mut<Sources>, path: string, findings: mut<Findings>): uint8[] | null {
@@ -37,18 +42,20 @@ export class Sources {
             findings.add(shown(path), "FILE03", "With this file the sources have more than 64 MiB.");
             return null;
         }
+        this.files.add(path);
         const content = readFileSync(path);
         this.left -= int64(content.count);
         return move(content);
     }
 
     // The text of a file of settings.
-    text(path: string, findings: mut<Findings>): FileText | null {
+    text(this: mut<Sources>, path: string, findings: mut<Findings>): FileText | null {
         const name = shown(path);
         if (statSync(path).size > mostSettings) {
             findings.add(name, "SET01", "A file of settings has at most 1 MiB.");
             return null;
         }
+        this.files.add(path);
         const text = string.fromBytes(readFileSync(path));
         if (text === null) {
             findings.add(name, "SET01", "The file is no text in UTF-8.");

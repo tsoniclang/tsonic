@@ -36,6 +36,8 @@ export class Output {
     // The folders of the files.
     private folders: Set<string>;
     refusals: Refusal[];
+    // The files that the target has read for itself.
+    used: string[];
     // What to do after the build.
     lines: string[];
 
@@ -43,6 +45,7 @@ export class Output {
         this.files = new Map<string, Contents>();
         this.folders = new Set<string>();
         this.refusals = [];
+        this.used = [];
         this.lines = [];
     }
 
@@ -52,6 +55,8 @@ export class Output {
     copy(this: mut<Output>, path: string, from: string): void { this.add(path, new CopiedFile(from)); }
     // The native files of a package stay where they are, and the output refers to their folder. Nothing can be written below the link.
     link(this: mut<Output>, path: string, instance: string): void { this.add(path, new LinkedFolder(instance)); }
+    // A file that the target has read, so that the build does not remove it.
+    uses(this: mut<Output>, path: string): void { this.used.add(path); }
     refuse(this: mut<Output>, code: string, sentence: string): void { this.refusals.add(new Refusal("", null, 0, code, sentence)); }
 
     // `start` is an offset in the source of the module.

@@ -10,7 +10,7 @@ import { Request, requestOf, usage } from "./arguments";
 import { obstacle } from "./output/destination";
 import { Created, newPackage, newTarget, plainName } from "./output/create";
 import { FileText, Findings } from "./output/finding";
-import { Output } from "./output/output";
+import { CopiedFile, Output } from "./output/output";
 import { checkLines, findingLines } from "./output/report";
 import { writeOutput } from "./output/write";
 import { Package, modulesOf } from "./package/files";
@@ -94,7 +94,8 @@ function create<T extends Target>(target: mut<T>, request: Request): int32 {
 
 // The settings of the package of the command, which has to be made for the target.
 function settingsHere(folder: string, target: string, own: mut<Fields>, findings: mut<Findings>): Settings | null {
-    const file = new Sources().text(join(folder, settingsName), findings);
+    let sources = new Sources();
+    const file = sources.text(join(folder, settingsName), findings);
     if (file === null) return null;
     const settings = readSettings(move(file), target, own, findings);
     if (settings === null) return null;
@@ -150,10 +151,8 @@ function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, 
     let output = new Output();
     target.emit(program, plan, output);
     if (output.refusals.count > 0) return report(refused(program, output));
-    let folders: string[] = [];
-    for (const row of collecting.libraries.packages) folders.add(row.folder);
     const place = shown(plan.output);
-    const wrong = obstacle(plan, output, target.name(), folders);
+    const wrong = obstacle(plan, output, target.name(), inputsOf(program, plan, collecting, output));
     if (wrong !== null) {
         let findings = new Findings();
         findings.add(place, "FILE04", wrong);
@@ -169,6 +168,22 @@ function finish<T extends Target>(target: mut<T>, program: Program, plan: Plan, 
     if (left === null) return done;
     complain(left);
     return failed;
+}
+
+// The files that the build reads, and the folders of the installed packages.
+function inputsOf(program: Program, plan: Plan, collecting: Collecting, output: Output): string[] {
+    let inputs: string[] = [];
+    for (const folder of collecting.libraries.folders) inputs.add(folder);
+    for (const path of collecting.files()) inputs.add(path);
+    for (const path of output.used) inputs.add(path);
+    for (const entry of output.files) if (is<CopiedFile>(entry.value)) inputs.add(entry.value.from);
+    const modules = programModules(program);
+    for (let position: uint32 = 0; position < rowCount(modules); position += 1) {
+        const module: borrow<ModuleRow> = rowAt(modules, position);
+        const native = plan.native(module.instance, module.module);
+        if (native !== null && isFile(native)) inputs.add(native);
+    }
+    return move(inputs);
 }
 
 // The findings of a target with the paths and places of the sources.
