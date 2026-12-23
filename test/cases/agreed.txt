@@ -895,7 +895,9 @@ concurrency/async-generators:a-loan-before-the-loop
 concurrency/async-generators:a-loan-crosses-it
 concurrency/async-generators:a-loan-of-the-item-stays-in-the-round
 concurrency/async-generators:a-lock
+concurrency/async-generators:a-loop-has-two-because-the-sequence-stays
 concurrency/async-generators:a-loop-in-a-finalizer
+concurrency/async-generators:a-loop-that-finishes-each-one
 concurrency/async-generators:a-name-is-moved
 concurrency/async-generators:a-number
 concurrency/async-generators:a-plain-one-with-this-result
@@ -913,8 +915,10 @@ concurrency/async-generators:a-variable-has-another-type-after-an-error
 concurrency/async-generators:a-variable-in-a-finalizer
 concurrency/async-generators:an-asynchronous-one-in-a-plain-generator
 concurrency/async-generators:an-item-of-another-type
+concurrency/async-generators:an-ordinary-one
 concurrency/async-generators:another-item-type
 concurrency/async-generators:another-result
+concurrency/async-generators:beside-another-value
 concurrency/async-generators:both
 concurrency/async-generators:every-form
 concurrency/async-generators:in-a-plain-generator
@@ -1766,6 +1770,8 @@ failure/releases:a-list-that-is-cleared-before
 failure/releases:a-list-that-is-made-shorter
 failure/releases:a-loop-over-a-sequence-left-with-break
 failure/releases:a-loop-over-a-sequence-left-with-return
+failure/releases:a-part-with-an-open-type
+failure/releases:a-quiet-part-in-a-class-with-a-task
 failure/releases:a-result-that-nobody-takes
 failure/releases:a-store-before-a-list-is-cleared
 failure/releases:a-store-before-a-loop-is-left
@@ -1777,9 +1783,13 @@ failure/releases:a-write-through-a-slice
 failure/releases:an-old-value-that-is-null
 failure/releases:an-open-type-without-a-release
 failure/releases:nothing-is-released-on-the-way
+failure/releases:the-class-first-and-a-task-inside
+failure/releases:the-class-first-and-nothing-fails
 failure/releases:the-end-of-a-block
 failure/releases:the-first-store-replaces-nothing
 failure/releases:the-name-of-a-part-ends
+failure/releases:the-part-first-and-a-task-inside
+failure/releases:the-part-first-and-nothing-fails
 failure/waiting:finalizer-gives-owner-away-1
 failure/waiting:finalizer-gives-owner-away-2
 failure/waiting:waiting-result-inner-leaves-1
@@ -2805,6 +2815,10 @@ limits/budgets:parentheses-of-a-type-129
 limits/budgets:parentheses-of-a-value-128
 limits/budgets:parentheses-of-a-value-129
 limits/budgets:refused-program
+limits/instances:a-class-around-a-class
+limits/instances:a-class-around-a-class-with-little-work
+limits/instances:a-list-in-a-list
+limits/instances:a-union-in-each-class
 limits/work:all-four-source-passes-selection
 limits/work:short-alias-can-expand-many
 lists/elements:a-choice-of-two-lists

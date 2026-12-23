@@ -155,7 +155,7 @@ It is no prelude ([part 13, section 6](13-modules.md)). The alternative is a kin
 
 **What waits outside of a slot.** While a body waits, the operation has the task, the sequence or the item. Each of them can go to another thread as a slot can. So SEND01 is at an `await`, a `for await` or a `yield*` whose task or sequence is not `Sendable`, and at a `yield` in an async generator whose item is not. A `yield` in a plain generator hands its item to a caller that runs on the same thread.
 
-**Items that must be finished.** The item between a `yield` and the one who takes it has no owner who could finish it. FINISH02 is at the `yield` of an async generator, and at the step of a loop over an `AsyncSequence` from a library. For an item type that is not known yet the instance decides, as for a value in `Shared` ([part 5](05-generics.md#open-ownership)).
+**Items that must be finished.** The item between a `yield` and the one who takes it has no owner who could finish it. FINISH02 is at the `yield` of an async generator, and at the step of a loop over an `AsyncSequence` from a library. For an item type that is not known yet the instance decides, as for a value in `Shared` ([part 5](05-generics.md#open-ownership)). With `yield* other()` this is one finding, at the statement and with the class. The other sequence is not reported as well, because it is lost for the same reason. In a loop that does `yield move(t)` both are reported: the loop over `plain()` can be closed at every `yield`, whatever is yielded there.
 
 **Release of an item.** An `AsyncSequence` can release an item that nobody took. So the hooks of the item type belong to the body that yields it, as those of the result belong to the body of a task.
 

@@ -289,6 +289,13 @@ export class Layouts {
         return true;
     }
 
+    // Pays for the questions about releases since the last time.
+    paid(this: mut<Layouts>, site: Span, reports: mut<Reports>): boolean {
+        const work = this.answers.work;
+        this.answers.work = 0;
+        return work === 0 || reports.admitWork(chargePublication, work, site);
+    }
+
     propagate(this: mut<Layouts>): void {
         this.finishes.propagate(this.positions, this.obliged);
         this.unknown.propagate(this.positions, this.undecided);

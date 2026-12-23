@@ -3,7 +3,8 @@ import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { type Edge, wayCompleted, wayReleased } from "../core/edge.js";
 import type { ScopeId } from "../core/marks.js";
-import type { OperationId } from "../core/operation.js";
+import { Advance, Yield } from "../core/control.js";
+import type { OperationId, OperationRow } from "../core/operation.js";
 import type { PlaceId } from "../core/place.js";
 import { InputSlot, Slot } from "../core/slot.js";
 import { issueFINISH02, issueMOVE02 } from "../diagnostics/codes.js";
@@ -80,8 +81,22 @@ function lossAt(records: Records, subject: SubjectId, call: Request): Loss {
     return new Loss(call.normal() ? filled : site, records.source(subject, filled));
 }
 
+// `yield* other()` with items that nobody can finish. The item has the finding, and the other sequence would repeat it.
+function relays(records: Records, subject: SubjectId, edge: Edge): boolean {
+    const at: OperationRow = records.body.rows.operations.at(edge.operation);
+    if (!is<Yield | Advance>(at.operation) || !records.evidence.form().waits) return false;
+    const sequence = records.subjects.root(subject);
+    for (let position: uint32 = 0; position < records.body.rows.operations.count(); position += 1) {
+        const row: OperationRow = records.body.rows.operations.at(new Id<OperationRow>(position));
+        const operation = row.operation;
+        if (is<Advance>(operation) && operation.sequence.same(sequence)) return row.origin.node.same(at.origin.node);
+    }
+    return false;
+}
+
 // Somebody had to finish this value before.
 function abandoned(records: mut<Records>, subject: SubjectId, call: Request): void {
+    if (relays(records, subject, call.edge)) return;
     const loss = lossAt(records, subject, call);
     records.blame(new Misuse(issueFINISH02, loss.site, loss.related));
 }
