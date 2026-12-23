@@ -5,7 +5,7 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import type { ExpressionId } from "./expressions.js";
 import { Branch, Break, Combine, Continue, Declaration, Evaluation, Extend, Iteration, Loop, Protect, Relaying, Return, Sequence,
-    type StatementId, Store, Throw, Update } from "./statements.js";
+    type StatementId, asks, Store, Throw, Update } from "./statements.js";
 
 // The ways out of a statement for one outcome of the open tests.
 const next: uint32 = 1;
@@ -93,12 +93,12 @@ class Endings {
         return form.initializer !== null && this.rows.holds(form.initializer) ? released(all) : all;
     }
 
-    // Each round begins with a step that can end the loop. That of a sequence can also fail.
+    // Each round begins with a step that can end the loop.
     private iteration(form: Iteration): uint32 {
         const source = this.value(form.source);
         const body = this.statement(form.body);
         const ways = repeated(then(body, continues, only(next)), true);
-        const all = form.bound === null ? then(only(next | fails), next, ways) : ways;
+        const all = asks(form.bound) ? then(only(next | fails), next, ways) : ways;
         return then(source, next, form.holds ? released(all) : all);
     }
 

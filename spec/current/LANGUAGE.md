@@ -130,7 +130,7 @@ are lowercase with no separators. Ordinary class, trait and library type
 names use PascalCase. Preserve user names and actual native import names;
 do not normalize them to detect compiler meanings. Examples of ordinary
 library types: `Index`, `Shared`, `Weak`, `Mutex`, `Atomic`,
-`Error`, `Task`, `Sequence`, `AsyncSequence`. Their operations require the corresponding
+`Error`, `Task`, `Sequence`, `AsyncSequence`, `Indexed`. Their operations require the corresponding
 definitions and contracts of the language, not spelling recognition. The
 type of a held lock has no name (`BIND02`): a guard is a local that `using`
 introduces.
@@ -249,16 +249,25 @@ file has.
   value not moved remains subject to cleanup. `var` is illegal. No implicit
   mutable variable for a borrowed argument.
 - `for (const item of source)` evaluates the source once. It is an array, a
-  list, a slice, a `string`, a `Map`, a `Set`, or an owned `Sequence<T>`;
-  anything else is LOOP03. All but the last are lent for reading until the
+  list, a slice, a `string`, a `Map`, a `Set`, an owned `Sequence<T>`, or a
+  value of a class, an interface type or a type parameter with exactly one
+  `Indexed<T>`; anything else is LOOP03. All but a sequence are lent for reading until the
   loop is left, so a change inside is LOAN02 and an `await` or `yield` inside
   is SUSPEND03. Each item is a loan of the element or of the key of a set, a
   character of a text as a `uint32`, or an entry of a map: `item.key` and
   `item.value` are loans, and `item` alone is no value (MAP02). A map and a
   set give their entries in the order in which the keys were added. The items
   of a sequence are owned, and leaving the loop early closes the sequence once. The item is a new `const` in each
-  round. `yield* source` passes on every item of a sequence with the same
+  round. For `Indexed<T>` the loop calls `count()` once before the first
+  round and `at(position)` in each round, for the positions from 0. Both can
+  fail like every call. `yield* source` passes on every item of a sequence with the same
   item type.
+- `interface Indexed<T> { count(): uint32; at(position: uint32): borrow<T, this>; }`
+  is an interface of the language. Arrays, lists and slices implement it for
+  their element type, and a class does with `implements`. As a name it has the
+  low rank of every name of the language. The members of an array, a list and
+  a slice stay what they are: `count()` and `at` are found only through the
+  interface or a bound.
 - `for await (const item of source)` stands only in a function with `async`, else SUSPEND02.
   The source is an owned `AsyncSequence<T>`, which `for` without `await` does not take (LOOP03).
   Each round asks for one item, and each request is a suspension. In all else it is the loop over a

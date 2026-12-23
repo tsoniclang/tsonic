@@ -37,7 +37,10 @@ function charge(syntax: Syntax, site: Span, machine: Machine, id: TrailId | null
 export function failure(syntax: Syntax, site: Span, trail: Trail, result: Prohibited | Escaped | null): Finding {
     const first = syntax.span(trail.at(trail.count() - 1).node);
     let rest = createList<Span>();
-    for (let i = trail.count() - 1; i > 0; i -= 1) appendRow(rest, syntax.span(trail.at(i - 1).node));
+    for (let i = trail.count() - 1; i > 0; i -= 1) {
+        const span = syntax.span(trail.at(i - 1).node);
+        if (!span.key().language()) appendRow(rest, span);
+    }
     if (is<Escaped>(result)) return Finding.fault(site, first, move(rest), result.fault.label);
     return Finding.traced(result === null ? issueCONST02 : issueCONST03, site, first, move(rest));
 }

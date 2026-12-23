@@ -1,0 +1,179 @@
+{
+  "rules": [
+    {
+      "rule": "A loop over a value with Indexed asks once for the count and in each round for one element",
+      "cases": [
+        {
+          "name": "the-order-of-the-calls",
+          "source": [
+            "class Bag implements Indexed<int32> { log: Shared<Atomic<int32>>; items: int32[]; bad: uint32; constructor(log: owned<Shared<Atomic<int32>>>, items: owned<int32[]>, bad: uint32) { this.log = move(log); this.items = move(items); this.bad = bad; } private note(k: int32): void { this.log.value.store(this.log.value.load() * 10 + k); } count(): uint32 { this.note(1); return this.items.count; } at(position: uint32): borrow<int32, this> { this.note(2); if (position === this.bad) throw new Error(\"bad\"); return this.items[position]; } @drop close(this: mut<Bag>): void { this.note(3); } }",
+            "function made(log: Shared<Atomic<int32>>, bad: uint32): Bag { return new Bag(copy(log), [5, 6, 7], bad); }",
+            "function sum(bag: Bag): int32 { let all: int32 = 0; for (const item of bag) all = all * 10 + item; return all; }",
+            "function general<S extends Indexed<int32>>(bag: S): int32 { let all: int32 = 0; for (const item of bag) all = all * 10 + item; return all; }",
+            "function value(bag: Indexed<int32>): int32 { let all: int32 = 0; for (const item of bag) all = all * 10 + item; return all; }",
+            "export function items(way: int32): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); const bag = made(log, 9); return way === 0 ? sum(bag) : way === 1 ? general(bag) : value(bag); }",
+            "export function order(way: int32, bad: uint32): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); try { const bag = made(log, bad); const all = way === 0 ? sum(bag) : way === 1 ? general(bag) : value(bag); } catch (error) { } return log.value.load(); }",
+            "export function temporary(bad: uint32): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); try { for (const item of made(log, bad)) log.value.store(log.value.load() * 10 + item); log.value.store(log.value.load() * 10 + 8); } catch (error) { log.value.store(log.value.load() * 10 + 9); } return log.value.load(); }",
+            "export function left(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); for (const item of made(log, 9)) { if (item === 5) continue; if (item === 6) break; } return log.value.load(); }",
+            "export function same(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); return sum(made(log, 1)); }"
+          ],
+          "library": true,
+          "accepted": ["items", "order", "temporary", "left", "same"],
+          "calls": [
+            { "call": "items", "with": [0], "gives": 567 },
+            { "call": "items", "with": [1], "gives": 567 },
+            { "call": "items", "with": [2], "gives": 567 },
+            { "call": "order", "with": [0, 9], "gives": 12223 },
+            { "call": "order", "with": [1, 9], "gives": 12223 },
+            { "call": "order", "with": [2, 9], "gives": 12223 },
+            { "call": "order", "with": [0, 1], "gives": 1223 },
+            { "call": "order", "with": [1, 1], "gives": 1223 },
+            { "call": "order", "with": [2, 1], "gives": 1223 },
+            { "call": "temporary", "with": [9], "gives": 125262738 },
+            { "call": "temporary", "with": [1], "gives": 125239 },
+            { "call": "left", "gives": 1223 },
+            { "call": "same", "throws": "bad" }
+          ]
+        },
+        {
+          "name": "the-types-of-the-language",
+          "source": [
+            "function general<S extends Indexed<int32>>(items: S): int32 { let all: int32 = 0; for (const item of items) all = all * 10 + item; return all; }",
+            "function value(items: Indexed<int32>): int32 { let all: int32 = 0; for (const item of items) all = all * 10 + item; return all; }",
+            "export function list(): int32 { const items: int32[] = [1, 2, 3]; return general(items); }",
+            "export function array(): int32 { const items: int32[3] = [1, 2, 3]; return general(items) * 1000 + value(items); }",
+            "export function none(): int32 { const items: int32[0] = []; const more: int32[] = []; return general(items) + value(items) + value(more) + 7; }",
+            "export function lent(): int32 { const items: int32[] = [1, 2, 3]; return value(items) * 100 + value(items.slice(1)); }"
+          ],
+          "library": true,
+          "accepted": ["list", "array", "none", "lent"],
+          "calls": [{ "call": "list", "gives": 123 }, { "call": "array", "gives": 123123 }, { "call": "none", "gives": 7 }, { "call": "lent", "gives": 12323 }]
+        },
+        {
+          "name": "an-absent-value-is-tested-first",
+          "source": "export function run(items: Indexed<int32> | null): int32 { let all: int32 = 0; if (items !== null) for (const item of items) all = all + item; return all; }",
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "The type has exactly one Indexed",
+      "cases": [
+        {
+          "name": "a-class-that-only-has-the-functions",
+          "source": [
+            "class Bag { count(): uint32 { return 0; } at(position: uint32): borrow<int32, this> { throw new Error(\"none\"); } }",
+            "export function run(bag: Bag): void { for (const item of bag) {} }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOOP03", "at": "bag", "start": 172, "end": 175, "expected": "Iterable", "actual": "Nominal" }]
+        },
+        {
+          "name": "two-bounds",
+          "source": "export function run<S extends Indexed<int32> & Indexed<string>>(items: S): void { for (const item of items) {} }",
+          "library": true,
+          "refused": [{ "code": "LOOP03", "at": "items", "start": 101, "end": 106, "expected": "Iterable", "actual": "Variable" }]
+        },
+        {
+          "name": "a-type-parameter-without-the-bound",
+          "source": "export function run<S extends Sendable>(items: S): void { for (const item of items) {} }",
+          "library": true,
+          "refused": [{ "code": "LOOP03", "at": "items", "start": 77, "end": 82, "expected": "Iterable", "actual": "Variable" }]
+        },
+        {
+          "name": "an-interface-of-the-program",
+          "source": [
+            "interface Row<T> { count(): uint32; at(position: uint32): borrow<T, this>; }",
+            "export function run(items: Row<int32>): void { for (const item of items) {} }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOOP03", "at": "items", "start": 143, "end": 148, "expected": "Iterable", "actual": "Interface" }
+          ]
+        },
+        {
+          "name": "a-class-with-another-argument",
+          "source": [
+            "class Row<T extends Movable> implements Indexed<T> { items: T[]; constructor(items: owned<T[]>) { this.items = move(items); } count(): uint32 { return this.items.count; } at(position: uint32): borrow<T, this> { return this.items[position]; } }",
+            "export function run(): string { const row = new Row<string>([\"a\", \"b\"]); let last = \"\"; for (const item of row) last = item; return last; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": "b" }]
+        }
+      ]
+    },
+    {
+      "rule": "The source is lent until the loop is left",
+      "cases": [
+        {
+          "name": "a-change-inside",
+          "source": [
+            "class Bag implements Indexed<int32> { items: int32[]; constructor() { this.items = [1]; } count(): uint32 { return this.items.count; } at(position: uint32): borrow<int32, this> { return this.items[position]; } }",
+            "export function run(): void { let bag = new Bag(); for (const item of bag) bag.items.add(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "bag.items", "start": 287, "end": 296, "related": [{ "at": "bag", "start": 282, "end": 285 }] }
+          ]
+        },
+        {
+          "name": "a-change-behind-the-interface",
+          "source": "export function run(items: mut<int32[]>): void { const seen: borrow<Indexed<int32>> = items; for (const item of seen) items.add(item); }",
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "items", "start": 118, "end": 123, "related": [{ "at": "seen", "start": 112, "end": 116 }] },
+            { "code": "LOAN02", "at": "item", "start": 128, "end": 132, "related": [{ "at": "const seen: borrow<Indexed<int32>> = ite…", "start": 49, "end": 92 }] }
+          ]
+        },
+        {
+          "name": "an-item-that-leaves",
+          "source": [
+            "class Bag implements Indexed<int32> { items: int32[]; constructor() { this.items = [1]; } count(): uint32 { return this.items.count; } at(position: uint32): borrow<int32, this> { return this.items[position]; } }",
+            "export function run(): int32 { let last: borrow<int32>; for (const item of new Bag()) last = item; return last; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "LOAN01", "at": "let last: borrow<int32>;", "start": 243, "end": 267 }]
+        },
+        {
+          "name": "an-item-with-the-origin-of-the-source",
+          "source": "export function run<S extends Indexed<string>>(items: S): borrow<string, items> { for (const item of items) { if (item !== \"\") return item; } return items.at(0); }",
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "a-wait-inside",
+          "source": "export async function run(items: owned<int32[]>, next: owned<Task<void>>): Task<void> { const seen: borrow<Indexed<int32>> = items; for (const item of seen) await move(next); }",
+          "library": true,
+          "refused": [
+            { "code": "SUSPEND03", "at": "await move(next)", "start": 157, "end": 173, "related": [{ "at": "seen", "start": 151, "end": 155 }] },
+            { "code": "LOCAL01", "at": "next", "start": 168, "end": 172, "related": [{ "at": "next: owned<Task<void>>", "start": 49, "end": 72 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An error of the source leaves the loop",
+      "cases": [
+        {
+          "name": "a-handler-around-it",
+          "source": "export function run(items: Indexed<int32>): int32 { let text = \"\"; try { for (const item of items) {} } catch (error) { return 1; } return 0; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-value-that-the-body-moved",
+          "source": [
+            "class Item { constructor() {} @finish end(this: owned<Item>): void {} }",
+            "export function run(items: Indexed<int32>): void { const item = new Item(); for (const x of items) {} move(item).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "items", "start": 164, "end": 169, "related": [{ "at": "const item = new Item();", "start": 123, "end": 147 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

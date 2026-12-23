@@ -372,7 +372,7 @@ export class Types {
         throw new Error("Expected a nominal type");
     }
 
-    private actuals(id: TypeId): TypeRange {
+    actuals(id: TypeId): TypeRange {
         const shape = this.at(id).shape;
         if (is<ClassType>(shape)) return shape.actuals;
         if (is<InterfaceType>(shape)) return shape.actuals;

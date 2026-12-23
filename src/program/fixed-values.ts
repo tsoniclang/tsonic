@@ -109,12 +109,12 @@ function valueOf(headers: Headers, values: Values, id: DeclarationId): ConstantI
 
 export function compareValues(bindings: Bindings, headers: Headers, rows: ProgramRows, values: Values, reports: mut<Reports>): boolean {
     const syntax = bindings.syntax();
-    if (syntax.modules === syntax.fileCount()) return true;
+    if (syntax.modules === syntax.formEnd()) return true;
     const counterparts = new Counterparts(bindings);
     const sides = new Sides(bindings, headers, counterparts);
     const known = new Known(rows, sides);
     let fixed = new FixedValues();
-    for (let form = syntax.modules; form < syntax.fileCount(); form += 1) {
+    for (let form = syntax.modules; form < syntax.formEnd(); form += 1) {
         const file = syntax.file(form);
         const target = syntax.file(syntax.inForce(form));
         for (let word: uint32 = 0; word < file.parsed.rows.words.count(); word += 1) {

@@ -174,6 +174,8 @@ A function that is used as a value is a constant: `CallableValue` of an instance
     t2 = Await t1
     r  = Call combine(t0, t2)
 
+**`Indexed` in core.** A loop over a value with `Indexed<T>` has no operation of its own. It is a `Loop` with two calls: `count` before it, and `at` in the head of each round, with an error edge. If a type of the language implements it, the function behind the slot or behind the bound is an ordinary instance of a function without a receiver: its first input is the array, the list or the slice, lent for reading. So the concrete type of a delivery can be one of these three, and the implementation of a slot can be an instance whose `receiver` is null. The functions are in the last row of `modules`, where `language()` is true. That module has an empty name and an empty path. It is not in `programModules`, and a target gives it a name of its own if it needs one.
+
 ## 4. Order
 
 A `Block` is a run of operations. They run in that order. `core/walk` defines what follows an operation: the next one, the first of a contained block, the error edge, or the destination of a `Leave`. Nothing else in the compiler knows it.

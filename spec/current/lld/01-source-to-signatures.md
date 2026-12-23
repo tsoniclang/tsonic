@@ -144,6 +144,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | --- | --- | --- |
 | names/paths | An address for each path and library name, its answer, and what a missing answer reports | filesystem probing |
 | names/relative | Logical segments and relative source suffix | crossing a package root |
+| names/language | The text of the inner source with `Indexed`, and its module | which programs have it |
 | names/standard | The number types, library types and capabilities of the language | type interning |
 | names/core | Index the names of the language by spelling, with their roles as type and as value | inferring a standard operation from a user name |
 | names/discovery | Reached modules, parsed files, their requests, and the order of the files at the end | reading rows of the caller |
@@ -157,6 +158,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | names/locals | Visible heads, shadow log and scope exit | flow liveness |
 | names/captures | Ordered uses through intervening arrows and lexical receivers | deciding copy, borrow or escape |
 | names/inputs | Bind type parameters, static inputs, origin names and wildcard sites | evaluating an extent |
+| names/resolution | The answers of the resolver for each occurrence | finding them |
 | names/resolve-names | Walk occurrences in source order and record type and value answers | skipping unreachable code |
 | names/type-order | Iterative dependency order for aliases and constraints | rejecting a recursive function |
 | names/scopes | `bindProject`, immutable queries over the finished tables | modifying a declaration in a later stage |
@@ -236,6 +238,7 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |
 | signatures/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts | Claims, groups and bound entailment | implicit structural opt-in |
+| signatures/provided | The claims of arrays, lists and slices for `Indexed` | the search for a claim |
 | signatures/applications | Validate applications under the required claims and thread bounds | collecting claims or selecting an overload |
 | signatures/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |
 | signatures/overloads | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |

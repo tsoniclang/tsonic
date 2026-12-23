@@ -1,0 +1,364 @@
+{
+  "rules": [
+    {
+      "rule": "Arrays, lists and slices implement Indexed",
+      "cases": [
+        {
+          "name": "as-a-bound",
+          "source": [
+            "function total<S extends Indexed<int32>>(items: S): uint32 { return items.count(); }",
+            "export function list(items: int32[]): uint32 { return total(items); }",
+            "export function array(items: int32[3]): uint32 { return total(items); }"
+          ],
+          "library": true,
+          "accepted": ["list", "array"]
+        },
+        {
+          "name": "as-a-value",
+          "source": [
+            "function last(items: Indexed<string>): borrow<string, items> { return items.at(items.count() - 1); }",
+            "export function list(items: string[]): borrow<string, items> { return last(items); }",
+            "export function array(items: string[3]): borrow<string, items> { return last(items); }",
+            "export function slice(items: Slice<string>): borrow<string, items> { return last(items); }"
+          ],
+          "library": true,
+          "accepted": ["list", "array", "slice"]
+        },
+        {
+          "name": "the-element-is-the-same-one",
+          "source": [
+            "class Item { value: int32; constructor(value: int32) { this.value = value; } }",
+            "function at<S extends Indexed<Item>>(items: S, position: uint32): borrow<Item, items> { return items.at(position); }",
+            "export function run(): int32 { let items: Item[] = [new Item(1), new Item(2)]; { const seen: borrow<Indexed<Item>> = items; if (seen.at(1).value !== items[1].value) return 0; } items[1].value = 5; return at(items, 1).value * 10 + at<Item[2]>([new Item(3), new Item(4)], 0).value; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 53 }]
+        },
+        {
+          "name": "an-extent-stays-constant",
+          "source": [
+            "function size<T, N extends comptime<uint32>>(items: T[N]): uint32 { return N; }",
+            "function both<N extends comptime<uint32>>(items: int32[N]): uint32 { const seen: borrow<Indexed<int32>> = items; return seen.count() * 10 + size(items); }",
+            "export function run(): uint32 { return both([1, 2, 3]) * 100 + both([1, 2]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3322 }]
+        },
+        {
+          "name": "another-element-type",
+          "source": [
+            "export function run(items: int32[]): void { const seen: borrow<Indexed<string>> = items; }",
+            "export function bound<S extends Indexed<string>>(items: S): void {}",
+            "export function pass(items: int32[]): void { bound(items); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "items", "start": 82, "end": 87, "related": [{ "at": "borrow<Indexed<string>>", "start": 56, "end": 79 }], "expected": "Interface", "actual": "List" },
+            { "code": "BOUND01", "at": "items", "start": 210, "end": 215, "related": [{ "at": "Indexed", "start": 123, "end": 130 }] }
+          ]
+        },
+        {
+          "name": "other-types-of-the-language",
+          "source": [
+            "export function map(items: Map<string, int32>): void { const seen: borrow<Indexed<string>> = items; }",
+            "export function text(items: string): void { const seen: borrow<Indexed<uint32>> = items; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "items", "start": 93, "end": 98, "related": [{ "at": "borrow<Indexed<string>>", "start": 67, "end": 90 }], "expected": "Interface", "actual": "Map" },
+            { "code": "BODY02", "at": "items", "start": 184, "end": 189, "related": [{ "at": "borrow<Indexed<uint32>>", "start": 158, "end": 181 }], "expected": "Interface", "actual": "String" }
+          ]
+        },
+        {
+          "name": "a-slice-has-no-size",
+          "source": [
+            "function total<S extends Indexed<int32>>(items: S): uint32 { return items.count(); }",
+            "export function run(items: Slice<int32>): uint32 { return total(items); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SIG11", "at": "items", "start": 149, "end": 154 }]
+        },
+        {
+          "name": "nested-lists",
+          "source": [
+            "function cells<S extends Indexed<int32[]>>(rows: S): uint32 { let all: uint32 = 0; for (const row of rows) { const seen: borrow<Indexed<int32>> = row; all = all + seen.count(); } return all; }",
+            "export function run(): uint32 { const rows: int32[][] = [[1, 2], [3]]; return cells(rows); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "gives": 3 }]
+        }
+      ]
+    },
+    {
+      "rule": "The position is checked",
+      "cases": [
+        {
+          "name": "a-position-behind-the-end",
+          "source": [
+            "export function list(position: uint32): int32 { const items: int32[] = [1, 2]; const seen: borrow<Indexed<int32>> = items; return seen.at(position); }",
+            "export function array(position: uint32): int32 { const items: int32[2] = [1, 2]; const seen: borrow<Indexed<int32>> = items; return seen.at(position); }",
+            "export function slice(position: uint32): int32 { const items: int32[] = [1, 2]; const seen: borrow<Indexed<int32>> = items.slice(1); return seen.at(position); }"
+          ],
+          "library": true,
+          "accepted": ["list", "array", "slice"],
+          "calls": [
+            { "call": "list", "with": [1], "gives": 2 },
+            { "call": "list", "with": [2], "throws": "The index is out of range" },
+            { "call": "array", "with": [1], "gives": 2 },
+            { "call": "array", "with": [2], "throws": "The index is out of range" },
+            { "call": "slice", "with": [0], "gives": 2 },
+            { "call": "slice", "with": [1], "throws": "The index is out of range" }
+          ]
+        },
+        {
+          "name": "in-a-constant",
+          "source": [
+            "function take(items: Indexed<int32>, position: uint32): int32 { return items.at(position); }",
+            "function made(): int32 { const items: int32[] = [1, 2]; return take(items, 2); }",
+            "export function run(): int32 { return comptime(made()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST04", "at": "comptime(made())", "start": 212, "end": 228, "related": [{ "at": "made()", "start": 221, "end": 227 }, { "at": "take(items, 2)", "start": 156, "end": 170 }, { "at": "items.at(position)", "start": 71, "end": 89 }], "actual": "Bounds" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An element is lent from the source",
+      "cases": [
+        {
+          "name": "a-change-while-an-element-of-a-value-lives",
+          "source": "export function run(items: mut<int32[]>): int32 { const seen: borrow<Indexed<int32>> = items; const one: borrow<int32> = seen.at(0); items.add(3); return one; }",
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "one", "start": 154, "end": 157, "related": [{ "at": "const seen: borrow<Indexed<int32>> = ite…", "start": 50, "end": 93 }] }
+          ]
+        },
+        {
+          "name": "a-change-while-an-element-of-a-bound-lives",
+          "source": [
+            "function first<S extends Indexed<int32>>(items: S): borrow<int32, items> { return items.at(0); }",
+            "export function run(items: mut<int32[]>): int32 { const one: borrow<int32> = first(items); items.add(3); return one; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "one", "start": 209, "end": 212, "related": [{ "at": "const one: borrow<int32> = first(items);", "start": 147, "end": 187 }] }
+          ]
+        },
+        {
+          "name": "a-change-while-an-element-of-a-slice-lives",
+          "source": "export function run(items: mut<int32[]>): int32 { const seen: borrow<Indexed<int32>> = items.slice(1); const one: borrow<int32> = seen.at(0); items.add(3); return one; }",
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "one", "start": 163, "end": 166, "related": [{ "at": "const seen: borrow<Indexed<int32>> = ite…", "start": 50, "end": 102 }] }
+          ]
+        },
+        {
+          "name": "the-source-ends-first",
+          "source": "export function run(): int32 { let one: borrow<int32>; { const items: int32[] = [1, 2]; const seen: borrow<Indexed<int32>> = items; one = seen.at(0); } return one; }",
+          "library": true,
+          "refused": [{ "code": "LOAN01", "at": "let one: borrow<int32>;", "start": 31, "end": 54 }]
+        }
+      ]
+    },
+    {
+      "rule": "The functions of a list do not change",
+      "cases": [
+        {
+          "name": "the-count-stays-a-property",
+          "source": [
+            "export function list(items: int32[]): uint32 { return items.count; }",
+            "export function call(items: int32[]): uint32 { return items.count(); }",
+            "export function at(items: int32[]): int32 { return items.at(0); }",
+            "export function read(items: Indexed<int32>): uint32 { return items.count; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL01", "at": "items.count", "start": 123, "end": 134, "expected": "Callable", "actual": "UInt32" },
+            { "code": "FIELD04", "at": "at", "start": 197, "end": 199 },
+            { "code": "BODY05", "at": "count", "start": 273, "end": 278, "expected": "Callable" }
+          ]
+        },
+        {
+          "name": "the-inner-functions-have-no-name",
+          "source": [
+            "export function a(items: int32[]): uint32 { return countOfList(items); }",
+            "export function b(items: int32[]): int32 { return atOfList(items, 0); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND04", "at": "countOfList", "start": 51, "end": 62, "spelling": "countOfList" },
+            { "code": "BIND04", "at": "atOfList", "start": 123, "end": 131, "spelling": "atOfList" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The name has a low rank",
+      "cases": [
+        {
+          "name": "a-class-of-the-program",
+          "source": [
+            "class Indexed { size: uint32; constructor() { this.size = 3; } }",
+            "export function run(): uint32 { return new Indexed().size; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-interface-of-the-program-is-not-implemented-by-a-list",
+          "source": [
+            "interface Indexed<T> { count(): uint32; }",
+            "export function run(items: int32[]): uint32 { const seen: borrow<Indexed<int32>> = items; return seen.count(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "items", "start": 125, "end": 130, "related": [{ "at": "borrow<Indexed<int32>>", "start": 100, "end": 122 }], "expected": "Interface", "actual": "List" }
+          ]
+        },
+        {
+          "name": "a-type-parameter",
+          "source": "export function run<Indexed>(items: Indexed): borrow<Indexed, items> { return items; }",
+          "library": true,
+          "accepted": []
+        },
+        {
+          "name": "a-word-that-is-no-type",
+          "source": "export function run(Indexed: uint32): uint32 { return Indexed; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "not-a-value",
+          "source": [
+            "export function run(): void { const made = new Indexed<int32>(); }",
+            "export function name(): void { Indexed(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BIND04", "at": "Indexed", "start": 47, "end": 54, "spelling": "Indexed" },
+            { "code": "BIND04", "at": "Indexed", "start": 98, "end": 105, "spelling": "Indexed" }
+          ]
+        },
+        {
+          "name": "a-loop-does-not-need-it",
+          "source": "export function run(items: int32[], part: Slice<int32>): int32 { let all: int32 = 0; for (const item of items) all = all + item; for (const item of part) all = all + item; return all; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "passed-on-with-another-name",
+          "modules": [
+            { "instance": "app", "module": "names", "logical": "names.ts", "path": "src/names.ts", "text": "export { Indexed as Row };" },
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Row } from \"./names.ts\";", "class Two implements Row<int32> { value: int32; constructor() { this.value = 1; } count(): uint32 { return 2; } at(position: uint32): borrow<int32, this> { return this.value; } }", "function total(items: Row<int32>): uint32 { let all: uint32 = 0; for (const item of items) all = all + 1; return all; }", "export function main(): void { const items: int32[] = [1]; const all = total(new Two()) + total(items); }"] }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "passed-on-and-hidden",
+          "modules": [
+            { "instance": "app", "module": "names", "logical": "names.ts", "path": "src/names.ts", "text": "export interface Indexed<T> { count(): uint32; }" },
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { Indexed } from \"./names.ts\";", "export function main(): void { const items: int32[] = [1]; const seen: borrow<Indexed<int32>> = items; }"] }
+          ],
+          "refused": [
+            { "code": "BODY02", "at": "items", "start": 134, "end": 139, "related": [{ "at": "borrow<Indexed<int32>>", "start": 109, "end": 131 }], "expected": "Interface", "actual": "List" }
+          ]
+        },
+        {
+          "name": "a-module-with-an-odd-name",
+          "modules": [
+            { "instance": "app", "module": "language", "logical": "language.ts", "path": "src/language.ts", "text": "export interface Indexed<T> { count(): uint32; }" },
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import * as other from \"./language.ts\";", "class One implements other.Indexed<int32>, Indexed<int32> { value: int32; constructor() { this.value = 1; } count(): uint32 { return 1; } at(position: uint32): borrow<int32, this> { return this.value; } }", "export function main(): void { let all: int32 = 0; for (const item of new One()) all = all + item; }"] }
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "A class implements it by its claim",
+      "cases": [
+        {
+          "name": "a-function-is-missing",
+          "source": [
+            "class Bag implements Indexed<int32> { count(): uint32 { return 0; } }",
+            "export function run(bag: Bag): void { for (const item of bag) {} }"
+          ],
+          "library": true,
+          "refused": [{ "code": "IMPL01", "at": "Indexed<int32>", "start": 21, "end": 35 }]
+        },
+        {
+          "name": "a-function-with-another-type",
+          "source": "class Bag implements Indexed<int32> { value: string; constructor() { this.value = \"\"; } count(): int32 { return 0; } at(position: uint32): borrow<string, this> { return this.value; } }",
+          "library": true,
+          "refused": [
+            { "code": "IMPL02", "at": "count", "start": 88, "end": 93 },
+            { "code": "IMPL02", "at": "at", "start": 117, "end": 119 }
+          ]
+        },
+        {
+          "name": "an-element-that-is-owned",
+          "source": "class Bag implements Indexed<int32> { count(): uint32 { return 0; } at(position: uint32): int32 { return 1; } }",
+          "library": true,
+          "refused": [{ "code": "IMPL02", "at": "at", "start": 68, "end": 70 }]
+        },
+        {
+          "name": "the-same-one-twice",
+          "source": "class Bag implements Indexed<int32>, Indexed<int32> { value: int32; constructor() { this.value = 1; } count(): uint32 { return 1; } at(position: uint32): borrow<int32, this> { return this.value; } }",
+          "library": true,
+          "refused": [
+            { "code": "BIND01", "at": "Indexed<int32>", "start": 37, "end": 51, "related": [{ "at": "Indexed<int32>", "start": 21, "end": 35 }] }
+          ]
+        },
+        {
+          "name": "without-an-argument",
+          "source": "export function run(items: Indexed): void {}",
+          "library": true,
+          "refused": [{ "code": "SIG03", "at": "Indexed", "start": 27, "end": 34, "expected": 1, "actual": 0 }]
+        }
+      ]
+    },
+    {
+      "rule": "The file of a target and the file for all targets have the same Indexed",
+      "cases": [
+        {
+          "name": "in-both-files",
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": ["export class Row implements Indexed<int32> { items: int32[]; constructor() { this.items = [1, 2]; } count(): uint32 { return this.items.count; } at(position: uint32): borrow<int32, this> { return this.items[position]; } }", "export function sum(items: Indexed<int32>): int32 { let all: int32 = 0; for (const item of items) all = all * 10 + item; return all; }", "function known(): int32 { const items: int32[] = [3, 4]; return sum(items) * 100 + sum(new Row()); }", "export const both: int32 = known();", "export function run(): int32 { const items: int32[] = [5]; return sum(items) + both; }"] },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": ["export class Row implements Indexed<int32> { items: int32[]; constructor() { this.items = []; } count(): uint32 { return 0; } at(position: uint32): borrow<int32, this> { return this.items[position]; } }", "export function sum(items: Indexed<int32>): int32 { return 0; }", "export const both: int32 = 3412;", "export function run(): int32 { return 0; }"] }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "accepted": ["sum", "run"]
+        },
+        {
+          "name": "another-element",
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function sum(items: Indexed<int32>): int32 { return 0; }" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export function sum(items: Indexed<uint32>): int32 { return 0; }" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "refused": [
+            { "code": "LINK08", "at": "sum", "start": 16, "end": 19, "related": [{ "module": ["app", "p.ts"], "at": "sum", "start": 16, "end": 19 }], "spelling": "sum" }
+          ]
+        },
+        {
+          "name": "only-in-the-file-for-all-targets",
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function sum(items: int32[]): int32 { return 0; }" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export function sum(items: Indexed<int32>): int32 { return 0; }" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "library": true,
+          "refused": [
+            { "code": "LINK08", "at": "sum", "start": 16, "end": 19, "related": [{ "module": ["app", "p.ts"], "at": "sum", "start": 16, "end": 19 }], "spelling": "sum" }
+          ]
+        }
+      ]
+    }
+  ]
+}

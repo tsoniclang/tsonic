@@ -1,5 +1,5 @@
 import { is, move, type borrow, type owned, type uint32 } from "../platform/core.js";
-import { rowAt, type List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Operation } from "../platform/vocabulary.js";
 import type { ModuleKey } from "../source/project.js";
 import type { Span } from "../source/span.js";
@@ -80,6 +80,23 @@ export class Charge {
         return is<Evaluation>(event) ? event.depth : 0;
     }
     operation(): Operation { return eventName(this.event); }
+
+    // The first place is where the work stopped. The requests behind it begin with the outermost one.
+    shown(place: Span): Charge {
+        const event: borrow<Event> = this.event;
+        if (is<Inventory>(event)) return Charge.inventory();
+        if (is<Decode>(event)) return Charge.decode(event.key);
+        if (is<SourceEvent>(event)) return new Charge(new SourceEvent(event.span.key().language() ? place : event.span, event.operation));
+        let spans = createList<Span>();
+        for (let position: uint32 = 0; position <= event.depth; position += 1) {
+            const span = event.at(position);
+            if (!span.key().language()) appendRow(spans, span);
+        }
+        if (rowCount(spans) === 0) appendRow(spans, place);
+        const last = popRow(spans);
+        const depth = rowCount(spans);
+        return Charge.evaluation(last, move(spans), depth);
+    }
 
     key(position: uint32): ModuleKey | null {
         const event: borrow<Event> = this.event;

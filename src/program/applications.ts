@@ -11,9 +11,9 @@ import { Application, type Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
 import { kindInterface } from "../types/domains.js";
 import { projectedBinding, ResultProjection } from "../types/origin-projection.js";
-import { ParameterList, type TypeId, type TypeList, type TypeRange, type TypeRow } from "../types/type-rows.js";
+import { noArguments, ParameterList, type TypeId, type TypeList, type TypeRange, type TypeRow } from "../types/type-rows.js";
 import type { Selected } from "../typing/targets.js";
-import { slotOf } from "./deliveries.js";
+import { slotOf, supplier } from "./deliveries.js";
 
 export function selectedKey(target: Selected): InstanceKey {
     return new InstanceKey(target.declaration, target.owner, target.actuals);
@@ -105,6 +105,7 @@ export class Methods implements Projection {
         }
         const method = this.headers.implementation(claim, target.requirement);
         if (method === null) throw new Error("Unproved interface member");
+        if (this.bindings.parent(method) === null) return supplier(this.bindings, this.headers, method, receiver, noArguments);
         const applied = new Application(method, receiver).bind(this.headers, actuals, this.site, reports);
         return applied === null ? null : new InstanceKey(method, receiver, applied.actuals());
     }

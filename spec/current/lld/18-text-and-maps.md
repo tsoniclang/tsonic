@@ -176,7 +176,7 @@ In typing `m[k]` is the same `Element` as `a[i]`: an element with an unknown ind
 
 **Evaluation.** The compiler does all operations of maps and sets. The result of a constant cannot be a map or a set: no backend has a form for one, so it is CONST03.
 
-**Open:** one search for `m.has(k)` and `m[k]`. The two searches have the same map and key, and a backend can see that nothing lies between them. The question for all backends, "which earlier `Find` has this result", is not built.
+**After the merge of the first PR:** one search for `m.has(k)` and `m[k]`. The present two searches are correct. The two searches have the same map and key, and a backend can see that nothing lies between them. The question for all backends, "which earlier `Find` has this result", is not built.
 
 **Open:** the fact that a position belongs to a text, so that a backend can leave the check out ("Without the check" in section 2). Every operation with a text and a position can fail until then.
 

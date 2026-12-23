@@ -393,7 +393,7 @@ export function compareForms(bindings: Bindings, headers: Headers, counterparts:
     const syntax = bindings.syntax();
     const sides = new Sides(bindings, headers, counterparts);
     let forms = new Forms(reports);
-    for (let form = syntax.modules; form < syntax.fileCount(); form += 1) forms.file(sides, form);
+    for (let form = syntax.modules; form < syntax.formEnd(); form += 1) forms.file(sides, form);
     forms.mentioned(sides);
     return !reports.stopped();
 }

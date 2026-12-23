@@ -9,7 +9,7 @@ import { Error, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { Node, NodeId } from "../syntax/node.js";
-import { noArguments, type TypeId } from "../types/type-rows.js";
+import { noArguments, type TypeId, type TypeRange } from "../types/type-rows.js";
 
 // The functions of an interface in the order of their declaration. Nothing else is declared inside.
 export function requirements(bindings: Bindings, owner: DeclarationId): IdList<Declaration> {
@@ -27,14 +27,21 @@ export function slotOf(bindings: Bindings, member: DeclarationId): uint32 {
     return member.position - owner.position - 1;
 }
 
-// The functions that a claim of a class supplies. A value of an interface has no generic function.
+// What runs for a function of an interface. A method belongs to the class. A function in the source of the language has the
+// arguments of the type, such as the `int32` of `int32[]`, as its own.
+export function supplier(bindings: Bindings, headers: Headers, method: DeclarationId, concrete: TypeId, own: TypeRange): InstanceKey {
+    if (bindings.parent(method) !== null) return new InstanceKey(method, concrete, own);
+    return new InstanceKey(method, null, headers.types().actuals(concrete));
+}
+
+// The functions that a claim supplies. A value of an interface has no generic function.
 export function implementations(bindings: Bindings, headers: Headers, key: DeliveryKey, claim: NodeId): List<InstanceKey> {
     const members = requirements(bindings, headers.types().nominalOwner(key.seen));
     let found = createList<InstanceKey>();
     for (let slot: uint32 = 0; slot < members.count(); slot += 1) {
         const method = headers.implementation(claim, members.at(slot));
         if (method === null) throw new Error("Unproved interface member");
-        appendRow(found, new InstanceKey(method, key.concrete, noArguments));
+        appendRow(found, supplier(bindings, headers, method, key.concrete, noArguments));
     }
     return move(found);
 }

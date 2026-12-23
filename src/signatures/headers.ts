@@ -30,6 +30,7 @@ import { type SubstitutionMark } from "../types/requirements.js";
 import { BinderDomain, ConstantAnswer, Failed, Finished, HeaderInputs, NeedConstant, NeedHeader, Refused,
     type HeaderId, type HeaderState, type HeaderTask, type Pending, type PrerequisiteAnswer, ownerOf } from "./inputs.js";
 import { Witnesses } from "./interfaces.js";
+import { provide } from "./provided.js";
 import { Applications } from "./applications.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
 import { SignatureFormation } from "./annotations.js";
@@ -114,7 +115,8 @@ export class HeaderTasks {
             if (!this.inputs.declaration(bindings, id, reports)) return false;
             if (!this.inputs.pending(id) && !this.form(bindings, id, reports)) return false;
         }
-        if (!this.collect(bindings, reports)) return false;
+        if (!this.collect(bindings, reports)
+            || !provide(bindings, this.table, this.signatures, this.members, reports)) return false;
         if (this.inputs.count() === 0 && !this.validate(bindings, reports)) return false;
         return true;
     }

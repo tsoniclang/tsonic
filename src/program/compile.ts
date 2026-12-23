@@ -47,7 +47,7 @@ function reachable(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodi
 function constructors(bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
     let headers = tasks.publish(reports);
     const syntax = bindings.syntax();
-    if (syntax.modules !== syntax.fileCount()) {
+    if (syntax.modules !== syntax.formEnd()) {
         const counterparts = new Counterparts(bindings);
         if (!compareForms(bindings, headers, counterparts, reports)) return false;
     }

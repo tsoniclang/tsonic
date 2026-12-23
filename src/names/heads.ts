@@ -6,13 +6,16 @@ import type { NameId, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { CoreCatalog, typeRole, valueRole } from "./core.js";
 import { type DeclarationId, exported } from "./declaration.js";
+import { indexedName } from "./language.js";
 import { ClassValue, ConstantValue, DeclaredType, Families, Family, firstSource, Targets,
-    type SourceValue } from "./symbol.js";
+    type SourceValue, type TypeTarget } from "./symbol.js";
 
 // Project name ids already distinguish identical spellings in different modules.
 export class Heads {
     readonly core: CoreCatalog;
     families: Families;
+    // `Indexed`, if the project has the source of the language.
+    indexed: DeclaredType | null;
     private types: Table<string, DeclaredType | null>;
     private values: Table<string, SourceValue | null>;
     private published: Table<string, SourceValue | null>;
@@ -20,6 +23,7 @@ export class Heads {
     constructor(syntax: Syntax) {
         this.core = new CoreCatalog();
         this.families = new Families();
+        this.indexed = null;
         this.types = new Table<string, DeclaredType | null>();
         this.values = new Table<string, SourceValue | null>();
         this.published = new Table<string, SourceValue | null>();
@@ -41,7 +45,13 @@ export class Heads {
     // The language's own declaration of a name.
     language(name: string): Targets | null {
         const binding = this.core.lookup(name);
-        return binding === null ? null : new Targets(typeRole(binding), valueRole(binding));
+        if (binding !== null) return new Targets(typeRole(binding), valueRole(binding));
+        return name === indexedName && this.indexed !== null ? new Targets(this.indexed, null) : null;
+    }
+
+    isIndexed(type: TypeTarget | null): boolean {
+        const known = this.indexed;
+        return known !== null && is<DeclaredType>(type) && type.owner.same(known.owner);
     }
 
     declare(this: mut<Heads>, syntax: Syntax, name: NameId, id: DeclarationId): DeclarationId | null {

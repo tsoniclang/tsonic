@@ -190,6 +190,8 @@ export class Links {
     private groups: List<Group>;
     private sites: PairIndex;
     private resolved: List<NamedLink>;
+    // The first list that passes `Indexed` of the language on.
+    indexed: NodeId | null;
     private ambients: Ambients;
 
     private constructor(ambients: owned<Ambients>) {
@@ -199,6 +201,7 @@ export class Links {
         this.groups = createList<Group>();
         this.sites = new PairIndex();
         this.resolved = createList<NamedLink>();
+        this.indexed = null;
     }
 
     static bind(syntax: Syntax, closure: Closure, heads: Heads, reports: mut<Reports>): Links | null {
@@ -290,6 +293,7 @@ export class Links {
             editRow(this.groups, position).advance(null);
             this.sites.insert(edge.node.position, 0, rowCount(this.resolved));
             appendRow(this.resolved, link);
+            if (this.indexed === null && heads.isIndexed(link.type)) this.indexed = edge.requested;
         }
         return true;
     }

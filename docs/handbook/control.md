@@ -45,7 +45,7 @@ export function example(limit: int32): int32 {
 
 ## for...of
 
-`for (const item of source)` goes through the values of an [array](arrays.md), a [list](lists.md), a [map or a set](maps.md), a [string](text.md) or a [sequence](sequences.md). `for await` goes through a [sequence that waits](async.md#values-that-arrive-one-after-another).
+`for (const item of source)` goes through the values of an [array](arrays.md), a [list](lists.md), a [map or a set](maps.md), a [string](text.md), a [sequence](sequences.md) or a value of a class that implements [`Indexed`](interfaces.md#indexed). `for await` goes through a [sequence that waits](async.md#values-that-arrive-one-after-another).
 
 ```ts run example() = 60
 export function example(): int32 {

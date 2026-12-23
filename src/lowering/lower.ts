@@ -100,7 +100,7 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
 function visited(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Iteration): void {
     const walk = Walk.open(frame, rows, node, action.source, action.bound);
     if (walk === null) return;
-    walk.item(frame, rows, action.item);
+    walk.item(frame, rows, action);
     statement(frame, rows, action.body);
     if (!frame.stopped()) walk.close(frame);
 }

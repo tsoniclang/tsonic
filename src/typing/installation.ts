@@ -17,7 +17,7 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Building, type ExpressionId, Projection } from "./expressions.js";
 import { Branch, Break, Continue, Declaration as Local, Evaluation, Iteration, Loop, Protect, Relaying, Return, Sequence,
-    type StatementId, Combine, Store, Throw, Extend, type Update, Yielding } from "./statements.js";
+    type StatementId, asks, Combine, Store, Throw, Extend, type Update, Yielding } from "./statements.js";
 import { Grant } from "./transfers.js";
 
 // Absence means that no path installed the field. Paths calls merge only on unequal facts.
@@ -177,7 +177,7 @@ class Installation {
         while (this.exits.active) {
             this.exits.openLoop(mark);
             this.exits.go(routeBreak, this.facts, this.join);
-            if (action.bound === null) this.exits.go(routeError, this.facts, this.join);
+            if (asks(action.bound)) this.exits.go(routeError, this.facts, this.join);
             this.walk(action.body, reports);
             this.exits.step(this.facts, this.join);
             const again = this.exits.active && start.collect(this.facts, this.join);

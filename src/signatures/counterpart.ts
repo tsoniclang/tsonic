@@ -27,9 +27,9 @@ export class Counterparts {
         this.forward = new PairIndex();
         this.backward = new PairIndex();
         const syntax = bindings.syntax();
-        for (let form = syntax.modules; form < syntax.fileCount(); form += 1) this.collect(bindings, form, true);
+        for (let form = syntax.modules; form < syntax.formEnd(); form += 1) this.collect(bindings, form, true);
         // A type that is not exported stands for the one with its name.
-        for (let form = syntax.modules; form < syntax.fileCount(); form += 1) this.collect(bindings, form, false);
+        for (let form = syntax.modules; form < syntax.formEnd(); form += 1) this.collect(bindings, form, false);
     }
 
     private collect(this: mut<Counterparts>, bindings: Bindings, form: uint32, exported: boolean): void {

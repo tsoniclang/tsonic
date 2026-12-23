@@ -40,6 +40,12 @@ export class Finding {
     code(): DiagnosticCode { return diagnosticCode(this.detail); }
     related(): Span | null { return relatedSpan(this.evidence); }
 
+    // Without a related place in the source of the language.
+    shown(this: owned<Finding>): Finding {
+        const place = this.related();
+        return place !== null && place.key().language() ? new Finding(this.span, this.detail, null) : move(this);
+    }
+
     trailCount(): uint32 {
         const evidence: borrow<Related> = this.evidence;
         return is<RelatedTrail>(evidence) ? rowCount(evidence.trail) : 0;

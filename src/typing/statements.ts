@@ -107,16 +107,34 @@ export class Loop implements ImplicitlyCopyable {
 }
 
 // A loop over the values of its source.
+// The calls of `count` and `at` that a loop makes. Each is a row like a written call, with the source as its receiver. That
+// of `at` has no position, because the loop has it in no expression.
+export class Asking implements ImplicitlyCopyable {
+    readonly count: ExpressionId;
+    readonly at: ExpressionId;
+
+    constructor(count: ExpressionId, at: ExpressionId) {
+        this.count = count;
+        this.at = at;
+    }
+}
+
+// What gives the items of a loop: the extent of an array, the type of another source that is lent, or the functions of
+// `Indexed`. It is null for a sequence, which belongs to the loop and gives an item for each question.
+export type Bound = TypeId | Asking;
+
+// Whether the head of a round can fail.
+export function asks(bound: Bound | null): boolean { return bound === null || is<Asking>(bound); }
+
 export class Iteration implements ImplicitlyCopyable {
     readonly source: ExpressionId;
     readonly item: LocalId;
-    // The extent of an array, or the type of a list. Null for a sequence, which belongs to the loop.
-    readonly bound: TypeId | null;
+    readonly bound: Bound | null;
     readonly body: StatementId;
     // The loop owns something whose release can fail.
     readonly holds: boolean;
 
-    constructor(source: ExpressionId, item: LocalId, bound: TypeId | null, body: StatementId, holds: boolean) {
+    constructor(source: ExpressionId, item: LocalId, bound: Bound | null, body: StatementId, holds: boolean) {
         this.source = source;
         this.item = item;
         this.bound = bound;

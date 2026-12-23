@@ -5,7 +5,7 @@ import { appendRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { CallableHeader } from "../signatures/publication.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Span } from "../source/span.js";
-import { kindInterface, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
+import { hasElements, kindInterface, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
@@ -82,9 +82,10 @@ class Fit implements ImplicitlyCopyable {
     }
 }
 
+// A type that can implement an interface.
 function concrete(context: Context, type: TypeId): boolean {
     const kind = context.headers.types().kind(type);
-    return kind.same(kindNominal) || kind.same(kindVariable);
+    return kind.same(kindNominal) || kind.same(kindVariable) || hasElements(kind);
 }
 
 // The only interface of the destination that the type fits. Null if the destination has the type itself.

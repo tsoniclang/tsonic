@@ -72,12 +72,25 @@ class WrittenClaim implements ImplicitlyCopyable {
     }
 }
 
+// The claim of a type of the language. The function has the type parameters of its receiver.
+class ProvidedClaim implements ImplicitlyCopyable {
+    readonly contract: Contract;
+    readonly source: DeclarationId;
+
+    constructor(contract: Contract, source: DeclarationId) {
+        this.contract = contract;
+        this.source = source;
+    }
+}
+
 export class Contracts {
     private instances: PairIndex;
     private heads: PairIndex;
     private claims: List<Contract>;
     private groups: List<ClaimGroup>;
     private byType: PairIndex;
+    // For the types of the language that implement `Indexed`, one for each kind.
+    private provided: List<ProvidedClaim>;
 
     constructor() {
         this.instances = new PairIndex();
@@ -85,6 +98,20 @@ export class Contracts {
         this.claims = createList<Contract>();
         this.groups = createList<ClaimGroup>();
         this.byType = new PairIndex();
+        this.provided = createList<ProvidedClaim>();
+    }
+
+    provide(this: mut<Contracts>, contract: Contract, source: DeclarationId): void {
+        appendRow(this.provided, new ProvidedClaim(contract, source));
+    }
+
+    providedFor(types: Types, type: TypeId): ProvidedClaim | null {
+        const kind = types.kind(type);
+        for (let index: uint32 = 0; index < rowCount(this.provided); index += 1) {
+            const claim = rowAt(this.provided, index);
+            if (types.kind(claim.contract.receiver).same(kind)) return claim;
+        }
+        return null;
     }
 
     atHead(head: NodeId): Contract {
@@ -172,6 +199,19 @@ export class Contracts {
     }
 }
 
+// A type, and the arguments of the interface that it shall have.
+class Asked {
+    readonly actual: TypeId;
+    readonly inputs: borrow<TypeList, inputs>;
+    readonly patterns: boolean;
+
+    constructor(actual: TypeId, inputs: TypeList, patterns: boolean) {
+        this.actual = actual;
+        this.inputs = inputs;
+        this.patterns = patterns;
+    }
+}
+
 // One conformance question, charged at the site that asked it.
 export class ClaimSearch {
     private types: mut<Types, types>;
@@ -219,39 +259,57 @@ export class ClaimSearch {
 
     matching(this: mut<ClaimSearch>, receiver: TypeId, actual: TypeId, owner: DeclarationId,
         argumentsList: TypeList, patterns: boolean): NodeId | null {
-        let types: mut<Types> = this.types;
-        let substitutions: mut<Substitutions> = this.substitutions;
-        const claims: borrow<Contracts> = this.claims;
-        let reports: mut<Reports> = this.reports;
-        const site = this.site;
-        const nominal = types.kind(actual).same(kindNominal);
-        const group = claims.groupIndex(receiver);
-        if (group === null) return null;
-        const offered = claims.group(group);
-        for (let index: uint32 = 0; index < offered.count(); index += 1) {
-            if (!reports.admitWork(chargeConformance, 1, site)) return null;
-            const claim = claims.inGroup(offered, index);
-            const candidate = claim.environment;
-            if (candidate.owner.position !== owner.position) continue;
-            if (!reports.admitWork(chargeConformance, argumentsList.count(), site)) return null;
-            let compatible = true;
-            for (let slot: uint32 = 0; slot < argumentsList.count(); slot += 1) {
-                const wanted = argumentsList.at(slot);
-                const template = types.substitutionArgument(candidate, slot);
-                const provided = nominal ? substitutions.member(types, actual, template, reports, site) : template;
-                if (provided === null) return null;
-                if (provided.position === wanted.position) continue;
-                if (patterns && (types.patterned(wanted) || types.patterned(provided))) {
-                    const match = matchPattern(types, provided, wanted, reports, site);
-                    if (match === null) return null;
-                    if (match.possible()) continue;
-                }
-                compatible = false;
-                break;
-            }
-            if (compatible) return claim.head;
+        const group = this.claims.groupIndex(receiver);
+        if (group === null) {
+            const claim = this.claims.providedFor(this.types, actual);
+            if (claim === null || claim.contract.environment.owner.position !== owner.position) return null;
+            const context = this.context(actual, claim.source);
+            if (context === null) return null;
+            const asked = new Asked(actual, argumentsList, patterns);
+            return this.compatible(asked, claim.contract.environment, context) ? claim.contract.head : null;
+        }
+        const asked = new Asked(actual, argumentsList, patterns);
+        const count = this.claims.group(group).count();
+        for (let index: uint32 = 0; index < count; index += 1) {
+            if (!this.reports.admitWork(chargeConformance, 1, this.site)) return null;
+            const claim = this.claims.inGroup(this.claims.group(group), index);
+            if (claim.environment.owner.position !== owner.position) continue;
+            if (this.compatible(asked, claim.environment, null)) return claim.head;
+            if (this.reports.stopped()) return null;
         }
         return null;
+    }
+
+    // The arguments of a type of the language for the type parameters of the function that stands for it.
+    private context(this: mut<ClaimSearch>, actual: TypeId, source: DeclarationId): Environment | null {
+        let types: mut<Types> = this.types;
+        let inputs = new IdList<TypeRow>();
+        for (let slot: uint32 = 0; slot < types.argumentCount(actual); slot += 1) inputs.append(types.argument(actual, slot));
+        return this.substitutions.bind(types, source, inputs, this.reports, this.site);
+    }
+
+    // Whether a claim is for the arguments of the interface that are asked for. `context` is null for a claim of the program.
+    private compatible(this: mut<ClaimSearch>, asked: Asked, candidate: Environment, context: Environment | null): boolean {
+        let types: mut<Types> = this.types;
+        let substitutions: mut<Substitutions> = this.substitutions;
+        let reports: mut<Reports> = this.reports;
+        const site = this.site;
+        const actual = asked.actual;
+        const count = asked.inputs.count();
+        const nominal = types.kind(actual).same(kindNominal);
+        if (!reports.admitWork(chargeConformance, count, site)) return false;
+        for (let slot: uint32 = 0; slot < count; slot += 1) {
+            const wanted = asked.inputs.at(slot);
+            const template = types.substitutionArgument(candidate, slot);
+            const provided = nominal ? substitutions.member(types, actual, template, reports, site)
+                : context === null ? template : substitutions.project(types, context, template, reports, site);
+            if (provided === null) return false;
+            if (provided.position === wanted.position) continue;
+            if (!asked.patterns || (!types.patterned(wanted) && !types.patterned(provided))) return false;
+            const match = matchPattern(types, provided, wanted, reports, site);
+            if (match === null || !match.possible()) return false;
+        }
+        return true;
     }
 
     acceptsRestrictions(this: mut<ClaimSearch>, required: TypeId, candidate: TypeId,

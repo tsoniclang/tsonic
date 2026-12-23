@@ -13,7 +13,7 @@ import type { Headers } from "../signatures/completed.js";
 import type { Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindNominal } from "../types/domains.js";
+import { kindInterface } from "../types/domains.js";
 import type { TypedRows } from "../typing/body.js";
 import { DirectCall, FunctionReference, Required, Shown } from "../typing/expressions.js";
 import type { Selected } from "../typing/targets.js";
@@ -115,7 +115,7 @@ export class Activations {
                 const pair = projection === null ? shown : projection.pair(headers, shown, reports);
                 if (pair === null) return false;
                 const types = headers.types();
-                if (!types.kind(pair.concrete).same(kindNominal) || types.open(pair.concrete)) continue;
+                if (types.kind(pair.concrete).same(kindInterface) || types.open(pair.concrete)) continue;
                 const claim = projection === null ? form.head : projection.claim(headers, pair, reports);
                 if (claim === null) return false;
                 this.delivered(headers, bindings, pair, claim, site);

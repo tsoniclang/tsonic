@@ -14,7 +14,7 @@ import type { Source } from "./translation.js";
 function exportedConstants(bindings: Bindings): PairIndex {
     let result = new PairIndex();
     const syntax = bindings.syntax();
-    for (let form = syntax.modules; form < syntax.fileCount(); form += 1) {
+    for (let form = syntax.modules; form < syntax.formEnd(); form += 1) {
         const file = syntax.file(form);
         for (let word: uint32 = 0; word < file.parsed.rows.words.count(); word += 1) {
             const value = bindings.exportedValue(new Id<string>(file.nameBase + word));

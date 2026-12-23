@@ -9,7 +9,7 @@ import { Origin, roleWritten } from "../core/origin.js";
 import { ElementStep, type Operand, type Taken, EntryStep } from "../core/place.js";
 import { Slot, type SlotId } from "../core/slot.js";
 import { domainUInt32 } from "../names/standard.js";
-import { is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { opAdd } from "../syntax/operators.js";
 import { kindBoolean, kindString, kindUInt32, hasEntries, kindEntry, kindAsyncSequence } from "../types/domains.js";
@@ -17,10 +17,11 @@ import { type BuiltIn, builtCodeAt, builtWidth, builtFirst, builtFollowing } fro
 import { modeWrapping, NumericOperation, relationLess } from "../types/operators.js";
 import { ownedPassing, readPassing, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
-import type { ExpressionId } from "../typing/expressions.js";
+import { DirectCall, type ExpressionId } from "../typing/expressions.js";
 import type { LocalId } from "../typing/locals.js";
-import type { Relaying } from "../typing/statements.js";
+import { Asking, type Bound, type Iteration, type Relaying } from "../typing/statements.js";
 import { lengthOf, unsigned } from "./arrays.js";
+import { directed } from "./calls.js";
 import { granted } from "./expressions.js";
 import type { Frame } from "./frame.js";
 import { extended, through } from "./places.js";
@@ -59,7 +60,7 @@ export class Walk implements ImplicitlyCopyable {
 
     // Null if the work is refused, or if the path ends in the source.
     static open(frame: mut<Frame>, rows: TypedRows, node: NodeId, source: ExpressionId,
-        bound: TypeId | null): Walk | null {
+        bound: Bound | null): Walk | null {
         const stepped = bound === null;
         const outer = frame.loop();
         const scope = frame.builder.scope();
@@ -79,8 +80,8 @@ export class Walk implements ImplicitlyCopyable {
             frame.emit(new Origin(node, roleWritten), new Scope(scope, block));
             return null;
         }
-        const entries = bound !== null && hasEntries(frame.targets.kind(bound));
-        const count = bound === null || entries ? null : counted(frame, origin, kept, bound);
+        const count = bound === null ? null : is<Asking>(bound) ? supplied(frame, rows, kept, bound.count)
+            : hasEntries(frame.targets.kind(bound)) ? null : counted(frame, origin, kept, bound);
         const walk = new Walk(new Origin(node, roleWritten), frame, scope, kept, count);
         frame.begin(scope, walk.loop);
         frame.begin(walk.round, walk.loop);
@@ -129,7 +130,9 @@ export class Walk implements ImplicitlyCopyable {
     }
 
     // A loan of the next element, or the next value of a sequence, in the local of the item.
-    item(frame: mut<Frame>, rows: TypedRows, item: LocalId): void {
+    item(frame: mut<Frame>, rows: TypedRows, action: Iteration): void {
+        const item = action.item;
+        const bound = action.bound;
         const local = rows.locals.at(item);
         const origin = new Origin(local.site, roleWritten);
         const index = this.index;
@@ -153,10 +156,13 @@ export class Walk implements ImplicitlyCopyable {
                 install(frame, origin, slot, value);
                 return;
             }
-            const list = through(frame, this.source);
-            const step = frame.builder.rows.steps.add(new ElementStep(index, local.type));
-            const element = extended(frame, list, step, local.type);
-            value = read(frame, local.site, element, readPassing);
+            if (is<Asking>(bound)) value = called(frame, rows, this.source, bound.at, index);
+            else {
+                const list = through(frame, this.source);
+                const step = frame.builder.rows.steps.add(new ElementStep(index, local.type));
+                const element = extended(frame, list, step, local.type);
+                value = read(frame, local.site, element, readPassing);
+            }
         }
         frame.declare(item, local);
         const slot = frame.slot(item);
@@ -255,6 +261,34 @@ function first(frame: mut<Frame>, origin: Origin): SlotId {
     const zero = unsigned(frame, 0);
     install(frame, origin, index, zero);
     return index;
+}
+
+// A function of `Indexed` for the source, and for the position if there is one.
+function called(frame: mut<Frame>, rows: TypedRows, source: SlotId, id: ExpressionId, position: SlotId | null): SlotId | null {
+    const row = rows.expressions.at(id);
+    const call = row.meaning;
+    if (!is<DirectCall>(call)) throw new Error("Expected a call of a loop");
+    const place = through(frame, source);
+    const lent = read(frame, row.node, place, readPassing);
+    let inputs = new IdList<Taken>();
+    inputs.append(frame.builder.rows.taken.add(lent));
+    if (position !== null) {
+        const reached = frame.builder.place(position);
+        const at = read(frame, row.node, reached, readPassing);
+        inputs.append(frame.builder.rows.taken.add(at));
+    }
+    const run = frame.builder.rows.pool.run(inputs);
+    return directed(frame, row, call.target, run);
+}
+
+// The number that the source says before the first round.
+function supplied(frame: mut<Frame>, rows: TypedRows, source: SlotId, id: ExpressionId): Operand {
+    const now = called(frame, rows, source, id, null);
+    const domain = frame.targets.primitive(kindUInt32);
+    const scope = frame.scope();
+    const count = frame.builder.kept(domain, ownedPassing, scope);
+    install(frame, new Origin(rows.expressions.at(id).node, roleWritten), count, now);
+    return frame.builder.place(count);
 }
 
 // The number of elements cannot change during the loop.

@@ -374,6 +374,14 @@ The facts are shortened to what is special.
 | `S.get<T>(): T` of a handle | `"result"` for the receiver | with `int32`, a text or a handle for `T` the result holds nothing. With a type that would hold a loan the application is LINK10, because a handle is copied and lends nothing. |
 | `S.reader(): () => string` of a handle | `"result"` for the receiver | the result does not outlive the variable with the handle |
 
+**Known limit.** A function that comes back is bound to an input also if the library keeps nothing of it. The text has no form that says otherwise, and `escapes: "no"` is refused (EXTERNAL02) and does not release it. So these three are refused, with `log(name: string): () => string` and a handle with `reader(): () => string`:
+
+    function named(a: string): () => string { const b = a.trim(); return log(b); }      // ORIGIN02: a local text
+    function reader(): () => string { const s = open(); return s.reader(); }             // ORIGIN02: a local handle
+    const read = open().reader(); read();                                                // LOAN02: a handle that nothing keeps
+
+The third one is right if the handle has a variable. A signature that says "no input", for functions with and without a body, would be a change of the language and is not decided.
+
 **Classes.** A class of a library takes the way of every class, and what has no body takes the way of every external operation. No stage has a second way for it.
 
 1. *Text.* `declareType` gives the head, `declareMember` the members. `project/descriptions` writes `head { members }`. A member has its own `Item`, and its place is the beginning of its text, as for a function.

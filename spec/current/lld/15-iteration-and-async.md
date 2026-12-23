@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Tasks and sequences](09-concurrency.md) · [Resources](../RESOURCES.md) · [Ownership](../OWNERSHIP.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of` over arrays, lists, texts, maps, sets and sequences, and `yield*` (section 1), async methods and arrows (section 2), async generators and `for await` (section 3), the text of an error (section 5), and generic code (section 7). The rest is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of` and `yield*` (section 1), async methods and arrows (section 2), async generators and `for await` (section 3), the text of an error (section 5), and generic code (section 7). The rest is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
 
 ## 1. `for…of`
 
@@ -69,9 +69,9 @@ The scope of the item is that of one round. The source, the count and the index 
 
 `yield*` is the second loop with a `Yield` of the item instead of a body.
 
-### Where `Indexed` is declared, and who implements it (proposal)
+### Where `Indexed` is declared, and who implements it
 
-*(Proposed on 2026-12-23. Agreed with the coordinator under the conditions below, not yet with Codex, and not built.)* `Indexed` is the first name of the language with methods. The other names of the language have no declaration in Tsonic, and an interface without one would need a second way through claims, bounds, witnesses, slots and deliveries.
+*(Agreed with Codex on 2026-12-23, built.)* `Indexed` is the first name of the language with methods. The other names of the language have no declaration in Tsonic, and an interface without one would need a second way through claims, bounds, witnesses, slots and deliveries.
 
 1. **One source text inside of the compiler**, `src/names/language.ts`, contains the interface and the functions of point 3. It is parsed and checked like every source and has a module key that no package can have. It cannot be imported. The list of names of the language points to its declaration, so the name keeps its low rank and there is still one list.
 2. **It belongs to a program only if a name of the program leads to `Indexed` of the language.** The resolved name decides, never the text: a class, an import, a type parameter or a local with this name does not bring it in. So the names of the program are resolved first, and the inner source comes after all other modules. Every other program has the same modules in the same order, the same identities and the same budgets as now, byte for byte. A test compares them.
@@ -86,6 +86,24 @@ The scope of the item is that of one round. The source, the count and the index 
 6. **It is the only one.** There is no list of inner sources, no option, and no way for a target or a library to add one.
 
 It is no prelude ([part 13, section 6](13-modules.md)). The alternative is a kind `Indexed` without a declaration. It needs a second case in conformance, in the search for witnesses, in slots, in deliveries and in the text of a type, and each backend has to make the methods of the three kinds itself.
+
+### How `Indexed` is built
+
+**The source.** `names/language` has its text: the interface, and behind it two functions for each of the three kinds, in the order of the functions of the interface. The kind of a pair is the type of its first input. So the compiler knows no name except `Indexed`.
+
+**The module.** Its key is `ModuleKey("", "")`. The input refuses an empty name, so no other module can have it, and `ModuleKey.compare` puts it behind all others. It is also behind the files for all targets that are not in force, and `Syntax.formEnd` is the end of these. In the program it is the last module. Therefore every file, node, name and declaration of a program has the same number with it and without it.
+
+1. `Discovery.close` parses it if the word `Indexed` stands in a file. The word alone decides nothing. It only saves the work for programs that cannot use the name. The size of this source is fixed, so it is not charged to the limits for modules, bytes and nodes.
+2. `Heads.language(name)` gives the interface for a name that the file neither declares nor imports. It is then an ordinary `DeclaredType`, and nothing behind the names knows that the interface is special.
+3. The resolver notes the first place whose name leads there, and `Links` notes a list that passes it on. If there is none, `Syntax.withdraw` and `Declarations.withdraw` take the last file away again before anything else has read it. The program then has the same rows, the same work and the same result as without the word.
+
+**Who implements it.** `signatures/provided` makes one claim for each pair: the receiver is the type of the first input, such as `T[]`, the interface is applied to its first argument, and the evidence for each function of the interface is one of the two functions. It compares their inputs and results with the interface: input 0 of the function is the receiver, the others are the inputs, and `borrow<T, source>` stands for `borrow<T, this>`. A difference is a defect of the compiler and throws.
+
+`ClaimSearch.matching` is the only search. For a class it looks into the group of the class. For an array, a list or a slice it takes the claim of that kind, and puts the arguments of the type, so also a constant length, in for the parameters of the function. All questions go through it: a bound, an interface value, and the implementation in an instance. `supplier` in `program/deliveries` makes the key of the instance: a method belongs to the class, and a function of the source has the arguments of the type as its own. A target does not take part in this.
+
+**A loop.** `typing/indexed` finds the one `Indexed<T>` that a class, an interface value or a type parameter has, and selects `count` and `at` in the way of a written call. The two calls are rows like others, so everything that follows calls sees them. `Iteration.bound` holds them. The head of each round can fail, because `at` can. A direct loop over an array, a list or a slice does not ask for the interface and needs no declaration.
+
+**What is not shown.** A finding at a place of this source is a defect and throws. A related place in it is left out. If a limit is reached in it, the first place of the program that uses the interface is reported, and an evaluation shows only the calls of the program. `programModules` leaves the module out. A target sees it in the rows of the program as the last module.
 
 ## 2. Async methods and arrows
 

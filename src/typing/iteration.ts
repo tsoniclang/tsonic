@@ -15,11 +15,12 @@ import { settled } from "./callables.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
+import { askedOf } from "./indexed.js";
 import { Local, type LocalId } from "./locals.js";
 import { Request } from "./operands.js";
 import { leaves } from "./releases.js";
 import { checkExpression } from "./spine.js";
-import { Relaying } from "./statements.js";
+import { Asking, type Bound, Relaying } from "./statements.js";
 import { refuse, suspension } from "./suspension.js";
 import { Grant } from "./transfers.js";
 
@@ -33,13 +34,12 @@ export function waiting(context: Context): boolean {
 export class Visited implements ImplicitlyCopyable {
     readonly source: ExpressionId;
     readonly element: TypeId;
-    // The extent of an array, or the type of the other sources that are lent. Null for a sequence: the loop asks for each item.
-    readonly bound: TypeId | null;
+    readonly bound: Bound | null;
     private readonly item: NodeId;
     // The loop owns something whose release can fail.
     readonly holds: boolean;
 
-    private constructor(source: ExpressionId, element: TypeId, bound: TypeId | null, item: NodeId, holds: boolean) {
+    private constructor(source: ExpressionId, element: TypeId, bound: Bound | null, item: NodeId, holds: boolean) {
         this.source = source;
         this.element = element;
         this.bound = bound;
@@ -63,14 +63,20 @@ export class Visited implements ImplicitlyCopyable {
         const stepped = kind.same(data.waits ? kindAsyncSequence : kindSequence);
         const text = kind.same(kindString);
         const first = insideAt(kind);
-        if (!stepped && (data.waits || (!text && first === null))) {
+        if (!stepped && data.waits) {
             const site = context.bindings.syntax().span(value.node);
-            reports.report(Finding.difference(issueLOOP03, site, null, data.waits ? "AsyncSequence" : "Iterable", typeName(kind)));
+            reports.report(Finding.difference(issueLOOP03, site, null, "AsyncSequence", typeName(kind)));
             return null;
         }
         // The storage of a temporary lives as long as the loop.
         const grant = stepped ? Grant.binding(ownedPassing, value.type) : Grant.argument(readPassing, value.type, null);
         if (!grant.accepts(context, rows, value, reports)) return null;
+        if (!stepped && !text && first === null) {
+            const asking = askedOf(context, rows, id, reports);
+            if (asking === null) return null;
+            const holds = leaves(context, rows, start, null);
+            return new Visited(id, rows.expressions.at(asking.at).type, asking, data.item.of(node), holds);
+        }
         const bound = stepped ? null : kind.same(kindArray) ? types.argument(value.type, 1) : value.type;
         const element = text ? types.existingPrimitive(kindUInt32) : types.argument(value.type, 0);
         const holds = leaves(context, rows, start, null);
@@ -91,12 +97,12 @@ export class Visited implements ImplicitlyCopyable {
         const name = data.name.of(this.item);
         const bound = this.bound;
         // A character is a value of its own.
-        const lent = bound !== null && !context.headers.types().kind(bound).same(kindString);
+        const lent = bound !== null && (is<Asking>(bound) || !context.headers.types().kind(bound).same(kindString));
         const content = lent ? readPassing : ownedPassing;
         const id = rows.locals.declare(this.item, new Local(name, spelling(syntax, name), this.element, content, false));
         const types = context.headers.types();
         // The item of a map is the key of an entry, and the value is a local next to it.
-        if (bound !== null && types.kind(bound).same(kindMap)) {
+        if (bound !== null && !is<Asking>(bound) && types.kind(bound).same(kindMap)) {
             rows.locals.pair(id, new Local(name, spelling(syntax, name), types.argument(bound, 1), readPassing, false), null);
         }
         return id;

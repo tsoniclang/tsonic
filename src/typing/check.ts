@@ -37,7 +37,7 @@ import { Request } from "./operands.js";
 import { checkExpression } from "./spine.js";
 import { holds, leaves } from "./releases.js";
 import { elementType, refuse, suspension, YieldSite } from "./suspension.js";
-import { type Action, type Combine, Branch, Evaluation, Handler, installed, Iteration, Loop, Protect, type Relaying, Return,
+import { type Action, asks, type Combine, Branch, Evaluation, Handler, installed, Iteration, Loop, Protect, type Relaying, Return,
     type Sequence, type StatementId, type Store, type Throw, type TypedStatement, type Extend, type Update, type Yielding } from "./statements.js";
 
 class Checker {
@@ -166,11 +166,11 @@ class Checker {
         return null;
     }
 
-    // The head of a round ends the loop or gives an item. Only a sequence can fail there.
+    // The head of a round ends the loop or gives an item.
     private next(this: mut<Checker>, context: mut<Context>, visited: Visited, site: Span, reports: mut<Reports>): LocalId {
         if (context.exits.active) {
             go(context, routeBreak, site, reports);
-            if (visited.bound === null) fail(context, site, reports);
+            if (asks(visited.bound)) fail(context, site, reports);
             if (visited.waits(context, this.rows)) go(context, routeClosed, site, reports);
         }
         return visited.declare(context, this.rows);
