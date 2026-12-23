@@ -1,6 +1,6 @@
 import type { CoreDeclaration } from "../names/core.js";
 import { type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
-import { type Kind, kindAtomic, kindError, kindList, kindMutex, kindPosition, kindRegExp, kindMatch, kindShared, kindString, kindUnknown,
+import { type Kind, kindArray, kindAtomic, kindError, kindList, kindMutex, kindPosition, kindRegExp, kindMatch, kindShared, kindString, kindUnknown,
     kindWeak, lengthVaries, hasElements, hasEntries, kindMap } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { allowed } from "../types/keys.js";
@@ -258,6 +258,12 @@ function named(types: Types, type: TypeId, name: string): Offer | null {
 export function offered(types: Types, type: TypeId, name: string): Offer | null {
     const offer = named(types, type, name);
     return offer !== null && allowed(types, offer.form.operation, type) ? offer : null;
+}
+
+// Whether an array would have the operation if it were a list.
+export function needsList(types: Types, type: TypeId, name: string): boolean {
+    if (!types.kind(type).same(kindArray)) return false;
+    return name === "count" || (name === "join" && types.kind(types.argument(type, 0)).same(kindString)) || ofList(name) !== null;
 }
 
 // The member behind the name of a type, such as `int32.parse`.

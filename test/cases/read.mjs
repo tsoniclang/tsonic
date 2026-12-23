@@ -13,7 +13,7 @@ export const limits = {
 const kinds = ["accepted", "refused", "limited", "invalid"];
 const fields = new Set([...kinds, "name", "source", "modules", "roots", "library", "maps", "limits", "cuts", "calls",
     "libraries", "statements", "ambient"]);
-const details = new Set(["code", "module", "at", "start", "end", "related", "expected", "actual", "spelling", "production", "reason"]);
+const details = new Set(["code", "module", "at", "start", "end", "related", "expected", "actual", "expectedSource", "actualSource", "spelling", "production", "reason"]);
 
 function complain(name, text) { throw new Error(name + ": " + text); }
 

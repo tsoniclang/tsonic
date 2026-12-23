@@ -1,4 +1,4 @@
-import { issueBODY05, issueDROP02, issueFIELD02, issueFIELD04, issueLINK10, issueTEXT01,
+import { issueBODY05, issueDROP02, issueFIELD02, issueLINK10, issueTEXT01,
     issueMAP02 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -21,6 +21,7 @@ import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, FieldAt, Projection, Rights, type TypedExpression, View, type Meaning, Read } from "./expressions.js";
 import { faulty } from "./findings.js";
 import type { LocalId } from "./locals.js";
+import { lacks, unknownName } from "./missing.js";
 import { leftOutMember } from "./overloads.js";
 import { rights } from "./places.js";
 import { offered } from "./offers.js";
@@ -52,21 +53,21 @@ export function accessible(context: Context, id: DeclarationId, owner: Declarati
     return false;
 }
 
-export function member(context: Context, owner: DeclarationId | null, name: NodeId, shared: boolean,
+// `receiver` is the type of the value. Null if the name of the class stands there.
+export function member(context: Context, owner: DeclarationId | null, name: NodeId, receiver: TypeId | null,
     reports: mut<Reports>): DeclarationId | null {
     const bindings: borrow<Bindings> = context.bindings;
     const syntax = bindings.syntax();
-    const id = owner === null ? null : shared ? bindings.staticMember(owner, name) : bindings.instanceMember(owner, name);
+    const id = owner === null ? null : receiver === null ? bindings.staticMember(owner, name) : bindings.instanceMember(owner, name);
     if (id === null || owner === null) {
-        const text = spelling(syntax, name);
-        const missing = owner === null ? null : leftOutMember(bindings, owner, text);
+        const missing = owner === null ? null : leftOutMember(bindings, owner, spelling(syntax, name));
         if (missing !== null) {
             const omission = syntax.items.omission(missing);
             reports.report(Finding.unavailable(issueLINK10, syntax.span(name), omission.name, omission.reason));
             return null;
         }
         const related = owner === null ? null : syntax.span(bindings.nameNode(owner));
-        reports.report(Finding.plain(issueFIELD04, syntax.span(name), related));
+        reports.report(receiver === null ? unknownName(syntax, name, related) : lacks(context, receiver, name, related));
         return null;
     }
     const related = syntax.span(bindings.nameNode(id));
@@ -90,7 +91,7 @@ export function instanceMember(context: Context, type: TypeId, name: NodeId, rep
     }
     const kind = types.kind(type);
     const owner = kind.same(kindNominal) || kind.same(kindInterface) ? types.nominalOwner(type) : null;
-    return member(context, owner, name, false, reports);
+    return member(context, owner, name, type, reports);
 }
 
 // Whether the value is a record with this field.

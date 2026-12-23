@@ -258,6 +258,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | type that has only fields, such as the options of a call | a class of the category `value` with these fields. The constructor takes the required ones. A field that can be left out is `T \| null`, and `null` means that it is not passed. If a field decides about the result, such as `withFileTypes: true`, each value of it is a class of its own, and the field is fixed there and cannot be written. |
 | value that a module exports and that can change, such as `process.exitCode` | a method that reads and one that writes the real place in the library |
 | constant without a known value, such as `os.EOL` | a method that reads it |
+| export without a name, such as the default export of an npm package | an export with the name of its declaration, or if it has none, with a name that the target makes from that of the module |
 | `any`, `unknown`, `object` | `Unknown` |
 | text | `string`. The link says how it is converted. A loan never points into a converted text. |
 
@@ -348,7 +349,7 @@ The facts are shortened to what is special.
 | fixed values of an input | `values` | every value |
 | other calls of the program | `reenters` | yes. What a library has kept owns what it uses, so no loan or fact of the caller depends on it. |
 
-**Not supported yet.** The contract then has a reason instead of a permission, and each use of the operation is LINK10 with it and the native name, as a call and as a value. At first these are: a function that can be called on another thread, a function that must not fail (`accepts` is `no`), a function whose calls can overlap if it can change something (rules 2 to 4 below), and `thread` with an input. An operation that is not used is no fault.
+**Not supported yet.** The contract then has a reason instead of a permission, and each use of the operation is LINK10 with it and the native name, as a call and as a value. At first these are: a function that can be called on another thread, also because `calls` is missing, which the reason then says, a function that must not fail (`accepts` is `no`), a function whose calls can overlap if it can change something (rules 2 to 4 below), and `thread` with an input. An operation that is not used is no fault.
 
 **Calls that overlap.** Two calls of one function overlap if the second one begins before the first one has ended: the function calls something that calls it again, or it is async and is suspended when the library calls it the next time. All of this is on one thread. Another thread is `foreign`. It stays refused on every platform, because it needs rules of its own for lifetime, transfer and the thread of the call. Every npm package can do it, so `map(list, call)` depends on this rule.
 
@@ -567,3 +568,27 @@ Functions and methods in the types of ten npm packages whose inputs and result h
 | chokidar | 72% | express | 13% |
 
 Together 5794 of 9835. This is an upper bound: the survey looks at the types of inputs and results, but not into the fields of an object that is passed. The reasons for the others are, in this order: `any` or `unknown`, function types with overloads, intersections, computed types, objects with any keys. Libraries whose interface is made of computed types, such as zod, cannot be used directly. A native file with a small interface can use them.
+
+**Measured through the command for JavaScript**, on 2026-12-24, with 353 versions of packages that are installed under the workspace. Nothing was installed and no code of a package was run. A program was built that imports the package and calls one function whose inputs are texts, numbers or truth values:
+
+| Outcome | Versions |
+| --- | --- |
+| no types, or nothing that can be imported by the name of the package | 328 |
+| only types of Node | 3 |
+| no function: `fdir` exports a class, `typescript` 7.0.2 a version | 2 |
+| works | 11 |
+| refused with a reason | 9 |
+| internal error | 0 |
+
+Most of the 328 are parts of `npm`, which are installed without types. Of the 9, 4 have only types. The reasons of the others are a type of a package that is not installed (2), a function with several signatures as a result (2), and an input whose type is not supported yet (1).
+
+The same with every exported function and class, once each with the smallest number of inputs:
+
+| | Works | Refused with a reason | Needs an object, a function or a list |
+| --- | --- | --- | --- |
+| 22 versions of packages | 224 | 140, of them 97 because the package has only types | 1164 |
+| 57 modules of Node | 479 | 49 | 314 |
+
+"Works" means that it was built and that the link names an export. For the packages that was read in their files. For 55 functions of `dayjs` and `typescript` the files do not show it to a reader. Of the 479 for Node, 7 are in the types and not in the installed Node, for example `StatsFs` of `node:fs`.
+
+A third run imported all names of these modules and named every member of their types. All 78 descriptions were accepted.

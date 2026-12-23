@@ -28,7 +28,7 @@ export function total(count: uint32, extra: int32): uint32 {
 
 ```errors
 return count + extra;
-               ^ BODY03 expected UInt32 found Int32 An operand has an incompatible type for this operation.
+               ^ BODY03 expected uint32 found int32 An operand has an incompatible type for this operation.
 ```
 
 ```ts run total(40, 2) = 42
@@ -52,7 +52,7 @@ export function any(count: uint32): boolean {
 
 ```errors
 if (count) return true;
-    ^ BODY03 expected Boolean found UInt32 An operand has an incompatible type for this operation.
+    ^ BODY03 expected boolean found uint32 An operand has an incompatible type for this operation.
 ```
 
 Write the test you mean.
@@ -99,7 +99,7 @@ export function example(): void {
 
 ```errors
 climb(new Feet(30.0));
-      ^ CALL03 expected Nominal found Nominal The argument does not match its parameter.
+      ^ CALL03 expected Metres found Feet The argument does not match its parameter.
 ```
 
 A class implements an interface only if it says so. Having the right methods is not enough. To ask for fields instead of a type, use [`has`](records.md#asking-for-fields).
@@ -122,7 +122,7 @@ export function example(): void {
 
 ```errors
 const b = a;
-          ^ BODY04 expected ImplicitlyCopyable found Nominal This use requires an implicit copy that the value does not support.
+          ^ BODY04 expected ImplicitlyCopyable found Settings This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
 ```
 
 `move(a)` hands the value to `b`, and `a` can no longer be used.
@@ -141,6 +141,47 @@ export function example(): int32 {
 ```
 
 See [Owning, reading and changing](ownership.md).
+
+## A result is given away with `move`
+
+A `return` is such a hand-over too. A list, a map or an object in a variable has to be moved out of it.
+
+```ts fails BODY04
+export function upTo(n: int32): int32[] {
+    let list: int32[] = [];
+    for (let i = 1; i <= n; i += 1) list.add(i);
+    return list;
+}
+```
+
+```errors
+return list;
+       ^ BODY04 expected ImplicitlyCopyable found int32[] This place needs a value of its own, and a value of this type is not copied by itself. Write move(…) to give it away. A return does not do that by itself either.
+```
+
+Write `return move(list);`. Numbers, booleans and strings are copied, and `return new Settings(3);` has nothing to move. The reason is in [Giving a result back](ownership.md#giving-a-result-back).
+
+## Brackets make an array
+
+`[1, 2]` is an array with a fixed size. It is a list only where the type asks for one, so a list that grows starts with its type: `let list: int32[] = [];`. See [Lists](lists.md).
+
+## A call cannot change what its inputs read
+
+In `list.remove(list.count - 1)` the call has the list for changing before the input is worked out. So the input cannot read it. The compiler refuses this with `ACCESS03`. Read the value first.
+
+```ts run example() = 3
+function drop(list: mut<int32[]>): int32 {
+    const last = list.count - 1;
+    return list.remove(last);
+}
+
+export function example(): int32 {
+    let list: int32[] = [1, 2, 3];
+    return drop(list);
+}
+```
+
+See [One change at a time](ownership.md#one-change-at-a-time).
 
 ## Parameters are read-only
 

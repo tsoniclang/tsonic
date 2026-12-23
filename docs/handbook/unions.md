@@ -74,7 +74,7 @@ export function width(shape: Shape): float64 {
 
 ```errors
 return shape.width;       // a Point has no width
-             ^ FIELD04 This receiver has no such member.
+             ^ FIELD04 "width" found Rectangle | Point There is no member with this name. Find out with is<T>(value) or a switch which of the types it is. Then the value has the members of that one.
 ```
 
 This is the way to write what other languages do with an enumeration. A case without data is a class without fields.
@@ -164,7 +164,7 @@ export function sound(pet: Cat | Dog): string {
 
 ```errors
 return pet.sound();
-           ^ FIELD04 This receiver has no such member.
+           ^ FIELD04 "sound" found Cat | Dog There is no member with this name. Find out with is<T>(value) or a switch which of the types it is. Then the value has the members of that one.
 ```
 
 ## How long a test holds

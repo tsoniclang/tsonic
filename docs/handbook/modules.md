@@ -3,21 +3,34 @@
 Every file is a module. A module can contain imports, exports, functions, classes, interfaces, type aliases and constants.
 
 ```ts sketch
-import { Pixel } from "./pixel.js";
-import { brighten as lighten } from "./colour.js";
-import type { Palette } from "./palette.js";
+import { Pixel } from "./pixel.ts";
+import { brighten as lighten } from "./colour.ts";
+import type { Palette } from "./palette.ts";
 
-export { Pixel } from "./pixel.js";
+export { Pixel } from "./pixel.ts";
 export function apply(pixel: mut<Pixel>, palette: Palette): void {
     lighten(pixel.red, palette.step);
 }
 ```
 
-Paths are written as in Node: relative, with the ending `.js`. The compiler finds `pixel.ts` for `./pixel.js`.
+A path starts with `./` or `../` and names the file, with its ending `.ts`. `./pixel.js` and `./pixel` mean the same file. This handbook always writes `.ts`. A path to a folder is an error. Any other name, such as `"node:fs"`, belongs to a [library](packages.md).
 
 - `import type` brings in a name that can only be used as a type.
 - `export { X } from` passes on a name from another module.
 - Exports always have a name. There is no default export.
+
+`import * as` gives a name to a whole module. It works for files and for libraries, and the name stands before values and types.
+
+```ts sketch
+import * as temperature from "./temperature.ts";
+import * as fs from "node:fs";
+
+export function load(file: string): temperature.Reading {
+    return temperature.parse(fs.readFileSync(file, "utf8"));
+}
+```
+
+The name of a module is no value. It cannot be passed on or put into a variable.
 
 ## Importing does nothing
 
@@ -33,7 +46,7 @@ export function count(): int32 {
 
 ```errors
 let calls: int32 = 0;
-^ SYN06 in Declaration found Word This syntax is unsupported in this position.
+^ SYN06 in Declaration found let This is not part of the language here. A module has only imports, functions, classes, interfaces, types and constants. Put this into a function.
 ```
 
 There are no variables of a module, only constants. Their values are worked out by the compiler, so nothing runs when a module is loaded, and it does not matter in which order modules are imported. Two modules can import each other.
@@ -91,7 +104,7 @@ function unused(): int32 { return "one"; }
 
 ```errors
 function unused(): int32 { return "one"; }
-                                  ^ BODY02 expected Int32 found String The return value does not match the declared result.
+                                  ^ BODY02 expected int32 found string The value does not have the type that this place asks for.
 ```
 
 ## Names that are always there
@@ -105,7 +118,7 @@ A name that the file declares or imports comes first. So a program can have its 
 export { Shared as Counted };
 
 // main.ts
-import { Counted } from "./names.js";
+import { Counted } from "./names.ts";
 
 class Shared { count: int32; constructor() { this.count = 0; } }
 
@@ -127,6 +140,6 @@ A package can choose libraries whose names can be used in all its files without 
 
 ## Restrictions
 
-- There is no `export default`, `export *`, `import * as` or dynamic `import()`.
+- There is no `export default`, `import a from`, `export *` or dynamic `import()`. An import has to name something: `import "./setup.ts"` is not possible, because importing does nothing.
 - A name can be declared once in a module. Only functions can share a name, as [overloads](overloads.md).
 - `import type` cannot be used for a value that the program needs when it runs.

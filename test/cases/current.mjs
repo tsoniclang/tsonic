@@ -29,8 +29,7 @@ export function outcomeOf(api, { program, issue, diagnostics, limit }) {
     if (program !== null) return { accepted: api.programEntries(program).map(entry => entry.name) };
     if (issue !== null) return { invalid: { ...issue } };
     if (limit !== null) return { limited: { dimension: limit.dimension, used: limit.used, requested: String(limit.requested) } };
-    return { refused: diagnostics.map(({ code, site, related, expected, actual, spelling, production, reason }) =>
-        ({ code, ...place(site), related: related.map(place), expected, actual, spelling, production, reason })) };
+    return { refused: diagnostics.map(({ site, related, ...details }) => ({ ...details, ...place(site), related: related.map(place) })) };
 }
 
 // `emit` belongs to a backend, or is null without one.

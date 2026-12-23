@@ -73,13 +73,13 @@ export function example(n: int32): int32 {
 
 ```errors
 return comptime(read(n));    // n is known only when the program runs
-       ^ CONST03 This operation or result is unavailable during compile-time evaluation.
+       ^ CONST03 This cannot be worked out while the program is compiled, or the result cannot be a constant. It uses a value that is known only when the program runs.
 ```
 
 - It cannot use parameters of the function around it, or variables that can change.
 - It cannot call external functions: no files, no clock, no network.
 - It cannot use `await` or `yield`.
-- The result must be plain data: numbers, booleans, strings, `null`, fixed arrays, and classes made of these. A closure, a borrow, a `@reference` object or a value with `@drop` cannot be a result.
+- The result must be plain data: numbers, booleans, strings, `null`, arrays, lists, and classes made of these. A closure, a borrow, a `@reference` object or a value with `@drop` cannot be a result.
 
 The work is limited. A loop without an end is reported as an error instead of stopping the compiler.
 

@@ -146,7 +146,7 @@ function report(findings: List<Refusal>, reports: mut<Reports>): boolean {
         const refusal = rowAt(findings, position);
         const row = refusal.finding;
         const before = reports.findingCount();
-        if (!reports.report(Finding.plain(row.code, row.site, row.related))) return false;
+        if (!reports.report(Finding.hinted(row.code, row.site, row.related, row.advice))) return false;
         if (refusal.request === null) continue;
         let sites = createList<Span>();
         appendRow(sites, refusal.request);

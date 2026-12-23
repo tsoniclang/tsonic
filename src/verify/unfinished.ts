@@ -26,7 +26,7 @@ export function stored(records: mut<Records>, body: Body, row: Call, operation: 
     if (result === null || !records.evidence.stores(row.target)) return;
     const definition = records.evidence.obliged(body.rows.slots.at(result).type);
     const site = records.span(operation);
-    if (definition !== null) records.blame(new Misuse(issueFINISH02, site, definition));
+    if (definition !== null) records.blame(Misuse.plain(issueFINISH02, site, definition));
 }
 
 // Nobody can finish an item that is left behind when an asynchronous sequence is closed.
@@ -34,7 +34,7 @@ export function delivered(records: mut<Records>, body: Body, item: SlotId, opera
     const row = body.rows.slots.at(item);
     const definition = row.content.owned() ? records.evidence.obliged(row.type) : null;
     const site = records.span(operation);
-    if (definition !== null) records.blame(new Misuse(issueFINISH02, site, definition));
+    if (definition !== null) records.blame(Misuse.plain(issueFINISH02, site, definition));
 }
 
 // Nobody can finish an element of a list. `type` is the type of the array or of the list that gets something.
@@ -42,7 +42,7 @@ export function listed(records: mut<Records>, type: TypeId, operation: Operation
     if (records.evidence.element(type) === null) return;
     const definition = records.evidence.obliged(type);
     const site = records.span(operation);
-    if (definition !== null) records.blame(new Misuse(issueFINISH02, site, definition));
+    if (definition !== null) records.blame(Misuse.plain(issueFINISH02, site, definition));
 }
 
 export function enclosed(records: mut<Records>, body: Body, row: ClosureBuild): void {
@@ -57,6 +57,6 @@ export function enclosed(records: mut<Records>, body: Body, row: ClosureBuild): 
         const name = source.name;
         const related = name === null ? null : records.evidence.declaration(name.origin);
         const site = records.evidence.span(capture.use);
-        records.blame(new Misuse(issueARROW02, site, related));
+        records.blame(Misuse.plain(issueARROW02, site, related));
     }
 }

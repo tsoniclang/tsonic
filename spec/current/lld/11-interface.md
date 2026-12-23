@@ -105,7 +105,7 @@ Exactly one of the four is present, where present means not empty for `diagnosti
 | Row | Fields |
 | --- | --- |
 | `IssueRow` | code, field, instance or null, module or null, path or null, item: the id for IN10, or null, native: the name in the library of the item with a finding in its text, or null |
-| `DiagnosticRow` | code, site, spelling or null, production or null, expected, actual (each text, number or null), reason: the text of the caller for LINK07 and LINK10, or null, related: `List<SiteRow>` |
+| `DiagnosticRow` | code, site, spelling or null, production or null, expected, actual (each text, number or null), expectedSource, actualSource: how the source writes a type or a token there, or null, reason: what to write in this case, or the text of the caller for LINK07 and LINK10, or null, related: `List<SiteRow>` |
 | `SiteRow` | instance, module, path, line, column, start, end |
 | `LimitRow` | kind, dimension, used, requested, ceiling, operation, trail: `List<TrailRow>`. `requested` can be larger than a `uint32`. |
 | `TrailRow` | instance, module, start, end, each or null. The first one is the place where the limit was reached, the next ones are the requests that led there. |

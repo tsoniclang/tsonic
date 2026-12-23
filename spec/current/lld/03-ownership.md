@@ -463,6 +463,7 @@ A capture of a closure is an input of its body. A function value and an interfac
 | --- | --- | --- |
 | typing/places | Source places, roots, projections and the rights of the last step | Which fields have values |
 | typing/members | Field and method selection from a class and its published header | Instance numbering |
+| typing/missing | FIELD04: the name, the type of the value, and what to write if a list, a present value or one member of the union has it | Looking for the member |
 | typing/transfers | Selection of a move, a copy or a loan for a given use | Conflicts between two uses |
 | typing/construction | Constructor selection, receiver and result context | Field initialization on a path |
 | typing/installation | First stores to direct readonly fields and loan fields across branches and loops | Values of other fields, conflicts |

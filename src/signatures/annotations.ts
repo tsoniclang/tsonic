@@ -33,6 +33,9 @@ import { lentPosition, storagePosition, ValueRequirements } from "../types/requi
 import { Substitutions } from "../types/substitution.js";
 import { Annotations, callable, CallableSite, parameterList } from "./type-syntax.js";
 
+const withoutConstructor = "The class needs a constructor that gets what this field borrows.";
+const sharedObject = "An object of a class with @reference can live longer than what it borrows. Store a value, or leave @reference out.";
+
 class SignatureWork {
     requests: Requests;
     items: TypeList;
@@ -352,7 +355,8 @@ export class SignatureFormation {
         if (annotation === null) return null;
         if (!constant && parent !== null && this.annotations.loans.permits(syntax, conventionRoot(syntax, annotation))
             && (bindings.initializer(parent) === null || bindings.hasReferenceDecorator(parent))) {
-            reports.report(Finding.plain(issueORIGIN01, syntax.span(annotation), syntax.span(bindings.nameNode(parent))));
+            const advice = bindings.initializer(parent) === null ? withoutConstructor : sharedObject;
+            reports.report(Finding.hinted(issueORIGIN01, syntax.span(annotation), syntax.span(bindings.nameNode(parent)), advice));
             return null;
         }
         if (!this.resolveRange(bindings, types,

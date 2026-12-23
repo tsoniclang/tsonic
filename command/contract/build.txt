@@ -84,7 +84,7 @@ export function one(): int32 { return 1; }
 -- src/more/two.ts
 export function two(): int32 { return "2"; }
 $ check
-! src/more/two.ts:1:39 BODY02 expected Int32 found String The return value does not match the declared result.
+! src/more/two.ts:1:39 BODY02 expected int32 found string The value does not have the type that this place asks for.
 !   related src/more/two.ts:1:24
 = 1
 $ build

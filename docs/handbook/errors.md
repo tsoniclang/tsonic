@@ -31,7 +31,7 @@ See [everything Tsonic leaves out](restrictions.md).
 | `SYN03` | The next token does not match the required syntax. |
 | `SYN04` | Provide a body for this function. |
 | `SYN05` | Choose a binding name that is not reserved. |
-| `SYN06` | This syntax is unsupported in this position. |
+| `SYN06` | This is not part of the language here. |
 | `SYN07` | Check the Unicode escape and its position in the identifier. |
 | `SYN08` | Check the digits and separators in this numeric literal. |
 | `SYN09` | Close the string literal. Only a template can go over the end of a line. |
@@ -106,16 +106,16 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | Code | Meaning |
 | --- | --- |
 | `BODY01` | A reachable path ends without returning a value. |
-| `BODY02` | The return value does not match the declared result. |
+| `BODY02` | The value does not have the type that this place asks for. |
 | `BODY03` | An operand has an incompatible type for this operation. |
-| `BODY04` | This use requires an implicit copy that the value does not support. |
-| `BODY05` | Select a concrete callable before using it as a value. |
+| `BODY04` | This place needs a value of its own, and a value of this type is not copied by itself. |
+| `BODY05` | This name cannot be a value here. Call the function, write new for a class, or name what the module contains. |
 | `CALL01` | This expression cannot be called. |
 | `CALL02` | No signature accepts this number of arguments, or an array has another number of elements. |
 | `CALL03` | The argument does not match its parameter. |
 | `CALL04` | No single overload is a better match than all the others. |
 | `CALL05` | This value cannot be used as a constructor. |
-| `CALL06` | Generic arguments could not be determined consistently. |
+| `CALL06` | The type arguments cannot be worked out from this call, or two inputs contradict each other. |
 | `NUM01` | The numeric literal does not fit the required type. |
 | `NUM02` | More than one numeric type fits this literal equally well. |
 | `NUM03` | This arithmetic scope has no applicable operation. |
@@ -150,7 +150,7 @@ See [running code in the compiler](comptime.md).
 | --- | --- |
 | `CONST01` | Constant type inference depends on itself. |
 | `CONST02` | Evaluating this constant requires its own unfinished value. |
-| `CONST03` | This operation or result is unavailable during compile-time evaluation. |
+| `CONST03` | This cannot be worked out while the program is compiled, or the result cannot be a constant. |
 | `CONST04` | A required compile-time evaluation failed. |
 
 ## Fields and variables
@@ -162,7 +162,7 @@ See [classes](classes.md) and [variables](variables.md).
 | `FIELD01` | Initialize every field on each successful constructor path. |
 | `FIELD02` | This member or constructor is inaccessible here. |
 | `FIELD03` | The receiver is unavailable or would escape before initialization. |
-| `FIELD04` | This receiver has no such member. |
+| `FIELD04` | There is no member with this name. |
 | `FIELD05` | Initialize the field before reading it. |
 | `FIELD06` | The field cannot be changed here. The variable needs `let`, or the input `mut<T>`, and nothing on the way may be read-only. |
 | `LOCAL01` | This binding may be uninitialized or already consumed. |
@@ -177,7 +177,7 @@ See [owning, reading and changing](ownership.md), [copying](copying.md), [origin
 | --- | --- |
 | `ACCESS01` | This operation changes its value. The variable needs `let`, or the input `mut<T>`, and nothing on the way may be read-only. |
 | `ACCESS02` | A mutable argument must match the storage type exactly. |
-| `ACCESS03` | Overlapping accesses require incompatible permissions. |
+| `ACCESS03` | Two parts of this statement use the same value, and one of them changes it or takes it away. |
 | `CAP01` | This capability cannot be used or claimed here. |
 | `CAP02` | This declaration cannot supply the claimed capability. |
 | `CAP03` | The stored fields do not support the claimed capability. |
@@ -186,9 +186,9 @@ See [owning, reading and changing](ownership.md), [copying](copying.md), [origin
 | `MOVE02` | Restore the moved part before using the containing value or leaving it for cleanup. |
 | `ARROW01` | Provide a compatible callable type for this arrow function. |
 | `ARROW02` | The captured value cannot be used with this closure lifetime or access. |
-| `ORIGIN01` | The result needs a valid, unambiguous origin declaration. |
+| `ORIGIN01` | It has to be clear from which input something borrowed comes. |
 | `ORIGIN02` | This value may outlive its backing storage or violate the declared origin. |
-| `LOAN01` | The location does not grant the required loan or implicit copy. |
+| `LOAN01` | This cannot be lent here, or the loan does not allow what is done with it. |
 | `LOAN02` | This access conflicts with a loan that is still live. |
 
 ## Resources
@@ -205,7 +205,7 @@ See [cleanup](cleanup.md), [values that must be finished](finish.md), [locks](lo
 | `DROP02` | A drop method is invoked by cleanup and cannot be called directly. |
 | `DROP03` | A drop method must keep its receiver intact and prevent errors from escaping. |
 | `FINISH01` | Check the finish method declaration and consuming receiver. |
-| `FINISH02` | Consume the required owner on every path, including failure and cancellation. |
+| `FINISH02` | A value that somebody has to finish is lost here. Finish it or hand it on, on every path, also after an error or a cancellation. |
 | `FINISH03` | This use violates the consuming finish contract. |
 
 ## Suspension and threads
@@ -215,9 +215,9 @@ See [async functions](async.md), [sequences](sequences.md) and [threads](threads
 | Code | Meaning |
 | --- | --- |
 | `CLOSE01` | Cleanup reached while closing a sequence cannot suspend again. |
-| `SUSPEND01` | Check the suspended function's result type and input ownership. |
+| `SUSPEND01` | The result or an input does not fit a function that waits or yields. |
 | `SUSPEND02` | This suspension operation is invalid in the enclosing function. |
-| `SUSPEND03` | A live loan or guard cannot cross this suspension point. |
+| `SUSPEND03` | Something that is borrowed or locked here cannot stay so while the function waits. |
 | `SEND01` | The value or its cleanup cannot cross this transfer boundary. |
 
 ## External functions

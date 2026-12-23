@@ -59,7 +59,7 @@ export function example(work: mut<Task<void>[]>): int32 {
 
 ```errors
 }
-^ BODY01 expected Int32 found Fallthrough A reachable path ends without returning a value.
+^ BODY01 expected int32 found Fallthrough A reachable path ends without returning a value.
 ```
 
 ## finally

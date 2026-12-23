@@ -237,7 +237,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             if (method !== null && this.lends(held, start, operation)) return target;
             this.refused = true;
             const site = this.records.span(operation);
-            this.records.blame(new Misuse(issueFIELD03, site, method));
+            this.records.blame(Misuse.plain(issueFIELD03, site, method));
             return target;
         }
         const missing = this.missing(held, target.subject, stored);
@@ -436,7 +436,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
             if (there && hole(this.records.subjects, held, subject) === null) continue;
             const site = this.records.span(edge.operation);
             const related = this.records.source(subject, site);
-            this.records.blame(new Misuse(issueARROW02, site, related));
+            this.records.blame(Misuse.plain(issueARROW02, site, related));
         }
     }
 

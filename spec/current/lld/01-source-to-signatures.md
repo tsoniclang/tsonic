@@ -84,7 +84,7 @@ The catalog keeps its key when discovery takes a unit. Two instances may use the
 | diagnostics/charge | Inventory, decode, source or evaluation site with its request chain | rendering |
 | diagnostics/refusal | Usage, reason, requested amount and charge of the first refusal | subsequent failures |
 | diagnostics/codes | Unique codes, ordering priority and required payload | allocating a finding |
-| diagnostics/detail | Plain code, expected value, actual value, difference, name, decorator, unsupported syntax or fault | unrelated optional fields |
+| diagnostics/detail | Plain code, expected value, actual value, difference, name, decorator, unsupported syntax, missing member, fault, or advice: what to write in this case, with the expected and the actual value if the code has them. `Term` is a type or a token there: the word of its kind for programs, and how the source writes it | unrelated optional fields |
 | diagnostics/finding | `Finding(span, detail, evidence, requests)` and constructors per shape | formatting text |
 | diagnostics/reports | Charge, retain, commit and discard findings. Sort by source order, position and priority | undoing real work spent by a failed candidate |
 | diagnostics/location | `SourceIndex` resolves a span to path, line and column | owning a tree |
@@ -103,6 +103,7 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/punctuation | Punctuation and contextual angle splitting | expression precedence |
 | syntax/scan | `Scanner` with current token, trivia line break, the number of open braces and restorable cursor | grammar recovery |
 | syntax/grammar | Keyword, reserved name, binding and member rules, expected and unsupported diagnostics | selecting a declaration |
+| syntax/left-out | What to write instead of a form of TypeScript that the language does not have. The expected token, the production and the token there decide | what follows, and names |
 | syntax/lookahead | Preview of a parenthesized head, of `async` before an arrow, of a conditional colon, of an extent after `new`, of an assignment to parts, and of a loop over items | keeping speculative events |
 | syntax/precedence | Prefix and binary choices, open delimiters, reduction and coalescing restrictions | value semantics |
 | syntax/assignment | Assignment token to assignment operator | desugaring |

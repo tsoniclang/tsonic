@@ -439,6 +439,58 @@
           "refused": [{ "code": "LINK08", "at": "f", "start": 53, "end": 54, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 16, "end": 17 }] }]
         }
       ]
+    },
+    {
+      "rule": "all differences of a file for a target are reported in one build, and nothing that only follows from one",
+      "cases": [
+        {
+          "name": "all-differences-at-once",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": [
+              "import { name, label } from \"./p\";",
+              "export function f(): string { return name() + label; }"
+            ] },
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": [
+              "export function name(short: boolean): string { return \"a\"; }",
+              "export function open(x: int32): int32 { return x; }",
+              "export const label = \"watch\";"
+            ] },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": [
+              "export function name(): string { return \"a\"; }",
+              "export function open(x: string): int32 { return 1; }",
+              "export const label = \"clock\";"
+            ] }
+          ],
+          "roots": [["app", "entry"]],
+          "refused": [
+            { "code": "LINK08", "module": ["app", "p.t.ts"], "at": "name", "start": 16, "end": 20, "related": [{ "module": ["app", "p.ts"], "at": "name", "start": 16, "end": 20 }] },
+            { "code": "LINK08", "module": ["app", "p.t.ts"], "at": "open", "start": 77, "end": 81, "related": [{ "module": ["app", "p.ts"], "at": "open", "start": 63, "end": 67 }] },
+            { "code": "LINK08", "module": ["app", "p.t.ts"], "at": "label", "start": 126, "end": 131, "related": [{ "module": ["app", "p.ts"], "at": "label", "start": 113, "end": 118 }] }
+          ]
+        },
+        {
+          "name": "several-signatures-differ",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": [
+              "export function g(x: int32): void {}",
+              "export function g(x: boolean): void {}",
+              "export function g(x: float64): void {}"
+            ] },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": [
+              "export function g(x: string): void {}",
+              "export function g(x: uint8): void {}",
+              "export function g(x: float64): void {}"
+            ] }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            { "code": "LINK08", "module": ["app", "p.t.ts"], "at": "g", "start": 16, "end": 17, "related": [{ "module": ["app", "p.ts"], "at": "g", "start": 16, "end": 17 }] },
+            { "code": "LINK08", "module": ["app", "p.t.ts"], "at": "g", "start": 53, "end": 54, "related": [{ "module": ["app", "p.ts"], "at": "g", "start": 54, "end": 55 }] }
+          ]
+        }
+      ]
     }
   ]
 }

@@ -12,6 +12,7 @@ import type { NodeId } from "../syntax/node.js";
 import { Kind, kindArray, kindFloat32, kindFloat64, kindNever, kindUnion, numeric } from "../types/domains.js";
 import { accepts } from "../types/relations.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
+import { Scalar } from "../types/value.js";
 import { misfit } from "./alternatives.js";
 import { arrayOf, asked, countOf } from "./arrays.js";
 import type { TypedRows } from "./body.js";
@@ -268,7 +269,7 @@ function numberGrade(context: Context, node: NodeId, domain: NumericDomain, plac
         const mark = reports.beginTrial();
         const value = fitNumber(syntax, types, node, place, reports);
         reports.discardTrial(mark);
-        if (value === null) return null;
+        if (!is<Scalar>(value)) return null;
         const inside: uint32 = union ? 1 : 0;
         return value.kind.same(new Kind(domain)) ? inside : inside + 2;
     }

@@ -1,4 +1,4 @@
-import { Code, DiagnosticCode, type Decorator, type Difference, type ExpectedName, type FaultReport,
+import { Code, DiagnosticCode, type Decorator, type Difference, type ExpectedName, type FaultReport, type Missing,
     type Reference, type Unavailable, type Unsupported, type Wanted } from "./detail.js";
 
 export const issueSYN01 = new DiagnosticCode("SYN01", 0);
@@ -59,7 +59,7 @@ export const issueSIG06 = new DiagnosticCode("SIG06", 45);
 export const issueFIELD01 = new DiagnosticCode("FIELD01", 46);
 export const issueFIELD02 = new DiagnosticCode("FIELD02", 47);
 export const issueFIELD03 = new DiagnosticCode("FIELD03", 48);
-export const issueFIELD04 = new DiagnosticCode("FIELD04", 49);
+export const issueFIELD04 = new Code<Missing>("FIELD04", 49);
 export const issueFIELD05 = new DiagnosticCode("FIELD05", 50);
 export const issueFIELD06 = new DiagnosticCode("FIELD06", 51);
 export const issueSIG07 = new DiagnosticCode("SIG07", 52);

@@ -69,13 +69,17 @@ function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: 
     if (reports.hasErrors()) {
         if (!reachable(bindings, tasks, bodies, constants, reports)) return null;
         let headers = tasks.view();
-        constants.independent(bindings, headers, bodies, reports);
+        constants.independent(bindings, headers, bodies, false, reports);
         return null;
     }
     if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports)) return null;
     if (reports.hasErrors()) return null;
     if (!constructors(bindings, tasks, reports) || !reachable(bindings, tasks, bodies, constants, reports)) return null;
     let headers = tasks.view();
+    if (reports.hasErrors()) {
+        constants.independent(bindings, headers, bodies, true, reports);
+        return null;
+    }
     let demand = new Demand(bindings, false);
     let main: InstanceId | null = null;
     if (roots.application) {

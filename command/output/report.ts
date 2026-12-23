@@ -6,13 +6,19 @@ import { DiagnosticRow, SiteRow } from "@public/diagnostic";
 import { IssueRow } from "@public/issue";
 import { LimitRow, TrailRow } from "@public/limit";
 import { readFileSync } from "node:fs";
-import { locate, original } from "../package/files";
+import { join } from "node:path";
+import { Package, locate, original, withoutEnding } from "../package/files";
 import { Libraries } from "../package/libraries";
-import { shown } from "../package/sources";
+import { isFile, shown } from "../package/sources";
+import { Collecting } from "../project/collect";
+import { RulesFile } from "../project/rules";
 import { joined } from "../settings/paths";
 import { Finding, Findings } from "./finding";
 import { sentenceOf } from "./messages";
 import { Place, placeIn } from "./place";
+
+const nameless = "The module has no declaration without a body for this name. "
+    + "If it has several, the types of the inputs belong to the name, as in size(string).";
 
 function placed(path: string, place: Place | null): string {
     return place === null ? path : `${path}:${place.line + 1}:${place.column + 1}`;
@@ -24,9 +30,10 @@ export function findingLines(lines: mut<string[]>, finding: Finding): void {
     if (related !== null) lines.add(`  related ${placed(finding.path, related)}`);
 }
 
-export function checkLines(lines: mut<string[]>, check: Check, libraries: Libraries, target: string): void {
+export function checkLines(lines: mut<string[]>, check: Check, collecting: Collecting, target: string): void {
+    const libraries: borrow<Libraries> = collecting.libraries;
     const issue: borrow<IssueRow | null> = check.issue;
-    if (issue !== null) issueLines(lines, issue);
+    if (issue !== null) issueLines(lines, issue, collecting.rulesFiles);
     const limit: borrow<LimitRow | null> = check.limit;
     if (limit !== null) limitLines(lines, limit, libraries, target);
     for (let position: uint32 = 0; position < rowCount(check.diagnostics); position += 1) {
@@ -34,13 +41,22 @@ export function checkLines(lines: mut<string[]>, check: Check, libraries: Librar
     }
 }
 
-function issueLines(lines: mut<string[]>, issue: IssueRow): void {
+function issueLines(lines: mut<string[]>, issue: IssueRow, files: RulesFile[]): void {
+    const item = issue.item;
+    if (item !== null) {
+        for (const row of files) {
+            const place = row.place(item);
+            if (place === null) continue;
+            const sentence = issue.field === "name" ? nameless : `${issue.field} ${sentenceOf(issue.code)}`;
+            findingLines(lines, new Finding(row.file.path, placeIn(row.file.text, place.start), issue.code, sentence, null));
+            return;
+        }
+    }
     let parts = [issue.path ?? issue.module ?? "The project", issue.code, issue.field];
     let words: string[] = [];
     for (const part of parts) words.add(part);
     const native = issue.native;
     if (native !== null) words.add(`"${native}"`);
-    const item = issue.item;
     if (item !== null) words.add(item);
     words.add(sentenceOf(issue.code));
     lines.add(words.join(" "));
@@ -129,6 +145,8 @@ function siteText(site: SiteRow, libraries: Libraries): string {
 function expectedText(value: ExpectedText | uint32): string { return is<uint32>(value) ? `${value}` : value; }
 function actualText(value: ActualText | uint32): string { return is<uint32>(value) ? `${value}` : value; }
 
+const alike = "Both are written like this, but they are two types, for example from two modules.";
+
 function diagnosticLines(lines: mut<string[]>, row: DiagnosticRow, libraries: Libraries): void {
     let parts: string[] = [];
     parts.add(siteText(row.site, libraries));
@@ -137,13 +155,16 @@ function diagnosticLines(lines: mut<string[]>, row: DiagnosticRow, libraries: Li
     if (spelling !== null) parts.add(`"${spelling}"`);
     const production = row.production;
     if (production !== null) parts.add(`in ${production}`);
+    const wanted = row.expectedSource;
+    const given = row.actualSource;
     const expected = row.expected;
-    if (expected !== null) parts.add(`expected ${expectedText(expected)}`);
+    if (expected !== null) parts.add(`expected ${wanted ?? expectedText(expected)}`);
     const actual = row.actual;
-    if (actual !== null) parts.add(`found ${actualText(actual)}`);
+    if (actual !== null) parts.add(`found ${given ?? actualText(actual)}`);
     parts.add(sentenceOf(row.code));
     const reason = row.reason;
     if (reason !== null) parts.add(reason);
+    if (wanted !== null && given !== null && wanted === given) parts.add(alike);
     if (row.code === "LINK01" && spelling !== null) {
         const hint = hintFor(row.site, spelling, libraries);
         if (hint !== null) parts.add(hint);
@@ -154,7 +175,7 @@ function diagnosticLines(lines: mut<string[]>, row: DiagnosticRow, libraries: Li
     }
 }
 
-// What to write for a path that names the file of a target.
+// What to write for a path that names the file of a target or a folder with an `index.ts`.
 function hintFor(site: SiteRow, spelling: string, libraries: Libraries): string | null {
     const owner = libraries.position(site.instance);
     if (owner === null) return null;
@@ -162,7 +183,10 @@ function hintFor(site: SiteRow, spelling: string, libraries: Libraries): string 
     folder.pop();
     const local = resolved(folder, spelling);
     if (local === null) return null;
-    const stand = original(libraries.packages[owner].settings, local);
+    const named: borrow<Package> = libraries.packages[owner];
+    const inside = `${withoutEnding(local)}/index.ts`;
+    if (isFile(join(named.sources(), inside))) return `A folder is no module. Write ${leading(folder, inside)}.`;
+    const stand = original(named.settings, local);
     return stand === null ? null : `Write ${leading(folder, stand.module)}, which means the file for the target that is built.`;
 }
 

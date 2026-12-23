@@ -11,7 +11,7 @@ import type { Slot } from "../core/slot.js";
 import { Arithmetic, Bound, Convert, Test, Unary } from "../core/compute.js";
 import type { OperationRow } from "../core/operation.js";
 import { Split } from "../core/split.js";
-import { issueCALL02, issueFIELD04, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
+import { issueCALL02, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList } from "../platform/list.js";
@@ -41,8 +41,8 @@ export interface Sites {
     // The position and the source of a split.
     split(origin: Origin): Locations;
     array(origin: Origin): Span;
-    // The name of the member that is called.
-    member(origin: Origin): Span;
+    // The type has no member with the name that is called here.
+    lacking(origin: Origin): Finding;
     // Reports an operation that cannot be used with the types that it has now.
     refused(target: ExternalId, origin: Origin, reports: mut<Reports>): boolean;
     excludes(target: ExternalId, input: uint32): boolean;
@@ -78,7 +78,7 @@ export class Dimensions {
     // An open type did not say whether it has the operation.
     private builtIn(types: Types, map: Relocation, target: BuiltInTarget, origin: Origin, reports: mut<Reports>): boolean {
         if (!types.open(target.type) || allowed(types, target.operation, map.type(target.type))) return true;
-        reports.report(Finding.plain(issueFIELD04, this.sites.member(origin), null));
+        reports.report(this.sites.lacking(origin));
         return false;
     }
 

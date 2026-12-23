@@ -99,7 +99,7 @@ function keep(handover: mut<Handover>, ledger: Ledger, region: RegionId, callee:
     if (input === null) {
         const site = ledger.evidence.filled(ledger.body.rows.operations.at(by).origin);
         const related = declared(ledger, ledger.rootOf(region), site);
-        handover.refuse(callee, by, new Misuse(issueORIGIN02, site, related));
+        handover.refuse(callee, by, Misuse.plain(issueORIGIN02, site, related));
         return false;
     }
     const own = handover.demands.node(handover.owner, input, partKept);
@@ -164,7 +164,7 @@ export function started(handover: mut<Handover>, ledger: mut<Ledger>, operation:
         if (!slot.content.owned()) continue;
         if (handover.keepsInput(ledger.evidence, position, slot.type)) continue;
         const site = declared(ledger, id, ledger.evidence.routine());
-        handover.refuse(null, operation, new Misuse(issueORIGIN02, site, spanOf(ledger, operation)));
+        handover.refuse(null, operation, Misuse.plain(issueORIGIN02, site, spanOf(ledger, operation)));
     }
 }
 
@@ -179,7 +179,7 @@ export function crossed(handover: mut<Handover>, records: Records, survivors: Su
         const type = records.body.rows.slots.at(slot).type;
         if (handover.keepsInput(records.evidence, input, type)) continue;
         const site = declaration(records, slot);
-        handover.refuse(null, cut, new Misuse(issueORIGIN02, site, records.span(cut)));
+        handover.refuse(null, cut, Misuse.plain(issueORIGIN02, site, records.span(cut)));
     }
 }
 
@@ -213,7 +213,7 @@ export function convert(demands: mut<Demands>, evidence: Evidence, body: BodyId 
         const input = evidence.input(type, position);
         if (evidence.loanCount(input.type) === 0) continue;
         if (input.access.owned() && !covered(evidence, null, type, position, input.type)) continue;
-        const misuse = new Misuse(issueORIGIN02, site, evidence.parameter(body, position));
+        const misuse = Misuse.plain(issueORIGIN02, site, evidence.parameter(body, position));
         if (!is<Id<ExternalKey>>(body)) {
             const node = demands.node(ownerOf(body), position, partKept);
             demands.refuse(node, misuse, null);

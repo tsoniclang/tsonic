@@ -17,12 +17,12 @@ import { evaluateForUpdate, evaluateRelay, evaluateStatement, evaluateThrow, eva
 import { Assignment, Block, Branch as If, Clause, Evaluation as Evaluate, Finalizer, ForEach, ForLoop, Handler as Written,
     Local as Binding, Protected, Return as Returning, Switch, Uninitialized, WhileLoop } from "../syntax/statement.js";
 import { kindVoid } from "../types/domains.js";
-import { typeName } from "../types/type-names.js";
 import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import { appendRow, rowCount } from "../platform/list.js";
 import { assign, declare } from "./assignment.js";
 import { Round } from "./attempt.js";
 import { BodyEnd, BodyResult, TypedBody, TypedRows } from "./body.js";
+import { term } from "./findings.js";
 import { expressionBody, Result } from "./fragment.js";
 import { bindInputs } from "./construction.js";
 import { condition } from "./conditions.js";
@@ -316,7 +316,7 @@ class Checker {
             if (!kind.same(kindVoid)) {
                 const syntax = context.bindings.syntax();
                 reports.report(Finding.difference(issueBODY02, syntax.span(node), syntax.span(this.annotation),
-                    typeName(kind), "Void"));
+                    result === null ? "Void" : term(context, result), "Void"));
             }
             return new Return(null);
         }
@@ -519,7 +519,7 @@ function resulting(context: mut<Context>, checker: Checker, body: NodeId, open: 
     if (result === null) throw new Error("Missing result of a body");
     const kind = context.headers.types().kind(result);
     if (!open || kind.same(kindVoid)) return output;
-    reports.report(Finding.difference(issueBODY01, closing, syntax.span(checker.annotation), typeName(kind), "Fallthrough"));
+    reports.report(Finding.difference(issueBODY01, closing, syntax.span(checker.annotation), term(context, result), "Fallthrough"));
     return null;
 }
 

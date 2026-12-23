@@ -108,7 +108,20 @@ export function example(): int32 {
 }
 ```
 
-`pixel` cannot be changed while `read` is in use. With several parameters, write `origins<() => int32, a | b>`. See [Origins](origins.md).
+`pixel` cannot be changed while `read` is in use. A text is lent in the same way as an object. If the function should not depend on it, take it as `owned<string>` and use `move(() => …)`.
+
+```ts run example() = "Hello, Mira"
+function greeter(greeting: owned<string>): (name: string) => string {
+    return move((name: string): string => `${greeting}, ${name}`);
+}
+
+export function example(): string {
+    const greet = greeter("Hello");
+    return greet("Mira");
+}
+```
+
+ With several parameters, write `origins<() => int32, a | b>`. See [Origins](origins.md).
 
 ## Calling again
 
@@ -135,6 +148,7 @@ const post = move((): void => { send(move(letter)); });
 
 ## Restrictions
 
+- A method cannot store a function that it is given, because the function can hold a borrow. The compiler reports `ORIGIN02`. A class that stores listeners has the class of a listener as a type parameter instead: `class Emitter<L extends Listener & Copyable>`. The same is true of a value with an interface as its type.
 - There are no closures that can be called only once.
 - `===` does not compare functions.
 - A value that [must be finished](finish.md) cannot be held by a closure, because the closure could be dropped.

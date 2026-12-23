@@ -1,4 +1,5 @@
 import { issueNUM01, issueNUM02 } from "../diagnostics/codes.js";
+import type { Code, Difference } from "../diagnostics/detail.js";
 import { chargeAlternatives, chargeLiteral } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -14,7 +15,6 @@ import { Kind, kindUnion, numeric } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { Literal as Magnitude, readLiteral } from "../types/literals.js";
 import { encodeLiteral } from "../types/numbers.js";
-import { typeName } from "../types/type-names.js";
 import type { TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { Expectation } from "./context.js";
@@ -55,6 +55,17 @@ function fit(value: Magnitude, written: WrittenNumber, domain: NumericDomain): S
     return bits === null ? null : Scalar.number(domain, bits);
 }
 
+// No number of the place has the value, or several do.
+export class Unfit implements ImplicitlyCopyable {
+    readonly code: Code<Difference>;
+    readonly spelling: string;
+
+    constructor(code: Code<Difference>, spelling: string) {
+        this.code = code;
+        this.spelling = spelling;
+    }
+}
+
 class Candidate {
     private readonly value: Magnitude;
     private readonly written: WrittenNumber;
@@ -64,7 +75,7 @@ class Candidate {
         this.written = written;
     }
 
-    select(types: Types, destination: Expectation, site: Span, reports: mut<Reports>): Scalar | null {
+    select(types: Types, destination: Expectation, site: Span, reports: mut<Reports>): Scalar | Unfit | null {
         const preferred = this.written.preferred();
         const kind = destination === null ? new Kind(preferred) : types.kind(destination);
         let selected: Scalar | null = null;
@@ -86,15 +97,13 @@ class Candidate {
             if (domain !== null) selected = fit(this.value, this.written, domain);
         }
         if (selected !== null && !ambiguous) return selected;
-        const code = ambiguous ? issueNUM02 : issueNUM01;
-        const spelling = this.written.floating ? "Float" : "Integer";
-        reports.report(Finding.difference(code, site, null, typeName(kind), spelling));
-        return null;
+        return new Unfit(ambiguous ? issueNUM02 : issueNUM01, this.written.floating ? "Float" : "Integer");
     }
 }
 
+// Null if it is no number, or if the work is refused.
 export function fitNumber(syntax: Syntax, types: Types, node: NodeId, destination: TypeId | null,
-    reports: mut<Reports>): Scalar | null {
+    reports: mut<Reports>): Scalar | Unfit | null {
     const written = writtenNumber(syntax, node);
     if (written === null) return null;
     const span = syntax.span(written.token);

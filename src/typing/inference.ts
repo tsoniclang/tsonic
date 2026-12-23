@@ -20,6 +20,8 @@ import { Equations, Slot, Slots, UnionEquation } from "./equations.js";
 import type { Selected } from "./targets.js";
 import { free, Remainder, remainder } from "./unions.js";
 
+const unnamed = "Nothing here says what the type parameter is. Write it in the call, as in make<int32>() or new Box<int32>().";
+
 // A function at a parameter that is a union with an open arm. The arm is not known yet.
 class Site implements ImplicitlyCopyable {
     readonly pattern: TypeId;
@@ -276,7 +278,7 @@ export class Inference {
             const binder = syntax.child(list, i);
             const site = slot.site;
             if (site === null) {
-                reports.report(Finding.plain(issueCALL06, syntax.span(node), syntax.span(binder)));
+                reports.report(Finding.hinted(issueCALL06, syntax.span(node), syntax.span(binder), unnamed));
                 return null;
             }
             inferred.append(site);

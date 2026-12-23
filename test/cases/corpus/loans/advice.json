@@ -1,0 +1,333 @@
+{
+  "rules": [
+    {
+      "rule": "a part that only gives a value can come before the statement",
+      "cases": [
+        {
+          "name": "position",
+          "library": true,
+          "source": "export function f(list: mut<int32[]>): void { list.remove(list.count - 1); }",
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "list",
+              "start": 58,
+              "end": 62,
+              "related": [
+                {
+                  "start": 46,
+                  "end": 50,
+                  "at": "list"
+                }
+              ],
+              "reason": "Get this value in a statement before, and put it into a const."
+            }
+          ]
+        },
+        {
+          "name": "sum",
+          "library": true,
+          "source": "export function f(): int32 { let x: int32 = 1; x += x; return x; }",
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "x",
+              "start": 52,
+              "end": 53,
+              "related": [
+                {
+                  "start": 47,
+                  "end": 48,
+                  "at": "x"
+                }
+              ],
+              "reason": "Get this value in a statement before, and put it into a const."
+            }
+          ]
+        },
+        {
+          "name": "changing-part",
+          "library": true,
+          "source": "export function f(list: mut<int32[]>): void { list.add(list.pop() ?? 1); }",
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "list",
+              "start": 55,
+              "end": 59,
+              "related": [
+                {
+                  "start": 46,
+                  "end": 50,
+                  "at": "list"
+                }
+              ],
+              "reason": "Get this value in a statement before, and put it into a const."
+            }
+          ]
+        },
+        {
+          "name": "two-inputs",
+          "library": true,
+          "source": "function g(a: mut<int32[]>, b: Slice<int32>): void { a.add(b[0]); } export function f(list: mut<int32[]>): void { g(list, list); }",
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "list",
+              "start": 122,
+              "end": 126,
+              "related": [
+                {
+                  "start": 116,
+                  "end": 120,
+                  "at": "list"
+                }
+              ],
+              "reason": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a place that a call lends needs a name before it is set",
+      "cases": [
+        {
+          "name": "called",
+          "library": true,
+          "source": "class G { all: int32[]; constructor() { this.all = [1]; } cell(this: mut<G>): mut<int32> { return this.all[0]; } } export function f(g: mut<G>): void { g.cell() = 5; }",
+          "refused": [
+            {
+              "code": "FIELD06",
+              "at": "g.cell()",
+              "start": 152,
+              "end": 160,
+              "related": [],
+              "reason": "A call cannot be set. Give its place a name, as in let place: mut<T> = …, and set that name."
+            }
+          ]
+        },
+        {
+          "name": "read-only",
+          "library": true,
+          "source": "class G { all: int32[]; constructor() { this.all = [1]; } cell(): borrow<int32> { return this.all[0]; } } export function f(g: mut<G>): void { g.cell() = 5; }",
+          "refused": [
+            {
+              "code": "FIELD06",
+              "at": "g.cell()",
+              "start": 143,
+              "end": 151,
+              "related": [],
+              "reason": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a borrow stays at its place",
+      "cases": [
+        {
+          "name": "walk",
+          "library": true,
+          "source": "export function f(a: int32, b: int32): void { let at: borrow<int32> = a; at = b; }",
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "at",
+              "start": 73,
+              "end": 75,
+              "related": [
+                {
+                  "start": 50,
+                  "end": 52,
+                  "at": "at"
+                }
+              ],
+              "reason": "A borrow stays at its place and cannot be set to another one. Write a new const, or a function that calls itself with the next place."
+            }
+          ]
+        },
+        {
+          "name": "tree",
+          "library": true,
+          "source": "class N { next: N[]; constructor() { this.next = []; } } export function f(n: N): void { let at: borrow<N> = n; at = at.next[0]; }",
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "at",
+              "start": 112,
+              "end": 114,
+              "related": [
+                {
+                  "start": 93,
+                  "end": 95,
+                  "at": "at"
+                }
+              ],
+              "reason": "A borrow stays at its place and cannot be set to another one. Write a new const, or a function that calls itself with the next place."
+            }
+          ]
+        },
+        {
+          "name": "input",
+          "library": true,
+          "source": "export function f(n: int32): void { n = 1; }",
+          "refused": [
+            {
+              "code": "ACCESS01",
+              "at": "n",
+              "start": 36,
+              "end": 37,
+              "related": [
+                {
+                  "start": 18,
+                  "end": 26,
+                  "at": "n: int32"
+                }
+              ],
+              "reason": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the finding says what is wrong with an origin",
+      "cases": [
+        {
+          "name": "several-inputs",
+          "library": true,
+          "source": "export function f(a: string, b: string): borrow<string> { return a; }",
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "borrow<string>",
+              "start": 41,
+              "end": 55,
+              "related": [],
+              "reason": "It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from."
+            }
+          ]
+        },
+        {
+          "name": "function-type",
+          "library": true,
+          "source": "export type F = (a: string, b: string) => borrow<string>; export function f(): void {}",
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "borrow<string>",
+              "start": 42,
+              "end": 56,
+              "related": [],
+              "reason": "It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from."
+            }
+          ]
+        },
+        {
+          "name": "field",
+          "library": true,
+          "source": "class C { a: borrow<string>; constructor(a: string, b: string) { this.a = a; } } export function f(): void {}",
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "borrow<string>",
+              "start": 13,
+              "end": 27,
+              "related": [],
+              "reason": "It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from."
+            }
+          ]
+        },
+        {
+          "name": "no-input",
+          "library": true,
+          "source": "export function f(): borrow<string> { return \"a\"; }",
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "borrow<string>",
+              "start": 21,
+              "end": 35,
+              "related": [],
+              "reason": "No input is borrowed, so there is nothing that it could come from. Use a value instead of a borrow, or borrow an input."
+            }
+          ]
+        },
+        {
+          "name": "wrong-input",
+          "library": true,
+          "source": "export function f(a: string, b: owned<string>): borrow<string, b> { return a; }",
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "b",
+              "start": 63,
+              "end": 64,
+              "related": [],
+              "reason": "Name an input that is borrowed or that can hold a borrow, and name it once."
+            }
+          ]
+        },
+        {
+          "name": "nothing-held",
+          "library": true,
+          "source": "export function f(a: string): origins<int32, a> { return 1; }",
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "origins<int32, a>",
+              "start": 30,
+              "end": 47,
+              "related": [],
+              "reason": "This type holds nothing that is borrowed. Leave the origins out."
+            }
+          ]
+        },
+        {
+          "name": "without-constructor",
+          "library": true,
+          "source": "class C { a: borrow<string>; } export function f(): void {}",
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "borrow<string>",
+              "start": 13,
+              "end": 27,
+              "related": [
+                {
+                  "start": 6,
+                  "end": 7,
+                  "at": "C"
+                }
+              ],
+              "reason": "The class needs a constructor that gets what this field borrows."
+            }
+          ]
+        },
+        {
+          "name": "shared-object",
+          "library": true,
+          "source": "@reference class C { a: borrow<string>; constructor(a: string) { this.a = a; } } export function f(): void {}",
+          "refused": [
+            {
+              "code": "ORIGIN01",
+              "at": "borrow<string>",
+              "start": 24,
+              "end": 38,
+              "related": [
+                {
+                  "start": 17,
+                  "end": 18,
+                  "at": "C"
+                }
+              ],
+              "reason": "An object of a class with @reference can live longer than what it borrows. Store a value, or leave @reference out."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

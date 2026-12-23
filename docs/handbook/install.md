@@ -43,7 +43,7 @@ node out/js/start.mjs
 
 The compiler begins with the file in `main` and reads every file that this one imports. No list of files is needed.
 
-The language itself has no way to print or to read a file. These operations come from [libraries](modules.md) such as `node:fs`, or from [external functions](external.md).
+The language itself has no way to print or to read a file. These operations come from [libraries](packages.md) such as `node:fs`, or from [external functions](external.md).
 
 ## Functions for JavaScript
 
@@ -112,7 +112,7 @@ export function total(count: uint32, extra: int32): uint32 {
 
 ```errors
 return count + extra;
-               ^ BODY03 expected UInt32 found Int32 An operand has an incompatible type for this operation.
+               ^ BODY03 expected uint32 found int32 An operand has an incompatible type for this operation.
 ```
 
 [Compiler errors](errors.md) lists all codes. If there is an error anywhere in the package, nothing is written.

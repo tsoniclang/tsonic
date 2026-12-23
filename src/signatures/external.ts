@@ -116,7 +116,8 @@ class Stated {
         const accepts = this.accepts;
         if (calls !== null && !calls.during && !calls.later) return new CallRule(true, false, false, null);
         const stated = calls !== null || accepts !== null;
-        if (calls === null || calls.foreign) return new CallRule(stated, calls !== null && calls.later, true, "a function that is called on another thread is not supported yet");
+        if (calls === null) return new CallRule(stated, false, true, "nothing says when and where it calls a function that it gets: calls is missing");
+        if (calls.foreign) return new CallRule(true, calls.later, true, "a function that is called on another thread is not supported yet");
         const errors = accepts !== null && accepts.errors;
         return new CallRule(true, calls.later, calls.overlapping, errors ? null : "a function that must not fail is not supported yet");
     }

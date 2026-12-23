@@ -10,6 +10,9 @@ import type { Context } from "./context.js";
 import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Payload, Present, Projection, View, Rights, Read,
     StaticRead, type TypedExpression, ValueCall, type Meaning, ResourceCall } from "./expressions.js";
 
+const calledPlace = "A call cannot be set. Give its place a name, as in let place: mut<T> = …, and set that name.";
+const fixedBorrow = "A borrow stays at its place and cannot be set to another one. Write a new const, or a function that calls itself with the next place.";
+
 // What is known about a field of a union can come from another member that has a field with this name.
 function possible(context: mut<Context>, row: TypedExpression, fact: TypeId, reports: mut<Reports>): TypeId {
     if (includes(context.headers.types(), row.type, fact)) return fact;
@@ -84,7 +87,8 @@ export function writable(context: Context, rows: TypedRows, left: TypedExpressio
             if (access.writable) return true;
             const parameter = rows.locals.isParameter(place.local);
             const code = parameter || access.content.read() ? issueACCESS01 : issueLOCAL02;
-            reports.report(Finding.plain(code, site, syntax.span(access.site)));
+            const advice = !parameter && access.content.read() ? fixedBorrow : null;
+            reports.report(Finding.hinted(code, site, syntax.span(access.site), advice));
             return false;
         }
     }
@@ -95,6 +99,6 @@ export function writable(context: Context, rows: TypedRows, left: TypedExpressio
         return false;
     }
     const related = is<Projection | Element>(place) ? syntax.span(access.site) : null;
-    reports.report(Finding.plain(issueFIELD06, site, related));
+    reports.report(Finding.hinted(issueFIELD06, site, related, mayLend(place) && access.writable ? calledPlace : null));
     return false;
 }
