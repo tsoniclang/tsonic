@@ -1,15 +1,18 @@
 import { IdList } from "../base/id-list.js";
-import type { RequirementTarget } from "../core/call.js";
+import { type RequirementTarget, SlotTarget } from "../core/call.js";
 import type { Projection } from "../instances/witnesses.js";
 import { InstanceKey } from "../core/key.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import type { Bindings } from "../names/scopes.js";
+import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
 import { CallableHeader } from "../signatures/publication.js";
 import { Application, type Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
+import { kindInterface } from "../types/domains.js";
 import { projectedBinding, ResultProjection } from "../types/origin-projection.js";
 import { ParameterList, type TypeId, type TypeList, type TypeRange, type TypeRow } from "../types/type-rows.js";
+import { slotOf } from "./deliveries.js";
 
 // Rebind the already selected callable. The arguments here belong to the caller.
 export function bind(headers: mut<Headers>, key: InstanceKey, site: Span, reports: mut<Reports>): Specialization | null {
@@ -67,11 +70,13 @@ export function project(headers: mut<Headers>, context: Specialization, key: Ins
 }
 
 export class Methods implements Projection {
+    private readonly bindings: borrow<Bindings, bindings>;
     private headers: mut<Headers, headers>;
     private readonly context: Specialization;
     private readonly site: Span;
 
-    constructor(headers: mut<Headers>, context: Specialization, site: Span) {
+    constructor(bindings: Bindings, headers: mut<Headers>, context: Specialization, site: Span) {
+        this.bindings = bindings;
         this.headers = headers;
         this.context = context;
         this.site = site;
@@ -85,7 +90,8 @@ export class Methods implements Projection {
     }
 
     method(this: mut<Methods>, target: RequirementTarget, receiver: TypeId, wanted: TypeList,
-        actuals: TypeList, reports: mut<Reports>): InstanceKey | null {
+        actuals: TypeList, reports: mut<Reports>): InstanceKey | SlotTarget | null {
+        if (this.headers.types().kind(receiver).same(kindInterface)) return new SlotTarget(slotOf(this.bindings, target.requirement));
         const bound = this.headers.bound(target.head);
         const claim = this.headers.witness(receiver, bound.environment.owner, wanted, this.site, reports);
         if (claim === null) {

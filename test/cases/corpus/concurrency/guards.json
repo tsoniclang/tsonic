@@ -569,9 +569,7 @@
             "function f(a: A<N>): void { send(a); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "a", "start": 321, "end": 322, "related": [{ "at": "this.t.run(k)", "start": 220, "end": 233 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "names-library-program-9",

@@ -17,10 +17,10 @@ import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "./body.js";
 import { receiver } from "./construction.js";
 import { absenceTest } from "./patterns.js";
-import { ChoiceSite, choiceType, condition, equality } from "./conditions.js";
+import { ChoiceSite, condition, equality } from "./conditions.js";
 import { type Context, type Expectation, unwritten } from "./context.js";
 import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, ModuleRead, Negation, Present, Read, ShortCircuit, StaticRead,
-    type TypedExpression, UnaryCalculation } from "./expressions.js";
+    type TypedExpression, UnaryCalculation, Undecided } from "./expressions.js";
 import { invalidOperand } from "./findings.js";
 import { fitNumber } from "./literals.js";
 import { conditional } from "./externals.js";
@@ -39,14 +39,20 @@ export class Request implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly expected: Expectation;
     readonly checked: boolean;
+    // An argument whose parameter is not known yet.
+    readonly waits: boolean;
 
-    constructor(node: NodeId, expected: Expectation, checked: boolean) {
+    constructor(node: NodeId, expected: Expectation, checked: boolean, waits: boolean) {
         this.node = node;
         this.expected = expected;
         this.checked = checked;
+        this.waits = waits;
     }
 
-    child(node: NodeId, expected: Expectation): Request { return new Request(node, expected, this.checked); }
+    child(node: NodeId, expected: Expectation): Request { return new Request(node, expected, this.checked, false); }
+
+    // Something whose value becomes the value of this expression.
+    arm(node: NodeId, expected: Expectation): Request { return new Request(node, expected, this.checked, this.waits && expected === null); }
 
     number(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
         const types = context.headers.types();
@@ -224,16 +230,17 @@ export class Operands implements ImplicitlyCopyable {
     choice(context: mut<Context>, rows: mut<TypedRows>, request: Request, test: ExpressionId, reports: mut<Reports>): ExpressionId {
         const node = request.node;
         const valid = condition(context, rows.expressions.at(test), reports);
-        const first = rows.expressions.at(this.left);
-        const second = rows.expressions.at(this.right);
+        const first: TypedExpression = rows.expressions.at(this.left);
+        const second: TypedExpression = rows.expressions.at(this.right);
         if (is<Present>(first.meaning) && context.headers.types().kind(second.type).same(kindVoid)) {
             invalidOperand(context, second, "Value", null, reports);
             return faulty(context, rows, node);
         }
-        const site = new ChoiceSite(node, request.expected);
-        const type = choiceType(context, site, first, second, reports);
-        if (!valid || type === null) return faulty(context, rows, node);
-        const result = rows.expression(node, type, new Choice(test, this.left, this.right));
+        const joined = new ChoiceSite(node, request.expected, request.waits).join(context, rows, this.left, this.right, reports);
+        if (!valid || joined === null) return faulty(context, rows, node);
+        const type = joined.type;
+        const result = type === null ? rows.expression(node, first.type, new Undecided(test, joined.yes, joined.no))
+            : rows.expression(node, type, new Choice(test, joined.yes, joined.no));
         if (rows.changes(this.left) || rows.changes(this.right)) rows.change(result);
         return result;
     }

@@ -9,7 +9,7 @@ import { Builder } from "../core/builder.js";
 import type { EvaluationTarget, Target } from "../core/call.js";
 import type { Constant } from "../core/constant.js";
 import { Scope } from "../core/control.js";
-import type { ClosureId, ClosureKey, ExternalId, InstanceId, ModuleConstantId } from "../core/key.js";
+import type { ClosureId, ClosureKey, DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../core/key.js";
 import type { LoopId, ScopeId } from "../core/marks.js";
 import type { Operation, OperationRow } from "../core/operation.js";
 import { Origin, roleWritten } from "../core/origin.js";
@@ -85,6 +85,7 @@ export interface Targets {
     size(extent: TypeId): uint32;
     kind(type: TypeId): Kind;
     open(type: TypeId): boolean;
+    delivery(from: TypeId, seen: TypeId): DeliveryId;
     receiver(node: NodeId): NodeId | null;
     span(node: NodeId): Span;
 }

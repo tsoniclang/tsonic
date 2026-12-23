@@ -14,7 +14,7 @@ import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
 import { ArrayValue, ArrowValue, Awaiting, Building, Element, FinFrom, Payload, Present, Projection, ResourceCall, Tested, View, Transfer, Calculation,
     Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, Read, StaticRead,
-    ShortCircuit, type TypedExpression, UnaryCalculation, ValueCall } from "../typing/expressions.js";
+    ShortCircuit, Shown, type TypedExpression, UnaryCalculation, ValueCall } from "../typing/expressions.js";
 import { buildArray, finite, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
 import { presentArm, retained } from "./coalesce.js";
@@ -25,6 +25,7 @@ import { invoke, invokeValue, required } from "./calls.js";
 import { createError } from "./errors.js";
 import { Fork, predicate } from "./conditions.js";
 import type { Frame } from "./frame.js";
+import { show } from "./interfaces.js";
 import { binary, unary } from "./operators.js";
 import { operate } from "./resources.js";
 import { wait } from "./suspension.js";
@@ -141,6 +142,7 @@ class Expressions {
         else if (is<Negation>(op)) this.push(new Visit(op.operand, ownedPassing));
         else if (is<ErrorValue>(op)) this.push(new Visit(op.text, ownedPassing));
         else if (is<Awaiting>(op)) this.push(new Visit(op.task, ownedPassing));
+        else if (is<Shown>(op)) this.push(new Visit(op.source, visit.mode ?? ownedPassing));
         else if (is<ResourceCall>(op)) this.operands(frame, rows, op);
         else throw new Error("Fault in a checked body");
     }
@@ -277,6 +279,8 @@ class Expressions {
             value = operate(frame, row, op, this.values);
         } else if (is<ErrorValue>(op)) {
             value = createError(frame, row, popRow(this.values));
+        } else if (is<Shown>(op)) {
+            value = show(frame, row, rows.expressions.at(op.source).type, popRow(this.values));
         } else if (is<Tested>(op)) {
             const source = popRow(this.values);
             // The first arm of a coalescing choice takes this value immediately after the predicate.

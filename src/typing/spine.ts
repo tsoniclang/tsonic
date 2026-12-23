@@ -9,7 +9,7 @@ import { ClassValue, LocalValue, ParameterValue } from "../names/symbol.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
 import { Arrow, Binary, Call, Conditional, Construct, Index, Member, Unary } from "../syntax/expression.js";
-import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryLogicalNot } from "../syntax/operation-roles.js";
+import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGroupedExpression, unaryLogicalNot } from "../syntax/operation-roles.js";
 import type { NodeId } from "../syntax/node.js";
 import { Identifier } from "../syntax/production.js";
 import { FieldHeader } from "../signatures/publication.js";
@@ -107,7 +107,7 @@ class Spine {
         const role = task.data.operator;
         if (role.same(binaryCoalesce)) {
             const request = task.request;
-            const other = request.child(task.data.right.of(request.node), request.expected);
+            const other = request.arm(task.data.right.of(request.node), request.expected);
             const choice = coalesce(context, rows, first, other, reports);
             if (choice === null) {
                 this.results.append(faulty(context, rows, request.node));
@@ -178,7 +178,7 @@ class Spine {
             const name = is<Identifier>(form) ? context.bindings.value(site) : null;
             if (!is<Identifier>(form) || is<LocalValue | ParameterValue>(name)) {
                 this.push(new Through(invocation, callee));
-                this.push(new Request(callee, null, invocation.checked));
+                this.push(new Request(callee, null, invocation.checked,false));
                 return;
             }
             if (is<CoreDeclaration>(name) && name.isUnsafeOperation()) {
@@ -188,7 +188,7 @@ class Spine {
             if (is<CoreDeclaration>(name) && name.isComptimeOperation() && context.arrow === null) {
                 if (invocation.arity(syntax, callee, 1, reports)) {
                     this.push(new Require(invocation.node, name, rows.expressions.count()));
-                    this.push(new Request(invocation.argument(syntax, 0), invocation.expected, invocation.checked));
+                    this.push(new Request(invocation.argument(syntax, 0), invocation.expected, invocation.checked,false));
                 } else this.results.append(faulty(context, rows, invocation.node));
                 return;
             }
@@ -211,7 +211,7 @@ class Spine {
         } else {
             this.base = root;
             this.push(new Method(invocation, site, name));
-            this.push(new Request(receiver, null, invocation.checked));
+            this.push(new Request(receiver, null, invocation.checked,false));
         }
     }
 
@@ -311,17 +311,17 @@ class Spine {
                 if (waiting(context, target, invocation, position) !== null) continue;
                 const pattern = is<PartialCall>(target) ? target.input(context, position) : null;
                 const known = pattern === null || context.headers.types().open(pattern) ? null : pattern;
-                this.push(new Request(node, known, invocation.checked));
-            } else if (is<Collection>(target)) this.push(new Request(node, target.input.type, invocation.checked));
+                this.push(new Request(node, known, invocation.checked,known === null));
+            } else if (is<Collection>(target)) this.push(new Request(node, target.input.type, invocation.checked,false));
             else if (is<DeclaredCall | FunctionValue | NewError | ResourceUse>(target)) {
                 const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.destination()
                     : is<DeclaredCall>(target) ? target.input(context, position) : target.input(context, position);
                 const literal = writtenNumber(context.bindings.syntax(), node);
-                if (literal === null) this.push(new Request(node, input.type, invocation.checked));
+                if (literal === null) this.push(new Request(node, input.type, invocation.checked,false));
                 else this.push(new LiteralInput(node, input, literal));
-            } else if (is<Pattern>(target)) this.push(new Request(node, null, invocation.checked));
-            else if (is<ScalarCall>(target)) this.push(new Request(node, target.input(context, node), invocation.checked));
-            else this.push(new Request(node, invocation.expected, is<CheckedCall>(target) || invocation.checked));
+            } else if (is<Pattern>(target)) this.push(new Request(node, null, invocation.checked,false));
+            else if (is<ScalarCall>(target)) this.push(new Request(node, target.input(context, node), invocation.checked,false));
+            else this.push(new Request(node, invocation.expected, is<CheckedCall>(target) || invocation.checked,false));
         }
     }
 
@@ -338,11 +338,12 @@ class Spine {
         } else if (is<Unary>(data)) {
             this.push(new Prefix(request, data));
             const own = data.operator.same(unaryLogicalNot) || data.operator.same(unaryAwait);
-            const expected = own ? null : request.expected;
-            this.push(request.child(data.operand.of(node), expected));
+            const operand = data.operand.of(node);
+            const group = data.operator.same(unaryGroupedExpression);
+            this.push(group ? request.arm(operand, request.expected) : request.child(operand, own ? null : request.expected));
         } else if (is<Conditional>(data)) {
-            const yes = request.child(data.consequent.of(node), request.expected);
-            const no = request.child(data.alternative.of(node), request.expected);
+            const yes = request.arm(data.consequent.of(node), request.expected);
+            const no = request.arm(data.alternative.of(node), request.expected);
             this.push(new Alternatives(request));
             this.push(new Then(yes, no));
             this.push(request.child(data.test.of(node), null));
@@ -508,7 +509,7 @@ export function checkExpression(context: mut<Context>, rows: mut<TypedRows>, req
 // The initializer of `using` is the one place where a lock can be taken.
 export function checkLock(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, reports: mut<Reports>): ExpressionId | null {
     let spine = new Spine(ungroup(context.bindings.syntax(), source));
-    return spine.run(context, rows, new Request(source, null, false), reports);
+    return spine.run(context, rows, new Request(source, null, false,false), reports);
 }
 
 // The operands were checked before, except for a written number.

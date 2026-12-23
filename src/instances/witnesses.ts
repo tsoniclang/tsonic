@@ -1,10 +1,10 @@
 import { PairIndex } from "../base/pair-index.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import type { RequirementTarget } from "../core/call.js";
+import { type RequirementTarget, SlotTarget } from "../core/call.js";
 import { type InstanceId, InstanceKey } from "../core/key.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, move, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import type { TypeId, TypeList, TypeRange, TypeRow } from "../types/type-rows.js";
 import { Keys } from "./keys.js";
 
@@ -16,25 +16,31 @@ function selected(target: RequirementTarget): InstanceKey {
 export class Witnesses {
     private applications: Keys;
     private methods: PairIndex;
+    // The same for a receiver whose type is an interface.
+    private slots: PairIndex;
 
     constructor() {
         this.applications = new Keys();
         this.methods = new PairIndex();
+        this.slots = new PairIndex();
     }
 
-    lookup(target: RequirementTarget): InstanceId | null {
+    lookup(target: RequirementTarget): InstanceId | SlotTarget | null {
         const key = this.applications.lookup(selected(target));
         if (key === null) return null;
         const result = this.methods.lookup(key.position, target.head.position);
-        return result === null ? null : new Id<InstanceKey>(result);
+        if (result !== null) return new Id<InstanceKey>(result);
+        const slot = this.slots.lookup(key.position, target.head.position);
+        return slot === null ? null : new SlotTarget(slot);
     }
 
-    remember(this: mut<Witnesses>, target: RequirementTarget, method: InstanceId): void {
+    remember(this: mut<Witnesses>, target: RequirementTarget, answer: InstanceId | SlotTarget): void {
         const key = this.applications.intern(selected(target));
-        this.methods.insert(key.position, target.head.position, method.position);
+        if (is<SlotTarget>(answer)) this.slots.insert(key.position, target.head.position, answer.position);
+        else this.methods.insert(key.position, target.head.position, answer.position);
     }
 
-    at(target: RequirementTarget): InstanceId {
+    at(target: RequirementTarget): InstanceId | SlotTarget {
         const answer = this.lookup(target);
         if (answer === null) throw new Error("Missing implementation of a selected requirement");
         return answer;
@@ -47,7 +53,7 @@ export interface Projection {
     term(range: TypeRange, index: uint32): TypeId;
     apply(this: mut<this>, term: TypeId, reports: mut<Reports>): TypeId | null;
     method(this: mut<this>, target: RequirementTarget, receiver: TypeId,
-        wanted: TypeList, actuals: TypeList, reports: mut<Reports>): InstanceKey | null;
+        wanted: TypeList, actuals: TypeList, reports: mut<Reports>): InstanceKey | SlotTarget | null;
 }
 
 function argumentsOf<P extends Projection>(projection: mut<P>, range: TypeRange, reports: mut<Reports>): IdList<TypeRow> | null {
@@ -61,7 +67,7 @@ function argumentsOf<P extends Projection>(projection: mut<P>, range: TypeRange,
     return move(result);
 }
 
-export function witness<P extends Projection>(projection: mut<P>, target: RequirementTarget, reports: mut<Reports>): InstanceKey | null {
+export function witness<P extends Projection>(projection: mut<P>, target: RequirementTarget, reports: mut<Reports>): InstanceKey | SlotTarget | null {
     const owner = projection.apply(target.owner, reports);
     if (owner === null) return null;
     const bound = projection.bound(target);

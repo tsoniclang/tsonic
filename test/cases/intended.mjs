@@ -22,6 +22,7 @@ const given = "0.2.0 names the receiver. The place is the value or the arrow tha
 const passage = "0.2.0 names the local. The place is the whole use that needs the loan (high-level design, section 11).";
 const broken = "0.2.0 also reports the name whose value was refused (high-level design, section 11).";
 const each = "0.2.0 reports only the first type argument that relies on a method (high-level design, section 11).";
+const closed = "0.2.0 asks the generic method. A closed type is answered by its own methods (high-level design, section 11).";
 const reached = "0.2.0 also checks a body that mentions a refused declaration. It waits until that is corrected (high-level design, section 11).";
 const once = "0.2.0 reports what follows from a refused expression. It has one finding (high-level design, section 11).";
 const value = "0.2.0 does not check the value if the place may not be written (high-level design, section 11).";
@@ -113,6 +114,8 @@ export const intended = new Map([
         "0.2.0 tries to move the payload out of the shared storage. The arrow takes the storage (high-level design, section 11)."],
     ...[guards + "operands-members-library-types-30", threads + "methods-type-argument-relies-5", threads + "methods-call-through-bound-8",
         threads + "methods-call-through-bound-9", threads + "each-type-argument-use-own-1"].map(name => [name, each]),
+    ...[guards + "names-library-program-8", threads + "methods-call-through-bound-1", threads + "methods-call-through-bound-2",
+        threads + "methods-call-through-bound-6"].map(name => [name, closed]),
     [waiting + "what-caller-lends-task-sequence-2", "0.2.0 reports a generator once for a value that must be finished (high-level design, section 11)."],
     [waiting + "what-caller-lends-task-sequence-3", "0.2.0 reports the loan of the input only at its declaration."],
     [waiting + "loans-suspension-meets-2", types],

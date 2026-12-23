@@ -46,5 +46,5 @@ export function coalesce(context: mut<Context>, rows: mut<TypedRows>, id: Expres
     const node = source.node;
     const test = rows.expression(node, types.existingPrimitive(kindBoolean), new Tested(id, split, known, true, parts.matched));
     const present = rows.expression(node, matched, new Present(id, payload, access, temporary));
-    return new Coalesce(test, present, request.child(request.node, expected));
+    return new Coalesce(test, present, request.arm(request.node, expected));
 }

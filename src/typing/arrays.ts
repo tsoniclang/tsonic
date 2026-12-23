@@ -22,6 +22,7 @@ import { Destination } from "./findings.js";
 import { rights } from "./places.js";
 import { resolve } from "./static.js";
 import { Grant } from "./transfers.js";
+import { shown } from "./interfaces.js";
 
 export class Collection implements ImplicitlyCopyable {
     readonly input: Destination;
@@ -36,7 +37,7 @@ export class Collection implements ImplicitlyCopyable {
         this.finite = finite;
     }
 
-    apply(context: Context, rows: mut<TypedRows>, node: NodeId, given: mut<IdList<TypedExpression>>,
+    apply(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, given: mut<IdList<TypedExpression>>,
         reports: mut<Reports>): ExpressionId | null {
         const input = this.input;
         const count = given.count();
@@ -45,7 +46,7 @@ export class Collection implements ImplicitlyCopyable {
         let values = new IdList<TypedExpression>();
         let ok = true;
         while (given.count() !== 0 && !reports.stopped()) {
-            const id = given.pop();
+            const id = shown(context, rows, input.type, given.pop(), reports);
             const value = rows.expressions.at(id);
             if (is<Faulty>(value.meaning) || !input.fits(context, value.node, value.type, reports)
                 || !grant.accepts(context, rows, value, reports) || !settled(context, rows, id, reports)) ok = false;

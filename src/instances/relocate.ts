@@ -2,7 +2,7 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { BuiltInTarget, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/call.js";
 import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
-import { type BodyId, type ClosureId, ClosureKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey, type ModuleConstantId, ModuleConstantKey } from "../core/key.js";
+import { type BodyId, type ClosureId, ClosureKey, type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey, type ModuleConstantId, ModuleConstantKey } from "../core/key.js";
 import type { Operand, Taken } from "../core/place.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation.js";
@@ -16,6 +16,7 @@ export class Relocation {
     targets: PairIndex;
     witnesses: Witnesses;
     externals: PairIndex;
+    deliveries: PairIndex;
     matches: PairIndex;
     private answers: PairIndex;
     private safe: PairIndex;
@@ -32,6 +33,7 @@ export class Relocation {
         this.targets = new PairIndex();
         this.witnesses = new Witnesses();
         this.externals = new PairIndex();
+        this.deliveries = new PairIndex();
         this.matches = new PairIndex();
         this.answers = new PairIndex();
         this.safe = new PairIndex();
@@ -59,6 +61,12 @@ export class Relocation {
         const result = this.externals.lookup(id.position, 0);
         if (result === null) throw new Error("Missing external operation");
         return new Id<ExternalKey>(result);
+    }
+
+    // Null if the value has the interface as its type already.
+    delivery(id: DeliveryId): DeliveryId | null {
+        const result = this.deliveries.lookup(id.position, 0);
+        return result === null ? null : new Id<DeliveryKey>(result);
     }
 
     // A declared function, with a body or without one.
