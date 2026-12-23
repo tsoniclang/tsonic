@@ -160,11 +160,15 @@ function change(context: mut<Context>, rows: mut<TypedRows>, call: DirectCall, f
     const bindings: borrow<Bindings> = context.bindings;
     const syntax = bindings.syntax();
     const rules: borrow<ExternalRules> = context.headers.rules(slot);
+    const receiver = call.target.header.receiver;
+    const before: uint32 = receiver === null ? 0 : 1;
     for (let i: uint32 = 0; i < call.count; i += 1) {
-        if (!context.headers.types().parameterAccess(call.target.header.signature, i).mutable()) continue;
+        const access = receiver !== null && i === 0 ? receiver
+            : context.headers.types().parameterAccess(call.target.header.signature, i - before);
+        if (!access.mutable()) continue;
         const id = rows.argument(call.first, i);
         const site = syntax.span(rows.expressions.at(id).node);
-        const write = failing ? rules.parameter(i).failure : rules.parameter(i).normal;
+        const write = failing ? rules.input(i).failure : rules.input(i).normal;
         if (write.whole()) context.flow.exclusive(rows, id, site, reports);
         else if (write.changes()) context.flow.contents(rows, id, site, reports);
     }

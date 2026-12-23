@@ -66,7 +66,7 @@ export class DimensionSites implements Sites {
     }
 
     excludes(target: ExternalId, input: uint32): boolean {
-        return this.externals.rules(target).parameter(input).excludesMinimum();
+        return this.externals.rules(target).input(input).excludesMinimum();
     }
 
     // The acknowledged call is inside of the expression that has the result.
@@ -347,7 +347,7 @@ export class BodyEvidence implements Evidence {
     replaces(target: Target, input: uint32): boolean {
         if (is<BuiltInTarget>(target)) return false;
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
-        const rule = this.rules(target).parameter(input);
+        const rule = this.rules(target).input(input);
         return rule.normal.whole() || rule.failure.whole();
     }
 
@@ -355,7 +355,7 @@ export class BodyEvidence implements Evidence {
     keeps(target: Target, input: uint32): boolean {
         if (is<BuiltInTarget>(target)) return target.operation.stores;
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
-        return this.rules(target).parameter(input).retained;
+        return this.rules(target).input(input).retained;
     }
 
     stores(target: Target): boolean {

@@ -7,6 +7,7 @@ import type { InputBytes } from "./platform/input.js";
 import { appendRow, type List } from "./platform/list.js";
 import { Program } from "./program/program.js";
 import { checkProject } from "./project/check.js";
+import { itemMember, itemType, itemWhole } from "./source/items.js";
 import { DescribedInput, ItemInput, OmissionInput, OmittedRow, ReferenceInput, Refusal, StatementInput } from "./project/input-data.js";
 import { SourceProject } from "./project/project.js";
 import { Check } from "./public/check.js";
@@ -14,7 +15,7 @@ import { type EntryRow, entryRows, type ModuleRow, moduleRows } from "./public/p
 import { Wanted } from "./public/wanted.js";
 import { Route } from "./source/catalog.js";
 import { AllowedNumber, AllowedText, AllowedTruth, Calls, type Fact, factNamed, requiresNamed, Statement, type Subject,
-    subjectInput, subjectNamed, subjectWhole, threadNamed, writesNamed } from "./source/facts.js";
+    containsNamed, subjectInput, subjectNamed, subjectWhole, threadNamed, writesNamed } from "./source/facts.js";
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
 import { ModuleKey, SourcePaths } from "./source/project.js";
 
@@ -80,7 +81,19 @@ export function describeModule(project: mut<SourceProject>, instance: string, mo
 // `name` is the name that the text declares, `native` the one in the library.
 export function declareItem(project: mut<SourceProject>, id: string, name: string, native: string, text: string): void {
     let module = project.input.lastDescribed();
-    appendRow(module.items, new ItemInput(id, name, native, text));
+    appendRow(module.items, new ItemInput(id, name, native, text, itemWhole));
+}
+
+// A class or an interface. `head` is its text without the braces and what is in them.
+export function declareType(project: mut<SourceProject>, id: string, name: string, native: string, head: string): void {
+    let module = project.input.lastDescribed();
+    appendRow(module.items, new ItemInput(id, name, native, head, itemType));
+}
+
+// A member of the type that was declared last.
+export function declareMember(project: mut<SourceProject>, id: string, native: string, text: string): void {
+    let module = project.input.lastDescribed();
+    appendRow(module.items, new ItemInput(id, native, native, text, itemMember));
 }
 
 // In this module the name is the type with this id.
@@ -116,7 +129,7 @@ export function nameItems(project: mut<SourceProject>, instance: string, module:
 
 export function nameItem(project: mut<SourceProject>, name: string, id: string): void {
     let module = project.input.lastDescribed();
-    appendRow(module.items, new ItemInput(id, name, name, ""));
+    appendRow(module.items, new ItemInput(id, name, name, "", itemWhole));
 }
 
 // Something that is not known has no row, and the check refuses it.
@@ -149,6 +162,11 @@ export function stateRequires(project: mut<SourceProject>, id: string, subject: 
 
 export function stateThread(project: mut<SourceProject>, id: string, place: string, position: uint32): void {
     state(project, id, "thread", stated(subjectWhole, 0, threadNamed(place, position)));
+}
+
+// One row for each part that a value of the class has inside, or one that says that there is none.
+export function stateContains(project: mut<SourceProject>, id: string, part: string, name: string | null, access: string | null): void {
+    state(project, id, "contains", stated(subjectWhole, 0, containsNamed(part, name, access)));
 }
 
 // One more value that the input can have. Without such a row it can have every value.

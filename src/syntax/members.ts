@@ -2,7 +2,7 @@ import { Child } from "./children.js";
 import { Routine, RoutineModifiers } from "./declaration.js";
 import { operatorBaseName, receiverNameRole, decoratorNameRole, modifierStatic, modifierPrivate,
     modifierPublic, modifierReadonly } from "./leaves.js";
-import { RoutineRole, routineExternalFunction, routineMethod, routineStaticMethod, routineRequirement,
+import { RoutineRole, routineFunction, routineMethod, routineStaticMethod, routineRequirement,
     ordinaryParameter, receiverParameterRole } from "./declaration-roles.js";
 import { Prefix, plain, parameters, parameter, operatorKey, field, constructorMember, decorator } from "./declaration-data.js";
 import { type FunctionModifier } from "./modifier.js";
@@ -48,10 +48,13 @@ export class Opening implements ImplicitlyCopyable {
 
 export class Members {
     private scanner: mut<Scanner>;
+    // What is read here has no body.
+    private readonly external: boolean;
     unclosed: uint32;
 
-    constructor(scanner: mut<Scanner>) {
+    constructor(scanner: mut<Scanner>, external: boolean) {
         this.scanner = scanner;
+        this.external = external;
         this.unclosed = 0;
     }
 
@@ -89,6 +92,18 @@ export class Members {
         return open === 0;
     }
 
+    // Something without a body ends with a semicolon, a new line, or what contains it.
+    private ended(this: mut<Members>, single: boolean, reports: mut<Reports>): boolean {
+        const kind = this.scanner.kind();
+        if (kind.same(tokenSemicolon) || kind.same(single ? tokenEnd : tokenRBrace) || this.scanner.lineBefore()) return true;
+        return failure(this.scanner, reports, "Semicolon", single ? "Declaration" : "Class");
+    }
+
+    // The scanner stands at the last token of a body, or behind a declaration without one.
+    private next(this: mut<Members>, reports: mut<Reports>): boolean {
+        return (this.external && !this.scanner.kind().same(tokenSemicolon)) || this.scanner.scan(reports);
+    }
+
     callable(this: mut<Members>, form: RoutineRole, mark: Opening, name: Span,
         events: mut<Completions>, reports: mut<Reports>): boolean {
         const head = new Children(events, mark.first).at(mark.prefix.slot);
@@ -108,10 +123,8 @@ export class Members {
         if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, reports, "Colon", "Result");
         if (!this.scanner.scan(reports)) return false;
         if (!readResult(this.scanner, events, reports, 0)) return false;
-        if (form.same(routineExternalFunction)) {
-            if (!this.scanner.kind().same(tokenSemicolon) && !this.scanner.kind().same(tokenEnd) && !this.scanner.lineBefore()) {
-                return failure(this.scanner, reports, "Semicolon", "Declaration");
-            }
+        if (this.external) {
+            if (!this.ended(form.same(routineFunction), reports)) return false;
             const end = this.scanner.kind().same(tokenSemicolon) ? this.scanner.end() : events.lastEnd();
             const data = new Routine(head, inputs, result, null, modifiers);
             events.close(data, this.scanner.range(mark.start, end), mark.first);
@@ -171,7 +184,7 @@ export class Members {
         const data = operatorKey(new Children(events, key));
         events.close(data, this.scanner.range(open, this.scanner.end()), key);
         if (!this.scanner.scan(reports) || !this.callable(routineStaticMethod, mark, selector, events, reports)) return false;
-        return this.scanner.scan(reports);
+        return this.next(reports);
     }
 
     private field(this: mut<Members>, mark: Opening, events: mut<Completions>, reports: mut<Reports>): boolean {
@@ -187,11 +200,26 @@ export class Members {
         return !terminated || this.scanner.scan(reports);
     }
 
+    private construction(this: mut<Members>, mark: Opening, events: mut<Completions>, reports: mut<Reports>): boolean {
+        if (this.external) {
+            if (!this.ended(false, reports)) return false;
+        } else {
+            if (!this.scanner.kind().same(tokenLBrace)) return failure(this.scanner, reports, "LBrace", "Class");
+            if (!this.body(events, reports)) return false;
+        }
+        const last = this.scanner.kind().same(this.external ? tokenSemicolon : tokenRBrace);
+        const data = constructorMember(new Children(events, mark.first), mark.prefix, this.external);
+        const end = last ? this.scanner.end() : events.lastEnd();
+        events.close(data, this.scanner.range(mark.start, end), mark.first);
+        return this.next(reports);
+    }
+
     member(this: mut<Members>, events: mut<Completions>, reports: mut<Reports>): boolean {
         const start = this.scanner.start();
         const first = events.count();
         const roots = events.rootCount();
         const decorated = this.scanner.kind().same(tokenAt);
+        if (decorated && this.external) return unsupported(this.scanner, reports, "Class");
         if (decorated) {
             const name = this.decorator(events, reports);
             if (name === null) return false;
@@ -232,16 +260,13 @@ export class Members {
         if (initializing) {
             if (!this.scanner.kind().same(tokenLParen)) return failure(this.scanner, reports, "LParen", "Class");
             if (!this.scanner.scan(reports) || !this.parameters(events, null, reports)) return false;
-            if (!this.scanner.kind().same(tokenLBrace)) return failure(this.scanner, reports, "LBrace", "Class");
-            if (!this.body(events, reports)) return false;
-            const data = constructorMember(new Children(events, mark.first), mark.prefix);
-            events.close(data, this.scanner.range(mark.start, this.scanner.end()), mark.first);
-            return this.scanner.scan(reports);
+            return this.construction(mark, events, reports);
         }
         if (!frozen && (shared || this.scanner.kind().same(tokenLParen) || this.scanner.kind().same(tokenLess))) {
             if (!reports.admitNodes(chargeClass, 1, name)) return false;
+            if (this.external && restricted) return unsupported(this.scanner, reports, "Class");
             if (!this.callable(shared ? routineStaticMethod : routineMethod, mark, name, events, reports)) return false;
-            return this.scanner.scan(reports);
+            return this.next(reports);
         }
         return this.field(mark, events, reports);
     }

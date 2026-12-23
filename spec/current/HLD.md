@@ -356,6 +356,6 @@ The reference is the released compiler `@tsonic/javascript` 0.2.0. Nothing in `s
 4. Generations 1, 2 and 3 of the self build are identical. Generation 0, which the released compiler makes, can differ ([self build](lld/10-self-build.md)).
 5. Time and memory of a build are measured and acceptable. Work that nobody needs is removed. The design is not changed for speed: no second path, no special case, and no copy of data without a clear owner.
 6. The architecture test passes: order of the folders, no cycles, size and inputs of functions, no strings or numbers as kinds, no import, local or private member without a use.
-7. Specification, guides, READMEs and examples describe this structure.
+7. Specification, guides, READMEs and examples describe this structure. A rule stands on one page of `spec/current`, and other pages and repositories refer to it. A test checks the links, and that names which are gone appear only in section 11 *(the second part is not built)*.
 8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend. One of these cases has an installed library that imports another one *(not built)*.
 9. The forms of arrays, lists, slices, text and maps are measured against a program written by hand for the platform. This includes a loop over a map from which most entries were removed *(not built)*.

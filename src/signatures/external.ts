@@ -7,17 +7,19 @@ import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type ui
 import { appendRow, createList, type List, rowCount } from "../platform/list.js";
 import { ExternalRules, OperationRule, ParameterRule } from "../source/external.js";
 import { AboveMinimum, Accepts, AllowedNumber, AllowedText, AllowedTruth, type AllowedValue, AnyThread, Calls, Ends, Escapes,
-    Fails, InputThread, Keeps, ProgramThread, Requires, Residual, type Statement, subjectWhole, Writes, writesNothing,
+    Fails, InputThread, Keeps, ofClass, ProgramThread, Requires, Residual, type Statement, type Subject, subjectInput, subjectReceiver, subjectWhole, Writes, writesNothing,
     writesWhole } from "../source/facts.js";
+import { IdList } from "../base/id-list.js";
+import type { Bindings } from "../names/scopes.js";
 import type { Item } from "../source/items.js";
-import { Routine } from "../syntax/declaration.js";
+import { parameters } from "../names/inputs.js";
 import type { NodeId } from "../syntax/node.js";
-import type { Syntax } from "../syntax/tree.js";
+import { refusedClass } from "./categories.js";
 import { type Kind, kindBoolean, kindCallable, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindString,
     kindUnion } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { implicitCopy, supportsCopy } from "../types/relations.js";
-import type { TypeId } from "../types/type-rows.js";
+import type { PassingMode, TypeId, TypeRow } from "../types/type-rows.js";
 
 // What is stated about the operation as a whole.
 class Whole {
@@ -64,7 +66,7 @@ class Stated {
     truths: boolean;
     numbers: boolean;
 
-    constructor(item: Item, input: uint32) {
+    constructor(item: Item, subject: Subject, input: uint32) {
         this.writes = null;
         this.keeps = null;
         this.escapes = null;
@@ -77,7 +79,7 @@ class Stated {
         this.numbers = false;
         for (let position: uint32 = 0; position < item.count(); position += 1) {
             const row = item.at(position);
-            if (!row.subject.same(subjectWhole) && row.position === input) this.learn(row);
+            if (row.subject.same(subject) && row.position === input) this.learn(row);
         }
     }
 
@@ -129,37 +131,67 @@ function signed(kind: Kind): boolean {
     return kind.same(kindInt8) || kind.same(kindInt16) || kind.same(kindInt32) || kind.same(kindInt64);
 }
 
-// One input of the operation.
+// The operation whose contract is made.
+export class ExternalHead implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly signature: TypeId;
+    // The class of a member.
+    readonly owner: TypeId | null;
+    readonly receiver: PassingMode | null;
+
+    constructor(node: NodeId, signature: TypeId, owner: TypeId | null, receiver: PassingMode | null) {
+        this.node = node;
+        this.signature = signature;
+        this.owner = owner;
+        this.receiver = receiver;
+    }
+}
+
+// One input of the operation, or its receiver.
 class Input implements ImplicitlyCopyable {
     readonly signature: TypeId;
-    readonly position: uint32;
+    // Null for the receiver.
+    readonly position: uint32 | null;
+    readonly access: PassingMode;
     // The operation can fail.
     readonly fails: boolean;
     // It is copied when it is given.
     readonly plain: boolean;
 
-    constructor(signature: TypeId, position: uint32, fails: boolean, plain: boolean) {
+    constructor(signature: TypeId, position: uint32 | null, access: PassingMode, fails: boolean, plain: boolean) {
         this.signature = signature;
         this.position = position;
+        this.access = access;
         this.fails = fails;
         this.plain = plain;
+    }
+
+    // The type of a receiver is its class, and no statement asks for it.
+    has(types: Types, kind: Kind): boolean {
+        const position = this.position;
+        return position !== null && has(types, types.parameterType(this.signature, position), kind);
+    }
+
+    counts(types: Types): boolean {
+        const position = this.position;
+        return position !== null && signed(types.kind(types.parameterType(this.signature, position)));
     }
 }
 
 // The result can have this input as its origin, or a loan that the input carries.
 function returned(types: Types, input: Input): boolean {
     const binding = types.resultBinding(input.signature);
-    for (let position: uint32 = 0; position < binding.count(); position += 1) {
-        const parameter = binding.at(position).parameter;
-        if (parameter !== null && parameter === input.position) return true;
+    for (let index: uint32 = 0; index < binding.count(); index += 1) {
+        const parameter = binding.at(index).parameter;
+        const position = input.position;
+        if (position === null ? parameter === null : parameter !== null && parameter === position) return true;
     }
     return false;
 }
 
 // Whether the statements about one input fit its type and each other.
 function agrees(types: Types, input: Input, stated: Stated): boolean {
-    const access = types.parameterAccess(input.signature, input.position);
-    const type = types.parameterType(input.signature, input.position);
+    const access = input.access;
     const writes = stated.writes;
     if (writes !== null && (writes.success.changes() || writes.error.changes()) && !access.mutable()) return false;
     if (writes !== null && writes.error.changes() && !input.fails) return false;
@@ -167,9 +199,9 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     const out = returned(types, input);
     const lent = access.mutable() || (!access.owned() && !input.plain);
     if (stated.escapes === null ? lent || out : stated.escapes !== out) return false;
-    if (stated.requires !== null && is<AboveMinimum>(stated.requires.condition) && !signed(types.kind(type))) return false;
-    if ((stated.texts && !has(types, type, kindString)) || (stated.truths && !has(types, type, kindBoolean))) return false;
-    const called = has(types, type, kindCallable);
+    if (stated.requires !== null && is<AboveMinimum>(stated.requires.condition) && !input.counts(types)) return false;
+    if ((stated.texts && !input.has(types, kindString)) || (stated.truths && !input.has(types, kindBoolean))) return false;
+    const called = input.has(types, kindCallable);
     const calls = stated.calls;
     const accepts = stated.accepts;
     if (!called) return calls === null && accepts === null;
@@ -178,8 +210,8 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     return access.owned() && (stated.keeps ?? true);
 }
 
-function rule(types: Types, input: Input, stated: owned<Stated>): ParameterRule {
-    const access = types.parameterAccess(input.signature, input.position);
+function rule(input: Input, stated: owned<Stated>): ParameterRule {
+    const access = input.access;
     const writes = stated.writes;
     const first = !access.mutable() ? writesNothing : writes === null ? writesWhole : writes.success;
     const second = !access.mutable() || !input.fails ? writesNothing : writes === null ? writesWhole : writes.error;
@@ -193,18 +225,30 @@ function rule(types: Types, input: Input, stated: owned<Stated>): ParameterRule 
 }
 
 // Statements about the whole or about inputs that this operation does not have.
-function placed(item: Item, count: uint32): boolean {
+function placed(item: Item, count: uint32, method: boolean): boolean {
     for (let position: uint32 = 0; position < item.count(); position += 1) {
         const row = item.at(position);
         const fact = row.fact;
-        if (row.subject.same(subjectWhole) ? row.position !== 0 : row.position >= count) return false;
+        if (ofClass(fact) || (row.subject.same(subjectReceiver) && !method)) return false;
+        if (row.subject.same(subjectInput) ? row.position >= count : row.position !== 0) return false;
         if (is<InputThread>(fact) && fact.position >= count) return false;
     }
     return true;
 }
 
+// Null for a function and a constructor, and if the statements do not fit.
+function receiverRule(head: ExternalHead, types: Types, item: Item, fails: boolean, copied: boolean): ParameterRule | null {
+    if (head.receiver === null) return null;
+    const input = new Input(head.signature, null, head.receiver, fails, copied);
+    let stated = new Stated(item, subjectReceiver, 0);
+    return !agrees(types, input, stated) || (copied && returned(types, input)) ? null : rule(input, move(stated));
+}
+
 // Null if the declaration has no statements, or if they do not fit. The finding says where.
-export function contractOf(syntax: Syntax, node: NodeId, types: Types, signature: TypeId, reports: mut<Reports>): ExternalRules | null {
+export function contractOf(bindings: Bindings, head: ExternalHead, types: Types, reports: mut<Reports>): ExternalRules | null {
+    const syntax = bindings.syntax();
+    const node = head.node;
+    const signature = head.signature;
     const position = syntax.items.placed(node.position);
     const site = syntax.span(node);
     if (position === null) {
@@ -212,39 +256,50 @@ export function contractOf(syntax: Syntax, node: NodeId, types: Types, signature
         return null;
     }
     const item = syntax.items.at(position);
-    const declaration = syntax.production(node);
-    if (!is<Routine>(declaration)) throw new Error("Expected external routine");
+    const list = parameters(syntax, node);
+    if (list === null) throw new Error("Expected external routine");
     const count = types.parameterCount(signature);
     if (!reports.admitWork(chargeHeaders, count + 1, site) || !reports.admitWork(chargeHeaders, item.count(), site)) return null;
     const whole = new Whole(item);
     const requires = whole.requires;
     const independent = whole.independent;
     const ends = !types.kind(types.resultType(signature)).same(kindNever);
-    if (!placed(item, count) || requires === null || is<AboveMinimum>(requires.condition) || independent === null
+    if (!placed(item, count, head.receiver !== null) || requires === null || is<AboveMinimum>(requires.condition) || independent === null
         || (whole.ends !== null && whole.ends !== ends)) {
         reports.report(Finding.plain(issueEXTERNAL02, site, null));
         return null;
     }
     let rules = createList<ParameterRule>();
-    let unsupported: string | null = whole.thread === null ? null
-        : "a function that belongs to the thread of an input is not supported yet";
+    let used = new IdList<TypeRow>();
+    used.append(signature);
+    if (head.owner !== null) used.append(head.owner);
+    let unsupported: string | null = whole.thread !== null ? "a function that belongs to the thread of an input is not supported yet"
+        : refusedClass(bindings, types, used, reports, node);
+    if (reports.stopped()) return null;
     let valid = true;
+    // A copy of a handle or a value has nothing that could be lent.
+    const copied = head.owner !== null && supportsCopy(types, head.owner, implicitCopy, reports, site);
+    const receiver = receiverRule(head, types, item, whole.fails, copied);
+    if (receiver === null && head.receiver !== null) {
+        reports.report(Finding.plain(issueEXTERNAL02, site, null));
+        return null;
+    }
     for (let slot: uint32 = 0; slot < count; slot += 1) {
-        let stated = new Stated(item, slot);
+        let stated = new Stated(item, subjectInput, slot);
         const type = types.parameterType(signature, slot);
         const plain = supportsCopy(types, type, implicitCopy, reports, site);
         if (reports.stopped()) return null;
-        const input = new Input(signature, slot, whole.fails, plain);
+        const input = new Input(signature, slot, types.parameterAccess(signature, slot), whole.fails, plain);
         if (!agrees(types, input, stated)) {
-            const parameter = syntax.child(node, declaration.parameters.inputs.first + slot);
+            const parameter = syntax.child(node, list.first + slot);
             if (!reports.report(Finding.plain(issueEXTERNAL02, syntax.span(parameter), site))) return null;
             valid = false;
         }
         unsupported = unsupported ?? stated.unsupported(has(types, type, kindCallable));
-        appendRow(rules, rule(types, input, move(stated)));
+        appendRow(rules, rule(input, move(stated)));
     }
     if (!valid) return null;
     const condition = requires.condition;
     const effects = new OperationRule(whole.fails, ends, independent, is<Residual>(condition) ? condition.text : null, unsupported);
-    return new ExternalRules(item.id, effects, move(rules));
+    return new ExternalRules(item.id, effects, move(receiver), move(rules));
 }

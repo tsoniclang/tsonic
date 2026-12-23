@@ -98,6 +98,8 @@ export function answerMissing(project: SourceProject, instance: string, path: st
 export function answerUnknown(project: SourceProject, instance: string, specifier: string, reason: string): void;
 export function describeModule(project: SourceProject, instance: string, module: string, native: string, content: string): void;
 export function declareItem(project: SourceProject, id: string, name: string, native: string, text: string): void;
+export function declareType(project: SourceProject, id: string, name: string, native: string, head: string): void;
+export function declareMember(project: SourceProject, id: string, native: string, text: string): void;
 export function referTo(project: SourceProject, name: string, id: string): void;
 export function passOn(project: SourceProject, name: string, id: string): void;
 export function omitItem(project: SourceProject, id: string, owner: string | null, name: string, count: number | null, reason: string): void;
@@ -110,6 +112,7 @@ export function stateWrites(project: SourceProject, id: string, subject: string,
 export function stateCalls(project: SourceProject, id: string, position: number, during: boolean, later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean): void;
 export function stateRequires(project: SourceProject, id: string, subject: string, position: number, condition: string, text: string | null): void;
 export function stateThread(project: SourceProject, id: string, place: string, position: number): void;
+export function stateContains(project: SourceProject, id: string, part: string, name: string | null, access: string | null): void;
 export function stateText(project: SourceProject, id: string, position: number, value: string): void;
 export function stateNumber(project: SourceProject, id: string, position: number, value: number): void;
 export function stateTruth(project: SourceProject, id: string, position: number, value: boolean): void;

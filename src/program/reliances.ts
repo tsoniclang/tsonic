@@ -9,7 +9,7 @@ import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { Span } from "../source/span.js";
-import { Routine } from "../syntax/declaration.js";
+import { externalOperation, Routine } from "../syntax/declaration.js";
 import { routineMethod } from "../syntax/declaration-roles.js";
 import { kindMutex, kindNominal, kindShared, kindWeak } from "../types/domains.js";
 import { noArguments, type TypeId, type TypeRow } from "../types/type-rows.js";
@@ -62,6 +62,8 @@ export function reliedMethods(bindings: Bindings, headers: Headers, layouts: Lay
             const definition = syntax.definition(member);
             const data = syntax.production(definition);
             if (!is<Routine>(data) || !data.modifiers.role.same(routineMethod)) continue;
+            // What a function of a library does with threads is stated about its class.
+            if (externalOperation(data)) continue;
             const id = bindings.declarationAt(member);
             const access = headers.receiverAccess(id);
             if (!parts.whole(position) && (access === null || !access.read())) continue;

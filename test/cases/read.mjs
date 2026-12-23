@@ -1,3 +1,4 @@
+import { textOf as libraryText } from "../../bootstrap/statements.mjs";
 import { readdir, readFile } from "node:fs/promises";
 import { excerpt, positioned, textOf } from "./text.mjs";
 
@@ -37,7 +38,7 @@ export function projectOf(content) {
     return {
         modules, roots: content.roots ?? [["app", "entry"]], library: content.library ?? false, maps: content.maps ?? [],
         prelude: content.prelude ?? true, limits: { ...limits, ...content.limits }, statements: content.statements ?? [],
-        libraries: (content.libraries ?? []).map(row => ({ ...row, text: (row.items ?? []).map(item => item.text + "\n").join("") })),
+        libraries: (content.libraries ?? []).map(row => ({ ...row, text: libraryText(row.items ?? []) })),
     };
 }
 

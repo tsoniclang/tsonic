@@ -6,6 +6,7 @@ import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned
 import type { ExternalRules, RulesId } from "../source/external.js";
 import type { NodeId } from "../syntax/node.js";
 import type { ResultMode } from "../types/origins.js";
+import type { ClassRule } from "./categories.js";
 import { type PassingMode, type TypeId, TypeRow } from "../types/type-rows.js";
 
 export class CallableHeader implements ImplicitlyCopyable {
@@ -27,12 +28,18 @@ export class ClassHeader implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly fields: uint32;
     readonly reference: boolean;
+    // Null for a class of the program.
+    readonly rule: ClassRule | null;
 
-    constructor(type: TypeId, fields: uint32, reference: boolean) {
+    constructor(type: TypeId, fields: uint32, reference: boolean, rule: ClassRule | null) {
         this.type = type;
         this.fields = fields;
         this.reference = reference;
+        this.rule = rule;
     }
+
+    // Two values can be asked whether they are the same object.
+    compares(): boolean { return this.reference || (this.rule !== null && this.rule.identity); }
 }
 
 export class InterfaceHeader implements ImplicitlyCopyable {

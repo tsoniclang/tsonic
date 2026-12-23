@@ -87,7 +87,7 @@ The compiler does not use this type for its own source positions. They stay in U
 | `m[k]` | the place of the value, for reading, changing and lending. It fails if there is none. |
 | `m.remove(k)` | the value or `null` |
 | `m.count`, `m.clear()`, `m.reserve(n)` | |
-| `for (const entry of m)` | `entry.key` and `entry.value`, both lent from the map itself. There is no object for the pair. |
+| `for (const entry of m)` | `entry.key` and `entry.value`, both lent from the map itself. There is no object for the pair, so `entry` alone is no value: it cannot be passed, stored or shown. |
 | `Set<K>` | `add` (whether it is new), `has`, `remove`, `count`, `clear`, `reserve`. `for (const key of s)` lends each key. |
 
 - **Keys** are texts, whole numbers and `boolean`. A type of the program as a key needs an interface for equality and a hash. That is a later design. `float32` and `float64` are no keys.

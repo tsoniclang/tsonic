@@ -1,3 +1,4 @@
+import { ClassHeader } from "../signatures/publication.js";
 import { issueBODY03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -111,7 +112,9 @@ export class ChoiceSite implements ImplicitlyCopyable {
 // Only these objects can be told apart.
 function isReference(context: Context, type: TypeId): boolean {
     const shape = context.headers.types().at(type).shape;
-    return is<ClassType>(shape) && context.bindings.hasReferenceDecorator(shape.declaration);
+    if (!is<ClassType>(shape)) return false;
+    const header = context.headers.at(shape.declaration);
+    return is<ClassHeader>(header) && header.compares();
 }
 
 export function equality(context: Context, left: TypedExpression, right: TypedExpression,

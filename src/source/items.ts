@@ -4,24 +4,47 @@ import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt, rowCount } from "../platform/list.js";
+import { appendText, createText, finishText } from "../platform/unicode.js";
 import { type AllowedValue, fits, sameKind, type Statement } from "./facts.js";
 import type { ModuleKey } from "./project.js";
+
+// How a declaration stands in the text of its module.
+export class ItemForm implements ImplicitlyCopyable {
+    private readonly label: string;
+    constructor(label: string) { this.label = label; }
+    same(other: ItemForm): boolean { return this.label === other.label; }
+}
+
+export const itemWhole = new ItemForm("whole");
+// A type whose members are items of their own.
+export const itemType = new ItemForm("type");
+export const itemMember = new ItemForm("member");
+
+export class ItemPlace implements ImplicitlyCopyable {
+    // Where it begins in the text of a described module. Null for a declaration in a file, which is found by its name.
+    readonly start: uint32 | null;
+    readonly form: ItemForm;
+
+    constructor(start: uint32 | null, form: ItemForm) {
+        this.start = start;
+        this.form = form;
+    }
+}
 
 export class Item {
     readonly id: string;
     readonly module: ModuleKey;
     readonly name: string;
     readonly native: string;
-    // Where it begins in the text of a described module. Null for a declaration in a file, which is found by its name.
-    readonly start: uint32 | null;
+    readonly place: ItemPlace;
     private statements: List<Statement>;
 
-    constructor(id: string, module: ModuleKey, name: string, native: string, start: uint32 | null) {
+    constructor(id: string, module: ModuleKey, name: string, native: string, place: ItemPlace) {
         this.id = id;
         this.module = module;
         this.name = name;
         this.native = native;
-        this.start = start;
+        this.place = place;
         this.statements = createList<Statement>();
     }
 
@@ -38,6 +61,15 @@ export class Item {
         appendRow(this.statements, row);
         return true;
     }
+}
+
+// What is left out of a class has the name of the class in front, so that it cannot be taken for a function.
+export function memberName(owner: string, name: string): string {
+    let text = createText();
+    appendText(text, owner);
+    appendText(text, ".");
+    appendText(text, name);
+    return finishText(text);
 }
 
 // The kinds that an input without a type in this language can take.
@@ -282,7 +314,7 @@ export class Items {
         let found: uint32 | null = null;
         for (let position: uint32 = 0; position < this.count(); position += 1) {
             const item = this.at(position);
-            const start = item.start;
+            const start = item.place.start;
             if (start !== null && start <= place && item.module.compare(module) === 0) found = position;
         }
         return found;

@@ -20,6 +20,8 @@ export function checkConstructors(bindings: Bindings, headers: Headers, reports:
         const owner = bindings.declarationAt(i);
         const header = headers.at(owner);
         if (!is<ClassHeader>(header) || header.fields === 0 || bindings.initializer(owner) !== null) continue;
+        // The platform fills the fields of its values.
+        if (header.rule !== null) continue;
         const name = syntax.span(bindings.nameNode(owner));
         for (let slot: uint32 = 0; slot < header.fields; slot += 1) {
             const field = bindings.fieldAt(owner, slot);

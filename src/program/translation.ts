@@ -37,6 +37,7 @@ export function generic(bindings: Bindings, headers: Headers, id: DeclarationId)
 export function written(bindings: Bindings, headers: Headers, id: DeclarationId): boolean {
     if (headers.bodyResult(id) === null) return false;
     const data = bindings.syntax().production(bindings.definition(id));
+    if (is<Constructor>(data)) return data.body !== null;
     return !is<Routine>(data) || data.body !== null;
 }
 

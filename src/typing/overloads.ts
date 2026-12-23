@@ -4,6 +4,7 @@ import type { Bindings } from "../names/scopes.js";
 import type { Family } from "../names/symbol.js";
 import { Error, type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import { CallableHeader } from "../signatures/publication.js";
+import { memberName } from "../source/items.js";
 import { type NumericOperator, operatorSlot, type SlotOperator } from "../syntax/operators.js";
 import { ClassType, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
@@ -13,10 +14,13 @@ import type { Context } from "./context.js";
 export class Candidate implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly receiver: Receiver | null;
+    // The type of a new value.
+    readonly constructed: TypeId | null;
 
-    constructor(declaration: DeclarationId, receiver: Receiver | null) {
+    constructor(declaration: DeclarationId, receiver: Receiver | null, constructed: TypeId | null) {
         this.declaration = declaration;
         this.receiver = receiver;
+        this.constructed = constructed;
     }
 
     equivalent(other: Candidate): boolean {
@@ -32,11 +36,17 @@ export class Candidate implements ImplicitlyCopyable {
 export class Overloads implements ImplicitlyCopyable {
     private readonly first: Family | BoundFamily;
     private readonly second: Family | null;
+    private readonly receiver: Receiver | null;
+    private readonly constructed: TypeId | null;
 
-    constructor(first: Family | BoundFamily, second: Family | null) {
+    constructor(first: Family | BoundFamily, second: Family | null, receiver: Receiver | null, constructed: TypeId | null) {
         this.first = first;
         this.second = second;
+        this.receiver = receiver;
+        this.constructed = constructed;
     }
+
+    static functions(family: Family): Overloads { return new Overloads(family, null, null, null); }
 
     count(): uint32 {
         const first = this.first;
@@ -47,10 +57,10 @@ export class Overloads implements ImplicitlyCopyable {
 
     choice(bindings: Bindings, rows: TypedRows, position: uint32): Candidate {
         const first = this.first;
-        if (!is<BoundFamily>(first)) return new Candidate(this.at(bindings, position), null);
+        if (!is<BoundFamily>(first)) return new Candidate(this.at(bindings, position), this.receiver, this.constructed);
         const receiver = first.at(rows.requirements, position);
         if (receiver.requirement === null) throw new Error("Expected a required member");
-        return new Candidate(receiver.requirement.member, receiver);
+        return new Candidate(receiver.requirement.member, receiver, null);
     }
 
     // The first function of a written name. Null for the member of a bound.
@@ -70,12 +80,21 @@ export class Overloads implements ImplicitlyCopyable {
     }
 }
 
+// Something with this name in a class that the target has left out.
+export function leftOutMember(bindings: Bindings, owner: DeclarationId, name: string): uint32 | null {
+    const syntax = bindings.syntax();
+    if (syntax.items.omissionCount() === 0) return null;
+    return syntax.items.left(syntax.fileOf(bindings.definition(owner)).parsed.unit().key(), memberName(spelling(syntax, bindings.nameNode(owner)), name));
+}
+
 // Something with the name of this function that the target has left out.
 export function leftOut(bindings: Bindings, declaration: DeclarationId): uint32 | null {
     const syntax = bindings.syntax();
-    if (syntax.items.omissionCount() === 0 || bindings.parent(declaration) !== null) return null;
-    const file = syntax.fileOf(bindings.definition(declaration));
-    return syntax.items.left(file.parsed.unit().key(), spelling(syntax, bindings.nameNode(declaration)));
+    if (syntax.items.omissionCount() === 0) return null;
+    const name = spelling(syntax, bindings.nameNode(declaration));
+    const owner = bindings.parent(declaration);
+    if (owner !== null) return leftOutMember(bindings, owner, name);
+    return syntax.items.left(syntax.fileOf(bindings.definition(declaration)).parsed.unit().key(), name);
 }
 
 function declared(context: Context, slot: SlotOperator, type: TypeId | null): Family | null {
@@ -91,9 +110,9 @@ export function operatorOverloads(context: Context, operator: NumericOperator | 
     if (slot === null) return null;
     const first = declared(context, slot, left);
     const second = declared(context, slot, right);
-    if (first === null) return second === null ? null : new Overloads(second, null);
+    if (first === null) return second === null ? null : Overloads.functions(second);
     const shared = second !== null && second.first.same(first.first);
-    return new Overloads(first, shared ? null : second);
+    return new Overloads(first, shared ? null : second, null, null);
 }
 
 // What a literal at this position is, if nothing else has to be known for it.

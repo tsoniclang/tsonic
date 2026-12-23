@@ -199,7 +199,7 @@ export class Demand {
         const count = this.externals.count();
         const id = this.externals.intern(declaration, headers.rules(header.external));
         if (this.externals.count() === count) return id;
-        const target = new Selected(declaration, null, noArguments, header, null);
+        const target = new Selected(declaration, declaredOwner(this.bindings, headers, declaration), noArguments, header, null);
         return this.promises.external(this.bindings, headers, target, reports) ? id : null;
     }
 

@@ -26,7 +26,7 @@ class Shadow {
 
 export function bodyOf(syntax: Syntax, definition: NodeId): NodeId | null {
     const data = syntax.production(definition);
-    if (is<Constructor>(data)) return data.body.of(definition);
+    if (is<Constructor>(data) && data.body !== null) return data.body.of(definition);
     if (is<Routine>(data) && data.body !== null) return data.body.of(definition);
     return null;
 }

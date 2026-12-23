@@ -3,23 +3,27 @@ import type { InputBytes } from "../platform/input.js";
 import { appendRow, createList, editRow, rowCount, type List } from "../platform/list.js";
 import { Route } from "../source/catalog.js";
 import type { AnalysisLimits, EvaluationLimits, SourceLimits } from "../source/limits.js";
+import type { ItemForm } from "../source/items.js";
 import type { Statement } from "../source/facts.js";
 import { type ModuleKey, SourcePaths } from "../source/project.js";
 
 // What the caller wrote. Nothing here has been checked.
 
-// A declaration of a described module, or with an empty text the name of one in a file.
+// A declaration of a described module, the head of a type, a member of the type before it, or with an empty text the name
+// of a declaration in a file.
 export class ItemInput {
     readonly id: string;
     readonly name: string;
     readonly native: string;
     readonly text: string;
+    readonly form: ItemForm;
 
-    constructor(id: string, name: string, native: string, text: string) {
+    constructor(id: string, name: string, native: string, text: string, form: ItemForm) {
         this.id = id;
         this.name = name;
         this.native = native;
         this.text = text;
+        this.form = form;
     }
 }
 

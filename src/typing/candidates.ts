@@ -93,7 +93,7 @@ class Candidates {
         const site = context.bindings.syntax().span(invocation.call);
         if (!reports.admitWork(chargeCandidate, invocation.count() + 1, site)) return;
         const trial = new Attempt(context, rows, reports);
-        const call = invocation.declared(context, candidate.declaration, candidate.receiver, null, reports);
+        const call = invocation.declared(context, candidate.declaration, candidate.receiver, candidate.constructed, reports);
         let grades: Grades | null = null;
         if (call !== null) {
             this.reached(candidate, 1);
@@ -183,7 +183,7 @@ class Candidates {
 export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, overloads: Overloads,
     reports: mut<Reports>): DeclaredCall | PartialCall | null {
     const first = overloads.choice(context.bindings, rows, 0);
-    if (overloads.count() === 1) return inputs.invocation.declared(context, first.declaration, first.receiver, null, reports);
+    if (overloads.count() === 1) return inputs.invocation.declared(context, first.declaration, first.receiver, first.constructed, reports);
     let choices = new Candidates(first);
     for (let i: uint32 = 0; i < overloads.count(); i += 1) {
         const candidate = overloads.choice(context.bindings, rows, i);
@@ -194,5 +194,5 @@ export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solu
     const choice = choices.winner(context, inputs, reports);
     if (choice === null) return null;
     if (context.choices.active()) note(context, rows, inputs, choices.calls(), choice);
-    return inputs.invocation.declared(context, choice.declaration, choice.receiver, null, reports);
+    return inputs.invocation.declared(context, choice.declaration, choice.receiver, choice.constructed, reports);
 }

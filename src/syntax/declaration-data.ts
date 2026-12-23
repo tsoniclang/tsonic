@@ -27,9 +27,11 @@ export function parameters(parts: Children, prefix: Prefix, types: Child | null,
     return new Parameters(types, receiver, parts.from(first));
 }
 
-export function constructorMember(parts: Children, prefix: Prefix): Constructor {
+export function constructorMember(parts: Children, prefix: Prefix, external: boolean): Constructor {
     const name = prefix.slot;
-    return new Constructor(parts.at(name), new Siblings(name + 1, parts.count - name - 2), parts.last(), prefix.restricted);
+    const inputs = parts.count - name - 1;
+    if (external) return new Constructor(parts.at(name), new Siblings(name + 1, inputs), null, prefix.restricted);
+    return new Constructor(parts.at(name), new Siblings(name + 1, inputs - 1), parts.last(), prefix.restricted);
 }
 
 export function field(parts: Children, prefix: Prefix): Field {

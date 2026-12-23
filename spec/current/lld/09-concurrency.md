@@ -160,6 +160,8 @@ The walk runs only for a body with a suspension, after the other two, and only i
 
 **Values at a suspension.** A task can go on in another thread. So each value that lives across a suspension has to be `Sendable`, else SEND01, at the positions of the table in section 5. This is also the answer for a loan inside of an owned input: its type is never `Sendable`.
 
+**No loan of the caller crosses a suspension**, also in an owned input, a capture, an interface value or a value that only a release uses, and also if the `await` has its result already. The frames of a target rely on this. It is a rule of its own and does not follow from threads: if a task may one day hold values that are not `Sendable`, the refusal of such a loan stays. A value that ends before the first suspension is not concerned. The only exception is the temporary of section 5.
+
 A function value is allowed if `verify/suppliers` knows it: a slot that one operation fills, from a `ClosureBuild`, a constant, or another such slot. Then its captures have to be owned and `Sendable`, a captured function has to be known in the same way, and its body must not be tied to its thread. An external operation is asked for `independent`.
 
 **Bodies.** A body is tied to its thread if it, or anything it calls, does one of these:

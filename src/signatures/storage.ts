@@ -1,6 +1,6 @@
 import { move, is, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
-import { contractClass } from "../syntax/declaration-roles.js";
+import { classRole } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate, Field } from "../syntax/declaration.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
@@ -170,7 +170,7 @@ export class Storage {
         for (let index: uint32 = 0; index < bindings.count(); index += 1) {
             const definition = syntax.definition(index);
             const declaration = syntax.production(definition);
-            if (!is<Aggregate>(declaration) || !declaration.role.same(contractClass)) continue;
+            if (!is<Aggregate>(declaration) || !classRole(declaration.role)) continue;
             const instance = annotations.get(definition);
             if (instance === null) throw new Error("Missing class type");
             if (!this.check(bindings, types, annotations, instance, reports)) return false;

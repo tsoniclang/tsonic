@@ -119,12 +119,13 @@ IN10 text native.ts
 | --- | --- |
 | `stateRequires(project, id, subject, position, condition, text)` | What the caller has to make sure of: `"nothing"`, `"minimum"` if the smallest number of the type is not allowed, or `"text"` with a text. It has to be stated for the whole. |
 | `stateThread(project, id, place, position)` | Where it can be called: `"any"`, or `"program"` for the thread of the program. It has to be stated. |
-| `stateFact(project, id, subject, position, fact, value)` | For the whole: `fails`, `ends`, `reenters`. For an input: `keeps`, `escapes`, `accepts`. |
+| `stateFact(project, id, subject, position, fact, value)` | For the whole: `fails`, `ends`, `reenters`. For an input: `keeps`, `escapes`, `accepts`. For the receiver: `escapes`. For a class: `category`, `identity`, `sendable`, `shareable`. |
+| `stateContains(project, id, part, name, access)` | What a class has inside. A `handle` states `"nothing"`, `null`, `null`. |
 | `stateWrites(project, id, subject, position, success, error)` | What happens to a `mut` input after success and after an error: `"none"`, `"contents"` or `"replace"` |
 | `stateCalls(project, id, position, during, later, repeated, foreign, overlapping)` | When a function that is passed can be called |
 | `stateText`, `stateNumber`, `stateTruth` `(project, id, position, value)` | One value that the input can have. Without such a row it can have every value. |
 
-`subject` is `"whole"` or `"input"`, and `position` is the number of the input, or 0. What is not stated has the most careful value, for example `fails` is `yes`. Where this is not possible, the declaration is refused with `EXTERNAL02`.
+`subject` is `"whole"`, `"receiver"` or `"input"`, and `position` is the number of the input, or 0. What is not stated has the most careful value, for example `fails` is `yes`. Where this is not possible, the declaration is refused with `EXTERNAL02`.
 
 ### Libraries without a source
 
@@ -161,10 +162,48 @@ LINK10: it needs a class that has no form here
 | Function | Meaning |
 | --- | --- |
 | `describeModule(project, instance, module, native, content)` | Begins a module. `native` is its name for messages, `content` the state of the library that was read. |
-| `declareItem(project, id, name, native, text)` | One function, constant, interface or alias, with its text |
+| `declareItem(project, id, name, native, text)` | One function, constant or alias, with its text |
+| `declareType(project, id, name, native, head)` | A class or an interface. `head` is its text without the braces. |
+| `declareMember(project, id, native, text)` | A member of the type that was declared last |
 | `referTo(project, name, id)`, `passOn(project, name, id)` | In this module `name` is the type with this id; this module exports the declaration with this id |
-| `omitItem(project, id, owner, name, count, reason)` | Something that was left out, with the number of its inputs or `null`. `owner` is `null`. |
+| `omitItem(project, id, owner, name, count, reason)` | Something that was left out, with the number of its inputs or `null`. `owner` is the id of the class of a member, or `null`. |
 | `omittedInput(project, id, position, type)`, `omittedKind(project, id, position, name)` | What is known of an input of it: a type, or one of the kinds `text`, `number`, `truth`, `list`, `function`, `object` and `null` |
+
+A class of a library has a category. The two that a program can use now:
+
+| `category` | Meaning | In its head |
+| --- | --- | --- |
+| `handle` | A name for an object of the platform. A copy names the same object. It has no fields. `===` needs the statement `identity`. | `implements ImplicitlyCopyable` |
+| `value` | Plain data that is copied field by field | `implements ImplicitlyCopyable` |
+
+```js
+import * as api from "@tsonic/host";
+
+const project = api.createProject(false, true);
+api.limitSource(project, 100, 1000000, 200000, 20);
+api.limitAnalysis(project, 256, 10000000, 1000);
+api.limitEvaluation(project, 100000, 64, 1000000);
+const text = 'import { File } from "files";\nexport function f(): int32 { return new File("a").size(); }\n';
+api.addModule(project, "app", "a.ts", new TextEncoder().encode(text));
+api.addRoot(project, "app", "a.ts");
+api.mapModule(project, "app", "files", "files@1", "main");
+api.describeModule(project, "files@1", "main", "Files", "version 1");
+api.declareType(project, "File", "File", "File", "export declare class File implements ImplicitlyCopyable");
+api.declareMember(project, "File.new", "File", "constructor(path: string);");
+api.declareMember(project, "File.size", "size", "size(): int32;");
+api.stateFact(project, "File", "whole", 0, "category", "handle");
+api.stateContains(project, "File", "nothing", null, null);
+for (const id of ["File.new", "File.size"]) {
+    api.stateRequires(project, id, "whole", 0, "nothing", null);
+    api.stateThread(project, id, "any", 0);
+}
+
+console.log(api.checkSource(project).program !== null);
+```
+
+```text
+true
+```
 
 A call that could mean something left out is refused with `LINK10`, also if a function that is there fits. After the first description nothing else can be added to the project.
 

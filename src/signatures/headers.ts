@@ -1,10 +1,10 @@
-import { routineRequirement, routineMethod, routineExternalFunction, contractInterface } from "../syntax/declaration-roles.js";
+import { routineRequirement, routineMethod, contractInterface } from "../syntax/declaration-roles.js";
 import { is, move, Error, type origins, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Headers, Members } from "./completed.js";
 import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, Declarations, FieldHeader,
     InterfaceHeader, type Header } from "./publication.js";
 import { definitionName, type DeclarationList, type DeclarationId } from "../names/declaration.js";
-import { Contract as Aggregate, Constructor, TypeAlias, ModuleConstant, Routine, Field } from "../syntax/declaration.js";
+import { Contract as Aggregate, Constructor, externalOperation, TypeAlias, ModuleConstant, Routine, Field } from "../syntax/declaration.js";
 import { checkOverloads } from "./overloads.js";
 import { StaticValue, type TypeId, type PassingMode } from "../types/type-rows.js";
 import { Id } from "../base/id.js";
@@ -12,7 +12,8 @@ import { chargeDependency, chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueKIND03 } from "../diagnostics/codes.js";
 import { kindVoid } from "../types/domains.js";
 import { type ThreadClaim } from "./threads.js";
-import { contractOf } from "./external.js";
+import { checkClass, checkValues, ruleOf } from "./categories.js";
+import { contractOf, ExternalHead } from "./external.js";
 import { declareLayouts } from "./origin-paths.js";
 import { typeOrder } from "../names/type-order.js";
 import type { Bindings } from "../names/scopes.js";
@@ -95,6 +96,9 @@ export class HeaderTasks {
             }
         }
         if (!declareLayouts(bindings, this.table.layouts, reports)) return false;
+        // The contract of an external operation asks which classes are copied.
+        this.claims = declareCapabilities(bindings, this.table, reports);
+        if (this.claims === null) return false;
         for (let position: uint32 = 0; position < order.count(); position += 1) {
             const id = order.at(position);
             if (!this.inputs.domains(bindings, id, reports)) return false;
@@ -114,6 +118,12 @@ export class HeaderTasks {
         return true;
     }
 
+    // The class of a member. Null for a function.
+    private ownerType(bindings: Bindings, id: DeclarationId): TypeId | null {
+        const parent = bindings.parent(id);
+        return parent === null ? null : this.signatures.annotations.get(bindings.definition(parent));
+    }
+
     private form(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const definition = bindings.definition(id);
@@ -126,7 +136,8 @@ export class HeaderTasks {
                 this.rows.publish(id, new InterfaceHeader(type, value));
             } else {
                 const fields = bindings.fieldCount(id);
-                this.rows.publish(id, new ClassHeader(type, fields, bindings.hasReferenceDecorator(id)));
+                this.rows.publish(id, new ClassHeader(type, fields, bindings.hasReferenceDecorator(id), ruleOf(bindings, id)));
+                return checkClass(bindings, id, this.table, type, reports);
             }
             return true;
         }
@@ -152,11 +163,11 @@ export class HeaderTasks {
                         if (!hook.check(bindings, this.rows.hooks, reports)) return false;
                     }
                 }
-                if (role.same(routineExternalFunction)) {
-                    const rules = contractOf(syntax, definition, this.table, type, reports);
-                    if (rules === null) return !reports.stopped();
-                    external = this.rows.contract(move(rules));
-                }
+            }
+            if ((is<Routine>(data) || is<Constructor>(data)) && externalOperation(data)) {
+                const rules = contractOf(bindings, new ExternalHead(definition, type, this.ownerType(bindings, id), receiver), this.table, reports);
+                if (rules === null) return !reports.stopped();
+                external = this.rows.contract(move(rules));
             }
             if (reports.findingCount() !== before) return true;
             const body = this.bodyResult(syntax, id, type);
@@ -245,8 +256,6 @@ export class HeaderTasks {
     }
 
     private collect(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
-        this.claims = declareCapabilities(bindings, this.table, reports);
-        if (this.claims === null) return false;
         for (let position: uint32 = 0; position < bindings.count(); position += 1) {
             const id = bindings.declarationAt(position);
             if (!this.inputs.pending(id) && !this.collectContracts(bindings, id, reports)) return false;
@@ -262,7 +271,8 @@ export class HeaderTasks {
     validate(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
         this.inputs.assertComplete();
         const verified = checkOverloads(bindings, this.table, this.signatures, reports)
-            && this.membersReady(bindings, reports);
+            && this.membersReady(bindings, reports)
+            && checkValues(bindings, this.table, this.signatures.annotations, reports);
         if (this.claims === null || this.members.storage.complete) throw new Error("Invalid header completion");
         const valid = verified && this.members.storage.declare(bindings, this.table, this.signatures.annotations, reports)
             && checkCapabilities(bindings, this.table, this.signatures.annotations, this.claims, reports)
