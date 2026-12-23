@@ -263,11 +263,10 @@ What stays in a backend: its options, reading its libraries, the runtime, what i
 
 **Decided on 2026-12-23:** no target needs Node or npm except JavaScript, and the compiler exists as a native program on the other platforms; each version of the compiler builds only for its own target and is called `tsonic-<target>`; `tsonic` on npm only passes a command on; files of a target beside each other is the default and can be changed; a build has two compiles, and Tsonic does only the first.
 
-Also decided on 2026-12-23: the settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; an npm package can be imported directly, and what it does while it is loaded is outside the promises of the language ([part 14](14-descriptions.md), section 12); a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
+Also decided on 2026-12-23: the settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; an npm package can be imported directly, and what it does while it is loaded is outside the promises of the language ([part 14](14-descriptions.md), section 12); our own modules are named `tsonic/…`; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
 
 **To decide:**
-1. The names `tsonic:text` and so on for our own part of the standard library.
-2. On JavaScript, whether `"fs"` without a prefix is Node's own complete module.
+1. On JavaScript, whether `"fs"` without a prefix is Node's own complete module.
 
 ## 11. Changes to the specification
 
