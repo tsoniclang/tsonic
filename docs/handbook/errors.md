@@ -62,7 +62,7 @@ See [modules and programs](modules.md).
 | `LINK09` | This module exists for one target only, and a module for all targets imports it. |
 | `LINK10` | The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. The message has the reason. |
 | `ENTRY01` | Export a main function from the application root. |
-| `ENTRY02` | The application entry must return void. |
+| `ENTRY02` | The application entry must return void or Task<void>. |
 | `ENTRY03` | The application entry cannot take parameters. |
 | `ENTRY04` | The application needs a single unambiguous main function. |
 | `ENTRY05` | The application entry cannot have type parameters. |

@@ -375,6 +375,85 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a type that contains itself has one answer, whichever of its parts is asked first",
+      "cases": [
+        {
+          "name": "the-class-first-and-nothing-fails",
+          "source": [
+            "class Node<T> { next: Shared<Node<T>>[]; item: T; constructor(item: owned<T>) { this.item = move(item); this.next = []; } }",
+            "export function run(whole: mut<Node<int32>[]>, part: mut<Shared<Node<int32>>[]>): int32 {",
+            "    try { whole.clear(); part.clear(); return 1; } catch (e) {}",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-part-first-and-nothing-fails",
+          "source": [
+            "class Node<T> { next: Shared<Node<T>>[]; item: T; constructor(item: owned<T>) { this.item = move(item); this.next = []; } }",
+            "export function run(whole: mut<Node<int32>[]>, part: mut<Shared<Node<int32>>[]>): int32 {",
+            "    try { part.clear(); whole.clear(); return 1; } catch (e) {}",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-class-first-and-a-task-inside",
+          "source": [
+            "class Node<T> { next: Shared<Node<T>>[]; item: T; constructor(item: owned<T>) { this.item = move(item); this.next = []; } }",
+            "export function whole(items: mut<Node<Task<void>>[]>): int32 { try { items.clear(); return 1; } catch (e) {} }",
+            "export function part(items: mut<Shared<Node<Task<void>>>[]>): int32 { try { items.clear(); return 1; } catch (e) {} }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 233, "end": 234, "related": [{ "at": "int32", "start": 179, "end": 184 }], "expected": "Int32", "actual": "Fallthrough" },
+            { "code": "BODY01", "at": "}", "start": 351, "end": 352, "related": [{ "at": "int32", "start": 297, "end": 302 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "the-part-first-and-a-task-inside",
+          "source": [
+            "class Node<T> { next: Shared<Node<T>>[]; item: T; constructor(item: owned<T>) { this.item = move(item); this.next = []; } }",
+            "export function part(items: mut<Shared<Node<Task<void>>>[]>): int32 { try { items.clear(); return 1; } catch (e) {} }",
+            "export function whole(items: mut<Node<Task<void>>[]>): int32 { try { items.clear(); return 1; } catch (e) {} }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 240, "end": 241, "related": [{ "at": "int32", "start": 186, "end": 191 }], "expected": "Int32", "actual": "Fallthrough" },
+            { "code": "BODY01", "at": "}", "start": 351, "end": 352, "related": [{ "at": "int32", "start": 297, "end": 302 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "a-quiet-part-in-a-class-with-a-task",
+          "source": [
+            "class Inner { readonly size: int32; constructor() { this.size = 1; } }",
+            "class Outer { readonly inner: Inner; readonly work: Task<void>; constructor(work: owned<Task<void>>) { this.inner = new Inner(); this.work = move(work); } }",
+            "export function quiet(items: mut<Inner[]>): int32 { try { items.clear(); return 1; } catch (e) {} }",
+            "export function fails(items: mut<Outer[]>): int32 { try { items.clear(); return 1; } catch (e) {} }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 426, "end": 427, "related": [{ "at": "int32", "start": 372, "end": 377 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "a-part-with-an-open-type",
+          "source": [
+            "class Box<T> { readonly item: T; constructor(item: owned<T>) { this.item = move(item); } }",
+            "export function part<T extends Copyable>(items: mut<T[]>): int32 { try { items.clear(); return 1; } catch (e) {} }",
+            "export function whole<T extends Copyable>(items: mut<Box<T>[]>): int32 { try { items.clear(); return 1; } catch (e) {} }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 204, "end": 205, "related": [{ "at": "int32", "start": 150, "end": 155 }], "expected": "Int32", "actual": "Fallthrough" },
+            { "code": "BODY01", "at": "}", "start": 325, "end": 326, "related": [{ "at": "int32", "start": 271, "end": 276 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        }
+      ]
     }
   ]
 }

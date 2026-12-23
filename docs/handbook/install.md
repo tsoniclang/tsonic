@@ -37,7 +37,7 @@ console.log(library[name](40, 2));   // 42
 
 ## A program
 
-A program has one exported function called `main`, without parameters and without a result.
+A program has one exported function called `main`, without parameters and without a result. A program that waits for something has [`async function main(): Task<void>`](async.md#a-program-that-waits).
 
 ```ts compiles
 export function main(): void {}

@@ -2,6 +2,7 @@ import type { Body } from "../../src/core/body.js";
 import { Leave, ReturnExit } from "../../src/core/control.js";
 import { is, type borrow, type uint32 } from "../../src/platform/core.js";
 import type { Program } from "../../src/program/program.js";
+import { typeName } from "../../src/types/type-names.js";
 
 export function instanceCount(program: Program): uint32 { return program.rows.instances.count(); }
 export function constantCount(program: Program): uint32 { return program.rows.constants.count(); }
@@ -16,6 +17,11 @@ export function returnPosition(program: Program): uint32 | null {
     const operation = last.operation;
     if (!is<Leave>(operation) || !is<ReturnExit>(operation.exit)) return null;
     return program.site(last.origin).start;
+}
+
+export function startResult(program: Program): string | null {
+    const main = program.main;
+    return main === null ? null : typeName(program.types.kind(program.rows.instances.at(main).signature.result));
 }
 
 export function classCount(program: Program): uint32 { return program.rows.classes.count(); }
