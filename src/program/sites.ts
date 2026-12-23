@@ -19,7 +19,7 @@ import { Error, is, move, type borrow, type mut, type uint32 } from "../platform
 import { Locations, type Sites } from "../instances/checks.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { CoreDeclaration } from "../names/core.js";
-import { spelling } from "../names/declaration.js";
+import { libraryName } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Headers } from "../signatures/completed.js";
@@ -93,8 +93,9 @@ export class DimensionSites implements Sites {
     refused(target: ExternalId, origin: Origin, reports: mut<Reports>): boolean {
         const reason = this.externals.rules(target).effects.unsupported;
         if (reason === null) return false;
-        const name = this.bindings.nameNode(this.externals.at(target).declaration);
-        reports.report(Finding.unavailable(issueLINK10, this.syntax.span(origin.node), spelling(this.syntax, name), reason));
+        const declaration = this.externals.at(target).declaration;
+        const name = libraryName(this.syntax, this.bindings.definition(declaration), this.bindings.nameNode(declaration));
+        reports.report(Finding.unavailable(issueLINK10, this.syntax.span(origin.node), name, reason));
         return true;
     }
 

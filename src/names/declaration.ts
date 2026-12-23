@@ -37,6 +37,12 @@ export function spelling(syntax: Syntax, node: NodeId): string {
     return syntax.spelling(node, data);
 }
 
+// How a message names a declaration: as its library does, if it is one of a library.
+export function libraryName(syntax: Syntax, definition: NodeId, name: NodeId): string {
+    const item = syntax.items.placed(definition.position);
+    return item === null ? spelling(syntax, name) : syntax.items.at(item).native;
+}
+
 export function definitionName(syntax: Syntax, node: NodeId): NodeId {
     const data = syntax.production(node);
     if (is<Contract>(data)) return data.header.name.of(node);

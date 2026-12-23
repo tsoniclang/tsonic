@@ -163,7 +163,7 @@
             {"instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{"id": "Stats", "name": "Stats", "text": "export declare class Stats", "members": [{"id": "S.new", "text": "constructor(path: string);", "facts": {"fails": true, "thread": "any", "requires": "nothing", "inputs": [{}]}}, {"id": "S.size", "text": "size(): float64;", "facts": {"fails": false, "thread": "any", "requires": "nothing", "inputs": [], "receiver": {"escapes": "no"}}}], "facts": {"category": "owner", "contains": [["nothing"]]}}]}
           ],
           "refused": [
-            {"code": "LINK10", "at": "new Stats(\"a\")", "start": 69, "end": 83, "spelling": "constructor", "reason": "a class that the library releases is not supported yet"}
+            {"code": "LINK10", "at": "new Stats(\"a\")", "start": 69, "end": 83, "spelling": "S.new", "reason": "a class that the library releases is not supported yet"}
           ]
         },
         {

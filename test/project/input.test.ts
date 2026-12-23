@@ -44,7 +44,7 @@ function issueOf(project: SourceProject) {
 
 function invalid(project: SourceProject, code: string, field: string, key: ModuleKey | null = null, path: string | null = null): void {
     assert.deepEqual(issueOf(project),
-        { code, field, instance: key?.instance ?? null, module: key?.module ?? null, path, item: null });
+        { code, field, instance: key?.instance ?? null, module: key?.module ?? null, path, item: null, native: null });
 }
 
 function limitOf(problems: Problems) {
@@ -208,7 +208,7 @@ function named(state: (project: SourceProject) => void = () => {}, limits: Limit
 }
 
 function wrongItem(project: SourceProject, field: string, item: string | null, key: ModuleKey | null = root()): void {
-    assert.deepEqual(issueOf(project), { code: "IN10", field, instance: key?.instance ?? null, module: key?.module ?? null, path: null, item });
+    assert.deepEqual(issueOf(project), { code: "IN10", field, instance: key?.instance ?? null, module: key?.module ?? null, path: null, item, native: null });
 }
 
 test("the functions of a file have ids that differ, and names", () => {

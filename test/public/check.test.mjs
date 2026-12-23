@@ -98,3 +98,26 @@ export function code(): void {}
     for (const name of ["S", "S.a(int32)", "S.a( string )", "S.b", "S.b()", "S.constructor", "b"]) assert.equal(named(name), null, name);
     for (const name of ["S.c", "S.a", "S.a(boolean)", "T.b", "S.", ".b", "a", "code"]) assert.deepEqual(named(name), ["IN10", "name", "i"], name);
 });
+
+test("a finding about an item of a library shows the name that it has there", () => {
+    const run = "import { Outer_start } from \"files\";\nexport function run(): void { Outer_start(() => {}); }";
+    const project = text => {
+        const project = api.createProject(false);
+        api.limitSource(project, 4, 100000, 10000, 100);
+        api.limitAnalysis(project, 128, 1000000, 100);
+        api.limitEvaluation(project, 1000, 64, 10000);
+        api.addModule(project, "app", "entry.ts", Buffer.from(run));
+        api.addRoot(project, "app", "entry.ts");
+        api.mapModule(project, "app", "files", "sys", "files");
+        api.describeModule(project, "sys", "files", "Files", "1");
+        api.declareItem(project, "1", "Outer_start", "Outer.start", text);
+        api.stateFact(project, "1", "whole", 0, "fails", "no");
+        api.stateRequires(project, "1", "whole", 0, "nothing", null);
+        api.stateThread(project, "1", "any", 0);
+        return api.checkSource(project);
+    };
+    const { diagnostics } = project("export declare function Outer_start(call: owned<() => void>): void;");
+    assert.deepEqual(diagnostics.map(row => [row.code, row.spelling]), [["LINK10", "Outer.start"]]);
+    const { issue } = project("export declare function Outer_start(call: Missing): void;");
+    assert.deepEqual([issue.code, issue.field, issue.item, issue.native], ["IN10", "BIND02", "1", "Outer.start"]);
+});
