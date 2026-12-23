@@ -130,7 +130,7 @@ The files get their names here before they are written. No file mixes two of the
 
 ## 11. Not included
 
-`JSON.read<Person>(text)`; records as options of a library function; conditions on a case; patterns in a case; a `switch` that gives a value; shapes with methods.
+Records as options of a library function; conditions on a case; patterns in a case; a `switch` that gives a value; shapes with methods.
 
 ## 12. Proof
 

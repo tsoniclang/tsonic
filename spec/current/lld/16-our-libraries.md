@@ -36,11 +36,10 @@ There is no standard library of our own beside these. **Reasons:** Tsonic is a l
 | --- | --- |
 | `Math` | the functions for `float64`, with a fixed number of inputs. `sqrt`, `floor`, `abs` and the like are exact. `sin`, `exp` and the like can differ in the last digit between platforms. |
 | `Date` | a moment that does not change, in milliseconds: now, from parts in UTC, from ISO text with a zone, or a date alone, which means UTC. A date that does not exist gives `null`. |
-| `JSON` | `parse` to an owned, finite tree `JsonValue`, and `stringify` of such a tree. `null` in JSON is not the same as a missing member. Members keep their order, a double name is an error, a number keeps its digits until it is asked for, size and depth have limits, and errors have a place. No object of a class is read or made by looking at its fields. |
 | `console` | `log`, `error` for a text |
 | `encodeURIComponent`, `decodeURIComponent` | for texts. A wrong text is an ordinary error. |
 
-The reader for JSON is one source file in Tsonic without native code. The command line reads `tsonic.json` with it. When a second platform gets this library, the file becomes a library of its own that both use, because Tsonic code alone is for every platform.
+**There is no JSON** (decided by Jeswin on 2026-12-23): neither the language nor our libraries have it. A tree of values is not worth its use, and a program that needs JSON takes a library. The command line has a small reader of its own for `tsonic.json`, which nobody else can import.
 
 It is written in Tsonic with a small native file. A name of the language, such as `Map`, is never in it, so there is one kind of map and one kind of array. `Proxy`, `Reflect`, `eval` and changes of prototypes are not offered. `Promise` is no type of Tsonic: a function of npm that returns one gives a `Task`.
 
@@ -71,5 +70,5 @@ An ambient module is one whose exports can be used in every file of a package wi
 ## 4. Use
 
 - **Tsumo** replaces its folder `native`: lists, maps, text and patterns by the language, files and digests by `node:`, numbers by `js:globals`. The table of entities, the addresses and the formats of numbers and dates that Hugo has stay in Tsumo, written in Tsonic. Highlighting of code stays a file for each target.
-- **The command line** of the compiler (part 13, section 9) uses `node:fs`, `node:path`, `node:process`, and `JSON` from `js:globals`, which gives a place for each error. Its own code checks the fields.
+- **The command line** of the compiler (part 13, section 9) uses `node:fs`, `node:path`, `node:process`. It reads `tsonic.json` with a reader of its own, which gives a place for each error. Its own code checks the fields.
 - The 11 modules that the frontend itself needs are declared in `tsonic/src/platform` (part 13, section 9). No library uses them, and they use no library.
