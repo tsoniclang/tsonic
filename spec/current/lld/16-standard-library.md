@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [Descriptions](14-descriptions.md)
 
-State: proposed, with the review of Codex (A-388). Nothing in this file is built.
+State: proposed, with the reviews of Codex (A-388 to A-390). Nothing in this file is built.
 
 ## 1. What it is
 
@@ -45,7 +45,7 @@ In `"a😀b"` the `b` is at 3 in UTF-16, at 5 in UTF-8, and it is the third char
 - **Two positions in one operation** (`slice`, a comparison, the end of a search) must have equal texts. Otherwise the operation fails. Equal means the same contents, as `===` says. So `end("é")` never works with `"abc"`, and two separate texts with the same contents give the same result on every target. For the same object this is one comparison of references.
 - A position keeps its text alive. If the compiler can prove that the positions of a function have one text, a backend can keep only the place. That changes no result.
 - `Scanner` is for reading a text from front to back: `peek`, `next`, `skip(what)`, `position`. It makes no new object for each character.
-- A builder gives a `Mark` for its present end and can go back to it. A mark that lies behind the present end fails, and so does one of another builder. `lastCharacter` reads the end without joining.
+- A builder gives a `Mark` for its present end and can go back to it. Going back makes all earlier marks invalid, also the one that was used. An invalid mark and a mark of another builder fail before anything changes. The builder has a token for this, which it replaces when it goes back. `lastCharacter` reads the end without joining.
 - Whoever needs a number asks for it: `characterCount(text)`, `byteLength(text)`, `column16(p)` for tools that count in UTF-16. These read the text.
 - An empty match goes on one character. At the end it is given once, and then the search ends.
 
