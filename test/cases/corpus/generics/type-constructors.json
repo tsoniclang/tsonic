@@ -291,6 +291,114 @@
           "accepted": true
         }
       ]
+    },
+    {
+      "rule": "a class can contain itself behind a reference or through an array without elements",
+      "cases": [
+        {
+          "name": "class-contains-itself-1",
+          "source": [
+            "type None<T> = FixedArray<T, 0>;",
+            "class Tree<F extends typefn<1>> { n: int32; inner: origins<F<Tree<F>>, inner>; constructor(n: int32, inner: owned<F<Tree<F>>>) { this.n = n; this.inner = move(inner); } }",
+            "export function f(t: Tree<None>): int32 { return t.n; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "class-contains-itself-2",
+          "source": [
+            "type None<T> = FixedArray<T, 0>;",
+            "class Tree<F extends typefn<1>> { n: int32; inner: origins<F<Tree<F>>, inner>; constructor(n: int32, inner: owned<F<Tree<F>>>) { this.n = n; this.inner = move(inner); } }",
+            "export function f(n: int32): int32 { const t = new Tree<None>(n, new FixedArray<Tree<None>, 0>()); return t.n; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "f", "with": [3], "gives": 3 }]
+        },
+        {
+          "name": "class-contains-itself-3",
+          "source": [
+            "type One<T> = FixedArray<T, 1>;",
+            "class Tree<F extends typefn<1>> { n: int32; inner: origins<F<Tree<F>>, inner>; constructor(n: int32, inner: owned<F<Tree<F>>>) { this.n = n; this.inner = move(inner); } }",
+            "export function f(t: Tree<One>): int32 { return t.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG06", "at": "origins<F<Tree<F>>, inner>", "start": 83, "end": 109, "related": [{ "at": "Tree", "start": 38, "end": 42 }] }
+          ]
+        },
+        {
+          "name": "class-contains-itself-4",
+          "source": [
+            "type None<T> = FixedArray<T, 0>;",
+            "class Left<F extends typefn<1>> { n: int32; inner: origins<F<Right<F>>, inner>; constructor(n: int32, inner: owned<F<Right<F>>>) { this.n = n; this.inner = move(inner); } }",
+            "class Right<F extends typefn<1>> { m: int32; inner: origins<F<Left<F>>, inner>; constructor(m: int32, inner: owned<F<Left<F>>>) { this.m = m; this.inner = move(inner); } }",
+            "export function f(n: int32): int32 { const t = new Left<None>(n, new FixedArray<Right<None>, 0>()); return t.n; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "f", "with": [3], "gives": 3 }]
+        },
+        {
+          "name": "class-contains-itself-5",
+          "source": [
+            "type None<T> = FixedArray<T, 0>;",
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Left<F extends typefn<1>> { p: borrow<A, p>; inner: origins<F<Right<F>>, inner>; constructor(p: A, inner: owned<F<Right<F>>>) { this.p = p; this.inner = move(inner); } }",
+            "class Right<F extends typefn<1>> { m: int32; inner: origins<F<Left<F>>, inner>; constructor(m: int32, inner: owned<F<Left<F>>>) { this.m = m; this.inner = move(inner); } }",
+            "export function f(p: A): int32 { const t = new Left<None>(p, new FixedArray<Right<None>, 0>()); return t.p.n; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "class-contains-itself-6",
+          "source": [
+            "type None<T> = FixedArray<T, 0>;",
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Left<F extends typefn<1>> { p: borrow<A, p>; inner: origins<F<Right<F>>, inner>; constructor(p: A, inner: owned<F<Right<F>>>) { this.p = p; this.inner = move(inner); } }",
+            "class Right<F extends typefn<1>> { m: int32; inner: origins<F<Left<F>>, inner>; constructor(m: int32, inner: owned<F<Left<F>>>) { this.m = m; this.inner = move(inner); } }",
+            "export function f(p: mut<A>): int32 { const t = new Left<None>(p, new FixedArray<Right<None>, 0>()); p.n = 2; return t.p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "t.p.n", "start": 558, "end": 563, "related": [{ "at": "const t = new Left<None>(p, new FixedArray<Right<None>, 0>());", "start": 479, "end": 541 }] }
+          ]
+        },
+        {
+          "name": "class-contains-itself-7",
+          "source": [
+            "@reference class Node<T> { value: T; next: Node<T> | null; constructor(value: owned<T>, next: owned<Node<T> | null>) { this.value = move(value); this.next = move(next); } }",
+            "export function f(n: int32): int32 { const a = new Node<int32>(n, new Node<int32>(n + 1, null)); const next: borrow<Node<int32> | null> = a.next; return next === null ? 0 : a.value + next.value; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "f", "with": [3], "gives": 7 }]
+        },
+        {
+          "name": "class-contains-itself-8",
+          "source": [
+            "@reference class A { n: int32; other: B | null; constructor(n: int32, other: owned<B | null>) { this.n = n; this.other = move(other); } }",
+            "@reference class B { n: int32; other: A | null; constructor(n: int32, other: owned<A | null>) { this.n = n; this.other = move(other); } }",
+            "export function f(n: int32): int32 { const a = new A(n, new B(n + 1, new A(n + 2, null))); return a.n; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "f", "with": [3], "gives": 3 }]
+        },
+        {
+          "name": "class-contains-itself-9",
+          "source": [
+            "@reference class Many<T> { n: int32; first: T | null; constructor(n: int32, first: owned<T | null>) { this.n = n; this.first = move(first); } }",
+            "@reference class Tree<F extends typefn<1>> { n: int32; inner: F<Tree<F>> | null; constructor(n: int32, inner: owned<F<Tree<F>> | null>) { this.n = n; this.inner = move(inner); } }",
+            "export function f(n: int32): int32 { const t = new Tree<Many>(n, new Many<Tree<Many>>(n + 1, new Tree<Many>(n + 2, null))); return t.n; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "f", "with": [3], "gives": 3 }]
+        }
+      ]
     }
   ]
 }

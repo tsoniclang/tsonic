@@ -2,10 +2,11 @@ import { Id } from "../base/id.js";
 import { type TypeId, type TypeRow, type ParameterList } from "./type-rows.js";
 import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
 import { IdList } from "../base/id-list.js";
+import { PairIndex } from "../base/pair-index.js";
 import { chargeSubstitution } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
-import { kindAbsence, kindApplication, kindBoolean, kindCallable, kindFixedArray, kindInterface, kindNever,
+import { type Kind, kindAbsence, kindApplication, kindBoolean, kindCallable, kindFixedArray, kindInterface, kindNever,
     kindNominal, kindString, kindUnion, kindVariable, kindVoid } from "./domains.js";
 import { move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
@@ -47,10 +48,13 @@ function suffix(types: Types, type: TypeId, path: LoanPath): TypeId | null {
 // Expand one closed substitution in field order. Across an array or a
 // union the path is opaque, just as in the syntax walk. A missing class
 // layout or an unresolved family leaves the original term intact.
+// All loans of an opaque part share one path, so each type is expanded once there.
 export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId, reports: mut<Reports>, site: Span): List<LoanPath> | null {
     let result = createList<LoanPath>();
     let pending = createList<Projection>();
-    appendRow(pending, new Projection(root, null, 0, false));
+    let seen = new PairIndex();
+    let parts: uint32 = 0;
+    appendRow(pending, new Projection(root, null, 0, 0));
     let fields = new IdList<Declaration>();
     while (rowCount(pending) !== 0) {
         const step = popRow(pending);
@@ -60,10 +64,11 @@ export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId
         let access = valueMode;
         let shape = commonOrigin;
         let leaf = false;
+        parts += 1;
         if (row !== null) {
             const path = layouts.path(types.nominalOwner(type), row);
             if (!reports.admitWork(chargeSubstitution, path.fields.count(), site)) return null;
-            if (!step.opaque) {
+            if (step.opaque === 0) {
                 for (let i: uint32 = 0; i < path.fields.count(); i += 1) fields.append(path.fields.at(i));
             }
             if (path.shape.subtree()) {
@@ -72,38 +77,44 @@ export function expandOrigins(layouts: OriginLayouts, types: Types, root: TypeId
                 type = actual;
             } else {
                 access = path.access;
-                if (!step.opaque) shape = path.shape;
+                if (step.opaque === 0) shape = path.shape;
                 leaf = true;
             }
         }
         if (!leaf) {
+            if (step.opaque !== 0 && seen.insert(step.opaque, type.position, 0) !== null) continue;
             const kind = types.kind(type);
-            if (kind.same(kindVariable) || kind.same(kindApplication)) continue;
-            if (kind.numeric() || kind.same(kindAbsence) || kind.same(kindBoolean) || kind.same(kindString)
-                || kind.same(kindVoid) || kind.same(kindNever)) continue;
-            if (kind.library() && !kind.same(kindFixedArray)) continue;
+            if (bare(kind)) continue;
             if (kind.same(kindFixedArray)) {
                 if (!reports.admitWork(chargeSubstitution, 1, site)) return null;
-                appendRow(pending, new Projection(types.argument(type, 0), null, fields.count(), true));
+                appendRow(pending, new Projection(types.argument(type, 0), null, fields.count(), step.opaque === 0 ? parts : step.opaque));
                 continue;
             }
             if (kind.same(kindUnion) || kind.same(kindNominal)) {
                 const count = widthOf(layouts, types, type);
                 if (count === null) return null;
                 if (!reports.admitWork(chargeSubstitution, count, site)) return null;
-                const container = new Projection(type, null, fields.count(), step.opaque);
+                const part = step.opaque === 0 && kind.same(kindUnion) ? parts : step.opaque;
+                const container = new Projection(type, null, fields.count(), part);
                 container.schedule(types, count, pending);
                 continue;
             }
             if (!kind.same(kindCallable) && !kind.same(kindInterface)) return null;
         }
         if (!reports.admitWork(chargeSubstitution, fields.count(), site)) return null;
-        if (step.opaque && rowCount(result) !== 0 && editLast(result).merge(fields, access)) continue;
+        if (step.opaque !== 0 && rowCount(result) !== 0 && editLast(result).merge(fields, access)) continue;
         let copy = new IdList<Declaration>();
         for (let i: uint32 = 0; i < fields.count(); i += 1) copy.append(fields.at(i));
         appendRow(result, new LoanPath(move(copy), access, shape, null));
     }
     return move(result);
+}
+
+// No loan is in a value of this kind, or none is known yet.
+function bare(kind: Kind): boolean {
+    if (kind.library()) return !kind.same(kindFixedArray);
+    return kind.numeric() || kind.same(kindAbsence) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindVoid)
+        || kind.same(kindNever) || kind.same(kindVariable) || kind.same(kindApplication);
 }
 
 function widthOf(layouts: OriginLayouts, types: Types, type: TypeId): uint32 | null {
@@ -116,9 +127,10 @@ class Projection implements ImplicitlyCopyable {
     readonly type: TypeId;
     readonly row: uint32 | null;
     readonly depth: uint32;
-    readonly opaque: boolean;
+    // The number of the opaque part below an array or a union, or zero.
+    readonly opaque: uint32;
 
-    constructor(type: TypeId, row: uint32 | null, depth: uint32, opaque: boolean) {
+    constructor(type: TypeId, row: uint32 | null, depth: uint32, opaque: uint32) {
         this.type = type;
         this.row = row;
         this.depth = depth;
@@ -129,7 +141,7 @@ class Projection implements ImplicitlyCopyable {
         const union = types.kind(this.type).same(kindUnion);
         for (let i = count; i > 0; i -= 1) {
             const next = union
-                ? new Projection(types.alternative(this.type, i - 1), null, this.depth, true)
+                ? new Projection(types.alternative(this.type, i - 1), null, this.depth, this.opaque)
                 : new Projection(this.type, i - 1, this.depth, this.opaque);
             appendRow(pending, next);
         }
