@@ -2587,6 +2587,8 @@ loans/absent-arms:place-without-the-payload-19
 loans/absent-arms:place-without-the-payload-2
 loans/absent-arms:place-without-the-payload-20
 loans/absent-arms:place-without-the-payload-21
+loans/absent-arms:place-without-the-payload-22
+loans/absent-arms:place-without-the-payload-23
 loans/absent-arms:place-without-the-payload-3
 loans/absent-arms:place-without-the-payload-4
 loans/absent-arms:place-without-the-payload-5
