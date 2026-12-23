@@ -36,7 +36,7 @@ import { BinderDomain, ConstantAnswer, Failed, Finished, HeaderInputs, NeedConst
 import { Witnesses } from "./interfaces.js";
 import { CallableOrigins } from "./origins.js";
 import { provide } from "./provided.js";
-import { givesValue, inferable, inferredSignature, outcome } from "./results.js";
+import { givesValue, inferable, inferredSignature, outcome, ReturnSource } from "./results.js";
 import { Applications } from "./applications.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
 import { SignatureFormation } from "./annotations.js";
@@ -203,11 +203,12 @@ export class HeaderTasks {
         this.rows.open(new OpenFunction(id, receiver, move(inputs)));
         if (givesValue(syntax, bindings.definition(id))) return true;
         const nothing = this.table.primitive(kindVoid);
-        return this.completeResult(bindings, id, nothing, reports);
+        return this.completeResult(bindings, id, nothing, createList<ReturnSource>(), reports);
     }
 
-    // The body of the function gives this type. A finding leaves the function without a header.
-    completeResult(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, result: TypeId, reports: mut<Reports>): boolean {
+    // The body of the function gives this type with these `return` expressions. A finding leaves the function without a header.
+    completeResult(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, result: TypeId, returns: owned<List<ReturnSource>>,
+        reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const definition = bindings.definition(id);
         const open = this.rows.opening(id);
@@ -217,6 +218,7 @@ export class HeaderTasks {
             this.rows.refuseResult(id);
             return !reports.stopped();
         }
+        this.rows.give(id, move(returns));
         this.signatures.annotations.assign(definition, type);
         return this.callable(bindings, id, type, reports);
     }

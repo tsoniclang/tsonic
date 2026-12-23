@@ -22,7 +22,7 @@ import { type Contract, Contracts, ClaimSearch } from "./contracts.js";
 import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "./annotations.js";
 import { CallableOrigins, resultBinding } from "./origins.js";
-import { inferredSignature, outcome } from "./results.js";
+import { inferredSignature, outcome, type ReturnSource } from "./results.js";
 import { Storage } from "./storage.js";
 import { permitsThreads, type ThreadInput } from "./applications.js";
 import { ThreadBounds, ThreadClaim, type ThreadNeeds } from "./threads.js";
@@ -235,6 +235,10 @@ export class Headers {
 
     // Whether the function has no result yet, because its body was not checked. It has no type, but its inputs are known.
     openResult(id: DeclarationId): boolean { return this.declarations.unfinished(id); }
+
+    // The `return` expressions that gave the result, each with its own type. None if the result is written.
+    returnCount(id: DeclarationId): uint32 { return this.declarations.returnCount(id); }
+    returnAt(id: DeclarationId, position: uint32): ReturnSource { return this.declarations.returnAt(id, position); }
 
     parameter(id: DeclarationId, position: uint32): Input {
         const header = this.at(id);

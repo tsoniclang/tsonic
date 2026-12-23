@@ -2260,6 +2260,86 @@
           ]
         },
         {
+          "name": "too-many-arguments-for-itself",
+          "library": true,
+          "source": "function f() { return f(1); }",
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "f(1)",
+              "start": 22,
+              "end": 26,
+              "related": [
+                {
+                  "at": "f",
+                  "start": 9,
+                  "end": 10
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "wrong-argument-for-itself",
+          "library": true,
+          "source": "function f(x: string) { return f(1); }",
+          "refused": [
+            {
+              "code": "CALL03",
+              "at": "1",
+              "start": 33,
+              "end": 34,
+              "related": [
+                {
+                  "at": "x: string",
+                  "start": 11,
+                  "end": 20
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "wrong-number-of-arguments-in-a-pair",
+          "library": true,
+          "source": "function f() { return g(1); } function g() { return f(); }",
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "g(1)",
+              "start": 22,
+              "end": 26,
+              "related": [
+                {
+                  "at": "g",
+                  "start": 39,
+                  "end": 40
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "too-many-arguments-for-its-own-method",
+          "library": true,
+          "source": "class C { constructor() {} private a() { return this.a(1); } }",
+          "refused": [
+            {
+              "code": "CALL02",
+              "at": "this.a(1)",
+              "start": 48,
+              "end": 57,
+              "related": [
+                {
+                  "at": "a",
+                  "start": 35,
+                  "end": 36
+                }
+              ]
+            }
+          ]
+        },
+        {
           "name": "the-others-are-checked",
           "library": true,
           "source": "function f() { return f(); } function g() { return h(); } function h(): int32 { return \"x\"; }",

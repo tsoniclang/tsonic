@@ -231,9 +231,10 @@ export class Order {
         if (is<Unresolved>(source)) return this.wait(source);
         if (source === null) return false;
         const type = source.result();
+        let returns = source.returns();
         this.bodies.keep(id, move(source));
         this.active.pop();
-        return tasks.completeResult(bindings, id, type, reports) && tasks.at(id) !== null && this.done();
+        return tasks.completeResult(bindings, id, type, move(returns), reports) && tasks.at(id) !== null && this.done();
     }
 
     private initializer(this: mut<Order>, bindings: Bindings, tasks: mut<HeaderTasks>, id: DeclarationId, entering: boolean,
