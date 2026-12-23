@@ -33,11 +33,11 @@ Both files export the same names with the same types, and the same values of con
 
 ## What a target may refuse
 
-A target has limits of its own, and reports them with a code that starts with `JS_`. For example, a `Mutex` needs output made with `--worker`. Such an error is about the target. The program is still correct Tsonic.
+A target has limits of its own, and reports them with a code that starts with `JS_`. For example, a `Mutex` needs output made with the setting `"worker": true`. Such an error is about the target. The program is still correct Tsonic.
 
 | Code | Look at |
 | --- | --- |
-| `JS_ROOT`, `JS_NAME` | The names given with `--export` |
+| `JS_ROOT`, `JS_NAME` | The names in `exports` in `tsonic.json` |
 | `JS_PROVIDER` | The [native file](external.md) of an external function: it is missing, or it does not export the function |
 | `JS_LOCATION` | A place that JavaScript cannot refer to |
 | `JS_OPERATION` | An operation or type that this output does not support |

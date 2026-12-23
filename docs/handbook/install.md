@@ -1,75 +1,100 @@
 # Installing and running
 
-The compiler is an npm package. It needs Node 22.18, 24.24 or 26.13, or a later release of one of these versions.
+The compiler for JavaScript is an npm package. It needs Node 22.18, 24.24 or 26.13, or a later release of one of these versions.
 
 ```sh
 npm install --save-dev @tsonic/javascript
 ```
 
-## A library
+The command is `tsonic-js`. It works on the package in the current folder.
 
-Save this as `lib.ts`.
+| Command | Does |
+| --- | --- |
+| `tsonic-js new` | Makes a package, or adds the files for JavaScript to one. It never changes a file. |
+| `tsonic-js check` | Finds all errors and writes nothing |
+| `tsonic-js build` | Checks the package and writes the output |
 
-```ts run add(40, 2) = 42
-export function add(a: int32, b: int32): int32 {
-    return a + b;
-}
-```
-
-Compile it. `--export` names a function that code outside may call.
-
-```sh
-npx tsonic-js --out out/lib --library lib.ts --export add
-```
-
-The folder `out/lib` now has an ES module and a `manifest.json`, which says which module has which function.
-
-```js
-import { readFileSync } from "node:fs";
-
-const { entries } = JSON.parse(readFileSync("out/lib/manifest.json", "utf8"));
-const { module, name } = entries.find(entry => entry.name === "add");
-const library = await import(`./out/lib/${module}`);
-console.log(library[name](40, 2));   // 42
-```
-
-[Calling Tsonic from JavaScript](embedding.md) says how each kind of value is passed.
+`check` and `build` stop after 200 errors. `--diagnostics COUNT` changes this number.
 
 ## A program
 
 A program has one exported function called `main`, without parameters and without a result. A program that waits for something has [`async function main(): Task<void>`](async.md#a-program-that-waits).
 
-```ts compiles
-export function main(): void {}
+`tsonic-js new` makes `src/main.ts` and `tsonic.json`:
+
+```ts file hello/src/main.ts
+export function main(): void {
+}
 ```
+
+```json file hello/tsonic.json
+{
+    "main": "src/main.ts",
+    "targets": ["js"]
+}
+```
+
+`tsonic-js build` writes the output to `out/js` and says how to start it.
 
 ```sh
-npx tsonic-js --out out/app --app main.ts
-node out/app/start.mjs
+npx tsonic-js build
+node out/js/start.mjs
 ```
 
-The language has no built-in way to print or to read a file. A program gets such operations from the platform through [external functions](external.md).
+The compiler begins with the file in `main` and reads every file that this one imports. No list of files is needed.
 
-## Several files
+The language itself has no way to print or to read a file. These operations come from [libraries](modules.md) such as `node:fs`, or from [external functions](external.md).
 
-List every other source file at the end of the command. The compiler does not search for files.
+## Functions for JavaScript
 
-```sh
-npx tsonic-js --out out/app --app main.ts shapes.ts drawing.ts
+A package without `main` can give functions to code in JavaScript. Save this as `src/lib.ts`:
+
+```ts file add/src/lib.ts
+export function add(a: int32, b: int32): int32 {
+    return a + b;
+}
 ```
 
-## Options
+`tsonic.json` names the functions, for each file:
 
-| Option | Meaning |
+```json file add/tsonic.json
+{
+    "targets": {
+        "js": { "exports": { "src/lib.ts": ["add"] } }
+    }
+}
+```
+
+After `npx tsonic-js build`, the folder `out/js` has ES modules and a `manifest.json`, which says which module has which function.
+
+```js file add/call.mjs
+import { readFileSync } from "node:fs";
+
+const { entries } = JSON.parse(readFileSync("out/js/manifest.json", "utf8"));
+const { module, name } = entries.find(entry => entry.name === "add");
+const library = await import(`./out/js/${module}`);
+console.log(library[name](40, 2));   // 42
+```
+
+[Calling Tsonic from JavaScript](embedding.md) says how each kind of value is passed.
+
+## Settings
+
+All settings are in `tsonic.json`. The same package gives the same output for everybody.
+
+| Field | Meaning |
 | --- | --- |
-| `--out DIR` | The folder to write. It must not exist yet. |
-| `--app FILE` | Compile a program that starts at `main` in this file |
-| `--library FILE` | Compile functions that other code can call |
-| `--export NAME` | One of these functions. Repeat it for more. |
-| `--diagnostics COUNT` | Stop after this many errors. The default is 200. |
-| `--worker` | Make output for a worker thread, where a `Mutex` can be used |
+| `main` | The file with `main`. A package without it is a library. |
+| `targets` | The targets that the package is made for: a list, or an object with the settings of each target |
+| `source` | The folder with the sources. The default is `src`. |
+| `output` | The folder for the output. The default is `out/{target}`. |
 
-Options such as `--worker` and `--diagnostics` come before `--out`.
+| Setting of `js` | Meaning |
+| --- | --- |
+| `exports` | The functions for JavaScript, for each file |
+| `worker` | `true` makes output that can start threads and use a `Mutex` |
+
+The build replaces a folder of output only if the command wrote it. It does not touch another folder with this name.
 
 ## Errors
 
@@ -86,7 +111,7 @@ return count + extra;
                ^ BODY03 expected UInt32 found Int32 An operand has an incompatible type for this operation.
 ```
 
-[Compiler errors](errors.md) lists all codes. If there is an error anywhere in the given files, nothing is written.
+[Compiler errors](errors.md) lists all codes. If there is an error anywhere in the package, nothing is written.
 
 ## Editors
 

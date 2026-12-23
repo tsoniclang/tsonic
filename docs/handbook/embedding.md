@@ -2,7 +2,7 @@
 
 Compiled Tsonic is a set of ES modules. `manifest.json` names the functions that can be called, and how each parameter is passed.
 
-```ts file lib.ts
+```ts file src/lib.ts
 export function add(a: int32, b: int32): int32 { return a + b; }
 
 export function twice(n: int64): int64 { return n * 2; }
@@ -10,14 +10,24 @@ export function twice(n: int64): int64 { return n * 2; }
 export function raise(n: mut<int32>): void { n += 1; }
 ```
 
+The settings in `tsonic.json` name the functions.
+
+```json file tsonic.json
+{
+    "targets": {
+        "js": { "exports": { "src/lib.ts": ["add", "twice", "raise"] } }
+    }
+}
+```
+
 ```sh run
-npx tsonic-js --out out/lib --library lib.ts --export add --export twice --export raise
+npx tsonic-js build
 ```
 
 ```js file call.mjs
 import { readFileSync } from "node:fs";
 
-const folder = new URL("./out/lib/", import.meta.url);
+const folder = new URL("./out/js/", import.meta.url);
 const { entries } = JSON.parse(readFileSync(new URL("manifest.json", folder), "utf8"));
 const library = {};
 for (const { module, name } of entries) library[name] = (await import(new URL(module, folder)))[name];

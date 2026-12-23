@@ -3,6 +3,7 @@ import { Table } from "../base/table.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import { Contract, ModuleConstant, Routine } from "../syntax/declaration.js";
 import type { NameId, NodeId } from "../syntax/node.js";
+import { PartName } from "../syntax/parts.js";
 import type { Syntax } from "../syntax/tree.js";
 import { CoreCatalog, typeRole, valueRole } from "./core.js";
 import { type DeclarationId, exported } from "./declaration.js";
@@ -62,7 +63,7 @@ export class Heads {
             const extended = this.families.extend(prior, id);
             this.values.exchange(name, extended);
         } else if (is<Contract>(data)) this.values.exchange(name, new ClassValue(id));
-        else if (is<ModuleConstant>(data)) this.values.exchange(name, new ConstantValue(id));
+        else if (is<ModuleConstant>(data) || is<PartName>(data)) this.values.exchange(name, new ConstantValue(id));
         else this.values.exchange(name, Family.single(id));
         return null;
     }

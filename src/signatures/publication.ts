@@ -8,6 +8,7 @@ import type { ExternalRules, RulesId } from "../source/external.js";
 import type { NodeId } from "../syntax/node.js";
 import type { ResultMode } from "../types/origins.js";
 import type { ClassRule } from "./categories.js";
+import type { ReturnSource } from "./results.js";
 import { type ParameterList, type PassingMode, type TypeId, TypeRow } from "../types/type-rows.js";
 
 export class CallableHeader implements ImplicitlyCopyable {
@@ -122,6 +123,9 @@ export class Declarations {
     private families: PairIndex;
     // The parts of the result, by the contract of the declaration.
     private results: PairIndex;
+    // The `return` expressions of each function whose body gave its result.
+    private returns: List<List<ReturnSource>>;
+    private given: PairIndex;
     private places: List<List<Place>>;
     private applied: PairIndex;
     private terms: PairIndex;
@@ -138,6 +142,8 @@ export class Declarations {
         this.contracts = new Table<ExternalRules, ExternalRules>();
         this.families = new PairIndex();
         this.results = new PairIndex();
+        this.returns = createList<List<ReturnSource>>();
+        this.given = new PairIndex();
         this.places = createList<List<Place>>();
         this.applied = new PairIndex();
         this.terms = new PairIndex();
@@ -205,6 +211,23 @@ export class Declarations {
         const id = header.id;
         if (this.at(id) !== null || this.opened.insert(id.position, 0, rowCount(this.openings)) !== null) throw new Error("Header already published");
         appendRow(this.openings, move(header));
+    }
+
+    // The body gave the result with these `return` expressions.
+    give(this: mut<Declarations>, id: DeclarationId, returns: owned<List<ReturnSource>>): void {
+        if (this.given.insert(id.position, 0, rowCount(this.returns)) !== null) throw new Error("Repeated result");
+        appendRow(this.returns, move(returns));
+    }
+
+    returnCount(id: DeclarationId): uint32 {
+        const row = this.given.lookup(id.position, 0);
+        return row === null ? 0 : rowCount(rowAt(this.returns, row));
+    }
+
+    returnAt(id: DeclarationId, position: uint32): ReturnSource {
+        const row = this.given.lookup(id.position, 0);
+        if (row === null) throw new Error("The function has a written result");
+        return rowAt(rowAt(this.returns, row), position);
     }
 
     // Whether the function has no result, because its body was not checked or was refused.

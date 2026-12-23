@@ -94,10 +94,24 @@ export class LexicalNames {
                 if (!reports.report(Finding.plain(issueBIND01, repeated, syntax.span(later ? original : name)))) return false;
                 continue;
             }
-            appendRow(this.stack, new Shadow(end, key, previous));
-            while (this.visible.count() <= key.position) this.visible.append(null);
-            this.visible.exchange(key, item);
+            this.declare(end, key, item);
         }
         return true;
+    }
+
+    private declare(this: mut<LexicalNames>, end: uint32, name: NameId, item: NodeId): void {
+        const previous = this.resolve(name);
+        appendRow(this.stack, new Shadow(end, name, previous));
+        while (this.visible.count() <= name.position) this.visible.append(null);
+        this.visible.exchange(name, item);
+    }
+
+    // The names of a pattern of a module, for the defaults in it. The module has the findings.
+    pattern(this: mut<LexicalNames>, syntax: Syntax, root: NodeId): void {
+        let names = new IdList<Node>();
+        for (let index: uint32 = 0; index < syntax.childCount(root); index += 1) declaredNames(syntax, syntax.child(root, index), names);
+        for (let index: uint32 = 0; index < names.count(); index += 1) {
+            this.declare(syntax.subtreeEnd(root), nameId(syntax, syntax.child(names.at(index), 0)), names.at(index));
+        }
     }
 }
