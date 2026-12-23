@@ -143,19 +143,26 @@ export class Routes<K, V> {
     active: boolean;
     private frames: List<Frame<K, V>>;
     private loops: uint32;
+    // Nothing arrives at the frames before this one.
+    private floor: uint32;
 
     constructor() {
         this.active = true;
         this.frames = createList<Frame<K, V>>();
         this.loops = 0;
+        this.floor = 0;
     }
+
+    // Keeps every path inside the frames that are opened from now on.
+    isolate(this: mut<Routes<K, V>>): void { this.floor = rowCount(this.frames); }
+    connect(this: mut<Routes<K, V>>): void { this.floor = 0; }
 
     looping(): boolean { return this.loops !== 0; }
 
     go<R extends Merge<K, V> & Passage<K, V>>(this: mut<Routes<K, V>>, route: Route, facts: Facts<K, V>,
         rule: mut<R>): void {
         if (!this.active) return;
-        for (let at = rowCount(this.frames); at > 0; at -= 1) {
+        for (let at = rowCount(this.frames); at > this.floor; at -= 1) {
             let frame: mut<Frame<K, V>> = editRow(this.frames, at - 1);
             if (is<LoopRoutes<K, V>>(frame)) {
                 const breaking = route.same(routeBreak);

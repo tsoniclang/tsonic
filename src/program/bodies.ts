@@ -115,6 +115,10 @@ export class Bodies {
 
     bounds(check: Bounds, reports: mut<Reports>): boolean { return this.templates.sources.bounds(check, reports); }
 
+    prepare(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, id: DeclarationId, reports: mut<Reports>): boolean {
+        return this.templates.sources.ensure(bindings, headers, id, reports);
+    }
+
     source(id: DeclarationId): borrow<Source, this> { return this.templates.sources.at(id); }
 
     operand(this: mut<Bodies>, first: uint32, group: owned<List<Body>>): void {

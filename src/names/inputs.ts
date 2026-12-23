@@ -163,7 +163,7 @@ export class Inputs {
     local(site: NodeId): boolean { return this.locals.lookup(site.position, 0) !== null; }
 
     hasCandidates(): boolean {
-        return this.candidates.count() !== 0 && (this.formals.count() !== 0 || this.extents.count() !== 0);
+        return this.candidates.count() !== 0;
     }
 
     staticInput(syntax: Syntax, site: NodeId): StaticInput | null {

@@ -14,6 +14,7 @@ import type { TypedRows } from "./body.js";
 import type { DeclaredCall } from "./calls.js";
 import type { PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
+import { note } from "./effects.js";
 import type { Candidate, Overloads } from "./overloads.js";
 import type { Solution } from "./solutions.js";
 
@@ -147,6 +148,12 @@ class Candidates {
         return true;
     }
 
+    calls(): List<DeclaredCall> {
+        let result = createList<DeclaredCall>();
+        for (let i = this.next(0); i !== null; i = this.next(i + 1)) appendRow(result, rowAt(this.applicable, i).call);
+        return move(result);
+    }
+
     // If a winner exists it defeats every earlier candidate, then remains unbeaten.
     winner(context: Context, inputs: Solution, reports: mut<Reports>): Candidate | null {
         const start = this.next(0);
@@ -180,5 +187,7 @@ export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solu
     }
     if (!choices.bodies(context, rows, inputs, reports)) return null;
     const choice = choices.winner(context, inputs, reports);
-    return choice === null ? null : inputs.invocation.declared(context, choice.declaration, choice.receiver, null, reports);
+    if (choice === null) return null;
+    if (context.choices.active()) note(context, rows, inputs, choices.calls(), choice);
+    return inputs.invocation.declared(context, choice.declaration, choice.receiver, null, reports);
 }

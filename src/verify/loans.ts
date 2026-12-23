@@ -4,13 +4,13 @@ import { noMembers, type SetId } from "../base/id-sets.js";
 import type { Body } from "../core/body.js";
 import { ClosureBuild } from "../core/build.js";
 import { Call } from "../core/call.js";
-import { Test } from "../core/compute.js";
+import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../core/compute.js";
 import { Protect, Start, Yield } from "../core/control.js";
 import type { Edge } from "../core/edge.js";
 import { Inputs, resultOf } from "../core/inputs.js";
 import { rootScope, type ScopeId, type ScopeMark } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
-import type { PlaceId } from "../core/place.js";
+import type { Operand, Place, PlaceId } from "../core/place.js";
 import { isResult, Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
 import { issueLOAN02, issueLOCK02, issueORIGIN02 } from "../diagnostics/codes.js";
@@ -157,6 +157,12 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             this.arms.tested(row.result, operation);
             this.test(held, row.place, operation);
         }
+        else if (is<Compare>(row)) this.pair(held, row.left, row.right, operation);
+        else if (is<Arithmetic>(row)) this.pair(held, row.left, row.right, operation);
+        else if (is<Bound>(row)) this.pair(held, row.index, row.length, operation);
+        else if (is<Unary>(row)) this.operand(held, row.operand, operation);
+        else if (is<Not>(row)) this.operand(held, row.operand, operation);
+        else if (is<Convert>(row)) this.operand(held, row.operand, operation);
         else if (is<Move>(row)) this.read(held, row.place, true, operation);
         else if (is<Borrow>(row)) this.lend(held, row, operation);
         else if (is<Pin>(row)) this.pin(held, row);
@@ -259,6 +265,16 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private idle(place: PlaceId): boolean {
         const slot = wholeSlot(this.body, place);
         return slot !== null && this.ledger.idle(slot);
+    }
+
+    // An operand is read through its loan. Two objects are compared like this.
+    private pair(this: mut<Loans>, held: mut<Lending>, left: Operand, right: Operand, operation: OperationId): void {
+        this.operand(held, left, operation);
+        this.operand(held, right, operation);
+    }
+
+    private operand(this: mut<Loans>, held: mut<Lending>, value: Operand, operation: OperationId): void {
+        if (is<Id<Place>>(value) && !this.refused) this.test(held, value, operation);
     }
 
     // A test takes no loan over. It is a read of the value for everything else.
