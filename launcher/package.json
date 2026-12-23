@@ -1,0 +1,25 @@
+{
+  "name": "tsonic",
+  "version": "0.3.0",
+  "description": "The command tsonic: starts the Tsonic compiler of a target, such as tsonic-js.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tsoniclang/tsonic.git",
+    "directory": "launcher"
+  },
+  "bin": {
+    "tsonic": "start.mjs"
+  },
+  "files": [
+    "start.mjs",
+    "program.mjs"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
