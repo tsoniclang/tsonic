@@ -16,16 +16,17 @@ There is no standard library of our own beside these. **Reasons:** Tsonic is a l
 
 ## 2. `node:` and `js:`
 
-| Name | On JavaScript | On another platform |
+| Name | For JavaScript | For .NET, Mojo and Rust, later |
 | --- | --- | --- |
-| `node:fs`, `node:path`, `node:process`, `node:os`, `node:crypto` and so on | the target gives Node's own modules, described from their types | an installed library with the name `node:` |
-| `js:globals` | the target gives a small module of its own | an installed library with the name `js:` |
+| `node:fs`, `node:path`, `node:process`, `node:os`, `node:crypto` | the library in the repository `node-js`: Tsonic code that calls Node | a library for each platform, for example `node-cil` |
+| `js:globals` | the library in the repository `globals-js` | the same, for example `globals-cil` |
 
-- The compiler knows neither of them. They are found with the three steps of part 13, section 6. Anybody can publish a library with one of these names, and a project installs that one instead.
-- A library for another platform is written on that platform alone. No library mixes platforms (part 13, P6).
-- **For `node:` the standard is Node**, in the types with which the target js describes it. A function of Node that has no form in Tsonic is missing on every target. An import of a missing function is an error at the import.
-- One set of tests for the common functions runs on every platform. On JavaScript it runs against Node itself.
-- No new repository is needed for JavaScript. The libraries for other platforms come with those platforms, each in its own repository.
+- **Each of them is an ordinary library**, also for JavaScript. It is installed, it has the `name` `node:` or `js:` in its `tsonic.json`, and it is found by step 2 of part 13, section 6. The compiler and the targets do not know them. Anybody can publish a library with one of these names, and a project installs that one instead.
+- **Reason for a library on JavaScript too** (decided by Jeswin on 2026-12-23): if `node:fs` were Node itself on JavaScript and a library elsewhere, a program could use what the other platforms do not have, and nobody would notice before the first build for them.
+- **All libraries with one name offer the same**: the same modules, exports, types and rules. The list is the form of the library for JavaScript. One set of tests runs with each of them, and for `node:` also with Node itself. A function that one platform cannot have is in none of them.
+- **Without the library**, `node:fs` on JavaScript is not covered by an installed package, so it goes to the target, and there it is Node's own module with everything that Node has. That is right for a program that is made for JavaScript only. A program for several platforms installs the library.
+- The library for JavaScript reaches Node through `"fs"`, `"path"` and so on. These names are not covered by `node:`.
+- Each library is for one platform and has a repository of its own (part 13, P6).
 
 **What Node's own types allow** (read by Codex in `@types/node` 25.9.1, A-391). `node:path` fits completely. The common functions of the other four fit with the general forms of part 14, section 7: several signatures, a fixed list of values, options as a class, values that a module exports.
 
@@ -40,9 +41,9 @@ There is no standard library of our own beside these. **Reasons:** Tsonic is a l
 | `console` | `log`, `error` for a text |
 | `encodeURIComponent`, `decodeURIComponent` | for texts. A wrong text is an ordinary error. |
 
-The reader for JSON is one source file in Tsonic. The command line needs it too, and the build puts it into both.
+The reader for JSON is one source file in Tsonic without native code. The command line reads `tsonic.json` with it. When a second platform gets this library, the file becomes a library of its own that both use, because Tsonic code alone is for every platform.
 
-It is written in Tsonic with a small native file and belongs to the repository `tsonic-js`. A name of the language, such as `Map`, is never in it, so there is one kind of map and one kind of array. `Proxy`, `Reflect`, `eval` and changes of prototypes are not offered. `Promise` is no type of Tsonic: a function of npm that returns one gives a `Task`.
+It is written in Tsonic with a small native file. A name of the language, such as `Map`, is never in it, so there is one kind of map and one kind of array. `Proxy`, `Reflect`, `eval` and changes of prototypes are not offered. `Promise` is no type of Tsonic: a function of npm that returns one gives a `Task`.
 
 ## 3. Ambient modules
 
@@ -68,5 +69,5 @@ An ambient module is one whose exports can be used in every file of a package wi
 ## 4. Use
 
 - **Tsumo** replaces its folder `native`: lists, maps and text by the language, files and digests by `node:`, patterns and numbers by `js:globals`. The table of entities, the addresses and the formats of numbers and dates that Hugo has stay in Tsumo, written in Tsonic. Highlighting of code stays a file for each target.
-- **The command line** of the compiler (part 13, section 9) uses `node:fs`, `node:path` and `node:process`. Its reader for `tsonic.json` is part of it and written in Tsonic, with strict rules and places for errors.
+- **The command line** of the compiler (part 13, section 9) uses `node:fs`, `node:path`, `node:process`, and `JSON` from `js:globals`, which gives a place for each error. Its own code checks the fields.
 - The 11 modules that the frontend itself needs are declared in `tsonic/src/platform` (part 13, section 9). No library uses them, and they use no library.

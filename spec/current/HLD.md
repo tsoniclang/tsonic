@@ -21,8 +21,8 @@ Before the first stage, the sources are collected *(not built)*:
 
     tsonic.json, main module
       -> wanted             which modules are missing, and which of their names are used
-      -> sources            supplied by the command line: files, installed packages, and sources that
-                            the target finds. What they import is wanted in turn.
+      -> sources            supplied by the command line: files and installed Tsonic packages.
+                            What they import is wanted in turn.
       -> descriptions       supplied by the target in one answer, for all names that are left
       -> parsed modules     one closed set. The stages below use these trees; nothing is parsed twice.
 
@@ -63,7 +63,7 @@ Beside `src`, in the same repository *(not built)*:
 
 | Folder | Owns | Must not |
 | --- | --- | --- |
-| command | the command line of every backend, written in Tsonic: `tsonic.json`, files of a target, installed packages, the loop of collecting | use anything but `node:fs`, `node:path` and `node:process`; be imported by `src` |
+| command | the command line of every backend, written in Tsonic: `tsonic.json`, files of a target, installed packages, the loop of collecting | use anything but our libraries `node:` and `js:`; be imported by `src` |
 | launcher | the npm package `tsonic`, which passes `tsonic js build` on to `tsonic-js build` | contain a compiler or read settings |
 
 `flow` is the one implementation of facts over control: `Facts<K, V>` with fork, join, loop round, collected exits and undo. Narrowing in typing and every rule in verify use it with their own `V`. Nobody writes a second join.
@@ -246,7 +246,7 @@ The folders have the order tree, runtime, printer, layout, selection, emit, proj
 
 It makes no ownership decision. Release, copy, move and borrow come from the program; layout decides only how they look.
 
-**Libraries** *(first part built)*. Beside `src`, a backend has the folder `libraries`. It finds an installed library of its platform and describes it for the checker. It imports nothing from `src`, and `src` nothing from it. For JavaScript it reads the types of npm packages with the compiler of TypeScript, and does not run the package. A target can also have Tsonic sources of its own, as `js:globals` for JavaScript. They are checked like the sources of every package. The design is in `docs/design/libraries.md` in tsonic-js.
+**Libraries** *(first part built)*. Beside `src`, a backend has the folder `libraries`. It finds an installed library of its platform and describes it for the checker. It imports nothing from `src`, and `src` nothing from it. For JavaScript it reads the types of npm packages with the compiler of TypeScript, and does not run the package. A target contains no library. Ours, such as `node:` and `js:`, are installed like every other one, also for JavaScript ([libraries](lld/16-our-libraries.md)). The design is in `docs/design/libraries.md` in tsonic-js.
 
 **What only a target knows:** which forms a name can have on its platform, where a library is, what a library says about itself, how a value looks and how a call is written. **What no target decides:** whether a program is correct, what a relative import means, which installed package a name belongs to.
 
@@ -357,5 +357,5 @@ The reference is the released compiler `@tsonic/javascript` 0.2.0. Nothing in `s
 5. Time and memory of a build are measured and acceptable. Work that nobody needs is removed. The design is not changed for speed: no second path, no special case, and no copy of data without a clear owner.
 6. The architecture test passes: order of the folders, no cycles, size and inputs of functions, no strings or numbers as kinds, no import, local or private member without a use.
 7. Specification, guides, READMEs and examples describe this structure.
-8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend. One of these cases has a target that supplies sources which import another library *(not built)*.
+8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend. One of these cases has an installed library that imports another one *(not built)*.
 9. The forms of arrays, lists, slices, text and maps are measured against a program written by hand for the platform. This includes a loop over a map from which most entries were removed *(not built)*.

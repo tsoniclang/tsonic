@@ -162,7 +162,7 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 - A name that begins like a path is refused. `tsonic`, and everything that begins with `tsonic/` or `tsonic:`, cannot be the name of a library, so none can look like a part of the language. An import of it is LINK07 and is not passed on.
 - **Two owners.** For each package its own direct libraries count. If two of them cover the same name, that is LINK02 before the check, for example `acme` and `acme/db`, or `node:` and `node:fs`. There is no choice of the longer one. Two packages of one program can use different libraries or versions for the same name.
 - **After the owner is found, it stays.** If it does not have the module, is not made for the target or lacks the export, that is the error. The target is not asked then.
-- The rule is the same for all targets. The answer can differ, because the installed libraries differ. A library with the name `node:` is also taken on JavaScript, if somebody installs one there.
+- The rule is the same for all targets. The answer can differ, because the installed libraries differ. A library with the name `node:` is also taken on JavaScript, if it is installed there. Without one, `node:fs` reaches the target js, which knows it as Node's own module.
 
 **The language.** These names can be used in every file of every package on every target, without an import:
 
@@ -192,7 +192,7 @@ An import without an owner is LINK07 with the reason, for example "no installed 
 
 **Where Tsonic packages come from.** From the package manager of the platform that is built for: npm for JavaScript, NuGet for .NET, the channel of pixi for Mojo, a crate for Rust. A package that is written in Tsonic alone contains the same sources everywhere. One for a single target is only in the package manager of that platform. The target gives the resolved dependencies of a package: for each one the place, the version, the content and, if there is one, its `tsonic.json`. Only these files are read, and no folder is searched. The name for an import is the `name` in `tsonic.json` and not the name of the installed package or its folder. Its version stands in the file of the platform, like that of every other library. There is no registry of our own.
 
-**No library is special.** Those that we write follow the same rules and have no other rights. A target can have modules of its own, as `js:globals` on JavaScript, and an installed library with that name comes first ([part 16](16-our-libraries.md)). Nothing is installed without a line in the project file of the platform.
+**No library is special.** Those that we write follow the same rules and have no other rights. A target contains no library of its own ([part 16](16-our-libraries.md)). Nothing is installed without a line in the project file of the platform.
 
 ## 7. Collecting
 
@@ -273,7 +273,7 @@ Two files that exist change: `names/relative` takes paths with both endings and 
 
 `ExternalSite` and every key of an external declaration contain the package. Today they contain only the module, and two packages with a module of the same name get each other's functions.
 
-**tsonic/command**, new. The command line of every backend, written in Tsonic. It uses `node:fs`, `node:path` and `node:process` and nothing else, so it can be compiled for every platform. Nothing in `src` imports it.
+**tsonic/command**, new. The command line of every backend, written in Tsonic. It uses our libraries `node:` and `js:` and nothing else, so it can be compiled for every platform that has them. Nothing in `src` imports it.
 
 The files stand in the folder `command`, beside `src` and not in it. All are planned.
 
@@ -331,7 +331,7 @@ Each step ends with its tests and stays inside the one PR of each repository.
 2. Imports, `tsonic.json`, files of a target, ids, collecting, the one contract. All on invented libraries and an invented target.
 3. The names of the language without modules, `int32[3]` instead of `FixedArray`, `Index`, `error.message`, the corrections for generic code.
 4. Lists, `for…of` and the step of a sequence, slices for reading, text, maps and sets.
-5. Handles, copies, closed type arguments, `Unknown`, the reader for npm with real calls of Node, `js:globals`, ambient modules, and with these the command line in Tsonic.
+5. Handles, copies, closed type arguments, `Unknown`, the reader for npm with real calls of Node, our libraries `node:` and `js:` for JavaScript, ambient modules, and with these the command line in Tsonic.
 6. Slices that can change, `split`, functions as inputs of a library, async methods and arrows, async generators, asynchronous functions of a library.
 7. Tsumo, the compiler built by itself, documentation, website, preparation of the release.
 
@@ -339,5 +339,5 @@ Each step ends with its tests and stays inside the one PR of each repository.
 
 1. The source takes the names of the language from `platform/core` and never from a module of the language. The 94 files of the backend that import `tsonic/core` today change to this.
 2. For 0.2.0, `platform/core` is the form of today, byte for byte, with its contracts. For the new compiler it is a module that passes the names on. Both come from one list. There is no rule for it in the compiler.
-3. What 0.2.0 does not compile can use everything at once: the command line, `js:globals`, the reader for npm and Tsumo.
+3. What 0.2.0 does not compile can use everything at once: the command line, our libraries, the reader for npm and Tsumo.
 4. The old compiler builds the frontend and the backend without the command line. These build the command line. The result builds everything again, and the last two results must be equal. No step needs a part that is built later. This is done at every checkpoint, not only at the end.
