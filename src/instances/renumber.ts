@@ -133,7 +133,7 @@ export class Renumbering {
     }
 
     private compute(pool: mut<Pool>, op: Compute): Compute {
-        if (is<Bound>(op)) return new Bound(this.operand(op.index), this.operand(op.length), op.fails);
+        if (is<Bound>(op)) return new Bound(this.operand(op.index), this.operand(op.length), op.source, op.fails);
         const result = this.filled(op);
         if (is<Arithmetic>(op)) {
             const pair = new NumericOperation(op.operator, op.domain, op.policy);
