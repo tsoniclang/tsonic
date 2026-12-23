@@ -140,7 +140,7 @@ export class Naming {
         }
         const id = checkExpression(context, rows, new Request(source, required, false, false), reports);
         if (id === null || !present(context, rows, id, pattern, reports)) this.sound = false;
-        else if (!Destination.value(required, annotation).fits(context, source, rows.expressions.at(id).type, reports)) this.sound = false;
+        else if (!Destination.value(required, annotation).fits(context, rows, source, rows.expressions.at(id), reports)) this.sound = false;
         else this.divide(context, rows, pattern, id, reports);
     }
 

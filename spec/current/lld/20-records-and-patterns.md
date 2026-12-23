@@ -137,7 +137,7 @@ What counts is the value, not how it is written: a call can give a loan, and `fl
 - An expression without a value, such as `return log(x)`, is a way that ends without one.
 - A `return` that a `finally` replaces does not count. A `return` that cannot be reached is checked and does not count.
 - A generic function has one result with its parameters in it, found once.
-- A message about a wrong use at a caller names the `return` expressions that gave the members.
+- A message about a wrong use at a caller names the `return` expressions that gave the members: BODY02 and CALL03 are related to the place that asks for the type, as always, and then to each `return` expression that it does not take, in the order of the source. For an `async` function that is the use after `await`. In a call of a generic function the types are those of this call.
 - **Limit 2.** The result has to be written if somebody sees the function who does not read its body: exported functions, also those exported later by name or passed on by another module, public methods of classes, requirements of interfaces, functions without a body, and `main`. It also has to be written for functions with several declarations, for operators, for generators, and if the result is a loan or holds one, because the origin is part of the result. A result with a type parameter, a function or an interface value in it can hold a loan. Then it has the origin that the written type has without `origins`: the one input that can give the loan. If there are several, the result has to be written. The message says which reason applies, and which type was found if there is one.
 - A function whose result depends on itself, also through others or through a constant, needs one written result in the circle. `a() { return b(); }` with `b() { return 1; }` works in any order.
 - **A file for all targets that is not in force** ([part 13](13-modules.md#4-the-file-of-a-module)): F1 to F5 stay. Its headers mention no inferred result, because everything that is exported has a written one. A private function without a result there is not asked for and gives no finding. A constant that calls it is LINK08 as before.
@@ -353,6 +353,7 @@ How the grammar tells the forms apart:
 | typing/pattern-elements | the elements that a pattern takes by position, from a place and from a new value | names, defaults |
 | typing/introductions | a new name in a body with its first value | patterns |
 | typing/pattern-assignments (not written yet) | parts first, then destinations, and the two sides of a list literal | |
+| typing/return-places | the `return` expressions that a place does not take | the finding |
 | typing/returned | the types of the returns that count, and the error for a mixed function | when it is asked |
 | typing/arrow-results | rounds of arrows and their equations | trials between candidates |
 | core/parts | `Unpack`, `UnpackList` | `Split`, which is in part 17 |

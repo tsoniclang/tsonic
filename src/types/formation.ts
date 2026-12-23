@@ -38,6 +38,7 @@ export class Types {
     private storageHead: uint32;
     private selves: PairIndex;
     private variables: PairIndex;
+    private questions: PairIndex;
     private constructors: PairIndex;
     private applications: PairIndex;
     private bitPatterns: PairIndex;
@@ -65,6 +66,7 @@ export class Types {
         this.storageHead = 0;
         this.selves = new PairIndex();
         this.variables = new PairIndex();
+        this.questions = new PairIndex();
         this.constructors = new PairIndex();
         this.applications = new PairIndex();
         this.bitPatterns = new PairIndex();
@@ -231,7 +233,15 @@ export class Types {
         const index = this.count();
         const known = this.variables.insert(declaration.position, position, index);
         if (known !== null) return new Id<TypeRow>(known);
-        return this.rows.add(new TypeRow(new Variable(declaration, position), true, false));
+        return this.rows.add(new TypeRow(new Variable(declaration, position, false), true, false));
+    }
+
+    // What a call has to find for the parameter.
+    asked(this: mut<Types>, declaration: DeclarationId, position: uint32): TypeId {
+        const index = this.count();
+        const known = this.questions.insert(declaration.position, position, index);
+        if (known !== null) return new Id<TypeRow>(known);
+        return this.rows.add(new TypeRow(new Variable(declaration, position, true), true, false));
     }
 
     variable(id: TypeId): Variable {
@@ -262,6 +272,12 @@ export class Types {
         if (prior !== null) return prior;
         const range = this.sequences.retain(this.rows, domain, argumentsList);
         return this.environments.add(owner, key, self, range);
+    }
+
+    answers(this: mut<Types>, owner: DeclarationId, argumentsList: TypeList): Environment {
+        const domain = this.internSequence(argumentsList);
+        const range = this.sequences.retain(this.rows, domain, argumentsList);
+        return this.environments.answers(owner, range);
     }
 
     substitutionArgument(environment: Environment, position: uint32): TypeId {

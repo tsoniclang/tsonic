@@ -56,7 +56,7 @@ export class Argument implements ImplicitlyCopyable {
         }
         if (!types.bounds.threadConstrained(this.declaration, this.index)) return actual;
         const input = new ThreadInput(actual, syntax.span(site));
-        const parameter = new Variable(this.declaration, this.index);
+        const parameter = new Variable(this.declaration, this.index, false);
         if (context.headers.permitsThreads(syntax, parameter, input, reports)) return actual;
         if (!reports.stopped()) reports.report(Finding.plain(issueBOUND01, syntax.span(site), syntax.span(binder)));
         return null;
@@ -152,7 +152,7 @@ export class Callee implements ImplicitlyCopyable {
         let actuals = supplied === null ? new IdList<TypeRow>() : new WrittenArguments(id, supplied, 0).read(context, reports);
         if (actuals === null) return null;
         const written = actuals.count();
-        for (let slot = written; slot < count; slot += 1) actuals.append(context.headers.editTypes().parameter(id, slot));
+        for (let slot = written; slot < count; slot += 1) actuals.append(context.headers.editTypes().asked(id, slot));
         const projected = this.apply(context, node, actuals, null, reports);
         if (projected === null || written === count) return projected;
         return new PartialCall(this, projected, written, receiver);

@@ -94,7 +94,7 @@ export class Applications {
                 const bounds = new ThreadBounds(syntax, types, formation.annotations);
                 const input = new ThreadInput(actual, site);
                 if (types.kind(actual).same(kindVoid)
-                    || !permitsThreads(bounds, new Variable(owner, slot), input, this.found, reports)
+                    || !permitsThreads(bounds, new Variable(owner, slot, false), input, this.found, reports)
                     || !permitsTransfer(types, transfer, actual, reports, site)) {
                     if (reports.stopped() || !reports.report(Finding.plain(issueBOUND01, site, syntax.span(binder)))) return false;
                     continue;

@@ -197,6 +197,251 @@
           "calls": [{ "call": "run", "with": [], "gives": 5 }]
         }
       ]
+    },
+    {
+      "rule": "A generic function that calls itself with other types",
+      "cases": [
+        {
+          "name": "a-written-prefix",
+          "source": [
+            "function two<T, U>(x: T, y: U, n: int32): int32 { if (n === 0) return 0; return 1 + two<U>(y, 5, n - 1); }",
+            "export function run(): int32 { return two(\"a\", true, 0) + two(1, 2, 1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "without-written-types",
+          "source": [
+            "function two<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(x: T, y: U, n: int32): int32 { if (n === 0) return 0; return 1 + two(x, y, n - 1); }",
+            "export function run(): int32 { return two(\"a\", true, 3); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "exchanged",
+          "source": [
+            "function two<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(x: T, y: U, n: int32): int32 { if (n === 0) return is<string>(x) ? 1 : 2; return two(y, x, n - 1); }",
+            "export function run(n: int32): int32 { return two(\"a\", true, n); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 1 }, { "call": "run", "with": [1], "gives": 2 }, { "call": "run", "with": [2], "gives": 1 }]
+        },
+        {
+          "name": "exchanged-and-written",
+          "source": [
+            "function two<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(x: T, y: U, n: int32): int32 { if (n === 0) return is<string>(x) ? 1 : 2; return two<U>(y, x, n - 1); }",
+            "export function run(n: int32): int32 { return two(\"a\", true, n); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 1 }, { "call": "run", "with": [1], "gives": 2 }, { "call": "run", "with": [2], "gives": 1 }]
+        },
+        {
+          "name": "the-wrong-type-for-a-written-one",
+          "source": [
+            "function two<T, U>(x: T, y: U): int32 { return two<U>(x, 5); }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "x", "start": 54, "end": 55, "related": [{ "at": "x: T", "start": 19, "end": 23 }] }
+          ]
+        },
+        {
+          "name": "one-type-in-two-places",
+          "source": [
+            "function same<T, U>(x: T, y: T, z: U): int32 { return same(x, z, y); }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL06", "at": "z", "start": 62, "end": 63, "related": [{ "at": "y: T", "start": 26, "end": 30 }] }
+          ]
+        },
+        {
+          "name": "inside-of-an-arrow",
+          "source": [
+            "function two<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(x: T, y: U, n: int32): int32 { const go = (m: int32): int32 => m === 0 ? (is<boolean>(y) ? 1 : 2) : two<U>(y, x, m - 1); return go(n); }",
+            "export function run(n: int32): int32 { return two(\"a\", true, n); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 1 }, { "call": "run", "with": [1], "gives": 2 }]
+        },
+        {
+          "name": "an-arrow-as-an-argument",
+          "source": [
+            "function map<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(x: T, y: U, call: (x: T) => U, n: int32): origins<U, call> { if (n === 0) return call(x); const back = map(y, x, z => x, 0); return map(back, y, call, 0); }",
+            "export function run(n: int32): int32 { return map(\"abc\", 1, s => int32(s.byteCount), n); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 3 }, { "call": "run", "with": [1], "gives": 3 }]
+        },
+        {
+          "name": "through-a-second-function",
+          "source": [
+            "function first<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(x: T, y: U, n: int32): int32 { return n === 0 ? (is<string>(x) ? 1 : 2) : second(y, x, n - 1); }",
+            "function second<U extends ImplicitlyCopyable, T extends ImplicitlyCopyable>(x: U, y: T, n: int32): int32 { return n === 0 ? (is<string>(x) ? 3 : 4) : first<U>(x, y, n - 1); }",
+            "export function run(n: int32): int32 { return first(\"a\", true, n); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 1 }, { "call": "run", "with": [1], "gives": 4 }, { "call": "run", "with": [2], "gives": 2 }]
+        },
+        {
+          "name": "a-method-of-a-generic-class",
+          "source": [
+            "class Box<T extends ImplicitlyCopyable> { v: T; constructor(v: T) { this.v = v; } go<U extends ImplicitlyCopyable, V extends ImplicitlyCopyable>(x: U, y: V, n: int32): int32 { return n === 0 ? (is<string>(x) ? 1 : 2) : new Box<U>(x).go<V>(y, this.v, n - 1); } }",
+            "export function run(n: int32): int32 { return new Box<int32>(1).go(\"a\", true, n); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 1 }, { "call": "run", "with": [1], "gives": 2 }]
+        },
+        {
+          "name": "a-static-type-in-the-middle",
+          "source": [
+            "function deep<T extends ImplicitlyCopyable, U>(x: T, y: U[], n: int32): uint32 { if (n === 0) return y.count; const other: T[] = [x, x]; return deep<T>(x, other, n - 1); }",
+            "export function run(n: int32): uint32 { const start: string[] = [\"a\"]; return deep(1, start, n); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 1 }, { "call": "run", "with": [1], "gives": 2 }]
+        },
+        {
+          "name": "the-result-is-inferred",
+          "source": [
+            "function pick<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(x: T, y: U, n: int32): boolean { return n === 0 ? is<string>(x) : pick<U>(y, x, n - 1); }",
+            "function use<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(x: T, y: U) { return pick<U>(y, x, 0); }",
+            "export function run(): boolean { return use(1, \"a\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": true }]
+        }
+      ]
+    },
+    {
+      "rule": "A use that does not fit names the `return` expressions",
+      "cases": [
+        {
+          "name": "one-of-two",
+          "source": [
+            "function f(b: boolean) { if (b) return \"str\"; return 2; }",
+            "export function run(): int32 { return f(false); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "f(false)", "start": 96, "end": 104, "related": [{ "at": "int32", "start": 81, "end": 86 }, { "at": "\"str\"", "start": 39, "end": 44 }] }
+          ]
+        },
+        {
+          "name": "two-of-three-as-an-argument",
+          "source": [
+            "function f(n: int32) { if (n === 0) return \"str\"; if (n === 1) return true; return 2; }",
+            "function use(x: int32): int32 { return x; }",
+            "export function run(): int32 { return use(f(1)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "f(1)", "start": 174, "end": 178, "related": [{ "at": "x: int32", "start": 101, "end": 109 }, { "at": "\"str\"", "start": 43, "end": 48 }, { "at": "true", "start": 70, "end": 74 }] }
+          ]
+        },
+        {
+          "name": "a-variable-with-a-type",
+          "source": [
+            "function f(b: boolean) { if (b) return { a: 1 }; return null; }",
+            "export function run(): int32 { const x: { a: int32 } = f(true); return x.a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "f(true)", "start": 119, "end": 126, "related": [{ "at": "{ a: int32 }", "start": 104, "end": 116 }, { "at": "null", "start": 56, "end": 60 }] }
+          ]
+        },
+        {
+          "name": "members-that-become-one-type",
+          "source": [
+            "function f<T extends ImplicitlyCopyable>(x: T) { if (is<int32>(x)) return \"str\"; return x; }",
+            "export function run(): int32 { return f(\"a\"); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "f(\"a\")", "start": 131, "end": 137, "related": [{ "at": "int32", "start": 116, "end": 121 }, { "at": "\"str\"", "start": 74, "end": 79 }, { "at": "x", "start": 88, "end": 89 }] }
+          ]
+        },
+        {
+          "name": "one-of-them-fits-in-this-call",
+          "source": [
+            "function f<T extends ImplicitlyCopyable>(x: T) { if (is<int32>(x)) return \"str\"; return x; }",
+            "export function run(): int32 { return f(1); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "f(1)", "start": 131, "end": 135, "related": [{ "at": "int32", "start": 116, "end": 121 }, { "at": "\"str\"", "start": 74, "end": 79 }] }
+          ]
+        },
+        {
+          "name": "after-await",
+          "source": [
+            "async function f(b: boolean) { if (b) return \"str\"; return 2; }",
+            "export async function run(): Task<int32> { return await f(true); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "await f(true)", "start": 114, "end": 127, "related": [{ "at": "Task<int32>", "start": 93, "end": 104 }, { "at": "\"str\"", "start": 45, "end": 50 }] }
+          ]
+        },
+        {
+          "name": "without-await",
+          "source": [
+            "async function f(b: boolean) { if (b) return \"str\"; return 2; }",
+            "export async function run(): Task<int32> { const x: int32 = f(true); return x; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "f(true)", "start": 124, "end": 131, "related": [{ "at": "int32", "start": 116, "end": 121 }] }
+          ]
+        },
+        {
+          "name": "a-private-method-of-a-generic-class",
+          "source": [
+            "class Box<T extends ImplicitlyCopyable> { v: T; constructor(v: T) { this.v = v; } private get() { if (is<string>(this.v)) return 5; return this.v; } use(o: Box<string>): int32 { return o.get(); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "o.get()", "start": 185, "end": 192, "related": [{ "at": "int32", "start": 170, "end": 175 }, { "at": "this.v", "start": 139, "end": 145 }] }
+          ]
+        },
+        {
+          "name": "a-written-result-names-nothing",
+          "source": [
+            "function f(b: boolean): int32 | string { if (b) return \"str\"; return 2; }",
+            "export function run(): int32 { return f(false); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "f(false)", "start": 112, "end": 120, "related": [{ "at": "int32", "start": 97, "end": 102 }] }
+          ]
+        },
+        {
+          "name": "an-element-of-a-list",
+          "source": [
+            "function f(b: boolean) { if (b) return \"str\"; return 2; }",
+            "export function run(): int32 { const x: int32[] = [f(true)]; return x[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "f(true)", "start": 109, "end": 116, "related": [{ "at": "\"str\"", "start": 39, "end": 44 }] }
+          ]
+        }
+      ]
     }
   ]
 }
