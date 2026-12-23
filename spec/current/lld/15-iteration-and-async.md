@@ -96,6 +96,28 @@ It is no prelude ([part 13, section 6](13-modules.md)). The alternative is a kin
 - Constructors, `@drop` and `@finish` cannot be `async`. Arrows cannot be generators.
 - Whether a function is async and whether it is a generator are two facts in one place, for functions, methods and arrows alike. `await` and `yield` depend on these and not on the type of the result: a function that is not `async` can return a `Task`.
 
+### A `main` that waits
+
+*(Decided by Jeswin on 2026-12-23. Not built.)* A program that waits for something begins with a `main` that gives a task:
+
+    export async function main(): Task<void> {
+        const text = await readFile("notes.txt", "utf8");
+        console.log(text);
+    }
+
+- `main` has no inputs and no type parameters, and its result is `void` or `Task<void>`. Every other result is ENTRY02. The type decides, as for every call: a `main` that is not `async` and returns a `Task<void>` is the same for the program.
+- **The start owns the task.** It calls `main` once on the first thread and waits until the task has ended. Nothing of the program is asked again after that. The task and what it owns are released before the program ends.
+- **An error** that `main` throws, before or after its first `await`, ends the program as one from a `main(): void` does: the same text on the error output and the same code.
+- **The end.** Every task has an owner, so no task of the program is left when `main` has ended. Nothing is stopped by force. What a library keeps open itself, such as a server of Node, keeps the program alive to the same extent as after a `main(): void`.
+- **A wait that nothing can end** is a mistake of the program. The compiler does not promise to find it. Node ends such a program with code 13. A target with its own loop ends it with an error when the loop has nothing left to wait for.
+- The task goes on through the ordinary loop of the target (part 9). There is no second way to run it, and a target needs no mark in the program: the result type of the entry says it.
+
+| Layer | What changes |
+| --- | --- |
+| `program/entries` | accepts the two results. The text of ENTRY02 becomes "The application entry must return void or Task<void>." |
+| core, `verify` | nothing. `main` is a function like every other. |
+| start file of a target | for `Task<void>` it waits for the task that `main` gives |
+
 ### How the frontend does it
 
 **Syntax.** `FunctionModifier { word, star }` has the places of `async` and of `*`, each or null. Functions, methods and arrows have the same field for it, and `suspensionOf` in `syntax/production` reads it from any of them. Nothing else asks what kind of function a body is.

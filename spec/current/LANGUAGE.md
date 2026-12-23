@@ -37,7 +37,7 @@ fixture with the named definitions in scope, not ambient globals.
 ## Project and names
 
 1. An application names its entry module; that module exports exactly one
-   nongeneric `main(): void` with a body. A library lists exported root
+   nongeneric `main(): void` or `main(): Task<void>` with a body. A library lists exported root
    modules, without an implicit call. A host selects the root, never scans for
    a file which happens to define `main`. A library and a concrete application
    use the same declaration and body rules.
