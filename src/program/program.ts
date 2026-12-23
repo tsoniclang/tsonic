@@ -6,7 +6,7 @@ import { Table } from "../base/table.js";
 import type { ChangedElement, Constant } from "../core/constant.js";
 import type { Delivery } from "../core/delivery.js";
 import type { Closure, Instance } from "../core/function.js";
-import type { ClassLayout, Cleanup, CleanupPart, Field, InterfaceLayout, RecordLayout } from "../core/layout.js";
+import { type ClassLayout, type Cleanup, type CleanupPart, type Field, type InterfaceLayout, laidOut, type RecordLayout } from "../core/layout.js";
 import type { Run } from "../core/run.js";
 import type { Input } from "../core/signature.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceId, InstanceKey, ModuleConstantKey } from "../core/key.js";
@@ -19,6 +19,7 @@ import type { Lines, Position } from "../source/position.js";
 import type { ModuleId, ModuleKey } from "../source/project.js";
 import type { Node } from "../syntax/node.js";
 import type { Types } from "../types/formation.js";
+import { explicitCopy, offersCopy } from "../types/relations.js";
 import { type Entry, type External, type Module, type ModuleConstant, Site } from "./boundary.js";
 
 // The rows of a program while it is put together. All lists have the order of the sources.
@@ -44,6 +45,8 @@ export class ProgramRows {
     private recordOf: PairIndex;
     private interfaceOf: PairIndex;
     private cleanupOf: PairIndex;
+    // 1 for a type with a copy, 0 for one without.
+    private copyOf: PairIndex;
     // The names of the classes, interfaces and aliases that closed types name.
     private nameOf: PairIndex;
     private names: List<string>;
@@ -70,6 +73,7 @@ export class ProgramRows {
         this.recordOf = new PairIndex();
         this.interfaceOf = new PairIndex();
         this.cleanupOf = new PairIndex();
+        this.copyOf = new PairIndex();
         this.nameOf = new PairIndex();
         this.names = createList<string>();
     }
@@ -88,6 +92,16 @@ export class ProgramRows {
 
     addCleanup(this: mut<ProgramRows>, cleanup: Cleanup): void {
         this.cleanupOf.insert(cleanup.type.position, 0, this.cleanups.add(cleanup).position);
+    }
+
+    addCopy(this: mut<ProgramRows>, type: TypeId, copies: boolean): void {
+        this.copyOf.insert(type.position, 0, copies ? 1 : 0);
+    }
+
+    // Whether the type of a layout has a copy. Null for another type.
+    layoutCopies(type: TypeId): boolean | null {
+        const answer = this.copyOf.lookup(type.position, 0);
+        return answer === null ? null : answer === 1;
     }
 
     addName(this: mut<ProgramRows>, declaration: DeclarationId, name: string): void {
@@ -152,6 +166,14 @@ export class Program {
         this.sites = move(sites);
         this.lines = move(lines);
         this.main = main;
+    }
+
+    // Whether `copy(x)` is allowed for a value of this closed type.
+    copies(type: TypeId): boolean {
+        const answer = this.rows.layoutCopies(type);
+        if (answer !== null) return answer;
+        if (laidOut(this.types.kind(type))) throw new Error("The program does not use this type");
+        return offersCopy(this.types, type, explicitCopy);
     }
 
     site(origin: Origin): Site {
