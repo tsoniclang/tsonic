@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
-import { allowed, host, portable } from "./inventory.ts";
+import { allowed, host, portable, standalone } from "./inventory.ts";
 
 const inputs = new Set([...portable, ...host]);
 
@@ -91,7 +91,8 @@ test("the driver supplies every portable body and host declaration in root order
         .filter(entry => !entry.isDirectory())
         .map(entry => relative("src", join(entry.parentPath, entry.name)).replaceAll(sep, "/"));
     assert.equal(inputs.size, portable.length + host.length);
-    assert.deepEqual(files.sort(), [...portable].sort());
+    assert.deepEqual(files.sort(), [...portable, ...standalone].sort());
+    for (const file of standalone) assert.equal(dependencies(file, readFileSync(join("src", file), "utf8")).size, 0, file);
     const project = await frontend();
     assert.equal(project.spec.prelude, false);
     assert.deepEqual(project.spec.roots, [...portable, ...host]);

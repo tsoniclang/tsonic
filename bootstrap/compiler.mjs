@@ -1,3 +1,4 @@
+import { catalog } from "./catalog.mjs";
 import { digest, pin, unpack } from "./archive.mjs";
 import { loadCompiler } from "./load.mjs";
 import { frontend, check, describe } from "./project.mjs";
@@ -8,13 +9,13 @@ export async function compile(directory, temp, options = {}) {
     if (options.target && options.bootstrap !== pin.integrity) throw Error("Mismatched bootstrap versions");
     const compiler = await unpack(temp);
     const provider = await runtime(compiler);
-    const input = await frontend();
+    const api = await loadCompiler(compiler);
+    const input = await frontend(undefined, await catalog(api, temp));
     const modules = input.spec.modules;
     if (digest(JSON.stringify(modules)) !== pin.frontendContracts) throw Error("Unexpected frontend contracts");
     if (options.target && digest(JSON.stringify([...modules, ...options.contracts])) !== provider.contracts) {
         throw Error("Unexpected target contracts");
     }
-    const api = await loadCompiler(compiler);
     const checked = await check(api, input, options);
     const summary = describe(api, checked.result);
     if (api.outcomeKind(checked.result) !== "Accepted") throw Error(summary);

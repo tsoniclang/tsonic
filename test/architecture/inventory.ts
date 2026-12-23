@@ -3,6 +3,8 @@ export const host = [
     "platform/choice.ts", "platform/core.ts", "platform/ieee.ts", "platform/input.ts", "platform/list.ts", "platform/names.ts",
     "platform/strings.ts", "platform/unicode.ts", "platform/utf8.ts", "platform/wide.ts", "platform/words.ts",
 ];
+// Compiled by itself, before the compiler has a platform. No other source imports it.
+export const standalone = ["platform/catalog.ts"];
 export const portable = [
     "index.ts",
     "base/arena.ts", "base/digits.ts", "base/graph.ts", "base/id-list.ts", "base/id-sets.ts", "base/id.ts",
