@@ -2,9 +2,9 @@
 
 [Design index](README.md) · [Compiler stages](../HLD.md) · [Language](../LANGUAGE.md) · [External declarations](../BOUNDARIES.md)
 
-State: proposed. Nothing in this file is built. Section 11 lists what is still to be decided or measured.
+State: proposed. Nothing in this file is built. Section 10 lists what is still to be decided or measured.
 
-How an import finds its module, how one program has different files for different targets, and how the types of a library of the platform reach the checker. The rules hold for every target and every library. No library and no target has a rule of its own.
+How an import finds its module, and how one program has different files for different targets. What a target tells the checker about a library is in [part 14](14-descriptions.md). The rules hold for every target and every library. No library and no target has a rule of its own.
 
 ## 1. Terms
 
@@ -13,7 +13,7 @@ How an import finds its module, how one program has different files for differen
 | package | a folder with Tsonic sources and a name. The project that is compiled is a package. A library written in Tsonic is a package. Both have the same form. |
 | target | what a backend produces code for. It has a short name, for example `js` or `cil`. |
 | module | one source, identified by (package, logical path) |
-| logical path | the path of a file below `src` or below `targets/<target>`, for example `text/render.ts` |
+| logical path | the path of a file below `src` without the name of a target, for example `text/render.ts` |
 | library name | the text of an import that does not start with `./` or `../` |
 | described module | a module without a file. A target describes it in memory from the library of the platform. |
 | native file | a file in a language of the platform that implements external declarations |
@@ -29,46 +29,93 @@ How an import finds its module, how one program has different files for differen
 
 ## 3. Form of a package
 
-    package.json              name, version, and the field "tsonic"
-    src/                      modules for all targets
-    targets/<target>/         modules and native files for one target
+All languages share one folder. The files of a target stand beside the files that they belong to, not in a folder of their own.
 
-    "tsonic": { "targets": ["js", "cil"], "main": "main.ts" }
+    package.json   app.csproj   pixi.toml   Cargo.toml   tsconfig.json
+    src/
+        main.ts
+        text/
+            shared.ts           for all targets
+            markdown.ts         what every target offers
+            markdown.js.ts      the code for JavaScript
+            markdown.cil.ts     the code for .NET
+            render.ts           declares a native function
+            render.mjs  render.cs  render.mojo  render.rs
+    out/<target>/               the output of a build, never edited
+
+    "tsonic": { "main": "src/main.ts", "targets": ["js", "cil"] }
 
 | Rule | |
 | --- | --- |
 | P1 | `targets` lists the targets that the package is made for. It is checked for these and can be used for these only. |
 | P2 | `main` is the module with the function `main`. A library has no `main`. Its module `index.ts` answers to the name of the package, and `part.ts` to the name followed by `/part`. |
 | P3 | Versions of libraries are in the file that the platform has for them: `package.json`, `.csproj`, `pixi.toml`, `Cargo.toml`. A Tsonic source and the field `tsonic` never contain a version of a library. |
-| P4 | A folder in `targets` whose name is not in the list is an error. |
+| P4 | `name.<target>.ts` belongs to a target if `<target>` is in the list. Any other name with a point, such as `name.test.ts`, is an ordinary module. |
+| P5 | The project files of the platforms stand in the root of the package, and each tool reads its own. A build writes only below `out/<target>` and where the tool of the platform puts its own files. |
+
+**Configuration.** Everything has a default, and the project can change it in the field `tsonic`:
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `main` | none: a library | the module with the function `main` |
+| `targets` | required | a list of names, or an object with settings for each target |
+| `source` | `src` | the folder with the sources |
+| `files` | `{path}.{target}` | where the file of a target for a module is. Another choice is `{target}/{path}`: `src/cil/text/markdown.ts`. |
+| `native` | `{path}` | where a native file is. Another choice is `{target}/{path}`. |
+| `output` | `out/{target}` | where a build writes |
+
+    "tsonic": {
+        "main": "src/main.ts",
+        "targets": { "js": {}, "cil": { "output": "build/dotnet", "project": "app.csproj" } }
+    }
+
+- `output` can also be set for one target. What else a target accepts, such as `project`, belongs to its backend.
+- A project has one pattern for `files` and one for `native`. So there is still only one place for each file, and no search.
+- A field or a placeholder that is not known is an error.
+- A relative import always counts from the place where the file is, for every pattern. So Node, TypeScript and Tsonic find the same file.
+- Two paths that lead to files of the same module are the same module: from `src/cil/text/markdown.ts` the import `../../text/shared.ts` is `text/shared.ts`.
+- P4 speaks of the default pattern. For another pattern the same rule holds for the names that this pattern makes.
+
+**Reason for one folder.** Every tool finds a relative path from the place of the file. With a separate folder `targets/js`, the import `./shared.ts` in a file of the target points to a file that is not there: Node reports ERR_MODULE_NOT_FOUND and TypeScript TS2307. Beside each other the same import works in Node, in an editor and in the compiler, without a setting. Tried with TypeScript 6.0, Node, .NET 11, Mojo 1.0 and Rust 1.98 in one folder.
 
 ## 4. The file of a module
 
-For the target `t` and the logical path `p`:
+For the target `t` and the logical path `p.ts`:
 
 | Files | Module in force | Condition |
 | --- | --- | --- |
-| only `src/p` | `src/p` | |
-| `src/p` and `targets/t/p` | `targets/t/p` | it fits the form of `src/p`, see below |
-| only `targets/t/p` | `targets/t/p` | only modules in `targets/t` import it (LINK09) |
+| only `p.ts` | `p.ts` | |
+| `p.ts` and `p.t.ts` | `p.t.ts` | it fits the form of `p.ts`, see below |
+| only `p.t.ts` | `p.t.ts` | only modules for `t` import it (LINK09) |
 | none | | LINK01 |
 
-The identity of the module does not contain the folder. A relative import starts at the logical path of its module. So `./helper.ts` means the same in `src/a.ts` and in `targets/js/a.ts`.
+The identity of the module is `p.ts` in all cases. An import always writes `./p.ts`. An import of `./p.t.ts` is LINK01 with the name to write instead.
 
-**Form.** The exported names of `src/p` with their kinds, types and rules. `targets/t/p` must have the same exports with the same types, parameter by parameter, including access, origins and bounds. Exported classes are compared by their public members. It may not have more or fewer. A difference is LINK08 at the export in the file of the target, related to the one in `src`.
+**Form.** The exported names of `p.ts` with their kinds, types and rules. `p.t.ts` must have the same exports with the same types, parameter by parameter, including access, origins and bounds. Exported classes are compared by their public members. It may not have more or fewer. A difference is LINK08 at the export in the file of the target, related to the one in `p.ts`.
 
-If a file of the target is in force, only the headers of `src/p` are resolved, not its bodies. A library name that only its bodies use is not asked for.
+If a file of the target is in force, only the headers of `p.ts` are resolved, not its bodies. A library name that only its bodies use is not asked for.
 
-**Native files.** A module in force can contain external declarations (`declare function`). They are implemented by the native file of the same logical path in `targets/t`, with an ending that the target names, for example `.mjs` or `.cs`. A missing file or a missing function is an error of the target at the declaration.
+**Native files.** A module in force can contain external declarations (`declare function`, `declare class`). They are implemented by the native file beside it with the same name and an ending that the target names: `.mjs`, `.cs`, `.mojo`, `.rs`. The build of the target compiles it into the program. A missing file or a missing function is an error of the target at the declaration.
 
-| Case | `src` | `targets/js` | `targets/cil` |
-| --- | --- | --- | --- |
-| same code everywhere | `path.ts` | | |
-| own code on one target | `sort.ts` | | `sort.ts` |
-| own code on every target | `markdown.ts` with `declare function` | `markdown.ts` | `markdown.ts` |
-| native code on every target | `render.ts` with `declare function` | `render.mjs` | `render.cs` |
+| Case | for all | for one target |
+| --- | --- | --- |
+| same code everywhere | `path.ts` | |
+| own code on one target | `sort.ts` | `sort.cil.ts` |
+| own code on every target | `markdown.ts` with declarations | `markdown.js.ts`, `markdown.cil.ts` |
+| native code on every target | `render.ts` with declarations | `render.mjs`, `render.cs` |
 
 There is no fifth case, and no list of replacements in a configuration file.
+
+**Editors and tools of the platforms:**
+
+| Tool | What it needs |
+| --- | --- |
+| TypeScript, VS Code | `"moduleSuffixes": [".js", ""]` in `tsconfig.json`: the editor opens the file of that target. One further `tsconfig.<target>.json` for each other target. |
+| .NET, C# in an editor | the `.csproj` takes `src/**/*.cs` and the output for .NET, and leaves out `node_modules` |
+| Mojo | `src` as a folder for imports |
+| Rust | the crate in `out/rust` refers to the native files with `#[path]`, so they are edited in place |
+
+`tsonic new` writes these files once, and they belong to the project after that. TypeScript does not know the rules of Tsonic nor a name such as `"System.IO"`. An editor shows these correctly only with a language server for Tsonic. That is a later work, and it uses the stage of section 7.
 
 ## 5. Imports
 
@@ -93,15 +140,17 @@ The answer depends on (package that asks, name, target). It is asked for once an
 
 Both are asked. No answer is LINK07 with the reasons that both give, for example "not in node_modules". Two answers are LINK02 with both places. A shared library can state a prefix for its names instead of a package name. `node:` is the prefix of one of them. The compiler and the targets treat it like any other.
 
-**A shared library is a package.** It follows sections 3 and 4 and has no other rights. Its `src` is the same for all targets, so its names and types are too.
+**A shared library is a package.** It follows sections 3 and 4 and has no other rights. Its modules for all targets give its names and types, so these are the same everywhere.
 
 ## 7. Collecting
 
 A stage before the check. The compiler says what it needs, and the caller supplies it.
 
-    sources -> requests -> caller adds modules -> requests -> ... -> no request -> check
+    1. sources -> wanted -> files, Tsonic packages -> wanted -> ... until only names of the target are left
+    2. all of these at once -> the target -> descriptions
+    3. check
 
-    export class WantedRow {
+    export class WantedModule {
         readonly instance: string;      // the package that asks
         readonly module: string;        // the first module that asks
         readonly start: uint32;         // the import in it
@@ -110,93 +159,51 @@ A stage before the check. The compiler says what it needs, and the caller suppli
         readonly names: List<string>;   // the exports that are used, sorted
     }
 
-    export function wanted(project: mut<SourceProject>): List<WantedRow>;
+    export function wanted(project: mut<SourceProject>): List<WantedModule>;
+    export function spelledMembers(project: SourceProject): List<string>;
     export function answerUnknown(project: mut<SourceProject>, instance: string, specifier: string, reason: string): void;
 
 - `wanted` parses only modules that were added since the last call and keeps the result for the check. No source is parsed twice.
 - The rows have the order of the modules and of the imports in them. The same project gives the same rows.
 - For `import * as n` the names are those that stand behind `n.`.
-- A request can come back with more names, if a module that was added later uses them. The caller then replaces the described module by a larger one. Names never disappear, so this ends.
-- The caller answers with `addModule` and `mapModule`, or with `answerUnknown`. The compiler reads no file and calls no function of the caller.
+- `spelledMembers` gives every name that stands behind a point anywhere in the sources, once and sorted. A member that is not in this list cannot be used by the program. So a target describes only members with these names, and a type with 700 members becomes one with a few. The list is known when step 1 ends, so one question to the target is enough.
+- The caller answers with `addModule`, `mapModule` and the functions of part 14, or with `answerUnknown`. The compiler reads no file and calls no function of the caller.
 - `checkSource` on a project with open requests reports them as LINK01 or LINK07.
 
-## 8. Describing a library
+## 8. Building
 
-A target implements one function. It is the whole interface between a target and the check:
+Two steps. Tsonic translates, and the tool of the platform compiles.
 
-    describe(name, from, exports) -> Unknown(reason) | Description
-
-    Description
-        identity      the library and its version, for messages and for a cache
-        source        Tsonic text: classes, interfaces, functions, type aliases, constants
-        exceptions    rules that differ from the standard ones of section 9
-        links         for each external declaration what implements it. Only the backend reads this.
-        omitted       (export, member or null, reason) for everything that has no form in Tsonic
+| Target | Before: install libraries | 1. `tsonic build <target>` writes | 2. The tool of the platform |
+| --- | --- | --- | --- |
+| js | `npm install` | modules in `out/js` | none, Node runs them |
+| cil | `dotnet restore` | IL and a project file in `out/cil` | `dotnet publish`, with NativeAOT |
+| mojo | `pixi install` | Mojo modules in `out/mojo` | `mojo build` |
+| rust | `cargo fetch` | a crate in `out/rust` | `cargo build` |
 
 | Rule | |
 | --- | --- |
-| D1 | `source` is ordinary Tsonic. It is parsed, named and checked like a file. A finding in it is IN10, a defect of the target, and never a finding of the program. |
-| D2 | It contains every name of `exports` that the library has, or `omitted` names it. |
-| D3 | Every type in a signature is described, imported from another described module, or a type of the language. |
-| D4 | Names keep the spelling of the library. |
-| D5 | The use of something in `omitted` is LINK10 at the use, with the reason. |
-| D6 | The same library, version and `exports` give the same text. |
-| D7 | The target reads the library. It never runs it. |
+| B1 | `tsonic build` never starts the compiler of a platform. To describe a library it can start a tool of the platform that reads it (part 14). |
+| B2 | Native files are compiled in step 2 and in place. They are not copied or changed. The output refers to them. |
+| B3 | Settings of a platform stay in its project file. There is no field in `tsonic` for them. |
+| B4 | The output is complete: step 2 needs no part of Tsonic except the runtime that the output refers to. |
+| B5 | What the check accepted, step 2 has to accept. An error of the platform compiler in a file of the output is a defect of the backend or of a description, not of the program. |
+| B6 | Tsonic and Node share the one `package.json` and `node_modules` of the package. The output in `out/js` belongs to the same package, so an import of a library is found from there. No folder below the root has a `package.json`. |
 
-**How forms are translated:**
+For .NET the `.csproj` in the root is a library with the C# files and the packages from NuGet. The project in `out/cil` refers to it and contains the start of the program. So C# never refers to Tsonic by name: it gets functions as arguments.
 
-| In the library | In the description |
-| --- | --- |
-| function, static method | function, static method |
-| object with identity | a class without public constructor fields that is `ImplicitlyCopyable`: a handle. A copy is the same object. |
-| constructor, method | constructor, method |
-| property | a method that reads it, and an overload with one parameter that writes it |
-| optional or default parameters | overloads |
-| a value that can be missing | `T \| null` |
-| parameter that the function changes (`ref`, `out`, `&mut`) | `mut<T>` |
-| function as an argument | a function type |
-| interface | interface |
-| base class | the class has the inherited members, and a function converts a handle to the base class |
-| generic type or function | the same, with the bounds that Tsonic has |
-| a class that a program must derive from | left out: "needs a subclass, write a native file" |
-| reflection, dynamic values, pointers, `any` | left out |
-
-**Handles.** A library object can be held in several places, for example a stream by a writer and by the program. Its class has no fields that Tsonic can see, so a copy of the handle has nothing to share or to protect. All rules of ownership stay as they are. A class whose object must be closed can have `@drop` or `@finish` only if the target knows that it has one owner. It is then not copyable.
-
-## 9. Standard rules for external declarations
-
-A contract does not have to be written. The declaration gives the rules, and they are the careful ones:
-
-| Fact | Standard | Reason |
-| --- | --- | --- |
-| can fail | yes | |
-| calls back | yes, at any time | |
-| thread | the one that calls | |
-| parameter `T`, `borrow<T>` | not changed and not kept | |
-| parameter `mut<T>` | replaced, on success and on failure; not kept | `mut` allows no less |
-| parameter `owned<T>` | kept | the caller has given it away |
-| parameter that is copied when it is passed | kept | the copy belongs to the callee |
-| function type | called during the call. With `owned` it is kept and called at any time. | |
-
-The declaration is a promise of who wrote it. A native function that keeps an object has to take it as `owned`, or as a handle. A target that does not know whether a function keeps an object that is not a handle describes the parameter as `owned`.
-
-**Exceptions** state something better than the standard, such as "cannot fail", or a condition that needs `unsafe`. A target gives them with the description. For a native file they are in `<name>.rules.json` beside the declaration, with one row for each function by name and position among its overloads. They replace the offsets and the copied text of the contract file of today.
-
-`signatures/external` makes the standard rules from the header. One place decides, for native files and for descriptions.
-
-## 10. Files
+## 9. Files
 
 **tsonic/src**, relative to `src`:
 
 | File | Owns | Excludes |
 | --- | --- | --- |
 | project/wanted | requests: modules that are missing, with the names used | finding them |
-| project/answers | descriptions that were added: exceptions, omitted members, unknown names | reading a library |
+| project/answers | unknown names with their reason | reading a library |
 | names/relative | paths with both endings (changed) | library names |
 | names/namespaces | `import * as`: names behind a point | a value for a module |
 | names/closure | reads the parsed files of the collecting stage (changed) | parsing |
 | signatures/form | compares a file of a target with its form | choosing the file |
-| signatures/external | standard rules from a header (changed) | |
 
 `ExternalSite` and every key of an external declaration contain the package. Today they contain only the module, and two packages with a module of the same name get each other's functions.
 
@@ -204,45 +211,37 @@ The declaration is a promise of who wrote it. A native function that keeps an ob
 
 | File | Owns |
 | --- | --- |
-| command/package.mjs | the form of a package, P1 to P4 |
+| command/package.mjs | the form of a package, P1 to P5 |
 | command/files.mjs | the file of a module, section 4 |
 | command/libraries.mjs | finding a name, section 6 |
 | command/collect.mjs | the loop of section 7 |
-| command/target.mjs | the interface of section 8 and the check of an answer |
+| command/target.mjs | the interface of part 14 and the check of an answer |
 
 **A backend** adds a folder `libraries` beside `src`: `describe` and the readers for its platform. It imports nothing from `src`, and `src` nothing from it. For JavaScript: `packages.mjs` finds a package, `types.mjs` reads `.d.ts`, `forms.mjs` translates, `links.mjs` makes the links.
 
 **Tests that keep it generic:**
 1. No text in `tsonic/src` and `tsonic/command` contains the name or the prefix of a library or a target. The architecture test has the list.
-2. The tests of sections 4 to 9 use an invented target and invented libraries. They run without a backend.
-3. Every backend passes the same set of tests for `describe`: D1 to D7 with a small library of its platform.
-4. A shared library has the same names and types on every target. The build of the library compares them.
+2. The tests of this part and of part 14 use an invented target and invented libraries. They run without a backend.
+3. A shared library has the same names and types on every target. The build of the library compares them.
 
-## 11. Codes, and what is open
+## 10. Codes, and what is open
 
 | Code | Rule |
 | --- | --- |
 | LINK07 | no package and no library of the target has this name |
-| LINK08 | the file of the target does not have the form of the file in `src` |
+| LINK08 | the file of the target does not have the form of the module for all targets |
 | LINK09 | a module for one target is imported by a module for all targets |
-| LINK10 | the library has this name, but it has no form in Tsonic |
-| IN10 | the answer of a target is not valid |
 
-**Tried with the compiler of today** (prototypes outside the repository): a project and a library with files for two targets; library names of npm, .NET, Rust and Mojo as texts; described modules in memory with classes, methods and constructors; a handle held by two library objects and one object of the program; C# and CIL in one NativeAOT program. The second target was a stand-in that ran on JavaScript.
+**Tried with the compiler of today** (prototypes outside the repository): a project and a library with files for two targets; the layout of section 3 with five tools; library names of npm, .NET, Rust and Mojo as texts; described modules in memory with classes, methods and constructors; a handle held by two library objects and one object of the program; C# and CIL in one NativeAOT program. The second target was a stand-in that ran on JavaScript.
 
 **To decide:**
 1. The prefix of the shared library for text, lists and maps.
 2. On JavaScript, whether `"fs"` without a prefix is Node's own module.
 3. Whether Tsonic packages are installed from npm for every target.
+4. The default for `files` and `native`, and that the settings are in `package.json`.
+5. Whether `tsonic build` only translates, as section 8 says, or can also start the tool of the platform.
 
-**To measure before this is agreed:**
-1. The time to check a large description. `System.IO.File` leads to about 320 types with 6,900 members.
-2. How much of ten common npm packages can be described.
-3. Whether a described class needs external methods in the language, or whether a class around external functions costs nothing after emission.
-4. What Mojo and Rust packages say about their types.
-
-## 12. Changes to the specification
+## 11. Changes to the specification
 
 - LANGUAGE, project and names, 2 and 3: both endings, library names, `import * as`, the collecting stage. The sentence "no host-loader fallback or filesystem search" stays.
-- BOUNDARIES, input: the declaration gives the standard rules, and a contract states exceptions. A declaration without an implementer is still refused.
 - Handbook: modules, external functions, targets, restrictions.
