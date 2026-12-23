@@ -179,7 +179,7 @@ export class BodyEvidence implements Evidence {
         while (true) {
             node = ungroup(this.syntax(), node);
             const part = this.syntax().production(node);
-            if (!is<Member>(part)) break;
+            if (!is<Member>(part) || this.demand.bindings.pointed(node)) break;
             if (depth !== null) names.append(part.name.of(node));
             node = part.receiver.of(node);
         }

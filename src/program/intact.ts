@@ -142,8 +142,11 @@ export class Intact {
         for (let position = definition.position; position < end; position += 1) {
             const node = new Id<Node>(position);
             const data = syntax.production(node);
-            if (!is<Identifier>(data)) continue;
             const header = body === null || position < body.position;
+            if (!is<Identifier>(data)) {
+                if (bindings.pointed(node)) this.valueName(bindings, id, node, header);
+                continue;
+            }
             const role = data.role;
             if (role.same(typeNameRole) || role.same(typeHeadName)) this.typeName(bindings, id, node, header);
             else if (role.same(valueNameRole) || role.same(constructorNameRole) || role.same(operatorBaseName)

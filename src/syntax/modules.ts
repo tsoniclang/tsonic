@@ -1,10 +1,11 @@
 import { linkNameRole } from "./leaves.js";
-import { ModuleAction, moduleImport, moduleTypeImport, moduleTypeExport, ordinaryLink, typeOnlyLink } from "./declaration-roles.js";
+import { ModuleAction, moduleImport, moduleTypeImport, moduleTypeExport, namespaceLink, ordinaryLink,
+    typeOnlyLink } from "./declaration-roles.js";
 import { ModulePath } from "./production.js";
 import { moduleList, moduleLink } from "./declaration-data.js";
 import { issueSYN05 } from "../diagnostics/codes.js";
 import { chargeLink } from "../diagnostics/dimensions.js";
-import { tokenComma, tokenEnd, tokenLBrace, tokenRBrace, tokenSemicolon, tokenString } from "./terminals.js";
+import { tokenComma, tokenEnd, tokenLBrace, tokenRBrace, tokenSemicolon, tokenStar, tokenString } from "./terminals.js";
 import type { Span } from "../source/span.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -102,21 +103,50 @@ function item(scanner: mut<Scanner>, events: mut<Completions>, form: ModuleActio
     return true;
 }
 
-export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder>, start: uint32,
-    form: ModuleAction, reports: mut<Reports>): boolean {
-    if (!scanner.kind().same(tokenLBrace)) return unsupported(scanner, reports, "ModuleList");
-    if (!reports.admitNodes(chargeLink, 1, scanner.range(start, scanner.end()))) return false;
+// `* as name`
+function namespace(scanner: mut<Scanner>, events: mut<Completions>, form: ModuleAction, reports: mut<Reports>): boolean {
+    const start = scanner.start();
+    if (!reports.admitNodes(chargeLink, 1, scanner.span()) || !scanner.scan(reports)) return false;
+    if (!keyword(scanner, "as")) return failure(scanner, reports, "As", "ModuleList");
     if (!scanner.scan(reports)) return false;
-    let events = new Completions();
+    const end = readAlias(scanner, events, form, reports);
+    if (end === null) return false;
+    const data = moduleLink(new Children(events, 0), namespaceLink);
+    events.close(data, scanner.range(start, end), 0);
+    return true;
+}
+
+// `{ name, name as other }`. The answer is the end of the closing brace.
+function names(scanner: mut<Scanner>, events: mut<Completions>, form: ModuleAction, reports: mut<Reports>): uint32 | null {
+    if (!scanner.scan(reports)) return null;
     while (true) {
-        if (!item(scanner, events, form, reports)) return false;
+        if (!item(scanner, events, form, reports)) return null;
         if (!scanner.kind().same(tokenComma)) break;
-        if (!scanner.scan(reports)) return false;
+        if (!scanner.scan(reports)) return null;
         if (scanner.kind().same(tokenRBrace)) break;
     }
-    if (!scanner.kind().same(tokenRBrace)) return failure(scanner, reports, "RBrace", "ModuleList");
-    let end = scanner.end();
-    if (!scanner.scan(reports)) return false;
+    if (!scanner.kind().same(tokenRBrace)) {
+        failure(scanner, reports, "RBrace", "ModuleList");
+        return null;
+    }
+    const end = scanner.end();
+    return scanner.scan(reports) ? end : null;
+}
+
+export function readModuleList(scanner: mut<Scanner>, builder: mut<SyntaxBuilder>, start: uint32,
+    form: ModuleAction, reports: mut<Reports>): boolean {
+    const whole = imports(form) && scanner.kind().same(tokenStar);
+    if (!whole && !scanner.kind().same(tokenLBrace)) return unsupported(scanner, reports, "ModuleList");
+    if (!reports.admitNodes(chargeLink, 1, scanner.range(start, scanner.end()))) return false;
+    let events = new Completions();
+    let end = start;
+    if (whole) {
+        if (!namespace(scanner, events, form, reports)) return false;
+    } else {
+        const closed = names(scanner, events, form, reports);
+        if (closed === null) return false;
+        end = closed;
+    }
     const path = keyword(scanner, "from") ? events.nextChild(0) : null;
     if (path !== null) {
         if (!scanner.scan(reports)) return false;

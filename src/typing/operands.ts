@@ -2,14 +2,14 @@ import { issueBODY05, issueLOCAL01, issueUNSAFE01 } from "../diagnostics/codes.j
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
-import { Absence, BinderValue, ClassValue, ConstantValue, Family, LocalValue } from "../names/symbol.js";
+import { Absence, BinderValue, ClassValue, ConstantValue, Family, LocalValue, NamespaceValue } from "../names/symbol.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { type Binary, type Unary } from "../syntax/expression.js";
 import { falseLiteral, Literal, literalThis, nullLiteral, trueLiteral } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
 import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEqual, unaryAwait, unaryGroupedExpression,
     unaryLogicalNot } from "../syntax/operation-roles.js";
-import { Identifier, TextLiteral } from "../syntax/production.js";
+import { TextLiteral } from "../syntax/production.js";
 import { Kind, kindAbsence, kindBoolean, kindNever, kindString, kindUnion, kindVoid } from "../types/domains.js";
 import { arithmeticFails, unaryFails } from "../types/faults.js";
 import { relationEqual, relationNotEqual } from "../types/operators.js";
@@ -79,10 +79,10 @@ export class Request implements ImplicitlyCopyable {
             const self = receiver(context, rows, this.node, reports);
             return self === null ? faulty(context, rows, this.node) : self;
         }
-        if (!is<Identifier>(data)) throw new Error("Expected a name");
+        if (!context.bindings.named(this.node)) throw new Error("Expected a name");
         const value = context.bindings.requireValue(this.node, reports);
         if (value === null) return faulty(context, rows, this.node);
-        if (is<CoreDeclaration>(value)) {
+        if (is<CoreDeclaration | NamespaceValue>(value)) {
             reports.report(Finding.expected(issueBODY05, syntax.span(this.node), null, "Callable"));
             return faulty(context, rows, this.node);
         }

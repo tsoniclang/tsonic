@@ -11,7 +11,6 @@ import { appendRow, createList, type List, popRow, rowCount } from "../platform/
 import { Arrow, Binary, Call, Conditional, Construct, Index, Member, Unary } from "../syntax/expression.js";
 import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGroupedExpression, unaryLogicalNot } from "../syntax/operation-roles.js";
 import type { NodeId } from "../syntax/node.js";
-import { Identifier } from "../syntax/production.js";
 import { FieldHeader } from "../signatures/publication.js";
 import { bits, comparison, shift } from "../syntax/operators.js";
 import { kindFloat64, kindInt32, kindNever, kindUInt32 } from "../types/domains.js";
@@ -178,9 +177,10 @@ class Spine {
         const callee = data.callee.of(invocation.call);
         const site = ungroup(syntax, callee);
         const form = syntax.production(site);
-        if (!is<Member>(form)) {
-            const name = is<Identifier>(form) ? context.bindings.value(site) : null;
-            if (!is<Identifier>(form) || !is<Family | CoreDeclaration>(name)) {
+        const direct = context.bindings.named(site);
+        if (direct || !is<Member>(form)) {
+            const name = direct ? context.bindings.value(site) : null;
+            if (!is<Family | CoreDeclaration>(name)) {
                 this.push(new Through(invocation, callee));
                 this.push(new Request(callee, null, invocation.checked,false));
                 return;
@@ -204,7 +204,7 @@ class Spine {
         const receiver = form.receiver.of(site);
         const name = form.name.of(site);
         const root = ungroup(syntax, receiver);
-        const binding = is<Identifier>(syntax.production(root)) ? context.bindings.value(root) : null;
+        const binding = context.bindings.named(root) ? context.bindings.value(root) : null;
         if (context.bindings.finFactory(invocation.call) !== null) {
             const selected = invocation.factory(context, callee, reports);
             this.arguments(context, rows, invocation, selected, reports);
@@ -359,7 +359,7 @@ class Spine {
             this.push(new Subscript(node));
             this.push(request.child(data.index.of(node), context.headers.types().existingPrimitive(kindUInt32)));
             this.push(request.child(data.receiver.of(node), null));
-        } else if (is<Member>(data)) {
+        } else if (is<Member>(data) && !context.bindings.pointed(node)) {
             const receiver = data.receiver.of(node);
             this.base = ungroup(syntax, receiver);
             this.push(new SelectField(node, data.name.of(node)));

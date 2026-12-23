@@ -10,7 +10,6 @@ import type { ExternalRules } from "../source/external.js";
 import type { Span } from "../source/span.js";
 import { Arrow, Call } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
-import { Identifier } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric } from "../types/domains.js";
 import { isMinimum } from "../types/faults.js";
@@ -42,7 +41,7 @@ export function acknowledged(context: Context, whole: Invocation, reports: mut<R
         return null;
     }
     const name = ungroup(syntax, data.callee.of(call));
-    if (is<Identifier>(syntax.production(name))) {
+    if (context.bindings.named(name)) {
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
         if (!is<Family>(value)) {

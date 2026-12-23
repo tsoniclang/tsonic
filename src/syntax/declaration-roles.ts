@@ -68,6 +68,7 @@ export type { LinkRole };
 
 export const ordinaryLink = new LinkRole("Link");
 export const typeOnlyLink = new LinkRole("TypeLink");
+export const namespaceLink = new LinkRole("NamespaceLink");
 
 class SequenceRole implements ImplicitlyCopyable {
     readonly label: NodeKind;
