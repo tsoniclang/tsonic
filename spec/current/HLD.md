@@ -170,7 +170,9 @@ A loan says two things that can differ: what it may **reach**, and what it **exc
 | the value of an entry in a map | this value | the whole map |
 | the source of a loop, for reading | - | every change of the source, on every way until the loop is left, also if the item is not used |
 
-So with `let v: mut<int32> = m["a"]`, the statement `m["b"] = 2` is refused while `v` is in use, and `v = 3` is allowed. New steps of a place say this in core: a part, a half with its split, an entry. Each states what it reaches and what it excludes, and each operation states which places it can move or invalidate. Verify compares these facts and never the name of a type. Only a split that succeeded gives the proof for two halves. `Pin` allows changes inside its place, so it is not enough for the source of a loop.
+So with `let v: mut<int32> = m["a"]`, the statement `m["b"] = 2` is refused while `v` is in use, and `v = 3` is allowed. A loan that is made from another loan keeps what that one excludes, as long as it lives itself. If `p` is lent from the field `v.count`, and `v` from the entry `m["a"]`, the whole map stays excluded while `p` is in use. The exception for the two halves of a split is kept in the same way.
+
+New steps of a place say this in core: a part, a half with its split, an entry. Each states what it reaches and what it excludes, and each operation states which places it can move or invalidate. Verify compares these facts and never the name of a type. Only a split that succeeded gives the proof for two halves. `Pin` allows changes inside its place, so it is not enough for the source of a loop.
 
 **Ways to go through values** *(not built)*. There is one `Loop` and one walker. What differs is how the loop goes on, and that is written in core. A backend never derives it from a type. ([Iteration](lld/15-iteration-and-async.md))
 
@@ -178,7 +180,7 @@ So with `let v: mut<int32> = m["a"]`, the statement `m["b"] = 2` is refused whil
 | --- | --- | --- |
 | array, list, slice, `Indexed` | a number. The count is read once. Only for the first three are the places proved; `at` of a class stays a call that can fail. | a loan of the element |
 | `string`, `Map`, `Set` | a cursor: one built-in call that gives the next place or the end. A cursor in a text moves by whole characters. One in a map skips the gaps of removed entries, so a loop costs as much as there are entries and gaps. | a character as a `uint32`, or loans of the key and the value in the source itself |
-| `Sequence`, `AsyncSequence` | the step of a sequence, a new operation with three results: an item, the end, an error. It closes the sequence once. For an `AsyncSequence` the step is a suspension, and verify sees it as one. | an owned value. It can be `null`, and that is not the end. |
+| `Sequence`, `AsyncSequence` | the step of a sequence, a new operation with three results: an item, the end, an error. After an item the sequence is open: `continue` ends the item and asks for the next one, and leaving the loop early ends the item and closes the sequence once. After the end or an error there is nothing to close. For an `AsyncSequence` the step is a suspension, and verify sees it as one. | an owned value. It can be `null`, and that is not the end. |
 
 The loan of an item ends before the loop goes on. The cursor belongs to the loop.
 
