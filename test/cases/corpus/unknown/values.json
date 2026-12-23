@@ -1,0 +1,219 @@
+{
+  "rules": [
+    {
+      "rule": "each question answers for its own kind and gives null for the others",
+      "cases": [
+        {
+          "name": "a-text",
+          "source": [
+            "export function text(): string | null { return Unknown.from(\"a\").asString(); }",
+            "export function truth(): boolean | null { return Unknown.from(\"true\").asBoolean(); }",
+            "export function number(): int32 | null { return Unknown.from(\"3\").asNumber<int32>(); }",
+            "export function absent(): boolean { return Unknown.from(\"\").isAbsent(); }"
+          ],
+          "library": true,
+          "accepted": ["text", "truth", "number", "absent"],
+          "calls": [
+            { "call": "text", "gives": "a" },
+            { "call": "truth", "gives": null },
+            { "call": "number", "gives": null },
+            { "call": "absent", "gives": false }
+          ]
+        },
+        {
+          "name": "a-truth-value",
+          "source": [
+            "export function text(): string | null { return Unknown.from(false).asString(); }",
+            "export function truth(): boolean | null { return Unknown.from(false).asBoolean(); }",
+            "export function number(): int32 | null { return Unknown.from(true).asNumber<int32>(); }",
+            "export function absent(): boolean { return Unknown.from(false).isAbsent(); }"
+          ],
+          "library": true,
+          "accepted": ["text", "truth", "number", "absent"],
+          "calls": [
+            { "call": "text", "gives": null },
+            { "call": "truth", "gives": false },
+            { "call": "number", "gives": null },
+            { "call": "absent", "gives": false }
+          ]
+        },
+        {
+          "name": "a-number",
+          "source": [
+            "export function text(): string | null { return Unknown.from(0).asString(); }",
+            "export function truth(): boolean | null { return Unknown.from(0).asBoolean(); }",
+            "export function number(): int32 | null { return Unknown.from(0).asNumber<int32>(); }",
+            "export function absent(): boolean { return Unknown.from(0).isAbsent(); }"
+          ],
+          "library": true,
+          "accepted": ["text", "truth", "number", "absent"],
+          "calls": [
+            { "call": "text", "gives": null },
+            { "call": "truth", "gives": null },
+            { "call": "number", "gives": 0 },
+            { "call": "absent", "gives": false }
+          ]
+        },
+        {
+          "name": "no-value",
+          "source": [
+            "export function text(): string | null { return Unknown.from(null).asString(); }",
+            "export function truth(): boolean | null { return Unknown.from(null).asBoolean(); }",
+            "export function number(): int32 | null { return Unknown.from(undefined).asNumber<int32>(); }",
+            "export function absent(): boolean { return Unknown.from(null).isAbsent(); }"
+          ],
+          "library": true,
+          "accepted": ["text", "truth", "number", "absent"],
+          "calls": [
+            { "call": "text", "gives": null },
+            { "call": "truth", "gives": null },
+            { "call": "number", "gives": null },
+            { "call": "absent", "gives": true }
+          ]
+        },
+        {
+          "name": "computed-values",
+          "source": [
+            "export function text(a: string): string | null { return Unknown.from(`${a}!`).asString(); }",
+            "export function number(a: int32): int32 | null { return Unknown.from(checked(a + 1)).asNumber<int32>(); }",
+            "export function truth(a: int32): boolean | null { return Unknown.from(a > 1).asBoolean(); }"
+          ],
+          "library": true,
+          "accepted": ["text", "number", "truth"],
+          "calls": [
+            { "call": "text", "with": ["a"], "gives": "a!" },
+            { "call": "number", "with": [1], "gives": 2 },
+            { "call": "truth", "with": [2], "gives": true }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a number is given only as a type that has exactly this number",
+      "cases": [
+        {
+          "name": "from-float64",
+          "source": [
+            "export function byte(a: float64): uint8 | null { return Unknown.from(a).asNumber<uint8>(); }",
+            "export function whole(a: float64): int32 | null { return Unknown.from(a).asNumber<int32>(); }",
+            "export function single(a: float64): float32 | null { return Unknown.from(a).asNumber<float32>(); }",
+            "export function same(a: float64): float64 | null { return Unknown.from(a).asNumber<float64>(); }"
+          ],
+          "library": true,
+          "accepted": ["byte", "whole", "single", "same"],
+          "calls": [
+            { "call": "byte", "with": [255], "gives": 255 },
+            { "call": "byte", "with": [256], "gives": null },
+            { "call": "byte", "with": [-1], "gives": null },
+            { "call": "whole", "with": [3], "gives": 3 },
+            { "call": "whole", "with": [3.5], "gives": null },
+            { "call": "whole", "with": [2147483648], "gives": null },
+            { "call": "whole", "with": [{ "float": "-0" }], "gives": null },
+            { "call": "whole", "with": [{ "float": "NaN" }], "gives": null },
+            { "call": "whole", "with": [{ "float": "Infinity" }], "gives": null },
+            { "call": "single", "with": [0.5], "gives": 0.5 },
+            { "call": "single", "with": [0.1], "gives": null },
+            { "call": "single", "with": [1e+300], "gives": null },
+            { "call": "single", "with": [{ "float": "-0" }], "gives": { "float": "-0" } },
+            { "call": "single", "with": [{ "float": "NaN" }], "gives": { "float": "NaN" } },
+            { "call": "single", "with": [{ "float": "-Infinity" }], "gives": { "float": "-Infinity" } },
+            { "call": "same", "with": [0.1], "gives": 0.1 }
+          ]
+        },
+        {
+          "name": "from-integers",
+          "source": [
+            "export function wide(a: int64): float64 | null { return Unknown.from(a).asNumber<float64>(); }",
+            "export function same(a: int64): int64 | null { return Unknown.from(a).asNumber<int64>(); }",
+            "export function unsigned(a: int64): uint64 | null { return Unknown.from(a).asNumber<uint64>(); }",
+            "export function small(a: uint64): int8 | null { return Unknown.from(a).asNumber<int8>(); }"
+          ],
+          "library": true,
+          "accepted": ["wide", "same", "unsigned", "small"],
+          "calls": [
+            { "call": "wide", "with": [{ "integer": "9007199254740992" }], "gives": 9007199254740992 },
+            { "call": "wide", "with": [{ "integer": "9007199254740993" }], "gives": null },
+            { "call": "same", "with": [{ "integer": "9007199254740993" }], "gives": { "integer": "9007199254740993" } },
+            { "call": "unsigned", "with": [{ "integer": "-1" }], "gives": null },
+            { "call": "small", "with": [{ "integer": "127" }], "gives": 127 },
+            { "call": "small", "with": [{ "integer": "128" }], "gives": null }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an Unknown is a value of its own beside null and string",
+      "cases": [
+        {
+          "name": "no-value-inside-is-present",
+          "source": [
+            "function pick(kind: int32): Unknown | null { return kind === 0 ? null : kind === 1 ? Unknown.from(null) : Unknown.from(\"a\"); }",
+            "export function kind(a: int32): string { const v = pick(a); if (v === null) return \"nothing\"; return v.isAbsent() ? \"absent\" : v.asString() ?? \"other\"; }"
+          ],
+          "library": true,
+          "accepted": ["kind"],
+          "calls": [
+            { "call": "kind", "with": [0], "gives": "nothing" },
+            { "call": "kind", "with": [1], "gives": "absent" },
+            { "call": "kind", "with": [2], "gives": "a" }
+          ]
+        },
+        {
+          "name": "a-text-inside-is-not-the-string",
+          "source": [
+            "function pick(inside: boolean): Unknown | string { return inside ? Unknown.from(\"a\") : \"a\"; }",
+            "export function kind(inside: boolean): string { const v = pick(inside); return is<string>(v) ? \"text\" : \"unknown\"; }"
+          ],
+          "library": true,
+          "accepted": ["kind"],
+          "calls": [{ "call": "kind", "with": [true], "gives": "unknown" }, { "call": "kind", "with": [false], "gives": "text" }]
+        }
+      ]
+    },
+    {
+      "rule": "it is held and copied",
+      "cases": [
+        {
+          "name": "in-a-field-a-list-and-a-map",
+          "source": [
+            "class Row { value: Unknown; constructor(value: Unknown) { this.value = value; } }",
+            "export function all(): string {",
+            "    const row = new Row(Unknown.from(\"a\"));",
+            "    const list = [row.value, Unknown.from(2)];",
+            "    let map = new Map<string, Unknown>();",
+            "    map.set(\"k\", list[1]);",
+            "    const again = list[0];",
+            "    const number = map[\"k\"].asNumber<int32>();",
+            "    return `${again.asString() ?? \"none\"}${row.value.asString() ?? \"none\"}${number ?? 0}`;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["all"],
+          "calls": [{ "call": "all", "gives": "aa2" }]
+        },
+        {
+          "name": "replaced",
+          "source": "export function last(): int32 | null { let v = Unknown.from(\"a\"); v = Unknown.from(7); return v.asNumber<int32>(); }",
+          "library": true,
+          "accepted": ["last"],
+          "calls": [{ "call": "last", "gives": 7 }]
+        },
+        {
+          "name": "in-a-shared",
+          "source": "export function f(v: Unknown): string | null { const s = new Shared<Unknown>(v); return s.value.asString(); }",
+          "library": true,
+          "accepted": ["f"]
+        },
+        {
+          "name": "a-class-of-the-program-with-this-name",
+          "source": [
+            "class Unknown { x: int32; constructor() { this.x = 1; } }",
+            "export function f(): int32 { return new Unknown().x; }"
+          ],
+          "library": true,
+          "accepted": ["f"]
+        }
+      ]
+    }
+  ]
+}

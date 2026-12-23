@@ -243,8 +243,8 @@
       "cases": [
         {
           "name": "construction-rejects-missing-identities-crossed-1",
-          "source": "class Point {} class Pair<T,U> {} function f():void { new Unknown(); }export function main(): void {}",
-          "refused": [{ "code": "BIND04", "at": "Unknown", "start": 58, "end": 65 }]
+          "source": "class Point {} class Pair<T,U> {} function f():void { new Missing(); }export function main(): void {}",
+          "refused": [{ "code": "BIND04", "at": "Missing", "start": 58, "end": 65 }]
         },
         {
           "name": "construction-rejects-missing-identities-crossed-2",

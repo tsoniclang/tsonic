@@ -114,6 +114,7 @@ export const issueUNSAFE01 = new DiagnosticCode("UNSAFE01", 94);
 export const issueUNSAFE02 = new DiagnosticCode("UNSAFE02", 95);
 export const issueUNSAFE03 = new DiagnosticCode("UNSAFE03", 96);
 export const issueRESOURCE01 = new DiagnosticCode("RESOURCE01", 97);
+export const issueUNKNOWN01 = new DiagnosticCode("UNKNOWN01", 139);
 export const issueLOCK01 = new DiagnosticCode("LOCK01", 98);
 export const issueLOCK02 = new DiagnosticCode("LOCK02", 99);
 export const issueDROP01 = new DiagnosticCode("DROP01", 100);

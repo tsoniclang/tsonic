@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Tasks and sequences](09-concurrency.md) · [Resources](../RESOURCES.md) · [Ownership](../OWNERSHIP.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of` and `yield*` (section 1), async methods and arrows (section 2), async generators and `for await` (section 3), the text of an error (section 5), and generic code (section 7). The rest is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of` and `yield*` (section 1), async methods and arrows (section 2), async generators and `for await` (section 3), the text of an error (section 5), unknown values (section 6), and generic code (section 7). `Indexed<T>` is part of section 1. Nothing is left. A name or an operation that the text calls proposed can still change, in the design first.
 
 ## 1. `for…of`
 
@@ -240,6 +240,31 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 - It contains no loan and no duty. It is never `Sendable` or `Shareable`, also inside other types. A handle can become an `Unknown` only if its class is `Shareable`, because the library could use it on another thread while the program holds it. It cannot be a constant.
 - The checks ask only for the kinds of the table. There is no question for a class or for a field.
 - A program that uses no such library contains nothing of this.
+
+**What the text above leaves open**, and how it is built:
+
+- `from` takes a value of exactly one type. A `string | null` or another union is UNKNOWN01: the program tests it first. So every call has one conversion that the backend knows, and no test of a member is hidden in it. An `Unknown`, an array, a list, a function, an error, a value of a type parameter and an object of a class of the program are UNKNOWN01 too.
+- Of the classes of a library only a handle goes in, not a class with the category `value`: the table names handles only.
+- A number that is written without a type has the type that it has alone: `Unknown.from(3)` is an `int32`, `Unknown.from(2.5)` a `float64`.
+- `asNumber` needs exactly one type argument (SIG03), and it is a number type (RESOURCE01), as in `Atomic<T>`. A type parameter is refused as there.
+- `Unknown` has the low rank of every name of the language. `new Unknown()` is CALL05, any other member FIELD04.
+
+**What a backend does.** Every operation is a `Call` with a `BuiltInTarget` of the family `unknown`. None can fail. The `Unknown` in front of the member is lent for reading.
+
+| Constant | Input | Type of the target | Result |
+| --- | --- | --- | --- |
+| `builtUnknown` | the value, given | the type of the value: a text, a truth value, a number type, the absent value or a class | `Unknown` |
+| `builtAsText`, `builtAsTruth` | `Unknown` | `Unknown` | a text or a truth value, or `null` |
+| `builtAsNumber` | `Unknown` | the number type | the number, or `null` |
+| `builtIsAbsent` | `Unknown` | `Unknown` | `boolean` |
+
+- The kind of the slots is `kindUnknown`. It is copied implicitly and has no release. A platform that counts its references counts them inside of the value.
+- A backend that has two forms of a number, such as `number` and `bigint` in JavaScript, asks both.
+- The compiler evaluates none of these operations (CONST03).
+
+| File | Part |
+| --- | --- |
+| typing/unknowns | `Unknown.from` and the number type of `asNumber`. The members themselves are in `typing/offers`, as those of every type of the language. |
 
 ## 7. Generic code
 

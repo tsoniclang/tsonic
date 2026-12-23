@@ -130,7 +130,7 @@ are lowercase with no separators. Ordinary class, trait and library type
 names use PascalCase. Preserve user names and actual native import names;
 do not normalize them to detect compiler meanings. Examples of ordinary
 library types: `Index`, `Shared`, `Weak`, `Mutex`, `Atomic`,
-`Error`, `Task`, `Sequence`, `AsyncSequence`, `Indexed`. Their operations require the corresponding
+`Error`, `Task`, `Sequence`, `AsyncSequence`, `Indexed`, `Unknown`. Their operations require the corresponding
 definitions and contracts of the language, not spelling recognition. The
 type of a held lock has no name (`BIND02`): a guard is a local that `using`
 introduces.
@@ -268,6 +268,12 @@ file has.
   low rank of every name of the language. The members of an array, a list and
   a slice stay what they are: `count()` and `at` are found only through the
   interface or a bound.
+- `Unknown` is a value of a library whose type the library does not say. It is held, copied and
+  passed, and has only `asString()`, `asBoolean()`, `asNumber<N>()`, which give the value or
+  `null`, and `isAbsent()`. `asNumber` does not convert and gives only a number that `N` has
+  exactly. `Unknown.from(x)` makes one from a text, a truth value, a number, `null` or a handle
+  whose class is `Shareable`; anything else is UNKNOWN01. Nothing becomes `Unknown` by itself. It
+  is never `Sendable` or `Shareable`, is not compared (BODY03) and is no constant (CONST03).
 - `for await (const item of source)` stands only in a function with `async`, else SUSPEND02.
   The source is an owned `AsyncSequence<T>`, which `for` without `await` does not take (LOOP03).
   Each round asks for one item, and each request is a suspension. In all else it is the loop over a

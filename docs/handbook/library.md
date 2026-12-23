@@ -48,6 +48,7 @@ A declaration or an import with the same name comes first, in the file that has 
 | [`Atomic<T>`](locks.md) | `new Atomic<T>(value)`, `.load()`, `.store(value)` |
 | [`Mutex<T>`](locks.md) | `new Mutex<T>(value)`, `using guard = mutex.lock()`, `guard.value` |
 | [`Error`](failure.md) | `new Error(text)`, `.message` |
+| [`Unknown`](external.md#values-without-a-known-type) | `.asString()`, `.asBoolean()`, `.asNumber<N>()`, each with `null` if it is something else; `.isAbsent()`, `Unknown.from(value)` |
 | [`Task<T>`](async.md) | The result of an `async` function; `await` |
 | [`Sequence<T>`](sequences.md) | The result of a `function*` |
 | [`AsyncSequence<T>`](async.md#values-that-arrive-one-after-another) | The result of an `async function*`; `for await` |

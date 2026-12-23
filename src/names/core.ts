@@ -5,7 +5,7 @@ import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../pl
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
     domainUInt64, domainFloat32, domainFloat64, libraryIndex, librarySlice, libraryShared, libraryWeak,
     libraryAtomic, libraryMutex, libraryTask, librarySequence, libraryAsyncSequence,
-    libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryMap, librarySet, NumericDomain, Library,
+    libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain, Library,
     ThreadCapability, TransferCapability, sendable, shareable, movable, copyable, implicitlyCopyable } from "./standard.js";
 
 class Operation implements ImplicitlyCopyable {
@@ -102,7 +102,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isMoveOperation(): boolean { return this.operation(moveOperation); }
     isCopyOperation(): boolean { return this.operation(copyOperation); }
     // Whether a member can stand after the name.
-    hasMembers(): boolean { return this.isScalar() || this.operation(textMembers); }
+    hasMembers(): boolean { return this.isScalar() || this.operation(textMembers) || this.denotes(libraryUnknown); }
 
     private qualifier(expected: Qualifier): boolean {
         const meaning = this.meaning;
@@ -136,7 +136,7 @@ export function typeRole(binding: CoreDeclaration | null): CoreDeclaration | nul
 export function valueRole(binding: CoreDeclaration | null): CoreDeclaration | null {
     if (binding === null) return null;
     const meaning = binding.meaning;
-    if (is<Library>(meaning)) return meaning.constructible ? binding : null;
+    if (is<Library>(meaning)) return meaning.constructible || binding.hasMembers() ? binding : null;
     return is<Qualifier>(meaning) || binding.isCapability() ? null : binding;
 }
 
@@ -198,6 +198,7 @@ export class CoreCatalog {
         this.declare(libraryError);
         this.declare(libraryPosition);
         this.declare(libraryRegExp);
+        this.declare(libraryUnknown);
         this.declare(libraryMatch);
         this.declare(libraryMap);
         this.declare(librarySet);

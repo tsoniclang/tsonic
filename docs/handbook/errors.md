@@ -178,11 +178,12 @@ See [owning, reading and changing](ownership.md), [copying](copying.md), [origin
 
 ## Resources
 
-See [cleanup](cleanup.md), [values that must be finished](finish.md) and [locks](locks.md).
+See [cleanup](cleanup.md), [values that must be finished](finish.md), [locks](locks.md) and [values without a known type](external.md#values-without-a-known-type).
 
 | Code | Meaning |
 | --- | --- |
 | `RESOURCE01` | Check the resource type, payload and construction arguments. |
+| `UNKNOWN01` | Only a text, a truth value, a number, `null` or a handle of a library that is `Shareable` can become an `Unknown`. Test a value that can be `null` first. |
 | `LOCK01` | Acquire and release this guard through its scoped using binding. |
 | `LOCK02` | The same mutex is already held in this scope. |
 | `DROP01` | Check the drop method declaration and receiver. |
