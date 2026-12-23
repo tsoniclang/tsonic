@@ -124,6 +124,19 @@ export const guardBody = new GuardPart("body");
 export const guardHandler = new GuardPart("handler");
 export const guardFinalizer = new GuardPart("finalizer");
 
+// What held before a protected operation. The keys of its body end before `inner`.
+export class Entry implements ImplicitlyCopyable {
+    readonly inner: uint32;
+    readonly mark: uint32;
+    readonly waits: uint32;
+
+    constructor(inner: uint32, mark: uint32, waits: uint32) {
+        this.inner = inner;
+        this.mark = mark;
+        this.waits = waits;
+    }
+}
+
 export class GuardFrame<K, V> {
     readonly operation: OperationId;
     readonly next: Cursor;
@@ -144,16 +157,16 @@ export class GuardFrame<K, V> {
     group: uint32;
     joined: Paths<K, V>;
 
-    // The keys of the protected body end before `inner`.
-    constructor(place: Position, protect: Protect, inner: uint32, mark: uint32, waits: uint32, purpose: Purpose) {
+    constructor(place: Position, protect: Protect, entry: Entry, purpose: Purpose) {
         this.operation = place.operation;
         this.next = place.next;
         this.protect = protect;
+        const mark = entry.mark;
         this.mark = mark;
-        this.waits = waits;
+        this.waits = entry.waits;
         this.purpose = purpose;
         this.part = guardBody;
-        this.handler = pathsOutside<K, V>(mark, inner);
+        this.handler = pathsOutside<K, V>(mark, entry.inner);
         this.after = pathsOutside<K, V>(mark, place.operation.position);
         this.waiting = new Waiting();
         this.states = createList<Delta<K, V>>();

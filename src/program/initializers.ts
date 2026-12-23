@@ -89,6 +89,7 @@ export class Initializers {
     count(): uint32 { return this.declarations.count(); }
     position(node: NodeId): uint32 | null { return this.sites.lookup(node.position, 0); }
 
+    caller(site: NodeId): NodeId | null { return this.operands.caller(site); }
     end(): uint32 { return this.operands.end(); }
 
     at(position: uint32): DeclarationId {
@@ -213,11 +214,12 @@ export class Initializers {
             const input = this.operands.at(i);
             this.sites.insert(input.site.position, 0, i);
             const data = this.positions.lookup(input.owner.position, 0);
+            const first = group.arrows.count();
             const body = data === null
                 ? input.lower(headers, group, bodies.source(input.owner).rows(), rows.constants, reports)
                 : input.lower(headers, group, this.source(input.owner).rows(), rows.constants, reports);
             if (body === null) return false;
-            bodies.operand(move(body));
+            bodies.operand(first, move(body));
         }
         return bodies.verifyRequests(headers, group, rows, reports);
     }

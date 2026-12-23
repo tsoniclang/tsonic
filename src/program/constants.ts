@@ -22,7 +22,7 @@ import type { Bodies } from "./bodies.js";
 import { Demand } from "./demand.js";
 import { Evaluation } from "./evaluation.js";
 import type { Initializers } from "./initializers.js";
-import { type Evaluations, failure } from "./outcomes.js";
+import { argumentFailure, type Evaluations, failure } from "./outcomes.js";
 import { ProgramRows } from "./program.js";
 import { unwritten } from "../typing/context.js";
 import { Bounds } from "../typing/bounds.js";
@@ -146,6 +146,28 @@ export class Execution {
         return bodies.bounds(new Bounds(this.bindings.syntax(), headers.types(), results), reports);
     }
 
+    private stopped(this: mut<Execution>, headers: Headers, evaluations: Evaluations, done: Running,
+        result: Prohibited | Escaped | Refused, reports: mut<Reports>): boolean {
+        const position = done.position;
+        this.failed.insert(position, 0, 0);
+        if (is<Escaped>(result) && !this.checked(headers, position, reports)) return false;
+        if (is<Escaped>(result) && rowCount(this.work) !== 0) {
+            const primary = this.name(rowAt(this.work, 0).position);
+            let trail = new Trail();
+            const here = done.machine.trail(result.trail);
+            for (let i: uint32 = 0; i < here.count(); i += 1) trail.add(here.at(i));
+            if (!this.trace(headers, 0, trail, reports)) return false;
+            reports.report(failure(this.bindings.syntax(), primary, trail, result));
+        } else {
+            const syntax = this.bindings.syntax();
+            const site = this.name(position);
+            const blocked = is<Prohibited>(result) ? argumentFailure(this.requests, syntax, site, done.machine, result) : null;
+            if (blocked === null) evaluations.failed(syntax, site, done.machine, result, reports);
+            else reports.report(move(blocked));
+        }
+        return false;
+    }
+
     private step(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, reports: mut<Reports>): boolean {
         const syntax = this.bindings.syntax();
         const last = rowCount(this.work) - 1;
@@ -163,18 +185,7 @@ export class Execution {
         const primary = this.name(rowAt(this.work, 0).position);
         const done = popRow(this.work);
         this.active.pop();
-        if (!is<Produced>(result)) {
-            this.failed.insert(position, 0, 0);
-            if (is<Escaped>(result) && !this.checked(headers, position, reports)) return false;
-            if (is<Escaped>(result) && rowCount(this.work) !== 0) {
-                let trail = new Trail();
-                const here = done.machine.trail(result.trail);
-                for (let i: uint32 = 0; i < here.count(); i += 1) trail.add(here.at(i));
-                if (!this.trace(headers, 0, trail, reports)) return false;
-                reports.report(failure(this.bindings.syntax(), primary, trail, result));
-            } else evaluations.failed(syntax, site, done.machine, result, reports);
-            return false;
-        }
+        if (!is<Produced>(result)) return this.stopped(headers, evaluations, done, result, reports);
         if (result.type === null) {
             reports.report(Finding.plain(issueCONST03, site, null));
             this.failed.insert(position, 0, 0);

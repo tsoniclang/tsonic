@@ -23,7 +23,7 @@ import type { Node, NodeId } from "../syntax/node.js";
 import { kindCallable, kindNominal } from "../types/domains.js";
 import { noArguments, ParameterList, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
-import { Building, DirectCall, FunctionReference, type TypedExpression } from "../typing/expressions.js";
+import { ArrowValue, Building, DirectCall, FunctionReference, type TypedExpression } from "../typing/expressions.js";
 import type { Local } from "../typing/locals.js";
 import { declaredOwner, Selected } from "../typing/targets.js";
 import { Conversion } from "../instances/template.js";
@@ -212,6 +212,12 @@ export class Demand {
             if (this.enlist(headers, meaning.target, site, reports) === null) return false;
             if (meaning.target.header.receiver !== null) this.receive(rows, row, meaning);
         }
+        if (rowCount(rows.arrows) === 0) return true;
+        for (let i = range.first; i < range.end; i += 1) {
+            if (rows.hasRequests) i = range.next(i);
+            const arrow = rows.expressions.at(rows.expressionAt(i)).meaning;
+            if (is<ArrowValue>(arrow) && !this.read(headers, rowAt(rows.arrows, arrow.body), reports)) return false;
+        }
         return true;
     }
 
@@ -223,11 +229,7 @@ export class Demand {
             this.layouts.include(headers, rows.locals.at(new Id<Local>(i)).type);
         }
         const range = new Range(rows, 0, rows.expressions.count());
-        if (!this.references(headers, rows, range, reports)) return false;
-        for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
-            if (!this.read(headers, rowAt(rows.arrows, i), reports)) return false;
-        }
-        return true;
+        return this.references(headers, rows, range, reports);
     }
 
     calls(this: mut<Demand>, headers: mut<Headers>, declaration: DeclarationId, body: TypedBody, reports: mut<Reports>): boolean {

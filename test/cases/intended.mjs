@@ -93,7 +93,7 @@ export const intended = new Map([
         [name, "0.2.0 names the whole choice. The place is the arrow in it that changes a capture (low-level design 06, section 10)."]),
     ...["concurrency/foreign-boundaries:binding-cannot-borrow-authority-from-more-more-more", guards + "operands-members-library-types-10",
         guards + "operands-members-library-types-48", waiting + "what-caller-lends-task-sequence-8", waiting + "operand-await-values-task-14",
-        waiting + "stores-around-suspension-4"].map(name => [name, broken]),
+        waiting + "stores-around-suspension-5"].map(name => [name, broken]),
     ...[guards + "storage-shared-nothing-finish-lends-4", guards + "where-lock-may-taken-9", waiting + "owners-live-across-suspension-8",
         waiting + "owners-live-across-suspension-9"].map(name =>
         [name, "0.2.0 refuses the open value in the generic function. The place is the call that passes a loan (high-level design, section 11)."]),
@@ -119,7 +119,8 @@ export const intended = new Map([
     ...[1, 2, 3, 4, 5].map(number => [waiting + "closing-task-sequence-can-fail-" + number,
         "0.2.0 does not follow the path on which closing a task or a function value fails (high-level design, section 11)."]),
     [waiting + "closing-task-sequence-can-fail-11", exact],
-    [waiting + "stores-around-suspension-5", passage],
+    [waiting + "stores-around-suspension-6", passage],
+    [waiting + "stores-around-suspension-2", "0.2.0 refuses an object made from a temporary also if its loan is not used (high-level design, section 11)."],
     ...["open-types-yielded-values-3", ...[1, 2, 3, 5, 8, 9].map(number => "yielded-value-checked-like-returned-" + number)].map(name =>
         [waiting + name, "0.2.0 gives a yielded value its expected type only if it is an arrow (high-level design, section 11)."]),
     ...["view-remains-borrowed-through-owned", "scoped-callback-may-not-forward"].map(name => ["concurrency/suspension:" + name, passage]),

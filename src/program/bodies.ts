@@ -2,7 +2,7 @@ import type { DeclarationId } from "../names/declaration.js";
 import type { Bounds } from "../typing/bounds.js";
 import type { Requests } from "./requests.js";
 import type { Body } from "../core/body.js";
-import { appendRow, createList } from "../platform/list.js";
+import { type List } from "../platform/list.js";
 import { type Source, symbolic, written } from "./translation.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
@@ -94,12 +94,11 @@ export class Bodies {
 
     source(id: DeclarationId): borrow<Source, this> { return this.templates.sources.at(id); }
 
-    operand(this: mut<Bodies>, body: owned<Body>): void {
-        let group = createList<Body>();
-        appendRow(group, move(body));
-        this.pending.add(0, move(group));
+    operand(this: mut<Bodies>, first: uint32, group: owned<List<Body>>): void {
+        this.pending.add(first, move(group));
     }
 
+    // Failure aborts compilation. Only a successful group may pass this queue to another request.
     verifyRequests(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, rows: mut<ProgramRows>,
         reports: mut<Reports>): boolean {
         const before = reports.findingCount();

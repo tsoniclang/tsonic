@@ -1,3 +1,4 @@
+import { codeOf } from "./frame.js";
 import type { Body } from "../core/body.js";
 import type { ClosureKey, InstanceId } from "../core/key.js";
 import { ArmPart, type CleanupPart, ElementsPart, FieldPart } from "../core/layout.js";
@@ -27,9 +28,10 @@ function applies(machine: Machine, source: Source, code: Verified, release: Rele
 }
 
 // The next step of a list. A value that it releases goes on top of the list.
-export function release(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,
-    draining: Draining, list: ReleaseListId): void {
+export function release(machine: mut<Machine>, source: Source, account: mut<Account>, draining: Draining,
+    list: ReleaseListId): void {
     if (!account.takeSteps(1)) return;
+    const code = codeOf(source, machine.frame().code);
     const row = code.facts.lists.at(list);
     const step: ReleaseStep = code.facts.releases.at(row.step);
     machine.replace(new Draining(row.rest, draining.then, draining.error));

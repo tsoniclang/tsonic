@@ -358,6 +358,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
 
     // The next call of the closure needs everything that it owns.
     private keepCaptures(this: mut<Ownership>, held: Holdings, edge: Edge): void {
+        if (this.records.evidence.singleUseRoot()) return;
         for (let position: uint32 = 0; position < this.body.captures.count; position += 1) {
             const subject = this.records.subjects.slot(this.body.rows.pool.at(this.body.captures, position));
             const whole = stateOf(this.records.subjects, held, subject).same(full());

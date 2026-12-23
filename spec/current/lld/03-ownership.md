@@ -418,6 +418,10 @@ The last field can arrive long before the return. The verifier decides when the 
 
 For each reachable class publish one layout by closed type. Use the declared order, field names, types and content modes. Reserve a drop hook in the same queue as other calls. A cleanup contains the hook and the owned parts in release order. A finish obligation stays distinct from a release. A borrowed field does not own its referent. The layout description used by verification and the one published to the backend share the same field decisions. Private checking can read the same declarations without adding layouts or hooks to the public program.
 
+### Single-use request roots
+
+A reusable closure must leave each capture ready for the next invocation. Ask the body evidence whether this is the single-use root of an explicit compile-time request. That root has no later invocation. Its free places still participate in the ordinary grant and move checks within the operand. Every arrow created inside it remains a reusable closure.
+
 ## 9. Source and target checks
 
 Use the public project entry and real emitted modules for construction, reads and writes through methods, direct and nested projections, copied and moved arguments and returned loans. Check the source positions of access errors, a moved only field, a move repaired on both branches, a failed operation with an open hole, a temporary passed to a read input, a field backed by a shorter-lived local and a replacement through a returned view. Compare release order and counts on early returns, normal exit and failure. Retain the independent checks of section 6.

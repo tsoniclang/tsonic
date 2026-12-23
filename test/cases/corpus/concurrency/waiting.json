@@ -1093,10 +1093,7 @@
             "async function f(): Task<int32> { let v = new V(1, 2); await pau(); v = new V(3, 4); return 1; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "LOAN01", "at": "1", "start": 251, "end": 252, "related": [] },
-            { "code": "LOAN01", "at": "3", "start": 281, "end": 282, "related": [] }
-          ]
+          "accepted": true
         },
         {
           "name": "stores-around-suspension-3",

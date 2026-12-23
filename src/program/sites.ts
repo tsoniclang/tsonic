@@ -214,7 +214,13 @@ export class BodyEvidence implements Evidence {
         return this.span(name);
     }
 
+    singleUseRoot(): boolean {
+        const self = this.self;
+        return is<Id<InstanceKey>>(self) && this.demand.answers.singleUseRoot(self);
+    }
+
     truth(constant: ConstantId): boolean | null {
+        if (this.singleUseRoot()) return null;
         const row = this.constants.at(constant);
         if (is<StaticConstant>(row)) return null;
         if (!is<ScalarConstant>(row)) throw new Error("Non-scalar constant test");

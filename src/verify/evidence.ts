@@ -72,7 +72,9 @@ export interface Evidence {
     method(origin: Origin): Span | null;
     // The whole declaration of the slot with this name.
     declaration(name: Origin): Span;
-    // The value of a constant that is a test, or that is an index. Null if only an instance knows it.
+    // Only the private root of an explicit request has no possible second invocation.
+    singleUseRoot(): boolean;
+    // Null leaves both edges open for verification, including within a required operand.
     truth(constant: ConstantId): boolean | null;
     index(constant: ConstantId): uint32 | null;
     // Whether this is the body of a `@finish` method, or of a `@drop` method.
