@@ -169,32 +169,6 @@ export class Regions {
         return known === null ? this.add(parent, halfStep, label, 0) : new Id<Region>(known);
     }
 
-    // The same step from another place.
-    again(this: mut<Regions>, parent: RegionId, id: RegionId): RegionId {
-        const row = this.at(id);
-        const whole = row.whole();
-        if (whole !== null) {
-            const side = row.label % 2;
-            return this.half(parent, (row.label - side) / 2, side === 1);
-        }
-        if (row.form.same(fieldStep)) return row.member === 0 ? this.field(parent, row.label) : this.part(parent, row.member - 1, row.label);
-        if (row.form.same(elementStep)) return this.element(parent, row.label);
-        if (row.form.same(someStep)) return this.element(parent, null);
-        if (row.form.same(targetStep)) return this.target(parent);
-        const shared = this.shared(parent, row.label);
-        const exact = this.exact.count();
-        for (let position: uint32 = 0; position < exact; position += 1) {
-            const number = this.exact.rightAt(position);
-            if (this.exact.leftAt(position) === id.position) this.exact.insert(shared.position, number, 0);
-        }
-        const covered = this.covered.count();
-        for (let position: uint32 = 0; position < covered; position += 1) {
-            const place = this.covered.rightAt(position);
-            if (this.covered.leftAt(position) === id.position) this.covered.insert(shared.position, place, 0);
-        }
-        return shared;
-    }
-
     private add(this: mut<Regions>, parent: RegionId, form: StepForm, label: uint32, member: uint32): RegionId {
         const over = this.rows.at(parent);
         const row = new Region(form, label, member, parent, over);
@@ -269,12 +243,6 @@ export class Regions {
             if (other !== null && this.halfOf(right, new Id<Region>(other))) return true;
             at = whole;
         }
-    }
-
-    // Whether the region is a half that this split has made.
-    halved(id: RegionId, split: uint32): boolean {
-        const row = this.at(id);
-        return row.whole() !== null && (row.label === split * 2 || row.label === split * 2 + 1);
     }
 
     // The smallest half that has both, or the region around their halves. Null if they are not in the same one.

@@ -103,7 +103,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Copy` | result, place, written | an independent value, or one more owner of a `Shared`; the closed type decides. `written` tells `copy(x)` from an implicit copy, because the two have different requirements. | |
 | `Borrow` | result, place, access, view | a loan of the place. `view` is the type that the checker has for the place here. It has only some arms of the stored type if a test has excluded the others, and is the stored type otherwise and in every loan for change. Only verify reads it. A target ignores it. | |
 | `Write` | place, value: Taken | stores; verify says what happens to a previous value | |
-| `Pin` | result: Slot, place | holds the place until the `Unpin`. Nothing may change, move or end the place or something around it. A read and a change inside are allowed. It is no access, and a target does nothing for it. | |
+| `Pin` | result: Slot, place | reads the place without what is inside, and holds it until the `Unpin`. Nothing may change, move or end the place or something around it. A read and a change inside are allowed. The read ends every older loan for change of the place or of something around it ([part 3](03-ownership.md#accesses)). A target does nothing for it. | |
 | `Unpin` | pin: Slot | takes the pin. A target does nothing for it. | |
 | `Arithmetic` | result, operator, domain, policy, left, right, fails | two operands of one domain. The right operand of a shift has its own domain. | if `fails` |
 | `Unary` | result, operator, domain, policy, operand, fails | | if `fails` |
@@ -142,7 +142,7 @@ An owned input gives an owned result. A read loan gives a read loan. The backing
 
 A compound assignment uses a `Borrow` for change. Evaluate each index into a slot once before borrowing. Only places with a `TargetStep` name this loan temporary. No operation takes it. While the loan lives, no other access can change the place or the path to it. A target needs no storage for this loan. It reads and writes the original place directly.
 
-**Held places.** The language resolves the destination of an assignment before the right side, and an array before its index. A target can look for the place at the end, because the verifier shows with a pin that it is still the same one. `s.red = value` is
+**Held places.** The language resolves the destination of an assignment before the right side, and an array before its index. A target can look for the place at the beginning or at the end, because the verifier shows with a pin that it is the same one: no operation between the two can change it, also no call through a loan that was made before. `s.red = value` is
 
     pin = Pin(s); value; Unpin(pin); Write(s.red, value)
 

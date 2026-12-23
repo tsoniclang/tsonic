@@ -25,6 +25,8 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/entries | One thing that a loan depends on: a region, the access and the way to it | How they are stored |
 | verify/supports | Cells, entries and supports, each stored once | What an operation does |
 | verify/access | The regions that a place reaches, and the loans that an access breaks | Findings |
+| verify/pins | What a pin ends, and how it holds its place | Accesses, findings |
+| verify/makers | Which operation has made a loan, if several could, and which of them is broken | Findings |
 | verify/uses | Whether a loan can be used, and which loan is the cause | Findings |
 | verify/blame | The findings for a loan that cannot be used, also at the end of a scope: ACCESS03 and LOAN02 | Accesses |
 | verify/supply | The loans that a call, an array, a closure or an interface value takes over from its inputs | Accesses |
@@ -278,11 +280,30 @@ A cell behind an input that nothing has written holds what the caller put there:
 
 An operation reads or changes the place that it names. To **reach** a place is to follow its steps. At a `TargetStep` the walk continues at each entry of the cell. The result is a list of regions, each with the cells that were **used** on the way: these cells and the sets of their entries. Every cell on the way is accessed as well, in the same way as the place: `d.b = 5` through a loan in `d.b` is not possible while somebody reads `d`.
 
-A `Pin` makes an entry that is neither read nor changed but **held**. Its region is the place, its set is as for a borrow, and it uses no loan on the way. Only a change of a region that is the place or contains it breaks it, or a change of a loan on the way. The `Unpin` reports each operation that has broken the pin itself, with the operation that made the pin as the related site: ACCESS03 at `s` for `s.red = reset(s)`. If the same operation has broken a loan on the way, the access of the place reports that one. Ownership ignores both operations.
+A `Pin` is a **shallow read** of the place, and then holds it.
+
+- **The read.** The loans on the way are used, so they must be valid here, as for every access: a target may look for the place now. Then the pin ends each loan for change that refers to the place or to something around it, or to a cell on the way or something around that. The loans on the way are the exception, as for every access. The read is shallow: a loan for change of something deeper stays, and so does every loan for reading.
+- **The hold.** The pin makes an entry that is neither read nor changed but **held**. Its region is the place, and its set is as for a borrow. Only a change of a region that is the place or contains it breaks it, or a change of a loan on the way. The `Unpin` reports each operation that has broken the pin itself, with the operation that made the pin as the related site: ACCESS03 at `s` for `s.red = reset(s)`. If the same operation has broken a loan on the way, the access of the place reports that one.
+
+Ownership ignores both operations.
 
     s.p.n = f(s.p.m);    // accepted, the change is inside
     s.p = f(s.p);        // accepted, `s` is held
     s.p = f(s);          // ACCESS03 at the last `s`
+
+The hold finds the loans that are made after the pin. The read ends the older ones. A call that gets such a loan, or a value that contains it, does not say what it changes, so the hold alone cannot find it. It does not matter whether the loan is in an arrow, an object or an interface value. The next use of an ended loan is the finding, by the table under [Uses](#uses).
+
+    let more = () => { xs = [8, 9]; return 1; };
+    xs[more()]           // LOAN02 at `more`. The same if `more` calls `xs.add(3)` or changes only `xs[0]`, because it has lent `xs`.
+    s.p.n = old()        // LOAN02 at `old`, if it replaces `s.p` or `s`
+    h.list[more()]       // LOAN02 at `more`, if it replaces `h`, also if the list itself is not in `h`
+    s.p.n = next()       // accepted, if `next` has lent only `s.p.m`
+
+An ended loan stays ended, as after every access, also if the operand throws. So this is refused, although nothing holds `xs` in the handler:
+
+    try { xs[parse(t)] = 1; } catch { more(); }    // LOAN02 at `more`
+
+Both halves of a [split](17-arrays.md#10-split) have the depth of their whole. A loan of one half is no loan of the other half. For a pin of the whole it is a loan of the whole.
 
 An access of a region breaks a loan if one of its entries `e` fits and the loan is not one of those that were used on the way:
 
@@ -294,6 +315,7 @@ An access of a region breaks a loan if one of its entries `e` fits and the loan 
 | `Copy`, `Test`, an operand | reads. A `Test` and an operand use all loans of the value, like a copy. In `n === change(n)` with objects, the comparison uses the loan of the left `n` (ACCESS03). |
 | `Borrow` | reads or changes, as the loan that it makes |
 | `Move`, `Write` | changes |
+| `Pin` | reads the place, but nothing inside of it (see above) |
 | the end of the scope of a slot | changes the slot, without a use. A temporary that is a loan itself is an exception: its end changes nothing. |
 
 The exception is for a loan that lowering makes or that a call returns, and that the source does not name. In `const p: borrow<int32> = k ?? other;` a temporary holds the loan of `k`, and `p` is made through it. In `const p: borrow<P> = id(r).parsed` the temporary holds the loan of `r`. Nothing can refer to the temporary, and what `p` refers to goes on after it has ended. Two ends do break what was made through them, as in 0.2.0:

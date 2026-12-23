@@ -28,13 +28,14 @@ import { Ledger, type Lending, type Reach } from "./access.js";
 import { Blame, declared, filledAt, spanOf } from "./blame.js";
 import type { TypeId } from "../types/type-rows.js";
 import { type Course, inputOf } from "./course.js";
-import { Access, by, Entry, Reached } from "./entries.js";
+import { Access, by, Entry, Reached, Touch } from "./entries.js";
 import type { Evidence } from "./evidence.js";
 import type { Fallible } from "./fallible.js";
 import type { Handover } from "./handover.js";
 import { Misuse } from "./journal.js";
 import { Installation, Origins, settled } from "./origins.js";
 import { divide, shares } from "./parts.js";
+import { hold } from "./pins.js";
 import { halves } from "./splits.js";
 import { Quiet } from "./quiet.js";
 import type { Recording } from "./recording.js";
@@ -130,7 +131,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         else if (is<Convert>(row)) this.operand(held, row.operand, operation);
         else if (is<Move>(row)) this.read(held, row.place, true, operation);
         else if (is<Borrow>(row)) this.lend(held, row, operation);
-        else if (is<Pin>(row)) this.pin(held, row);
+        else if (is<Pin>(row)) this.pin(held, row, operation);
         else if (is<Write>(row)) this.write(held, row, operation);
         else if (is<Call>(row)) this.call(held, row, operation);
         else if (is<Yield>(row)) this.hand(held, row, operation);
@@ -252,10 +253,10 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private strike(this: mut<Loans>, held: mut<Lending>, reach: Reach, changes: boolean, operation: OperationId): void {
         if (this.refused) return;
         for (let position: uint32 = 0; position < rowCount(reach.crossed); position += 1) {
-            this.ledger.strike(held, rowAt(reach.crossed, position), changes, false);
+            this.ledger.strike(held, rowAt(reach.crossed, position), new Touch(changes, false, false));
         }
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
-            this.ledger.strike(held, rowAt(reach.ends, position), changes, true);
+            this.ledger.strike(held, rowAt(reach.ends, position), new Touch(changes, true, false));
         }
         this.certain(issueLOAN02, operation);
     }
@@ -333,15 +334,12 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         join(this.ledger, this.moved, 0, support);
     }
 
-    // Uses no loan on the way. The operation that comes for the place does it.
-    private pin(this: mut<Loans>, held: Lending, row: Pin): void {
-        const reach = this.ledger.reach(held, row.place);
-        if (reach === null) return;
-        let support = noSupport();
-        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
-            const end = rowAt(reach.ends, position);
-            support = this.ledger.supports.withEntry(support, new Entry(end.region, new Access(false, true, false), end.way.seen(null)));
-        }
+    // A target can look for the place here, so the loans on the way are used.
+    private pin(this: mut<Loans>, held: mut<Lending>, row: Pin, operation: OperationId): void {
+        const reach = this.go(held, row.place, operation);
+        if (reach === null || this.refused) return;
+        const support = hold(this.ledger, held, reach);
+        this.certain(issueLOAN02, operation);
         join(this.ledger, this.moved, 0, support);
     }
 
@@ -421,7 +419,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const form = this.body.rows.operations.at(operation).operation;
         const result = resultOf(form);
         if (is<Parts>(form)) {
-            if (is<Split>(form)) halves(this.ledger, held, form, operation.position, this.moved);
+            if (is<Split>(form)) halves(this.ledger, form, operation.position, this.moved);
             divide(this.ledger, held, form, this.moved);
         }
         else if (rowCount(this.targets) !== 0) {
@@ -460,7 +458,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const cells = this.ledger.storage.all(region, reach.type, reach.content.owned());
         const sources = this.ledger.storage.ofSlot(value);
         for (let position: uint32 = 0; position < rowCount(this.moved); position += 1) {
-            this.ledger.made(cells.at(position), rowAt(this.moved, position), sources.at(position), by);
+            this.ledger.makers.made(this.ledger.supports, cells.at(position), rowAt(this.moved, position), sources.at(position), by);
         }
     }
 

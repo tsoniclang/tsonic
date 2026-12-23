@@ -15,9 +15,10 @@ import { type borrow, Error, is, move, type mut, type origins, type uint32 } fro
 import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { ownedPassing, type PassingMode, type TypeId } from "../types/type-rows.js";
 import { meet, relays } from "./arms.js";
-import { Access, by, Entry, Reached, Way } from "./entries.js";
+import { Access, by, Entry, Reached, Touch, Way } from "./entries.js";
 import type { Crossings } from "./crossings.js";
 import type { Evidence } from "./evidence.js";
+import { Makers } from "./makers.js";
 import type { Scopes } from "./scopes.js";
 import { Storage } from "./storage.js";
 import type { Suppliers } from "./suppliers.js";
@@ -71,9 +72,7 @@ export class Ledger {
     // The cells whose loans have been broken, each once while its scope is open.
     private struck: IdList<Region>;
     private listed: Uint32Vector;
-    // The region of the loan that an operation has broken in a cell, and what made the loan of a region in a cell.
-    private cuts: PairIndex;
-    private makers: PairIndex;
+    makers: Makers;
     // One for each slot whose loan is certain: a guard, or the source of a loop. The guards, and the certain loans that the
     // current operation does not allow.
     private guards: Uint32Vector;
@@ -102,8 +101,7 @@ export class Ledger {
         for (let scope: uint32 = 0; scope < body.rows.scopes.count(); scope += 1) appendRow(this.outer, new Uint32Vector(0xffff_ffff));
         this.struck = new IdList<Region>();
         this.listed = new Uint32Vector(0xffff_ffff);
-        this.cuts = new PairIndex();
-        this.makers = new PairIndex();
+        this.makers = new Makers();
         this.guards = new Uint32Vector(body.rows.slots.count());
         this.holders = new IdList<Slot>();
         this.unlocked = new IdList<Slot>();
@@ -172,13 +170,6 @@ export class Ledger {
         return support.same(normal) ? null : support;
     }
 
-    // The cells that can hold a loan of something in the slot with this root.
-    dependents(root: uint32): IdList<Region> {
-        let cells = new IdList<Region>();
-        for (let next = this.firsts.at(root); next !== 0; next = this.nexts.at(next - 1)) cells.append(new Id<Region>(this.pairs.rightAt(next - 1)));
-        return move(cells);
-    }
-
     // Whether nothing can break or be broken when the slot as a whole is read or replaced.
     idle(slot: SlotId): boolean { return this.storage.bare(slot) && this.firsts.at(slot.position) === 0; }
 
@@ -221,7 +212,7 @@ export class Ledger {
             if (this.supports.cells.contains(kept, cell)) continue;
             const region = this.storage.slot(new Id<Slot>(this.pairs.leftAt(pair)));
             const at = new Reached(region, by(kept));
-            this.test(held, cell, at, true, true);
+            this.test(held, cell, at, new Touch(true, true, false));
         }
         this.work += count;
     }
@@ -377,8 +368,8 @@ export class Ledger {
         reach.content = ownedPassing;
     }
 
-    // Breaks the loans that do not allow this access. `whole` is false if only the loan in this place is read.
-    strike(this: mut<Ledger>, held: mut<Lending>, at: Reached, changes: boolean, whole: boolean): void {
+    // Breaks the loans that do not allow this access.
+    strike(this: mut<Ledger>, held: mut<Lending>, at: Reached, touch: Touch): void {
         const root = this.storage.regions.at(at.region).root;
         let next = this.firsts.at(root);
         let before: uint32 = 0;
@@ -395,21 +386,21 @@ export class Ledger {
                 continue;
             }
             before = pair + 1;
-            if (!this.supports.cells.contains(at.way.through, cell)) this.test(held, cell, at, changes, whole);
+            if (!this.supports.cells.contains(at.way.through, cell)) this.test(held, cell, at, touch);
         }
     }
 
-    private test(this: mut<Ledger>, held: mut<Lending>, cell: RegionId, at: Reached, changes: boolean, whole: boolean): void {
+    private test(this: mut<Ledger>, held: mut<Lending>, cell: RegionId, at: Reached, touch: Touch): void {
         const support = held.get(cell);
         if (support === null || this.supports.at(support).broken()) return;
         const count = this.supports.entryCount(support);
         this.work += count;
         for (let position: uint32 = 0; position < count; position += 1) {
             const entry = this.supports.entryAt(support, position);
-            if (entry.access.pins ? !changes || !whole : !changes && !entry.access.changes) continue;
-            // A change inside of a held place does not touch it.
-            if (entry.access.pins && this.storage.regions.at(at.region).depth > this.storage.regions.at(entry.region).depth) continue;
-            if (!this.storage.regions.overlaps(entry.region, at.region) && !(whole && this.passes(entry, at.region))) continue;
+            const own = this.storage.regions.at(entry.region).depth;
+            const other = this.storage.regions.at(at.region).depth;
+            if (!touch.ends(entry.access, own > other, other > own)) continue;
+            if (!this.storage.regions.overlaps(entry.region, at.region) && !(touch.whole && this.passes(entry, at.region))) continue;
             // The finding about the loop says it.
             if (this.follows(support)) return;
             const root = this.rootOf(cell);
@@ -418,7 +409,7 @@ export class Ledger {
                 return;
             }
             held.set(cell, this.supports.brokenBy(support, new Id<OperationRow>(this.now)));
-            this.cuts.insert(cell.position, this.now, entry.region.position);
+            this.makers.broken(cell, this.now, entry.region);
             this.list(cell);
             return;
         }
@@ -521,23 +512,6 @@ export class Ledger {
         if (this.supports.entryCount(support) !== 1) return null;
         const region = this.supports.entryAt(support, 0).region;
         return this.storage.exact(region) ? region : null;
-    }
-
-    // One arm of a choice stores its loan in the cell. The arm can be a choice again: `source` is its cell.
-    made(this: mut<Ledger>, cell: RegionId, support: SupportId, source: RegionId, by: OperationId): void {
-        for (let position: uint32 = 0; position < this.supports.entryCount(support); position += 1) {
-            const region = this.supports.entryAt(support, position).region.position;
-            const inner = this.makers.lookup(source.position, region);
-            this.makers.insert(cell.position, region, inner === null ? by.position : inner);
-        }
-    }
-
-    // What made the loan that the operation has broken. Null if the cell has only one source.
-    maker(cell: RegionId, broken: OperationId): OperationId | null {
-        const region = this.cuts.lookup(cell.position, broken.position);
-        if (region === null) return null;
-        const by = this.makers.lookup(cell.position, region);
-        return by === null ? null : new Id<OperationRow>(by);
     }
 
     // The cells of the loans that the release of a value uses. A function or an interface value knows it only by itself.
