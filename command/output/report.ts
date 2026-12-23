@@ -47,10 +47,11 @@ function issueLines(lines: mut<string[]>, issue: IssueRow): void {
 // The first place is the one where the limit was reached, and the next ones led there. A recursion gives the same place many times.
 function limitLines(lines: mut<string[]>, limit: LimitRow, libraries: Libraries, target: string): void {
     lines.add(`The ${limit.kind} for ${limit.dimension} is exceeded during ${limit.operation}: ${limit.used} used, ${limit.requested} requested, ${limit.ceiling} allowed.`);
+    let trail = new Trail();
     let last = "";
     let times: uint32 = 0;
     for (let position: uint32 = 0; position < rowCount(limit.trail); position += 1) {
-        const line = trailLine(rowAt(limit.trail, position), libraries, target);
+        const line = trail.line(rowAt(limit.trail, position), libraries, target);
         if (line === null) continue;
         if (line === last) {
             times += 1;
@@ -63,19 +64,54 @@ function limitLines(lines: mut<string[]>, limit: LimitRow, libraries: Libraries,
     if (times > 0) lines.add(times === 1 ? last : `${last}, ${times} times`);
 }
 
-// The frontend gives an offset here, so the line is counted in the file. Only a limit needs the text of a source again.
-function trailLine(row: TrailRow, libraries: Libraries, target: string): string | null {
-    const instance = row.instance;
-    const module = row.module;
-    if (instance === null || module === null) return null;
+// A file of the trail. `text` is `null` if there is none to count the lines in.
+class TrailFile {
+    readonly path: string;
+    readonly text: string | null;
+
+    constructor(path: string, text: string | null) {
+        this.path = path;
+        this.text = text;
+    }
+}
+
+// The frontend gives an offset here, so the line is counted in the file. Only a limit needs the text of a source again. Each file
+// is read once and each place is counted once, because a trail can have hundreds of rows with the same ones.
+class Trail {
+    files: Map<string, TrailFile>;
+    lines: Map<string, string>;
+
+    constructor() {
+        this.files = new Map<string, TrailFile>();
+        this.lines = new Map<string, string>();
+    }
+
+    line(this: mut<Trail>, row: TrailRow, libraries: Libraries, target: string): string | null {
+        const instance = row.instance;
+        const module = row.module;
+        if (instance === null || module === null) return null;
+        const start = row.start;
+        const home = `${instance}\n${module}`;
+        const place = start === null ? home : `${home}\n${start}`;
+        if (!this.lines.has(place)) {
+            if (!this.files.has(home)) this.files.set(home, trailFile(instance, module, libraries, target));
+            this.lines.set(place, lineOf(this.files[home], start));
+        }
+        return this.lines[place];
+    }
+}
+
+function lineOf(file: TrailFile, start: uint32 | null): string {
+    const text = file.text;
+    return `  at ${placed(file.path, start === null || text === null ? null : placeIn(text, start))}`;
+}
+
+function trailFile(instance: string, module: string, libraries: Libraries, target: string): TrailFile {
     const owner = libraries.position(instance);
-    if (owner === null) return `  at ${module}`;
+    if (owner === null) return new TrailFile(module, null);
     let findings = new Findings();
     const file = locate(libraries.packages[owner], module, target, findings);
-    if (file === null) return `  at ${module}`;
-    const start = row.start;
-    const text = string.fromBytes(readFileSync(file.path));
-    return `  at ${placed(shown(file.path), start === null || text === null ? null : placeIn(text, start))}`;
+    return file === null ? new TrailFile(module, null) : new TrailFile(shown(file.path), string.fromBytes(readFileSync(file.path)));
 }
 
 // A place in the settings has no line, because the frontend does not have their text.
