@@ -32,6 +32,7 @@ export const sources = [
     "names/heads.ts", "names/inputs.ts", "names/links.ts", "names/locals.ts", "names/members.ts", "names/namespaces.ts",
     "names/paths.ts", "names/relative.ts", "names/resolve-names.ts", "names/scopes.ts",
     "names/standard.ts", "names/symbol.ts", "names/type-order.ts",
+    "patterns/pattern.ts",
     "platform/bits.ts", "platform/text.ts", "platform/vocabulary.ts",
     "program/activations.ts", "program/answers.ts", "program/applications.ts", "program/bodies.ts", "program/body-list.ts",
     "program/bonds.ts", "program/boundary.ts", "program/bounds.ts", "program/compile.ts", "program/constants.ts",

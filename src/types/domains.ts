@@ -3,7 +3,7 @@ import type { ConversionRule as ConversionName, TypeKind } from "../platform/voc
 import type { CoreDeclaration } from "../names/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
     domainUInt64, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, librarySlice, libraryShared, libraryWeak,
-    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryError, libraryPosition, libraryMap, librarySet, NumericDomain,
+    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryMap, librarySet, NumericDomain,
     Library } from "../names/standard.js";
 
 class Builtin implements ImplicitlyCopyable {
@@ -61,6 +61,8 @@ export const kindTask = new Kind(libraryTask);
 export const kindSequence = new Kind(librarySequence);
 export const kindError = new Kind(libraryError);
 export const kindPosition = new Kind(libraryPosition);
+export const kindRegExp = new Kind(libraryRegExp);
+export const kindMatch = new Kind(libraryMatch);
 export const kindMap = new Kind(libraryMap);
 export const kindSet = new Kind(librarySet);
 // One entry of a map or a set, or none. Only the compiler has values of this type.

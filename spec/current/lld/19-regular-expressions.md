@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Text and maps](18-text-and-maps.md) · [Libraries of ours](16-our-libraries.md)
 
-State: decided by Jeswin and agreed with Codex on 2026-12-23. Not built yet. This part has the syntax, the types and the JavaScript target. The engine for other platforms gets its design with the first native target that needs it.
+State: decided by Jeswin and agreed with Codex on 2026-12-23. The frontend is being built. This part has the syntax, the types and the JavaScript target. The engine for other platforms gets its design with the first native target that needs it.
 
 ## 1. What a program writes
 
@@ -47,11 +47,12 @@ State: decided by Jeswin and agreed with Codex on 2026-12-23. Not built yet. Thi
 - **Where a pattern begins.** At a `/` or `/=` where a primary expression begins, also at the beginning of a statement by the rules of Tsonic for line breaks. There the parser asks the scanner to read again from that `/`. Behind a complete expression both stay operators. `//` and `/*` are comments in every place, so an empty pattern is written `/(?:)/`.
 - **Where it ends.** The scanner knows whether it is inside of `[…]`. A backslash and the character behind it are one unit, also inside of `[…]`, so `/\\/` ends at its last `/`. A `/` outside of `[…]` ends the pattern. A line feed, a carriage return, U+2028 or U+2029 is an error, also behind a backslash. All characters behind it that can be a part of a name are read as flags, so `/a/i2` and `/a/_` report the first wrong one.
 - **Templates.** The scanner no longer skips a whole template in advance. The parser asks for one piece of text, reads the expression with the same parser as everywhere, and goes on behind its `}`. So `${/[}]/.test(t) ? "y" : "n"}` is read right. The limits for nesting and work stay as they are. Part 18, section 5, describes it in the same way.
-- **Looking ahead.** The attempt to read type arguments after `<` ends at `/` and `/=`, because no type goes on with them. The preview that looks for the `:` of a conditional expression with an arrow function knows where a pattern can begin. A preview that is given up reports nothing, and moves no mark past source that it has not read.
+- **Looking ahead.** The attempt to read type arguments after `<` ends at `/` and `/=`, because no type goes on with them. The preview that looks for the `:` of a conditional expression with an arrow function, and the way on after a mistake, go over source without a tree. They know where a pattern can begin from the token in front of it: not behind a name, a number, a text, `this`, `]`, or a `)`, except the `)` of `if`, `while` or `for`; behind everything else, also behind `}`, because no value of Tsonic ends with one. A preview that is given up reports nothing, and moves no mark past source that it has not read.
 - **`new RegExp(text, flags)`** has other rules for the ends than the literal: an empty text, a `/` and a line break are allowed in it.
 - **The pattern is checked** by one reader, written in Tsonic, for the grammar of the edition with `u`. The compiler uses it for literals. A program that calls `new RegExp` contains it, and it decides before the engine sees the pattern, so an engine that accepts more changes nothing. It gives the place of the mistake in the source, and the number and names of the groups. The nesting and the length are limited like other source.
 - **Typing.** `RegExp` and `Match` are types of the language like `Position`, and their members stand in the one list of offers (part 18, section 5). If the pattern is a literal at the place of the call, or a `const` of the body with one, a number or name in `group` that it does not have is an error of the compiler. The result of `find` has to be known for this, so it is a later step, and not part of the first form.
-- **Core.** A pattern is a constant with its text and flags, one row for each different pair. The operations are constants of `types/operations`. A pattern can be the value of a constant of a module.
+- **One member with two forms.** `replace` and `replaceAll` take a text or a function, `split` a text or a pattern, `group` a number or a name. An offer names the other form of its operation. An arrow function gets the type of the form with a function. For every other argument its own type says which form it is, and a bare number is a number of a group.
+- **Core.** A pattern is a `PatternConstant` with its type, its text and its flags. The text is that of the source, and not decoded. Several rows can be equal, as with texts, so a target compares them before it makes an object. A pattern can be the value of a constant of a module.
 - **Evaluation while building** does not run patterns. A constant that needs a match is CONST03.
 
 | Mistake | Report |
@@ -59,6 +60,39 @@ State: decided by Jeswin and agreed with Codex on 2026-12-23. Not built yet. Thi
 | the pattern has no end on its line | SYN with the place of the first `/` |
 | a mistake in the pattern | REG01 at the place in the pattern, with the reason |
 | a flag | REG02 at the letter, with the reason |
+
+**Files**
+
+| File in tsonic/src | Owns | Excludes |
+| --- | --- | --- |
+| patterns/characters (not written yet) | which characters a name and a class of characters can have | the source of a program |
+| patterns/properties (not written yet) | the names for `\p{…}` of the edition | the characters that have them |
+| patterns/pattern | the text and the flags of a pattern, as data | whether they are right |
+| patterns/flags (not written yet) | the flags and what is wrong with a letter | the pattern |
+| patterns/reader (not written yet) | the grammar of a pattern, its groups, and the place of a mistake | matching |
+| syntax/skim (not written yet) | going over source without a tree, for a preview and after a mistake: where a pattern can begin, and where a template ends | the tree |
+| syntax/pattern (not written yet) | a literal of the source: its token, and the report of a mistake | the grammar of a pattern |
+
+**Operations.** They are constants of `types/operations` with the family `pattern`. The first input is what stands in front of the member. `create RegExp` has none.
+
+| Constant | Inputs | Result | Can fail |
+| --- | --- | --- | --- |
+| `builtRegExp` | text, or text and flags | `RegExp` | yes: a wrong pattern or a wrong flag |
+| `builtTest` | `RegExp`, text | `boolean` | no |
+| `builtMatch` | `RegExp`, text, or with a position | `Match` or `null` | with a position: it can belong to another text |
+| `builtMatches` | `RegExp`, text | `Sequence<Match>` | no |
+| `builtSwap`, `builtSwapAll` | text, `RegExp`, text | text | no |
+| `builtRewrite`, `builtRewriteAll` | text, `RegExp`, function from `Match` to text | text | yes: if the function fails |
+| `builtDivide` | text, `RegExp` | `string[]` | no |
+| `builtMatchText`, `builtMatchStart`, `builtMatchEnd` | `Match` | text, position, position | no |
+| `builtGroup`, `builtGroupStart`, `builtGroupEnd` | `Match`, number | text, position, position, or `null` | yes: there is no such group |
+| `builtNamed`, `builtNamedStart`, `builtNamedEnd` | `Match`, name | the same | yes |
+
+All inputs are lent for reading, except the number of a group, which is given. The function of `builtRewrite` is called during the operation, on the same thread, and is not kept. The effect `calls` of the constant says it, and only the check of threads needs it: the operation runs what the function runs. What it calls can change nothing that the operation has lent, by the rules for every call. The result of `builtMatches` owns its text and its pattern, so it holds no loan. It is an ordinary sequence, and `Advance` asks it for the next match.
+
+**How a program gets the reader.** The reader is `src/patterns`, a part of the compiler that knows nothing of the rest of it: a text goes in, and the groups or a mistake come out. The compiler calls it for a literal. For `new RegExp` the core has the operation `builtRegExp`, and what it does is work of the target. A target compiles `src/patterns` with itself, once, when the target is built, and delivers the result as a module of its runtime. That module is linked only into a program that contains `builtRegExp`. So the text of the reader exists once, no target writes its own, and a program with literals alone has no reader. The messages of the mistakes are those of the reader.
+
+**What the reader limits.** Groups are nested at most 256 deep, and a pattern has at most 32767 groups. More is a mistake in the pattern, with this reason, in every place and on every platform. Without this an engine could refuse at run time what the compiler has accepted.
 
 ## 4. JavaScript
 

@@ -1,3 +1,4 @@
+import { inputOf } from "./course.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -223,7 +224,13 @@ class Reader {
 
     call(this: mut<Reader>, row: Call, site: Span): void {
         const target = row.target;
-        if (is<BuiltInTarget | EvaluationTarget>(target)) return;
+        if (is<EvaluationTarget>(target)) return;
+        if (is<BuiltInTarget>(target)) {
+            if (!target.operation.effect.calls) return;
+            const called = inputOf(this.course.body, row, row.inputs.count - 1);
+            this.value(called, site);
+            return;
+        }
         if (is<Id<InstanceKey> | Id<ExternalKey>>(target)) this.runs(target, site);
         else if (is<ValueTarget>(target)) {
             if (target.known === null) this.value(target.callee, site);

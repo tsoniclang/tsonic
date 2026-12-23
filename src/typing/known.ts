@@ -1,3 +1,4 @@
+import type { PatternText } from "../patterns/pattern.js";
 import type { Arena } from "../base/arena.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
@@ -54,7 +55,7 @@ function calculate(operation: NumericOperation, left: Scalar, right: Scalar | nu
     return result === null ? null : Scalar.number(operation.domain, result);
 }
 
-function unknown(_operation: StaticRead | ArrayValue | Element | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Building | Projection | View | Payload | ResourceCall | Joining | Awaiting | DefaultObject
+function unknown(_operation: PatternText | StaticRead | ArrayValue | Element | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Building | Projection | View | Payload | ResourceCall | Joining | Awaiting | DefaultObject
     | ErrorValue | Shown | Undecided | Faulty): null { return null; }
 
 // What decides a value: running code, the source alone, or also the answer of a request.
