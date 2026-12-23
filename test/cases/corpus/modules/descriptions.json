@@ -308,7 +308,31 @@
           "libraries": [
             { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.x", "name": "x", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "type": "strin" }] }] }
           ],
-          "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "BIND02" }
+          "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "BIND02", "item": "files.x" }
+        },
+        {
+          "name": "second-omitted-type-with-an-error",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): int32 { return size(\"a\"); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.w", "name": "w", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "type": "string" }] }, { "id": "files.x", "name": "x", "count": 1, "reason": "no form", "inputs": [{ "at": 0, "type": "strin" }] }] }
+          ],
+          "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "BIND02", "item": "files.x" }
+        },
+        {
+          "name": "reference-with-the-name-of-an-item",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { size } from \"files\";", "export function f(): int32 { return size(\"a\"); }"] }
+          ],
+          "maps": [["app", "files", ["sys", "files"]]],
+          "library": true,
+          "libraries": [
+            { "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "files.Stats", "name": "Stats", "text": "export declare class Stats { private constructor(); }", "facts": { "category": "handle", "thread": "any" } }, { "id": "files.size", "name": "size", "text": "export declare function size(path: string): int32;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{  }] } }], "omitted": [{ "id": "files.x", "name": "x", "count": 1, "reason": "no form", "inputs": [] }], "refers": [["Size", "files.Stats"], ["Size", "files.Stats"]] }
+          ],
+          "invalid": { "code": "IN10", "instance": "sys", "module": "files", "field": "BIND01", "item": "files.Stats" }
         },
         {
           "name": "omission-without-a-reason",

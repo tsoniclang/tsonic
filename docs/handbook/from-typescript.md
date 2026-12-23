@@ -179,6 +179,27 @@ export function example(): int32 {
 }
 ```
 
+## Several names from one value
+
+Destructuring works for declarations, inputs, loops and assignments. A part that cannot be copied is lent, and not shared.
+
+```ts run example() = 43
+function area({ width, height }: { width: int32, height: int32 }): int32 {
+    return width * height;
+}
+
+export function example(): int32 {
+    const [first, ...others] = [1, 2, 3];
+    return area({ width: 10, height: 4 }) + first + int32(others.count);
+}
+```
+
+See [Several names from one value](variables.md#several-names-from-one-value).
+
+## The type of a result can be left out
+
+A function that is not exported gets the type of its result from its body, as in TypeScript. An exported function has to write it. See [The type of the result](functions.md#the-type-of-the-result).
+
 ## `is` replaces `typeof` and `instanceof`
 
 `is<T>(value)` tests which member of a union you have. It works for every type, including two kinds of number, and it narrows the value the way `typeof` does.
@@ -192,7 +213,23 @@ function read(reading: int32 | float64): float64 {
 export function percent(n: int32): float64 { return read(n); }
 ```
 
-There are no `as` casts and there is no `!` operator.
+A `switch` goes over the members of a union. The compiler refuses it if a member is missing.
+
+```ts run [example(0), example(1)] = ["a number", "nothing"]
+function kind(value: int32 | string | null): string {
+    switch (value) {
+        case is<int32>:  return "a number";
+        case is<string>: return "a text";
+        case null:       return "nothing";
+    }
+}
+
+export function example(n: int32): string {
+    return kind(n === 0 ? 5 : null);
+}
+```
+
+See [Unions and narrowing](unions.md#all-cases). There are no `as` casts and there is no `!` operator.
 
 ## Importing a module runs nothing
 
@@ -207,11 +244,15 @@ These parts of TypeScript do not exist in Tsonic.
 | `any`, `unknown`, `as`, `!` | Unions and `is<T>` |
 | `number` | A sized number type |
 | `var` | `let` and `const` |
+| `a?.b` | Compare `a` with `null` first |
 | `==`, `!=` | `===` and `!==` |
-| Spread | Name the parts one by one |
+| Spread, as in `[...a]` and `{ ...a }` | Name the parts one by one |
 | Class inheritance (`extends`) | Interfaces and fields |
 | Optional, default and rest parameters | Overloads |
+| `{ [name: string]: T }` | `Map<string, T>` |
 | Getters and setters | Methods |
 | Conditional and mapped types | Generics, overloads and `comptime` |
 | `for...in`, `do`, `switch` over numbers and texts | `for`, `for...of`, `while` and `if` |
 | Default exports, dynamic `import()` | Named exports |
+
+[Everything Tsonic leaves out](restrictions.md) has the complete list.

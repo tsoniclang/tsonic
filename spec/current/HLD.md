@@ -4,7 +4,11 @@ This is the design that the compiler is built to. Code that differs from it is a
 
 The language is described in the other chapters of this folder. The design does not change it.
 
-Parts 13 to 21 of the low-level design are agreed, and almost all of them are built. A sentence that is not true of the code yet is marked with *(not built)*.
+The low-level design is agreed and built, except for these parts:
+
+- [arrows that leave out inputs](lld/05-generics.md#arrows-that-leave-out-inputs);
+- what a description can say only for libraries of .NET, Rust and Mojo ([part 14, section 11](lld/14-descriptions.md#11-what-the-compiler-needs-and-the-order));
+- [the answers that the next backends need](lld/00-core-and-program.md#answers-that-the-next-backends-need).
 
 ## 1. Stages
 
@@ -281,7 +285,7 @@ Example of the intended style (lowering/coalesce.ts):
 
 ## 11. Differences from the released compiler 0.2.0
 
-Parts 13 to 18 also change the language. Programs for 0.2.0 have to be changed: the modules `tsonic/core`, `tsonic/collections`, `tsonic/resources` and the option `prelude` are gone, `FixedArray<T, N>` is `T[N]`, and `Fin<N>` is `Index<N>`. There is no second way to write them. The released compiler builds the first generation, so the source of the compiler itself takes these names from `platform/core` until the next release ([modules](lld/13-modules.md), section 12).
+Parts 13 to 18 also change the language. Programs for 0.2.0 have to be changed: the modules `tsonic/core`, `tsonic/collections`, `tsonic/resources` and the option `prelude` are gone, `FixedArray<T, N>` is `T[N]`, and `Fin<N>` is `Index<N>`. There is no second way to write them. The released compiler builds the first generation, so the source of the compiler itself takes these names from `platform/core` until the next release ([modules](lld/13-modules.md#11-the-first-build)).
 
 The other differences:
 
@@ -361,11 +365,11 @@ The other differences:
 The reference is the released compiler `@tsonic/javascript` 0.2.0. Nothing in `src` or in a backend knows it.
 
 1. All whole-program cases of both repositories have the outcome that the language requires. Programs that both compilers can read, after the names are changed, differ from 0.2.0 only as section 11 says. Programs with what parts 13 to 18 add have no reference. Their expected outcome is written by hand.
-2. The comparison of whole projects agrees: cases, recorded programs, handbook, Tsumo, and the compiler itself.
+2. The comparison of whole projects agrees: cases, recorded programs, handbook, and the compiler itself. Tsumo uses what 0.2.0 does not have. Its own tests build it and compare each file of its sites with that of Hugo.
 3. Every rule of the language has an owner and a case.
 4. Generations 1, 2 and 3 of the self build are identical. Generation 0, which the released compiler makes, can differ ([self build](lld/10-self-build.md)).
 5. Time and memory of a build are measured and acceptable. Work that nobody needs is removed. The design is not changed for speed: no second path, no special case, and no copy of data without a clear owner.
 6. The architecture test passes: order of the folders, no cycles, size and inputs of functions, no strings or numbers as kinds, no import, local or private member without a use.
-7. Specification, guides, READMEs and examples describe this structure. A rule stands on one page of `spec/current`, and other pages and repositories refer to it. A test checks the links, and that names which are gone appear only in section 11 *(the second part is not built)*.
-8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend. One of these cases has an installed library that imports another one *(not built)*.
-9. The forms of arrays, lists, slices, text and maps are measured against a program written by hand for the platform. This includes a loop over a map from which most entries were removed *(not built)*.
+7. Specification, guides, READMEs and examples describe this structure. A rule stands on one page of `spec/current`, and other pages and repositories refer to it. A test checks the links, and that names which are gone appear only in section 11.
+8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend. One of these cases has an installed library that [imports another one](../../test/cases/corpus/modules/modules.json), in another version than the program does.
+9. The forms of arrays, lists, slices, text and maps are measured against a program written by hand for the platform. This includes a loop over a map from which most entries were removed.

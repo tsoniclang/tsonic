@@ -36,6 +36,18 @@ test("every link between the pages leads to a page and a section that exist", ()
     assert.deepEqual(wrong, []);
 });
 
+// Parts 13 to 18 took these names away. A reader finds them only where the differences from the released compiler are listed.
+test("names that are gone stand only in the list of differences", () => {
+    const gone = /tsonic\/(core|collections|resources)\b|\bprelude\b|\bFixedArray\b|\bFin\b/i, design = join("spec", "current", "HLD.md");
+    const [before, differences, after] = readFileSync(join(root, design), "utf8").split(/^(?=## 1[12]\. )/m);
+    for (const name of ["tsonic/core", "tsonic/collections", "tsonic/resources", "prelude", "FixedArray", "Fin<N>"]) {
+        assert.ok(gone.test(name) && differences.includes("`" + name), name);
+    }
+    const found = pages.flatMap(page => (page === design ? before + after : readFileSync(join(root, page), "utf8")).split("\n")
+        .filter(line => gone.test(line)).map(line => `${page}: ${line.slice(0, 120)}`));
+    assert.deepEqual(found, []);
+});
+
 test("the command has a sentence for every code in the handbook, and no other", () => {
     const codes = [...readFileSync("docs/handbook/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \| /gm)].map(row => row[1]);
     const sentences = [...readFileSync("command/output/messages.ts", "utf8").matchAll(/^    "([A-Z]+\d+)", "[^"]/gm)].map(row => row[1]);

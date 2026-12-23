@@ -23,6 +23,21 @@ export function example(): int32 {
 }
 ```
 
+A pattern takes public fields out of an object by their names. See [Several names from one value](variables.md#several-names-from-one-value).
+
+```ts run example() = 34
+class Rectangle {
+    readonly width: int32;
+    readonly height: int32;
+    constructor(width: int32, height: int32) { this.width = width; this.height = height; }
+}
+
+export function example(): int32 {
+    const { width, height: rows } = new Rectangle(3, 4);
+    return width * 10 + rows;
+}
+```
+
 ## The constructor sets every field
 
 Each path through the constructor must give every field a value.
