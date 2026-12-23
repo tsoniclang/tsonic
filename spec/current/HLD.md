@@ -365,7 +365,7 @@ The other differences:
 The reference is the released compiler `@tsonic/javascript` 0.2.0. Nothing in `src` or in a backend knows it.
 
 1. All whole-program cases of both repositories have the outcome that the language requires. Programs that both compilers can read, after the names are changed, differ from 0.2.0 only as section 11 says. Programs with what parts 13 to 18 add have no reference. Their expected outcome is written by hand.
-2. The comparison of whole projects agrees: cases, recorded programs, handbook, Tsumo, and the compiler itself.
+2. The comparison of whole projects agrees: cases, recorded programs, handbook, and the compiler itself. Tsumo uses what 0.2.0 does not have. Its own tests build it and compare each file of its sites with that of Hugo.
 3. Every rule of the language has an owner and a case.
 4. Generations 1, 2 and 3 of the self build are identical. Generation 0, which the released compiler makes, can differ ([self build](lld/10-self-build.md)).
 5. Time and memory of a build are measured and acceptable. Work that nobody needs is removed. The design is not changed for speed: no second path, no special case, and no copy of data without a clear owner.

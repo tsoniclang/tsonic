@@ -7,7 +7,6 @@ import { observed } from "./observations.mjs";
 import { recorded } from "./recorded.mjs";
 import { samples } from "./samples.mjs";
 import { shape } from "./shapes.mjs";
-import { tsumo } from "./tsumo.mjs";
 import { variants } from "./variants.mjs";
 
 async function interactions() {
@@ -20,8 +19,8 @@ async function interactions() {
 }
 
 // Every project by its name, `group/name`, with a function that reads it. `backend` is the folder of the present backend.
-export async function catalog({ backend, tsumo: folder, groups: selected = [] }) {
-    const groups = [await cases(), closures(), await recorded(backend), await samples(), tsumo(folder), compilers(backend)];
+export async function catalog({ backend, groups: selected = [] }) {
+    const groups = [await cases(), closures(), await recorded(backend), await samples(), compilers(backend)];
     if (selected.includes("variants") || selected.includes("budgets")) groups.push(await variants(selected));
     if (selected.includes("interactions")) groups.push(await interactions());
     if (selected.includes("libraries")) groups.push(await libraries());

@@ -40,7 +40,7 @@ node test/projects/run.mjs time CURRENT
 node test/projects/run.mjs scale CURRENT
 ```
 
-`RELEASED` is the folder of the package 0.2.0, `CURRENT` the folder of a backend after its build. The projects are the corpus, recorded programs, the samples of the handbook, Tsumo, and the compiler itself.
+`RELEASED` is the folder of the package 0.2.0, `CURRENT` the folder of a backend after its build. The projects are the corpus, recorded programs, the samples of the handbook, and the compiler itself.
 
 ### Optional projects
 
