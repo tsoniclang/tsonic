@@ -174,7 +174,7 @@ So with `let v: mut<int32> = m["a"]`, the statement `m["b"] = 2` is refused whil
 
 New steps of a place say this in core: a part, a half with its split, an entry. Each states what it reaches and what it excludes, and each operation states which places it can move or invalidate. Verify compares these facts and never the name of a type. Only a split that succeeded gives the proof for two halves. `Pin` allows changes inside its place, so it is not enough for the source of a loop.
 
-**Ways to go through values** *(not built)*. There is one `Loop` and one walker. What differs is how the loop goes on, and that is written in core. A backend never derives it from a type. ([Iteration](lld/15-iteration-and-async.md))
+**Ways to go through values** *(built for arrays, lists and `Sequence`)*. There is one `Loop` and one walker. What differs is how the loop goes on, and that is written in core. A backend never derives it from a type. ([Iteration](lld/15-iteration-and-async.md))
 
 | Source | Goes on by | Item |
 | --- | --- | --- |

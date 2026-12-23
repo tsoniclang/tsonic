@@ -20,6 +20,8 @@ export const wayLeft = new EdgeWay("left");
 export const wayReleased = new EdgeWay("released");
 export const wayYes = new EdgeWay("yes");
 export const wayNo = new EdgeWay("no");
+// Into the block of an `Advance`.
+export const wayEnded = new EdgeWay("ended");
 
 export class Edge implements ImplicitlyCopyable {
     readonly operation: OperationId;

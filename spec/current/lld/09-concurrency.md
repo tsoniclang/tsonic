@@ -201,6 +201,8 @@ An arrow that does not move borrows the `Shared` and not a part of its payload: 
 
 **Guards.** `using g = m.lock();` is the only place where a lock can be taken. LOCK01 is at another initializer, with the declaration, and at any other call of `lock`. The walk over an expression keeps two nodes for this: the call that may take the lock, which only the initializer of `using` sets, and the receiver of the member that is being read. The name of a guard is only allowed before `.value` and not in an arrow, else LOCK01 at the name, with the name in the declaration.
 
+The source of a loop is held in the same way until the loop is left ([part 15](15-iteration-and-async.md#how-the-frontend-does-it)): a change of it is LOAN02 at the change, and a suspension is SUSPEND03.
+
 A guard is a slot that is released at the end of its block. Its payload is storage of this slot. So a loan of `g.value` cannot leave the block: that is ORIGIN02 with the declaration, from the rules of part 3.
 
 While a guard lives, a change or a move of the mutex is LOAN02 at the change, with the declaration of the guard. It is not reported at the end of the block, because the release is certain. LOCK02 is at the declaration of the second guard, with that of the first: the loan of the new guard has one entry, and a guard that is held has the same region as its only entry. If the region is not sure, the lock fails at run time.

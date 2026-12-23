@@ -5,7 +5,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NameId, NodeId } from "../syntax/node.js";
-import { Block, ForLoop } from "../syntax/statement.js";
+import { Block, ForEach, ForLoop } from "../syntax/statement.js";
 import type { Syntax } from "../syntax/tree.js";
 
 export class Declaration implements ImplicitlyCopyable {
@@ -67,7 +67,7 @@ export class Scopes {
         const parent = this.active.count() > 0 ? this.active.at(this.active.count() - 1)
             : new Id<Scope>(syntax.fileOf(node).position);
         const data = syntax.production(node);
-        if (is<Block>(data) || is<ForLoop>(data)) {
+        if (is<Block>(data) || is<ForLoop>(data) || is<ForEach>(data)) {
             const owner = new Id<Declaration>(declarations - 1);
             const scope = this.rows.add(new Scope(node, owner, parent));
             this.active.append(scope);

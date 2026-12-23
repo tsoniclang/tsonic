@@ -13,7 +13,8 @@ import type { OperationId, OperationRow } from "../core/operation.js";
 import type { Operand, Place, PlaceId } from "../core/place.js";
 import { isResult, Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
-import { issueLOAN02, issueLOCK02, issueORIGIN02 } from "../diagnostics/codes.js";
+import { issueLOAN02, issueLOCK02, issueORIGIN02, issueSUSPEND03 } from "../diagnostics/codes.js";
+import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Merge } from "../flow/paths.js";
@@ -176,7 +177,10 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             pooled(this.ledger, held, this.inputs, row, this.moved);
         }
         this.drain(held);
-        if (suspends(row)) this.ledger.suspend(held);
+        if (suspends(row)) {
+            this.ledger.suspend(held);
+            this.certain(issueSUSPEND03, operation);
+        }
         return this.charge(operation, reports);
     }
 
@@ -284,10 +288,14 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             this.ledger.strike(held, rowAt(reach.ends, position), changes, true);
         }
-        // The release of a guard is certain, so the change itself is wrong.
+        this.certain(issueLOAN02, operation);
+    }
+
+    // The release of a guard and the next round of a loop are certain, so the operation itself is wrong.
+    private certain(this: mut<Loans>, code: DiagnosticCode, operation: OperationId): void {
+        const site = spanOf(this.ledger, operation);
         for (let position: uint32 = 0; position < this.ledger.unlocked.count(); position += 1) {
-            const site = spanOf(this.ledger, operation);
-            this.blame.add(new Misuse(issueLOAN02, site, declared(this.ledger, this.ledger.unlocked.at(position), site)));
+            this.blame.add(new Misuse(code, site, declared(this.ledger, this.ledger.unlocked.at(position), site)));
         }
     }
 

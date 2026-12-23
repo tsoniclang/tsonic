@@ -419,3 +419,29 @@ test("a captured value is whole when the closure ends", () => {
     assert.deepEqual(run(choice([make(0), fill]), { scopes: 3 }), []);
     assert.deepEqual(run([{ kind: "set", to: 3 }, move, { kind: "throw", error: 3 }]), ["ARROW02 2 s0"]);
 });
+
+// The sequence is slot 1 of scope 1, and a round has scope 2.
+function visiting(...body) {
+    const slots = [input, { kind: "kept", type: 1, scope: 1 }, { kind: "temporary", type: 1 }, { kind: "temporary", type: 1, scope: 2 }];
+    const step = { kind: "advance", to: 3, sequence: 1, end: [{ kind: "break", mark: 0 }] };
+    const loop = { kind: "loop", mark: 0, step: [], body: [{ kind: "scope", mark: 2, body: [step, ...body] }] };
+    return { slots, scopes: 3, loops: 1, operations: [{ kind: "call", to: 2, instance: 0, inputs: [] },
+        { kind: "scope", mark: 1, body: [{ kind: "write", value: 2, to: 1 }, loop] }] };
+}
+
+test("a sequence that has ended or failed is not released again", () => {
+    const body = visiting(), { finds, answer } = check(body, instances), facts = plain(answer, body), step = body.operations[1].body[1].body[0].body[0];
+    assert.deepEqual(finds, []);
+    assert.deepEqual([facts.exit(1, step.id, "failed"), facts.exit(1, body.operations[1].body[1].id, "completed"), facts.flags], [[], [], []]);
+    assert.deepEqual(facts.exit(2, step.id, "completed").map(({ place }) => place), [[3]]);
+});
+
+test("one flag tells after a break whether the sequence is still there", () => {
+    const body = visiting({ kind: "choose", test: 0, yes: [{ kind: "break", mark: 0 }], no: [] }), seen = {};
+    compare(body, seen, "a loop with a break");
+    const { answer } = check(body, instances), { flags, exit } = plain(answer, body), step = body.operations[1].body[1].body[0].body[0];
+    assert.equal(seen.accepted, 1);
+    assert.deepEqual(flags.flatMap(({ changes }) => changes.filter(({ operation }) => operation === step.id).map(({ value, way }) => [value, way])).sort(),
+        [[false, "ended"], [false, "failed"], [true, "completed"]]);
+    assert.deepEqual(exit(1, body.operations[1].body[1].id, "completed").map(({ place, flag }) => [place, flag]), [[[1], 0]]);
+});

@@ -18,7 +18,7 @@ import type { Node, NodeId, NodeList } from "../syntax/node.js";
 import { unaryGroupedExpression } from "../syntax/operation-roles.js";
 import { operatorKey } from "../syntax/operators.js";
 import { Identifier } from "../syntax/production.js";
-import { Block, ForLoop, Handler } from "../syntax/statement.js";
+import { Block, ForEach, ForLoop, Handler } from "../syntax/statement.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ArrayType, GroupedType, TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
 import { Captures } from "./captures.js";
@@ -398,7 +398,7 @@ export class Resolver {
             }
         }
         const data = syntax.production(site);
-        if (!is<Block>(data) && !is<ForLoop>(data)) return true;
+        if (!is<Block>(data) && !is<ForLoop>(data) && !is<ForEach>(data)) return true;
         const handler = this.pendingCatch;
         if (handler !== null) {
             if (!this.locals.enter(syntax, this.rows.inputs, new Region(owner, handler), handler, this.reports)) return false;

@@ -163,7 +163,7 @@ an expression does not turn adjacent expressions into a new operator.
 | Type | Named types, applications, qualified constraints, aliases, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, static arguments, ownership and origin positions. Intersection only for requirements. Object type notation only for field-origin maps. |
 | Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver where applicable; fixed positional arity. All parameters and results annotated except contextually typed arrows and constructors. No optional/rest/default arguments or implicit `this` binding to a detached method. |
 | Expression | Literals, names, `this`, grouping, member/index selection, `new`, `new T[N]()`, array literals `[a, b]`, calls with optional type/static arguments, arrows, assignment and compound assignment, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
-| Statement | Block, `let`, `const`, scoped `using` guard, expression, `if`/`else`, `while`, classic `for`, `break`, `continue`, `return`, `throw`, `try`/`catch`/`finally`. `async function` and `function*` use the suspension contract. |
+| Statement | Block, `let`, `const`, scoped `using` guard, expression, `if`/`else`, `while`, classic `for`, `for (const item of source)`, `break`, `continue`, `return`, `throw`, `try`/`catch`/`finally`. `async function` and `function*` use the suspension contract. |
 | Operators | Arithmetic `+ - * / %`, unary `+ - ! ~`, bitwise `& \| ^ << >>`, comparisons `=== !== < <= > >=`, short-circuit `&& \|\|`, conditional and coalescing. No coercive equality, truthiness, forced non-null, unchecked `as` conversions or custom precedence. |
 
 Use a constructor with an explicit body for field initialization. A class with
@@ -243,6 +243,14 @@ Use `/` directly or `\\` for a literal backslash.
   Every read requires initialization on **all** incoming paths. An owned
   value not moved remains subject to cleanup. `var` is illegal. No implicit
   mutable variable for a borrowed argument.
+- `for (const item of source)` evaluates the source once. It is an array, a
+  list, or an owned `Sequence<T>`; anything else is LOOP03. An array or a list
+  is lent for reading until the loop is left, so a change of it inside is
+  LOAN02 and an `await` or `yield` inside is SUSPEND03, and each item is a
+  loan of the element. The items of a sequence are owned, and leaving the
+  loop early closes the sequence once. The item is a new `const` in each
+  round. `yield* source` passes on every item of a sequence with the same
+  item type.
 - Classic loops have initializer, boolean test (omitted means true), body,
   and step. Continue goes to step, break leaves the loop. Block locals are
   fresh per entry. A return first prepares the result, then leaves scopes;

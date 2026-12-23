@@ -8,7 +8,7 @@ import { ArrayBuild, Begin, Capture, ClosureBuild, Complete } from "../../src/co
 import { BuiltInTarget, builtLock, builtShared, Call, type Target, ValueTarget } from "../../src/core/call.js";
 import { Arithmetic, Test } from "../../src/core/compute.js";
 import type { Constant, ConstantId } from "../../src/core/constant.js";
-import { Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit, Yield } from "../../src/core/control.js";
+import { Advance, Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit, Yield } from "../../src/core/control.js";
 import { type BodyId, ClosureKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../src/core/key.js";
 import { Field } from "../../src/core/layout.js";
 import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
@@ -350,6 +350,11 @@ export function temporary(draft: mut<Draft>, type: uint32, scope: uint32): void 
     draft.builder.temporary(typeAt(type), new Id<ScopeMark>(scope));
 }
 
+// What a loop keeps from round to round.
+export function kept(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
+    draft.builder.kept(typeAt(type), modeOf(content), new Id<ScopeMark>(scope));
+}
+
 export function loan(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
     draft.builder.loan(typeAt(type), modeOf(content), new Id<ScopeMark>(scope));
 }
@@ -550,6 +555,11 @@ export function repeat(draft: mut<Draft>, mark: uint32, body: uint32, step: uint
     const first = blockAt(draft, body);
     const second = blockAt(draft, step);
     draft.add(new Loop(new Id<LoopMark>(mark), first, second));
+}
+
+export function advance(draft: mut<Draft>, item: uint32, sequence: uint32, end: uint32): void {
+    const last = blockAt(draft, end);
+    draft.add(new Advance(slotAt(item), slotAt(sequence), last));
 }
 
 // Blocks and slots are one more than their number, or zero.

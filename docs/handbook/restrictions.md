@@ -44,17 +44,15 @@ These depend on the object model of JavaScript, where anything can change while 
 
 | Feature | For now |
 | --- | --- |
-| `for...of` | A `for` loop with an index, or `next` on a sequence |
 | `switch` and `do` | `if` and `while` |
 | Destructuring, spread and rest | Name the fields one by one |
 | `++` and `--` | `i += 1` |
 | Exponent `**`, unsigned shift `>>>`, `??=`, `&&=`, `\|\|=` | Write the operation in full |
 | Template strings, `+` on strings, regular expressions | Functions of the platform |
-| Lists that grow, maps, sets | External types of the platform |
+| Maps, sets, `for...of` over text | External types of the platform |
 | Default exports, `export *`, `import * as` | Named exports and imports |
 | Static fields | Constants of the module |
 | Async methods, async generators | Functions |
-| Reading the message of an `Error` | Unions that say what went wrong |
 | Defining `===`, `<` and other operators | `+ - * / %` can be [defined](operators.md) |
 
 ## Limits on ownership

@@ -79,7 +79,7 @@ test("an owned input that one branch moves away is released by flag at the end",
 function several(guarded) {
     const seen = { bodies: 0, refused: 0, runs: 0, long: 0, owners: 0, partial: 0, failures: 0 };
     for (let seed = seeds.first; seed < seeds.first + seeds.count; seed += 1) {
-        const body = generate(seed, true, guarded);
+        const body = generate(seed, true, guarded, false, false);
         let finds = findings(body);
         while (finds.length !== 0 && repair(body, finds)) finds = findings(body);
         if (finds.length !== 0) { seen.refused += 1; continue; }

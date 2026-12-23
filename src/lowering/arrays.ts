@@ -31,7 +31,7 @@ export function unsigned(frame: mut<Frame>, n: uint32): Taken {
     return constant(frame, type, Scalar.number(domainUInt32, new NumericBits(0, n)));
 }
 
-function lengthOf(frame: mut<Frame>, term: TypeId): Taken {
+function extentOf(frame: mut<Frame>, term: TypeId): Taken {
     if (frame.targets.open(term)) {
         const domain = frame.targets.primitive(kindUInt32);
         return frame.constants.add(new StaticConstant(domain, term));
@@ -51,6 +51,11 @@ function countOf(frame: mut<Frame>, node: NodeId, list: PlaceId, type: TypeId): 
     const taken = frame.builder.rows.pool.run(inputs);
     frame.emit(new Origin(node, roleWritten), new Call(count, new BuiltInTarget(builtCount, type), taken));
     return count;
+}
+
+// How many elements the array or the list has. `bound` is the extent of an array, or the type of a list.
+export function lengthOf(frame: mut<Frame>, node: NodeId, place: PlaceId, bound: TypeId): Taken {
+    return frame.targets.kind(bound).same(kindList) ? countOf(frame, node, place, bound) : extentOf(frame, bound);
 }
 
 export function buildArray(frame: mut<Frame>, row: TypedExpression, array: ArrayValue,
@@ -90,7 +95,7 @@ export class Snapshot implements ImplicitlyCopyable {
             const list = this.place;
             const growing = frame.targets.kind(bound).same(kindList);
             if (growing && list === null) return;
-            const length = growing && list !== null ? countOf(frame, row.node, list, bound) : lengthOf(frame, bound);
+            const length = list === null ? extentOf(frame, bound) : lengthOf(frame, row.node, list, bound);
             const left = operand(frame, index);
             const right = operand(frame, length);
             frame.emit(new Origin(row.node, roleWritten), new Bound(left, right, true));
@@ -103,7 +108,7 @@ export class Snapshot implements ImplicitlyCopyable {
 // The success edge proves that the number is an index. On failure the factory returns absence.
 export function finite(frame: mut<Frame>, row: TypedExpression, from: IndexFrom, value: Taken | null): Taken | null {
     if (value === null) return null;
-    const length = lengthOf(frame, from.extent);
+    const length = extentOf(frame, from.extent);
     const index = operand(frame, value);
     const limit = operand(frame, length);
     const logical = frame.targets.primitive(kindBoolean);

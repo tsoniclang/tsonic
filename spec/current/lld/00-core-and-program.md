@@ -46,7 +46,7 @@ A **slot** is storage of one body.
 
 | `Slot` field | Meaning |
 | --- | --- |
-| role | `InputSlot(position)`, `LocalSlot`, `TemporarySlot`, `CaptureSlot(position)` or `ResultSlot`. The error of a handler is a local, or a temporary if it has no name. The `Protect` names it. |
+| role | `InputSlot(position)`, `LocalSlot`, `TemporarySlot`, `LoopSlot`, `CaptureSlot(position)` or `ResultSlot`. A `LoopSlot` is what a [loop over values](15-iteration-and-async.md#how-the-frontend-does-it) keeps from round to round: its source, the number of its elements and its index. A loan in it is certain until its scope ends. The error of a handler is a local, or a temporary if it has no name. The `Protect` names it. |
 | type | type of the value, or of the referent if the slot holds a loan |
 | content | the passing mode of part 1: owned, or a loan for reading or for changing |
 | name | `SlotName { text, origin }`: the written name and its declaration. Null for a slot that has no name in the source. |
@@ -71,7 +71,7 @@ There are two kinds of input to an operation:
 - `Operand`: a place or a constant. The operation reads it at the moment when it runs.
 - `Taken`: a temporary or a constant. The operation takes it: an owner in it now belongs to the operation, a loan in it is used. A named place is never taken directly; a `Move`, `Copy` or `Borrow` into a temporary comes first. A constant can stand where a loan for reading is expected.
 
-A temporary is written once on every path and taken once at most.
+A temporary is written once on every path and taken once at most. A `LoopSlot` can be written again in the next round.
 
 A `StaticConstant(type, term)` belongs only to a template. The type is the domain of the operand, for example `uint32`. The term is the interned static argument, for example the binder `N` in `int32[N]`. A proof of an open body has no bits for it. It supplies no known index or truth value. Before a closed body enters verification, relocation projects the term and replaces the constant with a `ScalarConstant` of that domain. A remaining open term is an internal error.
 
@@ -105,6 +105,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Start` | | only in a body of the form sequence, after the inputs are owned and before the first statement. Waits for the first request. If the sequence is closed before that, the `closed` edge releases the inputs. | |
 | `Await` | result or null, task: Taken | | yes |
 | `Yield` | value: Taken | | |
+| `Advance` | result, sequence: Slot, end: Block | asks for the next item. The operation takes the sequence. With an item it gives the sequence back and goes on after the block. At the end, the block `end` runs without the sequence. It contains a `Leave` as its last operation. | yes. The sequence is gone. |
 | `Scope` | body: Block | owns the slots that name it. Every way out releases what is still owned. | |
 | `Choose` | test: Operand, yes, no | both write the result slot, if there is one | |
 | `Loop` | body, step | repeats until a `Leave` | |
@@ -164,7 +165,7 @@ A full expression that owns temporaries has a `Scope` of its own.
 
 ## 5. Releases
 
-**Edges.** Control leaves an operation by an `Edge { operation, way }`. The ways are `completed`, `failed`, `closed` while suspended, `left` for a `Leave`, `released` if a release after the operation ended with an error, and `yes` and `no` into the blocks of a `Choose`. The end of a scope is the `completed` edge of its last operation. Everything that depends on how control got somewhere names edges, not operations: a call that failed did not produce its result, and a branch can end without having stored anything.
+**Edges.** Control leaves an operation by an `Edge { operation, way }`. The ways are `completed`, `failed`, `closed` while suspended, `left` for a `Leave`, `released` if a release after the operation ended with an error, `yes` and `no` into the blocks of a `Choose`, and `ended` into the block of an `Advance`. The end of a scope is the `completed` edge of its last operation. Everything that depends on how control got somewhere names edges, not operations: a call that failed did not produce its result, and a branch can end without having stored anything.
 
 `Release { place, type, when, plain }`
 

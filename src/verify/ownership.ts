@@ -7,7 +7,7 @@ import { Call, elementUse } from "../core/call.js";
 import { Test } from "../core/compute.js";
 import { Leave } from "../core/control.js";
 import { type Edge, wayCompleted, wayLeft, wayReleased } from "../core/edge.js";
-import { Inputs, resultOf } from "../core/inputs.js";
+import { Inputs, resultOf, returnedTo } from "../core/inputs.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
 import { FieldStep, type PlaceId } from "../core/place.js";
@@ -320,6 +320,9 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         if (result !== null) {
             const subject = this.records.subjects.slot(result);
             if (this.owned(held, subject)) throw new Error("A temporary owner is filled twice");
+            const back = returnedTo(row);
+            const again = back === null ? null : this.records.subjects.slot(back);
+            if (again !== null && !this.fill(held, again, operation, reports)) return false;
             return this.fill(held, subject, operation, reports);
         }
         if (!is<Write>(row)) return true;

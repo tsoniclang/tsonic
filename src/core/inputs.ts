@@ -4,7 +4,7 @@ import type { BodyRows } from "./body.js";
 import { Call, ValueTarget } from "./call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Not, Test, Unary } from "./compute.js";
 import type { Constant } from "./constant.js";
-import { Await, Choose, type Control, Leave, ThrowExit, Yield } from "./control.js";
+import { Advance, Await, Choose, type Control, Leave, ThrowExit, Yield } from "./control.js";
 import type { Operation } from "./operation.js";
 import { ElementStep, type Operand, type Place, type PlaceId, type Taken, TargetStep } from "./place.js";
 import type { Run } from "./run.js";
@@ -118,6 +118,7 @@ export class Inputs {
     private control(this: mut<Inputs>, body: BodyRows, operation: Control): void {
         if (is<Await>(operation)) this.taken(operation.task);
         else if (is<Yield>(operation)) this.taken(operation.value);
+        else if (is<Advance>(operation)) this.taken(operation.sequence);
         else if (is<Choose>(operation)) this.operand(body, operation.test);
         else if (is<Leave>(operation)) {
             const exit = operation.exit;
@@ -165,6 +166,10 @@ export function resultOf(operation: Operation): SlotId | null {
     if (is<Pin>(operation)) return operation.result;
     if (is<Call>(operation)) return operation.result;
     if (is<Await>(operation)) return operation.result;
+    if (is<Advance>(operation)) return operation.result;
     if (is<Compute>(operation)) return computedSlot(operation);
     return is<Build>(operation) ? builtSlot(operation) : null;
 }
+
+// The slot that an operation takes and fills again when it completes.
+export function returnedTo(operation: Operation): SlotId | null { return is<Advance>(operation) ? operation.sequence : null; }

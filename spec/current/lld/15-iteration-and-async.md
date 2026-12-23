@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Tasks and sequences](09-concurrency.md) · [Resources](../RESOURCES.md) · [Ownership](../OWNERSHIP.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: the text of an error (section 5) and generic code (section 7). The rest is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of` over arrays, lists and sequences, and `yield*` (section 1), the text of an error (section 5), and generic code (section 7). The rest is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
 
 ## 1. `for…of`
 
@@ -31,6 +31,42 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: the text o
 - `await` and `yield` inside a loop over any source that is lent (`Indexed`, `Map`, `Set`, `string`) are SUSPEND03, because the loan would cross them. The message names a way without the loan: a loop with an index, or with positions for a text.
 - `yield* other()` in a generator passes on all items of a sequence with the same item type.
 - Not possible: `for…in`, a pattern in the head, a source of any other type.
+
+### How the frontend does it
+
+**Syntax.** `ForEach(item, source, body)`. The item is a `Parameter` with the role `LoopItem`, as the name in a `catch`. It must be `const` and has no type: the source gives it. After `for (const name` the word `of` decides. A name of the loop is visible in the whole loop, also in the source, where it has no value yet (LOCAL01).
+
+**Typing.** `typing/iteration` checks the source and declares the item. The source is checked once, before the first round. An array or a list is lent for reading. A sequence is an owned value, so a name needs `move` (BODY04). Any other type is LOOP03 at the source. The typed statement is `Iteration { source, item, element, stepped, body }`. For the facts about places the head of each round can end the loop, and for a sequence it can also fail. The loop shares its rounds with `for` and `while`.
+
+`yield* source` is `Relaying { source, element }`. The operand has the type of the sequence of the body: another type is BODY02.
+
+**Lowering.** `lowering/iteration` makes the one loop of core. For an array or a list:
+
+    source = Borrow place              // a `LoopSlot`
+    count  = the size, or Call count   // a constant, or a `LoopSlot`
+    index  = 0                         // a `LoopSlot`
+    Loop {
+        Choose(index < count) else Leave(break)
+        item = Borrow source[index]    // no Bound: the count is still right
+        …
+    } step { index = index + 1 }       // cannot be too large, because it is below the count
+
+For a sequence:
+
+    source = the owned value
+    Loop {
+        next = Advance(source) { Leave(break) }
+        item = next
+        …
+    }
+
+The scope of the item is that of one round. The source, the count and the index have the scope of the loop, and so do the temporaries of a source that is lent. Those of an expression that gives a sequence end before the first round, because a sequence contains no loans.
+
+**The loan of the source** is certain until its scope ends. So the loan in a `LoopSlot` is not one that is good until something breaks it: whatever would break it is wrong itself. That is LOAN02 at the change, with the source, as it is for the mutex of a guard. An `await` or a `yield` in the loop is SUSPEND03 with the source, also if the loop is left directly after it.
+
+**`Advance`** is the step of a sequence ([part 0](00-core-and-program.md#3-operations)). It takes the sequence. If there is an item, both are there afterwards. Its block is what happens at the end: the sequence is gone, and the block has to leave. On its error edge the sequence is gone too. So a `break` closes the sequence by the release of its slot, and after the end there is nothing left to release. If a `break` leaves the loop, a flag tells the two ways apart. It is set on the `completed` edge of the step, and cleared on `ended` and `failed`. No rule needs to know this from the type.
+
+`yield*` is the second loop with a `Yield` of the item instead of a body.
 
 ## 2. Async methods and arrows
 

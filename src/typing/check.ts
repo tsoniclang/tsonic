@@ -10,8 +10,8 @@ import { Constructor, Routine } from "../syntax/declaration.js";
 import { Arrow } from "../syntax/expression.js";
 import { LoopExit } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
-import { evaluateForUpdate, evaluateStatement, evaluateThrow, evaluateYield } from "../syntax/operation-roles.js";
-import { Assignment, Block, Branch as If, Evaluation as Evaluate, Finalizer, ForLoop, Handler as Written,
+import { evaluateForUpdate, evaluateRelay, evaluateStatement, evaluateThrow, evaluateYield } from "../syntax/operation-roles.js";
+import { Assignment, Block, Branch as If, Evaluation as Evaluate, Finalizer, ForEach, ForLoop, Handler as Written,
     Local as Binding, Protected, Return as Returning, Uninitialized, WhileLoop } from "../syntax/statement.js";
 import { kindVoid } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
@@ -25,16 +25,18 @@ import { condition } from "./conditions.js";
 import { type Bodies, type Context } from "./context.js";
 import { avoidable } from "./endings.js";
 import { errorType } from "./errors.js";
-import { closeGuard, go, jump, leave, openFinalizer, openHandler, step } from "./exits.js";
+import { closeGuard, fail, go, jump, leave, openFinalizer, openHandler, step } from "./exits.js";
 import type { ExpressionId } from "./expressions.js";
+import type { LocalId } from "./locals.js";
 import { errorName, thrown } from "./failure.js";
 import { installations } from "./installation.js";
+import { relayed, Visited } from "./iteration.js";
 import { exits } from "./narrowing.js";
 import { Request } from "./operands.js";
 import { checkExpression } from "./spine.js";
-import { elementType, suspension, YieldSite } from "./suspension.js";
-import { type Combine, type Action, Branch, Evaluation, Handler, Loop, Protect, Return, type StatementId, type Store,
-    type Throw, type TypedStatement, type Update, type Yielding } from "./statements.js";
+import { elementType, refuse, suspension, YieldSite } from "./suspension.js";
+import { type Combine, type Action, Branch, Evaluation, Handler, Iteration, Loop, Protect, type Relaying, Return,
+    type StatementId, type Store, type Throw, type TypedStatement, type Update, type Yielding } from "./statements.js";
 
 class Checker {
     rows: TypedRows;
@@ -79,16 +81,29 @@ class Checker {
     }
 
     private loop(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForLoop,
-        reports: mut<Reports>): Loop | null {
+        reports: mut<Reports>): Loop | Iteration | null {
         const initial = data.initializer;
         const initializer = initial === null ? null : this.statement(context, initial.of(node), reports);
         if (reports.stopped() || (initial !== null && initializer === null)) return null;
+        return this.repeated(context, node, data, initializer, reports);
+    }
+
+    private visit(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForEach,
+        reports: mut<Reports>): Loop | Iteration | null {
+        const visited = Visited.check(context, this.rows, node, data, reports);
+        if (visited === null) return null;
+        return this.repeated(context, node, new ForLoop(null, null, null, data.body), visited, reports);
+    }
+
+    // `before` is what comes before the rounds.
+    private repeated(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForLoop, before: StatementId | Visited | null,
+        reports: mut<Reports>): Loop | Iteration | null {
         const outermost = context.choices.enter(node);
         const entered = context.exits.active;
         const start = new Round(context, this.rows);
         while (true) {
             const findings = reports.beginFlow();
-            const result = this.rounds(context, node, data, initializer, reports);
+            const result = this.rounds(context, node, data, before, reports);
             if (reports.stopped()) return null;
             const clean = context.choices.bounded() || reports.findingCount() === findings;
             if (!outermost || !clean || !context.choices.advance(context.bindings.syntax(), this.rows, node, reports)) {
@@ -104,8 +119,8 @@ class Checker {
         }
     }
 
-    private rounds(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForLoop, initializer: StatementId | null,
-        reports: mut<Reports>): Loop | null {
+    private rounds(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForLoop,
+        before: StatementId | Visited | null, reports: mut<Reports>): Loop | Iteration | null {
         const site = context.bindings.syntax().span(node);
         const mark = context.flow.facts.mark();
         let header = exits(mark);
@@ -125,6 +140,7 @@ class Checker {
                 }
                 context.exits.active = choice.enter(context.flow.facts, true) && context.exits.active;
             }
+            const item = is<Visited>(before) ? this.next(context, before, site, reports) : null;
             const body = this.statement(context, data.body.of(node), reports);
             step(context, site, reports);
             const update = data.update;
@@ -139,9 +155,19 @@ class Checker {
             if (!reports.commitFlow(findings)) return null;
             context.exits.closeLoop(context.flow.facts, false);
             if (body === null || (guard !== null && test === null) || (update !== null && last === null)) return null;
-            return new Loop(initializer, test, body, last);
+            if (!is<Visited>(before)) return new Loop(before, test, body, last);
+            return item === null ? null : new Iteration(before.source, item, before.bound, body);
         }
         return null;
+    }
+
+    // The head of a round ends the loop or gives an item. Only a sequence can fail there.
+    private next(this: mut<Checker>, context: mut<Context>, visited: Visited, site: Span, reports: mut<Reports>): LocalId {
+        if (context.exits.active) {
+            go(context, routeBreak, site, reports);
+            if (visited.bound === null) fail(context, site, reports);
+        }
+        return visited.declare(context, this.rows);
     }
 
     private handled(this: mut<Checker>, context: mut<Context>, node: NodeId, type: TypeId,
@@ -222,8 +248,21 @@ class Checker {
         return result;
     }
 
+    private relay(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
+        reports: mut<Reports>): Relaying | null {
+        if (elementType(context) === null) {
+            refuse(context, node, reports);
+            return null;
+        }
+        const result = relayed(context, this.rows, data.expression.of(node), this.annotation, reports);
+        const site = context.bindings.syntax().span(node);
+        fail(context, site, reports);
+        go(context, routeClosed, site, reports);
+        return result;
+    }
+
     private evaluate(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
-        reports: mut<Reports>): Evaluation | Store | Update | Combine | Throw | Yielding | null {
+        reports: mut<Reports>): Evaluation | Store | Update | Combine | Throw | Yielding | Relaying | null {
         if (data.role.same(evaluateThrow)) {
             const site = context.bindings.syntax().span(node);
             const result = thrown(context, this.rows, node, data, reports);
@@ -231,6 +270,7 @@ class Checker {
             return result;
         }
         if (data.role.same(evaluateYield)) return this.yielded(context, node, data, reports);
+        if (data.role.same(evaluateRelay)) return this.relay(context, node, data, reports);
         if (!data.role.same(evaluateStatement) && !data.role.same(evaluateForUpdate)) throw new Error("Expected a statement");
         const source = data.expression.of(node);
         const value = context.bindings.syntax().production(source);
@@ -260,6 +300,7 @@ class Checker {
             return this.loop(context, node, phases, reports);
         }
         if (is<ForLoop>(data)) return this.loop(context, node, data, reports);
+        if (is<ForEach>(data)) return this.visit(context, node, data, reports);
         if (is<LoopExit>(data)) {
             const site = syntax.span(node);
             return jump(context, data, site, reports);

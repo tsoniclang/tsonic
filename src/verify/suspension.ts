@@ -6,7 +6,7 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import { Start } from "../core/control.js";
 import type { Edge } from "../core/edge.js";
-import { Inputs, resultOf } from "../core/inputs.js";
+import { Inputs, resultOf, returnedTo } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
 import { Slot, type SlotId } from "../core/slot.js";
@@ -345,6 +345,8 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         const row = this.body.rows.operations.at(operation).operation;
         const slot = is<Write>(row) ? wholeSlot(this.body, row.place) : resultOf(row);
         if (slot !== null) this.store(facts, slot);
+        const back = returnedTo(row);
+        if (back !== null) this.store(facts, back);
         return true;
     }
 

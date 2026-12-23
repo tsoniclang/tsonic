@@ -1,9 +1,9 @@
 import { Id } from "../base/id.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import type { Block } from "../core/block.js";
+import { Block } from "../core/block.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
-import { BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "../core/control.js";
+import { Advance, BreakExit, Choose, ContinueExit, Leave, Loop, Protect, ReturnExit, Scope, ThrowExit } from "../core/control.js";
 import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft } from "../core/edge.js";
 import { rootScope, type ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
@@ -155,7 +155,7 @@ export class Forward<K, V> {
             this.at = new Cursor(form.body, 0);
             return true;
         }
-        return this.pass(course, id, rule, reports);
+        return is<Advance>(form) ? this.advance(course, id, form, rule, reports) : this.pass(course, id, rule, reports);
     }
 
     private enter<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, id: OperationId, loop: Loop, rule: mut<R>): void {
@@ -182,6 +182,17 @@ export class Forward<K, V> {
             this.at = this.at.next();
         } else this.reached = false;
         return true;
+    }
+
+    // The way with an item is the first arm, and has no operations of its own.
+    private advance<R extends Rule<K, V> & Merge<K, V>>(this: mut<Forward<K, V>>, course: Course, id: OperationId, form: Advance,
+        rule: mut<R>, reports: mut<Reports>): boolean {
+        const outcome = outcomeOf(course, form);
+        exchangeRow(this.outcomes, id.position, outcome);
+        if (!this.branch(course, new Edge(id, wayFailed), rule, reports)) return false;
+        appendRow<Frame<K, V>>(this.frames, new ChooseFrame<K, V>(id, this.at.next(), form.end, this.facts.mark()));
+        this.at = new Cursor(new Block(0, 0), 0);
+        return rule.give(this.facts, id, reports);
     }
 
     // An edge that goes out from here, while control also goes on.
@@ -344,7 +355,9 @@ export class Forward<K, V> {
     }
 
     private resume(this: mut<Forward<K, V>>, operation: OperationId, next: Cursor): void {
-        exchangeRow(this.outcomes, operation.position, new Outcome(false, this.reached, false));
+        // Only an `Advance` can fail by itself.
+        const fails = rowAt(this.outcomes, operation.position).fails;
+        exchangeRow(this.outcomes, operation.position, new Outcome(fails, this.reached, false));
         this.at = next;
     }
 

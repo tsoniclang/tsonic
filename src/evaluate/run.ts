@@ -3,7 +3,7 @@ import type { Id } from "../base/id.js";
 import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Widen } from "../core/build.js";
 import { Call } from "../core/call.js";
 import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../core/compute.js";
-import { Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../core/control.js";
+import { Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../core/control.js";
 import type { ModuleConstantKey } from "../core/key.js";
 import type { Operation, OperationId } from "../core/operation.js";
 import type { Operand, Place } from "../core/place.js";
@@ -108,7 +108,7 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
         || is<Leave>(operation)) {
         control(machine, source, account, id, operation);
     } else if (is<Write>(operation)) write(machine, source, account, id, operation);
-    else if (is<Start>(operation) || is<Await>(operation) || is<Yield>(operation)) {
+    else if (is<Start>(operation) || is<Await>(operation) || is<Yield>(operation) || is<Advance>(operation)) {
         return new Prohibited(machine.keepTrail(source));
     } else {
         const fault = simple(machine, source, account, code, operation);

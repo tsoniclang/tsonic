@@ -62,9 +62,9 @@ function readied(row) {
     };
 }
 
-// 0.2.0 has no array with brackets, no `Index` and no text of an error, so such a project has no reference.
+// 0.2.0 has no array with brackets, no `Index`, no text of an error, no `for…of` and no `yield*`, so such a project has no reference.
 export function comparable({ modules }) {
-    return modules.every(row => sourceOf(row) === null || !/\[|\bIndex\b|\.message\b/.test(bare(sourceOf(row))));
+    return modules.every(row => sourceOf(row) === null || !/\[|\bIndex\b|\.message\b|\bfor \(const \w+ of\b|\byield\s*\*/.test(bare(sourceOf(row))));
 }
 
 export function build(api, { modules, roots, library, maps, limits }) {

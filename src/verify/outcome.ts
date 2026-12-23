@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { bodyOfTarget, BuiltInTarget, builtLock, builtRemove, Call, EvaluationTarget, externalOfTarget } from "../core/call.js";
 import { Arithmetic, Bound, type Compute, Convert, Unary } from "../core/compute.js";
-import { Await, Start, Yield } from "../core/control.js";
+import { Advance, Await, Start, Yield } from "../core/control.js";
 import type { Operation } from "../core/operation.js";
 import type { Slot } from "../core/slot.js";
 import { is, type ImplicitlyCopyable } from "../platform/core.js";
@@ -47,7 +47,7 @@ function callOutcome(course: Course, row: Call): Outcome {
 
 export function suspends(operation: Operation): boolean { return is<Start | Await | Yield>(operation); }
 
-// For an operation without blocks that is not a `Leave`.
+// For an operation that is no `Leave` and has no blocks except those at the end of a sequence.
 export function outcomeOf(course: Course, operation: Operation): Outcome {
     if (is<Call>(operation)) return callOutcome(course, operation);
     if (is<Compute>(operation)) return new Outcome(computeFails(operation), true, false);
@@ -56,5 +56,6 @@ export function outcomeOf(course: Course, operation: Operation): Outcome {
         const settles = !is<Id<Slot>>(task) || course.evidence.settles(course.body.rows.slots.at(task).type);
         return new Outcome(true, settles, true);
     }
+    if (is<Advance>(operation)) return new Outcome(true, true, false);
     return new Outcome(false, true, suspends(operation));
 }

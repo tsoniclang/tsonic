@@ -115,6 +115,7 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `INDEX02` | Use an index type valid for this collection and length. |
 | `LOOP01` | This jump has no enclosing loop in the current function. |
 | `LOOP02` | Loop-dependent choices do not converge on a consistent operation. |
+| `LOOP03` | Only an array, a list or a sequence can stand after `of`. |
 
 ## Compile time
 

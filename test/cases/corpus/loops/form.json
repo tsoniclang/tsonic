@@ -1,0 +1,100 @@
+{
+  "rules": [
+    {
+      "rule": "Only `const`, a name and `of`",
+      "cases": [
+        {
+          "name": "let",
+          "source": "export function run(items: int32[]): void { for (let item of items) {} }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "let", "start": 49, "end": 52, "expected": "Const", "actual": "Word" }]
+        },
+        {
+          "name": "no-keyword",
+          "source": "export function run(items: int32[]): void { for (item of items) {} }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "of", "start": 54, "end": 56, "expected": "Semicolon", "actual": "Word" }]
+        },
+        {
+          "name": "a-type",
+          "source": "export function run(items: int32[]): void { for (const item: int32 of items) {} }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "of", "start": 67, "end": 69, "expected": "Assign", "actual": "Word" }]
+        },
+        {
+          "name": "a-pattern",
+          "source": "export function run(items: int32[3][]): void { for (const [a, b] of items) {} }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "[", "start": 58, "end": 59, "expected": "BindingName", "actual": "LBracket" }]
+        },
+        {
+          "name": "in",
+          "source": "export function run(items: int32[]): void { for (const item in items) {} }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "in", "start": 60, "end": 62, "expected": "Assign", "actual": "Word" }]
+        },
+        {
+          "name": "await",
+          "source": "export async function run(items: owned<int32[]>): Task<void> { for await (const item of items) {} }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "await", "start": 67, "end": 72, "expected": "LParen", "actual": "Word" }]
+        },
+        {
+          "name": "two-sources",
+          "source": "export function run(items: int32[]): void { for (const item of items, items) {} }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": ",", "start": 68, "end": 69, "expected": "RParen", "actual": "Comma" }]
+        },
+        {
+          "name": "no-source",
+          "source": "export function run(): void { for (const item of ) {} }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": ")", "start": 49, "end": 50, "expected": "Expression", "actual": "RParen" }]
+        },
+        {
+          "name": "a-declaration-as-body",
+          "source": "export function run(items: int32[]): void { for (const item of items) const x = 1; }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "const", "start": 70, "end": 75, "expected": "LBrace", "actual": "Word" }]
+        },
+        {
+          "name": "of-is-a-name",
+          "source": "export function run(of: int32[]): int32 { let sum: int32 = 0; for (const of1 of of) sum = sum + of1; for (const of = 1; sum < 3; sum += 1) {} return sum; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-item-is-called-of",
+          "source": "export function run(items: int32[]): int32 { let sum: int32 = 0; for (const of of items) sum = sum + of; return sum; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-star-after-yield",
+          "source": [
+            "function* inner(): Sequence<int32> { yield 1; }",
+            "export function* run(): Sequence<int32> { yield *inner(); yield* (inner()); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-star-without-a-source",
+          "source": "export function* run(): Sequence<int32> { yield*; }",
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": ";", "start": 48, "end": 49, "expected": "Expression", "actual": "Semicolon" }]
+        },
+        {
+          "name": "a-star-on-the-next-line",
+          "source": [
+            "function* inner(): Sequence<int32> { yield 1; }",
+            "export function* run(): Sequence<int32> { yield",
+            "* inner(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "*", "start": 96, "end": 97, "expected": "Expression", "actual": "Star" }]
+        }
+      ]
+    }
+  ]
+}

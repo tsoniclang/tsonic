@@ -15,7 +15,7 @@ export function describe(client) {
     return result;
 }
 
-const parts = ["body", "handler", "finalizer", "step", "yes", "no"];
+const parts = ["body", "handler", "finalizer", "step", "yes", "no", "end"];
 const list = place => typeof place === "number" ? [place] : place;
 
 // The slot that a return names. Without one of its own that is the first result slot, or null.
@@ -80,6 +80,7 @@ export function build(client, known, body) {
         choose: row => { const yes = block(row.yes), no = block(row.no); client.choose(draft, row.test, yes, no); },
         fixed: row => { const yes = block(row.yes), no = block(row.no); client.chooseConstant(draft, row.test ? 1 : 0, yes, no); },
         loop: row => { const first = block(row.body), step = block(row.step); client.repeat(draft, row.mark, first, step); },
+        advance: row => { const end = block(row.end); client.advance(draft, row.to, row.sequence, end); },
         protect: row => {
             const first = block(row.body), handler = row.handler ? block(row.handler) + 1 : 0, last = row.finalizer ? block(row.finalizer) + 1 : 0;
             client.protect(draft, first, (row.error ?? -1) + 1, handler, (row.pending ?? -1) + 1, last);
@@ -123,8 +124,9 @@ export function random(seed) {
 // also fail, and instance 2 fails always. If the body builds an object, slot 0 is that object. A `simple` body has no value that
 // must be finished. A `guarded` body has protected regions, and slot 0 can be the result slot of the returns outside of a finalizer.
 // Those in a finalizer have one of their own. A `waiting` body is that of a task or a sequence, and has suspensions in place of
-// loans. It is never a constructor or a terminal method.
-export function generate(seed, simple = false, guarded = false, waiting = false) {
+// loans. It is never a constructor or a terminal method. A `visiting`
+// body has loops over sequences, which the evaluator does not run.
+export function generate(seed, simple = false, guarded = false, waiting = false, visiting = true) {
     const next = random(seed), below = count => next() % count, chance = percent => below(100) < percent;
     const pick = items => items[below(items.length)];
     const building = chance(45) && !waiting, returns = guarded && !building && chance(60), terminal = !simple && !building && !returns && chance(15) && !waiting, most = simple ? 7 : failure;
@@ -198,6 +200,7 @@ export function generate(seed, simple = false, guarded = false, waiting = false)
         } else if (kind < 14) {
             into.push({ kind: "choose", test: value(into, view, 0), yes: arm(view), no: chance(40) ? [] : arm(view) });
         } else if (chance(20)) into.push({ kind: "fixed", test: chance(50), yes: arm(view), no: arm(view) });
+        else if (visiting && chance(35)) items(into, view);
         else {
             const mark = body.loops++, scope = body.scopes++;
             const inside = { ...view, depth: view.depth - 1, scope, loops: [...view.loops, mark] }, start = [];
@@ -206,6 +209,16 @@ export function generate(seed, simple = false, guarded = false, waiting = false)
             if (chance(40)) store(step, view);
             into.push({ kind: "loop", mark, body: [{ kind: "scope", mark: scope, body: [...start, ...block(inside)] }], step });
         }
+    }
+    // The sequence belongs to the scope around the loop, and each item to its round.
+    function items(into, view) {
+        const mark = body.loops++, around = body.scopes++, scope = body.scopes++, sequence = add("kept", 1, around);
+        const inside = { ...view, depth: view.depth - 1, scope, loops: [...view.loops, mark] }, type = below(most);
+        const to = add("temporary", type, scope), item = add("local", type, scope);
+        inside.names = [...view.names, item];
+        const start = [{ kind: "advance", to, sequence, end: [{ kind: "break", mark }] }, { kind: "write", value: to, to: item }];
+        const first = { kind: "write", value: value(into, view, 1), to: sequence };
+        into.push({ kind: "scope", mark: around, body: [first, { kind: "loop", mark, body: [{ kind: "scope", mark: scope, body: [...start, ...block(inside)] }], step: [] }] });
     }
     // The error of a handler belongs to its scope. A scope that contains only the region owns the error that waits.
     function region(into, view) {

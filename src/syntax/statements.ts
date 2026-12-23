@@ -1,16 +1,17 @@
 import { LoopExit, exitBreak, exitContinue } from "./leaves.js";
-import { catchParameterRole } from "./declaration-roles.js";
-import { localLet, localConst, localUsing, evaluateStatement, evaluateThrow, evaluateYield, evaluateForUpdate } from "./operation-roles.js";
+import { catchParameterRole, loopItemRole } from "./declaration-roles.js";
+import { localLet, localConst, localUsing, evaluateStatement, evaluateThrow, evaluateYield, evaluateRelay,
+    evaluateForUpdate } from "./operation-roles.js";
 import { parameter as catchInput } from "./declaration-data.js";
 import { Child } from "./children.js";
 import { localBinding, write } from "./statement-data.js";
-import { Block, Branch, Evaluation, ForLoop, Protected, Finalizer, Handler, Local, Return, Statement,
+import { Block, Branch, Evaluation, ForEach, ForLoop, Protected, Finalizer, Handler, Local, Return, Statement,
     Uninitialized, WhileLoop } from "./statement.js";
 import { ModuleConstant } from "./declaration.js";
 import { chargeExpression, chargeStatement, chargeType } from "../diagnostics/dimensions.js";
 import { type Production } from "../platform/vocabulary.js";
 import { tokenAssign, tokenColon, tokenEnd, tokenLBrace, tokenLParen, tokenRBrace, tokenRParen,
-    tokenSemicolon } from "./terminals.js";
+    tokenSemicolon, tokenStar } from "./terminals.js";
 import { issueSYN12 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
@@ -164,11 +165,13 @@ class Body {
         }
         if (throwing || yielding) {
             const production: Production = throwing ? "Throw" : "Yield";
+            const relaying = yielding && !this.scanner.lineBefore() && this.scanner.kind().same(tokenStar);
+            if (relaying && !this.next()) return false;
             if (this.scanner.lineBefore() || !startsExpression(this.scanner)) {
                 return failure(this.scanner, this.reports, "Expression", production);
             }
             if (!this.expression(depth)) return false;
-            const command = new Evaluation(throwing ? evaluateThrow : evaluateYield, new Child(1));
+            const command = new Evaluation(throwing ? evaluateThrow : relaying ? evaluateRelay : evaluateYield, new Child(1));
             return this.terminated(command, mark, production);
         }
         if (breaking) return this.terminated(exitBreak, mark, "Break");
@@ -275,8 +278,35 @@ class Body {
         return this.terminated(form, mark, "For");
     }
 
+    // Whether `const name of` starts here.
+    private visits(this: mut<Body>): boolean {
+        if (!keyword(this.scanner, "const") && !keyword(this.scanner, "let")) return false;
+        const saved = this.scanner.bookmark();
+        const named = this.scanner.preview() && word(this.scanner.kind()) && this.scanner.preview();
+        const found = named && keyword(this.scanner, "of");
+        this.scanner.restore(saved);
+        return found;
+    }
+
+    private forEach(this: mut<Body>, mark: Start, depth: uint32): boolean {
+        const site = this.scanner.span();
+        if (!keyword(this.scanner, "const")) return failure(this.scanner, this.reports, "Const", "For");
+        if (!this.reports.admitNodes(chargeStatement, 2, site) || !this.next()) return false;
+        const name = this.scanner.span();
+        const first = this.events.count();
+        if (!binding(this.scanner, this.events, this.reports)) return false;
+        const item = catchInput(new Children(this.events, first), loopItemRole);
+        this.events.close(item, name, first);
+        if (!this.next() || !this.expression(depth + 1) || !this.controlBody(depth, "For")) return false;
+        const parts = new Children(this.events, mark.first);
+        const data = new ForEach(parts.at(0), parts.at(1), parts.at(2));
+        this.close(data, mark);
+        return true;
+    }
+
     private forLoop(this: mut<Body>, mark: Start, depth: uint32): boolean {
         if (!this.openControl(depth, "For")) return false;
+        if (this.visits()) return this.forEach(mark, depth);
         const initial = this.scanner.kind().same(tokenSemicolon) ? null : this.events.nextChild(mark.first);
         if (!this.initializer(depth + 1)) return false;
         const test = this.scanner.kind().same(tokenSemicolon) ? null : this.events.nextChild(mark.first);

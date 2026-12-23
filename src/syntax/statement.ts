@@ -46,6 +46,19 @@ export class ForLoop implements ImplicitlyCopyable {
     }
 }
 
+// `for (const item of source) body`. The item is a parameter with a role of its own.
+export class ForEach implements ImplicitlyCopyable {
+    readonly item: Child;
+    readonly source: Child;
+    readonly body: Child;
+
+    constructor(item: Child, source: Child, body: Child) {
+        this.item = item;
+        this.source = source;
+        this.body = body;
+    }
+}
+
 export class Protected implements ImplicitlyCopyable {
     readonly body: Child;
     readonly handler: Child | null;
@@ -130,5 +143,5 @@ export class Uninitialized implements ImplicitlyCopyable {
     }
 }
 
-export type Statement = Block | Branch | WhileLoop | ForLoop | Protected | Handler | Finalizer | Return
-    | Evaluation | Assignment | Local | Uninitialized;
+export type Statement = Block | Branch | WhileLoop | ForLoop | ForEach | Protected | Handler | Finalizer
+    | Return | Evaluation | Assignment | Local | Uninitialized;

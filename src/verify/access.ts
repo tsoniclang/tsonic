@@ -8,7 +8,7 @@ import type { Constant } from "../core/constant.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
 import { ArmStep, ElementStep, FieldStep, PayloadStep, type Place, type PlaceId, type Step, stepType, TargetStep } from "../core/place.js";
-import { InputSlot, Slot, type SlotId } from "../core/slot.js";
+import { InputSlot, isLoop, Slot, type SlotId } from "../core/slot.js";
 import type { Facts } from "../flow/facts.js";
 import type { Region, RegionId } from "../flow/regions.js";
 import { type borrow, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
@@ -70,7 +70,8 @@ export class Ledger {
     // The region of the loan that an operation has broken in a cell, and what made the loan of a region in a cell.
     private cuts: PairIndex;
     private makers: PairIndex;
-    // One for each slot with a guard, and the guards whose mutex the current operation has changed.
+    // One for each slot whose loan is certain: a guard, or the source of a loop. The guards, and the certain loans that the
+    // current operation does not allow.
     private guards: Uint32Vector;
     private holders: IdList<Slot>;
     unlocked: IdList<Slot>;
@@ -109,7 +110,8 @@ export class Ledger {
             const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
             const bare = this.storage.bare(new Id<Slot>(position));
             const guard = !bare && slot.content.owned() && evidence.guard(slot.type);
-            this.guards.append(guard ? 1 : 0);
+            const source = !slot.content.owned() && isLoop(slot);
+            this.guards.append(guard || source ? 1 : 0);
             if (guard) this.holders.append(new Id<Slot>(position));
             if (!bare) this.lenders.append(new Id<Slot>(position));
         }
@@ -373,6 +375,8 @@ export class Ledger {
             // A change inside of a held place does not touch it.
             if (entry.access.pins && this.storage.regions.at(at.region).depth > this.storage.regions.at(entry.region).depth) continue;
             if (!this.storage.regions.overlaps(entry.region, at.region) && !(whole && this.passes(entry, at.region))) continue;
+            // The finding about the loop says it.
+            if (this.follows(support)) return;
             const root = this.rootOf(cell);
             if (this.guards.at(root.position) !== 0) {
                 this.unlocked.append(root);
@@ -383,6 +387,16 @@ export class Ledger {
             this.list(cell);
             return;
         }
+    }
+
+    // Whether the loan came from the source of a loop that the current operation does not allow.
+    private follows(this: mut<Ledger>, support: SupportId): boolean {
+        for (let position: uint32 = 0; position < this.unlocked.count(); position += 1) {
+            const cells = this.storage.ofSlot(this.unlocked.at(position));
+            const needs = this.supports.needs(support);
+            if (cells.count() === 1 && this.supports.cells.contains(needs, cells.at(0))) return true;
+        }
+        return false;
     }
 
     // Whether everything that the loan depends on came inside of an owned input. The frame of the body does not matter to it.
@@ -424,6 +438,11 @@ export class Ledger {
                 const support = this.supportOf(held, cell);
                 this.work += 1 + this.supports.entryCount(support);
                 if (this.supports.at(support).broken() || this.carried(support) || this.framed(held, slot)) continue;
+                if (this.follows(support)) continue;
+                if (isLoop(this.body.rows.slots.at(slot))) {
+                    this.unlocked.append(slot);
+                    continue;
+                }
                 const cut = this.supports.brokenBy(support, new Id<OperationRow>(this.now));
                 this.store(held, cell, cut);
                 this.list(cell);

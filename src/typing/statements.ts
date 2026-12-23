@@ -95,6 +95,33 @@ export class Loop implements ImplicitlyCopyable {
     }
 }
 
+// A loop over the values of its source.
+export class Iteration implements ImplicitlyCopyable {
+    readonly source: ExpressionId;
+    readonly item: LocalId;
+    // The extent of an array, or the type of a list. Null for a sequence, which belongs to the loop.
+    readonly bound: TypeId | null;
+    readonly body: StatementId;
+
+    constructor(source: ExpressionId, item: LocalId, bound: TypeId | null, body: StatementId) {
+        this.source = source;
+        this.item = item;
+        this.bound = bound;
+        this.body = body;
+    }
+}
+
+// `yield* source`.
+export class Relaying implements ImplicitlyCopyable {
+    readonly source: ExpressionId;
+    readonly element: TypeId;
+
+    constructor(source: ExpressionId, element: TypeId) {
+        this.source = source;
+        this.element = element;
+    }
+}
+
 export class Return implements ImplicitlyCopyable {
     readonly value: ExpressionId | null;
 
@@ -150,8 +177,8 @@ export class Protect implements ImplicitlyCopyable {
     }
 }
 
-export type Action = Sequence | Declaration | Store | Update | Combine | Evaluation | Branch | Loop | Return | Break | Continue
-    | Throw | Yielding | Protect;
+export type Action = Sequence | Declaration | Store | Update | Combine | Evaluation | Branch | Loop | Iteration | Return
+    | Break | Continue | Throw | Yielding | Relaying | Protect;
 
 export class TypedStatement implements ImplicitlyCopyable {
     readonly node: NodeId;

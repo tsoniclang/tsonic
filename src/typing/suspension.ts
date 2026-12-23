@@ -34,7 +34,7 @@ export function elementType(context: Context): TypeId | null {
     return types.argument(types.resultType(header.signature), 0);
 }
 
-function refuse(context: Context, site: NodeId, reports: mut<Reports>): void {
+export function refuse(context: Context, site: NodeId, reports: mut<Reports>): void {
     const syntax = context.bindings.syntax();
     const around = context.arrow ?? context.bindings.definition(context.declaration);
     reports.report(Finding.plain(issueSUSPEND02, syntax.span(site), syntax.span(around)));
