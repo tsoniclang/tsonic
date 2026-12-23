@@ -1,10 +1,11 @@
-import { type borrow, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import { contractExternalClass, routineMethod } from "../syntax/declaration-roles.js";
 import { Contract, Routine, Field } from "../syntax/declaration.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
 import { kindApplication, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf, kindShared,
     kindStaticValue, kindTypeConstructor, kindRecord, kindUnion, kindVariable, kindVoid, kindWeak, kindWildcard, lengthVaries, kindMap,
-    kindUnknown, produces } from "../types/domains.js";
+    kindUnknown, produces, type Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindMatch, kindNever, kindPosition,
+    kindRegExp, kindSet, kindString, numeric } from "../types/domains.js";
 import { sendable, shareable, type ThreadCapability } from "../names/standard.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../types/type-rows.js";
@@ -99,6 +100,13 @@ class Demand implements ImplicitlyCopyable {
         this.type = type;
         this.capability = capability;
     }
+}
+
+// One value that nobody can change, a set of such values, or a cell whose operations are safe on every thread.
+function free(kind: Kind): boolean {
+    return numeric(kind) !== null || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindAbsence) || kind.same(kindNever)
+        || kind.same(kindIndex) || kind.same(kindPosition) || kind.same(kindError) || kind.same(kindRegExp) || kind.same(kindMatch)
+        || kind.same(kindSet) || kind.same(kindAtomic);
 }
 
 function key(capability: ThreadCapability): uint32 {
@@ -281,7 +289,7 @@ class Derivation {
                 || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)
                 || kind.same(kindUnknown)) {
                 return false;
-            }
+            } else if (!free(kind)) throw new Error("Nobody has said whether this kind can go to another thread");
         }
         return true;
     }

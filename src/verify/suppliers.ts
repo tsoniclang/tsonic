@@ -42,6 +42,11 @@ function behind(body: Body, id: PlaceId): SlotId | null {
     return root;
 }
 
+// The slot of the loan, if the place is the whole of what this loan refers to.
+function target(body: Body, id: PlaceId): SlotId | null {
+    return body.rows.places.at(id).steps.count === 1 ? behind(body, id) : null;
+}
+
 // What a slot with a function is known to hold. Nothing is known about an input, about a slot that several operations fill,
 // and about one that was lent for change.
 export class Suppliers {
@@ -65,7 +70,7 @@ export class Suppliers {
         }
     }
 
-    // The closure or the constant in the slot. Null if it is not known.
+    // The closure or the constant in the slot, or in the slot that a loan in it refers to. Null if it is not known.
     of(slot: SlotId): ClosureBuild | ConstantId | null {
         let at = slot;
         for (let step: uint32 = 0; step < this.sources.count(); step += 1) {
@@ -77,6 +82,7 @@ export class Suppliers {
             if (is<Write>(operation)) next = operation.value;
             else if (is<Copy>(operation)) next = wholeSlot(this.body, operation.place);
             else if (is<Move>(operation)) next = wholeSlot(this.body, operation.place);
+            else if (is<Borrow>(operation)) next = wholeSlot(this.body, operation.place) ?? target(this.body, operation.place);
             if (next === null) return null;
             if (!is<Id<Slot>>(next)) return next;
             at = next;

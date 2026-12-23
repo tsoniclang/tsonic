@@ -99,6 +99,6 @@ export function* programs() {
     for (const [first, value] of held.entries()) for (const [second, store] of stores.entries()) for (const [third, way] of ways.entries()) for (const [last, owner] of owners.entries()) {
         if (first !== 0 && (first + second + third + last) % stores.length !== 0) continue;
         const name = [value.id, store[0], way[0], owner.id].join(" / ");
-        yield { name, lent: program(value, value.lent, store, way, owner), free: apart(way, owner) ? null : program(value, value.free, store, way, owner) };
+        yield { name, code: "ORIGIN02", wrong: program(value, value.lent, store, way, owner), right: apart(way, owner) ? null : program(value, value.free, store, way, owner) };
     }
 }

@@ -90,7 +90,7 @@ function row(value, container, way) {
     const waits = value.named && way[0].startsWith("input-of-a-") && !/interface-value|function/.test(container.id);
     return {
         name: [value.id, container.id, way[0]].join(" / "),
-        lent: program(value, value.lent, container, way), free: waits ? null : program(value, value.free, container, way),
+        wrong: program(value, value.lent, container, way), right: waits ? null : program(value, value.free, container, way),
         code: way[0] === "block" ? "LOAN02" : "ORIGIN02",
     };
 }

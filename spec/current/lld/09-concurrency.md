@@ -164,8 +164,10 @@ The walk runs only for a body with a suspension, after the other two, and only i
 | a call of an external operation that is not `independent` | the call |
 | a call through a function value that is not known, or through an interface | the call |
 | a release of a value with a function that is not known, or of an interface value | its declaration |
+| an operation of a list or a map that releases elements of that kind: `clear`, `resize`, `set` | the call |
+| a function that is not known goes to an external operation, also if the operation is `independent` | the call |
 
-A handler does not help, because the operation has run. A release runs the hooks of its type, so they count as calls. A loan releases nothing. The body of an arrow does not count for the function that makes it. A call of an async function or a generator counts as a call of its body, because its first part, or its end, runs here.
+A handler does not help, because the operation has run. A release runs the hooks of its type, so they count as calls. A loan releases nothing. An operation that releases elements of a list or a map runs the hooks of the element, also behind a loan. The body of an arrow does not count for the function that makes it. It counts where the function is called, and where it is given to an external operation, because that one calls it on this thread, now or later. What such an arrow has taken over is released there too. A call of an async function or a generator counts as a call of its body, because its first part, or its end, runs here.
 
 `verify/threads` adds each body after it is verified: its own first reason and its calls. `solve` runs once at the end. It goes from the bodies with a reason of their own to their callers, breadth first and in the order of the source, so the reason that is reported is one with the fewest calls between.
 
@@ -173,6 +175,21 @@ A handler does not help, because the operation has run. A release runs the hooks
 
     function send<T extends Sendable>(x: T): void {}
     send<Handle>(h);       // SEND01 at Handle, with the call of the external operation in its hook
+
+### Where the check ends without a word
+
+`signatures/threads` names every kind of type: those that cannot go, those that depend on what is inside, and those that anybody can have. A kind that is in no list stops the compiler. For the rest:
+
+| Place | Why nothing is lost |
+| --- | --- |
+| a class of a file for all targets that is not in force | no program has a value of it. Each target asks about its own file |
+| a static method, and the constructor of the type | a value does not lead to them. Who calls them on the other thread is asked itself |
+| a method of a class from a library | what it does with threads is stated: about the class as a whole, and by `thread` at each operation for the body that calls it |
+| the methods of a type that has to be read only, and that change it | with a loan for reading nobody can call them. Behind `Shared`, `Weak` and `Mutex` all methods count |
+| the release of a sequence or a task that came from elsewhere | whoever made it called its body, on this thread, and counts as caller of it |
+| the release of a value of a type parameter, in the definition | a value of this type comes from an input, so the caller is on this thread and knows the type. Or it comes from the object, and then the type parameter has to be `Sendable` itself |
+| a call that is worked out while compiling | it does not run in the program |
+| an operation that is not reached | it does not run |
 
 ### A task stays on its thread
 

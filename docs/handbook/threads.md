@@ -46,8 +46,9 @@ export function example(): boolean {
 | `Atomic<T>` | yes | yes |
 | `Mutex<T>` | if `T` can be sent | if `T` can be sent |
 | A lock that is held | no | no |
-| A [view](views.md) | no | if the source can |
-| A function | if everything it holds can | the same |
+| A [view](views.md) | no | no |
+| A function, a value of an interface, `Unknown` | no | no |
+| A task, a sequence | no | no |
 | An external type | if its description says so | the same |
 
 `Shared<T>` needs both. The thread that lets go last cleans the object up, and until then both threads read it.

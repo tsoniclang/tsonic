@@ -148,17 +148,22 @@ A name selects a case, a file or a group. Both print each difference and a table
 - What only a caller in JavaScript can do wrong: `test/project` and `test/public` ([interface](11-interface.md)).
 - Reading files: the command of a backend does it.
 
-### Loans that try to get out
+### Programs that are made
 
-`test/escapes` has programs that are made and not written out, because the rule is the same for a great number of combinations. Each program puts a value with a loan of a local where it would outlive the local. It has to be ORIGIN02, once, or LOAN02 if the value is used in the same function after the local. Its twin differs only in the value, which has no loan there, and has to be accepted. So a way that the compiler forgets shows up as an accepted program, and a rule that refuses too much as a refused twin.
+`test/escapes` has programs that are made and not written out, for rules that hold for a great number of combinations. They come in pairs: one that has to be refused with exactly one finding of a given code, and a twin that differs only in what makes the first one wrong, and has to be accepted.
+
+**Loans that try to get out.** Each program puts a value with a loan of a local where it would outlive the local. It has to be ORIGIN02, once, or LOAN02 if the value is used in the same function after the local. Its twin differs only in the value, which has no loan there, and has to be accepted. So a way that the compiler forgets shows up as an accepted program, and a rule that refuses too much as a refused twin.
 
 | File | Has |
 | --- | --- |
 | `test/escapes/ways-in.mjs` | the ways to a place in an object: fields, loans one after the other, functions, methods, closures, bounds, views, interface values, the tests of a union, elements, slices, parts of a split. Each with the owners of the object: a result, the caller, an object with identity, a `Mutex` |
 | `test/escapes/ways-out.mjs` | the containers, also one in another, and the ways out of a function: results, blocks, functions, patterns, fields, elements, maps, constructors, closures, functions that may keep the value, tasks, sequences, shared storage. What is held is a class with a loan, a function, an interface value or a slice |
-| `test/escapes/escapes.test.mjs` | the test |
+| `test/escapes/threads.mjs` | what cannot go to another thread, in every container, by every way that asks: a handle, `Shared`, `Weak` and `Mutex` of one, an object with identity, a function, an interface value, a task, a sequence, `Unknown`, a class with a loan, and a class whose method or release is tied |
+| `test/escapes/thread-bodies.mjs` | what a method does that ties it to its thread: calls, functions as values, functions for a library, every way to release something, and what stays unknown. Each in a method, behind a function, in a part, in a generic class and in its definition |
+| `test/escapes/library.mjs` | the library that these two use |
+| `test/escapes/outcomes.mjs`, `test/escapes/escapes.test.mjs` | the comparison, and the tests |
 
-Some combinations have no program, because the language does not have them:
+**What cannot be written.** These combinations have no program, because the language does not have them:
 
 | What | Why it cannot hold or carry a loan |
 | --- | --- |
@@ -171,6 +176,10 @@ Some combinations have no program, because the language does not have them:
 | a pin | it has no name in the source and ends with the write that made it |
 | a name of a pattern for change | a pattern lends for reading only (PATTERN03), except the parts of a `split` |
 | an item of `for…of` for change | the loop owns the item or lends it for reading |
+| a function that goes to another thread, with what it has captured | no function type is `Sendable`. The work is a method of an object |
+| an error that goes to another thread with something inside | `Error` holds a text |
+| a class with a type parameter bounded by `Sendable`, as the input of a type function | the kinds do not fit (KIND02) |
+| a function type whose result has a loan, for the result of a thread | it would have to name the origin (ORIGIN01) |
 
 A combination that the language cannot write has its reason beside the list. The positions of the findings are in the corpus, in `loans/lent-places.json`.
 

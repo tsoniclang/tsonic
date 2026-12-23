@@ -304,6 +304,32 @@ If one object has two places of the type, the call does not say which of them it
 
 A type that the rule does not know counts as yes. The step stays also if the function gives back the input itself. A part of a list, and the lock of a `Mutex`, are operations of the language that say which place they lend, so their entries have no such step.
 
+### Where the search ends without a word
+
+The rule for loans is only as good as the places where it finds nothing and says nothing. Each of them was read with one question: is the loan ruled out here, or was a case forgotten?
+
+These stop the compiler, because nothing can be said:
+
+| Place | When |
+| --- | --- |
+| `program/loans`, the number of positions of a type | nobody has asked for the type before |
+| `program/loans`, the positions of a record | the record does not have the field |
+| `verify/supply`, what an operation of the language gives | the operation is not known |
+| `verify/retention` and `verify/handover`, a value that is kept or given | no operation has made the value |
+
+These say nothing, and are right:
+
+| Place | Why nothing is lost |
+| --- | --- |
+| fields of a `@reference` class, `Shared`, `Weak`, `Mutex`, a task, a sequence | what goes in is asked at each write whether its region stays |
+| the key of a map | it is a text, a truth value or an integer (MAP01) |
+| a constant of a module | the compiler works it out, so it refers to no local |
+| the result of an `await`, and an item | the function that made it was asked when it returned or yielded it |
+| a region that has several types | the region of the input is named itself |
+| an open type in a promise of a result | the instance decides, and a call always has one |
+| a value with fewer loans than its place has positions | a call names only positions that its signature promises |
+| `program/loan-flow` and `program/loan-scan` | they describe the form of a loan for a backend and decide nothing |
+
 ### Accesses
 
 An operation reads or changes the place that it names. To **reach** a place is to follow its steps. At a `TargetStep` the walk continues at each entry of the cell. The result is a list of regions, each with the cells that were **used** on the way: these cells and the sets of their entries. Every cell on the way is accessed as well, in the same way as the place: `d.b = 5` through a loan in `d.b` is not possible while somebody reads `d`.
