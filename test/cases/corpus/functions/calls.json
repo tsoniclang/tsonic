@@ -395,6 +395,21 @@
           "refused": [{ "code": "BODY03", "at": "action()", "start": 71, "end": 79, "actual": "Void" }]
         }
       ]
+    },
+    {
+      "rule": "A function can have the name of a test",
+      "cases": [
+        {
+          "name": "a-function-named-has",
+          "source": [
+            "function has<T>(x: int32): int32 { return x; }",
+            "export function run(): int32 { return has<int32>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        }
+      ]
     }
   ]
 }

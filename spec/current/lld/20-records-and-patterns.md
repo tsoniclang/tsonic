@@ -110,7 +110,7 @@ What counts is the value, not how it is written: a call can give a loan, and `fl
 - **Default:** for a field it means `part ?? default`, with the rules of `??`: it is used if the field is `null`, and the name has the type without `null`. So `const { file = open() } = row` is an error while `row` is only lent, because one name would hold a loan or an owner (BODY04 today). For an element it is used if the position does not exist, and an element that is `null` stays `null`. It is evaluated only if it is used. A default for a part that can never be missing is an error.
 - **The rest:** `...others` is a record of the public fields without a name, `...tail` a list, also from an array. Both own their contents, so they need a new value on the right. The rest stands at the end and is a single name. A record rest without any field is an error, because `{}` is no type. An empty `tail` is an empty list. What has to be finished has to be finished in the rest too.
 - **Order:** the right side is evaluated once, then the parts from left to right with their defaults. If a step fails, what is left of the source is released first, and then the names that have a value, in reverse order. The parts live in a scope inside of that of the names.
-- **Constants of a module:** `const { width, height } = size;` and `export const [low, high] = limits;` make one constant for each name. The right side is evaluated once, and the value of each constant is its part of that value, with its default. Each name is exported if the declaration is. Two equal names, the order of evaluation and cycles have the rules of other constants: a cycle through one of the names is a cycle through the declaration.
+- **Constants of a module:** `const { width, height } = size;` and `export const [low, high] = limits;` make one constant for each name. The right side is evaluated once, and the value of each constant is its part of that value, with its default. Each name is exported if the declaration is. A pattern without any name, such as `const [,] = [1]`, is PATTERN02 at the whole pattern: nothing could use the constant. In a function it is allowed, because the value is evaluated there. Two equal names, the order of evaluation and cycles have the rules of other constants: a cycle through one of the names is a cycle through the declaration.
 - **Places:** `const`, also of a module, `let`, assignments, inputs of functions, methods and arrows, and loops. An input keeps its position, its written type and its access, and the parts are taken when the body begins. The origin of a result is found as for any input if only one input can be it. If the origin has to be written, the whole input needs a name: the name of a part does not stand for it in `origins`. A function without a body, as in an interface or for something outside, has a name there (SYN03), and so has a function type, because nothing takes the parts.
 - **Loops:** the item is a place for an array, a list, a slice and `Indexed`, and a new value for a `Sequence` or an `AsyncSequence`. The names end before the loop goes on.
 - **Maps:** an entry is no value (MAP02), so `{ key, value }` in the head of a loop over a map is a rule of its own: the two names of the entry, each once, one can be left out, with another name or a pattern below them. There is no default and no rest.
@@ -118,7 +118,7 @@ What counts is the value, not how it is written: a call can give a loan, and `fl
 - **Refused:** a union with several members or a type with `null` (test it first), computed names, names in quotes, and patterns in `catch` and `using`.
 - **Limit 1.** A pattern has only declared names, or positions in arrays, lists and slices. It does not go through a `Sequence` or a class with `iterator()`. There is one rest, at the end, with one name, and it owns its parts. A default stands for an absent field or a missing position. JavaScript differs in three points: it takes any iterable, a rest can be a pattern, and `null` does not use the default.
 
-**Assignments.** All parts are taken first, with their defaults. If that fails, nothing was assigned. Then each destination is evaluated and written, from left to right, so `[i, a[i]] = [1, 9]` writes `a[1]`. If a destination fails, the earlier ones keep their new value. There is no way back. The same destination twice is an error if the compiler sees it. An assignment by pattern is a statement and has no value.
+**Assignments.** All parts are taken first, with their defaults. If that fails, nothing was assigned. Then each destination is evaluated and written, from left to right, so `[i, a[i]] = [1, 9]` writes `a[1]`. If a destination fails, the earlier ones keep their new value. There is no way back. The same destination twice is BIND01 if the compiler sees it. An assignment by pattern is a statement and has no value. Each part needs an owner of its own, as in `a = part`: it is new, or copied implicitly, otherwise it is BODY04. An element of a list in brackets that stands opposite a place is checked with the type of the place, as in `a = 1`, so `[n, s] = [5, null]` fits an `int64` and a `string | null`. The type of a place helps its element only if it can be established with the facts at this element, before any destination has been written. An earlier write of the same assignment is not tried, and the right side is not evaluated again. So after `let x: int64[] | null = null;` the element `5` in `[x, x[0]] = [[int64(3)], 5]` is an `int32`, which does not fit (BODY02), and `int64(5)` does.
 
 **`[a, b] = [b, a]`.** If a list in brackets stands directly opposite a pattern of positions, for an assignment or a new name, its elements are single values and no array. Element and position belong together, each with a type of its own: `const [n, s] = [1, "ok"]`. Both sides have the same number of positions, otherwise it is PATTERN01 with the two numbers. If the pattern has a rest or a default, or if the declaration has a type, the list is an ordinary value and is taken apart as one. "Single values" does not mean pair by pair. The whole right side is evaluated first, from left to right and in the scope from before the pattern, also in nested brackets. Each value is kept: a new one is owned, one that is copied for a name is copied at its turn, and any other place is lent. Only then the names get their values from left to right, with their defaults. So a name of the pattern can be used in a later default, but not on the right side: `const [a, b] = [1, a + 1]` is LOCAL01, as `const a = a + 1` is, also if there is an `a` outside. If a value fails, the earlier ones are released and no name exists. An element without a name is evaluated and released at its turn. Nothing is moved without `move`: for values that are not copied, the program writes `[a, b] = [move(b), move(a)]`. **Reason:** as an array literal, both would have one type, and the exchange would make an array.
 
@@ -239,6 +239,7 @@ Two operations take a value completely and give its parts to slots. They cannot 
 
 - `value` is `Taken`, so a variable is emptied by the `Move` before it, as in a call. An ordinary `move(row.file)` stays what it is and leaves a hole.
 - Lowering opens a scope for the pattern, unpacks into temporaries in it, and then gives each name its value from left to right, with a default as in `??`. When the scope ends, it releases the parts that nobody took. The order is that of the slots from the last one to the first: for a record the reverse order of the fields, for a list `tail`, then `skipped`, then the names from the last to the first. If a default fails, the ordinary lists of the edge release the names and the parts. There is no new rule for releases, and FINISH02 comes at the end of this scope.
+- **An assignment** keeps each part in a local without a name. The writes come after the last part, and each is an ordinary `Store`. The type of a place that stands opposite an element is found by a trial that leaves nothing behind, because the place is evaluated after the values.
 - A nested pattern unpacks the temporary of its part when it is that part's turn.
 - Whether a position of a list exists is decided when its turn comes, by the count and never by `null`: with a default a `Compare` and a `Choose`, otherwise a `Bound`, which fails like `values[2]`. For an array whose length is a type parameter, each part and each gap has a `Bound` against that length (`Expecting` in typing), which every instance proves or refuses. After that the element is moved out of its slot. So in `const [a = mark(), b] = move(xs)` with an empty list `mark` runs once before the error about `b`, and if it throws, that error wins. An element that is `null` stays `null`.
 - The work is one pass over what is moved. A list gives its storage to `tail` where the target can do that. Nothing is removed from the front one by one. The rows are as many as the names and gaps in the pattern, whatever the length of the array is.
@@ -317,7 +318,6 @@ Three lanes work at the same time. A file has one owner. A lane that needs a cha
 | syntax/switches | grammar of the cases of a `switch`. `syntax/statements` reads the bodies. | which members a case has |
 | names/destructuring | the names that a declaration or a pattern makes | from where each can be used |
 | names/fields | a field stands once in a record type, a literal and a pattern | types |
-| names/unbuilt | the forms that have syntax and are not built yet, and the finding for each | |
 | types/steps | one step of a path of loans, and the record types of the source with their sets of names | the type of a field |
 | types/records | the sets of names of record types, the order of the names, and the position of a name | the types of the fields, classes |
 | signatures/shapes | the public field of a type by name, whether a type has a shape, and the members of a union that have it | narrowing |
@@ -351,10 +351,12 @@ How the grammar tells the forms apart:
 | typing/shared-fields | `has`, the fact of a shape, and a field that all remaining members have | which fields a type has |
 | typing/switches | the members left for each case, missing and dead cases, facts of each body | ways out of a body |
 | typing/pattern-sources | whether a pattern has a place or a new value, which types have such parts, and which can be taken apart | order |
-| typing/pattern-bindings | patterns that make names, with defaults and rest, in declarations, inputs and loops | assignments, constants of a module |
+| typing/pattern-bindings | which part goes to which name or place, with defaults and rest | writing to a place |
+| typing/pattern-steps | the statements of a pattern, the values that are kept between them, and the two sides of a list literal | parts |
+| typing/pattern-records | the record of a rest, and that of the names of a module | |
 | typing/pattern-elements | the elements that a pattern takes by position, from a place and from a new value | names, defaults |
 | typing/introductions | a new name in a body with its first value | patterns |
-| typing/pattern-assignments (not written yet) | parts first, then destinations, and the two sides of a list literal | |
+| typing/pattern-assignments | the destinations after all parts, and a place that is there twice | taking parts |
 | typing/return-places | the `return` expressions that a place does not take | the finding |
 | typing/returned | the types of the returns that count, and the error for a mixed function | when it is asked |
 | typing/arrow-results | rounds of arrows and their equations | trials between candidates |
@@ -377,8 +379,6 @@ It extends `core/place`, `core/compute`, `core/operation`, `core/walk`, `core/in
 
 A step is merged when its cases pass. `types/records` comes first and alone, because all lanes need its row.
 
-**Forms that are not built yet.** Step 1 gives all forms their syntax. `names/unbuilt` has one table of the forms that have no typing yet. It runs directly after the names and refuses each of them with a finding, so typing and the backends never see such a node. The lane that builds a form removes its row in the same change. The table is empty at the end of step 4, and a test then says that it stays so.
-
 ## 12. Codes
 
 | Code | Rule |
@@ -392,7 +392,7 @@ A step is merged when its cases pass. `types/records` comes first and alone, bec
 | SWITCH03 | `break` directly in a case |
 | SWITCH04 | the operand is no place that a test can say something about |
 | PATTERN01 | the value has no such parts: a union, a type without a bound by shape, a pattern of names for an array |
-| PATTERN02 | a default that is never used, or a rest without a field |
+| PATTERN02 | a default that is never used, a rest without a field, or a pattern of a module that gives no name |
 | PATTERN03 | the value cannot be taken apart: a class of the platform, a hook, `@reference`, a field with a loan, a type parameter, a rest of something that is lent, or a loan for change of the whole |
 | RESULT01 | the result has to be written, with the reason, or the circle |
 | RESULT02 | some ways give a value and others end without one |

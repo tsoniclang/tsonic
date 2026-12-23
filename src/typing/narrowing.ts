@@ -16,6 +16,9 @@ import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { type ExpressionId, Negation, Read, Tested, View } from "./expressions.js";
 
+// The place of the fact that nobody knows whether control gets here. No local has this number.
+const doubtRoot: uint32 = 0xffff_fffe;
+
 type States = Facts<Region, TypeRow>;
 export type Exits = Paths<Region, TypeRow>;
 
@@ -97,6 +100,15 @@ export class Narrowing {
     current(rows: TypedRows, id: ExpressionId): TypeId | null {
         const place = rows.places.stable(id);
         return place === null ? null : this.facts.get(place);
+    }
+
+    // Control goes on only if the function that was called gives something back, and its name has no meaning. This is a fact, so it
+    // holds where ways meet only if it holds on all of them.
+    doubt(this: mut<Narrowing>, rows: mut<TypedRows>, never: TypeId): void { this.facts.set(rows.places.regions.root(doubtRoot), never); }
+
+    doubted(rows: TypedRows): boolean {
+        const place = rows.places.regions.rootAt(doubtRoot);
+        return place !== null && this.facts.get(place) !== null;
     }
 
     // A fact with the declared type of a local is about a function. Nobody can store another kind of function there.

@@ -336,7 +336,9 @@ class Expressions {
         let value = popRow(this.values);
         if (child !== null && task.selection === null) {
             const source = rows.expressions.at(child);
-            value = widen(frame, source, source.type, row.type, value);
+            // The union of an absence is a value of its own, also if the choice gives loans.
+            const wide = widen(frame, source, source.type, row.type, value);
+            value = deliver(frame, source.node, wide, task.fork.mode);
         }
         const block = task.fork.arm(frame, row, value);
         if (yes === null) {

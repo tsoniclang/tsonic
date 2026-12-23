@@ -1,12 +1,20 @@
 import { createHash } from "node:crypto";
-import { readFile, readdir } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { readFile, readdir, stat } from "node:fs/promises";
+import { basename, dirname, join, relative } from "node:path";
 
 // Include exact paths and lengths. Stale files, renamed files and symlinks
-// all invalidate the build before npm creates a tarball.
-export async function fingerprint(directories) {
+// all invalidate the build before npm creates a tarball. A root is a folder or a file, and its own place does not count.
+export async function fingerprint(roots) {
     const hash = createHash("sha256");
-    for (const root of directories) {
+    async function add(root, path) {
+        const bytes = await readFile(join(root, path));
+        hash.update(JSON.stringify([path,bytes.length])).update(bytes);
+    }
+    for (const root of roots) {
+        if ((await stat(root)).isFile()) {
+            await add(dirname(root), basename(root));
+            continue;
+        }
         const entries = await readdir(root, {recursive:true, withFileTypes:true});
         const files = [];
         for (const entry of entries) {
@@ -15,10 +23,7 @@ export async function fingerprint(directories) {
             const path = relative(root, join(entry.parentPath, entry.name));
             if (path !== "build.json") files.push(path);
         }
-        for (const path of files.sort()) {
-            const bytes = await readFile(join(root, path));
-            hash.update(JSON.stringify([path,bytes.length])).update(bytes);
-        }
+        for (const path of files.sort()) await add(root, path);
     }
     return hash.digest("hex");
 }

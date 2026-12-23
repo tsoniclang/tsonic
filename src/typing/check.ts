@@ -35,6 +35,7 @@ import type { LocalId } from "./locals.js";
 import { errorName, thrown } from "./failure.js";
 import { installations } from "./installation.js";
 import { relayed, Visited } from "./iteration.js";
+import { distribute } from "./pattern-assignments.js";
 import { parted, Whole } from "./pattern-bindings.js";
 import { ReturnSource } from "../signatures/results.js";
 import { conclude, type Returned, type Unresolved, Way } from "./returned.js";
@@ -55,16 +56,12 @@ class Checker {
     readonly before: uint32;
     // Directly in a case of a `switch`, without a loop in between.
     private inCase: boolean;
-    // A statement failed without a finding here, because the finding is at a name that has no meaning. Nobody knows if it ends.
-    unknown: boolean;
-
     constructor(annotation: NodeId, rows: owned<TypedRows>, output: Output, before: uint32) {
         this.rows = move(rows);
         this.output = output;
         this.annotation = annotation;
         this.before = before;
         this.inCase = false;
-        this.unknown = false;
     }
 
     private test(this: mut<Checker>, context: mut<Context>, node: NodeId,
@@ -386,7 +383,7 @@ class Checker {
     }
 
     private evaluate(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Evaluate,
-        reports: mut<Reports>): Evaluation | Store | Update | Extend | Combine | Throw | Yielding | Relaying | null {
+        reports: mut<Reports>): Evaluation | Store | Update | Extend | Combine | Sequence | Throw | Yielding | Relaying | null {
         if (data.role.same(evaluateThrow)) {
             const site = context.bindings.syntax().span(node);
             const result = thrown(context, this.rows, node, data, reports);
@@ -398,7 +395,10 @@ class Checker {
         if (!data.role.same(evaluateStatement) && !data.role.same(evaluateForUpdate)) throw new Error("Expected a statement");
         const source = data.expression.of(node);
         const value = context.bindings.syntax().production(source);
-        if (is<Assignment>(value)) return assign(context, this.rows, source, value, reports);
+        if (is<Assignment>(value)) {
+            if (hasParts(context.bindings.syntax(), value.target.of(source))) return distribute(context, this.rows, source, value, reports);
+            return assign(context, this.rows, source, value, reports);
+        }
         const id = checkExpression(context, this.rows, new Request(source, null, false,false), reports);
         return id === null ? null : new Evaluation(id);
     }
@@ -499,12 +499,8 @@ class Checker {
         if (reports.stopped() || !reports.admitWork(chargeStatement, 1, context.bindings.syntax().span(node))) return null;
         const first = this.rows.expressions.count();
         const reached = context.exits.active;
-        const findings = reports.findingCount();
         const action = this.action(context, node, reports);
-        if (action === null) {
-            if (reports.findingCount() === findings) this.unknown = true;
-            return null;
-        }
+        if (action === null) return null;
         const id = this.rows.statement(node, action);
         this.note(id, reached);
         this.release(context, id, first, reports);
@@ -531,11 +527,11 @@ function resulting(context: mut<Context>, checker: Checker, body: NodeId, open: 
 function completed(context: mut<Context>, checker: owned<Checker>, body: NodeId, root: StatementId | null,
     reports: mut<Reports>): TypedBody | null {
     if (root === null || reports.stopped()) return null;
-    const clean = !checker.unknown && reports.findingCount() === checker.before;
+    const clean = reports.findingCount() === checker.before;
     if (!clean && !is<BodyResult>(checker.output)) return null;
     const open = context.exits.active && !(context.tried && avoidable(context, checker.rows, root));
-    if (open && checker.unknown) return null;
-    let given = resulting(context, checker, body, open, reports);
+    const doubted = context.flow.doubted(checker.rows);
+    let given = resulting(context, checker, body, open && !doubted, reports);
     if (given === null || reports.stopped() || !clean) return null;
     // A refused readonly store leaves other paths to check for uninitialized fields.
     if (is<BodyResult>(given) && given.constructing && !installations(context, checker.rows, root, reports)) return null;

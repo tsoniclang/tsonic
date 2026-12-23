@@ -184,6 +184,23 @@ const { name, ...others } = user;
 
 A union has to be narrowed first, and a class with `@drop`, `@finish` or `@reference` is never taken apart. Its fields can be read by a pattern while it stays in one piece.
 
+### Values for variables that exist
+
+An assignment can have a pattern on the left too. A pattern with braces stands in parentheses, because a statement that begins with `{` is a block.
+
+```ts run example() = 2134
+export function example(): int32 {
+    let a = 1;
+    let b = 2;
+    [a, b] = [b, a];                      // 2 and 1
+    let row: int32[] = [0, 0];
+    ({ x: row[0], y: row[1] } = { x: 3, y: 4 });
+    return a * 1000 + b * 100 + row[0] * 10 + row[1];
+}
+```
+
+All parts are there before the first variable gets one. Then the places on the left are evaluated and written from left to right. A part that is not copied implicitly has to be moved: `[a, b] = [move(b), move(a)]`.
+
 ## Restrictions
 
 - `var` does not exist.

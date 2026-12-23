@@ -9,7 +9,7 @@ import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/
 import { Arrow, Call, Construct, Member } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import { FieldHeader } from "../signatures/publication.js";
-import { Kind, kindVoid } from "../types/domains.js";
+import { Kind, kindNever, kindVoid } from "../types/domains.js";
 import { builtLock } from "../types/operations.js";
 import type { TypedRows } from "./body.js";
 import { Collection, measured, placed, wanted, lentElement } from "./arrays.js";
@@ -53,6 +53,11 @@ class Known implements ImplicitlyCopyable {
 }
 
 // The steps of the calls and of the array literals in one expression.
+// The function that is called has no meaning, so it can be one that never gives control back.
+function doubt(context: mut<Context>, rows: mut<TypedRows>): void {
+    context.flow.doubt(rows, context.headers.types().existingPrimitive(kindNever));
+}
+
 export class Calls {
     stack: Stack;
     // The call that may take a lock.
@@ -128,6 +133,7 @@ export class Calls {
             this.arguments(context, rows, invocation, selected, reports);
         } else if (is<ClassValue>(binding)) {
             const id = member(context, binding.owner, name, true, reports);
+            if (id === null) doubt(context, rows);
             const selected = id === null ? null : invocation.chosen(context, id, null, null, reports);
             this.arguments(context, rows, invocation, selected, reports);
         } else {
@@ -270,6 +276,7 @@ export class Calls {
             this.stored(context, rows, task, place, reports);
             return;
         }
+        if (id === null) doubt(context, rows);
         const target = id === null ? null : task.invocation.chosen(context, id, supplied, null, reports);
         this.arguments(context, rows, task.invocation, target, reports);
     }
@@ -283,8 +290,9 @@ export class Calls {
     }
 
     // Calls the value that has just been evaluated.
-    through(this: mut<Calls>, context: Context, rows: mut<TypedRows>, task: Through, reports: mut<Reports>): void {
+    through(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Through, reports: mut<Reports>): void {
         const callee = this.stack.results.pop();
+        if (is<Faulty>(rows.expressions.at(callee).meaning)) doubt(context, rows);
         const target = task.invocation.through(context, rows, task.callee, callee, reports);
         this.arguments(context, rows, task.invocation, target, reports);
     }

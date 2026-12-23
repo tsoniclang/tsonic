@@ -1,9 +1,10 @@
 import { IdList } from "../base/id-list.js";
 import { issueLOCAL03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
+import { hasParts } from "../names/destructuring.js";
 import { kindBoolean, kindVoid } from "../types/domains.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { is, move, type mut } from "../platform/core.js";
+import { is, move, type mut, type owned } from "../platform/core.js";
 import type { ModuleConstant } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import { Local } from "../syntax/statement.js";
@@ -15,6 +16,7 @@ import { type ExpressionId, Faulty } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { held } from "./interfaces.js";
 import { Request } from "./operands.js";
+import { type Divided, Given, record } from "./pattern-bindings.js";
 import type { Unresolved } from "./returned.js";
 import { checkExpression } from "./spine.js";
 import { resolve } from "./static.js";
@@ -63,6 +65,11 @@ function initial(context: mut<Context>, node: NodeId, data: ModuleConstant, repo
     const annotation = data.annotation === null ? null : data.annotation.of(node);
     const expected = annotation === null ? null : context.headers.typeAt(annotation);
     let rows = new TypedRows();
+    const pattern = data.name.of(node);
+    if (hasParts(context.bindings.syntax(), pattern)) {
+        const parts = record(context, rows, new Given(pattern, source, annotation, expected), reports);
+        return parts === null || reports.stopped() || reports.findingCount() !== before ? null : divided(move(rows), pattern, parts);
+    }
     const id = checkExpression(context, rows, new Request(source, expected, false,false), reports);
     if (id === null || is<Faulty>(rows.expressions.at(id).meaning)) return null;
     const type = expected ?? rows.expressions.at(id).type;
@@ -77,6 +84,17 @@ function initial(context: mut<Context>, node: NodeId, data: ModuleConstant, repo
     if (reports.stopped() || reports.findingCount() !== before) return null;
     const exit = rows.statement(source, result);
     const root = expressionBody(rows, source, exit);
+    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null));
+}
+
+// The value of a pattern of a module has a field for each new name.
+function divided(rows: owned<TypedRows>, node: NodeId, parts: Divided): TypedBody {
+    const output = new BodyResult(rows.expressions.at(parts.value).type, ownedPassing, false);
+    let children = new IdList<TypedStatement>();
+    children.append(rows.statement(node, parts.group));
+    children.append(rows.statement(node, new Return(parts.value)));
+    const group = rows.sequence(children);
+    const root = rows.statement(node, group);
     return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null));
 }
 
