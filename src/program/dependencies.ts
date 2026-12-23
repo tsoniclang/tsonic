@@ -66,7 +66,8 @@ export class Question implements ImplicitlyCopyable {
 export class NeedResult implements ImplicitlyCopyable {
     readonly site: NodeId | null;
     readonly id: DeclarationId;
-    // A private method of the same class with this name. Only the type of the object says whether it is the one that is called.
+    // Found by the name alone. It orders the bodies, so that a check seldom has to begin again. Only the check itself knows
+    // whether the result is needed, so a circle or a failure through such a step says nothing.
     readonly proposed: boolean;
 
     constructor(site: NodeId | null, id: DeclarationId, proposed: boolean) {
@@ -199,6 +200,27 @@ export class Path {
             else if (!is<NeedType>(step)) return null;
         }
         return found;
+    }
+
+    // The innermost step from this position on that the check can do without. Among proposed results it is the outermost.
+    spare(first: uint32): uint32 | null {
+        let found: uint32 | null = null;
+        for (let i = this.count(); i > first; i -= 1) {
+            const step = this.at(i - 1).step;
+            if (!optional(step)) continue;
+            if (is<NeedResult>(step)) found = i - 1;
+            else if (found === null) return i - 1;
+        }
+        return found;
+    }
+
+    // The innermost proposed result from this position on.
+    proposal(): uint32 | null {
+        for (let i = this.count(); i > 0; i -= 1) {
+            const step = this.at(i - 1).step;
+            if (is<NeedResult>(step) && step.proposed) return i - 1;
+        }
+        return null;
     }
 
     constant(position: uint32): DeclarationId | null { return constantOf(this.at(position).step); }

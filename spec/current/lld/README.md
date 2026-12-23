@@ -24,7 +24,8 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | | arrays, lists and slices | [17-arrays.md](17-arrays.md) | agreed; built, without `split` |
 | | text, maps and sets | [18-text-and-maps.md](18-text-and-maps.md) | agreed; built |
 | | regular expressions | [19-regular-expressions.md](19-regular-expressions.md) | agreed; the frontend is built, JavaScript is not |
-| | records, shapes, `switch`, destructuring, inferred results | [20-records-and-patterns.md](20-records-and-patterns.md) | features approved; corrected draft, three limits wait for Jeswin; not built |
+| | records, shapes, `switch`, destructuring, inferred results | [20-records-and-patterns.md](20-records-and-patterns.md) | approved; steps 1 and 2 and inferred results built, patterns not yet |
+| | the command line | [21-command.md](21-command.md) | approved; `check`, `build` and `new` built for JavaScript |
 | | JavaScript tree, printer, runtime, project | `docs/design/output.md` in tsonic-js | |
 | | reading npm packages | `docs/design/libraries.md` in tsonic-js | first part built |
 

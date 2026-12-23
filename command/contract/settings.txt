@@ -1,0 +1,171 @@
+== a package without settings is a wrong use
+$ check
+! There is no tsonic.json in this folder. The command new makes a package.
+= 2
+
+== words that are not known
+$ run
+! Usage: tsonic-x new   [--library NAME]
+...
+= 2
+
+== a count has to be a number above 0
+$ check --diagnostics 0
+! Usage: tsonic-x new   [--library NAME]
+...
+= 2
+
+== the version comes from the target
+$ --version
+> tsonic-x 1.0.0
+= 0
+
+== the text has to be one object
+-- tsonic.json
+["x"]
+$ check
+! tsonic.json:1:1 SET01 The file has to contain one object.
+= 1
+
+== nothing follows the object
+-- tsonic.json
+{ "targets": ["x"] } 1
+$ check
+! tsonic.json:1:22 SET01 Nothing can stand after the object.
+= 1
+
+== null, a comma at the end, a comment and an open text are mistakes in the form
+-- tsonic.json
+{ "targets": null }
+$ check
+! tsonic.json:1:14 SET01 A value is a text, true, false, a number, a list or an object.
+= 1
+
+== a comma at the end
+-- tsonic.json
+{ "targets": ["x"], }
+$ check
+! tsonic.json:1:21 SET01 The name of a field is a text.
+= 1
+
+== a comment
+-- tsonic.json
+{ // the targets
+  "targets": ["x"] }
+$ check
+! tsonic.json:1:3 SET01 The name of a field is a text.
+= 1
+
+== a text ends on its line
+-- tsonic.json
+{ "targets": ["x
+"] }
+$ check
+! tsonic.json:1:15 SET01 The text is not closed on its line.
+= 1
+
+== half of a pair of surrogates is no character
+-- tsonic.json
+{ "targets": ["\ud83d"] }
+$ check
+! tsonic.json:1:16 SET01 This is the number of no character.
+= 1
+
+== a column counts units of 16 bits, and an escape is read
+-- tsonic.json
+{ "\ud83d\ude00😀": 1, "targets": ["\u0078"] }
+$ check
+! tsonic.json:1:3 SET02 The field 😀😀 is not known.
+= 1
+
+== a field twice names both places
+-- tsonic.json
+{ "targets": ["x"],
+  "targets": ["x"] }
+$ check
+! tsonic.json:2:3 SET02 The field targets is there twice.
+!   related tsonic.json:1:3
+= 1
+
+== all mistakes of the fields come in the order of their places
+-- tsonic.json
+{
+    "name": "tsonic/a",
+    "main": "other/main.ts",
+    "source": "src",
+    "files": "{path}",
+    "native": "{path}.{other}",
+    "output": "src",
+    "ambient": ["a", 1, "a"],
+    "color": "red",
+    "targets": ["x", "x", "X", 3]
+}
+$ check
+! tsonic.json:2:13 SET03 Names that begin with tsonic belong to no library.
+! tsonic.json:3:13 SET03 The field main is the path of a file in the folder of the sources that ends in .ts.
+! tsonic.json:5:5 SET03 The field files is a path with the placeholders that it allows.
+! tsonic.json:6:5 SET03 The field native is a path with the placeholders that it allows.
+! tsonic.json:7:5 SET03 The field output is a folder that is apart from the package itself and its sources.
+! tsonic.json:8:22 SET03 Only texts that are not empty can stand here.
+! tsonic.json:8:25 SET03 The module a is there twice.
+! tsonic.json:9:5 SET02 The field color is not known.
+! tsonic.json:10:22 SET03 The target x is there twice.
+! tsonic.json:10:27 SET03 The name of a target has small letters, digits and -, and begins with a letter.
+! tsonic.json:10:32 SET03 The name of a target is a text.
+= 1
+
+== targets are required
+-- tsonic.json
+{ "main": "src/main.ts" }
+$ check
+! tsonic.json:1:1 SET03 The field targets is missing.
+= 1
+
+== a package has a target
+-- tsonic.json
+{ "targets": [] }
+$ check
+! tsonic.json:1:3 SET03 A package has at least one target.
+= 1
+
+== a package for another target
+-- tsonic.json
+{ "targets": { "y": { "anything": 1 } } }
+$ check
+! tsonic.json:1:3 FILE01 The package is not made for x. Add it to targets.
+= 1
+
+== the settings of the target, and those of another one that nobody reads
+-- tsonic.json
+{ "main": "src/main.ts", "targets": { "x": { "flag": 1, "speed": 3 }, "y": { "flag": 1 } } }
+-- src/main.ts
+export function main(): void {}
+$ check
+! tsonic.json:1:46 SET03 The field x.flag has to be true or false.
+! tsonic.json:1:57 SET02 The field x.speed is not known.
+= 1
+
+== a main that is not there
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+$ check
+! tsonic.json:1:11 SET03 There is no file for the module main.ts.
+= 1
+
+== a package with main has no functions for other callers
+-- tsonic.json
+{ "main": "src/main.ts", "targets": { "x": { "entry": "src/go.ts" } } }
+-- src/main.ts
+export function main(): void {}
+$ check
+! tsonic.json:1:55 SET03 A package with main has no functions for other callers.
+= 1
+
+== no source at all
+-- tsonic.json
+{ "targets": ["x"] }
+-- src/readme.txt
+nothing
+$ check
+! tsonic.json SET03 There is no source in the folder of the sources.
+= 1

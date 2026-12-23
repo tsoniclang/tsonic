@@ -30,7 +30,7 @@ node test/cases/run.mjs released PACKAGE        # 0.2.0 in the folder PACKAGE
 
 ## Checks with a backend
 
-The tests of [`tsonic-javascript`](https://github.com/tsoniclang/tsonic-javascript) take the same corpus, emit every accepted case that has calls, and run the calls in Node. They also run programs with workers, locks, tasks and external functions.
+The tests of [`tsonic-js`](https://github.com/tsoniclang/tsonic-js) take the same corpus, emit every accepted case that has calls, and run the calls in Node. They also run programs with workers, locks, tasks and external functions.
 
 The comparison of whole projects checks, emits and runs each project with two compilers and compares outcome, findings, output and errors:
 

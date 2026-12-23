@@ -15,7 +15,7 @@ import type { TypedRows } from "./body.js";
 import { Collection, measured, placed, wanted, lentElement } from "./arrays.js";
 import { FunctionValue, noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
-import { CheckedCall, DeclaredCall, Invocation, LiteralInput, type Selection, ungroup } from "./calls.js";
+import { CheckedCall, DeclaredCall, Invocation, LiteralInput, OpenCall, type Selection, ungroup } from "./calls.js";
 import { PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";
@@ -300,7 +300,7 @@ export class Calls {
 
     private arguments(this: mut<Calls>, context: Context, rows: mut<TypedRows>, invocation: Invocation,
         target: Selection | null, reports: mut<Reports>): void {
-        const wrong = target !== null && invocation.acknowledged() && !is<PartialCall | Overloads | DeclaredCall>(target);
+        const wrong = target !== null && invocation.acknowledged() && !is<PartialCall | Overloads | DeclaredCall | OpenCall>(target);
         if (wrong) {
             const syntax = context.bindings.syntax();
             reports.report(refused(syntax, invocation.call, syntax.span(invocation.node)));
@@ -320,9 +320,10 @@ export class Calls {
                 const known = pattern === null || context.headers.types().open(pattern) ? null : pattern;
                 this.stack.push(new Request(node, known, invocation.checked,known === null));
             } else if (is<Collection>(target)) this.stack.push(new Request(node, target.input.type, invocation.checked,false));
-            else if (is<DeclaredCall | FunctionValue | NewError | ResourceUse>(target)) {
+            else if (is<DeclaredCall | OpenCall | FunctionValue | NewError | ResourceUse>(target)) {
                 const input = is<NewError>(target) ? target.input : is<ResourceUse>(target) ? target.expected(context, node, position)
-                    : is<DeclaredCall>(target) ? target.input(context, position) : target.input(context, position);
+                    : is<DeclaredCall>(target) ? target.input(context, position)
+                    : is<OpenCall>(target) ? target.input(context, position) : target.input(context, position);
                 const literal = writtenNumber(context.bindings.syntax(), node);
                 if (literal === null) this.stack.push(new Request(node, input.type, invocation.checked,false));
                 else this.stack.push(new LiteralInput(node, input, literal));

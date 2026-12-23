@@ -108,7 +108,7 @@ export class Values {
         }
         for (let i: uint32 = 0; i < requests.count(); i += 1) {
             const id = requests.at(i);
-            if (bindings.syntax().outlined(bindings.definition(id))) continue;
+            if (bindings.isPattern(id) || bindings.syntax().outlined(bindings.definition(id))) continue;
             const header = headers.at(id);
             const position = this.ready.lookup(i, 0);
             if (!is<ConstantHeader>(header) || position === null) throw new Error("Missing constant result");

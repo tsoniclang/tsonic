@@ -66,6 +66,8 @@ export class PrivateGroup {
     end(): uint32 { return this.operands.end(); }
     position(node: NodeId, group: uint32): uint32 | null { return this.sites.lookup(node.position, group); }
     refused(id: DeclarationId): boolean { return this.inputs.refused(id); }
+    // The request whose code gives the value of this one.
+    whole(position: uint32): uint32 { return position < this.count() ? this.inputs.whole(position) : position; }
     caller(site: NodeId): NodeId | null { return this.operands.caller(site); }
 
     application(position: uint32): Applied | null {
@@ -97,7 +99,7 @@ export class PrivateGroup {
     }
 
     checked(position: uint32, bounds: Bounds, reports: mut<Reports>): boolean {
-        if (position >= this.count()) return true;
+        if (position >= this.count() || this.inputs.whole(position) !== position) return true;
         const id = this.at(position);
         return !this.inputs.has(id) || bounds.check(this.inputs.source(id).rows(), reports);
     }

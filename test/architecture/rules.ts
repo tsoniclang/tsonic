@@ -114,6 +114,16 @@ function checkChoice(rules: Rules, tree: ts.SourceFile, node: ts.NewExpression, 
     }
 }
 
+// Every function of a source is short and has few inputs.
+export function checkFunctions(file: string, source: string): void {
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+    function visit(node: ts.Node): void {
+        if (ts.isFunctionLike(node)) checkFunction(tree, node);
+        ts.forEachChild(node, visit);
+    }
+    visit(tree);
+}
+
 // The files that this one imports. It throws at the first thing that breaks a rule.
 export function inspect(rules: Rules, file: string, source: string): string[] {
     const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);

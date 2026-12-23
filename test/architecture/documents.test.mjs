@@ -35,3 +35,10 @@ test("every link between the pages leads to a page and a section that exist", ()
     }
     assert.deepEqual(wrong, []);
 });
+
+test("the command has a sentence for every code in the handbook, and no other", () => {
+    const codes = [...readFileSync("docs/handbook/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \| /gm)].map(row => row[1]);
+    const sentences = [...readFileSync("command/output/messages.ts", "utf8").matchAll(/^    "([A-Z]+\d+)", "[^"]/gm)].map(row => row[1]);
+    assert.ok(codes.length > 100);
+    assert.deepEqual(sentences.toSorted(), codes.toSorted());
+});

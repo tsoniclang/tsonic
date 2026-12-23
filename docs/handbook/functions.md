@@ -1,6 +1,6 @@
 # Functions
 
-Every parameter and the result of a function have a written type.
+Every parameter of a function has a written type. So has the result of an exported function.
 
 ```ts run clamp(12, 0, 10) = 10
 export function clamp(n: int32, low: int32, high: int32): int32 {
@@ -25,6 +25,45 @@ export function sign(n: int32): int32 {
 }
 ^ BODY01 expected Int32 found Fallthrough A reachable path ends without returning a value.
 ```
+
+## The type of the result
+
+A function that is not exported can leave out the type of its result. It is then the type of the values that the function returns. If they have different types, it is the union of them.
+
+```ts run example() = 56
+function load(full: boolean) {
+    if (full) return { name: "jeswin", age: 55 };
+    return null;
+}
+
+export function example(): int32 {
+    const person = load(true);          // { name: string, age: int32 } | null
+    return person === null ? 0 : person.age + 1;
+}
+```
+
+Either every way through the function gives a value, or none does.
+
+```ts fails RESULT02
+function sign(n: int32) {
+    if (n < 0) return -1;
+    if (n > 0) return 1;
+}
+
+export function example(): void { sign(3); }
+```
+
+```errors
+}
+^ RESULT02 Some ways through the function give a value and others end without one. Write the result, or give a value on every way.
+```
+
+The result has to be written for
+
+- exported functions, public methods, the methods of an interface and `main`,
+- functions that share a name with another one, and generators,
+- functions that call themselves, unless they give no value,
+- a result that is [borrowed](origins.md) or holds something borrowed.
 
 ## Parameters
 
@@ -66,7 +105,7 @@ export function example(): int32 {
 }
 ```
 
-The types of `n => n * 3` come from the place where it is used. If there is no such place, write them.
+The types of `n => n * 3` come from the place where it is used. If there is no such place, write the type of the parameter. The type of the result comes from the body.
 
 ```ts fails ARROW01
 export function example(): void {
@@ -116,4 +155,4 @@ export function example(): int32 {
 - Functions are declared at the top of a module. Inside a function, use an arrow function.
 - An arrow function has no type parameters of its own.
 - `function` cannot be used as an expression.
-- The type of a parameter or result is never guessed from the body.
+- The type of a parameter is never guessed from the body.

@@ -46,10 +46,11 @@ A function and all arrows inside it are a **group**. `program` finds the arrows 
 1. A parameter takes its written type and access. Otherwise it takes those of the context. The result does the same. The context is a function type with the same number of parameters.
 2. If a part is not written and the context is a union, each arm is tried. An arm fits if the signature formed with it is the arm itself. Exactly one arm has to fit.
 3. An arrow with all parts written needs no context. It keeps its own type, and the normal conversion to the destination follows.
-4. ARROW01 is at the first parameter without a type, at the arrow if the result is missing, and at the arrow if a union does not decide.
-5. If the call is overloaded or generic, the parameter may not be known yet. Then an arrow with a missing part waits for the other arguments ([part 5](05-generics.md#arrows-that-wait)). `typing/captures` has two ways into the body: `check` for the argument itself, and `tried` for a trial, which uses no place of the outer body.
+4. If only the result is missing and the context is no function type that fits, the body gives it, by the rules of [part 20](20-records-and-patterns.md#8-inferred-results). RESULT01 if it is a loan or holds one.
+5. ARROW01 is at the first parameter without a type, and at the arrow if a union does not decide.
+6. If the call is overloaded or generic, the parameter may not be known yet. Then an arrow with a missing part waits for the other arguments ([part 5](05-generics.md#arrows-that-wait)). `typing/captures` has three ways into the body: `check` for the argument itself, `tried` for a trial with a known signature, and `given` for the type that the body has. The last two use no place of the outer body.
 
-`typing/arrows` has two functions. `written(context, node, position)` gives the written type and access of a parameter or of the result with its node, or null. `signature(context, node, expected)` gives the function type or the node at which it is missing. The caller that decides reports ARROW01. The only finding of its own is ORIGIN01, if the written result does not name the origins that it needs. An attempt discards it like its other findings. Selection in part 5 uses both and owns the equations.
+`typing/arrows` has two functions. `written(context, node, position)` gives the written type and access of a parameter or of the result with its node, or null. `signature(context, node, expected)` gives the function type, the node at which it is missing, or that only the result is missing. The caller that decides reports ARROW01. The only finding of its own is ORIGIN01, if the written result does not name the origins that it needs. An attempt discards it like its other findings. Selection in part 5 uses both and owns the equations.
 
 ## 4. The body of an arrow
 

@@ -83,4 +83,4 @@ return guard.value;
 
 - `Atomic<T>` works for integers and booleans. Floats are refused.
 - A `Mutex` cannot be moved while it is locked.
-- With the JavaScript target, a `Mutex` works in worker threads, in output made with `--worker`. Its value must have a fixed size: numbers, booleans, `null`, and classes, unions and fixed arrays made of these.
+- With the JavaScript target, a `Mutex` works in worker threads, in output made with the setting `"worker": true`. Its value must have a fixed size: numbers, booleans, `null`, and classes, unions and fixed arrays made of these.

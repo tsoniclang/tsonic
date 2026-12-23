@@ -98,7 +98,7 @@
             "function run(d: int32): void {const tx = new Tx(); const f = move(() => tx.read());}export function main(): void {}"
           ],
           "refused": [
-            { "code": "ARROW01", "at": "() => tx.read()", "start": 270, "end": 285, "related": [] }
+            { "code": "ARROW02", "at": "tx", "start": 276, "end": 278, "related": [{ "at": "const tx = new Tx();", "start": 234, "end": 254 }] }
           ]
         }
       ]

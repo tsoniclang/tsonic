@@ -11,6 +11,7 @@ import type { Syntax } from "../syntax/tree.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindNever, kindVoid } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
+import { ReturnSource } from "../signatures/results.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { StatementId } from "./statements.js";
 
@@ -22,17 +23,6 @@ export class Unresolved implements ImplicitlyCopyable {
     constructor(site: NodeId, declaration: DeclarationId) {
         this.site = site;
         this.declaration = declaration;
-    }
-}
-
-// The expression of a `return` that counts, with its type.
-export class ReturnSource implements ImplicitlyCopyable {
-    readonly type: TypeId;
-    readonly node: NodeId;
-
-    constructor(type: TypeId, node: NodeId) {
-        this.type = type;
-        this.node = node;
     }
 }
 

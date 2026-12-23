@@ -340,6 +340,9 @@ export class SignatureFormation {
         const end = is<ModuleConstant>(kind) ? kind.value.of(definition).position : bindings.extent(id);
         if (constant && !this.bodyAnnotations(bindings, id, types,
             new WrittenRange(end, bindings.extent(id), null, null, null), reports)) return null;
+        const name = bindings.nameNode(id);
+        if (bindings.isPattern(id) && !this.bodyAnnotations(bindings, id, types,
+            new WrittenRange(name.position, syntax.subtreeEnd(name), null, null, null), reports)) return null;
         const annotation = is<Field>(kind) ? kind.annotation.of(definition)
             : is<ModuleConstant>(kind) && kind.annotation !== null ? kind.annotation.of(definition) : null;
         if (annotation === null) return null;
@@ -354,7 +357,7 @@ export class SignatureFormation {
         const position = this.annotations.loans.access(annotation).value() ? storagePosition : lentPosition;
         if (type === null || !this.substitutions.requirements().value(types, type, position, reports, syntax.span(annotation))) return null;
         this.annotations.assign(definition, type);
-        this.annotations.assign(bindings.nameNode(id), type);
+        this.annotations.assign(name, type);
         return type;
     }
 

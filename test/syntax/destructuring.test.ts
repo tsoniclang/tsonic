@@ -62,7 +62,8 @@ test("a declaration, a loop and an input take parts", () => {
     refuses([["const {} = p;", "SYN03", "}"], ["const [] = p;", "SYN03", "]"], ["const { a.b } = p;", "SYN03", "."],
         ["const [...a, b] = p;", "SYN03", ","], ["const { ...{ a } } = p;", "SYN03", "{"], ["const { \"a\": b } = p;", "SYN03", "\"a\""],
         ["const { [a]: b } = p;", "SYN03", "["], ["const { a };", "SYN03", ";"], ["try {} catch ({ a }) {}", "SYN03", "{"]], inBody);
-    refuses([["const { a } = p;", "SYN03", "{"], ["function f({ a }): void {}", "SYN03", ")"]], alone);
+    accepts(["const { a, b: [c = 1] } = p;", "export const [a, , ...b] = p", "export const { a }: P = p;"], alone);
+    refuses([["function f({ a }): void {}", "SYN03", ")"], ["const { a };", "SYN03", ";"], ["const { a }: P;", "SYN03", ";"]], alone);
 });
 
 test("an assignment to parts is told from a list and from a group", () => {

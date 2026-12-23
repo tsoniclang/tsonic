@@ -4,6 +4,7 @@ import { chargeDependency } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
 import type { DeclarationId } from "../names/declaration.js";
+import { parameters } from "../names/inputs.js";
 import { bodyOf } from "../names/locals.js";
 import type { Bindings } from "../names/scopes.js";
 import { BinderValue, ConstantValue, Family, LocalValue, ParameterValue, TypeBinder } from "../names/symbol.js";
@@ -66,6 +67,21 @@ function unwritten(tasks: HeaderTasks, bindings: Bindings, id: DeclarationId): b
     return tasks.at(id) === null && is<Routine>(data) && data.result === null;
 }
 
+// The call whose callee stands here, or the place itself.
+function around(syntax: Syntax, site: NodeId): NodeId {
+    const parent = new Id<Node>(site.position - 1);
+    const operation = syntax.production(parent);
+    return is<Call>(operation) && operation.callee.of(parent).same(site) ? parent : site;
+}
+
+// Whether a call with this number of inputs is one of the function. Another number excludes it before any type is known.
+function fits(bindings: Bindings, id: DeclarationId, site: NodeId): boolean {
+    const syntax = bindings.syntax();
+    const call = syntax.production(site);
+    const inputs = parameters(syntax, bindings.definition(id));
+    return !is<Call>(call) || inputs === null || inputs.count === call.inputs.count;
+}
+
 // Finds what a part of a source needs before its types are checked.
 export class Needs {
     private readonly owner: DeclarationId;
@@ -81,22 +97,21 @@ export class Needs {
     private header(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, id: DeclarationId, site: NodeId): void {
         const key = tasks.dependency(id);
         if (key !== null) appendRow<Step>(this.found, new NeedHeader(site, key));
-        if (unwritten(tasks, bindings, id)) appendRow<Step>(this.found, new NeedResult(site, id, false));
+        if (unwritten(tasks, bindings, id) && fits(bindings, id, site)) appendRow<Step>(this.found, new NeedResult(site, id, true));
     }
 
     // The type of the object decides which method this is. One of the same class with this name is a good guess.
-    private member(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, name: NodeId): void {
+    private member(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, site: NodeId, name: NodeId): void {
         const owner = bindings.parent(this.owner);
         if (owner === null) return;
         const method = bindings.instanceMember(owner, name) ?? bindings.staticMember(owner, name);
-        if (method !== null && tasks.waitsForResult(method)) appendRow<Step>(this.found, new NeedResult(name, method, true));
+        if (method === null || !tasks.waitsForResult(method) || !fits(bindings, method, around(bindings.syntax(), site))) return;
+        appendRow<Step>(this.found, new NeedResult(name, method, true));
     }
 
     // Prepare the signature of every candidate before an ordinary selection sees the family.
     private family(this: mut<Needs>, bindings: Bindings, tasks: HeaderTasks, value: Family, site: NodeId): void {
-        const parent = new Id<Node>(site.position - 1);
-        const operation = bindings.syntax().production(parent);
-        const call = is<Call>(operation) && operation.callee.of(parent).same(site) ? parent : site;
+        const call = around(bindings.syntax(), site);
         for (let i: uint32 = 0; i < value.count(); i += 1) this.header(bindings, tasks, bindings.overload(value, i), call);
     }
 
@@ -110,7 +125,7 @@ export class Needs {
         const value = bindings.value(site);
         if (is<Family>(value)) this.family(bindings, tasks, value, site);
         if (is<ConstantValue>(value)) {
-            if (!tasks.resolved(syntax, value.owner)) appendRow<Step>(this.found, new NeedType(site, value.owner));
+            if (!tasks.resolved(syntax, value.owner)) appendRow<Step>(this.found, new NeedType(site, bindings.whole(value.owner)));
             if (tested && tasks.term(value.owner) === null) appendRow<Step>(this.found, new Useful(site, value.owner));
         }
         if (tested && is<LocalValue>(value) && immutable(syntax, value.site)) this.ask(bindings, tasks, value.site, false);
@@ -149,7 +164,7 @@ export class Needs {
             const data = syntax.production(node);
             if (names(bindings, node)) this.name(bindings, tasks, node, tested);
             else if (is<Identifier>(data)) this.typeName(tasks, node);
-            else if (is<Member>(data)) this.member(bindings, tasks, data.name.of(node));
+            else if (is<Member>(data)) this.member(bindings, tasks, node, data.name.of(node));
             else if (is<Local>(data)) {
                 if (data.role.same(localConst) && bindings.inputLocal(node)) this.ask(bindings, tasks, node, true);
             } else if (tested && is<Call>(data) && requests(bindings, node)) this.ask(bindings, tasks, node, false);
@@ -204,7 +219,7 @@ export class Walk {
             const value = row.meaning;
             if (is<ModuleRead>(value) && value.value === null) {
                 if (!reports.admitWork(chargeDependency, 1, syntax.span(row.node))) return false;
-                appendRow<Step>(work, new Reach(row.node, this.inputs.at(value.position)));
+                appendRow<Step>(work, new Reach(row.node, this.bindings.whole(this.inputs.at(value.position))));
             }
             if (is<Shown>(value) && !this.shown(row, value, work, reports)) return false;
             if (!is<DirectCall | FunctionReference>(value)) continue;

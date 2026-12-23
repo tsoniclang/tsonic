@@ -57,7 +57,7 @@ function around(bindings: Bindings, span: Span, reports: mut<Reports>): Declarat
         if (starts(syntax.span(syntax.definition(middle)), span)) first = middle + 1;
         else limit = middle;
     }
-    let position: uint32 | null = first === 0 ? null : first - 1;
+    let position: uint32 | null = first === 0 ? null : bindings.whole(bindings.declarationAt(first - 1)).position;
     while (position !== null) {
         if (covers(syntax.span(syntax.definition(position)), span)) return bindings.declarationAt(position);
         position = syntax.containingDeclaration(position);
@@ -128,6 +128,11 @@ export class Intact {
 
     private names(this: mut<Intact>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): void {
         const syntax = bindings.syntax();
+        const whole = bindings.whole(id);
+        if (!whole.same(id)) {
+            this.mention(whole, id, true);
+            return;
+        }
         const definition = bindings.definition(id);
         const body = bodyOf(syntax, definition);
         const parent = bindings.parent(id);
@@ -188,7 +193,8 @@ export class Intact {
             const id = bindings.declarationAt(i);
             const data = syntax.production(bindings.definition(id));
             // An inferred type comes from the value or the body, which has its own findings.
-            const inferred = (is<ModuleConstant>(data) && data.annotation === null) || tasks.waitsForResult(id);
+            const part = !bindings.whole(id).same(id);
+            const inferred = part || (is<ModuleConstant>(data) && data.annotation === null) || tasks.waitsForResult(id);
             if (!inferred && tasks.at(id) === null) result.refuse(id, wrongHeader);
             result.names(bindings, id, reports);
         }

@@ -5,12 +5,13 @@ import { chargeCandidate, chargeExpression } from "../diagnostics/dimensions.js"
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { parameters } from "../names/inputs.js";
-import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindFloat64, kindInt32, kindNever } from "../types/domains.js";
 import type { TypeId, TypeList, TypeRow } from "../types/type-rows.js";
-import { signature } from "./arrows.js";
+import { ArrowResults } from "./arrow-results.js";
+import { parameterCount, signature, written } from "./arrows.js";
 import type { TypedRows } from "./body.js";
 import { ArrowSite } from "./captures.js";
 import { PartialCall } from "./callee.js";
@@ -116,14 +117,26 @@ export class Solution {
         return true;
     }
 
-    private infer(context: mut<Context>, rows: TypedRows, call: PartialCall, reports: mut<Reports>): DeclaredCall | null {
+    // The arrows whose bodies can say a type.
+    private results(context: Context, call: PartialCall): ArrowResults {
+        let results = new ArrowResults();
+        for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
+            const site = this.arrow(i);
+            if (site === null || written(context, site.arrow, parameterCount(context, site.arrow)) !== null) continue;
+            results.add(site, call.input(context, i), this.invocation.argument(context.bindings.syntax(), i));
+        }
+        return move(results);
+    }
+
+    private infer(context: mut<Context>, rows: mut<TypedRows>, call: PartialCall, reports: mut<Reports>): DeclaredCall | null {
         let solution = new Inference(context.headers.types(), call);
         if (!this.evidence(context, rows, solution, false, reports)) return null;
         if (!this.evidence(context, rows, solution, true, reports)) return null;
         solution.settle(context, reports);
-        if (reports.stopped() || !this.defaults(context, solution, reports)) return null;
+        let results = this.results(context, call);
+        if (!results.solve(context, rows, solution, reports) || !this.defaults(context, solution, reports)) return null;
         solution.settle(context, reports);
-        if (reports.stopped()) return null;
+        if (reports.stopped() || !results.solve(context, rows, solution, reports)) return null;
         const selected = solution.complete(context, this.invocation.call, reports);
         if (selected === null) return null;
         const type = context.headers.types().resultType(selected.header.signature);

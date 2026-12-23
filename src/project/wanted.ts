@@ -16,6 +16,8 @@ import { contractClass, moduleExportList, moduleTypeExport, namespaceLink } from
 import { Member } from "../syntax/expression.js";
 import type { ParsedFile } from "../syntax/file.js";
 import { constructorNameRole, typeHeadName, typeNameRole, valueNameRole } from "../syntax/leaves.js";
+import { Parts } from "../syntax/parts.js";
+import { patternNames } from "../syntax/pattern-names.js";
 import { Identifier } from "../syntax/production.js";
 
 // A module that is missing, with the names that are used from it and the first place that asks.
@@ -92,6 +94,15 @@ class Candidates {
         this.names = new TextIndex(0xffff_ffff);
     }
 
+    private constant(file: ParsedFile, name: uint32, values: mut<TextIndex>): void {
+        if (!is<Parts>(file.rows.production(name))) {
+            values.intern(nameAt(file, name));
+            return;
+        }
+        const names = patternNames(file, name);
+        for (let index: uint32 = 0; index < names.count(); index += 1) values.intern(nameAt(file, file.rows.child(names.at(index), 0)));
+    }
+
     // What a file explains by itself, as a type and as a value.
     read(this: mut<Candidates>, file: ParsedFile): void {
         let types = new TextIndex(0xffff_ffff);
@@ -101,7 +112,7 @@ class Candidates {
             const data = file.rows.production(item);
             if (is<ModuleList>(data)) this.imported(file, item, data, types, values);
             else if (is<Routine>(data)) values.intern(nameAt(file, item + data.name.offset));
-            else if (is<ModuleConstant>(data)) values.intern(nameAt(file, item + data.name.offset));
+            else if (is<ModuleConstant>(data)) this.constant(file, item + data.name.offset, values);
             else if (is<TypeAlias>(data)) types.intern(nameAt(file, item + data.name.offset));
             else if (is<Contract>(data)) {
                 const name = nameAt(file, item + data.header.name.offset);
