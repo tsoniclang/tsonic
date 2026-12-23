@@ -467,7 +467,7 @@
           ]
         },
         {
-          "name": "in-a-destination",
+          "name": "an-object-in-an-object-in-a-destination",
           "source": [
             "class Holder { list: mut<int32[]>; constructor(list: mut<int32[]>) { this.list = list; } }",
             "class Outer { inner: Holder; n: int32; constructor(xs: mut<int32[]>) { this.inner = new Holder(xs); this.n = 0; } }",
@@ -480,7 +480,7 @@
           ]
         },
         {
-          "name": "the-value-for-an-element",
+          "name": "an-object-in-an-object-and-the-value",
           "source": [
             "class Holder { list: mut<int32[]>; constructor(list: mut<int32[]>) { this.list = list; } }",
             "class Outer { inner: Holder; n: int32; constructor(xs: mut<int32[]>) { this.inner = new Holder(xs); this.n = 0; } }",
