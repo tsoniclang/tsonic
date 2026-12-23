@@ -38,7 +38,7 @@ export const modules = {
     "source/limits.ts": "AnalysisLimits EvaluationLimits ProjectLimits SourceLimits",
     "source/project.ts": "ModuleId ModuleKey SourcePaths UnitSource",
     "base/range.ts": "fits",
-    "source/cursor.ts": "SourceCursor",
+    "source/cursor.ts": "CursorMark SourceCursor",
     "source/position.ts": "LineLookup Position BeyondScan",
     "source/span.ts": "Span",
     "syntax/terminals.ts": "Terminal tokenName",

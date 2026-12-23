@@ -9,7 +9,7 @@ import type { Reports, TrialFindings } from "../diagnostics/reports.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import { bodyOf } from "../names/locals.js";
 import type { Bindings } from "../names/scopes.js";
-import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { HeaderTasks } from "../signatures/headers.js";

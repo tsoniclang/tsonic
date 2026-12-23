@@ -70,6 +70,11 @@ export function comparison(operator: NumericOperator): boolean {
     return operator.same(opLess) || operator.same(opLessEqual) || operator.same(opGreater) || operator.same(opGreaterEqual);
 }
 
+// `&`, `|`, `^` and shifts. The result has the type of the operands, or of the left one.
+export function bits(operator: NumericOperator): boolean {
+    return shift(operator) || operator.same(opBitAnd) || operator.same(opBitOr) || operator.same(opBitXor);
+}
+
 export function shift(operator: NumericOperator): boolean {
     return operator.same(opShiftLeft) || operator.same(opShiftRight);
 }

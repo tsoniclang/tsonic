@@ -25,10 +25,6 @@ export class Declaration implements ImplicitlyCopyable {
 export type DeclarationId = Id<Declaration>;
 export type DeclarationList = IdList<Declaration>;
 
-export function sameDeclarationId(left: DeclarationId | null, right: DeclarationId): boolean {
-    return left !== null && left.same(right);
-}
-
 export class Scope implements ImplicitlyCopyable {
     readonly root: NodeId;
     readonly owner: DeclarationId | null;

@@ -14,7 +14,6 @@ import { Routine } from "../syntax/declaration.js";
 import { Call, Construct, Unary } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import { unaryGroupedExpression } from "../syntax/operation-roles.js";
-import { Identifier } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
 import { scalarDomain } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";

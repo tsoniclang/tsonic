@@ -40,7 +40,6 @@ export class ParsedFile {
         const point = this.cursor.lineAt(offset);
         return is<Position>(point) ? point.line : null;
     }
-    columnAt(offset: uint32): uint32 | null { return this.cursor.columnAt(offset); }
 }
 
 export class SyntaxFile {

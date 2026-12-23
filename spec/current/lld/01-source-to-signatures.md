@@ -65,7 +65,6 @@ The catalog keeps its key when discovery takes a unit. Two instances may use the
 | diagnostics/counter | Ceiling, consumed count and checked debit | deciding what to charge |
 | diagnostics/charge | Inventory, decode, source or evaluation site with its request chain | rendering |
 | diagnostics/refusal | Usage, reason, requested amount and charge of the first refusal | subsequent failures |
-| diagnostics/trail | Nested evaluation requests, marks and restoration | evaluation |
 | diagnostics/codes | Unique codes, ordering priority and required payload | allocating a finding |
 | diagnostics/detail | Plain code, expected value, actual value, difference, name, decorator, unsupported syntax or fault | unrelated optional fields |
 | diagnostics/finding | `Finding(span, detail, evidence, requests)` and constructors per shape | formatting text |
@@ -171,7 +170,6 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | types/origins | Result modes, source terms and interned result bindings | guessing a caller's place |
 | types/origin-projection | Project paths through actuals, fields and union arms | flow checks |
 | types/relations | Identity, bottom, inclusion, compatible absence and copy requirements | implicit numeric promotion |
-| types/properties | Closed borrow content, bitwise copy and thread transfer over component facts | reading signatures or equating a hook with a bitwise copy |
 | types/patterns | Possible and certain matches, matched and residual partitions | flow updates |
 | types/literals | Parse magnitude, base, sign and exponent | choosing an expected type |
 | types/numbers | Encode literal bits at the destination width with ties to even | host-number coercion |
@@ -197,22 +195,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 
 A scalar carries its domain and exact bits. Constants distinguish scalar, text, bounded index and aggregates with typed component identities. A source literal can await an expected type. Its syntax node already provides a stable identity. A static argument is interned in the type store with its domain. An ordinary typed value goes into the core constant pool during lowering. A runtime location or an unfinished aggregate cannot become a published constant. Interpreter frames, unfinished aggregates and runtime locations do not exist in the type store. Part 7 defines the evaluator over core constants.
 
-`types/properties` alone answers the three questions for a closed type. `signatures/capabilities` checks the capability a declaration claims. `signatures/threads` collects the thread guarantees a declaration requires from its components and callers.
-
-The three closed-type queries use component data supplied by the declaration pass, with work lists for recursive declarations. A read view and an exclusive view have different copy and transfer conditions. A zero-length array has no stored element. Open variables retain their conservative obligations.
-
-For every closed value type that reaches a body or the program boundary, publish one immutable `Properties` row. Its `borrows` flag includes stored views in nonempty aggregates. Its `bitwise` flag permits a copy without any operation on a component, including retention of a handle. The `sendable` and `shareable` flags give independent guarantees for transferring ownership and sharing access. All four answers apply to the type as a whole. A particular closure may need additional facts about its captures. An open type or a pattern has no published row. The driver completes the component analysis before publishing a closed body.
-
-### Publishing closed facts
-
-`Types` owns one table indexed by `TypeId`. The driver supplies each closed class layout, the access of each stored field and any restrictions from cleanup and method effects. `types/properties` receives only type ids and component facts. In particular it never reads a syntax node, a body or a program row. At publication a work list carries restrictions from a component to its containers. A row can only acquire a borrow or lose one of the three permissions. Recursive groups terminate without recursion or a preset number of passes. No reader sees the intermediate rows.
-
-- A union combines the restrictions of its arms. A nonempty fixed array includes its element. A read view carries origins and may itself be duplicated. An exclusive view also prevents duplication. Neither view permits detached transfer.
-- A handle is never a bitwise copy. `Shared` and `Weak` need both thread guarantees of their payload for either guarantee of the handle. A mutex needs only transfer of its payload. A task or sequence can transfer a transferable result or item but cannot be shared. A guard carries a borrow and grants neither permission.
-- A function or interface with unknown captures or receiver has `borrows = true`, `bitwise = false`, `sendable = false`, `shareable = false`. Here `borrows` means that a borrow cannot be ruled out. A backend may use that fact to omit an optimization. A checker needs further evidence to reject a program. Enforce declared copy permissions separately from the physical operation of copying.
-- A generic parameter may require `Sendable`, `Shareable` or both. Each bound gives evidence for that parameter in the template and is checked on its actual type. An interface has no thread guarantee on its hidden receiver today. Bounds on its type parameters and on a method's type parameters concern those parameters alone.
-- `properties(type)` requires a published row, including for programs constructed by hand. A missing row is an internal error. Never infer permissions from the absence of a row.
-- A driver can provide the same component facts to verify before publishing the program. The backend can query only the completed table. The program tests include a recursive group, zero and positive extents, stored loans, a type with a hook, handles and a restriction from an operation.
+Whether a type can be copied, holds a loan or can go to another thread is asked where the compiler needs it, by `signatures/capabilities`, `signatures/storage` and `signatures/threads`. There is no table with the answers for a backend. A backend that needs one builds it from the layouts of `Program`, because what counts as a plain copy depends on its representation.
 
 ## 7. Signatures
 
@@ -312,7 +295,6 @@ These are the read interfaces. Grouped names share the stated input or result. A
 | | `receiverEnvironment(receiver), substitutionArgument(environment, slot)` | Substitution environment or actual type |
 | | `open(type), patterned(type)` | Presence of variables or holes |
 | | `bounds` | Declared requirements indexed by owner and binder |
-| | `properties(type)` | `Properties { borrows, bitwise, sendable, shareable }` for a published closed value type |
 | | `staticDomain(term), staticValue(term)` | Domain id if static, exact scalar for a closed argument |
 | Headers | `types()` | Type store for the published signatures |
 | | `at(declaration)` | Published header? |

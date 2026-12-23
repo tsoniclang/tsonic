@@ -49,7 +49,6 @@ export const chargeConformance = new Activity("conformance");
 export const chargeFlow = new Activity("flow");
 export const chargeAccess = new Activity("access");
 export const chargeStorage = new Activity("storage");
-export const chargeConstant = new Activity("constant");
 export const chargeLiteral = new Activity("literal");
 export const chargeCandidate = new Activity("candidate");
 export const chargeResolution = new Activity("resolution");

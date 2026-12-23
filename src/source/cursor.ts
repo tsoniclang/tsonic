@@ -1,4 +1,4 @@
-import { is, isUint32, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { isUint32, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { fits } from "../base/range.js";
@@ -38,7 +38,6 @@ export class SourceCursor {
     }
 
     position(): uint32 { return this.units; }
-    bytePosition(): uint32 { return this.bytes; }
 
     mark(): CursorMark {
         return new CursorMark(this.units, this.bytes, this.starts.count());
@@ -75,10 +74,5 @@ export class SourceCursor {
             else end = middle;
         }
         return new Position(first, offset - this.starts.at(first));
-    }
-
-    columnAt(offset: uint32): uint32 | null {
-        const point = this.lineAt(offset);
-        return is<Position>(point) ? point.column : null;
     }
 }

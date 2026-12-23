@@ -15,7 +15,6 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | typing/expressions | Typed values, places and selected operations | Syntax productions |
 | typing/statements | Typed actions, branches, jumps and loop phases | Core blocks |
 | typing/body | Body arenas, lists, parameters and locals | Program storage |
-| typing/observations | Source facts retained for tooling | Emission |
 | typing/context | Expected result, input declarations, the callable being checked and the temporary construction boundary | Candidate selection |
 | typing/locals | Binding identity, declared type and mutability | Definite installation |
 | typing/literals | Signed literals, peer and destination evidence | Bit encoding |
@@ -65,7 +64,6 @@ Identifiers are typed by the row they address. Children of a typed node are ids.
 - `TypedExpression { node, type, meaning }` records a scalar value with exact bits, text, a local read, a selected direct call with ordered arguments, a conversion, a unary or binary computation, comparison, negation, short circuit, conditional choice or a fault. A computation carries operator, domain and policy. A comparison carries relation and subject. Both stages use the same `NumericOperation`, `Relation` and `CompareSubject` from `types/operators`. Lowering only attaches the operands and result slot. A call names a declaration. No operation infers its meaning from source spelling later.
 - `TypedStatement { node, action }` holds a sequence, declaration with or without a value, write, compound write with its selected computation, evaluation, branch, loop, return, break or continue. The loop keeps the initializer, test, body and update separate. Absence of a test means unconditional iteration.
 - `Expectation` supplies either no evidence or a type. The callable's own result expectation stays fixed. Invalid expressions are marked faulty and checking continues at independent uses. A body with a fault never reaches lowering.
-- `SourceFacts` relates a syntax node to its type and selected declaration during typing and to a closed instance on publication. Facts survive disposal of the typed body. Tools request these separately from the target contract.
 - Lowering and verification use the rows of 00. The scalar case has no release hooks. Even an empty release list belongs to a particular exit. `Program` owns the original type table after all borrows of published headers have ended.
 
 ## 3. From input to a program
@@ -84,7 +82,7 @@ Identifiers are typed by the row they address. Children of a typed node are ids.
 
 A numeric peer can give its domain to a tree built only from numeric spellings and built-in operations. Cache that property by syntax node for one expression walk in typing/peers. It carries the default floating or integer domain of unresolved inputs. It does not calculate a value. A shift's count has its own domain. A call, name, comparison or choice ends the proof. A peer can be inspected first for its type because the deferred literal-only operand has no effect on bindings. Lower both operands in source order.
 
-The declaration is already part of the checking context. After checking, tools may collect the local and expression rows in `SourceFacts<K>`. The three queries take a source node. `typeAt` returns a type id, `definitionAt` returns the declaring node of a named use, and `selectedAt` returns the published instance id. Each can be absent. The type parameter lets the typing stage record an identity supplied by the caller without importing core.
+The declaration is already part of the checking context.
 
 The driver reserves the targets of all direct calls before lowering a body. Lowering reads them through `Targets`, which also supplies the mode of an input, the kind of a result and the span of a source node. It cannot select a different declaration. Lowering processes expressions with pending tasks and a stack of results. A choice suspends the surrounding block while the two arms are built. Only the selected arm runs. A void call or a call that never returns produces no value to store.
 

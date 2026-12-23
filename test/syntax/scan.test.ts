@@ -70,12 +70,12 @@ test("scanner skips line comments and preserves source coordinates", () => {
     expectToken(scanner, reports, { kind: "Function", start: 13, end: 21, lineBefore: false });
     expectToken(scanner, reports, { kind: "Word", start: 22, end: 26, lineBefore: false });
     assert.equal(cursor.position(), 26);
-    assert.equal(cursor.bytePosition(), 28);
+    assert.equal(cursor.mark().bytes, 28);
     advanceToEnd(scanner, reports);
     assert.equal(cursor.position(), 37);
-    assert.equal(cursor.bytePosition(), 39);
+    assert.equal(cursor.mark().bytes, 39);
     assert.equal(cursor.lineAt(22).ordinal(), 1);
-    assert.equal(cursor.columnAt(22), 16);
+    assert.equal(cursor.lineAt(22).column(), 16);
 });
 
 test("scanner skips block comments without producing tokens", () => {

@@ -81,8 +81,6 @@ export class AdmittedProject {
         this.catalog = move(catalog);
         this.routes = move(routes);
     }
-
-    isApplication(): boolean { return this.selection.application; }
     rootCount(): uint32 { return rowCount(this.selection.roots); }
     rootAt(index: uint32): ModuleKey { return rowAt(this.selection.roots, index); }
     mappingCount(): uint32 { return rowCount(this.routes); }

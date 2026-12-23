@@ -8,15 +8,13 @@ import { appendRow, createList, editRow, popRow, rowAt, rowCount, type List } fr
 import { EvaluationLimits, type ProjectLimits } from "../source/limits.js";
 import { compareSpans, type Span } from "../source/span.js";
 import { Charge } from "./charge.js";
-import { budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames, budgetEvaluationSteps,
-    budgetInstances, budgetNodes, chargeFunction, chargeSpecialization, type Activity } from "./dimensions.js";
+import { budgetDepth, budgetDiagnostics, budgetInstances, budgetNodes, chargeFunction, chargeSpecialization, type Activity } from "./dimensions.js";
 import type { DiagnosticCode } from "./detail.js";
 import { Counter } from "./counter.js";
 import { Diagnostic, Diagnostics } from "./diagnostics.js";
 import { Finding } from "./finding.js";
 import { LimitIssue, Usage } from "./refusal.js";
 import type { SourceIndex } from "./location.js";
-import { type EvaluationSite, EvaluationTrail, type TrailMark } from "./trail.js";
 
 function compareFindings(first: Finding, second: Finding): int32 {
     const primary = compareSpans(first.span, second.span);
@@ -49,11 +47,7 @@ export class Reports {
     private work: Counter;
     private instances: Counter;
     private readonly depth: uint32;
-    private readonly frames: uint32;
-    private suspended: uint32;
-    private trail: EvaluationTrail;
-    private steps: Counter;
-    private allocated: Counter;
+    private readonly limits: EvaluationLimits;
     private refusal: LimitIssue | null;
     private findings: List<Finding>;
     private requests: List<List<Span>> | null;
@@ -75,18 +69,6 @@ export class Reports {
     beginFlow(this: mut<Reports>): uint32 {
         this.flowDepth += 1;
         return rowCount(this.findings);
-    }
-
-    bodyCheckpoint(): uint32 {
-        if (this.flowDepth !== 0 || this.stopped()) throw new Error("Invalid body checkpoint");
-        return this.diagnostics.used();
-    }
-
-    abandonBody(this: mut<Reports>, checkpoint: uint32): void {
-        if (this.stopped()) throw new Error("Invalid body boundary");
-        this.diagnostics.rewind(checkpoint);
-        this.flowDepth = 0;
-        while (rowCount(this.findings) > checkpoint) popRow(this.findings);
     }
 
     private closeFlow(this: mut<Reports>, mark: uint32): void {
@@ -114,8 +96,6 @@ export class Reports {
 
     constructor(limits: ProjectLimits, work: owned<Counter>) {
         this.priorNodes = null;
-        this.suspended = 0;
-        this.trail = new EvaluationTrail();
         this.refusal = null;
         this.findings = createList<Finding>();
         this.requests = null;
@@ -125,15 +105,10 @@ export class Reports {
         this.work = move(work);
         this.instances = new Counter(budgetInstances, limits.analysis.instances);
         this.depth = limits.analysis.depth < maximumNesting ? limits.analysis.depth : maximumNesting;
-        const evaluation = limits.evaluation;
-        this.frames = evaluation.frames;
-        this.steps = new Counter(budgetEvaluationSteps, evaluation.steps);
-        this.allocated = new Counter(budgetEvaluationBytes, evaluation.bytes);
+        this.limits = limits.evaluation;
     }
 
-    evaluation(): EvaluationLimits {
-        return new EvaluationLimits(this.steps.remaining(), this.frames, this.allocated.remaining());
-    }
+    evaluation(): EvaluationLimits { return this.limits; }
 
     exhausted(this: mut<Reports>, issue: owned<LimitIssue>): void {
         if (!this.stopped()) this.refusal = move(issue);
@@ -201,54 +176,9 @@ export class Reports {
         return move(issue);
     }
 
-    induced(this: mut<Reports>, span: Span, parent: EvaluationSite): EvaluationSite {
-        return this.trail.induced(span, parent);
-    }
-
-    admitEvaluationBytes(this: mut<Reports>, site: EvaluationSite, bytes: uint32): boolean {
-        if (this.stopped()) return false;
-        this.refusal = this.allocated.admitEvaluation(bytes, site, this.trail);
-        return this.refusal === null;
-    }
-
-    suspendEvaluation(this: mut<Reports>, active: uint32): TrailMark {
-        if (active > this.frames - this.suspended) throw new Error("Unadmitted evaluator stack");
-        this.suspended += active;
-        return this.trail.suspend();
-    }
-
-    resumeEvaluation(this: mut<Reports>, active: uint32, trail: TrailMark): void {
-        if (active > this.suspended) throw new Error("Missing evaluator stack");
-        this.trail.resume(trail);
-        this.suspended -= active;
-    }
-
-    admitEvaluation(this: mut<Reports>, site: EvaluationSite, active: uint32, bytes: uint32): boolean {
-        if (this.stopped()) return false;
-        this.refusal = this.steps.admitEvaluation(1, site, this.trail);
-        return this.admitFrame(site, active, bytes);
-    }
-
-    admitFrame(this: mut<Reports>, site: EvaluationSite, active: uint32, bytes: uint32): boolean {
-        if (this.stopped()) return false;
-        if (active >= this.frames - this.suspended) {
-            const usage = new Usage(budgetEvaluationFrames, this.suspended + active, this.frames);
-            this.refusal = LimitIssue.budget(move(usage), 1, this.trail.refuse(site));
-            return false;
-        }
-        this.refusal = this.allocated.admitEvaluation(bytes, site, this.trail);
-        return this.refusal === null;
-    }
-
     admitInstance(this: mut<Reports>, span: Span): boolean {
         if (this.stopped()) return false;
         this.refusal = this.instances.admitAt(1, chargeSpecialization, span);
-        return this.refusal === null;
-    }
-
-    admitOperation(this: mut<Reports>, site: EvaluationSite): boolean {
-        if (this.stopped()) return false;
-        this.refusal = this.work.admitEvaluation(1, site, this.trail);
         return this.refusal === null;
     }
 

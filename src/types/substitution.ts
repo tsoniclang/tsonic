@@ -180,16 +180,6 @@ export class Substitutions {
         return true;
     }
 
-    validateInstance(this: mut<Substitutions>, types: Types, actuals: Environment,
-        reports: mut<Reports>, site: Span): boolean {
-        if (!reports.admitWork(chargeSubstitution, actuals.count, site)) return false;
-        for (let slot: uint32 = 0; slot < actuals.count; slot += 1) {
-            const actual = types.substitutionArgument(actuals, slot);
-            if (!this.accepts(types, new Variable(actuals.owner, slot), actual, reports, site)) return false;
-        }
-        return true;
-    }
-
     implementation(this: mut<Substitutions>, types: mut<Types>, match: Implementation, argumentsList: TypeList,
         reports: mut<Reports>, site: Span): Environment | null {
         const owner = types.selfOwner(match.contract);

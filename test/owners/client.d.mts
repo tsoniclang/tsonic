@@ -141,17 +141,14 @@ export class Bindings {
     declarationAt(position: uint32): DeclarationId;
     expressionValue(owner: DeclarationId, node: NodeId): ValueBinding | null;
     definition(id: DeclarationId): NodeId;
-    blockScope(id: DeclarationId): ScopeId;
-    blockNode(scope: ScopeId): NodeId;
     scopeOf(block: NodeId): ScopeId;
     scopeCount(): uint32;
-    scopeOwner(scope: ScopeId): DeclarationId | null;
+    ownerOf(node: NodeId): DeclarationId | null;
     value(node: NodeId): ValueBinding | null;
-    moduleScope(id: DeclarationId): ScopeId;
     nameNode(id: DeclarationId): NodeId;
     family(name: NameId): Family | null;
     overload(family: Family, position: uint32): DeclarationId;
-    parameterPosition(scope: ScopeId, name: NameId): uint32 | null;
+    originParameter(signature: NodeId, name: NodeId): uint32 | null;
     initializer(owner: DeclarationId): DeclarationId | null;
     parent(id: DeclarationId): DeclarationId | null;
     instanceMember(owner: DeclarationId, site: NodeId): DeclarationId | null;
@@ -220,6 +217,7 @@ export class Kind {
 export class LineLookup {
     private constructor(); private readonly brand: void;
     ordinal(): uint32 | null;
+    column(): uint32 | null;
     scannedLimit(): uint32 | null;
 }
 export class Literal {
@@ -339,13 +337,16 @@ export class ScopeId {
     private constructor(); private readonly brand: void;
     readonly position: uint32;
 }
+export class CursorMark {
+    private constructor(); private readonly brand: void;
+    readonly bytes: uint32;
+}
 export class SourceCursor {
     private readonly brand: void; constructor(source: SourceText);
     read(this: mut<SourceCursor>): uint32 | null;
     lineAt(offset: uint32): LineLookup;
-    columnAt(offset: uint32): uint32 | null;
     position(): uint32;
-    bytePosition(): uint32;
+    mark(): CursorMark;
 }
 export class SourceText {
     private constructor(); private readonly brand: void;

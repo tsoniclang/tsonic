@@ -75,7 +75,7 @@ class Code {
     }
     convert(result, from, to, operand, checked = false) { this.reads(operand); client.converts(this.draft, result, from, to, checked); return result; }
     bound(index, length) { this.reads(index, length); client.bounds(this.draft); }
-    // `subject` is a numeric type, or truth, text, index or identity.
+    // `subject` is a numeric type, or truth, text or identity.
     compare(result, name, left, right, subject = "int32") { this.reads(left, right); client.compares(this.draft, result, name, subject); return result; }
     negate(result, operand) { this.reads(operand); client.negates(this.draft, result); return result; }
     // One of these types.

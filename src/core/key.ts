@@ -1,6 +1,6 @@
 import type { Id } from "../base/id.js";
 import type { TypeId, TypeRange } from "../types/type-rows.js";
-import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
+import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 
