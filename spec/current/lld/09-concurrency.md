@@ -31,9 +31,15 @@ This part covers `async`, `await`, `function*`, `yield`, the types of `tsonic/re
 | an `await` goes to `awaited`, a call of the core operation `unsafe` to `acknowledged` | typing/spine |
 | `yield` goes to `yielded`, `using` to `guarded`; the result of an async body is the argument of its `Task`, the one of a generator is void | typing/check |
 | a member of a library type goes to `resourceMember`, `new` of one to `constructResource`; a chosen external operation goes through `permitted` | typing/callee, typing/calls |
-| the change of a `mut` input is that of the contract | typing/application |
+| the change of a `mut` input is that of the contract, at both ends of the call | typing/application, typing/spine |
+| `Payload` in each walk over places: what is known, narrowing, captures, coalescing, transfers | typing/paths, typing/places, typing/known, typing/captures, typing/coalesce, typing/transfers, typing/callables |
 | the variants of section 2 | typing/expressions, typing/statements |
+| the thread bounds of a type argument, and the demands that follow from them | typing/callee, signatures/threads |
+| the new variants, the first operation of a generator, the step into a payload | lowering/expressions, lowering/lower, lowering/places, lowering/pins |
+| the form of a body, and the result type of its header | program/declarations, program/translation |
 | an external operation gets its id | program/demand, program/targets |
+| the ids of a template become those of the closed program | program/instantiate, instances/relocate |
+| the answers about an external operation | program/sites |
 
 ## 2. Data
 
@@ -41,9 +47,10 @@ This part covers `async`, `await`, `function*`, `yield`, the types of `tsonic/re
 | --- | --- | --- |
 | `Awaiting` in typing/expressions | task | The expression has the type of the result |
 | `ResourceCall` in typing/expressions | operation, type, first, count | A built-in operation. A receiver is the first input. |
-| `Payload` in typing/expressions | base, access | The value inside a `Shared`, read only, or inside a guard, which can be changed |
+| `Payload` in typing/expressions | base, rights | The value inside a `Shared`, read only, or inside a guard, which can be changed. Nothing can be moved out of either. |
 | `Yielding` in typing/statements | value | |
-| `Form` in typing/context | role, element | Ordinary, task or sequence, and what `return` or `yield` gives. An arrow is always ordinary. |
+| `Form` in typing/suspension | role, element | Ordinary, task or sequence, and what `return` or `yield` gives. It is computed from the declaration and from whether the walk is in an arrow, and not stored. An arrow is always ordinary. |
+| `Permit` in typing/operands | label | What the place of a request allows: nothing special, a lock, the name of a guard, or an operation with a condition. It belongs to the request and is not passed to the operands or arguments. |
 | `Crossing` in verify/suspension | cut, earlier | A chain: this value was there before these suspensions. It is sorted by operation and equal chains are one row, so two paths meet by content. |
 | `Closing` in verify/suspension | protect | On some path the body is being closed, and this is the region whose finalizer ran first |
 
@@ -76,7 +83,8 @@ The methods in `reliances` are closed: the method with the closed receiver. Nobo
 3. `yield` takes an owned value of the element type. It is a statement.
 4. SUSPEND02 is at the `await` or the `yield`, with the function or the arrow around it, if the form does not allow it. It is at the operand of `await`, with the word `async`, if that is not a task.
 5. The signature rules SUSPEND01 are in signatures already.
-6. A body of the form sequence begins with `Start`, after its inputs are owned. Its origin is the function, at the `*`.
+6. A body of the form sequence begins with `Start`, after its inputs are owned. Its origin is the function with the role `roleSuspension`, which stands for the `*`.
+7. The result slot of an async body has the type of the argument of its `Task`. The header that is published has the `Task` itself.
 
 For the facts of typing, an `await` is a call without arguments, and `await` and `yield` have a second way out: the body is closed. `flow/routes` gets `routeClosed`. It passes handlers, enters each finalizer around, and goes on after it. Without it a finalizer would not know what holds at a `yield`, which cannot fail:
 
@@ -174,6 +182,10 @@ A handler does not help, because the operation has run. A release runs the hooks
 - Another member is FIELD04. A member that is not called is BODY05. A wrong number of arguments is CALL02.
 - RESOURCE01 for `Atomic` is in signatures. The constructor asks the same function.
 
+The payload has the region of field 0 under the region of the `Shared` or the guard, so a test of `g.value` narrows it, and `g.value.n` lies below it. A store to a field below the payload leaves its fact, as in any object. A store to `g.value` itself leaves none.
+
+An arrow that does not move borrows the `Shared` and not a part of its payload: the captured path ends before the payload. An arrow that moves takes the `Shared` if it is owned. A parameter that was passed by read is ARROW02 at the whole path.
+
 **Guards.** `using g = m.lock();` is the only place where a lock can be taken. LOCK01 is at another initializer, with the declaration, and at any other call of `lock`. The name of a guard is only allowed before `.value` and not in an arrow, else LOCK01 at the name, with the name in the declaration.
 
 A guard is a slot that is released at the end of its block. Its payload is storage of this slot. So a loan of `g.value` cannot leave the block: that is ORIGIN02 with the declaration, from the rules of part 3.
@@ -203,11 +215,15 @@ After `Contents`, what is known about the place itself stays and what is known a
 | UNSAFE02 | `unsafe` around something that is not a call written in place; or the inner call, if its operation has no condition | the name in the declaration, if there is one |
 | UNSAFE03 | an input that is known to break a condition | the parameter |
 
+An `Invocation` therefore has two nodes: the one that gets the result and the call, which owns the arguments and has the findings. They differ only here.
+
 `acknowledged` unpacks the arrow: no parameters, no written result, an expression that is a call. The call is typed at this place, by the usual selection, with a mark that belongs to its request and not to its arguments. So `unsafe(() => abs(abs(x)))` is UNSAFE01 at the inner call. A function of the program with the name `unsafe` is an ordinary function.
 
 UNSAFE03 uses the values that typing knows. If the value is only known in an instance, `instances/checks` finds it like a shift that is too large. For this the call and its arguments keep their own origins. Only the result has that of the whole `unsafe(…)`.
 
-**In the program.** `ProgramRows.externals` has one row for each operation that is used, in the order of first use: module, name, signature, contract. An external operation as a value is a `CallableConstant` with this id. Evaluation stops at a call of it, of `lock`, and of a function that is not ordinary (CONST03, exists).
+**Facts at the two ends.** The change of a `mut` input is applied when the call is finished. From the facts after the arguments, the column for an error is applied and goes to `routeError` if the operation may fail. Then the facts are put back and the column for success is applied. A call of an external operation that cannot fail is no edge of failure.
+
+**In the program.** A template is read with its own demand, so its external operations have ids of their own. When an instance is formed, each one is looked up in the demand of the closed program. `ProgramRows.externals` has one row for each operation that is used, in the order of first use: module, name, signature, contract. An external operation as a value is a `CallableConstant` with this id. Evaluation stops at a call of it, of `lock`, and of a function that is not ordinary (CONST03, exists).
 
 ## 9. Retention
 
