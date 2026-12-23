@@ -218,6 +218,28 @@
             ["app", "plugin", ["plugin", "plugin"]]
           ],
           "accepted": true
+        },
+        {
+          "name": "a-library-that-uses-another-one",
+          "modules": [
+            { "instance": "app", "module": "index", "logical": "index.ts", "path": "app/index.ts",
+              "text": "import { scaled } from \"plugin\"; import { factor } from \"data\"; export function both(): int32 { return scaled(3) * 100 + factor(); }" },
+            { "instance": "plugin", "module": "plugin", "logical": "plugin.ts", "path": "plugin/plugin.ts",
+              "text": "import { factor, Rule } from \"data\"; export function scaled(value: int32): int32 { return new Rule(value).apply() + factor(); }" },
+            { "instance": "data@1", "module": "shared", "logical": "shared.ts", "path": "data@1/shared.ts",
+              "text": "export function factor(): int32 { return 7; }" },
+            { "instance": "data@2", "module": "shared", "logical": "shared.ts", "path": "data@2/shared.ts",
+              "text": "export function factor(): int32 { return 2; } export class Rule { value: int32; constructor(value: int32) { this.value = value; } apply(): int32 { return this.value * 10; } }" }
+          ],
+          "roots": [["app", "index"]],
+          "library": true,
+          "maps": [
+            ["app", "plugin", ["plugin", "plugin"]],
+            ["app", "data", ["data@1", "shared"]],
+            ["plugin", "data", ["data@2", "shared"]]
+          ],
+          "accepted": ["both"],
+          "calls": [{ "call": "both", "gives": 3207 }]
         }
       ]
     },

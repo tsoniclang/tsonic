@@ -98,7 +98,7 @@ An immutable scalar initializer supplies its known value on paths where the loca
 
 ### Arrows that leave out inputs
 
-*(Approved by Jeswin on 2026-12-23 and agreed with Codex, not built yet.)* An arrow in the place of a function type may write fewer inputs than the type has. The inputs that it leaves out are the last ones.
+*(Approved by Jeswin on 2026-12-23 and agreed with Codex. Not built: today such an arrow is ARROW01.)* An arrow in the place of a function type may write fewer inputs than the type has. The inputs that it leaves out are the last ones.
 
 ```ts
 // map<U>(call: (item: T, index: uint32, list: T[]) => U): U[]

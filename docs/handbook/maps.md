@@ -89,7 +89,18 @@ export function example(): string {
 }
 ```
 
-The two parts can have names in the head of the loop: `for (const { key, value } of ages)`. One of them can be left out, and `{ key: name }` gives it another name.
+A [pattern](variables.md#several-names-from-one-value) in the head of the loop gives the two parts names. One of them can be left out.
+
+```ts run example() = "ann 30, bob 40, "
+export function example(): string {
+    let ages = new Map<string, int32>();
+    ages.set("ann", 30);
+    ages.set("bob", 40);
+    let text = "";
+    for (const { key: name, value } of ages) text += `${name} ${value}, `;
+    return text;
+}
+```
 
 A new value for a key does not change its place in the order. A key that was removed and comes again is the last one.
 

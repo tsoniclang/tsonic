@@ -15,7 +15,7 @@ The samples are complete programs. Those with a result are compiled and run, and
 ### Basics
 
 - [Modules and programs](modules.md)
-- [Variables](variables.md)
+- [Variables](variables.md), also several names from one value
 - [Numbers](numbers.md)
 - [Strings and booleans](text.md)
 - [Regular expressions](regular-expressions.md)

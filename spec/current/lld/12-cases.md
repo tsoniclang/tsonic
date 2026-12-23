@@ -157,7 +157,7 @@ The cases compare what the language says about small programs. A second command 
 | --- | --- | --- |
 | `run.mjs` | the command and its arguments | |
 | `catalog.mjs` | the groups of projects, choosing by name | the contents of a project |
-| `cases.mjs`, `recorded.mjs`, `samples.mjs`, `tsumo.mjs`, `compilers.mjs` | the projects of one group | compiling |
+| `cases.mjs`, `recorded.mjs`, `samples.mjs`, `compilers.mjs` | the projects of one group | compiling |
 | `shapes.mjs` | programs that are written in any size | |
 | `variants.mjs` | changes to source positions, byte budgets and module order | new outcomes inferred from a run |
 | `observations.mjs` | checks of the present compiler against a case and its calls, independent of the other compiler | interpretation of language rules |
@@ -206,7 +206,6 @@ A project has the fields of a case as `test/cases/read.mjs` completes them (`mod
 | `recorded` | the programs in `test/replay/corpus` of the backend, with their clients |
 | `handbook` | the samples of `docs/handbook` that compile or are refused, and the program of `docs/examples` |
 | `closures` | 1,000 random programs in which closures read, change and take numbers, objects and owners, are passed on and are made inside of each other. Both compilers have to accept the same ones, with the same results. The findings are not compared, because 0.2.0 reports more of what follows from the first one. |
-| `tsumo` | Tsumo, if its folder is given. The run makes the sites of its examples and prints a digest of each file. |
 | `compilers` | `frontend` and `backend`: the sources of this repository, and these with the sources of the backend. A project can have another form for 0.2.0: here it is the declarations of the names that the language has now. The run checks a small program with the compiler that came out, and the backend translates it. |
 
 ### Groups selected by name
@@ -227,8 +226,8 @@ The catalog supplies an observation for these projects. During comparison the pr
 ### The commands
 
 ```sh
-node test/projects/run.mjs compare [--tsumo FOLDER] [--list] RELEASED CURRENT [NAME ...]
-node test/projects/run.mjs time [--tsumo FOLDER] CURRENT [NAME ...]
+node test/projects/run.mjs compare [--list] RELEASED CURRENT [NAME ...]
+node test/projects/run.mjs time CURRENT [NAME ...]
 node test/projects/run.mjs scale CURRENT [SHAPE ...]
 ```
 

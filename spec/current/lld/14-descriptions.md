@@ -259,7 +259,7 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | `any`, `unknown`, `object` | `Unknown` |
 | text | `string`. The link says how it is converted. A loan never points into a converted text. |
 
-**`protocol`** says, for the call, for the settling and for the close: what runs, what can fail, which inputs are taken, on which thread it settles, and who owns a result that nobody received. A native result without a way to close it is accepted only where the program cannot close it. The exact values are fixed with the design of async methods in [part 9](09-concurrency.md). Until then asynchronous functions are left out.
+**`protocol`** says, for the call, for the settling and for the close: what runs, what can fail, which inputs are taken, on which thread it settles, and who owns a result that nobody received. A native result without a way to close it is accepted only where the program cannot close it. It is not built. JavaScript does not need it: every result arrives on the thread of the program, and closing a task ends the waiting and not the work of the library. The exact values are fixed with the first target whose libraries settle on other threads ([part 9](09-concurrency.md)).
 
 **Several signatures of one function.** For each number of inputs and each kind of input that has a form, the reader asks the compiler of the platform which signature it takes. If it always takes the same one, that is the description, and signatures that say the same are one. An input that accepts several types is described with those types that have a form. If the answer is not the same for all values, the call is left out. An input is never made wider to get a result.
 
@@ -495,7 +495,7 @@ At first `owner` and `view`, type parameters of a class and interfaces in its he
 | File in tsonic/src | Owns | Excludes |
 | --- | --- | --- |
 | source/facts | `Fact` as a union, one class for each row of section 4, and the names of their values | careful values |
-| source/items | the ids of a project with their names and statements, and what was left out | the meaning of a statement |
+| source/items | the ids of a project with their names and statements, what was left out, and where the text of each id begins, for the `item` of an IN10 | the meaning of a statement |
 | project/descriptions | the form of an answer, the text of a module, the place of each id | meaning of a fact |
 | typing/omissions | whether a call could mean something that was left out | the choice of an overload |
 | signatures/categories | the category of each class of a library, whether its head agrees, and what follows from it | layout |
@@ -503,7 +503,6 @@ At first `owner` and `view`, type parameters of a class and interfaces in its he
 | signatures/callbacks | which functions a library gets through an input or its result, and whether the statement about their calls permits it | the calls inside of the program |
 | signatures/places | the parts of a result in the order of its declaration, with a number for each input of a function | statements |
 | signatures/supply | whether the inputs of an external operation can give every loan of its result, for a declaration and an application | bodies: verify checks those |
-| signatures/conformance (not written yet) | external suppliers of requirements, in the mechanism that exists | a second search |
 
 `signatures/external` exists and changes: it makes the contract of an operation and does not know who stated a fact. `source/external` holds the finished contract.
 
@@ -519,29 +518,23 @@ At first `owner` and `view`, type parameters of a class and interfaces in its he
 
 ## 11. What the compiler needs, and the order
 
-The size is the estimate of Codex.
+The size is the estimate of Codex. Everything whose first need is JavaScript is built. The rows for .NET, Rust and Mojo are not, and each comes with the first target that needs it.
 
 | Needed | Size | First needed for |
 | --- | --- | --- |
 | ids, content of a library, and the package in every key | medium | JavaScript |
 | one contract from text and facts, statements that are missing | medium | JavaScript |
 | `declare class`, handles, constructors, real copies of values that cross | large | JavaScript |
-| closed type arguments of external functions, with the check of section 5 for `T` (built) | large | JavaScript, and the operations that the compiler owns, such as those of its lists. Static arguments with .NET or Mojo. |
-| functions as inputs: `calls`, `accepts`, `reenters`. Built. Calls from another thread are refused. | large | JavaScript |
-| `protocol` | large | JavaScript, for asynchronous functions of libraries. Async methods of the language do not depend on it. |
+| closed type arguments of external functions, with the check of section 5 for `T` | large | JavaScript, and the operations that the compiler owns, such as those of its lists. Static arguments with .NET or Mojo. |
+| functions as inputs: `calls`, `accepts`, `reenters`. Calls from another thread are refused. | large | JavaScript |
+| `protocol` | large | .NET. Asynchronous functions for JavaScript are built without it. |
 | the supplier for iteration with `for…of` | part of the next row | JavaScript |
-| conformance through external suppliers, `provided` | large | .NET |
+| conformance through external suppliers, `provided`, with the search for a claim that exists | large | .NET |
 | threads with aliases | large | .NET |
 | `uses` of a type parameter, owners in libraries | large | Rust, Mojo |
 | owners and views of a library | large | Rust, Mojo |
 
-**The form of the answer is complete from the start, except `protocol`, whose values part 9 fixes. The checker learns the rows in this order.** A row that is not built yet leaves the declaration out, with the reason "not supported yet". So nothing is accepted without its proof, and no format changes when a target is added.
-
-First steps:
-1. Ids and content, for one external function that exists: two users with two versions of a library, and an old row that is refused.
-2. The one contract, with the counterexamples on the invented target.
-3. One call of an npm package through the real selection of the backend.
-4. Closed type arguments, because the compiler itself, Node and npm need them. Then handles, functions as inputs, `protocol`, each with its proofs.
+**The form of the answer is complete from the start, except `protocol`. The checker learns the rows in this order.** A row that is not built leaves the declaration out, with the reason "not supported yet". So nothing is accepted without its proof, and no format changes when a target is added.
 
 ## 12. Decided and open
 
