@@ -323,17 +323,7 @@ The rules assume a target that evaluates inputs from left to right. A backend ca
 2. A check that runs only in tests compares every `Body` with the statements of sections 2 to 5: temporaries written once, taken inputs are temporaries, slots used inside their scope, types of steps, one `ScopeExit` for each way out.
 3. The same bodies run in the evaluator and as emitted JavaScript, and the results are compared.
 
-## 10. Differences from sections 5 and 8 of the high-level design
-
-The high-level design is changed in the same commit.
-
-- No operation for constants. A constant is an operand.
-- `Test`, `Bound` and `Compute` are separate classes in one file, because their data differs.
-- `Verified` is a class that owns a `Body`, not a body with a type argument that marks its phase.
-- The receiver is input 0.
-- `cleanup(type)` is part of `Program`, because every backend needs the order of parts.
-
-## 11. Decisions
+## 10. Decisions
 
 - One `Copy`. The closed type decides what it does, and `written` keeps the difference that templates need.
 - `Choose` has two blocks. A chain is walked by a loop, and a backend can print a switch.

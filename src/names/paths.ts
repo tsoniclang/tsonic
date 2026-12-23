@@ -10,7 +10,7 @@ import type { ModuleId, ModuleKey, UnitSource } from "../source/project.js";
 import { OrderedPositions } from "../base/order.js";
 import { move, type borrow, type int32, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import { compareText } from "../platform/text.js";
+import { compareText } from "../platform/strings.js";
 import type { AdmittedProject } from "../source/catalog.js";
 import { lookupModule } from "./modules.js";
 import { relative, sourcePath, validPackagePath } from "./relative.js";

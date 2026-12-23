@@ -14,7 +14,6 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
-import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import type { Annotations } from "./type-syntax.js";
 
@@ -30,7 +29,8 @@ export class Claim {
     }
 }
 
-export function declareCapabilities(syntax: Syntax, bindings: Bindings, types: mut<Types>, reports: mut<Reports>): List<Claim> | null {
+export function declareCapabilities(bindings: Bindings, types: mut<Types>, reports: mut<Reports>): List<Claim> | null {
+    const syntax = bindings.syntax();
     let first = new PairIndex();
     let claims = createList<Claim>();
     for (let index: uint32 = 0; index < bindings.count(); index += 1) {

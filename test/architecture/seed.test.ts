@@ -35,7 +35,7 @@ function importsOf(file: string, source: string): string[] {
         if (path === "tsonic/core" || path === "tsonic/resources" || path === "tsonic/collections") { assert.ok(host.includes(file)); continue; }
         const local = /^\.\.?\//.test(path) && path.endsWith(".js");
         const target = local ? join(file, "..", path.slice(0, -3) + ".ts").replaceAll(sep, "/") : path;
-        assert.ok((local ? inputs.has(target) : path.startsWith("node:")) && allowed(file, target, value),
+        assert.ok((local ? inputs.has(target) : path.startsWith("node:")) && allowed(file, target),
             file + " cannot import " + path);
         if (local && value) runtime.push(target);
     }
@@ -100,6 +100,34 @@ test("the driver supplies every portable body and host declaration in root order
         if (host.includes(path)) assert.ok(external, path);
         else assert.deepEqual(bytes, readFileSync(join("src", path)), path);
     }
+});
+
+// A backend has to supply all that these modules declare.
+test("a source uses everything that a module of the platform declares", async () => {
+    const { frontend } = await import("@tsonic/host/build");
+    const { files } = await frontend();
+    const used = new Set<string>();
+    const declared: string[] = [];
+    for (const { path, bytes, external } of files) {
+        const tree = ts.createSourceFile(path, new TextDecoder().decode(bytes), ts.ScriptTarget.Latest);
+        for (const node of tree.statements) {
+            if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+                const names = node.importClause?.namedBindings;
+                assert.ok(names !== undefined && ts.isNamedImports(names), path + ": expected named imports");
+                const target = join(path, "..", node.moduleSpecifier.text.slice(0, -3) + ".ts").replaceAll(sep, "/");
+                for (const { propertyName, name } of names.elements) used.add(target + " " + (propertyName ?? name).text);
+            }
+            if (external === undefined) continue;
+            if (ts.isExportDeclaration(node) && node.exportClause !== undefined && ts.isNamedExports(node.exportClause)) {
+                for (const { name } of node.exportClause.elements) declared.push(path + " " + name.text);
+            } else if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node) || ts.isTypeAliasDeclaration(node))
+                && node.modifiers?.some(row => row.kind === ts.SyntaxKind.ExportKeyword)) {
+                declared.push(path + " " + node.name?.text);
+            }
+        }
+    }
+    assert.ok(declared.length > 0);
+    assert.deepEqual(declared.filter(name => !used.has(name)), []);
 });
 
 test("all static imports obey decision ownership and runtime imports are acyclic", async () => {

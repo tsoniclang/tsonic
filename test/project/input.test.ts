@@ -1,7 +1,7 @@
 import {
     Check, ModuleId, ModuleKey, Problems, type SourceProject, addContract, addModule, addOperation, addParameter, addRoot, admit,
-    createProject, isLeft, leftValue, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule, requireCondition,
-    requireObligation, rightValue,
+    createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule, requireCondition,
+    requireObligation,
 } from "../owners/client.mjs";
 import { type Limits, type ModuleText, limit, projectOf, root } from "../fixtures/project.ts";
 import { test } from "node:test";
@@ -24,9 +24,9 @@ function refused(project: SourceProject, problems = new Problems()) {
 }
 
 function issueOf(project: SourceProject) {
-    const choice = refused(project).issue();
-    assert.equal(isLeft(choice), true);
-    const check = Check.invalid(leftValue(choice));
+    const { issue, limit } = refused(project).issue();
+    if (issue === null || limit !== null) assert.fail("the input is not invalid");
+    const check = Check.invalid(issue);
     assert.deepEqual([check.program, check.diagnostics.length, check.limit], [null, 0, null]);
     if (check.issue === null) assert.fail("no issue");
     return { ...check.issue };
@@ -38,9 +38,9 @@ function invalid(project: SourceProject, code: string, field: string, key: Modul
 }
 
 function limitOf(problems: Problems) {
-    const choice = problems.issue();
-    assert.equal(isLeft(choice), false);
-    const check = Check.limited(rightValue(choice));
+    const { issue, limit } = problems.issue();
+    if (limit === null || issue !== null) assert.fail("no limit was reached");
+    const check = Check.limited(limit);
     assert.deepEqual([check.program, check.diagnostics.length, check.issue], [null, 0, null]);
     if (check.limit === null) assert.fail("no limit");
     return { ...check.limit, trail: check.limit.trail.map(row => ({ ...row })) };

@@ -198,6 +198,5 @@ the result is zero and the remainder is empty. The template must be valid
 before any of these calls; an unreachable arm after substitution cannot
 repair an invalid definition.
 
-See [Generics](GENERICS.md) for overload selection, [Ownership](OWNERSHIP.md)
-for why a valid narrowed value might still be unavailable for mutation, and
-[JavaScript](JAVASCRIPT.md) for arithmetic representation tests.
+See [Generics](GENERICS.md) for overload selection and [Ownership](OWNERSHIP.md)
+for why a valid narrowed value might still be unavailable for mutation.

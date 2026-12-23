@@ -36,6 +36,16 @@ class Origin {
     }
     fieldCount(): uint32 { return this.fields; }
 }
+
+// Why a project was refused. One of the two is absent.
+class Stop {
+    readonly issue: InputIssue | null;
+    readonly limit: LimitIssue | null;
+    constructor(issue: owned<InputIssue | null>, limit: owned<LimitIssue | null>) {
+        this.issue = move(issue);
+        this.limit = move(limit);
+    }
+}
 `;
 
 function call(m) {
@@ -59,7 +69,7 @@ export async function probes() {
         'import type { Literal as SyntaxLiteral } from "@syntax/leaves";');
     const values = new Set([
         "nameId", "spelling", "definitionName", "parameters", "headOf", "bodyOf", "issueBODY01", "issueENTRY02",
-        "issueBIND01", "chooseLeft", "chooseRight", "SourcePaths", "Id", "IdList", "Span", "Location",
+        "issueBIND01", "SourcePaths", "Id", "IdList", "Span", "Location",
         "ConstantAnswer", "ownerOf", "Scalar",
     ]);
     for (const file of ["client.d.mts", "constants.d.mts", "headers.d.mts"]) {
@@ -114,10 +124,10 @@ export async function probes() {
             }[m.name];
             lines.push(body(m).replace("view." + m.name + "()", query));
         } else if (m.owner === "Problems" && m.name === "issue") {
-            lines.push("export function " + symbol(m) + "(view: owned<Problems>): Choice<InputIssue, LimitIssue> {"
+            lines.push("export function " + symbol(m) + "(view: owned<Problems>): Stop {"
                 + " const failure = move(view).issue();"
-                + " if (is<InputIssue>(failure)) return chooseLeft<InputIssue, LimitIssue>(move(failure));"
-                + " return chooseRight<InputIssue, LimitIssue>(move(failure)); }");
+                + " if (is<InputIssue>(failure)) return new Stop(move(failure), null);"
+                + " return new Stop(null, move(failure)); }");
         } else if (m.owner === "Reports" && m.name === "rejection") {
             lines.push(body(m).replace("return view.rejection(lines)", "return Check.rejected(view.rejection(lines))"));
         } else if (m.owner === "Finding") {

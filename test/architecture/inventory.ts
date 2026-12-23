@@ -1,9 +1,7 @@
-// Independent inventory of the three roles in SELF-HOSTING.md.
+// The source files by role. The build reads its own list in bootstrap/sources.mjs, and a test compares the two.
 export const host = [
-    "platform/choice.ts", "platform/core.ts", "platform/defaults.ts", "platform/ieee.ts",
-    "platform/identity.ts", "platform/input.ts", "platform/list.ts", "platform/names.ts", "platform/private.ts",
-    "platform/strings.ts", "platform/unicode.ts", "platform/utf8.ts", "platform/vocabulary.ts",
-    "platform/wide.ts", "platform/words.ts",
+    "platform/choice.ts", "platform/core.ts", "platform/ieee.ts", "platform/input.ts", "platform/list.ts", "platform/names.ts",
+    "platform/strings.ts", "platform/unicode.ts", "platform/utf8.ts", "platform/wide.ts", "platform/words.ts",
 ];
 export const portable = [
     "index.ts",
@@ -36,7 +34,7 @@ export const portable = [
     "names/heads.ts", "names/inputs.ts", "names/links.ts", "names/locals.ts", "names/members.ts",
     "names/modules.ts", "names/paths.ts", "names/relative.ts", "names/resolve-names.ts", "names/scopes.ts",
     "names/standard.ts", "names/symbol.ts", "names/type-order.ts",
-    "platform/bits.ts", "platform/text.ts",
+    "platform/bits.ts", "platform/text.ts", "platform/vocabulary.ts",
     "program/activations.ts", "program/answers.ts", "program/applications.ts", "program/bodies.ts",
     "program/bonds.ts", "program/boundary.ts", "program/bounds.ts", "program/compile.ts", "program/constants.ts",
     "program/contents.ts", "program/declarations.ts", "program/deliveries.ts", "program/demand.ts",
@@ -122,14 +120,8 @@ function layer(path: string): string {
     return path.split("/", 1)[0] ?? "";
 }
 
-export function allowed(file: string, target: string, runtime: boolean): boolean {
+export function allowed(file: string, target: string): boolean {
     if (file === target || target === "index.ts") return false;
     if (target.startsWith("node:")) return false;
-    if (file === "platform/defaults.ts") {
-        return target === "project/input-data.ts" || !runtime && [
-            "platform/input.ts", "source/limits.ts", "source/project.ts", "project/contracts.ts",
-        ].includes(target);
-    }
-    if (target === "platform/defaults.ts") return file === "index.ts";
     return layers.get(layer(file))?.includes(layer(target)) ?? false;
 }

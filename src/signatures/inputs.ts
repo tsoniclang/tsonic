@@ -15,7 +15,6 @@ import { type NodeId, type Node } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
-import type { Syntax } from "../syntax/tree.js";
 
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import type { Dimension } from "../platform/vocabulary.js";
@@ -302,7 +301,8 @@ export class HeaderInputs {
         return true;
     }
 
-    domains(this: mut<HeaderInputs>, syntax: Syntax, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+    domains(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
         if (!bindings.hasInputCandidates()) return true;
         const list = typeParameters(syntax, bindings.definition(id));
         if (list === null) return true;
@@ -316,7 +316,7 @@ export class HeaderInputs {
 
     waitsForDomain(id: DeclarationId): boolean { return this.lookup(new BinderDomain(id)) !== null; }
 
-    declaration(this: mut<HeaderInputs>, syntax: Syntax, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
+    declaration(this: mut<HeaderInputs>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         if (!bindings.hasInputCandidates()) return true;
         const domain = this.lookup(new BinderDomain(id));
         if (domain !== null) this.add(new DeclarationHeader(id), new NeedHeader(bindings.nameNode(id), domain));

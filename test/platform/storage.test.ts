@@ -1,4 +1,4 @@
-import { TextIndex, Uint32Vector, decodeSource, isUint32, leftValue, rightValue } from "../owners/client.mjs";
+import { TextIndex, Uint32Vector, decodeSource, isLeft, isUint32, leftValue, rightValue } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -33,7 +33,12 @@ test("source decoding retains actual text, distinguishes malformed input and ref
     assert.equal(source.matches(0, 3, "\uFEFF\uFFFD\0"), true);
     assert.equal(source.byteLength, 7);
     assert.equal(source.length, 3);
-    assert.equal(rightValue(decodeSource(encoder.encode("😃"), 3)), true);
+    assert.equal(isLeft(decodeSource(bytes, bytes.length)), true);
+    assert.throws(() => rightValue(decodeSource(bytes, bytes.length)), /Expected right/);
+    const oversized = decodeSource(encoder.encode("😃"), 3);
+    assert.equal(isLeft(oversized), false);
+    assert.equal(rightValue(oversized), true);
+    assert.throws(() => leftValue(oversized), /Expected left/);
     for (const invalid of [[0x80], [0xc0, 0x80], [0xe2, 0x82], [0xed, 0xa0, 0x80], [0xf4, 0x90, 0x80, 0x80]]) {
         const input = Uint8Array.from(invalid);
         assert.equal(rightValue(decodeSource(input, 0)), true);

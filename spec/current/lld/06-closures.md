@@ -180,19 +180,13 @@ A moving arrow keeps the loans that its captured values contain. Returning it ne
 
 ## 10. Rules
 
-| Rules | Decided in |
-| --- | --- |
-| R062–064, R098, R099, R203 | syntax, names, and section 4 |
-| R215, R257–259 | typing/arrows |
-| R272, R283, R296 | typing/callables with typing/calls |
-| R305, R351, R352 | typing/captures, and the capture as an ordinary use |
-| R353, R355 | verify/loans, verify/ownership |
-| R354 | typing/callables |
-| R346–348 | verify/retention |
-| R366, R367 | typing/captures (no obligation in a closure), verify/ownership |
-| R386, R393 | lowering/closures and program |
-
-R246, R247, R253 and R254 (equations from arrows) stay with part 5, R379 (a closure that goes to another thread) with part 9.
+| Code | Rule | Where |
+| --- | --- | --- |
+| ARROW01 | an arrow has the parameters that its expected type gives, or writes their types | typing/captures |
+| ARROW02 | an arrow does not leave with a change of a local, and a moving arrow has each captured value at its end | typing/callables, typing/captures, verify/ownership |
+| LOOP01, LOCAL01 | jumps and uninitialized names stop at the arrow | typing |
+| ACCESS01, MOVE02, ORIGIN02 | a capture is an ordinary use of the place | verify/loans, verify/ownership |
+| ORIGIN02 | what a function or an object keeps must live long enough | verify/retention |
 
 Differences from 0.2.0: a function keeps inputs of every mode (section 8). Taking an unfinished value into a closure gives only ARROW02, without the FINISH02 that follows from it. Returning an arrow that changes a local gives ARROW02, not ORIGIN02, because both hold and typing comes first. A closure whose release uses a loan cannot be returned (section 9). For `const k = move(j)` with a changing function in `j`, the related position is the declaration of `j`, not the arrow that was stored in it. A missing value or a hole is related to the name or the field, as without an arrow; 0.2.0 names the whole declaration or the use in the arrow. What a function or an object keeps is related to the declaration of the storage, not to the place where it was borrowed. Two arguments of one call that cannot be kept are two findings. ACCESS01 in an arrow relates to the whole parameter, as in a function.
 
@@ -203,7 +197,3 @@ Differences from 0.2.0: a function keeps inputs of every mode (section 8). Takin
 - `test/verify`: hand-written core bodies for holes in a capture on each kind of exit, for entries with `cleans`, and for the graph with bodies in both orders.
 - `test/program`: closures of a function with two instances, and an arrow inside an arrow.
 - Random functions with closures, compared with 0.2.0 like those of part 8. Changing a rule on purpose has to fail a test.
-
-## 12. Open
-
-None in this part. Part 5 supplies the context for arguments of generic calls.

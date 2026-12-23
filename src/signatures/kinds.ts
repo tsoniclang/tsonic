@@ -23,7 +23,8 @@ import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { Literal, positiveWord, readLiteral } from "../types/literals.js";
 
-function readArity(syntax: Syntax, bindings: Bindings, bound: NodeId, reports: mut<Reports>): uint32 {
+function readArity(bindings: Bindings, bound: NodeId, reports: mut<Reports>): uint32 {
+    const syntax = bindings.syntax();
     const head = headOf(syntax, bound);
     const binding = bindings.coreType(head);
     if (binding === null) return 0;
@@ -84,8 +85,9 @@ export class Kinds {
         return this.shapes.insert(shape, input, step) ?? step;
     }
 
-    declare(this: mut<Kinds>, syntax: Syntax, bindings: Bindings, types: mut<Types>, owner: DeclarationId,
+    declare(this: mut<Kinds>, bindings: Bindings, types: mut<Types>, owner: DeclarationId,
         reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
         const parameters = typeParameters(syntax, bindings.definition(owner));
         if (parameters === null) return true;
         let shape: uint32 = 0;
@@ -111,7 +113,7 @@ export class Kinds {
                     }
                     if (role.isComptimeOperation() && syntax.childCount(binder) === 2) continue;
                     if (role.isConstructorBound() && syntax.childCount(binder) === 2) {
-                        arity = readArity(syntax, bindings, bound, reports);
+                        arity = readArity(bindings, bound, reports);
                         if (reports.stopped()) return false;
                         if (arity > 0) types.bounds.declareKind(owner, position, arity);
                         continue;

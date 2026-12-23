@@ -162,26 +162,22 @@ Floating point arithmetic never fails. An operation completes unless it is a `Le
 
 **Work.** Each visit of an operation charges one unit at its origin, and each scope that an edge leaves one more.
 
-## 6. Rules and evidence
+## 6. Rules and tests
 
-The R numbers locate the comparison cases. Rules that have a later extension are listed here for their scalar cases.
+The table has the rules for scalar values. The following parts extend some of them.
 
-| Rules | Decision | Evidence |
-| --- | --- | --- |
-| R185–189, R200, R203–205 | Flow and LOOP01 | Zero iterations, one-sided return, nested continue, step and break, infinite loop, invalid jump |
-| R192–193, R195–196, R198 | BODY01–03 | Missing value, wrong return, both conditional arms, void equality, invalid Boolean context, unreachable arm |
-| R209–211, R303 | LOCAL01–03, BODY02 | Read during initialization, uninitialized declaration, immutable write, assignment on one or both branches |
-| R225–232, R234–235 | NUM01–04, BODY02–03, CALL03 | Signed minima, one past each boundary, fractional defaults, grouped literals, policy placement, checked overflow, conversion, shift width |
-| R237–240, R251 | CALL01–03 and SIG03 | Noncallable, extra type or value input, wrong argument, parameter site, renamed direct target |
-| R286, R291, R293–294 | Evaluation order and observations | Single evaluation of each operand, skipped divide by zero, read before a later write, selected parameter and callee |
-| R388, R431–438 | ENTRY01–05 and publication | Missing, private, duplicate, generic, wrong signature, recursive pair, multiple roots, bad unused function, all four outcomes |
+| Decision | Tested with |
+| --- | --- |
+| Flow and LOOP01 | Zero iterations, one-sided return, nested continue, step and break, infinite loop, invalid jump |
+| BODY01–03 | Missing value, wrong return, both conditional arms, void equality, invalid Boolean context, unreachable arm |
+| LOCAL01–03, BODY02 | Read during initialization, uninitialized declaration, immutable write, assignment on one or both branches |
+| NUM01–04, BODY02–03, CALL03 | Signed minima, one past each boundary, fractional defaults, grouped literals, policy placement, checked overflow, conversion, shift width |
+| CALL01–03 and SIG03 | Noncallable, extra type or value input, wrong argument, parameter site, renamed direct target |
+| Evaluation order and observations | Single evaluation of each operand, skipped divide by zero, read before a later write, selected parameter and callee |
+| ENTRY01–05 and publication | Missing, private, duplicate, generic, wrong signature, recursive pair, multiple roots, bad unused function, all four outcomes |
 
-Use hand-built bodies to check control, fork and undo, normal and failing edges, definite reads, liveness, slots and origins. Check a long flat expression and a deep structured one on the bounded host stack. Exercise exact work and instance limits. Compare source diagnostics and positions to the reference outside the compiler. Run both a library and an application through the published frontend entry, the real JavaScript entry, module loading and execution. Verify the library's result, the application's exit, faults and the files included. Stage checks alone cannot close this part.
+Use hand-built bodies to check control, fork and undo, normal and failing edges, definite reads, liveness, slots and origins. Check a long flat expression and a deep structured one on the bounded host stack. Exercise exact work and instance limits. Run both a library and an application through the entry of the frontend and of the backend, module loading and execution.
 
-## 7. Open questions
-
-None. Generic choices, ownership and narrowing extend these same stages in the following parts.
-
-### Writable arguments
+## 7. Writable arguments
 
 At an exclusive argument, first check whether the value fits the written parameter type. CALL03 explains a mismatch and gives the expected and actual types. When a value fits, check that the selected storage is writable and has exactly the parameter type. A narrowed set of arms and the absence arm have no replaceable payload. The caller can still offer the entire wrapper to a parameter of its original type. Report the grant on the whole argument, including its grouping.

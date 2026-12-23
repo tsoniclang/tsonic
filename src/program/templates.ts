@@ -24,7 +24,7 @@ import { Demand } from "./demand.js";
 import { Groups } from "./groups.js";
 import { Expansion, Shared } from "./instantiate.js";
 import { Facts, Pending } from "./pending.js";
-import { check, generic, written } from "./translation.js";
+import { generic, written } from "./translation.js";
 
 
 class ProofWork {

@@ -444,7 +444,3 @@ A reusable closure must leave each capture ready for the next invocation. Ask th
 ## 9. Source and target checks
 
 Use the public project entry and real emitted modules for construction, reads and writes through methods, direct and nested projections, copied and moved arguments and returned loans. Check the source positions of access errors, a moved only field, a move repaired on both branches, a failed operation with an open hole, a temporary passed to a read input, a field backed by a shorter-lived local and a replacement through a returned view. Compare release order and counts on early returns, normal exit and failure. Retain the independent checks of section 6.
-
-## 10. Open questions
-
-None.

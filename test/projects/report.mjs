@@ -3,7 +3,7 @@ export function table(rows) {
     return rows.map(row => row.map((cell, i) => i === 0 ? String(cell).padEnd(widths[i]) : String(cell).padStart(widths[i])).join("  ")).join("\n");
 }
 
-const results = ["agree", "intended", "differ", "not written yet", "not comparable"];
+const results = ["agree", "intended", "differ", "not comparable"];
 const groupOf = name => name.split("/")[0];
 const time = ms => ms.toFixed(ms < 100 ? 1 : 0);
 const quotient = (is, was) => was === 0 ? "-" : (is / was).toFixed(2);
@@ -56,7 +56,7 @@ const exponent = (last, before) => Math.log2(last / before);
 export function growthTable(series) {
     const rows = series.map(({ name, results: found }) => {
         const failed = found.find(row => row.stages === undefined);
-        if (failed !== undefined) return [name, "", "", "", "", "", (failed.unwritten ?? failed.failed).slice(0, 80)];
+        if (failed !== undefined) return [name, "", "", "", "", "", failed.failed.slice(0, 80)];
         const times = found.map(row => total(row.stages)), last = found.at(-1).stages, before = found.at(-2).stages;
         const grown = times.at(-1) >= least ? exponent(times.at(-1), times.at(-2)) : null;
         const stages = Object.keys(last).filter(stage => last[stage] >= least && exponent(last[stage], before[stage] ?? 0.1) > limit)

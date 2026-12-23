@@ -1,10 +1,12 @@
 import { Arena } from "../base/arena.js";
 import { EvaluationTarget } from "../core/call.js";
-import { CallableConstant, StaticConstant } from "../core/constant.js";
+import { CallableConstant, type ConstantId, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
 import { Id } from "../base/id.js";
 import { ModuleConstantKey } from "../core/key.js";
+import { Origin, roleArgument } from "../core/origin.js";
 import { Place, type Step, type Taken } from "../core/place.js";
 import { Run } from "../core/run.js";
+import type { SlotId } from "../core/slot.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
 import { kindNever, kindUnion, kindVoid } from "../types/domains.js";
@@ -30,13 +32,21 @@ import { binary, unary } from "./operators.js";
 import { operate } from "./resources.js";
 import { wait } from "./suspension.js";
 import { test, tested, widen } from "./unions.js";
-import { constant } from "./values.js";
+import { constant, install } from "./values.js";
 import { Arm, Computed, ConvertInput, Finish, IndexInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
 
 // Objects are only looked at.
 function compared(op: Comparison): PassingMode {
     const subject = op.subject;
     return is<PlainSubject>(subject) && subject.same(compareIdentity) ? readPassing : ownedPassing;
+}
+
+// A path needs a place to begin at. The loan refers to the constant itself, so nothing is copied.
+function stored(frame: mut<Frame>, row: TypedExpression, value: ConstantId): SlotId {
+    const scope = frame.scope();
+    const slot = frame.builder.loan(row.type, readPassing, scope);
+    install(frame, new Origin(row.node, roleArgument), slot, value);
+    return slot;
 }
 
 // A completed expression leaves one value on the stack, including a null for void or no return.
@@ -68,7 +78,8 @@ class Expressions {
                 return true;
             }
             if (!is<Id<ModuleConstantKey>>(key)) {
-                this.put(frame.constants.add(key));
+                const value = frame.constants.add(key);
+                this.put(visit.mode === null && !is<ScalarConstant | TextConstant>(key) ? stored(frame, row, value) : value);
                 return true;
             }
             const place = frame.builder.rows.places.add(new Place(key, new Run<Step>(0, 0), row.type));

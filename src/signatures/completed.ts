@@ -111,7 +111,7 @@ export class Headers {
     // A body can name a class whose storage would contain itself.
     contained(this: mut<Headers>, bindings: Bindings, reports: mut<Reports>): boolean {
         const before = reports.findingCount();
-        return !this.members.storage.complete || (this.members.storage.close(bindings.syntax(), bindings, this.table, this.formation.annotations, reports)
+        return !this.members.storage.complete || (this.members.storage.close(bindings, this.table, this.formation.annotations, reports)
             && reports.findingCount() === before);
     }
 
