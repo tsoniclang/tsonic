@@ -1,0 +1,124 @@
+// The Tsonic libraries of each package, and what a name means there.
+import { join } from "node:path";
+import { Findings } from "../output/finding";
+import { between } from "../settings/paths";
+import { noFields, readSettings, reserved, settingsName } from "../settings/package";
+import type { Target } from "../target";
+import { Located, Package, locate } from "./files";
+import { Sources, isFile } from "./sources";
+
+// A module in a package. `owner` is the position of the package.
+export class Meant {
+    readonly owner: uint32;
+    readonly module: string;
+    readonly file: Located;
+
+    constructor(owner: uint32, module: string, file: owned<Located>) {
+        this.owner = owner;
+        this.module = module;
+        this.file = move(file);
+    }
+}
+
+// The modules that a name means, or the reason that it means none.
+export class Meaning {
+    modules: Meant[];
+    reason: string | null;
+
+    constructor() {
+        this.modules = [];
+        this.reason = null;
+    }
+}
+
+export class Libraries {
+    packages: Package[];
+    private places: Map<string, uint32>;
+    // The direct libraries of a package, read when it asks for its first name.
+    private direct: Map<uint32, uint32[]>;
+
+    constructor(application: owned<Package>) {
+        this.places = new Map<string, uint32>();
+        this.places.set(application.instance, 0);
+        this.packages = [];
+        this.packages.add(move(application));
+        this.direct = new Map<uint32, uint32[]>();
+    }
+
+    position(instance: string): uint32 | null { return this.places.get(instance); }
+
+    // What a name means for a package. `null` if no library covers it, so that it belongs to the target.
+    find<T extends Target>(this: mut<Libraries>, asks: uint32, specifier: string, target: T, findings: mut<Findings>): Meaning | null {
+        let result = new Meaning();
+        if (reserved(specifier)) {
+            result.reason = "Names that begin with tsonic belong to no library.";
+            return move(result);
+        }
+        if (!this.direct.has(asks)) this.read(asks, target, findings);
+        let owners: string[] = [];
+        for (const owner of this.direct[asks]) {
+            const library: borrow<Package> = this.packages[owner];
+            const name = library.settings.uses.name;
+            const module = name === null ? null : covered(name, specifier);
+            if (module === null) continue;
+            owners.add(library.instance);
+            const reason = refusal(library, module, target.name());
+            const file = reason === null ? locate(library, module, target.name(), findings) : null;
+            if (file === null) result.reason = reason ?? `The library ${library.instance} has no module ${module}.`;
+            else result.modules.add(new Meant(owner, module, move(file)));
+        }
+        if (owners.count === 0) return null;
+        if (result.modules.count === owners.count) return move(result);
+        if (owners.count > 1) result.reason = `Several installed libraries have this name: ${owners.join(", ")}.`;
+        return move(result);
+    }
+
+    private read<T extends Target>(this: mut<Libraries>, asks: uint32, target: T, findings: mut<Findings>): void {
+        const folder = this.packages[asks].folder;
+        let found: uint32[] = [];
+        for (const row of target.installed(folder, !this.packages[asks].library)) {
+            const known = this.places.get(row.instance);
+            if (known !== null) {
+                found.add(known);
+                continue;
+            }
+            const library = libraryIn(row.instance, row.folder, target.name(), findings);
+            if (library === null) continue;
+            const position = this.packages.count;
+            this.places.set(row.instance, position);
+            this.packages.add(move(library));
+            found.add(position);
+        }
+        this.direct.set(asks, move(found));
+    }
+}
+
+// The package in a folder, or `null` if it is no library of Tsonic.
+function libraryIn(instance: string, folder: string, target: string, findings: mut<Findings>): Package | null {
+    const path = join(folder, settingsName);
+    if (!isFile(path)) return null;
+    const file = new Sources().text(path, findings);
+    if (file === null) return null;
+    let own = noFields();
+    const settings = readSettings(move(file), target, own, findings);
+    if (settings === null) return null;
+    if (settings.uses.name === null) findings.at(settings.file, "SET03", settings.targets.at, "A library needs the field name.");
+    return new Package(instance, folder, true, move(settings));
+}
+
+// The module that a name means in a library, or `null` if the library does not cover it.
+function covered(name: string, specifier: string): string | null {
+    if (specifier === name) return name.endsWith(":") ? ".ts" : "index.ts";
+    const rest = between(specifier, name.endsWith(":") ? name : `${name}/`, "");
+    return rest === null ? null : `${rest}.ts`;
+}
+
+function refusal(library: Package, module: string, target: string): string | null {
+    if (!library.settings.isFor(target)) return `The library ${library.instance} is not made for ${target}.`;
+    for (const part of module.split("/")) {
+        if (part === ".ts" || part.isEmpty || part === "." || part === ".." || part === "..ts" || part === "...ts") {
+            return `The library ${library.instance} has no module with such a name.`;
+        }
+    }
+    return null;
+}

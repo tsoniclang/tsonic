@@ -41,7 +41,7 @@ The folder in which the command runs is the package. No other folder can be name
 | 2 | the command was used in a wrong way: an unknown argument, no `tsonic.json`, `build` for a library |
 | 3 | the computer refused something, for example a file cannot be read, or the compiler has a defect |
 
-Findings and errors go to the error output. The paths of the files, `Checked N modules` and what to start next go to the output. Nothing is printed twice, and there is no color.
+Findings and errors go to the error output. `Wrote out/js`, `Checked N modules` and what to start next go to the output. Nothing is printed twice, and there is no color.
 
     src/main.ts:3:5 BIND04 "x" No value with this name is visible here.
       related src/text.ts:1:1
@@ -50,7 +50,7 @@ Findings and errors go to the error output. The paths of the files, `Checked N m
 
 A line begins with the path from the folder of the command, then the line and the column if there is a place. Both count from 1, and a column is a unit of UTF-16 as in the frontend. Then come the code, the details of the finding and one sentence. The order is that of the frontend, or that of the places in a file of settings.
 
-**Codes.** Those of the frontend have their sentences in `messages.ts`. Those of a target come from the target with a sentence. The command has these:
+**Codes.** Those of the frontend have their sentences in `output/messages`. Those of a target come from the target with a sentence. The command has these:
 
 | Code | Meaning |
 | --- | --- |
@@ -69,26 +69,29 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
     command/
         run.ts                  the commands, the order of the steps, the exit code
         arguments.ts            the arguments
-        target.ts               what a target gives
+        target.ts               the interface of a target
         settings/
             value.ts            the values of a file of settings
             read.ts             text to values
             fields.ts           the fields of an object, and which of them nobody has asked for
+            paths.ts            paths inside of a package
             package.ts          tsonic.json
-            rules.ts            <name>.rules.json
         package/
+            sources.ts          reading files
             files.ts            the file of a module
             libraries.ts        finding a name
-            sources.ts          reading each file once
         project/
             collect.ts          the rounds
+            question.ts         the names for the target
             answer.ts           an answer of the target
-            state.ts            the rules of a file, as calls of the frontend
+            rules.ts            <name>.rules.json
+            plan.ts             what is built, and where
         output/
-            finding.ts          a finding of the command or the target
             place.ts            line and column of an offset
-            report.ts           lines for findings
+            finding.ts          a finding of the command
             messages.ts         a sentence for each code
+            report.ts           lines for findings
+            output.ts           the files that a target makes
             write.ts            the folder of the output
             create.ts           `new`
         contract/               programs with their expected files and output (section 10)
@@ -97,26 +100,29 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | --- | --- | --- |
 | `run` | the commands, the order of the steps, the exit code | how a step works |
 | `arguments` | the form of the arguments and the text of `--help` | what they do |
-| `target` | the interface `Target` and the classes in it | every single target |
+| `target` | the interface `Target` | every single target |
 | `settings/value` | texts, truth values, numbers, lists and objects with their places | reading, writing |
 | `settings/read` | the form of the text, escapes, SET01 | which fields there are |
 | `settings/fields` | asking for a field with its type, SET02, SET03 | the meaning of a field |
+| `settings/paths` | paths with `/`, what stays inside of a folder | files on the disk |
 | `settings/package` | the fields of `tsonic.json`, their defaults, their rules, P1 to P5 | reading files, fields of a target |
-| `settings/rules` | the fields of a rules file | whether a rule fits its declaration |
-| `package/files` | which file a module has, which module a file is, all modules of a package | library names |
+| `package/sources` | reading files, the limit for all sources, FILE03 | the order of the rounds |
+| `package/files` | which file a module has, which module a file is, all modules of a package, FILE02 | library names |
 | `package/libraries` | the Tsonic libraries of a package, and what a name means there | how a platform installs them |
-| `package/sources` | the content of each file, once, and the limit for all of them | the order of the rounds |
-| `project/collect` | the rounds of questions and answers | where an answer comes from |
+| `project/collect` | the rounds of questions and answers, each module once | where an answer comes from |
+| `project/question` | the names that no Tsonic library covers | the answer |
 | `project/answer` | the calls of the frontend for an answer of the target, the alternatives of an omission | reading a library |
-| `project/state` | the calls of the frontend for the rules of a file | the form of the rules |
-| `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |
+| `project/rules` | the fields of a rules file, and the calls of the frontend for them | whether a rule fits its declaration |
+| `project/plan` | the folders, the functions for other callers, the place of a native file | whether that file is there |
 | `output/place` | the line and the column of an offset in a text | sources of the frontend, which knows them itself |
+| `output/finding` | code, path, place and sentence of a finding | the findings of the frontend |
+| `output/messages` | the sentence for each code of the frontend | codes of the command and of targets |
 | `output/report` | the lines for a result of the frontend and for findings | what a code means |
-| `output/messages` | the sentence for each code of the frontend and the command | codes of targets |
-| `output/write` | writing the output completely or not at all, FILE04 | what is in it |
+| `output/output` | the files of a target, their paths, what a target refuses | writing |
+| `output/write` | writing the output completely or not at all | what is in it |
 | `output/create` | the files of `new` | the files of the platform, which the target gives |
 
-**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the classes in `@public/…`, `@program/program`, `@source/…` for the types in signatures of `@index`, and `@platform/list` and `@platform/input` for its lists and bytes. Nothing in `src` imports `command`. Inside, `settings` and `output/finding` import nothing from `package` and `project`. `run` is the only file that imports from all folders.
+**Imports.** `command` imports its own files with `./` and `../`, the frontend with `@folder/name` as the backends do, and `node:fs`, `node:path` and `node:process`. From the frontend these are `@index`, the rows in `@public/…`, the types `@program/program` and `@project/project`, and `@platform/list`, `@platform/input` and `@platform/vocabulary` for its lists, bytes and names. Nothing in `src` imports `command`. `settings` imports only `output/finding` from outside of its folder.
 
 ## 4. The reader for settings
 
@@ -127,7 +133,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 | `"…"` with the escapes of JSON | a text |
 | `true`, `false` | a truth value |
 | `[…]`, `{…}` | a list, an object whose fields keep their order |
-| a number | its digits as a text. Only `settings/rules` makes a number of it: the position of an input, and the values that an input can have. In `tsonic.json` no field takes one. |
+| a number | its digits as a text. Only `project/rules` makes a number of it: the position of an input, and the values that an input can have. In `tsonic.json` no field takes one. |
 | `null` | SET01. No field takes it. |
 
 - Every value has its start and its end as offsets in UTF-16 units. A field has the place of its name too.
@@ -136,7 +142,7 @@ A wrong `tsonic.json` of an installed library has the same codes, with the path 
 
 **Fields.** Every reader of an object asks for its fields through `Fields`:
 
-    const fields = new Fields(value, findings);
+    let fields = new Fields(move(object), "");
     const main = fields.text("main");            // null if it is not there, SET03 if it is no text
     fields.finish();                             // SET02 for each field that nobody has asked for
 
@@ -168,14 +174,14 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
         installed(folder: string, application: boolean): Installed[];
         describe(this: mut<this>, question: Question, answer: mut<Answer>): void;
         emit(this: mut<this>, program: Program, plan: Plan, output: mut<Output>): void;
-        created(folder: string, library: boolean): TextFile[];
+        created(folder: string, library: boolean): NewFile[];
     }
 
-    export function run<T extends Target>(target: mut<T>, words: string[]): int32;      // the exit code
+    export function run<T extends Target>(target: mut<T>, words: Slice<string>): int32;      // the exit code
 
 | Function | Called | Gives |
 | --- | --- | --- |
-| `configure` | once, after `tsonic.json` is read | It reads the settings of the target. With `plan.entry(path, name)` it names a function for callers in the language of the platform. |
+| `configure` | once, after `tsonic.json` is read | It reads the settings of the target. With `plan.entry(module, name)` it names a function for callers in the language of the platform. |
 | `installed` | once for each package that asks for a name | the direct dependencies as rows `Installed`: the text that identifies the installed instance, and its folder. The target reads the file of the platform for this, for example `package.json`. It does not say which of them are Tsonic libraries: the command finds a `tsonic.json` or none. |
 | `describe` | at most once, after the last round | the rest of the names, section 6 |
 | `emit` | once, if the check accepts | files, findings, and the lines that say what to start next |
@@ -183,19 +189,19 @@ A finding of the frontend at a place in the settings has the path `tsonic.json` 
 
 `Plan` has the folder of the package, the folder of the output, the entries, and where the native file of a module is: `plan.native(instance, module)`. The pattern `native` belongs to the command and the ending to the target. Whether the file is there and has the function is a question for `emit`, because only the target can read it.
 
-`Output` takes the result: `text(path, content)`, `bytes(path, content)`, `copy(path, from)` for a file that belongs to the backend, `finding(code, sentence, site)` and `next(line)`. A path is relative, with `/`, stays inside of the folder and comes once. Anything else is a defect of the target and ends with exit code 3. If there is a finding, nothing is written.
+`Output` takes the result: `text(path, content)`, `bytes(path, content)`, `copy(path, from)` for a file that belongs to the backend, `next(line)`, and for what cannot be built `refuse(code, sentence)` and `refuseAt(instance, module, start, code, sentence)`. A path is relative, with `/`, stays inside of the folder and comes once. Anything else is a defect of the target and ends with exit code 3. If the target refuses something, nothing is written.
 
 A target does not write, print or end the program. It starts a tool of the platform only in `describe` and `installed` (B1).
 
 ## 6. Collecting
 
-One round answers every open row of `wantedModules` in order:
+The package of the command is the instance `project`. One round answers every open row of `wantedModules` in order:
 
 | Row | Found | Calls |
 | --- | --- | --- |
 | a path | only the file for all targets | `addModule`, `nameModule` |
 | | only the file of the target | the same, and `restrictModule` |
-| | both | the file of the target as above without `restrictModule`, then `addForm` with a key of its own, and `nameModule` with the same logical path |
+| | both | the file of the target as above without `restrictModule`, then `addForm` with the key `/` and the path of the module, and `nameModule` with the same logical path |
 | | none | `answerMissing` |
 | a name that a Tsonic library covers | its module | the module as above if it is new, then `mapModule` |
 | | the library has no such module or is not made for the target | `answerUnknown` with this reason |

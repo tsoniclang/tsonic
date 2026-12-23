@@ -1,0 +1,106 @@
+// The files of the modules of a package.
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { Findings } from "../output/finding";
+import { between, joined, replaced } from "../settings/paths";
+import { Settings } from "../settings/package";
+import { isFile, isFolder, shown } from "./sources";
+
+const ending = ".ts";
+
+export class Package {
+    readonly instance: string;
+    readonly folder: string;
+    // Whether it is installed, and not the package of the command.
+    readonly library: boolean;
+    readonly settings: Settings;
+
+    constructor(instance: string, folder: string, library: boolean, settings: owned<Settings>) {
+        this.instance = instance;
+        this.folder = folder;
+        this.library = library;
+        this.settings = move(settings);
+    }
+
+    // A library for several targets is written in Tsonic alone.
+    isCommon(): boolean { return this.library && this.settings.targets.names.count > 1; }
+    sources(): string { return join(this.folder, this.settings.layout.source); }
+}
+
+// The path of the file for a target, or of a native file, for a module without its ending.
+export function patterned(pattern: string, target: string, name: string): string {
+    return replaced(replaced(pattern, "{target}", target), "{path}", name);
+}
+
+export class Stand {
+    readonly module: string;
+    readonly target: string;
+
+    constructor(module: string, target: string) {
+        this.module = module;
+        this.target = target;
+    }
+}
+
+export function withoutEnding(path: string): string { return between(path, "", ending) ?? path; }
+
+// The module that the file of a target stands for, or `null` for the path of an ordinary module.
+export function original(settings: Settings, path: string): Stand | null {
+    if (!path.endsWith(ending)) return null;
+    const name = withoutEnding(path);
+    for (const target of settings.targets.names) {
+        const parts = replaced(settings.layout.patterns.files, "{target}", target).split("{path}");
+        const module = between(name, parts[0], parts[1]);
+        if (module !== null) return new Stand(module + ending, target);
+    }
+    return null;
+}
+
+// The files of a module. `path` is the one in force. If that is the file of the target, `form` is the one for all targets.
+export class Located {
+    readonly path: string;
+    readonly own: boolean;
+    readonly form: string | null;
+
+    constructor(path: string, own: boolean, form: string | null) {
+        this.path = path;
+        this.own = own;
+        this.form = form;
+    }
+}
+
+export function locate(owner: Package, module: string, target: string, findings: mut<Findings>): Located | null {
+    if (!module.endsWith(ending) || original(owner.settings, module) !== null) return null;
+    const folder = owner.sources();
+    const common = join(folder, module);
+    const own = join(folder, patterned(owner.settings.layout.patterns.files, target, withoutEnding(module)) + ending);
+    const present = isFile(common);
+    if (!isFile(own)) return present ? new Located(common, false, null) : null;
+    if (owner.isCommon()) findings.add(shown(own), "FILE02", "The library is made for several targets and has a file for one of them.");
+    return new Located(own, true, present ? common : null);
+}
+
+// All modules of a package that exist for a target.
+export function modulesOf(owner: Package, target: string): string[] {
+    let known = new Set<string>();
+    let modules: string[] = [];
+    let folders: string[] = [""];
+    const written = join(owner.folder, owner.settings.layout.output);
+    while (true) {
+        const folder = folders.pop();
+        if (folder === null) return move(modules);
+        for (const name of readdirSync(join(owner.sources(), folder))) {
+            const local = joined(folder, name);
+            const path = join(owner.sources(), local);
+            if (isFolder(path)) {
+                if (name !== "node_modules" && !name.startsWith(".") && path !== written) folders.add(local);
+                continue;
+            }
+            if (!name.endsWith(ending)) continue;
+            const stand = original(owner.settings, local);
+            if (stand !== null && stand.target !== target) continue;
+            const module = stand === null ? local : stand.module;
+            if (known.add(module)) modules.add(module);
+        }
+    }
+}
