@@ -4,6 +4,7 @@ import { type borrow, move, type mut, type owned, type uint32 } from "../platfor
 import { appendRow, createList, rowAt, type List } from "../platform/list.js";
 import type { ModuleList } from "../syntax/declaration.js";
 import type { ParsedFile, SyntaxFile } from "../syntax/file.js";
+import { Ambients } from "./ambient.js";
 import type { Outline } from "./outline.js";
 
 export type ModuleTarget = Id<SyntaxFile> | null;
@@ -12,12 +13,14 @@ export type ModuleTarget = Id<SyntaxFile> | null;
 // of their keys.
 export class Closure {
     roots: Uint32Vector;
+    ambients: Ambients;
     private rows: List<List<ModuleTarget>>;
     // For each file, what its headers use. Null for a module of the program.
     private outlines: List<Outline | null>;
 
     constructor() {
         this.roots = new Uint32Vector(0xffff_ffff);
+        this.ambients = new Ambients();
         this.rows = createList<List<ModuleTarget>>();
         this.outlines = createList<Outline | null>();
     }
@@ -34,4 +37,12 @@ export class Closure {
     }
 
     target(file: uint32, edge: uint32): ModuleTarget { return rowAt(rowAt(this.rows, file), edge); }
+
+    // The imports of a file, and then the ambient modules, because a file can pass on one of their names.
+    edge(file: uint32, position: uint32, unit: ParsedFile): ModuleTarget {
+        const count = unit.pathCount();
+        if (position < count) return this.target(file, position);
+        const ambient = this.ambients.among(position - count, file, unit.unit().key());
+        return ambient === null ? null : ambient.module;
+    }
 }

@@ -59,12 +59,14 @@ const textual = /`|\bPosition\b|\bstring\.|\bat16\(|\.(?:isEmpty|byteCount|chara
 function hasNewSyntax(text) { return [later, textual, waiting].some(row => row.test(text)); }
 
 // It takes a function without a body in another form.
-export function comparable({ modules, libraries = [] }) {
-    return libraries.length === 0 && modules.every(row => !row.named && (sourceOf(row) === null || !hasNewSyntax(bare(sourceOf(row)))));
+export function comparable({ modules, ambients = [], libraries = [] }) {
+    return libraries.length === 0 && ambients.length === 0 && modules.every(row => !row.named && !row.form && (sourceOf(row) === null || !hasNewSyntax(bare(sourceOf(row)))));
 }
 
-export function build(api, { modules, roots, library, maps, limits, libraries = [] }) {
-    if (libraries.length !== 0 || modules.some(row => row.named || row.form)) throw Error("0.2.0 has another form for functions without a body, and no files for one target");
+export function build(api, { modules, roots, library, maps, limits, ambients = [], libraries = [] }) {
+    if (libraries.length !== 0 || ambients.length !== 0 || modules.some(row => row.named || row.form)) {
+        throw Error("0.2.0 has another form for functions without a body, no files for one target and no ambient modules");
+    }
     const keys = new Map(modules.map(row => [row.instance + "\0" + row.module, api.moduleKey(row.instance, row.module)]));
     const key = ([instance, module]) => keys.get(instance + "\0" + module) ?? api.moduleKey(instance, module);
     const inputs = modules.map(readied).map((row, i) => api.projectSource(key([row.instance, row.module]), row.logical, marked(row.path, i), row.bytes, null));

@@ -7,13 +7,14 @@ import type { NameId, NodeId } from "../syntax/node.js";
 import type { SlotOperator } from "../syntax/operators.js";
 import { Identifier } from "../syntax/production.js";
 import type { Syntax } from "../syntax/tree.js";
+import { missingValue } from "./ambient-names.js";
 import type { CaptureUse } from "./captures.js";
 import type { Closure } from "./closure.js";
 import type { CoreCatalog, CoreDeclaration } from "./core.js";
 import { nameId, type DeclarationId, type ScopeId, type Declaration } from "./declaration.js";
 import { Links } from "./links.js";
 import { Declarations, type OperatorGroup } from "./members.js";
-import { missingValue, Resolution, Resolver } from "./resolve-names.js";
+import { Resolution, Resolver } from "./resolve-names.js";
 import { Family, type InputSource, type NamedLink, type StaticInput, type TypeBinding, type TypeTarget,
     type ValueBinding } from "./symbol.js";
 
@@ -167,7 +168,7 @@ export class Bindings {
     requireValue(node: NodeId, reports: mut<Reports>): ValueBinding | null {
         const value = this.value(node);
         // The finding about a name behind a module is there already.
-        if (value === null && !this.pointed(node)) return missingValue(this.tree, this.symbols, node, reports);
+        if (value === null && !this.pointed(node)) return missingValue(this.tree, this.symbols, this.declared.heads, node, reports);
         return value;
     }
 

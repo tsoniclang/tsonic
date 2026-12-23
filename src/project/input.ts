@@ -19,7 +19,7 @@ import { Items } from "../source/items.js";
 import { type AnalysisLimits, type EvaluationLimits, ProjectLimits, type SourceLimits } from "../source/limits.js";
 import { FormUnit, type ModuleKey, validFlag } from "../source/project.js";
 import { admitDescriptions } from "./descriptions.js";
-import type { InputLimits, ProjectInput, SourceInput } from "./input-data.js";
+import type { AmbientInput, InputLimits, ProjectInput, SourceInput } from "./input-data.js";
 
 function invalidSource(limits: SourceLimits): InputIssue | null {
     if (!isUint32(limits.modules)) return InputIssue.limit(budgetModules);
@@ -105,6 +105,7 @@ export class Admitted {
     private mappings: uint32;
     private restrictions: uint32;
     private refusals: uint32;
+    private ambients: uint32;
 
     constructor() {
         this.catalog = new Catalog();
@@ -119,6 +120,7 @@ export class Admitted {
         this.mappings = 0;
         this.restrictions = 0;
         this.refusals = 0;
+        this.ambients = 0;
     }
 
     // The keys of several roots are read only after the number of modules was admitted, because it bounds them.
@@ -149,7 +151,7 @@ export class Admitted {
         if (last) appendRow(this.items, admitDescriptions(input, this.catalog, this.described, problems, reports));
         if (problems.stopped()) return false;
         return this.readMappings(input.mappings, problems) && this.readRestrictions(input.restrictions, problems, reports)
-            && this.readRefusals(input, problems, reports);
+            && this.readRefusals(input, problems, reports) && this.readAmbients(input.ambients, last, problems, reports);
     }
 
     // Only once, for the check.
@@ -249,6 +251,26 @@ export class Admitted {
             this.catalog.restrict(id);
         }
         this.restrictions = count;
+        return true;
+    }
+
+    // `last`: all modules are known.
+    private readAmbients(this: mut<Admitted>, rows: List<AmbientInput>, last: boolean, problems: mut<Problems>,
+        reports: mut<Reports>): boolean {
+        const count = rowCount(rows);
+        if (!problems.admitRows(count - this.ambients, reports)) return false;
+        for (let position = this.ambients; position < count; position += 1) {
+            const row = rowAt(rows, position);
+            if (!row.settings.valid() || !this.catalog.hasPackage(row.settings.instance) || !validLabel(row.specifier)
+                || !isUint32(row.start) || !isUint32(row.end) || row.start > row.end) {
+                return this.refused(InputIssue.row("ambient"), problems);
+            }
+        }
+        this.ambients = count;
+        for (let position: uint32 = 0; last && position < count; position += 1) {
+            const key = rowAt(rows, position).settings;
+            if (this.catalog.find(key) !== null) return this.refused(InputIssue.duplicate(key), problems);
+        }
         return true;
     }
 

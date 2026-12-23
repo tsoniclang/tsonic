@@ -67,6 +67,14 @@ shapes src/square.ts src/square.ts
 [ 'floor' ]
 ```
 
+### Files for one target
+
+If a module has a file for this target beside the file for all targets, the first one is added with `addModule` and the other one with `addForm`. Both get the same logical path with `nameModule`. The compiler compares what they offer and does not read the bodies of the second one. `restrictModule` says that a module exists for this target only.
+
+### Ambient modules
+
+`useAmbient(project, instance, specifier, path, start, end)` lets every file of the package use the exports of a library without an import. `path`, `start` and `end` say where the entry stands in the settings of the package. The library is wanted like one that is imported.
+
 ### Limits
 
 A project needs all three groups of limits. Each limit is a whole number below 2³². The check stops when it would pass one of them.
@@ -89,7 +97,7 @@ import * as api from "@tsonic/host";
 const text = "export declare function fill(target: mut<int32>): void;\n";
 
 function check(content) {
-    const project = api.createProject(false, true);
+    const project = api.createProject(false);
     api.limitSource(project, 100, 1000000, 200000, 20);
     api.limitAnalysis(project, 256, 10000000, 1000);
     api.limitEvaluation(project, 100000, 64, 1000000);
@@ -179,7 +187,7 @@ A class of a library has a category. The two that a program can use now:
 ```js
 import * as api from "@tsonic/host";
 
-const project = api.createProject(false, true);
+const project = api.createProject(false);
 api.limitSource(project, 100, 1000000, 200000, 20);
 api.limitAnalysis(project, 256, 10000000, 1000);
 api.limitEvaluation(project, 100000, 64, 1000000);
@@ -255,7 +263,7 @@ IN01 root
 | Field | Meaning |
 | --- | --- |
 | `code` | One of the [codes](../handbook/errors.md) |
-| `site` | The place: `instance`, `module`, `path`, `line`, `column`, `start` and `end` |
+| `site` | The place: `instance`, `module`, `path`, `line`, `column`, `start` and `end`. `line` and `column` are `null` for a place in the settings of a package. |
 | `related` | Other places that explain it, for example the declared type of the result |
 | `spelling` | The name in question, or `null` |
 | `production` | The part of the grammar in which a syntax error was found, or `null` |

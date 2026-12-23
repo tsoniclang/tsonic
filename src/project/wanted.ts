@@ -3,6 +3,7 @@ import { OrderedPositions } from "../base/order.js";
 import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Discovery } from "../names/discovery.js";
+import { CoreCatalog } from "../names/core.js";
 import { pointed } from "../names/declaration.js";
 import type { Address, AddressId, ModulePaths } from "../names/paths.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
@@ -10,10 +11,11 @@ import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../p
 import { compareText } from "../platform/strings.js";
 import { ModuleKey } from "../source/project.js";
 import { compareSpans, type Span } from "../source/span.js";
-import { Link, ModuleList } from "../syntax/declaration.js";
-import { namespaceLink } from "../syntax/declaration-roles.js";
+import { Contract, Link, ModuleConstant, ModuleList, Routine, TypeAlias } from "../syntax/declaration.js";
+import { contractClass, moduleExportList, moduleTypeExport, namespaceLink } from "../syntax/declaration-roles.js";
 import { Member } from "../syntax/expression.js";
 import type { ParsedFile } from "../syntax/file.js";
+import { constructorNameRole, typeHeadName, typeNameRole, valueNameRole } from "../syntax/leaves.js";
 import { Identifier } from "../syntax/production.js";
 
 // A module that is missing, with the names that are used from it and the first place that asks.
@@ -49,6 +51,12 @@ function sorted(names: TextIndex): List<string> {
     return move(result);
 }
 
+function nameAt(file: ParsedFile, node: uint32): string {
+    const name = identifier(file, node);
+    if (name === null) throw new Error("Expected a name");
+    return name;
+}
+
 function identifier(file: ParsedFile, node: uint32): string | null {
     const data = file.rows.production(node);
     return is<Identifier>(data) ? file.rows.words.key(data.name.position) : null;
@@ -73,6 +81,64 @@ class Request {
     }
 }
 
+// The names of the types and values that the files of one package use, without those that a file imports or declares at its
+// top. A local name can be among them.
+class Candidates {
+    readonly owner: string;
+    names: TextIndex;
+
+    constructor(owner: string) {
+        this.owner = owner;
+        this.names = new TextIndex(0xffff_ffff);
+    }
+
+    // What a file explains by itself, as a type and as a value.
+    read(this: mut<Candidates>, file: ParsedFile): void {
+        let types = new TextIndex(0xffff_ffff);
+        let values = new TextIndex(0xffff_ffff);
+        for (let index: uint32 = 0; index < file.rows.childCount(0); index += 1) {
+            const item = file.rows.child(0, index);
+            const data = file.rows.production(item);
+            if (is<ModuleList>(data)) this.imported(file, item, data, types, values);
+            else if (is<Routine>(data)) values.intern(nameAt(file, item + data.name.offset));
+            else if (is<ModuleConstant>(data)) values.intern(nameAt(file, item + data.name.offset));
+            else if (is<TypeAlias>(data)) types.intern(nameAt(file, item + data.name.offset));
+            else if (is<Contract>(data)) {
+                const name = nameAt(file, item + data.header.name.offset);
+                types.intern(name);
+                if (data.role.same(contractClass)) values.intern(name);
+            }
+        }
+        for (let node: uint32 = 0; node < file.count(); node += 1) {
+            const data = file.rows.production(node);
+            if (!is<Identifier>(data)) continue;
+            const type = data.role.same(typeNameRole) || data.role.same(typeHeadName);
+            if (!type && !data.role.same(valueNameRole) && !data.role.same(constructorNameRole)) continue;
+            const name = file.rows.words.key(data.name.position);
+            if ((type ? types.lookup(name) : values.lookup(name)) === null && pointed(name) === null) this.names.intern(name);
+        }
+    }
+
+    // A list without a path uses the names, and one with a path that exports does not touch them.
+    private imported(this: mut<Candidates>, file: ParsedFile, item: uint32, data: ModuleList, types: mut<TextIndex>,
+        values: mut<TextIndex>): void {
+        const exporting = data.role.same(moduleExportList) || data.role.same(moduleTypeExport);
+        if (exporting && data.path !== null) return;
+        for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
+            const node = file.rows.child(item, data.links.first + slot);
+            const link = file.rows.production(node);
+            if (!is<Link>(link)) throw new Error("Expected a module link");
+            const alias = link.alias;
+            const name = nameAt(file, node + (alias === null || exporting ? link.name.offset : alias.offset));
+            if (exporting) this.names.intern(name);
+            else {
+                types.intern(name);
+                values.intern(name);
+            }
+        }
+    }
+}
+
 // What the sources ask for. A name can be here without a use, because only the check knows what a name means. Each file is
 // read once, and only if the caller asks.
 export class Requests {
@@ -81,12 +147,19 @@ export class Requests {
     private slots: Uint32Vector;
     private rows: List<Request>;
     private members: TextIndex;
+    // For each package with ambient modules. `ambients` of them were read, and `searched` files.
+    private candidates: List<Candidates>;
+    private ambients: uint32;
+    private searched: uint32;
 
     constructor() {
         this.read = 0;
         this.slots = new Uint32Vector(0xffff_ffff);
         this.rows = createList<Request>();
         this.members = new TextIndex(0xffff_ffff);
+        this.candidates = createList<Candidates>();
+        this.ambients = 0;
+        this.searched = 0;
     }
 
     collect(this: mut<Requests>, discovery: Discovery): void {
@@ -95,6 +168,33 @@ export class Requests {
             this.scan(discovery, position);
             this.read = position + 1;
         }
+        this.collectAmbients(discovery);
+    }
+
+    private collectAmbients(this: mut<Requests>, discovery: Discovery): void {
+        while (this.ambients < discovery.ambientCount()) {
+            const row = discovery.ambientAt(this.ambients);
+            this.slot(row.address, row.place, row.specifier);
+            this.ambients += 1;
+            if (this.package(row.owner) !== null) continue;
+            // The files that were read before have to be read for this package.
+            this.searched = 0;
+            appendRow(this.candidates, new Candidates(row.owner));
+        }
+        if (rowCount(this.candidates) === 0) return;
+        while (this.searched < discovery.fileCount()) {
+            const file = discovery.file(this.searched);
+            this.searched += 1;
+            const position = this.package(file.unit().key().instance);
+            if (position !== null) editRow(this.candidates, position).read(file);
+        }
+    }
+
+    private package(owner: string): uint32 | null {
+        for (let position: uint32 = 0; position < rowCount(this.candidates); position += 1) {
+            if (rowAt(this.candidates, position).owner === owner) return position;
+        }
+        return null;
     }
 
     private slot(this: mut<Requests>, id: AddressId, site: Span, specifier: string): uint32 {
@@ -174,9 +274,30 @@ export class Requests {
         for (let position: uint32 = 0; position < count; position += 1) {
             const id = discovery.waitingAt(order.at(position));
             const request = this.request(id);
-            appendRow(result, new WantedModule(paths.row(id), request.specifier, sorted(request.names), request.site));
+            const names = this.ambient(discovery, id) ? this.candidateNames(paths.row(id).owner, request.names) : sorted(request.names);
+            appendRow(result, new WantedModule(paths.row(id), request.specifier, move(names), request.site));
         }
         return move(result);
+    }
+
+    private ambient(discovery: Discovery, id: AddressId): boolean {
+        for (let position: uint32 = 0; position < discovery.ambientCount(); position += 1) {
+            if (discovery.ambientAt(position).address.same(id)) return true;
+        }
+        return false;
+    }
+
+    // An ambient module is asked for everything that it could explain, and for the names of the language, which it cannot have.
+    private candidateNames(owner: string, imported: TextIndex): List<string> {
+        const position = this.package(owner);
+        if (position === null) throw new Error("Unread package");
+        let names = new TextIndex(0xffff_ffff);
+        const core = new CoreCatalog();
+        for (let word: uint32 = 0; word < core.count(); word += 1) names.intern(core.at(word).name);
+        for (let word: uint32 = 0; word < imported.count(); word += 1) names.intern(imported.key(word));
+        const candidates: borrow<Candidates> = rowAt(this.candidates, position);
+        for (let word: uint32 = 0; word < candidates.names.count(); word += 1) names.intern(candidates.names.key(word));
+        return sorted(names);
     }
 
     private request(id: AddressId): borrow<Request, this> { return rowAt(this.rows, this.slots.at(id.position) - 1); }

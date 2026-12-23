@@ -110,6 +110,19 @@ class Shared { count: int32; constructor() { this.count = 0; } }
 export function example(): Counted<Shared> { return new Counted<Shared>(new Shared()); }
 ```
 
+## Names from a library in every file
+
+A package can choose libraries whose names can be used in all its files without an import. They stand under `ambient` in its `tsonic.json`:
+
+```json
+{ "main": "src/main.ts", "targets": ["js"], "ambient": ["js:globals"] }
+```
+
+- What a file declares or imports comes first, then the names of the language, then these names.
+- If two of the libraries have the same name, `LINK02` is reported where it is used. An import in the file decides.
+- An entry with a name of the language, such as `Map`, is an error in `tsonic.json`.
+- The list is for this package only. A library cannot add names to your program.
+
 ## Restrictions
 
 - There is no `export default`, `export *`, `import * as` or dynamic `import()`.

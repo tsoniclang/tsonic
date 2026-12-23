@@ -56,12 +56,12 @@ See [modules and programs](modules.md).
 | `BIND04` | No value with this name is visible here. |
 | `BIND05` | Check the decorator identity and where it is allowed. |
 | `LINK01` | The module path does not resolve to an available source. |
-| `LINK02` | More than one source matches this module path. |
+| `LINK02` | More than one source matches this module path, or this name in the ambient modules. Import the name from the module that you want. In `tsonic.json`: an ambient module cannot have a name of the language. |
 | `LINK03` | The selected module does not export this name. |
 | `LINK04` | Following this re-export leads back to the same binding. |
 | `LINK05` | The requested type-only binding supplies only a value. |
 | `LINK06` | Import the value before using it at runtime. |
-| `LINK07` | No installed library and no library of the target has this name. |
+| `LINK07` | No installed library and no library of the target has this name. The place can be an entry of `ambient` in `tsonic.json`. |
 | `LINK08` | A module with a file for this target has to offer what its file for all targets says. Change one of the two so that names, types and values agree. |
 | `LINK09` | This module exists for one target only, and a module for all targets imports it. |
 | `LINK10` | The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. The message has the reason. |

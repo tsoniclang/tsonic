@@ -47,7 +47,7 @@ test("a type mismatch covers the written value including grouping", () => {
 
 // A check of one module, whose other rows `state` adds.
 function invalid(text, state) {
-    const project = api.createProject(false, true);
+    const project = api.createProject(false);
     api.limitSource(project, 4, 100000, 10000, 100);
     api.limitAnalysis(project, 128, 1000000, 100);
     api.limitEvaluation(project, 1000, 64, 10000);

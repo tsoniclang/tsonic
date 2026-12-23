@@ -12,7 +12,7 @@ export const limits = {
 
 const kinds = ["accepted", "refused", "limited", "invalid"];
 const fields = new Set([...kinds, "name", "source", "modules", "roots", "library", "maps", "limits", "cuts", "calls",
-    "libraries", "statements"]);
+    "libraries", "statements", "ambient"]);
 const details = new Set(["code", "module", "at", "start", "end", "related", "expected", "actual", "spelling", "production", "reason"]);
 
 function complain(name, text) { throw new Error(name + ": " + text); }
@@ -31,11 +31,28 @@ function rowsOf(row) {
     return Array.from({ length: row.times }, (_, i) => Object.fromEntries(Object.entries(row.repeat).map(([field, text]) => [field, positioned(text, i)])));
 }
 
+// `ambient` has the ambient modules of each package. They stand in a list, which is the text of its settings.
+function settingsOf(ambient) {
+    return Object.entries(ambient).map(([instance, names]) => ({ instance, module: "tsonic.json", names, text: JSON.stringify(names) }));
+}
+
+function* ambientOf({ instance, module, names, text }) {
+    let start = 0;
+    for (const specifier of names) {
+        start = text.indexOf(JSON.stringify(specifier), start);
+        const end = start + JSON.stringify(specifier).length;
+        yield { instance, specifier, path: module, start, end };
+        start = end;
+    }
+}
+
 // The complete input of a case.
 export function projectOf(content) {
     const modules = content.source === undefined ? content.modules.flatMap(rowsOf).map(moduleOf)
         : [moduleOf({ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts", text: content.source })];
+    const settings = settingsOf(content.ambient ?? {});
     return {
+        settings, ambients: settings.flatMap(row => [...ambientOf(row)]),
         modules, roots: content.roots ?? [["app", "entry"]], library: content.library ?? false, maps: content.maps ?? [],
         limits: { ...limits, ...content.limits }, statements: content.statements ?? [],
         libraries: (content.libraries ?? []).map(row => ({ ...row, text: libraryText(row.items ?? []) })),
@@ -44,7 +61,7 @@ export function projectOf(content) {
 
 function checkPlace(name, project, place) {
     const [instance, module] = place.module ?? project.roots[0];
-    const text = [...project.modules, ...project.libraries].find(row => row.instance === instance && row.module === module)?.text;
+    const text = [...project.modules, ...project.libraries, ...project.settings].find(row => row.instance === instance && row.module === module)?.text;
     if (typeof text !== "string") complain(name, "a place in a module without text");
     if (excerpt(text, place.start, place.end) !== place.at) complain(name, "wrong text at " + place.start);
 }

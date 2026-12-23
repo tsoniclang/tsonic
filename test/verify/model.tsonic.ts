@@ -262,5 +262,5 @@ export class Answers implements Evidence, SourceIndex {
     singleUseRoot(): boolean { return false; }
 
     truth(constant: ConstantId): boolean | null { return constant.position === yes; }
-    location(span: Span): Location { return new Location(span, this.unit, new Position(1, 1)); }
+    location(span: Span): Location { return Location.source(span, this.unit, new Position(1, 1)); }
 }

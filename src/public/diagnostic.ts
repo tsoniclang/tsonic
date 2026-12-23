@@ -5,13 +5,13 @@ import type { Location } from "../diagnostics/location.js";
 import { move, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 
-// A place in a source text. Lines and columns begin with 0.
+// A place in a source text. Lines and columns begin with 0. They are null for a place in the settings of a package.
 export class SiteRow {
     readonly instance: string;
     readonly module: string;
     readonly path: string;
-    readonly line: uint32;
-    readonly column: uint32;
+    readonly line: uint32 | null;
+    readonly column: uint32 | null;
     readonly start: uint32;
     readonly end: uint32;
 
