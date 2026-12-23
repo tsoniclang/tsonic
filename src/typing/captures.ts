@@ -5,7 +5,7 @@ import { chargeAccess, chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { RegionId, Regions } from "../flow/regions.js";
-import { LocalValue, ParameterValue } from "../names/symbol.js";
+import { LocalValue } from "../names/symbol.js";
 import { Routine } from "../syntax/declaration.js";
 import { Error, type borrow, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
@@ -21,8 +21,7 @@ import { emptied, startReader } from "./callables.js";
 import { BodyResult, type TypedBody, type TypedRows } from "./body.js";
 import { type Bodies, Context, type Expectation, Unit } from "./context.js";
 import { openArrow } from "./enclosing.js";
-import { ArrowValue, CapturedPlace, Element, type ExpressionId, Payload, Projection, Read, Transfer,
-    type TypedExpression, View } from "./expressions.js";
+import { CapturedPlace, Element, type ExpressionId, Payload, Projection, Read, Transfer, type TypedExpression, View } from "./expressions.js";
 import type { Local } from "./locals.js";
 import { faulty } from "./operands.js";
 import { rights } from "./places.js";

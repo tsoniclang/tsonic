@@ -10,9 +10,8 @@ import type { Syntax } from "../syntax/tree.js";
 import type { CaptureUse } from "./captures.js";
 import type { Closure } from "./closure.js";
 import type { CoreCatalog, CoreDeclaration } from "./core.js";
-import { nameId, type DeclarationId, type ScopeId, type Declaration, type Scope } from "./declaration.js";
+import { nameId, type DeclarationId, type ScopeId, type Declaration } from "./declaration.js";
 import { Links } from "./links.js";
-import { bodyOf } from "./locals.js";
 import { Declarations, type OperatorGroup } from "./members.js";
 import { missingValue, Resolution, Resolver } from "./resolve-names.js";
 import { Family, type InputSource, type NamedLink, type StaticInput, type TypeBinding, type TypeTarget,
@@ -53,10 +52,6 @@ export class Bindings {
         return this.symbols.value(this.declared.heads, name, true);
     }
 
-    moduleScope(id: DeclarationId): ScopeId {
-        return new Id<Scope>(this.tree.fileOf(this.definition(id)).position);
-    }
-
     scopeCount(): uint32 { return this.rows.scopes.count(); }
     count(): uint32 { return this.declared.rows.count(); }
 
@@ -90,18 +85,8 @@ export class Bindings {
         return this.declared.members.lookup(this.tree, owner, site, true);
     }
 
-    blockScope(id: DeclarationId): ScopeId {
-        const body = bodyOf(this.tree, this.definition(id));
-        if (body === null) throw new Error("Expected function");
-        return this.scopeOf(body);
-    }
-
     ownerOf(node: NodeId): DeclarationId | null { return this.rows.owners.at(node); }
     scopeOf(node: NodeId): ScopeId { return this.rows.scopes.at(node); }
-
-    scopeOwner(scope: ScopeId): DeclarationId | null { return this.rows.scopes.row(scope).owner; }
-
-    blockNode(scope: ScopeId): NodeId { return this.rows.scopes.row(scope).root; }
 
     wildcardOwner(site: NodeId): NodeId | null { return this.rows.inputs.wildcard(site); }
 
@@ -148,15 +133,6 @@ export class Bindings {
     }
 
     decorator(id: DeclarationId): CoreDeclaration | null { return this.rows.decorators.at(id); }
-
-    parameterPosition(scope: ScopeId, name: NameId): uint32 | null {
-        const id = this.scopeOwner(scope);
-        return id === null ? null : this.signaturePosition(id, name);
-    }
-
-    signaturePosition(id: DeclarationId, name: NameId): uint32 | null {
-        return this.rows.inputs.parameters.lookup(this.definition(id).position, name.position);
-    }
 
     finFactory(call: NodeId): CoreDeclaration | null { return this.rows.finFactory(this.tree, call); }
 

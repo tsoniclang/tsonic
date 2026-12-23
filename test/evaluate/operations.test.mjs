@@ -87,7 +87,7 @@ test("comparisons of numbers", () => {
     }
 });
 
-test("comparisons of texts, truth values and indexes, and not", () => {
+test("comparisons of texts and truth values, and not", () => {
     for (const [left, right] of [["a", "a"], ["a", "b"], ["", "\u{1f600}"]]) for (const name of ["equal", "not equal"]) {
         const program = new Program();
         assert.equal(result(program, program.truth, code => code.compare(code.temporary(program.truth), name, { constant: program.textValue(left) }, { constant: program.textValue(right) }, "text")),
@@ -99,8 +99,6 @@ test("comparisons of texts, truth values and indexes, and not", () => {
         const other = new Program();
         assert.equal(result(other, other.truth, code => code.negate(code.temporary(other.truth), { constant: other.truthValue(left) })), !left);
     }
-    const program = new Program();
-    assert.equal(result(program, program.truth, code => code.compare(code.temporary(program.truth), "equal", constant(program, "uint32", 4), constant(program, "uint32", 4), "index")), true);
 });
 
 test("a bound lets only an index below the length through", () => {

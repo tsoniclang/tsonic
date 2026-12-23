@@ -172,9 +172,9 @@ An interpreter over verified closed core bodies, with its own frame stack, not t
 
 `Program`: modules, declarations, types, constants, closed bodies in stable order, external requirements. All as the unions above, read only. The exact types are in the [low-level design of core and Program](lld/00-core-and-program.md). In addition `nesting`: which temporaries can be written at their single use without changing order. Every backend needs it, so it exists once. It answers no if an operation in between can change the place that is read.
 
-`CheckedUse`, `UseKind` and all string kinds are removed. `Origin` leads from every operation to its syntax node, its role and its instance. For the other direction typing writes `SourceFacts`, a compact table by syntax node: type, selected declaration, instance. Editors, tools and the tests of the reader use the syntax trees, declarations and `SourceFacts`. Per program they answer: `typeAt`, `definitionAt`, `selectedAt`.
+`CheckedUse`, `UseKind` and all string kinds are removed. `Origin` leads from every operation to its syntax node, its role and its instance. A question in the other direction, from a source node to its type or its selected declaration, has no table: no tool asks it yet. The first tool that does defines it.
 
-The checks REF01 to REF04 for references from another program are removed together with `Read<T>`: the only readers are our backends and tools, and ids are typed. Tests for them are removed. Tests that use the reader to observe a language rule stay and ask the new queries.
+The checks REF01 to REF04 for references from another program are removed together with `Read<T>`: the only readers are our backends and tools, and ids are typed. Tests for them are removed. A test that used the reader to observe a language rule is a case now.
 
 ## 9. JavaScript backend (tsonic-javascript/src)
 
@@ -276,6 +276,7 @@ Example of the intended style (lowering/coalesce.ts):
 - Calling a name that is no function is CALL01 at the name, also with type arguments: `n<int32>()` for a constant `n`. The previous compiler reported SIG03 at the type arguments.
 - Generic definitions are proved before the bodies that the program reaches. If a generic definition has an ownership finding, those of ordinary functions follow when it is corrected. The previous compiler reported both together. ([Evaluation](lld/07-evaluation.md))
 - If the shift width of a function that runs during evaluation is out of range, only NUM04 at the width is reported, not also the constant whose evaluation reached it.
+- The operands of `&`, `|`, `^` and shifts receive the expected type also if it is a union and both are literals: `const x: uint32 | null = 1 | 2`. The previous compiler gave them the default type. ([Values](VALUES.md))
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
 ## 12. Order of work

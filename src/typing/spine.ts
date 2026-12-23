@@ -5,7 +5,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { routeClosed } from "../flow/routes.js";
 import { CoreDeclaration } from "../names/core.js";
 import { spelling } from "../names/declaration.js";
-import { ClassValue, Family, LocalValue, ParameterValue } from "../names/symbol.js";
+import { ClassValue, Family } from "../names/symbol.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
 import { Arrow, Binary, Call, Conditional, Construct, Index, Member, Unary } from "../syntax/expression.js";
@@ -13,7 +13,7 @@ import { binaryCoalesce, binaryLogicalAnd, binaryLogicalOr, unaryAwait, unaryGro
 import type { NodeId } from "../syntax/node.js";
 import { Identifier } from "../syntax/production.js";
 import { FieldHeader } from "../signatures/publication.js";
-import { comparison, shift } from "../syntax/operators.js";
+import { bits, comparison, shift } from "../syntax/operators.js";
 import { kindFloat64, kindInt32, kindNever, kindUInt32 } from "../types/domains.js";
 import { modeChecked } from "../types/operators.js";
 import type { TypedRows } from "./body.js";
@@ -95,13 +95,15 @@ class Spine {
         let expected: Expectation = null;
         if (operator !== null && !comparison(operator) && request.expected !== null
             && types.kind(request.expected).numeric()) expected = request.expected;
+        const whole = operator !== null && bits(operator) && request.expected !== null;
+        if (whole) expected = request.expected;
         if (!shifted && first !== null && second !== null && expected === null) {
             expected = types.existingPrimitive(first.same(domainFloat64) || second.same(domainFloat64) ? kindFloat64 : kindInt32);
         }
-        // Only an operand that is written in literals has no type of its own.
-        const later = shifted ? types.existingPrimitive(kindUInt32) : (reverse ? first : second) === null ? null : expected;
+        // An operation on bits hands its type on. Otherwise an operand has none unless it is written in literals.
+        const later = shifted ? types.existingPrimitive(kindUInt32) : whole || (reverse ? first : second) !== null ? expected : null;
         this.push(new Pair(request, data, reverse, later));
-        this.push(request.child(reverse ? right : left, (reverse ? second : first) === null ? null : expected));
+        this.push(request.child(reverse ? right : left, whole || (reverse ? second : first) !== null ? expected : null));
     }
 
     private next(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, task: Pair, reports: mut<Reports>): void {

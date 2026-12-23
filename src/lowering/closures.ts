@@ -5,7 +5,7 @@ import { Origin, roleWritten } from "../core/origin.js";
 import { ElementStep, type PlaceId } from "../core/place.js";
 import type { SlotId } from "../core/slot.js";
 import { Borrow, Move } from "../core/transfer.js";
-import { Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List } from "../platform/list.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";

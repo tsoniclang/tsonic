@@ -199,7 +199,7 @@ These numbers differ from version 0.2.0, which charged for syntax nodes. Tests t
 
 1. `program/layout`, `program/function`, `program/signature` and the class `Delivery` describe closed bodies and are read here, but `program` comes after `evaluate`. They are in `core` for this reason.
 2. `FilledConstant` in `core/constant`. Without it a large zero array would need a constant for each element, in the compiler and in the output.
-3. The driver makes the diagnostics and the limits from `Outcome`. `EvaluationTrail`, `EvaluationSite`, `admitEvaluation` and the functions near it in `diagnostics` are not used any more. They go when their last user and its tests have moved.
+3. The driver makes the diagnostics and the limits from `Outcome`. `diagnostics` knows nothing about an evaluation but its limits.
 
 ## 10. Rules
 

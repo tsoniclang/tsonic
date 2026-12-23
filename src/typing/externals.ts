@@ -18,7 +18,7 @@ import type { TypedRows } from "./body.js";
 import { Invocation, ungroup } from "./calls.js";
 import type { Context } from "./context.js";
 import { fail } from "./exits.js";
-import type { DirectCall, ExpressionId, TypedExpression } from "./expressions.js";
+import type { DirectCall, TypedExpression } from "./expressions.js";
 import type { Selected } from "./targets.js";
 
 // The call in `unsafe(() => call)`.

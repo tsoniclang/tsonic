@@ -1,5 +1,4 @@
 import { type TypeId, type PassingMode } from "../types/type-rows.js";
-import type { Id } from "../base/id.js";
 import type { InstanceId } from "./key.js";
 import type { Origin } from "./origin.js";
 import type { Run } from "./run.js";
@@ -85,6 +84,3 @@ export class Cleanup implements ImplicitlyCopyable {
         this.parts = parts;
     }
 }
-
-export type ClassLayoutId = Id<ClassLayout>;
-export type CleanupId = Id<Cleanup>;

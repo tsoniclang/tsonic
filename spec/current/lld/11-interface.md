@@ -121,8 +121,6 @@ Rows are made once, after the check. A check with 10000 diagnostics makes 10000 
 | `programModules(program)` | `ModuleRow { instance, module, path }` in the order of `Program`. The position is what a backend takes as root. |
 | `programEntries(program)` | `EntryRow { root, name }`, with the position of the root |
 
-Tools that need types, definitions and selected functions use `SourceFacts` (high-level design, section 8). They are not part of this file.
-
 ## 5. Tests
 
 - `test/project/input`: every case of section 2 and of IN01 to IN09, their order, budgets, and byte views. They run on `admit`, without the driver.

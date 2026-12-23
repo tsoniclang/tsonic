@@ -4,13 +4,13 @@ import type { Slot } from "../core/slot.js";
 import { Borrow, Copy, Move, type Write } from "../core/transfer.js";
 import type { Verified } from "../core/verified.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
-import { ownedPassing, type PassingMode, type TypeId } from "../types/type-rows.js";
+import { ownedPassing, type PassingMode } from "../types/type-rows.js";
 import type { Account } from "./account.js";
 import { copyOf, isUnion, valueOf } from "./constants.js";
 import { give, lentConstant, owned, present, put, resolve, take } from "./location.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
-import { Cell, CellPlace, ConstantPlace, emptied, ShownValue, ZeroPlace } from "./value.js";
+import { Cell, CellPlace, ConstantPlace, emptied, ShownValue } from "./value.js";
 
 // An independent value of what the place holds. Null if the account does not have enough.
 function copied(machine: mut<Machine>, source: Source, account: mut<Account>, code: Verified,

@@ -15,12 +15,12 @@ import { Breaking, Calling, Departure, Draining, Failing, Hooked, InBody, InChoi
 import { close, resultCell } from "./call.js";
 import { booleanAt } from "./compute.js";
 import { codeOf } from "./frame.js";
-import { give, slotCell, take } from "./location.js";
+import { give, take } from "./location.js";
 import type { Machine } from "./machine.js";
 import { Escaped, type Outcome, Produced } from "./outcome.js";
 import type { Source } from "./source.js";
 import { store } from "./transfer.js";
-import { emptyCell, ErrorValue, plainCell } from "./value.js";
+import { ErrorValue, plainCell } from "./value.js";
 
 function run(machine: mut<Machine>, block: Block): void { machine.push(new Steps(new Cursor(block, 0))); }
 
