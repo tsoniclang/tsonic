@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Text and maps](18-text-and-maps.md) · [Libraries of ours](16-our-libraries.md)
 
-State: decided by Jeswin on 2026-12-23. The design is with Codex for review. Not built yet. This part has the syntax, the types and the JavaScript target. The engine for other platforms gets its design with the first native target that needs it.
+State: decided by Jeswin and agreed with Codex on 2026-12-23. Not built yet. This part has the syntax, the types and the JavaScript target. The engine for other platforms gets its design with the first native target that needs it.
 
 ## 1. What a program writes
 
@@ -19,23 +19,27 @@ State: decided by Jeswin on 2026-12-23. The design is with Codex for review. Not
 | `new RegExp(pattern, flags)` | the same from two texts. A wrong pattern is an `Error` when the program runs. |
 | `r.test(text)` | whether there is a match |
 | `r.find(text)`, `r.find(text, from)` | the first match from the beginning or from a position, a `Match`, or `null` |
-| `r.findAll(text)` | the matches one after the other, for `for…of` |
-| `text.replace(r, by)`, `text.replaceAll(r, by)` | the text with the first match, or with all of them, replaced. `by` is a text, in which `$` has no meaning, or a function from a `Match` to a text. |
+| `r.findAll(text)` | the matches one after the other, for `for…of`. It has its own text and place, and looks for a match only when the next one is asked for. |
+| `text.replace(r, by)`, `text.replaceAll(r, by)` | the text with the first match, or with all of them, replaced. `by` is a text, in which `$` has no meaning, or a function from a `Match` to a text. It is called at once for each match, in order, and is not kept. If it throws, the error goes on to the caller and there is no result. |
 | `text.split(r)` | the parts between the matches, a `string[]`. Groups are not among them. |
 | `m.text`, `m.start`, `m.end` | what a `Match` covers, and its two positions |
-| `m.group(1)`, `m.group("year")` | the text of a group, or `null` if it took no part. 0 is the whole match. A number or a name that the pattern does not have is an `Error`. |
-| `m.groupStart(1)`, `m.groupEnd(1)` | its positions, or `null` |
+| `m.group(1)`, `m.group("year")` | the text of a group, or `null` if it took no part. A group that matched nothing gives `""`. 0 is the whole match. A number or a name that the pattern does not have is an `Error`. |
+| `m.groupStart(1)`, `m.groupEnd("year")` | its positions in the text that was searched, or `null`. A group can lie outside of `m`, as in `/(?<=(a))b/`. |
 
 ## 2. Rules
 
-- **What matches is what ECMAScript says**, on every platform: the order of alternatives, repetition, what a group holds after a repetition, references back, looking ahead and behind, `\d`, `\w`, `\s`, `\b`, `.`, `^`, `$` and `\p{…}`. The pattern is read with the rules of ECMAScript for the flag `u`.
+- **What matches is what ECMAScript says**, on every platform: ECMA-262, 15th edition of 2024, section 22.2, with the flag `u`, without the flag `v` and without annex B. This holds for the order of alternatives, repetition, what a group holds after a repetition, references back, looking ahead and behind, `\d`, `\w`, `\s`, `\b`, `.`, `^`, `$` and `\p{…}`.
+- **What is newer is refused** on every platform, also if the engine knows it: flags for a part of a pattern, `(?i:…)`, and one name for groups in different alternatives. The names for `\p{…}` are those of the edition.
+- **What programs for JavaScript lose:** escapes that only exist without `u`, such as `\-` outside of a set, octal escapes, halves of pairs, the set operations of `v`, and `\p{RGI_Emoji}`. The handbook lists them.
 - **Whole characters.** A pattern always behaves as with the flag `u`, so half of a pair is never matched. **Reason:** a text of Tsonic has whole characters only.
-- **Flags** are `i`, `m` and `s`. `u` and `v` are refused, because the first is always on and the second changes the meaning of sets. `g` and `y` are refused with a reason that names `findAll`, `replaceAll` and `find(text, from)`. `d` is refused, because positions are always there. A flag that stands twice is refused.
+- **Flags** are `i`, `m` and `s`. `u` and `v` are refused, because the first is always on and the second changes the meaning of sets. `g` and `y` are refused with a reason that names `findAll`, `replaceAll` and `find(text, from)`. A program that used `y` compares `m.start` with the position from which it searched. `d` is refused, because positions are always there. A flag that stands twice is refused.
 - **Nothing is remembered.** A `RegExp` never changes. There is no `lastIndex`, and two calls with the same inputs give the same result.
-- **After an empty match** `findAll`, `replaceAll` and `split` go on one character further.
-- **The type.** `RegExp` and `Match` belong to the language, without an import. A `RegExp` can be copied by itself, stored, given to another thread and lent to several at once. It has no `===` and is no key of a map. A `Match` owns what it needs, holds no loan of the text, and can be stored.
+- **Empty matches.** `findAll` and `replaceAll` go on one character further after an empty match, and take one at the end of the text once. `/(?:)/` has two matches in `😀`, and replacing them with `-` gives `-😀-`.
+- **`split`** follows section 22.2.6.14 of the edition without the groups: `"😀".split(/(?:)/)` is `["😀"]`, `"".split(/(?:)/)` is `[]`, and `"".split(/x/)` is `[""]`.
+- **`find(text, from)`** looks from a position of this text, and what stands in front of it can still be seen by `^`, `\b` and looking behind. A position of another text is an `Error`, as everywhere (part 18).
+- **The type.** `RegExp` and `Match` belong to the language, without an import. A `RegExp` can be copied by itself, stored, given to another thread and lent to several at once. It has no `===` and is no key of a map. A `Match` keeps the text that was searched, the ranges of the groups and their names, holds no loan, and can be stored. The text of a group is made when it is asked for. A stored `Match` keeps the whole text in memory, as a `Position` does.
 - **Time.** As in JavaScript, some patterns need very long for some texts. A program that takes patterns or texts from others has to know this. The handbook says it.
-- **`\p{…}` and `i`** use the Unicode version of the platform. The documents name it for each target.
+- **The Unicode version** is that of the platform. It decides what `\p{…}`, and with `i` also letters, `\w` and `\b`, match for characters that are new. This is the one exception to the same behaviour on every platform. The documents name the version for each target.
 - **The patterns of a platform**, such as those of .NET, are used by importing its class. The syntax `/…/` never means them.
 
 ## 3. The frontend
@@ -45,7 +49,7 @@ State: decided by Jeswin on 2026-12-23. The design is with Codex for review. Not
 - **Templates.** The scanner no longer skips a whole template in advance. The parser asks for one piece of text, reads the expression with the same parser as everywhere, and goes on behind its `}`. So `${/[}]/.test(t) ? "y" : "n"}` is read right. The limits for nesting and work stay as they are. Part 18, section 5, describes it in the same way.
 - **Looking ahead.** The attempt to read type arguments after `<` ends at `/` and `/=`, because no type goes on with them. The preview that looks for the `:` of a conditional expression with an arrow function knows where a pattern can begin. A preview that is given up reports nothing, and moves no mark past source that it has not read.
 - **`new RegExp(text, flags)`** has other rules for the ends than the literal: an empty text, a `/` and a line break are allowed in it.
-- **The pattern is checked** by a reader in Tsonic for the grammar of ECMAScript with `u`. It gives the place of the mistake in the source, and the number and names of the groups. The nesting and the length are limited like other source.
+- **The pattern is checked** by one reader, written in Tsonic, for the grammar of the edition with `u`. The compiler uses it for literals. A program that calls `new RegExp` contains it, and it decides before the engine sees the pattern, so an engine that accepts more changes nothing. It gives the place of the mistake in the source, and the number and names of the groups. The nesting and the length are limited like other source.
 - **Typing.** `RegExp` and `Match` are types of the language like `Position`, and their members stand in the one list of offers (part 18, section 5). If the pattern is a literal at the place of the call, or a `const` of the body with one, a number or name in `group` that it does not have is an error of the compiler. The result of `find` has to be known for this, so it is a later step, and not part of the first form.
 - **Core.** A pattern is a constant with its text and flags, one row for each different pair. The operations are constants of `types/operations`. A pattern can be the value of a constant of a module.
 - **Evaluation while building** does not run patterns. A constant that needs a match is CONST03.
@@ -58,8 +62,10 @@ State: decided by Jeswin on 2026-12-23. The design is with Codex for review. Not
 
 ## 4. JavaScript
 
-- Each different pattern is one object of the engine, made when the module is loaded, with the flags of the program and `u`, and with `g` or `y` as the operation needs. The runtime sets `lastIndex` before each use and reads nothing that a use before has left. A callback of `replaceAll` can use the same pattern, so the position is kept outside of the object.
-- `d` is only used if the program asks for positions of groups, because it costs time.
+- Each different pattern with its flags is one private object of the engine in a module, made when the module is loaded, with the flags of the program and `d`, `g` and `u`. An operation that needs no groups, such as `test`, can use a second object without `d`, if that is measured to be faster. No operation gives the object to a program.
+- The runtime sets `lastIndex` immediately before each `exec`, copies everything that it needs from the result, and moves its own place on before it calls code of the program or gives a match to it. Nothing is read from the object in a later step, also not after an error. So a pattern can be used inside of its own callback and by several loops in turns. Each worker has its own objects.
+- `by` as a text is put in directly, and not through `replace` of JavaScript, where `$&` has a meaning.
+- This holds for programs in Tsonic. JavaScript code in the same process can still see the old static fields such as `RegExp.$1`.
 - Positions of the engine are those of `Position` on this platform, so nothing is converted.
 
 ## 5. Other platforms
@@ -71,4 +77,7 @@ One engine, written in Tsonic, for .NET, Mojo and Rust. It has the same reader f
 1. `a / b / c`, `a /= b`, `x = /=/`, `(a) / b`, `a++ / b`, `return /a/.test(t)`, `/[/]/`, `/\//`, a comment behind a pattern, `/\\/`, `/[\]/]/`, a line break behind a backslash, `/a/i2`, `/a/_`, `/a/π`. Patterns inside of templates: `/\d/`, `/[}]/`, also in a template inside of a template. `n < (/>(x)/.test(t) ? 1 : 0)`, and `ok ? (x): boolean => /\d/.test(x) : other`.
 2. The syntax cases of test262 for the flag `u`, as accepted or refused patterns.
 3. Matches: `^(a?){2}b$`, `(a(b)?)+` on `aba` with `null` for group 2, `^(?:|a)*$`, looking behind, a reference to a group that took no part, empty matches around `😀`, `i` with letters outside of ASCII.
-4. `find` twice with one pattern, and a pattern used in its own callback.
+4. `find` twice with one pattern, a pattern used in its own callback, a callback that throws and the next use, two loops over `findAll` in turns.
+5. `by` with `$&`, the results of `split` and of empty matches in section 2, a group outside of its match, a position of another text.
+6. `(?i:a)` and one name twice are refused in a literal and in `new RegExp`, also on an engine that knows them.
+7. The comparison of platforms writes down the engine and its Unicode version.
