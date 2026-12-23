@@ -1,14 +1,14 @@
 import type { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
-import type { Uint32Vector } from "../base/uint32-vector.js";
+import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import { Body, BodyRows } from "../core/body.js";
 import type { Capture } from "../core/build.js";
 import { LoopMark, ScopeMark } from "../core/marks.js";
 import { OperationRow } from "../core/operation.js";
 import type { NamedElement } from "../core/parts.js";
 import type { MemberField, Place, Step, Taken } from "../core/place.js";
-import { Slot } from "../core/slot.js";
-import { type borrow, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { isLocal, Slot } from "../core/slot.js";
+import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { allOf, type Kept } from "./kept.js";
 import { Renumbering } from "./renumber.js";
 import { complete, Uses } from "./uses.js";
@@ -61,7 +61,21 @@ export function tidy(body: Body, kept: Kept, uses: Uses): Body {
     return new Body(move(result), inputs, captures, body.result, root);
 }
 
-// Keeps all operations. A declared name that none of them uses reserves nothing, and closing a body replaces some of its rows.
+// Whether a place has each declared name. Who uses a name in another way costs only the search for idle rows.
+function placed(rows: BodyRows): boolean {
+    let used = zeros(rows.slots.count());
+    for (let i: uint32 = 0; i < rows.places.count(); i += 1) {
+        const root = rows.places.at(new Id<Place>(i)).root;
+        if (is<Id<Slot>>(root)) used.replace(root.position, 1);
+    }
+    for (let i: uint32 = 0; i < used.count(); i += 1) if (used.at(i) === 0 && isLocal(rows.slots.at(new Id<Slot>(i)))) return false;
+    return true;
+}
+
+// For a body that was just written. Only a declared name can be idle there, with the rows for it. It reserves nothing.
+export function withoutIdleNames(body: owned<Body>): Body { return placed(body.rows) ? move(body) : withoutIdleRows(move(body)); }
+
+// Keeps all operations. Closing a body replaces some of its rows.
 export function withoutIdleRows(body: owned<Body>): Body {
     const all = allOf(body);
     const uses = new Uses(body, all);

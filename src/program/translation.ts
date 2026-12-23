@@ -4,7 +4,7 @@ import type { Arena } from "../base/arena.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import type { Reports, TrialFindings } from "../diagnostics/reports.js";
-import { withoutIdleRows } from "../instances/tidy.js";
+import { withoutIdleNames } from "../instances/tidy.js";
 import { arrowsOf, lower } from "../lowering/lower.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
@@ -59,7 +59,7 @@ export function stored(headers: mut<Headers>, demand: mut<Demand>, declaration: 
     let bodies = createList<Body>();
     while (rowCount(rest) !== 0) {
         const body = popRow(rest);
-        appendRow(bodies, withoutIdleRows(move(body)));
+        appendRow(bodies, withoutIdleNames(move(body)));
     }
     // The last one came first.
     const count = rowCount(bodies);
