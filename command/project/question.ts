@@ -1,0 +1,30 @@
+// The names that no Tsonic library covers, for the target.
+
+// `folder` is that of the package that asks for the name.
+export class Use {
+    readonly instance: string;
+    readonly folder: string;
+    readonly specifier: string;
+    readonly names: string[];
+
+    constructor(instance: string, folder: string, specifier: string, names: owned<string[]>) {
+        this.instance = instance;
+        this.folder = folder;
+        this.specifier = specifier;
+        this.names = move(names);
+    }
+}
+
+export class Question {
+    // The folder of the package that is built.
+    readonly folder: string;
+    readonly uses: Use[];
+    // Every name that stands behind a point in the sources.
+    readonly members: string[];
+
+    constructor(folder: string, uses: owned<Use[]>, members: owned<string[]>) {
+        this.folder = folder;
+        this.uses = move(uses);
+        this.members = move(members);
+    }
+}

@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Text and maps](18-text-and-maps.md) · [Libraries of ours](16-our-libraries.md)
 
-State: decided by Jeswin and agreed with Codex on 2026-12-23. The frontend is built and reviewed; the JavaScript target is being built. This part has the syntax, the types and the JavaScript target. The engine for other platforms gets its design with the first native target that needs it.
+State: decided by Jeswin and agreed with Codex on 2026-12-23. The frontend and the JavaScript target are built. This part has the syntax, the types and the JavaScript target. The engine for other platforms gets its design with the first native target that needs it.
 
 ## 1. What a program writes
 

@@ -18,6 +18,7 @@ The samples are complete programs. Those with a result are compiled and run, and
 - [Variables](variables.md)
 - [Numbers](numbers.md)
 - [Strings and booleans](text.md)
+- [Regular expressions](regular-expressions.md)
 - [null and undefined](absence.md)
 - [Functions](functions.md)
 - [Control flow](control.md)
@@ -25,6 +26,7 @@ The samples are complete programs. Those with a result are compiled and run, and
 
 ### Types
 
+- [Objects without a class](records.md)
 - [Unions and narrowing](unions.md)
 - [Type patterns](patterns.md)
 - [Interfaces](interfaces.md)

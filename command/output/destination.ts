@@ -1,0 +1,131 @@
+// Whether the folder of the output can be replaced. Nothing is changed here.
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { basename, dirname, join, relative } from "node:path";
+import { realFolder, shown } from "../package/sources";
+import { Plan } from "../project/plan";
+import { forward, holds } from "../settings/paths";
+import { LinkedFolder, Output, marker } from "./output";
+
+// The folders beside the output while it is written.
+export function newFolder(output: string): string { return `${output}.new`; }
+export function oldFolder(output: string): string { return `${output}.old`; }
+
+function isNumber(text: string): boolean {
+    for (const code of text) if (code < "0".code || code > "9".code) return false;
+    return !text.isEmpty;
+}
+
+function isWord(text: string): boolean {
+    for (const code of text) {
+        const letter = (code >= "a".code && code <= "z".code) || (code >= "A".code && code <= "Z".code);
+        if (!letter && (code < "0".code || code > "9".code) && code !== "-".code) return false;
+    }
+    return !text.isEmpty;
+}
+
+// Three numbers, and after a `-` one or more words: `0.3.0`, `0.3.0-beta.1`.
+function isVersion(text: string): boolean {
+    const cut = text.find("-");
+    const numbers = cut === null ? text : text.slice(text.start, cut);
+    const parts = numbers.split(".");
+    if (parts.count !== 3) return false;
+    for (const part of parts) if (!isNumber(part)) return false;
+    if (cut === null) return true;
+    for (const word of text.slice(cut.after("-") ?? cut).split(".")) if (!isWord(word)) return false;
+    return true;
+}
+
+// The name of the program for a target, and its version: `tsonic-js 0.3.0`.
+function isProgram(target: string, text: string): boolean {
+    const words = text.split(" ");
+    return words.count === 2 && words[0] === `tsonic-${target}` && isVersion(words[1]);
+}
+
+// The target on the first line, so that no other target replaces the folder.
+export function markerText(target: string, program: string): string {
+    if (!isProgram(target, program)) throw new Error(`The target ${target} gave a wrong name for its program: ${program}`);
+    return `${target}\n${program}\n`;
+}
+
+// Whether a text is a complete marker of a build for the target. The version can be another one.
+function marks(text: string, target: string): boolean {
+    const lines = text.split("\n");
+    return lines.count === 3 && lines[0] === target && isProgram(target, lines[1]) && lines[2].isEmpty;
+}
+
+function has(names: string[], name: string): boolean {
+    for (const other of names) if (other === name) return true;
+    return false;
+}
+
+// Whether something is at a path itself. A link that leads nowhere counts.
+export function present(path: string): boolean {
+    const folder = dirname(path);
+    return existsSync(path) || (existsSync(folder) && has(readdirSync(folder), basename(path)));
+}
+
+// Whether a path is an empty folder or the output of a build for the target, and no link to one.
+export function ours(path: string, target: string): boolean {
+    if (!lstatSync(path).isDirectory()) return false;
+    if (readdirSync(path).count === 0) return true;
+    const mark = join(path, marker);
+    if (!present(mark)) return false;
+    const found = lstatSync(mark);
+    if (!found.isFile() || found.size > 4096) return false;
+    const text = string.fromBytes(readFileSync(mark));
+    return text !== null && marks(text, target);
+}
+
+// The real path of the folder that a link means.
+export function linked(plan: Plan, link: LinkedFolder): string { return realpathSync(plan.nativeFolder(link.instance)); }
+
+// The first part of the path that is there and is no folder, or is a link.
+function broken(plan: Plan): string | null {
+    let path = plan.folder;
+    for (const part of forward(relative(plan.folder, plan.output)).split("/")) {
+        path = join(path, part);
+        if (!present(path)) return null;
+        const found = lstatSync(path);
+        if (found.isSymbolicLink()) return `${shown(path)} is a link, and nothing is written through a link.`;
+        if (!found.isDirectory()) return `${shown(path)} is no folder.`;
+    }
+    return null;
+}
+
+// The first input that is in the output by its path or by its real path. It would be removed with the older output.
+function inputIn(plan: Plan, inputs: string[]): string | null {
+    if (!present(plan.output)) return null;
+    const name = forward(plan.output);
+    const place = forward(realpathSync(plan.output));
+    for (const path of inputs) {
+        if (holds(name, forward(path))) return path;
+        const real = realpathSync(path);
+        if (holds(place, forward(real))) return real;
+    }
+    return null;
+}
+
+// Something that the build reads must not be in the folder that it replaces, and no link may lead back into it.
+function overlap(plan: Plan, output: Output, inputs: string[]): string | null {
+    const inside = inputIn(plan, inputs);
+    if (inside !== null) return `${shown(inside)} is in this folder, and the build uses it.`;
+    const place = forward(realFolder(plan.output));
+    for (const entry of output.files) {
+        if (!is<LinkedFolder>(entry.value)) continue;
+        const folder = forward(linked(plan, entry.value));
+        if (holds(place, folder) || holds(folder, place)) return `This folder and that of the native files, ${shown(folder)}, contain each other.`;
+    }
+    return null;
+}
+
+// Why the output cannot be written, or `null`. `inputs` are the files and packages that the build uses.
+export function obstacle(plan: Plan, output: Output, target: string, inputs: string[]): string | null {
+    const wrong = broken(plan);
+    if (wrong !== null) return wrong;
+    const made = newFolder(plan.output);
+    if (present(made)) return `${shown(made)} is there. Another build can be writing it, or one has left it, or it is something else. If no build is running, look at it and move it away.`;
+    const old = oldFolder(plan.output);
+    if (present(old)) return `${shown(old)} is there. It can be the last complete output, which a build has left, or something else. Look at it and move it away.`;
+    if (present(plan.output) && !ours(plan.output, target)) return `This folder is not the output of a build for ${target}, so it is not replaced.`;
+    return overlap(plan, output, inputs);
+}

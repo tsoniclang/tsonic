@@ -67,7 +67,7 @@ function isOdd(n: uint32): boolean {
 
 ## Programs and libraries
 
-A program starts at the exported function `main` of the module given with `--app`. It takes nothing and returns nothing.
+A program starts at the exported function `main` of the file that `main` in [`tsonic.json`](install.md#settings) names. It takes nothing and returns nothing, or a `Task<void>` if it is `async`.
 
 ```ts compiles
 export function main(): void {}

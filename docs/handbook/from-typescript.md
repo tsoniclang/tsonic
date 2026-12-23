@@ -75,9 +75,9 @@ export function size(value: uint32 | null): uint32 {
 }
 ```
 
-## Objects come from classes
+## Two classes are two types
 
-There are no object literals. Every object is made by a class, and two classes with the same fields are still two different types.
+An object literal such as `{ name: "Mira", age: 55 }` works as you expect, and its type is [its fields](records.md). A class is different: two classes with the same fields are still two different types.
 
 ```ts fails CALL03
 class Metres {
@@ -102,7 +102,7 @@ climb(new Feet(30.0));
       ^ CALL03 expected Nominal found Nominal The argument does not match its parameter.
 ```
 
-A class implements an interface only if it says so. Having the right methods is not enough.
+A class implements an interface only if it says so. Having the right methods is not enough. To ask for fields instead of a type, use [`has`](records.md#asking-for-fields).
 
 ## Assignment does not share
 
@@ -215,4 +215,3 @@ These parts of TypeScript do not exist in Tsonic.
 | Conditional and mapped types | Generics, overloads and `comptime` |
 | `for...in`, `do`, `switch` over numbers and texts | `for`, `for...of`, `while` and `if` |
 | Default exports, dynamic `import()` | Named exports |
-| Regular expression literals | No replacement yet |

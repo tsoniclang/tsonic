@@ -8,7 +8,6 @@ This example checks a program of two files and prints what the frontend found ou
 | [main.ts](main.ts) | A program that uses them |
 | [inspect.ts](inspect.ts) | A reader, written in Tsonic, that finds the loans for change in the checked program |
 | [inspect.mjs](inspect.mjs) | The program for Node that compiles the reader together with the frontend and runs it |
-| [call.mjs](call.mjs) | Calls the JavaScript made from `tick.ts` |
 | [syntax.ts](syntax.ts), [syntax.mjs](syntax.mjs) | String escapes and a return value on several lines |
 
 ## Read a checked program
@@ -26,13 +25,4 @@ tick lends pixel.red to advance
 
 The last line says that `tick` lends the field `pixel.red` to `advance`, which can change it. [Frontend API](../guide/frontend.md) describes the functions used here.
 
-## Call the output
-
-With `tsonic-javascript` built beside this repository:
-
-```sh
-node ../tsonic-javascript/dist/driver.js --out .temp/pixel-lib --library docs/examples/tick.ts --export tick
-node docs/examples/call.mjs .temp/pixel-lib
-```
-
-`call.mjs` finds the function in `manifest.json`. [Calling Tsonic from JavaScript](../handbook/embedding.md) describes this file.
+[Calling Tsonic from JavaScript](../handbook/embedding.md) shows how a program for Node uses compiled functions.

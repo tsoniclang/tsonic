@@ -13,6 +13,7 @@ A declaration or an import with the same name comes first, in the file that has 
 | `move(x)` | Gives a value away |
 | `copy(x)` | [Copies](copying.md) a value |
 | `is<P>(x)` | [Tests](unions.md) which member of a union a value is |
+| `has<{ … }>(x)` | [Asks](records.md#asking-for-fields) whether a value has these fields |
 | `checked(x)` | Arithmetic that [throws on overflow](numbers.md) |
 | `comptime(x)` | Evaluates [in the compiler](comptime.md). Also a bound. |
 | `unsafe(() => f(x))` | Acknowledges one [unsafe call](external.md) |
@@ -38,6 +39,13 @@ A declaration or an import with the same name comes first, in the file that has 
 | --- | --- |
 | [`Map<K, V>`](maps.md) | `new Map<K, V>()`; `m[k]`, `.count`, `.has(k)`, `.get(k)`, `.set(k, value)`, `.replace(k, value)`, `.remove(k)`, `.clear()`, `.reserve(n)` |
 | [`Set<K>`](maps.md) | `new Set<K>()`; `.count`, `.has(k)`, `.add(k)`, `.remove(k)`, `.clear()`, `.reserve(n)` |
+
+## Patterns for text
+
+| Name | Members |
+| --- | --- |
+| [`RegExp`](regular-expressions.md) | `/pattern/flags`, `new RegExp(pattern, flags)`; `.test(text)`, `.find(text)`, `.find(text, from)`, `.findAll(text)` |
+| [`Match`](regular-expressions.md#a-match) | `.text`, `.start`, `.end`, `.group(g)`, `.groupStart(g)`, `.groupEnd(g)` |
 
 ## Classes
 

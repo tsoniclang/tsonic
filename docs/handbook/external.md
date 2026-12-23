@@ -12,7 +12,7 @@ This page makes one from start to end.
 
 `native.ts` declares the function. It has no body.
 
-```ts file native.ts
+```ts file src/native.ts
 export declare function abs(value: int32): int32;
 ```
 
@@ -20,17 +20,17 @@ export declare function abs(value: int32): int32;
 
 `native.mjs` is an ordinary module of the platform, here Node. It exports each function under the name of its declaration.
 
-```js file native.mjs
+```js file src/native.mjs
 export const abs = value => Math.abs(value);
 ```
 
-It is loaded when the output is loaded, and before the program starts. The output refers to the file where it is, so both have to keep their places to each other.
+It is loaded when the output is loaded, and before the program starts. The output refers to the file where it is, so both have to keep their places to each other. If you publish the program, publish this file too. A native file of an installed library is found by the name of its package.
 
 ## The rules
 
 `native.rules.json` has one field for each function without a body.
 
-```json file native.rules.json
+```json file src/native.rules.json
 {
   "abs": {
     "fails": false,
@@ -93,7 +93,7 @@ For a `mut` parameter of a number, a text or another value without a place of it
 
 There is no positive `int32` for the smallest `int32`, so `abs` has no correct result for it. The rules say so with `"minimum"`. This makes the function unsafe: the caller has to make sure of something that the compiler cannot check in every case.
 
-```ts file magnitude.ts
+```ts file src/magnitude.ts
 import { abs } from "./native.js";
 
 export function magnitude(value: int32): int32 | null {
@@ -104,14 +104,22 @@ export function magnitude(value: int32): int32 | null {
 
 `unsafe(() => …)` is the acknowledgement. It covers this one call and changes nothing else: types, borrows and access are checked as always. It is not a block, and it cannot be put into a variable.
 
+```json file tsonic.json
+{
+    "targets": {
+        "js": { "exports": { "src/magnitude.ts": ["magnitude"] } }
+    }
+}
+```
+
 ```sh run
-npx tsonic-js --out out/app --library magnitude.ts --export magnitude
+npx tsonic-js build
 ```
 
 ```js file use.mjs
 import { readFileSync } from "node:fs";
 
-const folder = new URL("./out/app/", import.meta.url);
+const folder = new URL("./out/js/", import.meta.url);
 const [{ module }] = JSON.parse(readFileSync(new URL("manifest.json", folder), "utf8")).entries;
 const { magnitude } = await import(new URL(module, folder));
 console.log(magnitude(-5), magnitude(-2147483648));

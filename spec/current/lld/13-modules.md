@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Compiler stages](../HLD.md) · [Language](../LANGUAGE.md) · [External declarations](../BOUNDARIES.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Not built yet. A name or an operation that the text calls proposed can still change, in the design first.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Built for JavaScript. A name or an operation that the text calls proposed can still change, in the design first.
 
 How an import finds its module, and how one program has different files for different targets. What a target tells the checker about a library is in [part 14](14-descriptions.md). The rules hold for every target and every library. No library and no target has a rule of its own.
 
@@ -278,6 +278,7 @@ Two compiles. Tsonic checks the program and translates it. The compiler of the p
 | B6 | For JavaScript, `package.json` and `node_modules` stand in the root beside `tsonic.json`. The output in `out/js` and the native files belong to that one package, so an import of a library is found from there. No folder below the root has a `package.json`. |
 | B7 | A build for one target reads no project file of another target and needs none of its tools. It checks the package for this target only. Whether all targets of P1 fit is the result of one build for each. |
 | B8 | If the project has C# files, the caller runs `dotnet build` for them before step 1, because an assembly is what the reader reads. The reader compares each declaration with the compiled function. `dotnet publish` uses the same assembly, or compares its content and that of every library again and stops if one has changed. |
+| B9 | For JavaScript, the output imports a native file of the package itself by its path from the output. A native file of an installed library is imported by the name of its npm package and its path in it: `@tsonic/node-js/src/process.mjs`. So the output finds it wherever npm has put the library, also when the program is installed as a package of its own. The build asks Node for this name from the folder of the output. If Node does not find the same file, because the library lies inside of another library or its `exports` leave the file out, the path is used. Such an output works where it was built. |
 
 **The compiler on each platform.** The compiler is written in Tsonic, so it is compiled for each platform like any other program:
 
@@ -290,7 +291,7 @@ Two compiles. Tsonic checks the program and translates it. The compiler of the p
 
 **The command `tsonic`** is a small package on npm for those who have Node. `tsonic js build` starts `tsonic-js build`, with the same arguments, input, output and exit code. It looks for the program in `node_modules/.bin` of the project and then in the search path. If there is none, it says so and how to install it. It reads no settings, contains no compiler and does not depend on a flavor. Nobody needs it: `tsonic-cil build` is the same as `tsonic cil build`. It lives in the folder `launcher` of the repository `tsonic`.
 
-Each one builds for its own target. All of them have the same commands and the same messages. A project with two targets uses two of them. Until a backend can compile the compiler, its command runs on Node. That is a state of the work and not of the design: nothing in the frontend or in `command` may need Node.
+Each one builds for its own target. All of them have the same commands, `new`, `check` and `build`, and the same messages. A project with two targets uses two of them. Until a backend can compile the compiler, its command runs on Node. That is a state of the work and not of the design: nothing in the frontend or in `command` may need Node.
 
 For .NET the `.csproj` in the root is a library with the C# files and the packages from NuGet. The project in `out/cil` refers to it and contains the start of the program. So C# never refers to Tsonic by name: it gets functions as arguments.
 
@@ -320,17 +321,9 @@ These files that exist change: `names/relative` takes paths with both endings an
 
 **tsonic/command**, new. The command line of every backend, written in Tsonic. It uses our libraries `node:` and `js:` and nothing else, so it can be compiled for every platform that has them. Nothing in `src` imports it.
 
-The files stand in the folder `command`, beside `src` and not in it. All are planned.
+The files stand in the folder `command`, beside `src` and not in it. [Part 21](21-command.md) has their list, the commands `new`, `check` and `build`, the interface of a target, exit codes and messages.
 
-| File in `command` | Owns |
-| --- | --- |
-| `package` | `tsonic.json` and the form of a package, P1 to P5 |
-| `files` | the file of a module, section 4 |
-| `libraries` | finding a name, section 6 |
-| `collect` | the loop of section 7 |
-| `target` | the interface of part 14 and the check of an answer |
-
-What stays in a backend: its options, reading its libraries, the runtime, what its output has to fulfil, and starting it. For JavaScript a small entry gives `command` the arguments and the files of the computer. There is one way through `command` and no second search for modules.
+What stays in a backend: its settings, reading its libraries, the runtime, what its output has to fulfil, and starting it. For JavaScript a small entry gives `command` the arguments and the files of the computer. There is one way through `command` and no second search for modules.
 
 **tsonic/src/platform**: the frontend needs a few things that a language of a platform has to supply: lists, text, UTF-8, Unicode, wide numbers and the bits of a float. Today `bootstrap` puts 11 of these modules together, and only for JavaScript. This part moves their declarations with all their rules into one list in Tsonic, together with their tests. The code for a target is in the repository of its backend. The build of that backend puts the list and the code together into one private part of the compiler, with the place where each file came from. This part needs no library, no command line and no finished compiler. It is not found by name and no program can import it. The list with its loans and owners is the first test that a native file can say everything that the compiler relies on. The released compiler that builds the first generation keeps its own form of input.
 

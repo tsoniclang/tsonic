@@ -150,12 +150,19 @@ More than one return can wait at the same time:
 
 So a body has one result slot for the `return`s that no finalizer contains, and one for each finalizer that contains a `return`. A `return` uses the slot of the innermost finalizer around it. `ReturnExit` names the slot, and all of them belong to the root scope. Lowering makes a slot at the first `return` that needs it.
 
+Returns whose values reach the result have the type of the result. A `return` that a finalizer replaces does not count for an inferred result ([part 20](20-records-and-patterns.md#8-inferred-results)), so its value keeps a type of its own. Such returns share a slot only if the type and the access of their values are the same too:
+
+    function f(b: boolean) { try { if (b) return "a"; return 2; } finally { return; } }    // void, with a slot for a string and one for an int32
+
+The value waits in its slot and is released when the finalizer replaces it, although no caller sees it.
+
 Two returns with one slot are never alive together. A `return` leaves the finalizer that contains it. The finalizer can only run again through a finalizer around it, whose slot is another one. The depth is not enough as a name: both returns below are inside of one finalizer, and both wait.
 
     try { try { } finally { return a(); } } finally { while (true) { try { return b(); } finally { break; } } }
 
 - In a constructor every return names the slot of the object under construction, also inside of a finalizer.
-- If the result is `void` or `never`, a return names null.
+- A `return` without a value names null. If the result of the body is `void` only because a finalizer replaces the others, those with a value still name their slots.
+- **For a target.** A value that waits in a result slot can be replaced, and the slot can have another type than the result of the body. So a target keeps it in storage of the type of the slot. It writes to the place that the caller has given for a result, or returns natively, only on the edge that really leaves the body, after every finalizer and cleanup on the way. Result slots can have one number in the graph of loans. That says nothing about shared storage.
 - If the path ends in the value of a return, as in `return stop(x)` and `return 1 + stop(x)`, there is no `Leave`, and the return needs no slot.
 
 ## 5. Effects

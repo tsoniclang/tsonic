@@ -5520,6 +5520,7 @@ records/shapes:after-a-wait
 records/shapes:an-arrow-uses-both-names-of-one-field
 records/shapes:an-open-member-has-no-such-field
 records/shapes:another-type-in-one-member
+records/shapes:blocks-and-an-arrow-behind-the-field
 records/shapes:each-instance-has-its-answer
 records/shapes:every-member-has-it
 records/shapes:fields-of-two-classes-at-one-position
@@ -5529,6 +5530,8 @@ records/shapes:no-member-has-it
 records/shapes:no-method-through-a-union
 records/shapes:no-record-type
 records/shapes:one-of-two-tests
+records/shapes:one-side-of-a-value
+records/shapes:only-a-type-without-the-field
 records/shapes:only-the-fields-of-the-shape
 records/shapes:open-and-closed-members
 records/shapes:such-a-field-is-not-changed
@@ -5540,6 +5543,7 @@ records/shapes:the-operand-is-a-call
 records/shapes:the-parameter-becomes-a-union
 records/shapes:the-place-is-a-field
 records/shapes:the-same-with-equal-positions
+records/shapes:the-side-that-returns
 records/shapes:two-shapes-with-one-field-after-a-join
 records/shapes:two-tests-in-one-condition
 records/shapes:two-types-of-a-field-after-a-join
@@ -6132,6 +6136,12 @@ unions/conditional-flow:skipped-arms-still-require-types-4
 unions/conditional-flow:skipped-arms-still-require-types-5
 unions/conditional-flow:skipped-arms-still-require-types-6
 unions/conditional-flow:work-cut-through-nested-short
+unions/copies:a-list
+unions/copies:a-loan-for-change
+unions/copies:a-loan-for-change-inside-of-a-class
+unions/copies:a-loan-for-change-inside-of-a-record
+unions/copies:a-loan-for-reading-of-a-list
+unions/copies:such-a-loan-inside-of-a-class
 unions/moved-arms:excluded-arm-lends-nothing-1
 unions/moved-arms:excluded-arm-lends-nothing-2
 unions/moved-arms:moved-arm-keeps-its-value-1

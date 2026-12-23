@@ -2,7 +2,7 @@
 
 Compiled Tsonic is a set of ES modules. `manifest.json` names the functions that can be called, and how each parameter is passed.
 
-```ts file lib.ts
+```ts file src/lib.ts
 export function add(a: int32, b: int32): int32 { return a + b; }
 
 export function twice(n: int64): int64 { return n * 2; }
@@ -10,14 +10,24 @@ export function twice(n: int64): int64 { return n * 2; }
 export function raise(n: mut<int32>): void { n += 1; }
 ```
 
+The settings in `tsonic.json` name the functions.
+
+```json file tsonic.json
+{
+    "targets": {
+        "js": { "exports": { "src/lib.ts": ["add", "twice", "raise"] } }
+    }
+}
+```
+
 ```sh run
-npx tsonic-js --out out/lib --library lib.ts --export add --export twice --export raise
+npx tsonic-js build
 ```
 
 ```js file call.mjs
 import { readFileSync } from "node:fs";
 
-const folder = new URL("./out/lib/", import.meta.url);
+const folder = new URL("./out/js/", import.meta.url);
 const { entries } = JSON.parse(readFileSync(new URL("manifest.json", folder), "utf8"));
 const library = {};
 for (const { module, name } of entries) library[name] = (await import(new URL(module, folder)))[name];
@@ -44,7 +54,8 @@ node call.mjs
 | `string`, `boolean` | the same |
 | `null` | `null` |
 | A function | A function |
-| A class, a union | An object. Its form can change with any version of the compiler. |
+| A class | An object. Its form can change with any version of the compiler. |
+| A union | The value of its member. The members have to be different in JavaScript: `int32 \| string` can be passed, and `int32 \| float64` is `JS_ENTRY`. |
 
 The generated code trusts its caller. It does not check that an `int32` is a whole number in range. Check values from outside before you pass them.
 
@@ -106,7 +117,7 @@ An error leaves the function as a JavaScript exception. `throw new Error("no suc
 
 ## Workers
 
-Output made with `--worker` runs in a Node worker. There a [`Mutex`](locks.md) can be locked. An application starts its own worker. For a library, start the worker yourself and load the same output in every worker.
+Output made with the setting [`"worker": true`](install.md#settings) runs in a Node worker. There a [`Mutex`](locks.md) can be locked. An application starts its own worker. For a library, start the worker yourself and load the same output in every worker.
 
 Handles are posted with `postMessage`.
 

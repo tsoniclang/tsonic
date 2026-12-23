@@ -28,7 +28,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/builder | helpers of lowering that write common rows | |
 | core/inputs | the slots that an operation reads, in order, and the slots that `Unpack` and `UnpackList` fill | what the blocks inside it read |
-| core/walk | execution order | |
+| core/walk | execution order, and the blocks of an operation | |
 | core/edge | `Edge { operation, way }` | |
 | core/release | `Release`, `ReleaseStep`, `ReleaseList`, `ScopeExit`, `Flag` | computing them |
 | core/verified | `Facts`, and `Verified`: a body with the facts of section 6 | computing them |
@@ -42,7 +42,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | program/read-rule | `ReadRule`: what `program/nesting` asks about the moment at which a target reads | |
 | program/late-reads | the rule for a target that reads a place only when the operation runs that uses it | |
 | program/body-list | `BodyList`, one number for each instance and closure, and `SlotSpace`, one number for each slot of each body | |
-| program/order | the blocks of an operation, and all operations of a body in the order of the source | execution order, which is in `core/walk` |
+| program/order | all operations of a body in the order of the source | execution order and the blocks of an operation, which are in `core/walk` |
 | program/outline | `Outline`: the blocks of a body as a tree | |
 | program/operands | the constants that one operation reads | the slots, which are in `core/inputs` |
 | program/reach | `Reach`: what a list of entries needs from the program | what a target exports |
@@ -132,7 +132,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Choose` | test: Operand, yes, no | both write the result slot, if there is one | |
 | `Loop` | body, step | repeats until a `Leave` | |
 | `Protect` | body, handler or null, finalizer or null | Each block is one `Scope`. The handler has an error slot, which belongs to its scope and is full when the scope opens. With a finalizer, `pending` has an error while the finalizer runs. An error owes nothing, so no list releases these slots. It belongs to a scope outside that contains only the `Protect`. A pending return value is in the result slot of its `return`. | |
-| `Stop` | | stands in an instance in front of an access that cannot happen there, because the test before it has no arm. It is the last operation of its block, and no way leads from it: nothing is released and no join has it. Control never gets there, so a target writes code that ends the program, or nothing. The evaluation in the compiler treats it as a fault of the compiler. | |
+| `Stop` | | stands in an instance in front of an access that cannot happen there, because the test before it has no arm. It is the last operation of its block, and no way leads from it: nothing is released and no join has it. Control never gets there, so a target writes code that ends the program, or nothing. The rows of the operations behind it are a `Stop` each and in no block ([part 5](05-generics.md), section 5). The evaluation in the compiler treats it as a fault of the compiler. | |
 | `Leave` | exit | `ReturnExit(value)`, `BreakExit(loop)`, `ContinueExit(loop)`, `ThrowExit(value)`. `value` of a return is its [result slot](08-failure.md#result-slots), which was written before, or null if the body gives nothing. A finalizer that never ends normally can replace a return. Then the slot can have another type than the result, or there is none ([part 20](20-records-and-patterns.md#the-order-of-inferred-results)). | throw |
 
 **Union conversion.** In `Widen`, `from` describes the storage of the incoming value and `to` describes the destination. Every arm that can be active here belongs to `to`. For example, after a test excludes `A`, storage of type `A | B | C` can supply `B | C`. A target converts only the arms that both types have. The interpreter treats an active arm outside `to` as a compiler fault.

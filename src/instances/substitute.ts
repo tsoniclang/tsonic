@@ -107,7 +107,7 @@ export function substitute(fields: SharedFields, body: Body, map: Relocation): B
         result.captures.add(new Capture(map.taken(capture.value), capture.source, capture.use));
     }
     for (let i: uint32 = 0; i < rows.elements.count(); i += 1) result.elements.add(rows.elements.at(new Id<NamedElement>(i)));
-    const stops = lost.count() === 0 ? null : new Stops(rows, lost);
+    const stops = lost.count() === 0 ? null : new Stops(rows, body.root, lost);
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
         const row = rows.operations.at(new Id<OperationRow>(i));
         const closed = operation(fields, map, row.operation, result, i);
