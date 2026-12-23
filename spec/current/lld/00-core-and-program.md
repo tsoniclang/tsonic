@@ -292,6 +292,7 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | `class(type)` | `ClassLayout { fields, form, name, external }`, also for a class that only a signature or a type argument mentions. `form` says whether it is a `@reference` class, which category a class of a library has, and whether two values can be compared as objects. `external` is the id that a target gave to a class of a library, or null; a field has name, type and content, and `frozen` says whether it is declared `readonly`. A target needs that to know what code outside the program may change |
 | `interfaceLayout(type)` | `InterfaceLayout { type, name, external }` of a closed interface, also of one that only a signature mentions |
 | `cleanup(type)` | `Cleanup { hook or null, parts }` in release order, or null if a release is plain. A part is a step and its type; an array has one part for all elements, last first. A type that contains a function or an interface value has a row, even if no closure and no class behind the interface owns anything. A target may leave such a release out. |
+| `copies(type)` | whether `copy(x)` is allowed for a value of a closed type. An implicit copy needs more, so a type with an implicit copy answers yes too. It is the rule of the check, recorded when the type gets its layout. A target never works it out from the fields: a class without `Copyable` has no copy, whatever stands in it. How a copy is made stays with the target. The table below has the answers |
 | `constants()`, `constant(id)` | module, name, type and value of a module constant |
 | `value(id)` | scalar with domain and bits, text, absence, aggregate with components, filled array, or `CallableValue` |
 | `instances()`, `instance(id)` | `Instance { module, name, application, form, signature, body }`. `application` has the closed type of the class that a method or a constructor belongs to, and the closed type arguments of the function itself. The form has two answers that do not depend on each other: `waits`, whether the body can wait for a task, and `yields`, whether it gives a sequence. An async generator has both. |
@@ -303,6 +304,18 @@ Read only. All lists have a stable order that depends only on the sources. The n
 | `site(origin)` | package, module path, start and end in the source |
 | `position(module, offset)` | `Position { line, column }` of an offset in a module, both from 0. A column counts units of UTF-16. Whoever shows them to people adds one to each. |
 | `name(id)` | the written name of a slot, and where it is declared |
+
+**Which types have a copy.**
+
+| Type | `copies(type)` |
+| --- | --- |
+| number, `boolean`, `string`, absence, `RegExp` | yes |
+| class | yes if it is `Copyable` or `ImplicitlyCopyable`. The check of the declaration has looked at the fields: a loan for reading can be in such a class, a loan for change cannot |
+| record, union | yes if each field or member has a copy. A program can still copy the active member of a union without one, after a test has excluded the others. The place then has the type that is left |
+| `Shared`, `Weak` | yes: a further owner or a further observer |
+| array, slice, view, list, map, set, function, interface value, `Mutex`, `Atomic`, `Guard`, task, sequence, `Error` | no |
+
+A type without a layout, such as a number, answers by its kind. The others are recorded with the layouts, which cover every type that a slot, a place, a signature or another layout of the program names. A class, a union or a record that is not among them throws.
 
 `CallSignature { inputs, receiver, result, content, origins }`, and `Input { type, content }` with the same `Content` as a slot. `origins` is the result binding of the declaration, for clients that show or check the contract. `receiver` says that input 0 is the receiver. An origin names the receiver by null, and counts the inputs after it.
 

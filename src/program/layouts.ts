@@ -1,7 +1,7 @@
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { InstanceId } from "../core/key.js";
-import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart, InterfaceLayout, PayloadPart, RecordLayout } from "../core/layout.js";
+import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart, hidden, InterfaceLayout, laidOut, PayloadPart, RecordLayout, resource } from "../core/layout.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import type { Run } from "../core/run.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
@@ -51,7 +51,6 @@ class Reachable {
     }
 }
 
-function hidden(kind: Kind): boolean { return kind.same(kindCallable) || kind.same(kindInterface); }
 function open(kind: Kind): boolean { return kind.same(kindVariable) || kind.same(kindApplication); }
 
 // A type of a template whose values perhaps have to be finished. A value that can be copied never has to be.
@@ -62,11 +61,6 @@ function undecided(headers: Headers, type: TypeId): boolean {
 // A type of a template whose values perhaps have a release, although nobody has to finish them.
 function releasable(headers: Headers, type: TypeId): boolean {
     return open(headers.types().kind(type)) && !undecided(headers, type) && !offersCopy(headers.types(), type, implicitCopy);
-}
-
-function resource(kind: Kind): boolean {
-    return kind.same(kindShared) || kind.same(kindWeak) || kind.same(kindAtomic) || kind.same(kindMutex) || kind.same(kindGuard)
-        || produces(kind);
 }
 
 // Follow all fields for layout. A cleanup reaches its containers only along owned fields.
@@ -87,6 +81,8 @@ export class Layouts {
     private unreliable: PairIndex;
     private conceals: Reachable;
     private owners: PairIndex;
+    // Of the owners, those that have a copy all the same.
+    private written: PairIndex;
 
     constructor(bindings: Bindings) {
         this.bindings = bindings;
@@ -103,6 +99,7 @@ export class Layouts {
         this.unreliable = new PairIndex();
         this.conceals = new Reachable();
         this.owners = new PairIndex();
+        this.written = new PairIndex();
     }
 
     count(): uint32 { return this.order.count(); }
@@ -183,6 +180,11 @@ export class Layouts {
     releasesValue(type: TypeId): boolean { return this.releases.has(type); }
     readsLoans(type: TypeId): boolean { return this.reads.has(type); }
 
+    // Whether `copy(x)` is allowed for a value of the type.
+    copies(type: TypeId): boolean {
+        return this.owners.lookup(type.position, 0) === null || this.written.lookup(type.position, 0) !== null;
+    }
+
     failing(type: TypeId): boolean { return this.unreliable.lookup(type.position, 0) !== null; }
     concealing(type: TypeId): boolean { return this.conceals.has(type); }
 
@@ -191,7 +193,7 @@ export class Layouts {
     include(this: mut<Layouts>, headers: Headers, type: TypeId): void {
         const kind = headers.types().kind(type);
         if (this.answers.of(headers, this.bindings, type).same(releaseFails)) this.unreliable.insert(type.position, 0, 0);
-        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindRecord) && insideAt(kind) === null && !hidden(kind) && !resource(kind)) return;
+        if (!laidOut(kind)) return;
         const next = this.order.count();
         if (this.positions.insert(type.position, 0, next) !== null) return;
         this.order.append(type);
@@ -250,7 +252,10 @@ export class Layouts {
     expand(this: mut<Layouts>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const types = headers.types();
         const kind = types.kind(type);
-        if (!supportsCopy(types, type, implicitCopy, reports, site)) this.owners.insert(type.position, 0, 0);
+        if (!supportsCopy(types, type, implicitCopy, reports, site)) {
+            this.owners.insert(type.position, 0, 0);
+            if (supportsCopy(types, type, explicitCopy, reports, site)) this.written.insert(type.position, 0, 0);
+        }
         if (reports.stopped()) return false;
         if (hidden(kind)) {
             // Only the value knows what it owns.

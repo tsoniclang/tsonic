@@ -313,6 +313,7 @@ export class Demand {
             const hook = this.layouts.hook(headers, type);
             const instance = hook === null ? null : this.required(new InstanceKey(hook, type, noArguments));
             this.layouts.publish(headers, type, instance, rows);
+            rows.addCopy(type, this.layouts.copies(type));
         }
         for (let i: uint32 = 0; i < this.externals.count(); i += 1) {
             const id = new Id<ExternalKey>(i);
