@@ -17,6 +17,7 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 10 | the compiler compiles itself | [10-self-build.md](10-self-build.md) | agreed |
 | 2 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) | agreed |
 | | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) | agreed |
+| | modules, libraries and targets: how an import finds its module and its types | [13-modules.md](13-modules.md) | proposed |
 | | JavaScript tree, printer, runtime, project | `docs/design/output.md` in tsonic-javascript | |
 
 ## Contents of a file
