@@ -1,3 +1,4 @@
+import type { PatternText } from "../patterns/pattern.js";
 import { NameRole, Primitive, StaticAtom, Modifier, Literal, LoopExit } from "./leaves.js";
 import type { Siblings } from "./children.js";
 import { is, type ImplicitlyCopyable } from "../platform/core.js";
@@ -36,7 +37,7 @@ export class Module implements ImplicitlyCopyable {
     constructor(items: Siblings) { this.items = items; }
 }
 
-export type Production = Module | Identifier | TextLiteral | ModulePath | Literal | Modifier | LoopExit
+export type Production = Module | Identifier | TextLiteral | PatternText | ModulePath | Literal | Modifier | LoopExit
     | Primitive | StaticAtom | Expression | Statement | TypeSyntax | Declaration;
 
 // What stands before a function, a method or an arrow. Null for an ordinary one and for anything else.

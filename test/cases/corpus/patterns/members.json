@@ -1,0 +1,211 @@
+{
+  "rules": [
+    {
+      "rule": "A pattern is a value of the language",
+      "cases": [
+        {
+          "name": "made-from-texts",
+          "source": "export function run(t: string): boolean { return new RegExp(\"a\").test(t) && new RegExp(\"a\", \"i\").test(t); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "without-a-text",
+          "source": "export function run(t: string): boolean { return new RegExp().test(t); }",
+          "library": true,
+          "refused": [{"code": "CALL02", "at": "new RegExp()", "start": 49, "end": 61, "related": [{"at": "RegExp", "start": 53, "end": 59}]}]
+        },
+        {
+          "name": "with-type-arguments",
+          "source": "export function run(t: string): boolean { return new RegExp<int32>(\"a\").test(t); }",
+          "library": true,
+          "refused": [{"code": "SIG03", "at": "RegExp<int32>", "start": 53, "end": 66, "related": []}]
+        },
+        {
+          "name": "copied-by-itself",
+          "source": "export function run(t: string): boolean { const r = /a/; const s = r; return r.test(t) && s.test(t); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-constant-of-the-module",
+          "source": "const r = /a\\/b/i;\nconst all = [/a/, /[\\p{P}\\p{S}]/];\nexport function run(t: string): boolean { return r.test(t) && all[1].test(t); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-field-and-a-value-of-a-map",
+          "source": "class Names { one: RegExp; all: Map<string, RegExp>; constructor() { this.one = /a/; this.all = new Map<string, RegExp>(); } }\nexport function run(t: string): boolean { let n = new Names(); n.all.set(\"a\", /a/s); const f = n.all.get(\"a\"); return f !== null && f.test(t) && n.one.test(t); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "not-compared",
+          "source": "export function run(t: string, r: RegExp): boolean { return r === r; }",
+          "library": true,
+          "refused": [{"code": "BODY03", "at": "r", "start": 60, "end": 61, "related": []}]
+        },
+        {
+          "name": "no-key",
+          "source": "export function run(): void { const m = new Map<RegExp, int32>(); }",
+          "library": true,
+          "refused": [{"code": "MAP01", "at": "RegExp", "start": 48, "end": 54, "related": [{"at": "Map", "start": 44, "end": 47}]}]
+        },
+        {
+          "name": "no-such-member",
+          "source": "export function run(t: string, r: RegExp): string { return r.source; }",
+          "library": true,
+          "refused": [{"code": "FIELD04", "at": "source", "start": 61, "end": 67, "related": []}]
+        },
+        {
+          "name": "not-run-while-building",
+          "source": "const x = /a/.test(\"a\");\nexport function run(t: string): boolean { return x; }",
+          "library": true,
+          "refused": [{"code": "CONST03", "at": "x", "start": 6, "end": 7, "related": [{"at": "/a/.test(\"a\")", "start": 10, "end": 23}]}]
+        },
+        {
+          "name": "not-made-while-building",
+          "source": "const x = new RegExp(\"a\");\nexport function run(t: string): boolean { return x.test(t); }",
+          "library": true,
+          "refused": [{"code": "CONST03", "at": "x", "start": 6, "end": 7, "related": [{"at": "new RegExp(\"a\")", "start": 10, "end": 25}]}]
+        },
+        {
+          "name": "on-another-thread",
+          "source": "async function find(t: owned<string>, r: owned<RegExp>): Task<boolean> { return r.test(t); }\nexport async function run(t: owned<string>): Task<boolean> { return await find(t, /a/); }",
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "A match keeps what it needs",
+      "cases": [
+        {
+          "name": "its-members",
+          "source": "export function run(t: string): Position { const m = /a/.find(t, t.start); return m === null ? t.end : m.text === \"a\" ? m.start : m.end; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "groups-by-number-and-name",
+          "source": "export function run(t: string): string { const m = /(?<y>a)/.find(t); return m === null ? \"\" : (m.group(1) ?? m.group(\"y\") ?? \"\"); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "groups-by-variables",
+          "source": "export function run(t: string): string { const m = /(a)/.find(t); const n: uint32 = 1; const k = \"y\"; return m === null ? \"\" : (m.group(n) ?? m.group(k) ?? \"\"); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-places-of-a-group",
+          "source": "export function run(t: string): Position | null { const m = /(?<y>a)/.find(t); return m === null ? null : (m.groupStart(\"y\") ?? m.groupEnd(1)); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-group-by-a-truth-value",
+          "source": "export function run(t: string): string { const m = /(?<y>a)/.find(t); return m === null ? \"\" : (m.group(true) ?? \"\"); }",
+          "library": true,
+          "refused": [{"code": "CALL03", "at": "true", "start": 104, "end": 108, "related": []}]
+        },
+        {
+          "name": "is-not-copied",
+          "source": "export function run(t: string): string { const m = /a/.find(t); if (m === null) return \"\"; const n = m; return n.text; }",
+          "library": true,
+          "refused": [{"code": "BODY04", "at": "m", "start": 101, "end": 102, "related": [{"at": "m", "start": 47, "end": 48}]}]
+        },
+        {
+          "name": "kept-from-a-loop",
+          "source": "export function run(t: string): string { let last: Match | null = null; for (const m of /a/.findAll(t)) last = move(m); return last === null ? \"\" : last.text; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "not-made-by-a-program",
+          "source": "export function run(): void { const m = new Match(); }",
+          "library": true,
+          "refused": [{"code": "BIND04", "at": "Match", "start": 44, "end": 49, "related": []}]
+        },
+        {
+          "name": "a-class-with-this-name",
+          "source": "class Match { x: int32; constructor() { this.x = 1; } }\nexport function run(): int32 { return new Match().x; }",
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "Texts take a pattern where they take a text",
+      "cases": [
+        {
+          "name": "split",
+          "source": "export function run(t: string): uint32 { return t.split(/,\\s*/).count + t.split(\"a\").count; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "replace-by-a-text",
+          "source": "export function run(t: string): string { return t.replace(/a/, \"b\") + t.replaceAll(/a/, \"$&\"); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "replace-by-an-arrow",
+          "source": "export function run(t: string): string { return t.replace(/a/, (m) => m.text.upper()) + t.replaceAll(/a/, (m) => \"x\"); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "replace-by-one-of-two-arrows",
+          "source": "export function run(t: string): string { return t.replaceAll(/a/, t.isEmpty ? (m) => m.text : ((m) => \"x\")); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "replace-by-a-function",
+          "source": "function up(m: Match): string { return m.text; }\nexport function run(t: string): string { const by = (m: Match): string => \"x\"; return t.replace(/a/, up) + t.replaceAll(/a/, by); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "replace-by-a-function-that-fails",
+          "source": "export function run(t: string): string { return t.replaceAll(/a/, (m) => { if (m.text === \"a\") throw new Error(\"no\"); return \"\"; }); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-pattern-in-its-own-function",
+          "source": "export function run(t: string): string { const r = /a/; return t.replaceAll(r, (m) => m.text.replaceAll(r, \"b\")); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-function-that-changes-something",
+          "source": "export function run(t: string): uint32 { let n: uint32 = 0; const s = t.replaceAll(/a/, (m) => { n += 1; return \"\"; }); return n; }",
+          "library": true,
+          "refused": [{"code": "ARROW02", "at": "(m) => { n += 1; return \"\"; }", "start": 88, "end": 117, "related": [{"at": "(m) => { n += 1; return \"\"; }", "start": 88, "end": 117}]}]
+        },
+        {
+          "name": "replace-by-a-number",
+          "source": "export function run(t: string): string { return t.replaceAll(/a/, 5); }",
+          "library": true,
+          "refused": [{"code": "CALL03", "at": "5", "start": 66, "end": 67, "related": []}]
+        },
+        {
+          "name": "a-function-with-a-number",
+          "source": "export function run(t: string): string { return t.replaceAll(/a/, (m) => 5); }",
+          "library": true,
+          "refused": [{"code": "BODY02", "at": "5", "start": 73, "end": 74, "related": [{"at": "(m) => 5", "start": 66, "end": 74}]}]
+        },
+        {
+          "name": "replace-a-text",
+          "source": "export function run(t: string): string { return t.replaceAll(\"a\", \"b\"); }",
+          "library": true,
+          "refused": [{"code": "CALL03", "at": "\"a\"", "start": 61, "end": 64, "related": []}]
+        }
+      ]
+    }
+  ]
+}

@@ -4,7 +4,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
-import { libraryError } from "../names/standard.js";
+import { libraryError, libraryRegExp } from "../names/standard.js";
 import type { Bindings } from "../names/scopes.js";
 import { BinderValue, ClassValue, Family, firstSource, LocalValue, ParameterValue, type ValueBinding } from "../names/symbol.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -258,6 +258,7 @@ export class Invocation implements ImplicitlyCopyable {
             return null;
         }
         if (is<CoreDeclaration>(value) && value.denotes(libraryError)) return this.error(context, target, reports);
+        if (is<CoreDeclaration>(value) && value.denotes(libraryRegExp)) return this.pattern(context, target, reports);
         if (is<CoreDeclaration>(value) && creates(value)) return this.resource(context, target, value, reports);
         if (!is<ClassValue>(value)) {
             const related = named(context, rows, value);
@@ -292,6 +293,17 @@ export class Invocation implements ImplicitlyCopyable {
         return NewError.select(context);
     }
 
+    private pattern(context: mut<Context>, target: NodeId, reports: mut<Reports>): ResourceUse | null {
+        const syntax = context.bindings.syntax();
+        const types = syntax.childCount(target) - 1;
+        if (types !== 0) {
+            reports.report(Finding.difference(issueSIG03, syntax.span(target), null, 0, types));
+            return null;
+        }
+        // The flags can be left out.
+        return this.arity(syntax, target, this.count() === 2 ? 2 : 1, reports) ? ResourceUse.pattern(context) : null;
+    }
+
     private resource(context: mut<Context>, target: NodeId, value: CoreDeclaration, reports: mut<Reports>): ResourceUse | null {
         const syntax = context.bindings.syntax();
         const types = syntax.childCount(target) - 1;
@@ -308,7 +320,7 @@ export class Invocation implements ImplicitlyCopyable {
     // A member of a library type. Its type arguments come first, because the member has none.
     member(context: mut<Context>, rows: TypedRows, callee: NodeId, target: ResourceMember, reports: mut<Reports>): ResourceUse | null {
         const syntax = context.bindings.syntax();
-        const count = target.offer.expects(this.count());
+        const count = target.offer.form.expects(this.count());
         if (!this.noTypeArguments(syntax, callee, reports) || !this.runtimeArity(syntax, callee, count, reports)) return null;
         return ResourceUse.member(context, rows, target, reports);
     }
@@ -317,7 +329,7 @@ export class Invocation implements ImplicitlyCopyable {
     named(context: mut<Context>, owner: CoreDeclaration, name: NodeId, reports: mut<Reports>): ResourceUse | null {
         const syntax = context.bindings.syntax();
         const offer = namedOffer(context, owner, name, reports);
-        if (offer === null || !this.arity(syntax, name, offer.expects(this.count()), reports)) return null;
+        if (offer === null || !this.arity(syntax, name, offer.form.expects(this.count()), reports)) return null;
         return ResourceUse.named(context, owner, offer, name, reports);
     }
 

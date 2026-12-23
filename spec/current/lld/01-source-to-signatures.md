@@ -97,7 +97,6 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | --- | --- | --- |
 | syntax/terminals | Unique terminal labels for token tests and diagnostics | decoded text |
 | syntax/token | Terminal, escaped name or quoted string, with token position | interning |
-| syntax/characters | Character and identifier predicates | advancing the scanner |
 | syntax/escapes | Escape decoding and first invalid range | accepting an invalid name |
 | syntax/numbers | Radix digits, separators, fractions and exponents | rounding |
 | syntax/punctuation | Punctuation and contextual angle splitting | expression precedence |

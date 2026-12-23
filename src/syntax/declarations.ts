@@ -21,6 +21,7 @@ import { binding, failure, unsupported, keyword, reserved, word } from "./gramma
 import { readModuleList } from "./modules.js";
 import { builtin, readBound, readType, typeParameters } from "./types.js";
 import { Scanner } from "./scan.js";
+import { Skim } from "./skim.js";
 import { readConstant } from "./statements.js";
 import { SyntaxBuilder } from "./builder.js";
 import type { FileTree } from "./file-tree.js";
@@ -219,7 +220,9 @@ class Parser {
     private recover(this: mut<Parser>, reports: mut<Reports>): boolean {
         let depth = this.depth;
         this.scanner.leaveTemplates();
+        let skim = new Skim(false);
         while (true) {
+            skim.pass(this.scanner);
             const kind = this.scanner.kind();
             if (kind.same(tokenEnd) || kind.same(tokenOther)) return false;
             if (depth === 0 && (keyword(this.scanner, "const") || kind.same(tokenExport) || kind.same(tokenFunction)
