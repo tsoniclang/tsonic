@@ -214,11 +214,12 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | operator | the same operator, or a method with a name |
 | iteration | the interface that `for…of` uses |
 | asynchronous result | `Task<T>` with `protocol` |
+| `any`, `unknown`, `object` | `Unknown` |
 | text | `string`. The link says how it is converted. A loan never points into a converted text. |
 
 **`protocol`** says, for the call, for the settling and for the close: what runs, what can fail, which inputs are taken, on which thread it settles, and who owns a result that nobody received. A native result without a way to close it is accepted only where the program cannot close it. The exact values are fixed with the design of async methods in [part 9](09-concurrency.md). Until then asynchronous functions are left out.
 
-**Left out, with this reason:** needs a subclass; the type is only known when the program runs (`any`, `object`, `dynamic`); not possible with NativeAOT; a loan goes to a place that the description cannot name; absence inside absence would be lost; two overloads have the same form in Tsonic; a bound has no form in Tsonic; a macro; a type that cannot be moved.
+**Left out, with this reason:** needs a subclass; members of `dynamic`, and reflection; not possible with NativeAOT; a loan goes to a place that the description cannot name; absence inside absence would be lost; two overloads have the same form in Tsonic; a bound has no form in Tsonic; a macro; a type that cannot be moved.
 
 **Names.** The spelling of the library stays. If Tsonic cannot have it, one rule makes the name on every platform: a nested type is `Outer_Inner`; if one name stands for several types with a different number of type parameters, those with parameters get the number, as in `Comparer_1`. If that name exists too, the type is left out. A message shows the native name as well.
 
@@ -234,10 +235,10 @@ The facts are shortened to what is special.
         constructor(path: string);
         Write(value: string): void;
         Write(value: int32): void;
+        Write(value: Unknown): void;   // object
         Flush(): void;
     }
     facts     Stream, StreamWriter: category handle, contains nothing
-    omitted   StreamWriter.Write(object): the type is only known when the program runs
 
 **Rust.** `fn first(&self) -> Option<&u8>`, `fn slot(&mut self, i: usize) -> &mut u8`, and `fn save<'a>(to: &mut Option<&'a i32>, from: &'a i32)`:
 
@@ -321,10 +322,10 @@ First steps:
 3. One call of an npm package through the real selection of the backend.
 4. Then handles, closed type arguments, functions as inputs, `protocol`, each with its proofs.
 
-## 12. Open
+## 12. Decided and open
 
-1. **Loading an npm package.** Most packages do nothing that can be noticed, and none of them says so. Proposal: what a library of the platform does while it is loaded is outside the promises of the language. In return: it is loaded before `main`, in the order of the platform; it cannot reach the program at that time, because the program has given it nothing; an error while loading ends the program before `main`; an import of types alone, and a description, load nothing; which libraries are loaded follows from the imports and not from what the output leaves out. For native files and shared libraries the strict rule stays, also for what they import. This changes LANGUAGE and BOUNDARIES.
-2. **A closed type for unknown values**, for `any` and `object`: it can be held and passed on, and only a check gives a number, a text or a handle. Without it, such functions are left out.
+1. **Loading an npm package** (decided on 2026-12-23). Most packages do nothing that can be noticed, and none of them says so. So what a library of the platform does while it is loaded is outside the promises of the language. In return: it is loaded before `main`, in the order of the platform; it cannot reach the program at that time, because the program has given it nothing; an error while loading ends the program before `main`; an import of types alone, and a description, load nothing; which libraries are loaded follows from the imports and not from what the output leaves out. For native files and shared libraries the strict rule stays, also for what they import. This changes LANGUAGE and BOUNDARIES.
+2. **A closed type for unknown values** (decided on 2026-12-23), for `any` and `object`: `Unknown`, in [part 15](15-iteration-and-async.md), section 6.
 3. An error of a library becomes an `Error` with a text. A program cannot ask which kind it was.
 4. Whether type parameters for associated types can be inferred.
 
