@@ -288,5 +288,5 @@ The reference is the released compiler `@tsonic/javascript` 0.2.0. Nothing in `s
 3. Every rule of the language has an owner and a case.
 4. The generations of the self build are identical ([self build](lld/10-self-build.md)).
 5. Time and memory of a build are measured and acceptable. Work that nobody needs is removed. The design is not changed for speed: no second path, no special case, and no copy of data without a clear owner.
-6. The architecture test passes: order of the folders, no cycles, size and inputs of functions, no strings or numbers as kinds, no unused imports.
+6. The architecture test passes: order of the folders, no cycles, size and inputs of functions, no strings or numbers as kinds, no import, local or private member without a use.
 7. Specification, guides, READMEs and examples describe this structure.
