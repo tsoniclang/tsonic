@@ -90,6 +90,24 @@ export class ArrayLiteral implements ImplicitlyCopyable {
     constructor(elements: Siblings) { this.elements = elements; }
 }
 
+// `{ name: value }`
+export class RecordLiteral implements ImplicitlyCopyable {
+    readonly fields: Siblings;
+
+    constructor(fields: Siblings) { this.fields = fields; }
+}
+
+// In `{ name }` both have the same place.
+export class FieldValue implements ImplicitlyCopyable {
+    readonly name: Child;
+    readonly value: Child;
+
+    constructor(name: Child, value: Child) {
+        this.name = name;
+        this.value = value;
+    }
+}
+
 // The texts and the expressions between two backquotes, in their order.
 export class Template implements ImplicitlyCopyable {
     readonly parts: Siblings;
@@ -111,4 +129,5 @@ export class Arrow implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Unary | Binary | Conditional | Member | Index | Call | Construct | ArrayLiteral | Template | Arrow;
+export type Expression = Unary | Binary | Conditional | Member | Index | Call | Construct | ArrayLiteral | RecordLiteral
+    | FieldValue | Template | Arrow;

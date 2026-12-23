@@ -29,12 +29,10 @@ import { ParsedFile } from "./file.js";
 
 class Parser {
     private scanner: Scanner;
-    private depth: uint32;
     // Only the headers of this file count.
     private readonly headers: boolean;
 
     constructor(unit: UnitSource, cursor: mut<SourceCursor>) {
-        this.depth = 0;
         this.headers = unit.form();
         this.scanner = new Scanner(unit.key(), unit.text(), cursor);
     }
@@ -44,7 +42,6 @@ class Parser {
         let complete = true;
         if (!this.scanner.scan(reports)) return null;
         while (!this.scanner.kind().same(tokenEnd)) {
-            this.depth = 0;
             if (!this.declaration(builder, reports)) {
                 if (reports.stopped()) return null;
                 complete = false;
@@ -135,7 +132,6 @@ class Parser {
         const head = new ContractHeader(decorator, name, types, claims);
         const first = events.rootCount();
         if (!this.scanner.kind().same(tokenLBrace)) return failure(this.scanner, reports, "LBrace", form);
-        this.depth = 1;
         if (!this.scanner.scan(reports)) return false;
         while (!this.scanner.kind().same(tokenRBrace)) {
             const marked = !contract && (this.scanner.kind().same(tokenAt) || this.scanner.kind().same(tokenStar));
@@ -146,10 +142,7 @@ class Parser {
             let members = new Members(this.scanner, external, this.headers);
             if (contract) {
                 if (!members.requirement(events, reports)) return false;
-            } else if (!members.member(events, reports)) {
-                this.depth += members.unclosed;
-                return false;
-            }
+            } else if (!members.member(events, reports)) return false;
         }
         const members = new Children(events, 0).from(first);
         const data = new Contract(contract ? contractInterface : external ? contractExternalClass : contractClass, head, members, exported);
@@ -172,10 +165,7 @@ class Parser {
         }
         if (keyword(this.scanner, "const")) {
             let events = new Completions();
-            const unmatched = readConstant(this.scanner, events, start, exported, reports);
-            if (unmatched === null) return builder.appendItem(move(events), reports);
-            this.depth = unmatched;
-            return false;
+            return readConstant(this.scanner, events, start, exported, reports) && builder.appendItem(move(events), reports);
         }
         const types = keyword(this.scanner, "type");
         if (types && !this.scanner.scan(reports)) return false;
@@ -212,7 +202,6 @@ class Parser {
         if (!binding(this.scanner, events, reports)) return false;
         let reader = new Members(this.scanner, external, this.headers);
         if (!reader.callable(routineFunction, new Opening(start, 0, plain, exported, modifier), name, events, reports)) {
-            this.depth = reader.unclosed;
             return false;
         }
         if (!builder.appendItem(move(events), reports)) return false;
@@ -220,8 +209,8 @@ class Parser {
     }
 
     private recover(this: mut<Parser>, reports: mut<Reports>): boolean {
-        let depth = this.depth;
         this.scanner.leaveTemplates();
+        let depth = this.scanner.braces;
         let skim = new Skim(false);
         while (true) {
             skim.pass(this.scanner);
@@ -235,7 +224,12 @@ class Parser {
             if (kind.same(tokenLBrace)) depth += 1;
             if (kind.same(tokenRBrace)) {
                 if (depth > 0) depth -= 1;
-                if (depth === 0) return this.scanner.scan(reports);
+                if (depth === 0) {
+                    if (!this.scanner.scan(reports)) return false;
+                    // After the braces of a type or of parts, the head of the declaration goes on.
+                    if (word(this.scanner.kind()) || this.scanner.kind().same(tokenEnd)) return true;
+                    continue;
+                }
             }
             if (!this.scanner.scan(reports)) return false;
         }

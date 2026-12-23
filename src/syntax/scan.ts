@@ -47,12 +47,14 @@ export class Bookmark implements ImplicitlyCopyable {
     readonly start: uint32;
     readonly lineBefore: boolean;
     readonly token: Token;
+    readonly braces: uint32;
 
-    constructor(cursor: CursorMark, start: uint32, lineBefore: boolean, token: Token) {
+    constructor(cursor: CursorMark, start: uint32, lineBefore: boolean, token: Token, braces: uint32) {
         this.cursor = cursor;
         this.start = start;
         this.lineBefore = lineBefore;
         this.token = token;
+        this.braces = braces;
     }
 }
 
@@ -69,6 +71,8 @@ export class Scanner {
     private outermost: Bookmark | null;
     // Where the last pattern ends.
     private slash: uint32;
+    // The braces that are open in front of the current token.
+    braces: uint32;
 
     constructor(key: owned<ModuleKey>, source: owned<SourceText>, cursor: mut<SourceCursor>) {
         this.key = key;
@@ -81,6 +85,7 @@ export class Scanner {
         this.inside = 0;
         this.outermost = null;
         this.slash = 0;
+        this.braces = 0;
     }
 
     private token(): Token {
@@ -149,7 +154,7 @@ export class Scanner {
     }
 
     bookmark(): Bookmark {
-        return new Bookmark(this.cursor.mark(), this.tokenStart, this.breakBefore, this.token());
+        return new Bookmark(this.cursor.mark(), this.tokenStart, this.breakBefore, this.token(), this.braces);
     }
 
     restore(this: mut<Scanner>, saved: Bookmark): void {
@@ -157,6 +162,15 @@ export class Scanner {
         this.current = saved.token;
         this.tokenStart = saved.start;
         this.breakBefore = saved.lineBefore;
+        this.braces = saved.braces;
+    }
+
+    // Counts the current token when the scanner goes on from it.
+    private leave(this: mut<Scanner>): void {
+        if (this.current === null) return;
+        const kind = this.kind();
+        if (kind.same(tokenLBrace)) this.braces += 1;
+        if (kind.same(tokenRBrace) && this.braces !== 0) this.braces -= 1;
     }
 
     beginCallAngles(this: mut<Scanner>): boolean {
@@ -214,6 +228,7 @@ export class Scanner {
 
     private readToken(this: mut<Scanner>): DiagnosticCode | UnknownEscape | null {
         if (this.current !== null && this.kind().same(tokenEnd)) return null;
+        this.leave();
         this.breakBefore = false;
         while (true) {
             this.tokenStart = this.cursor.position();
@@ -288,7 +303,8 @@ export class Scanner {
             else reports.lexical(quoted === null ? issueSYN09 : issueSYN10, this.range(start, this.end()));
             return null;
         }
-        if (!quoted.open) this.inside -= 1;
+        if (quoted.open) this.braces += 1;
+        else this.inside -= 1;
         return new TemplatePiece(text, this.range(begin, this.cursor.position()), quoted.open);
     }
 
@@ -302,8 +318,11 @@ export class Scanner {
 
     // Goes to the end of a piece of a template. Whether an expression follows.
     passPiece(this: mut<Scanner>): boolean {
+        this.leave();
         this.current = tokenTemplate;
-        return passedText(this.source, this.cursor);
+        const open = passedText(this.source, this.cursor);
+        if (open) this.braces += 1;
+        return open;
     }
 
     // The text between the slashes. The first one is in the current token, and the flags are read too.

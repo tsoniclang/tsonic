@@ -25,12 +25,14 @@ class Lines implements SourceIndex {
 
 class Origin {
     readonly parameter: uint32 | null;
+    readonly inputDepth: uint32 | null;
     readonly shape: OriginExtent;
     readonly access: ResultMode;
     readonly fields: uint32;
     constructor(binding: ResultBinding, index: uint32) {
         const path = binding.at(index);
         this.parameter = path.parameter;
+        this.inputDepth = path.inputDepth;
         this.shape = path.shape;
         this.access = path.access;
         this.fields = path.fieldCount();

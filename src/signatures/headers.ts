@@ -98,7 +98,7 @@ export class HeaderTasks {
                 if (!this.signatures.declareAggregate(bindings, definition, id, this.table, reports)) return false;
             }
         }
-        if (!declareLayouts(bindings, this.table.layouts, reports)) return false;
+        if (!declareLayouts(bindings, this.table, reports)) return false;
         // The contract of an external operation asks which classes are copied.
         this.claims = declareCapabilities(bindings, this.table, reports);
         if (this.claims === null) return false;
@@ -384,7 +384,7 @@ export class HeaderTasks {
         const node = syntax.definition(id.position);
         const routine = syntax.production(node);
         if (!is<Routine>(routine)) throw new Error("Expected routine result");
-        return routine.result.of(node);
+        return routine.written().of(node);
     }
 
     private inputDomain(this: mut<HeaderTasks>, input: StaticInput): TypeId | null {

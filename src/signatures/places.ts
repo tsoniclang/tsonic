@@ -210,7 +210,7 @@ export function resultPlaces(bindings: Bindings, headers: mut<Headers>, declarat
     let reader = new Reader(syntax.span(node));
     // A constructor has no written result.
     if (!is<Routine>(form)) appendRow(reader.places, new Place(null, type, valueMode, false));
-    else if (!reader.read(bindings, headers, form.result.of(node), reports)) return null;
+    else if (!reader.read(bindings, headers, form.written().of(node), reports)) return null;
     if (reached) appendRow(reader.places, new Place(null, type, valueMode, true));
     return move(reader).finish();
 }

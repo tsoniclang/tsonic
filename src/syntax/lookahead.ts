@@ -1,10 +1,68 @@
 import type { mut, uint32 } from "../platform/core.js";
-import { word } from "./grammar.js";
+import { keyword, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 import { Skim } from "./skim.js";
-import { tokenArrow, tokenBooleanType, tokenColon, tokenComma, tokenEnd, tokenGreater, tokenLBrace,
+import { tokenArrow, tokenAssign, tokenBooleanType, tokenColon, tokenComma, tokenEnd, tokenGreater, tokenLBrace,
     tokenLBracket, tokenLess, tokenLParen, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen,
-    tokenSemicolon, tokenSlash, tokenSlashAssign, tokenTemplate, tokenWord, type Terminal } from "./terminals.js";
+    tokenSemicolon, tokenSlash, tokenSlashAssign, tokenSpread, tokenTemplate, tokenWord, type Terminal } from "./terminals.js";
+
+// Whether the parts of a value begin here, as in `{ name }` and `[first]`.
+export function beginsParts(kind: Terminal): boolean { return kind.same(tokenLBrace) || kind.same(tokenLBracket); }
+
+// Goes behind the parts of an input. Null if these brackets can also be a value. No value has a default, and no part has another
+// token without one, so each token is read once.
+function passParts(scanner: mut<Scanner>): boolean | null {
+    let depth: uint32 = 0;
+    while (true) {
+        const kind = scanner.kind();
+        if (beginsParts(kind)) depth += 1;
+        else if (kind.same(tokenRBrace) || kind.same(tokenRBracket)) depth -= 1;
+        else if (kind.same(tokenAssign)) return true;
+        else if (!word(kind) && !kind.same(tokenComma) && !kind.same(tokenColon) && !kind.same(tokenSpread)) return false;
+        if (!scanner.preview()) return false;
+        if (depth === 0) return null;
+    }
+}
+
+// Goes behind the brackets that begin here.
+function passBrackets(scanner: mut<Scanner>): boolean {
+    let skim = new Skim(true);
+    let depth: uint32 = 0;
+    while (true) {
+        const kind = scanner.kind();
+        if (kind.same(tokenEnd)) return false;
+        if (kind.same(tokenLParen) || beginsParts(kind)) depth += 1;
+        if (kind.same(tokenRParen) || kind.same(tokenRBracket) || kind.same(tokenRBrace)) depth -= 1;
+        skim.pass(scanner);
+        if (!scanner.preview()) return false;
+        if (depth === 0) return true;
+    }
+}
+
+// Whether `[a, b] = ` or `({ a, b } = ` begins here.
+export function assignsParts(scanner: mut<Scanner>): boolean {
+    const group = scanner.kind().same(tokenLParen);
+    if (!group && !scanner.kind().same(tokenLBracket)) return false;
+    const saved = scanner.bookmark();
+    const begins = !group || (scanner.preview() && scanner.kind().same(tokenLBrace));
+    const answer = begins && passBrackets(scanner) && scanner.kind().same(tokenAssign);
+    scanner.restore(saved);
+    return answer;
+}
+
+// Whether `const item of` begins here, with a name or with parts.
+export function beginsVisit(scanner: mut<Scanner>): boolean {
+    if (!keyword(scanner, "const") && !keyword(scanner, "let")) return false;
+    const saved = scanner.bookmark();
+    let answer = scanner.preview();
+    if (answer) {
+        if (beginsParts(scanner.kind())) answer = passBrackets(scanner);
+        else answer = word(scanner.kind()) && scanner.preview();
+    }
+    answer = answer && keyword(scanner, "of");
+    scanner.restore(saved);
+    return answer;
+}
 
 // A colon after a single parenthesized name leaves the question open.
 // In a conditional the colon can introduce the alternative.
@@ -12,8 +70,13 @@ function parameterHead(scanner: mut<Scanner>): boolean | null {
     if (!scanner.preview()) return false;
     if (scanner.kind().same(tokenRParen)) return true;
     while (!scanner.kind().same(tokenRParen)) {
-        if (!scanner.kind().same(tokenWord) && !scanner.kind().same(tokenBooleanType)) return false;
-        if (!scanner.preview()) return false;
+        if (beginsParts(scanner.kind())) {
+            const answer = passParts(scanner);
+            if (answer !== null) return answer;
+        } else {
+            if (!scanner.kind().same(tokenWord) && !scanner.kind().same(tokenBooleanType)) return false;
+            if (!scanner.preview()) return false;
+        }
         if (scanner.kind().same(tokenColon)) return true;
         if (!scanner.kind().same(tokenComma)) break;
         if (!scanner.preview()) return false;

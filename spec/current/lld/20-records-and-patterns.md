@@ -109,7 +109,8 @@ What counts is the value, not how it is written: a call can give a loan, and `fl
 - **Default:** for a field it means `part ?? default`, with the rules of `??`: it is used if the field is `null`, and the name has the type without `null`. So `const { file = open() } = row` is an error while `row` is only lent, because one name would hold a loan or an owner (BODY04 today). For an element it is used if the position does not exist, and an element that is `null` stays `null`. It is evaluated only if it is used. A default for a part that can never be missing is an error.
 - **The rest:** `...others` is a record of the public fields without a name, `...tail` a list, also from an array. Both own their contents, so they need a new value on the right. The rest stands at the end and is a single name. A record rest without any field is an error, because `{}` is no type. An empty `tail` is an empty list. What has to be finished has to be finished in the rest too.
 - **Order:** the right side is evaluated once, then the parts from left to right with their defaults. If a step fails, the names that have a value are released in reverse order and then what is left of the source.
-- **Places:** `const`, `let`, assignments, inputs of functions, methods and arrows, and loops. An input keeps its position, its written type and its access, and the parts are taken when the body begins. If a result depends on the input, the input needs a name for the origin.
+- **Constants of a module:** `const { width, height } = size;` and `export const [low, high] = limits;` make one constant for each name. The right side is evaluated once, and the value of each constant is its part of that value, with its default. Each name is exported if the declaration is. Two equal names, the order of evaluation and cycles have the rules of other constants: a cycle through one of the names is a cycle through the declaration.
+- **Places:** `const`, also of a module, `let`, assignments, inputs of functions, methods and arrows, and loops. An input keeps its position, its written type and its access, and the parts are taken when the body begins. If a result depends on the input, the input needs a name for the origin.
 - **Loops:** the item is a place for an array, a list, a slice and `Indexed`, and a new value for a `Sequence` or an `AsyncSequence`. The names end before the loop goes on.
 - **Maps:** an entry is no value (MAP02), so `{ key, value }` in the head of a loop over a map is a rule of its own: the two names of the entry, each once, one can be left out, with another name or a pattern below them. There is no default and no rest.
 - **Waiting:** a name that holds a loan cannot be used after an `await` or a `yield` (SUSPEND03). A copied part can.
@@ -152,11 +153,18 @@ What counts is the value, not how it is written: a call can give a loan, and `fl
 
 ### Records
 
-A record type is a row in `types` with its fields in the order of positions: name and type. The row is the identity. The order of a literal stays in the typed tree. A shape in a bound or in `has` is the same row, read as a requirement. A record has a `RecordLayout` in `Program` with the same `Field` rows as a class, without a declaration, a hook or `@reference`. `Begin`, the writes in the order of the source and `Complete` make it, so an unfinished record is released as an unfinished object is ([part 3](03-ownership.md#3-releases)).
+A record type is a row in `types` with its fields in the order of positions: name and type. The row is the identity. The order of a literal stays in the typed tree. A shape in a bound or in `has` is the same row, read as a requirement. A record has a `RecordLayout` in `Program` with the same `Field` rows as a class, without a declaration, a hook or `@reference`. The origin of such a field is null. `fieldsOf` gives the fields of a class or a record, for readers that do not care which of the two it is. Walks over what a value contains ask `types` for the parts of a type: the members of a union or the fields of a record. `Begin`, the writes in the order of the source and `Complete` make it, so an unfinished record is released as an unfinished object is ([part 3](03-ownership.md#3-releases)).
 
-`signatures/shapes` is the only place that answers "does this type have a public field with this name and this type, and at which position". It reads headers of classes and rows of records. `has`, bounds, common fields and the instances use it.
+`signatures/shapes` is the only place that answers "does this type have a public field with this name and this type, and at which position". It reads headers of classes and rows of records. `has`, bounds, common fields and the instances use it. The types of the fields of a generic class are formed first (`prepareShape`). In an instance the layouts have already done that.
 
-**The loans of a record have one origin together,** like those of an array or of a union: a loan that is read from one field can come from everything that gave the record a loan. A path of loans is a list of fields that are declared, and a field of a record has no declaration. A class keeps its fields apart. This refuses some programs that would be right, such as a change of the source of `row.a` while only `row.b` is used, and never accepts a wrong one.
+**The loans of the fields of a record are kept apart,** as those of the fields of a class. `{ a: x, b: y }` is as exact as a class with the same two fields: the source of `row.a` can change while only `row.b` is used.
+
+- A path of loans is a list of steps. A step is a declared field of a class, or a name in a set of names: the row of that name among all sets that `types/records` has. Both are one number (`types/steps`), so every table of paths has one form, and every reader compares steps and never asks what they are.
+- The step does not hold the type of the record. The paths of a class are found before type parameters are filled in, and `{ a: View, b: T }` becomes another type with `T` = `int32`, with the same names. The type of a field is read from the actual record.
+- The set of names of each record type in the source is known before the first path (`RecordSites`). The fields of a record are visited in the order of their positions, so two spellings of one record give the same contract of origins.
+- Below an array or a union a record has no steps, as a class has none there: everything below shares one origin.
+- **What an input contributes.** A result `{ a: R, b: int32 }` with `R = { a: View, b: View }` and an input `r: R` has the path `a.b`, and its loan is that of `r.b`, not of `r.a`. The rest of the path that belongs to the input begins where the type of the result at that place is the type of the input. Names do not decide this, because the outer and the inner record have the same names. The same holds for a class that contains itself through a type argument, such as `Pair<Pair<View>>`. If the type at the place is not known and more than one place could be the input, every loan of the input counts.
+- A map of origins names the fields of a record as it names those of a class: `origins<{ a: View, b: View }, { a: x; b: y }>`.
 
 ### A field that several members have
 
@@ -241,22 +249,34 @@ Three lanes work at the same time. A file has one owner. A lane that needs a cha
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| syntax/records (not written yet) | grammar of record types and literals | patterns |
-| syntax/destructuring (not written yet) | the rows of a pattern, for declarations, inputs and loops, and an expression that turns out to be the pattern of an assignment | what it takes |
-| syntax/switches (not written yet) | grammar of `switch` and its cases | which members a case has |
-| names/destructuring (not written yet) | the names of a pattern in their scope, and from where each can be used | types |
-| names/switches (not written yet) | the scopes of the bodies of a `switch`, and the types that its cases name | which members a case has |
-| names/unbuilt (not written yet) | the forms that have syntax and are not built yet, and the finding for each | |
+| syntax/records | the name of a field in a literal, also `{ name }`. `syntax/types` reads record types, `syntax/expressions` the values of the fields. | patterns |
+| syntax/parts | the rows of a pattern: its parts, the rest, a gap, a new name | reading them |
+| syntax/destructuring | grammar of a pattern in declarations, inputs and loops, and of the places on the left of an assignment | what it takes |
+| syntax/switches | grammar of the cases of a `switch`. `syntax/statements` reads the bodies. | which members a case has |
+| names/destructuring | the names that a declaration or a pattern makes | from where each can be used |
+| names/fields | a field stands once in a record type, a literal and a pattern | types |
+| names/unbuilt | the forms that have syntax and are not built yet, and the finding for each | |
+| types/steps | one step of a path of loans, and the record types of the source with their sets of names | the type of a field |
 | types/records | the sets of names of record types, the order of the names, and the position of a name | the types of the fields, classes |
-| signatures/shapes (not written yet) | the public field of a type by name, whether a type has a shape, and the members of a union that have it | narrowing |
+| signatures/shapes | the public field of a type by name, whether a type has a shape, and the members of a union that have it | narrowing |
 | signatures/results (not written yet) | open results, the reasons for a written one, completing a header once | checking a body |
 | program/results (not written yet) | the step `NeedResult`: its needs, the check, the second attempt | the rules of a result |
 
 It extends:
 
-- step 1: `syntax/types`, `syntax/expressions`, `syntax/statements`, `syntax/members`, `syntax/declarations`, `syntax/lookahead`, `syntax/children`, `names/resolve-names`, `names/type-order`, `types/type-rows`, `types/domains`, `types/formation`, `types/substitution`, `types/origin-projection`, `types/relations`, `types/patterns`. `names/resolve-names` has 548 lines, so it only calls the new files.
+- step 1: `syntax/types`, `syntax/expressions`, `syntax/statements`, `syntax/members`, `syntax/declarations`, `syntax/lookahead`, `syntax/scan`, `syntax/operands`, `names/core`, `names/locals`, `names/resolve-names`, `types/type-rows`, `types/domains`, `types/formation`, `types/substitution`, `types/origin-projection`, `types/origins`, `types/relations`, `signatures/origin-paths`, `signatures/origins`, `signatures/counterpart`, `program/loans`, `types/patterns`. `names/resolve-names` has 548 lines, so it only calls the new files.
 - step 2: `types/bounds`, `types/requirements`, `signatures/kinds`, `signatures/contracts`, `signatures/form` and `signatures/counterpart` for bounds by shape in the two forms of a module, `core/layout`, `program/layouts`, `program/contents` and `program/type-text` for records in `Program`.
-- step 3: `signatures/headers`, `program/prerequisites`, `program/dependencies`, `program/needs` and `program/sources`.
+- step 3: `syntax/declaration`, `syntax/statements`, `names/members`, `names/links` and `program/constants` for a pattern in a constant of a module, `signatures/headers`, `program/prerequisites`, `program/dependencies`, `program/needs` and `program/sources`.
+
+How the grammar tells the forms apart:
+
+- `{` is a block at the start of a statement and after `=>`, and a record where an expression is expected.
+- An assignment to parts begins with `[` or `({`, and `=` follows the closing bracket. The statement grammar looks ahead for it, so no expression is read a second time as a pattern. The destinations are read as expressions at once.
+- `({ a, b }: P) =>` and `([a, b]) =>` are the inputs of an arrow. The look-ahead passes only over what a pattern can have before a default. A default already proves that the brackets are a pattern. Each token is seen once for each pair of parentheses.
+- A default is a complete expression, also with an arrow that has a block. `syntax/statements` gives its reader for that to `syntax/destructuring`, because blocks belong to it.
+- The scanner counts the open braces. Recovery after an error starts from this count, because braces now also stand in types, expressions and patterns.
+- A name in a pattern has a node of its own, which a use of the name leads to, as it leads to a `const` with one name. The names of an input are in one region with the body.
+- A body of a `switch` is a block without braces, so it has a scope like any block.
 
 `syntax/pattern` belongs to regular expressions, `types/patterns` and `typing/patterns` to `is`. So the patterns of this part are called destructuring in `syntax` and `names`.
 
@@ -287,7 +307,7 @@ It extends `core/place`, `core/compute`, `core/operation`, `core/walk`, `core/in
 | ---: | --- | --- | --- | --- |
 | 1 | syntax and names of all forms; `types/records`, `signatures/shapes` | `core`: `SharedStep`, `shape` in `Test`, `core/parts`, with walk, evaluation and verify, tested with bodies written by hand | layouts and emission of the same rows | the rows of section 9 |
 | 2 | `RecordLayout`, bounds by shape, comparing forms | literals, common fields, `has`, `switch` | records in entries and declarations | 1 |
-| 3 | `signatures/results`, `program/results` | `typing/returned`, then patterns on places, inputs and loops | cost tests of records and common fields | 2. The driver needs only `typing/returned`. |
+| 3 | `signatures/results`, `program/results`, constants of a module by pattern | `typing/returned`, then patterns on places, inputs and loops | cost tests of records and common fields | 2. The driver needs only `typing/returned`. |
 | 4 | complete runs, limits, circles | taking apart, defaults, rest, assignments, arrows, `split` | `UnpackList` without a copy of the tail, `Split` | 3 |
 
 A step is merged when its cases pass. `types/records` comes first and alone, because all lanes need its row.

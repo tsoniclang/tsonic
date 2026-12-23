@@ -80,7 +80,7 @@ function signature(bindings: Bindings, headers: Headers, id: DeclarationId, repo
     const result = types.resultType(header.signature);
     if (!ends(types, result)) {
         const actual = writtenType(new DeclaredSource(bindings, headers), result);
-        const span = syntax.span(data.result.of(node));
+        const span = syntax.span(data.written().of(node));
         reports.report(Finding.difference(issueENTRY02, span, null, "void or Task<void>", actual));
         return null;
     }

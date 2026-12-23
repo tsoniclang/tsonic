@@ -43,6 +43,7 @@ export const tokenRBracket = new Terminal("RBracket");
 export const tokenAt = new Terminal("At");
 export const tokenComma = new Terminal("Comma");
 export const tokenDot = new Terminal("Dot");
+export const tokenSpread = new Terminal("Spread");
 export const tokenLess = new Terminal("Less");
 export const tokenGreater = new Terminal("Greater");
 export const tokenTilde = new Terminal("Tilde");

@@ -96,15 +96,62 @@ test("a type argument reaches the fields of a record, and equal members of a uni
     }
 });
 
-test("the loans of a record have one origin", () => {
-    const { syntax, bindings, headers, reports } = resolved(`
-        class View { value: borrow<int8, x>; constructor(x: int8) { this.value = x; } }
-        function open(x: View): View { return x; }`);
+const view = `
+    class View { value: borrow<int8, x>; constructor(x: int8) { this.value = x; } }`;
+
+// Each loan of the result: the names on the way to it, the input, and how many of the last steps are steps in the input.
+function origins(source: string): string[] {
+    const { syntax, bindings, headers, reports } = resolved(view + source);
+    const found = reports.hasErrors() ? reports.rejection(syntax).diagnostics.map(row => row.code) : [];
+    assert.deepEqual(found, [], source);
+    const types = headers.editTypes(), owner = bindings.declarationAt(bindings.count() - 1);
+    const binding = types.resultBinding(headers.callableType(syntax, owner));
+    return Array.from({ length: binding.count() }, (_, row) => {
+        const origin = binding.at(row);
+        const steps = Array.from({ length: origin.fieldCount() }, (_, depth) => types.stepName(binding.field(row, depth)) ?? ".");
+        return steps.join(" ") + " < " + origin.parameter + (origin.inputDepth === null ? "" : " " + origin.inputDepth);
+    });
+}
+
+test("the fields of a record keep their loans apart, in the order of the names", () => {
+    const text = "function f(x: owned<View>, y: owned<View>): origins<{ b: View, n: int32, a: View }, { a: x; b: y }> { while (true) {} }";
+    assert.deepEqual(origins(text), ["a . < 0 1", "b . < 1 1"]);
+    assert.deepEqual(origins("function f(x: owned<View>): { inner: { v: View } } { while (true) {} }"), ["inner v . < 0 1"]);
+});
+
+test("the input begins where the result has its type, and not where a name fits", () => {
+    assert.deepEqual(origins("function f(r: owned<{ a: View, b: View }>): { a: { a: View, b: View }, b: int32 } { while (true) {} }"),
+        ["a a . < 0 2", "a b . < 0 2"]);
+    assert.deepEqual(origins("type R = { a: View, b: View }; function f(r: owned<R>): { b: int32, a: { a: R, b: int32 } } { while (true) {} }"),
+        ["a a a . < 0 2", "a a b . < 0 2"]);
+    const pair = "class Pair<T> { a: origins<T, x>; b: origins<T, y>; constructor(x: owned<T>, y: owned<T>) { this.a = move(x); this.b = move(y); } }";
+    assert.deepEqual(origins(pair + " function f(r: owned<Pair<View>>): Pair<Pair<View>> { while (true) {} }").map(row => row.slice(-3)),
+        ["0 2", "0 2", "0 2", "0 2"]);
+});
+
+test("below an array and a union a record has one origin", () => {
+    assert.deepEqual(origins("function f(r: owned<{ a: View, b: View }[]>): { a: View, b: View }[] { while (true) {} }"), [" < 0"]);
+    assert.deepEqual(origins("function f(r: owned<{ a: View, b: View } | null>): { a: View, b: View } | null { while (true) {} }"), [" < 0"]);
+});
+
+test("a type argument does not change the steps", () => {
+    const { syntax, bindings, headers, reports } = resolved(view + `
+        class Box<T> { r: origins<{ a: View, b: T }, r>; constructor(r: owned<{ a: View, b: T }>) { this.r = move(r); } }
+        function closed(x: owned<Box<int32>>): Box<int32> { while (true) {} }
+        function both(x: owned<Box<View>>): Box<View> { while (true) {} }`);
     assert.equal(reports.errorCount(), 0);
-    const types = headers.editTypes(), owner = bindings.declarationAt(bindings.count() - 1), site = syntax.span(bindings.definition(owner));
-    const view = types.resultType(headers.callableType(syntax, owner)), number = types.primitive(kindInt32);
-    const pair = recordOf(types, ["first", view], ["count", number], ["second", recordOf(types, ["inner", view])]);
-    const paths = types.layouts.expand(types, pair, reports, site);
-    assert.ok(paths);
-    assert.equal(rowCount(paths), 1);
+    const types = headers.editTypes(), last = bindings.count();
+    for (const [back, count] of [[2, 1], [1, 2]] as const) {
+        const binding = types.resultBinding(headers.callableType(syntax, bindings.declarationAt(last - back)));
+        assert.equal(binding.count(), count);
+        assert.equal(types.stepName(binding.field(0, 1)), "a");
+    }
+});
+
+test("a map of origins names the fields of the record", () => {
+    for (const map of ["{ a: x; c: y }", "{ a: x; a: y; b: y }"]) {
+        const { reports, syntax } = resolved(view + "function f(x: owned<View>, y: owned<View>): origins<{ a: View, b: View }, " + map + "> { while (true) {} }");
+        const name = (view + "function f(x: owned<View>, y: owned<View>): origins<{ a: View, b: View }, ").length + 8;
+        assert.ok(reports.rejection(syntax).diagnostics.some(row => row.code === "ORIGIN01" && row.site.start === name), map);
+    }
 });

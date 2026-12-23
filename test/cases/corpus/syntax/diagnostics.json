@@ -67,7 +67,7 @@
         {
           "name": "valid-prefix-damaged-body-never-12",
           "source": "export function main(): void { switch; }",
-          "refused": [{ "code": "SYN06", "at": "switch", "start": 31, "end": 37, "production": "Block" }]
+          "refused": [{ "code": "SYN03", "at": ";", "start": 37, "end": 38, "expected": "LParen" }]
         },
         {
           "name": "valid-prefix-damaged-body-never-13",

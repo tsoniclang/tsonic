@@ -292,6 +292,7 @@ export class Origin {
     readonly parameter: uint32 | null;
     readonly shape: OriginExtent;
     readonly access: ResultMode;
+    readonly inputDepth: uint32 | null;
     fieldCount(): uint32;
 }
 export class OriginExtent {
@@ -351,7 +352,7 @@ export class ResultBinding {
     private constructor(); private readonly brand: void;
     count(): uint32;
     at(position: owned<uint32>): borrow<Origin>;
-    field(position: uint32, depth: uint32): DeclarationId;
+    field(position: uint32, depth: uint32): StepId;
 }
 export class ResultMode {
     private constructor(); private readonly brand: void;
@@ -367,6 +368,10 @@ export class Scanner {
     stringValue(): string;
     position(): uint32;
     lineBefore(): boolean;
+}
+export class StepId {
+    private constructor(); private readonly brand: void;
+    readonly position: uint32;
 }
 export class ScopeId {
     private constructor(); private readonly brand: void;
@@ -476,6 +481,8 @@ export class RecordFields {
 export class TypeList {
     private readonly brand: void; constructor();
     append(this: mut<TypeList>, type: TypeId): void;
+    count(): uint32;
+    at(position: uint32): TypeId;
 }
 export class Types {
     private readonly brand: void; constructor();
@@ -498,6 +505,9 @@ export class Types {
     record(this: mut<Types>, fields: RecordFields, reports: mut<Reports>, span: Span): TypeId | null;
     fieldName(record: TypeId, position: uint32): string;
     fieldPosition(record: TypeId, name: string): uint32 | null;
+    stepName(step: StepId): string | null;
+    alternativeCount(id: TypeId): uint32;
+    alternative(id: TypeId, position: uint32): TypeId;
     union(this: mut<Types>, members: TypeList, reports: mut<Reports>, span: Span): TypeId | null;
     layouts: OriginLayouts;
 }

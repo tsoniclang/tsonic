@@ -30,7 +30,7 @@ const observations = {
         if (is<SyntaxLiteral>(row)) return row.label;`,
     isExported: `if (is<ModuleConstant>(row) || is<Contract>(row) || is<Routine>(row) || is<TypeAlias>(row))
         return exported(view, node);`,
-    result: `if (is<Routine>(row)) return row.result.of(node);
+    result: `if (is<Routine>(row)) return row.written().of(node);
         if (is<FunctionType>(row)) return row.result.of(node);`,
     arrowBody: "if (is<Arrow>(row)) return row.body.of(node);",
     constantValue: "if (is<ModuleConstant>(row)) return row.value.of(node);",

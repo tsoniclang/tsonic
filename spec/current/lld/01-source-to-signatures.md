@@ -101,14 +101,14 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/escapes | Escape decoding and first invalid range | accepting an invalid name |
 | syntax/numbers | Radix digits, separators, fractions and exponents | rounding |
 | syntax/punctuation | Punctuation and contextual angle splitting | expression precedence |
-| syntax/scan | `Scanner` with current token, trivia line break and restorable cursor | grammar recovery |
+| syntax/scan | `Scanner` with current token, trivia line break, the number of open braces and restorable cursor | grammar recovery |
 | syntax/grammar | Keyword, reserved name, binding and member rules, expected and unsupported diagnostics | selecting a declaration |
-| syntax/lookahead | Preview of a parenthesized head, of `async` before an arrow, of a conditional colon, and of an extent after `new` | keeping speculative events |
+| syntax/lookahead | Preview of a parenthesized head, of `async` before an arrow, of a conditional colon, of an extent after `new`, of an assignment to parts, and of a loop over items | keeping speculative events |
 | syntax/precedence | Prefix and binary choices, open delimiters, reduction and coalescing restrictions | value semantics |
 | syntax/assignment | Assignment token to assignment operator | desugaring |
 | syntax/operators | Numeric operation vocabulary and the overloadable subset | resolving overloads |
 | syntax/modifier | The places of `async` and `*` | validating the result type |
-| syntax/leaves | Name roles, primitives, static atoms, modifiers, literals and loop exits | universal form tags |
+| syntax/leaves | Name roles, primitives, static atoms, modifiers, literals, loop exits, and the cases `null` and `default` | universal form tags |
 | syntax/declaration-roles | Routine, contract, parameter, list, link and sequence choices | type lookup |
 | syntax/operation-roles | Separate unary, binary, assignment, evaluation and local choices | precedence or checking |
 | syntax/children | `Child(offset).of(parent)` and `Siblings(first, count)` | absolute file placement |
@@ -116,8 +116,8 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/production | `Production` union, module, identifier with name id, quoted text and path, and the modifier of a function | reverse projection to a tag |
 | syntax/declaration | Routines, fields, constructors, classes, interfaces, aliases, module constants, parameters, links and decorators | inferred declarations |
 | syntax/type-syntax | Application, array, signature, union, group, sequence, binder and negative argument | normalization |
-| syntax/expression | Operand edges for unary, binary, conditional, member, index, call, construction, array literal and arrow | selected operations |
-| syntax/statement | Local, assignment, branch, loop, protection, handler, exit and block edges | control-flow facts |
+| syntax/expression | Operand edges for unary, binary, conditional, member, index, call, construction, array literal, record literal and arrow | selected operations |
+| syntax/statement | Local, assignment, branch, `switch`, loop, protection, handler, exit and block edges | control-flow facts |
 | syntax/events | Postorder `Completion(data, span, width)`, pending roots and child view | translating a tag to a production |
 | syntax/declaration-data | Place declaration edges using slots supplied by the grammar | recovering roles from child cases |
 | syntax/type-data | Place type edges and ordered argument runs | interpreting children or binding |
@@ -126,10 +126,10 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/modules | Import and export lists, aliases, type markers and paths | forwarding |
 | syntax/declarations | Top-level grammar and brace-aware recovery | following imports |
 | syntax/members | Callable headers, bodies, decorators and class members | validating conformance |
-| syntax/types | Type grammar, constraints, origin maps and static arguments | deciding whether a type is permitted |
+| syntax/types | Type grammar, constraints, record types, which are also the maps of origins, and static arguments | deciding whether a type is permitted |
 | syntax/operands | Primary values, arrow inputs, call-angle trials and constructor targets | ranking candidates |
 | syntax/expressions | Iterate pending operators and questions. Resume after a block arrow | recursive descent along a flat chain |
-| syntax/statements | Statement grammar, line breaks and unmatched brace depth | reachability |
+| syntax/statements | Statement grammar, line breaks, and the reader for a complete expression | reachability |
 | syntax/builder | Commit complete items in preorder, intern spellings, record child offsets | guessing a production from its children |
 | syntax/file-tree | File-local columns of the nodes, keyed production table, path offsets and spellings | assigning global ids |
 | syntax/file | Parsed file and its placement with node and name bases | resolution |
@@ -156,7 +156,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | names/heads | Record declaration names, namespace heads and overload membership | comparing signature domains |
 | names/members | Fields and slots, instance and static members, constructors and operator groups | receiver typing |
 | names/links | Collect requests and resolve forwarding groups by component | per-use lexical shadowing |
-| names/locals | Visible heads, shadow log and scope exit | flow liveness |
+| names/locals | Visible heads, shadow log, scope exit, and names that are declared twice in one region | flow liveness |
 | names/captures | Ordered uses through intervening arrows and lexical receivers | deciding copy, borrow or escape |
 | names/inputs | Bind type parameters, static inputs, origin names and wildcard sites | evaluating an extent |
 | names/resolution | The answers of the resolver for each occurrence | finding them |

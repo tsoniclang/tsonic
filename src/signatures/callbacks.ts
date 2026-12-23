@@ -368,7 +368,7 @@ export function checkCallbacks(bindings: Bindings, headers: mut<Headers>, report
         headers.split(contract, move(places));
         const node = bindings.definition(id);
         const form = syntax.production(node);
-        const result = is<Routine>(form) ? form.result.of(node) : node;
+        const result = is<Routine>(form) ? form.written().of(node) : node;
         let check = new Check(syntax.span(node), contract);
         if (!check.inputs(bindings, headers, id, header.signature, reports)
             || !check.result(bindings, headers, syntax.span(result), reports)) return false;

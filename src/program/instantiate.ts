@@ -17,7 +17,9 @@ import { Conversion, type GroupCode, type References, type Template } from "../i
 import { Arrows } from "../lowering/closures.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import type { Bindings } from "../names/scopes.js";
 import type { Headers } from "../signatures/completed.js";
+import { hasShape, shapeField } from "../signatures/shapes.js";
 import type { Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation.js";
@@ -29,11 +31,22 @@ import { Externals } from "./externals.js";
 import { Deliveries } from "./deliveries.js";
 import { DimensionSites } from "./sites.js";
 
-// Typing makes no shared step and no test of a shape yet. `signatures/shapes` gives the answers when it does.
-class NoShapes implements Shapes {
-    constructor() {}
-    field(_type: TypeId, _name: string, _content: TypeId): uint32 | null { throw new Error("Shapes have no answers yet"); }
-    fits(_type: TypeId, _shape: TypeId): boolean { throw new Error("Shapes have no answers yet"); }
+// The layouts of an instance are complete, so all types of fields are there.
+class ClosedShapes implements Shapes {
+    private readonly bindings: borrow<Bindings, bindings>;
+    private readonly headers: borrow<Headers, headers>;
+
+    constructor(bindings: Bindings, headers: Headers) {
+        this.bindings = bindings;
+        this.headers = headers;
+    }
+
+    field(type: TypeId, name: string, content: TypeId): uint32 | null {
+        const field = shapeField(this.bindings, this.headers, type, name);
+        return field === null || !field.type.same(content) ? null : field.position;
+    }
+
+    fits(type: TypeId, shape: TypeId): boolean { return hasShape(this.bindings, this.headers, type, shape); }
 }
 
 // What the templates of one graph share. An application here can be open.
@@ -197,15 +210,16 @@ export class Expansion {
         this.answers(key, demand, map, output);
         const sites = new DimensionSites(demand.bindings, demand.externals);
         const dimensions = new Dimensions(this.shared.constants, sites, this.site);
-        const shapes = new NoShapes();
         let bodies = createList<Body>();
         let valid = true;
         for (let i: uint32 = 0; i < code.count(); i += 1) {
             const body: borrow<Body> = code.at(i).body;
             if (!reports.admitWork(chargeSpecialization, body.rows.operations.count(), this.site)) return null;
             map.begin();
-            if (checks(headers.editTypes(), body.rows, map, dimensions, reports)) appendRow(bodies, substitute(new SharedFields(headers.types(), shapes), body, map));
-            else valid = false;
+            if (checks(headers.editTypes(), body.rows, map, dimensions, reports)) {
+                const shapes = new ClosedShapes(demand.bindings, headers);
+                appendRow(bodies, substitute(new SharedFields(headers.types(), shapes), body, map));
+            } else valid = false;
             if (reports.stopped()) return null;
         }
         if (!valid || !demand.suspending(headers, key.declaration, first, bodies, reports)) return null;

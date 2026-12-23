@@ -355,7 +355,7 @@ export class SignatureFormation {
         let start = end;
         if (is<TypeAlias>(kind)) start = kind.target.of(definition).position;
         if (is<Routine>(kind)) {
-            const result = kind.result.of(definition);
+            const result = kind.written().of(definition);
             this.annotations.loans.authorize(bindings, result, true);
             start = result.position;
         }

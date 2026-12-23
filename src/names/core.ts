@@ -19,6 +19,7 @@ const comptimeOperation = new Operation("comptime");
 const overflowScope = new Operation("checked");
 const operatorTable = new Operation("operators");
 const patternOperation = new Operation("is");
+const shapeOperation = new Operation("has");
 const unsafeOperation = new Operation("unsafe");
 const moveOperation = new Operation("move");
 const copyOperation = new Operation("copy");
@@ -98,6 +99,7 @@ export class CoreDeclaration implements ImplicitlyCopyable {
     isOverflowScope(): boolean { return this.operation(overflowScope); }
     isOperatorTable(): boolean { return this.operation(operatorTable); }
     isPatternOperation(): boolean { return this.operation(patternOperation); }
+    isShapeOperation(): boolean { return this.operation(shapeOperation); }
     isUnsafeOperation(): boolean { return this.operation(unsafeOperation); }
     isMoveOperation(): boolean { return this.operation(moveOperation); }
     isCopyOperation(): boolean { return this.operation(copyOperation); }
@@ -178,6 +180,7 @@ export class CoreCatalog {
         this.declare(implicitlyCopyable);
         this.declare(copyOperation);
         this.declare(patternOperation);
+        this.declare(shapeOperation);
         this.declare(constructorBound);
         this.declare(operatorTable);
         this.declare(comptimeOperation);

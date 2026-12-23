@@ -8,6 +8,7 @@ import { ArmPart, ClassForm, ClassLayout, Cleanup, ElementsPart, Field, FieldPar
 import { Kind, kindAbsence, kindAtomic, kindBoolean, kindError, kindIndex, kindArray, kindGuard, kindInterface, kindList, kindMutex, kindNominal,
     kindSequence, kindShared, kindString, kindTask, kindVoid, kindWeak } from "../../src/types/domains.js";
 import { leafOrigin, mutableMode, Provider, readMode, ResultBinding, type ResultBindingId } from "../../src/types/origins.js";
+import type { LoanStep } from "../../src/types/steps.js";
 import type { TypeId, TypeRow } from "../../src/types/type-rows.js";
 import { NumericBits } from "../../src/platform/bits.js";
 import { Scalar } from "../../src/types/value.js";
@@ -76,7 +77,7 @@ function resultBinding(builder: mut<Builder>, mode: uint32): ResultBindingId {
     if (mode === 2) return builder.types.ownedBinding();
     const access = mode === 1 ? mutableMode : readMode;
     let binding = new ResultBinding(access);
-    binding.append(0, new IdList<Declaration>(), new Provider(0, false, null), access, leafOrigin);
+    binding.append(0, new IdList<LoanStep>(), new Provider(0, false, null), access, leafOrigin);
     return builder.types.internBinding(move(binding));
 }
 
