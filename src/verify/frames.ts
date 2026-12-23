@@ -3,8 +3,10 @@ import type { Loop, Protect, Scope } from "../core/control.js";
 import type { OperationId } from "../core/operation.js";
 import { after as afterwards, type Cursor, enterStep, loopBody, type LoopNext, type LoopPart } from "../core/walk.js";
 import type { Facts } from "../flow/facts.js";
-import { type Merge, Paths } from "../flow/paths.js";
+import { Delta } from "../flow/deltas.js";
+import { type Merge, Paths, pathsOutside } from "../flow/paths.js";
 import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Recording } from "./recording.js";
 import { Waiting } from "./waiting.js";
 
@@ -43,7 +45,7 @@ export class ChooseFrame<K, V> {
         this.operation = operation;
         this.next = next;
         this.other = other;
-        this.joined = new Paths<K, V>(mark);
+        this.joined = pathsOutside<K, V>(mark, operation.position);
     }
 }
 
@@ -67,9 +69,10 @@ export class LoopFrame<K, V> {
         this.next = place.next;
         this.loop = loop;
         this.part = loopBody;
-        this.head = new Paths<K, V>(mark);
-        this.step = new Paths<K, V>(mark);
-        this.after = new Paths<K, V>(mark);
+        const outside = place.operation.position;
+        this.head = pathsOutside<K, V>(mark, outside);
+        this.step = pathsOutside<K, V>(mark, outside);
+        this.after = pathsOutside<K, V>(mark, outside);
         this.again = false;
         this.recorded = recorded;
         this.waits = waits;
@@ -89,8 +92,8 @@ export class LoopFrame<K, V> {
 
     restart(this: mut<LoopFrame<K, V>>): void {
         this.part = loopBody;
-        this.step = new Paths<K, V>(this.head.mark);
-        this.after = new Paths<K, V>(this.head.mark);
+        this.step = pathsOutside<K, V>(this.head.mark, this.operation.position);
+        this.after = pathsOutside<K, V>(this.head.mark, this.operation.position);
         this.again = false;
     }
 }
@@ -133,12 +136,16 @@ export class GuardFrame<K, V> {
     part: GuardPart;
     handler: Paths<K, V>;
     after: Paths<K, V>;
-    waiting: Waiting<K, V>;
+    waiting: Waiting;
+    // The different states of the edges that wait, and the length of the log at the last one.
+    states: List<Delta<K, V>>;
+    private seen: uint32;
     // The group whose walk through the finalizer is open. After the last group comes the walk for all of them together.
     group: uint32;
     joined: Paths<K, V>;
 
-    constructor(place: Position, protect: Protect, mark: uint32, waits: uint32, purpose: Purpose) {
+    // The keys of the protected body end before `inner`.
+    constructor(place: Position, protect: Protect, inner: uint32, mark: uint32, waits: uint32, purpose: Purpose) {
         this.operation = place.operation;
         this.next = place.next;
         this.protect = protect;
@@ -146,11 +153,13 @@ export class GuardFrame<K, V> {
         this.waits = waits;
         this.purpose = purpose;
         this.part = guardBody;
-        this.handler = new Paths<K, V>(mark);
-        this.after = new Paths<K, V>(mark);
-        this.waiting = new Waiting<K, V>();
+        this.handler = pathsOutside<K, V>(mark, inner);
+        this.after = pathsOutside<K, V>(mark, place.operation.position);
+        this.waiting = new Waiting();
+        this.states = createList<Delta<K, V>>();
+        this.seen = 0;
         this.group = 0;
-        this.joined = new Paths<K, V>(mark);
+        this.joined = pathsOutside<K, V>(mark, place.operation.position);
     }
 
     // Whether whatever leaves the open walk through the finalizer leaves a body that is being closed.
@@ -167,6 +176,22 @@ export class GuardFrame<K, V> {
 
     handles(failing: boolean): boolean {
         return failing && this.part.same(guardBody) && this.protect.handler !== null;
+    }
+
+    // How much has changed since the last edge that waits.
+    since(facts: Facts<K, V>): uint32 { return rowCount(this.states) === 0 ? 0 : facts.logged() - this.seen; }
+
+    // Whether the last edge had the state that the facts have now.
+    again(facts: Facts<K, V>): boolean {
+        const count = rowCount(this.states);
+        return count !== 0 && rowAt(this.states, count - 1).holds(facts, this.seen);
+    }
+
+    // The position of the state that the facts have now. `again` was the last answer.
+    keep(this: mut<GuardFrame<K, V>>, facts: Facts<K, V>, again: boolean): uint32 {
+        if (!again) appendRow(this.states, new Delta<K, V>(facts, this.mark, this.operation.position));
+        this.seen = facts.logged();
+        return rowCount(this.states) - 1;
     }
 
     // Only one group reaches the finalizer, so one walk gives everything.

@@ -104,7 +104,7 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
 
     // One unit was charged for the operation. This is for the parts of the subjects that it touches.
     private charge(work: uint32, operation: OperationId, reports: mut<Reports>): boolean {
-        return work === 0 || reports.admitWork(chargeFlow, work, this.records.span(operation));
+        return work === 0 || reports.spend(work) || reports.admitWork(chargeFlow, work, this.records.span(operation));
     }
 
     take(this: mut<Ownership>, held: mut<Holdings>, operation: OperationId, reports: mut<Reports>): boolean {
@@ -440,6 +440,16 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         this.abandoned = abandoning(this.records, subject, edge);
         setState(this.records.subjects, held, subject, empty());
         settle(this.records.subjects, held, subject);
+        return true;
+    }
+
+    end(key: SubjectId): OperationId | null {
+        const slot = this.records.subjects.root(key);
+        return this.records.scopes.end(this.body.rows.slots.at(slot).scope);
+    }
+
+    // Nothing outside refers to the owners of a scope.
+    quit(this: mut<Ownership>, held: mut<Holdings>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean {
         return true;
     }
 

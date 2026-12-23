@@ -34,14 +34,14 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 
 **What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions; `promiseCount` and `promise` for the origins that a call target declares, `ownPromiseCount` and `ownPromise` for those of this body; `index(constant)`, the value of a constant index; `hook()`, whether this is the body of a `@drop` method; `routine()`, the whole declaration of the function; `replaces(target, input)` for a target without a body; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
 
-**The rule and the walk.** `Rule` gets `forget(facts, scope)`, called where control goes on outside a scope, and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
+**The rule and the walk.** `Rule` gets `end(key)`, `quit(facts, scope)` and `forget(facts, scope)` for the end of a scope (section 4), and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave`, `quit` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
 
 **Work of the rule for owners.** The walk charges one unit for each visit of an operation, and one for each scope that an edge leaves. The rule charges the rest, one unit for each subject that it looks at or changes:
 
 - an operation that takes, fills or tests a whole subject: the known parts below this subject, and not those beside it. A field without parts costs nothing more than the operation.
 - `Begin`: the fields of the object. An arrival in an unfinished object: its fields, because each one can have arrived before.
 - an edge out of a scope: each owner that is looked at, for one that is there also its parts, and each list that is made again (section 3).
-- `forget`: the slots of the scope and their parts.
+- `forget`, at the normal end of a scope: its slots and their parts. An edge that leaves the scope does not touch them.
 - the order of arrival: see below.
 
 `Subjects` keeps the number of known parts below each subject, so a charge is made before the work and costs no walk itself.
@@ -191,7 +191,15 @@ The state can now get worse in a loop: a move in the body makes a slot `Maybe` a
 
 **Results of a round.** Findings, lists of releases, exits and flags are recorded in a list. Each round of a loop first cuts the list back to its length at the start of the loop, so only the last round of each visit remains. After the walk the list is published. Nothing is filtered by operation or code: two missing fields at one return are two findings.
 
-- On the way out of a scope its slots become `Empty` again. In part 2 this was not necessary, because an empty slot joined with a full one was not ready in any case. Here it would give `Maybe` and a flag that nothing needs. `Rule` gets `forget(facts, scope)`, called where control goes on outside the scope.
+- On the way out of a scope its slots become `Empty` again. In part 2 this was not necessary, because an empty slot joined with a full one was not ready in any case. Here it would give `Maybe` and a flag that nothing needs. A scope can have many exits and many slots, so an edge does not empty them one by one. `end(key)` gives the `Scope` operation of the slot that the key belongs to, and `flow/facts` keeps its position. A `Scope` comes after everything in it. So at a join behind an operation `p` all keys whose scope ends before `p` are gone, and the join leaves them out:
+
+      while (more()) {                  // the loop is p
+          const a = open(1);            // the scope of `a` ends before p
+          if (test()) continue;         // the join at the step has no row for `a`
+      }
+
+  The handler of a `Protect` has a scope of its own, with the error in it. For the join at the handler only the keys of the protected body are gone.
+- `quit(facts, scope)` is called where an edge goes on outside the scope. The rule for loans breaks there what still refers into the scope. `forget(facts, scope)` is called at the normal end, where the same facts go on. It does the same and also removes the rows of the scope.
 
 **Loops in loops.** Each round of an outer loop walks the inner loop again. If the inner loop began from its entry each time, `n` loops that each need two rounds would take `2^n` walks. It begins instead with what the previous visit has learned.
 

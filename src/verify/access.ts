@@ -5,6 +5,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
+import type { ScopeId } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
 import { ArmStep, ElementStep, FieldStep, PayloadStep, type Place, type PlaceId, type Step, stepType, TargetStep } from "../core/place.js";
 import { InputSlot, Slot, type SlotId } from "../core/slot.js";
@@ -65,6 +66,8 @@ export class Ledger {
     private pairs: PairIndex;
     // One if the pair is in the list of its root.
     private present: Uint32Vector;
+    // For each scope the pairs with a root in it and a cell that lives longer.
+    private outer: List<Uint32Vector>;
     // The cells whose loans have been broken, each once while its scope is open.
     private struck: IdList<Region>;
     private listed: Uint32Vector;
@@ -91,6 +94,8 @@ export class Ledger {
         this.dependents = createList<Uint32Vector>();
         this.pairs = new PairIndex();
         this.present = new Uint32Vector(0xffff_ffff);
+        this.outer = createList<Uint32Vector>();
+        for (let scope: uint32 = 0; scope < body.rows.scopes.count(); scope += 1) appendRow(this.outer, new Uint32Vector(0xffff_ffff));
         this.struck = new IdList<Region>();
         this.listed = new Uint32Vector(0xffff_ffff);
         this.cuts = new PairIndex();
@@ -160,12 +165,39 @@ export class Ledger {
     private depend(this: mut<Ledger>, root: uint32, cell: RegionId): void {
         const next = this.present.count();
         const known = this.pairs.insert(root, cell.position, next);
-        if (known === null) this.present.append(0);
+        if (known === null) {
+            this.present.append(0);
+            this.outlive(root, cell, next);
+        }
         const pair = known ?? next;
         if (this.present.at(pair) !== 0) return;
         this.present.replace(pair, 1);
         let list: mut<Uint32Vector> = editRow(this.dependents, root);
         list.append(pair);
+    }
+
+    // The cell can still hold its loan when the scope of the root has ended.
+    private outlive(this: mut<Ledger>, root: uint32, cell: RegionId, pair: uint32): void {
+        const scope = this.body.rows.slots.at(new Id<Slot>(root)).scope;
+        const first = this.scopes.end(scope);
+        const later = this.scopes.end(this.body.rows.slots.at(this.rootOf(cell)).scope);
+        if (first === null || (later !== null && later.position <= first.position)) return;
+        let list: mut<Uint32Vector> = editRow(this.outer, scope.position);
+        list.append(pair);
+    }
+
+    // The slots of the scope end. That breaks the loans of them outside of it, except those in the cells of `kept`.
+    part(this: mut<Ledger>, held: mut<Lending>, scope: ScopeId, kept: SetId<Region>): void {
+        const count = rowAt(this.outer, scope.position).count();
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const pair = rowAt(this.outer, scope.position).at(position);
+            const cell = new Id<Region>(this.pairs.rightAt(pair));
+            if (this.supports.cells.contains(kept, cell)) continue;
+            const region = this.storage.slot(new Id<Slot>(this.pairs.leftAt(pair)));
+            const at = new Reached(region, kept);
+            this.test(held, cell, at, true, true);
+        }
+        this.work += count;
     }
 
     private over(cell: RegionId): boolean {

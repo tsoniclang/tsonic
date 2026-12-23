@@ -225,7 +225,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     private charge(this: mut<Suspension>, operation: OperationId, more: uint32, reports: mut<Reports>): boolean {
         const work = this.chains.work + more;
         this.chains.work = 0;
-        return work === 0 || reports.admitWork(chargeFlow, work, this.records.span(operation));
+        return work === 0 || reports.spend(work) || reports.admitWork(chargeFlow, work, this.records.span(operation));
     }
 
     take(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, operation: OperationId, reports: mut<Reports>): boolean {
@@ -333,6 +333,15 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     }
 
     spills(scope: ScopeId | null, operation: OperationId): boolean { return this.fallible.at(scope, operation); }
+
+    // The body as a whole has no scope.
+    end(key: SlotId): OperationId | null {
+        return key.same(this.whole()) ? null : this.records.scopes.end(this.body.rows.slots.at(key).scope);
+    }
+
+    quit(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean {
+        return true;
+    }
 
     forget(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean {
         const count = this.records.scopes.all(scope).count();

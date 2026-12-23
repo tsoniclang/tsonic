@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
+import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../core/slot.js";
 import { type Region, type RegionId, Regions } from "../flow/regions.js";
@@ -27,6 +27,8 @@ export class Storage {
     private cells: List<IdList<Region>>;
     // One if the region is in that list.
     private listed: Uint32Vector;
+    // One more than the region of each slot, or zero.
+    private slots: Uint32Vector;
 
     constructor(body: Body, evidence: Evidence) {
         this.body = body;
@@ -37,6 +39,7 @@ export class Storage {
         this.holders = new Uint32Vector(0xffff_ffff);
         this.cells = createList<IdList<Region>>();
         this.listed = new Uint32Vector(0xffff_ffff);
+        this.slots = zeros(body.rows.slots.count());
         for (let slot: uint32 = 0; slot < body.rows.slots.count(); slot += 1) appendRow(this.cells, new IdList<Region>());
     }
 
@@ -52,7 +55,10 @@ export class Storage {
     }
 
     slot(this: mut<Storage>, id: SlotId): RegionId {
+        const known = this.slots.at(id.position);
+        if (known !== 0) return new Id<Region>(known - 1);
         const region = this.regions.root(id.position);
+        this.slots.replace(id.position, region.position + 1);
         const slot: Slot = this.body.rows.slots.at(id);
         if (slot.content.owned()) return this.keep(region, slot.type, 0);
         this.keep(region, null, 0);

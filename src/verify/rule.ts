@@ -1,3 +1,4 @@
+import type { Id } from "../base/id.js";
 import type { Edge } from "../core/edge.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
@@ -19,7 +20,12 @@ export interface Rule<K, V> {
     // Whether one of the releases that belong to the last `leave` of the scope can fail, or without a scope one that the
     // operation has done before it stored.
     spills(scope: ScopeId | null, operation: OperationId): boolean;
-    // Control goes on outside the scope because of this operation, so the slots of the scope hold nothing any more.
+    // The operation after which nobody asks for the key. Null if the key lasts as long as the body.
+    end(key: Id<K>): OperationId | null;
+    // An edge goes on outside the scope because of this operation. The joins outside leave the keys of the scope out, so this
+    // concerns only what refers to it.
+    quit(this: mut<this>, facts: mut<Facts<K, V>>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean;
+    // The same at the normal end of the scope. The facts go on, so the slots of the scope hold nothing any more.
     forget(this: mut<this>, facts: mut<Facts<K, V>>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean;
     // What to record from now on.
     record(this: mut<this>, recording: Recording): void;

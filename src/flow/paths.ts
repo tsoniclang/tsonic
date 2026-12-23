@@ -1,6 +1,6 @@
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
-import { Error, type mut, type uint32 } from "../platform/core.js";
+import { Error, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt } from "../platform/list.js";
 import { type Change, type Facts, sameFact } from "./facts.js";
 
@@ -17,11 +17,14 @@ export class Paths<K, V> {
     private values: List<Id<V> | null>;
     // The length of the log when the last path was collected.
     private seen: uint32;
+    // Keys that end before this position are left out.
+    outside: uint32;
 
     constructor(mark: uint32) {
         this.mark = mark;
         this.reached = false;
         this.seen = 0;
+        this.outside = 0;
         this.keys = new PairIndex();
         this.values = createList<Id<V> | null>();
     }
@@ -44,10 +47,14 @@ export class Paths<K, V> {
         // A key that has not changed since the last path has the value that is joined already.
         if (this.reached) {
             for (let index = this.seen; index < facts.logged(); index += 1) {
-                if (this.add(facts.loggedAt(index), facts, rule)) changed = true;
+                const change = facts.loggedAt(index);
+                if (!facts.gone(change.slot, this.outside) && this.add(change, facts, rule)) changed = true;
             }
         } else {
-            for (let index = this.mark; index < end; index += 1) this.start(facts.changeAt(index), facts);
+            for (let index = this.mark; index < end; index += 1) {
+                const change = facts.changeAt(index);
+                if (!facts.gone(change.slot, this.outside)) this.start(change, facts);
+            }
         }
         this.reached = true;
         this.seen = facts.logged();
@@ -83,4 +90,11 @@ export class Paths<K, V> {
         }
         return true;
     }
+}
+
+// A destination behind the operation at this position.
+export function pathsOutside<K, V>(mark: uint32, position: uint32): Paths<K, V> {
+    let result = new Paths<K, V>(mark);
+    result.outside = position;
+    return move(result);
 }
