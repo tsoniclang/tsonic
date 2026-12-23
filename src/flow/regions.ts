@@ -285,6 +285,12 @@ export class Regions {
         }
     }
 
+    // Whether the two can have storage in common, and the second one does not lie deeper than the first one. The depth alone
+    // says nothing about places of different storage.
+    reaches(inner: RegionId, outer: RegionId): boolean {
+        return this.at(inner).depth >= this.at(outer).depth && this.overlaps(inner, outer);
+    }
+
     // Whether the storage of the first one is a part of the second one, or the same.
     within(inner: RegionId, outer: RegionId): boolean {
         const part = this.cut(inner, this.at(outer).depth);
