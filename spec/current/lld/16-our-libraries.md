@@ -59,7 +59,7 @@ An ambient module is one whose exports can be used in every file of a package wi
 | M7 | The list holds for this package only, not for the libraries that it uses. |
 | M8 | It gives names and nothing more: no members for types that exist, and no code that runs. A name that is not used is not in the output. |
 
-For a module that a target describes, the names used in the package are asked for together, as with an import. A name that no file declares is asked of the ambient modules before it is an error.
+**How it is found out.** Each module of the list is asked for even if nothing uses it, with the names that no file declares and with all names of the language, for M5. A name that one ambient module does not have is no error, it is asked of the others and then reported as unknown. A name after a point is never asked for. An import that is wrong is reported as wrong and is not saved by an ambient name. Two modules that pass on the same declaration are no conflict. A match that was left out of a description counts, and its reason is reported. Asking for a module makes no import in the output. Only a value that is used does.
 
 **The language** is always ambient, in every package and on every target. It is not in the list and cannot be turned off.
 

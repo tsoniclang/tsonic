@@ -182,8 +182,8 @@ This is the common mechanism, and it is in the compiler. No target has to know a
 
 - **What belongs here:** what a feature of the language needs, and the basic types that must have the full speed of the platform. Nothing else. `Map` and `Set` are here for the second reason.
 - **There is no module for them.** `tsonic/core`, `tsonic/collections` and `tsonic/resources` are removed, and so is the option `prelude`. **Reason:** nobody should have to import a part of the language, and a second way to the same names has no use.
-- They have a low rank: a name that the file declares or imports comes first, so a class of a program can be called `Task`. A file that needs both gives the one of the language another name with `type` in a second file.
-- Syntax such as `for…of`, `async` and `int32[3]` leads to the declarations of the language directly, also in a file that has its own `Task`.
+- They have a low rank: a name that the file declares or imports comes first, so a class of a program can be called `Task`. A module can pass a name of the language on, also with another name: `export { Task as LanguageTask, move }`. It stays the same declaration, for types and for values. A file that needs both names imports it from there.
+- Syntax leads to the roles of the language directly, and a written name goes the ordinary way. In a file with a class `int32`, the brackets in `int32[3]` still make an array, and its elements are the class of the file. A message says "built-in `Task`" where a file has its own.
 - `FixedArray` is removed ([part 17](17-arrays.md)).
 
 An import without an owner is LINK07 with the reason, for example "no installed library has `node:fs`, and .NET does not know it".
@@ -333,4 +333,9 @@ Each step ends with its tests and stays inside the one PR of each repository.
 6. Slices that can change, `split`, functions as inputs of a library, async methods and arrows, async generators, asynchronous functions of a library.
 7. Tsumo, the compiler built by itself, documentation, website, preparation of the release.
 
-**First build.** There is no circle: the compiler that is released builds the frontend and the backend without the command line. These build the command line. The result builds everything again, and the last two results must be equal.
+**First build.** The compiler 0.2.0 that is released builds the first generation, and it does not know the new form. So the source of the frontend and of the backend keeps to what both compilers read, until the next release takes the place of 0.2.0:
+
+1. The source takes the names of the language from `platform/core` and never from a module of the language. The 94 files of the backend that import `tsonic/core` today change to this.
+2. For 0.2.0, `platform/core` is the form of today, byte for byte, with its contracts. For the new compiler it is a module that passes the names on. Both come from one list. There is no rule for it in the compiler.
+3. What 0.2.0 does not compile can use everything at once: the command line, `js:globals`, the reader for npm and Tsumo.
+4. The old compiler builds the frontend and the backend without the command line. These build the command line. The result builds everything again, and the last two results must be equal. No step needs a part that is built later. This is done at every checkpoint, not only at the end.
