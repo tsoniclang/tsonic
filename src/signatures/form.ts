@@ -88,6 +88,11 @@ class Forms {
         if (transfer === null || transfers === null) {
             if (transfer !== null || transfers !== null) return false;
         } else if (!transfer.same(transfers)) return false;
+        const shape = bounds.shape(owner, slot);
+        const shapes = bounds.shape(other, slot);
+        if (shape === null || shapes === null) {
+            if (shape !== null || shapes !== null) return false;
+        } else if (!this.same(sides, shape, shapes, site)) return false;
         return bounds.threadBound(owner, slot, sendable) === bounds.threadBound(other, slot, sendable)
             && bounds.threadBound(owner, slot, shareable) === bounds.threadBound(other, slot, shareable)
             && (headers.valueRequirement(owner, slot) === null) === (headers.valueRequirement(other, slot) === null);

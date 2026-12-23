@@ -49,8 +49,8 @@ function learn(rows: mut<TypedRows>, types: Types, subject: ExpressionId, shape:
     const count: uint32 = open ? types.recordNames(shape).count : 0;
     for (let position: uint32 = 0; position < count; position += 1) {
         const name = rows.places.field(types.fieldName(shape, position));
-        const place = rows.places.below(subject, name);
-        if (place !== null) appendRow(rows.lessons, new Lesson(place, types.argument(shape, position)));
+        const place = rows.places.lesson(subject, name);
+        if (place !== null) appendRow(rows.lessons, new Lesson(place, shape));
     }
     return new ShapeTest(shape, first, rowCount(rows.lessons) - first);
 }
@@ -102,6 +102,21 @@ export class WrittenField implements ImplicitlyCopyable {
     }
 }
 
+// The type of the field in all shapes of a fact. Null if they do not agree.
+function fieldOf(types: Types, shapes: TypeId | null, name: string): TypeId | null {
+    if (shapes === null) return null;
+    let type: TypeId | null = null;
+    const count = memberCount(types, shapes);
+    for (let index: uint32 = 0; index < count; index += 1) {
+        const shape = memberAt(types, shapes, index);
+        const position = types.fieldPosition(shape, name);
+        const own = position === null ? null : types.argument(shape, position);
+        if (own === null || (type !== null && !type.same(own))) return null;
+        type = own;
+    }
+    return type;
+}
+
 // The field that all members have which are left at this place. Null without a finding if there is none.
 export function sharedField(context: mut<Context>, rows: mut<TypedRows>, written: WrittenField, base: ExpressionId,
     reports: mut<Reports>): ExpressionId | null {
@@ -112,11 +127,11 @@ export function sharedField(context: mut<Context>, rows: mut<TypedRows>, written
     const text = spelling(context.bindings.syntax(), name);
     if (!prepareShape(context.bindings, context.headers, value.type, context.bindings.syntax().span(name), reports)) return null;
     const number = rows.places.field(text);
-    const fact = rows.places.below(base, number);
-    const learned = fact === null ? null : context.flow.facts.get(fact);
+    const fact = rows.places.lesson(base, number);
     let members = createList<SharedMember>();
     let type: TypeId | null = null;
     const types = context.headers.types();
+    const learned = fact === null ? null : fieldOf(types, context.flow.facts.get(fact), text);
     const count = memberCount(types, value.type);
     for (let position: uint32 = 0; position < count; position += 1) {
         const member = memberAt(types, value.type, position);

@@ -135,6 +135,511 @@
           "calls": [{ "call": "run", "with": [], "gives": 4 }]
         }
       ]
+    },
+    {
+      "rule": "loans, private fields, open members and bounds",
+      "cases": [
+        {
+          "name": "a-loan-of-a-common-field",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type U = { c: C, a: int32 } | { b: int32, c: C };",
+            "function read(c: C): int32 { return c.n; }",
+            "function f(x: U): int32 { return read(x.c); }",
+            "export function run(): int32 { return f({ c: new C(2), a: 1 }) * 10 + f({ b: 1, c: new C(3) }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 23 }]
+        },
+        {
+          "name": "a-common-field-is-not-moved",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type U = { c: C, a: int32 } | { b: int32, c: C };",
+            "export function run(x: owned<U>): C { return move(x.c); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "MOVE01", "at": "x.c", "start": 160, "end": 163, "related": [{ "at": "move", "start": 155, "end": 159 }] }
+          ]
+        },
+        {
+          "name": "a-common-field-is-not-lent-for-change",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type U = { c: C, a: int32 } | { b: int32, c: C };",
+            "function set(c: mut<C>): void { c.n = 1; }",
+            "export function run(x: mut<U>): void { set(x.c); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS01", "at": "x.c", "start": 196, "end": 199, "related": [{ "at": "c: mut<C>", "start": 123, "end": 132 }] }
+          ]
+        },
+        {
+          "name": "a-common-field-that-is-not-copied",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type U = { c: C, a: int32 } | { b: int32, c: C };",
+            "export function run(x: U): C { return x.c; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "x.c", "start": 148, "end": 151, "related": [{ "at": "c", "start": 150, "end": 151 }] }
+          ]
+        },
+        {
+          "name": "a-loan-excludes-a-change-of-the-whole",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type U = { c: C, a: int32 } | { b: int32, c: C };",
+            "function both(c: C, x: mut<U>): void { x = { c: new C(1), a: 1 }; }",
+            "export function run(x: mut<U>): void { both(x.c, x); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "x", "start": 227, "end": 228, "related": [{ "at": "x.c", "start": 222, "end": 225 }] }
+          ]
+        },
+        {
+          "name": "a-loan-is-returned",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type U = { c: C, a: int32 } | { b: int32, c: C };",
+            "function part(x: U): borrow<C> { return x.c; }",
+            "export function run(): int32 { const u: U = { c: new C(4), a: 1 }; return part(u).n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4 }]
+        },
+        {
+          "name": "a-private-field-does-not-count",
+          "source": [
+            "class Cat { private age: int32; constructor() { this.age = 1; } get(): int32 { return this.age; } }",
+            "class Dog { age: int32; constructor() { this.age = 2; } }",
+            "function f(x: Cat | Dog): int32 { if (has<{ age: int32 }>(x)) return x.age; return x.get(); }",
+            "export function run(b: boolean): int32 { return b ? f(new Cat()) : f(new Dog()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 1 }, { "call": "run", "with": [false], "gives": 2 }]
+        },
+        {
+          "name": "a-private-field-is-not-common",
+          "source": [
+            "class Cat { private age: int32; constructor() { this.age = 1; } }",
+            "class Dog { age: int32; constructor() { this.age = 2; } }",
+            "export function run(x: Cat | Dog): int32 { return x.age; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "age", "start": 176, "end": 179, "related": [] }
+          ]
+        },
+        {
+          "name": "a-private-field-inside-of-its-class",
+          "source": [
+            "class Cat { private age: int32; constructor() { this.age = 1; } same(x: Cat | Dog): boolean { return has<{ age: int32 }>(x) && x.age === this.age; } }",
+            "class Dog { age: int32; constructor() { this.age = 1; } }",
+            "export function run(): boolean { const cat = new Cat(); return cat.same(new Dog()) && !cat.same(new Cat()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": true }]
+        },
+        {
+          "name": "a-readonly-field-counts",
+          "source": [
+            "class Dog { readonly age: int32; constructor() { this.age = 2; } }",
+            "function f(x: Dog | string): int32 { return has<{ age: int32 }>(x) ? x.age : 1; }",
+            "export function run(): int32 { return f(new Dog()) * 10 + f(\"a\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 21 }]
+        },
+        {
+          "name": "open-and-closed-members",
+          "source": [
+            "class Dog { b: int32; age: int32; constructor() { this.b = 0; this.age = 2; } }",
+            "class Cat { h: int32; constructor() { this.h = 0; } }",
+            "function f<T extends ImplicitlyCopyable>(x: T | Dog | Cat): int32 { if (has<{ age: int32 }>(x)) return x.age; return 1; }",
+            "export function run(): int32 { return f<int32>(new Dog()) * 1000 + f<int32>(new Cat()) * 100 + f<{ age: int32 }>({ age: 3 }) * 10 + f<int32>(5); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2131 }]
+        },
+        {
+          "name": "an-open-member-has-no-such-field",
+          "source": [
+            "class Dog { age: int32; constructor() { this.age = 2; } }",
+            "export function run<T>(x: T | Dog): int32 { return x.age; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "age", "start": 111, "end": 114, "related": [] }
+          ]
+        },
+        {
+          "name": "the-parameter-becomes-a-union",
+          "source": [
+            "class Dog { b: int32; age: int32; constructor() { this.b = 0; this.age = 2; } }",
+            "function f<T>(x: T): int32 { return has<{ age: int32 }>(x) ? x.age : 1; }",
+            "export function run(): int32 { return f<Dog | { age: int32 }>(new Dog()) * 100 + f<Dog | string>(\"a\") * 10 + f<Dog | string>(new Dog()); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 212 }]
+        },
+        {
+          "name": "a-shape-with-a-parameter",
+          "source": [
+            "class Box { v: int32; constructor() { this.v = 4; } }",
+            "function f<T, B>(b: B, other: T): int32 { return has<{ v: T }>(b) ? 1 : 0; }",
+            "export function run(): int32 { return f<int32, Box>(new Box(), 1) * 10 + f<string, Box>(new Box(), \"a\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 10 }]
+        },
+        {
+          "name": "a-negated-test",
+          "source": [
+            "class Dog { age: int32; constructor() { this.age = 2; } }",
+            "function f<T>(x: T): int32 { if (!has<{ age: int32 }>(x)) return 0; return x.age; }",
+            "export function run(): int32 { return f<Dog>(new Dog()) * 10 + f<int32>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 20 }]
+        },
+        {
+          "name": "a-new-value-ends-the-fact",
+          "source": [
+            "export function run<T extends ImplicitlyCopyable>(x: T, y: T): int32 { let z = x; if (has<{ age: int32 }>(z)) { z = y; return z.age; } return 0; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "age", "start": 128, "end": 131, "related": [] }
+          ]
+        },
+        {
+          "name": "two-tests-in-one-condition",
+          "source": [
+            "function f<T>(x: T): int32 { if (has<{ a: int32 }>(x) && has<{ b: int32 }>(x)) return x.a * 10 + x.b; return 0; }",
+            "export function run(): int32 { return f<{ a: int32, b: int32 }>({ a: 1, b: 2 }) + f<{ a: int32 }>({ a: 5 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "one-of-two-tests",
+          "source": [
+            "export function run<T>(x: T): int32 { if (has<{ a: int32 }>(x) || has<{ b: int32 }>(x)) return x.a; return 0; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "a", "start": 97, "end": 98, "related": [] }
+          ]
+        },
+        {
+          "name": "a-test-of-the-field-itself",
+          "source": [
+            "type U = { v: int32 | null, a: int32 } | { b: int32, v: int32 | null };",
+            "function f(x: U): int32 { return x.v === null ? 0 : x.v; }",
+            "export function run(): int32 { return f({ v: 3, a: 1 }) * 10 + f({ v: null, b: 1 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 30 }]
+        },
+        {
+          "name": "the-place-is-a-field",
+          "source": [
+            "type U = { v: int32, a: int32 } | { b: int32, v: int32 };",
+            "class H { u: U; constructor() { this.u = { b: 1, v: 6 }; } }",
+            "export function run(): int32 { const h = new H(); return h.u.v; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6 }]
+        },
+        {
+          "name": "the-operand-is-a-call",
+          "source": [
+            "type U = { v: int32, a: int32 } | { b: int32, v: int32 };",
+            "function make(): U { return { b: 1, v: 6 }; }",
+            "export function run(): int32 { return make().v; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6 }]
+        },
+        {
+          "name": "a-generic-class",
+          "source": [
+            "class Box<T> { p: int32; v: T; constructor(v: owned<T>) { this.p = 0; this.v = move(v); } }",
+            "function f(x: Box<int32> | Box<string> | { v: int32 }): int32 { return has<{ v: int32 }>(x) ? x.v : 0; }",
+            "export function run(): int32 { return f(new Box<int32>(1)) * 100 + f(new Box<string>(\"a\")) * 10 + f({ v: 2 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 102 }]
+        },
+        {
+          "name": "after-a-wait",
+          "source": [
+            "type U = { v: int32, a: int32 } | { b: int32, v: int32 };",
+            "async function pause(): Task<void> {}",
+            "async function f(x: owned<U>): Task<int32> { await pause(); return x.v; }",
+            "export async function run(): Task<int32> { return await f({ b: 1, v: 6 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-common-function-is-called",
+          "source": [
+            "type U = { callback: () => int32, y: string } | { x: int32, callback: () => int32 };",
+            "function three(): int32 { return 3; }",
+            "function go(holder: U): int32 { return holder.callback() * 10 + (holder.callback)(); }",
+            "export function run(b: boolean): int32 { return b ? go({ callback: three, y: \"a\" }) : go({ x: 1, callback: three }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [true], "gives": 33 }, { "call": "run", "with": [false], "gives": 33 }]
+        },
+        {
+          "name": "a-common-function-after-a-test",
+          "source": [
+            "type U = { callback: () => int32, y: string } | { x: int32, callback: () => int32 } | string;",
+            "function three(): int32 { return 3; }",
+            "function go(holder: U): int32 { if (has<{ callback: () => int32 }>(holder)) return holder.callback(); return 0; }",
+            "export function run(): int32 { return go({ x: 1, callback: three }) * 10 + go(\"a\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 30 }]
+        },
+        {
+          "name": "a-function-that-one-member-has",
+          "source": [
+            "type U = { callback: () => int32, y: string } | { x: int32 };",
+            "export function run(holder: U): int32 { return holder.callback(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "callback", "start": 116, "end": 124, "related": [] }
+          ]
+        },
+        {
+          "name": "two-types-of-functions",
+          "source": [
+            "type U = { callback: () => int32, y: string } | { callback: (n: int32) => int32 };",
+            "export function run(holder: U): int32 { return holder.callback(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "callback", "start": 137, "end": 145, "related": [] }
+          ]
+        },
+        {
+          "name": "a-function-of-a-parameter",
+          "source": [
+            "function go<T>(holder: T): int32 { if (has<{ callback: () => int32 }>(holder)) return holder.callback(); return 0; }",
+            "function three(): int32 { return 3; }",
+            "export function run(): int32 { return go<{ callback: () => int32 }>({ callback: three }) * 10 + go<int32>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 30 }]
+        },
+        {
+          "name": "no-method-through-a-union",
+          "source": [
+            "class Cat { constructor() {} get(): int32 { return 1; } }",
+            "class Dog { constructor() {} get(): int32 { return 2; } }",
+            "export function run(x: Cat | Dog): int32 { return x.get(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "get", "start": 168, "end": 171, "related": [] }
+          ]
+        },
+        {
+          "name": "a-method-and-a-field",
+          "source": [
+            "class Cat { constructor() {} get(): int32 { return 1; } }",
+            "export function run(x: Cat | { get: () => int32 }): int32 { return x.get(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "get", "start": 127, "end": 130, "related": [] }
+          ]
+        },
+        {
+          "name": "a-field-of-an-open-type-is-tested-for-null",
+          "source": [
+            "function f<T>(x: T): int32 { if (has<{ v: int32 | null }>(x)) { if (x.v !== null) return x.v; return 1; } return 0; }",
+            "export function run(): int32 { return f<{ v: int32 | null }>({ v: 3 }) * 100 + f<{ v: int32 | null }>({ v: null }) * 10 + f<int32>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 310 }]
+        },
+        {
+          "name": "a-field-is-tested-and-then-read-with-its-type",
+          "source": [
+            "class Dog { v: int32 | null; constructor() { this.v = 5; } }",
+            "function g(v: int32 | null): int32 { return v ?? 1; }",
+            "function f<T>(x: T | Dog): int32 { if (has<{ v: int32 | null }>(x) && x.v !== null) return g(x.v); return 0; }",
+            "export function run(): int32 { return f<{ v: int32 | null }>({ v: 3 }) * 100 + f<int32>(new Dog()) * 10 + f<int32>(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 350 }]
+        },
+        {
+          "name": "two-shapes-with-one-field-after-a-join",
+          "source": [
+            "function f<T>(x: T): int32 { if (has<{ a: int32, b: int32 }>(x) || has<{ a: int32, c: int32 }>(x)) return x.a; return 0; }",
+            "export function run(): int32 { return f<{ a: int32, b: int32 }>({ a: 1, b: 2 }) * 100 + f<{ a: int32, c: int32 }>({ a: 3, c: 2 }) * 10 + f<{ a: int32 }>({ a: 1 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 130 }]
+        },
+        {
+          "name": "two-types-of-a-field-after-a-join",
+          "source": [
+            "export function run<T>(x: T): void { if (has<{ a: int32 }>(x) || has<{ a: string }>(x)) { const y = x.a; } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "a", "start": 102, "end": 103, "related": [] }
+          ]
+        },
+        {
+          "name": "a-bound-gives-the-field",
+          "source": [
+            "class User { age: int32; name: string; constructor(name: string) { this.age = 2; this.name = name; } }",
+            "function size<T extends { name: string }>(x: T): uint32 { return x.name.byteCount; }",
+            "export function run(): boolean { return size(new User(\"ab\")) === 2 && size({ name: \"abc\" }) === 3; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": true }]
+        },
+        {
+          "name": "a-bound-with-a-union",
+          "source": [
+            "class User { age: int32; name: int32; constructor(name: int32) { this.age = 2; this.name = name; } }",
+            "function size<T extends { name: int32 }>(x: T): int32 { return x.name; }",
+            "function both(x: User | { a: int32, name: int32 }): int32 { return size(x); }",
+            "export function run(): int32 { return both(new User(3)) * 10 + both({ a: 1, name: 4 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 34 }]
+        },
+        {
+          "name": "a-bound-inside-of-a-bound",
+          "source": [
+            "function size<T extends { name: int32 }>(x: T): int32 { return x.name; }",
+            "function outer<U extends { name: int32, b: int32 }>(x: U): int32 { return size(x) * 10 + x.b; }",
+            "export function run(): int32 { return outer({ b: 2, name: 4 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 42 }]
+        },
+        {
+          "name": "a-bound-with-another-parameter",
+          "source": [
+            "function item<T extends { item: U }, U extends ImplicitlyCopyable>(x: T, other: U, first: boolean): boolean { const y: U = x.item; return first; }",
+            "export function run(): boolean { return item<{ item: int32 }, int32>({ item: 3 }, 1, true); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": true }]
+        },
+        {
+          "name": "a-bound-calls-a-function",
+          "source": [
+            "function go<T extends { callback: () => int32 }>(x: T): int32 { return x.callback(); }",
+            "function three(): int32 { return 3; }",
+            "export function run(): int32 { return go({ callback: three }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        },
+        {
+          "name": "a-bound-does-not-let-write",
+          "source": [
+            "export function run<T extends { name: int32 }>(x: mut<T>): void { x.name = 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD06", "at": "x.name", "start": 66, "end": 72, "related": [{ "at": "name", "start": 68, "end": 72 }] }
+          ]
+        },
+        {
+          "name": "a-bound-does-not-let-move",
+          "source": [
+            "class C { constructor() {} }",
+            "export function run<T extends { c: C }>(x: owned<T>): C { return move(x.c); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "MOVE01", "at": "x.c", "start": 99, "end": 102, "related": [{ "at": "move", "start": 94, "end": 98 }] }
+          ]
+        },
+        {
+          "name": "a-bound-has-no-other-field",
+          "source": [
+            "export function run<T extends { name: int32 }>(x: T): int32 { return x.age; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "age", "start": 71, "end": 74, "related": [] }
+          ]
+        },
+        {
+          "name": "a-test-below-a-bound",
+          "source": [
+            "function f<T extends { name: int32 }>(x: T): int32 { return has<{ age: int32 }>(x) ? x.age + x.name : x.name; }",
+            "export function run(): int32 { return f({ name: 1 }) * 10 + f({ name: 1, age: 2 }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 13 }]
+        },
+        {
+          "name": "a-test-that-the-bound-answers",
+          "source": [
+            "export function run<T extends { name: int32 }>(x: T): boolean { return has<{ name: int32 }>(x); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SHAPE01", "at": "{ name: int32 }", "start": 75, "end": 90, "related": [] }
+          ]
+        },
+        {
+          "name": "a-bound-of-a-class",
+          "source": [
+            "class Box<T extends { n: int32 }> { private v: T; constructor(v: owned<T>) { this.v = move(v); } get(): int32 { return this.v.n; } }",
+            "export function run(): int32 { const b = new Box<{ n: int32 }>({ n: 5 }); return b.get(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 5 }]
+        }
+      ]
     }
   ]
 }

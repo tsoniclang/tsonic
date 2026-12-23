@@ -66,7 +66,7 @@ const numbered = (name, count, reason) => Array.from({ length: count }, (_, i) =
 const endless = "0.2.0 has no rule for a type that needs itself with a larger type argument (source to signatures, section 10)";
 
 export const intended = new Map([
-    ...["class-that-nobody-uses", "class-in-use", "class-in-a-function-type", "two-classes", "interface", "interface-in-use"]
+    ...["class-that-nobody-uses", "class-in-use", "class-in-a-function-type", "two-classes", "interface", "interface-in-use", "member-of-a-union-beside-the-parameter", "union-below-an-array"]
         .map(name => ["generics/endless-types:" + name, endless]),
     ["constants/comptime:immutable-statically-known-input-not-4", "A flow query used to change the related site. Both forms name the runtime input (high-level design, section 11)."],
     ["unions/union:part-of-union-lent-for-change-2", part],

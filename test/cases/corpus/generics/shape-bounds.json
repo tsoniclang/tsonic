@@ -1,0 +1,309 @@
+{
+  "rules": [
+    {
+      "rule": "a type without the fields of a bound cannot stand for the type parameter",
+      "cases": [
+        {
+          "name": "field-missing",
+          "library": true,
+          "source": "export function label<T extends { name: string }>(x: T): void {} export function f(a: { age: int32 }): void { label(a); }",
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "a",
+              "start": 116,
+              "end": 117,
+              "related": [
+                {
+                  "at": "T extends { name: string }",
+                  "start": 22,
+                  "end": 48
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "other-type",
+          "library": true,
+          "source": "export function label<T extends { name: string }>(x: T): void {} export function f(a: { name: int32 }): void { label(a); }",
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "a",
+              "start": 117,
+              "end": 118,
+              "related": [
+                {
+                  "at": "T extends { name: string }",
+                  "start": 22,
+                  "end": 48
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "one-member-without-the-field",
+          "library": true,
+          "source": "export function label<T extends { name: string }>(x: T): void {} export class User { name: string; age: int32; constructor(name: string) { this.name = name; this.age = 1; } } export function f(a: User | int32): void { label(a); }",
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "a",
+              "start": 224,
+              "end": 225,
+              "related": [
+                {
+                  "at": "T extends { name: string }",
+                  "start": 22,
+                  "end": 48
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "written-in-a-signature",
+          "library": true,
+          "source": "export class Box<T extends { name: string }> { value: T; constructor(value: owned<T>) { this.value = move(value); } } export function f(x: Box<int32>): void {}",
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "int32",
+              "start": 143,
+              "end": 148,
+              "related": [
+                {
+                  "at": "T extends { name: string }",
+                  "start": 17,
+                  "end": 43
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "alias-without-the-field",
+          "library": true,
+          "source": "type Named = { name: string }; export function label<T extends Named>(x: T): void {} export function f(a: { age: int32 }): void { label(a); }",
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "a",
+              "start": 136,
+              "end": 137,
+              "related": [
+                {
+                  "at": "T extends Named",
+                  "start": 53,
+                  "end": 68
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "alias-with-arguments",
+          "library": true,
+          "source": "type Item<V> = { item: V }; export function get<T extends Item<string>>(x: T): void {} export function f(a: { item: int32 }): void { get(a); }",
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "a",
+              "start": 137,
+              "end": 138,
+              "related": [
+                {
+                  "at": "T extends Item<string>",
+                  "start": 48,
+                  "end": 70
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "two-types-for-one-name",
+          "library": true,
+          "source": "export function label<T extends { name: string } & { name: int32 }>(x: T): void {}",
+          "refused": [
+            {
+              "code": "BIND01",
+              "at": "{ name: int32 }",
+              "start": 51,
+              "end": 66,
+              "related": [
+                {
+                  "at": "{ name: string }",
+                  "start": 32,
+                  "end": 48
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "alias-of-no-record",
+          "library": true,
+          "source": "type Id = int32; export function label<T extends Id>(x: T): void {}",
+          "refused": [
+            {
+              "code": "KIND01",
+              "at": "Id",
+              "start": 49,
+              "end": 51
+            }
+          ]
+        },
+        {
+          "name": "method-that-asks-for-more-fields",
+          "library": true,
+          "source": "export interface P { take<T extends { a: int32 }>(x: T): void; } export class C implements P { constructor() {} take<T extends { a: int32, b: int32 }>(x: T): void {} }",
+          "refused": [
+            {
+              "code": "IMPL02",
+              "at": "take",
+              "start": 112,
+              "end": 116,
+              "related": [
+                {
+                  "at": "take",
+                  "start": 21,
+                  "end": 25
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "parameter-of-the-class",
+          "library": true,
+          "source": "export class C<U> { constructor() {} take<T extends { a: U }>(x: T): void {} } export function f(c: C<int32>, x: { a: int32 }, y: { a: string }): void { c.take(x); c.take(y); }",
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "y",
+              "start": 171,
+              "end": 172,
+              "related": [
+                {
+                  "at": "T extends { a: U }",
+                  "start": 42,
+                  "end": 60
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "private-field",
+          "library": true,
+          "source": "export class U { private name: string; constructor() { this.name = ''; } } export function l<T extends { name: string }>(x: T): void {} export function f(u: U): void { l(u); }",
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "u",
+              "start": 170,
+              "end": 171,
+              "related": [
+                {
+                  "at": "T extends { name: string }",
+                  "start": 93,
+                  "end": 119
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "interface-value",
+          "library": true,
+          "source": "export interface N { name(): string; } export function l<T extends { name: string }>(x: T): void {} export function f(u: N): void { l(u); }",
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "u",
+              "start": 134,
+              "end": 135,
+              "related": [
+                {
+                  "at": "T extends { name: string }",
+                  "start": 57,
+                  "end": 83
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "written-argument",
+          "library": true,
+          "source": "export function l<T extends { a: int32 }>(x: T): void {} export function f(u: { a: string }): void { l<{ a: string }>(u); }",
+          "refused": [
+            {
+              "code": "BOUND01",
+              "at": "{ a: string }",
+              "start": 103,
+              "end": 116,
+              "related": [
+                {
+                  "at": "T extends { a: int32 }",
+                  "start": 18,
+                  "end": 40
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a type with the public fields of a bound can stand for the type parameter",
+      "cases": [
+        {
+          "name": "record-class-and-union",
+          "library": true,
+          "source": "export function label<T extends { name: string }>(x: T): void {} export class User { name: string; age: int32; constructor(name: string) { this.name = name; this.age = 1; } } export function f(a: { name: string }, b: User, c: { name: string } | User): void { label(a); label(b); label(c); }",
+          "accepted": true
+        },
+        {
+          "name": "alias-of-a-record",
+          "library": true,
+          "source": "type Named = { name: string }; export function label<T extends Named>(x: T): void {} export function f(a: { name: string, age: int32 }): void { label(a); }",
+          "accepted": true
+        },
+        {
+          "name": "parameter-with-more-fields",
+          "library": true,
+          "source": "export function label<T extends { name: string }>(x: T): void {} export function g<U extends { name: string, age: int32 }>(u: U): void { label(u); }",
+          "accepted": true
+        },
+        {
+          "name": "field-with-another-parameter",
+          "library": true,
+          "source": "export function get<T extends { item: U }, U>(x: T, y: U): void {} export function f(a: { item: int32 }): void { get(a, 1); }",
+          "accepted": true
+        },
+        {
+          "name": "two-shapes-in-one-bound",
+          "library": true,
+          "source": "export function label<T extends { name: string } & { age: int32 }>(x: T): void {} export class User { name: string; age: int32; constructor(name: string) { this.name = name; this.age = 1; } } export function f(a: User): void { label(a); }",
+          "accepted": true
+        },
+        {
+          "name": "method-that-asks-for-fewer-fields",
+          "library": true,
+          "source": "export interface P { take<T extends { a: int32, b: int32 }>(x: T): void; } export class C implements P { constructor() {} take<T extends { a: int32 }>(x: T): void {} }",
+          "accepted": true
+        },
+        {
+          "name": "beside-a-capability",
+          "library": true,
+          "source": "export function l<T extends { a: int32 } & ImplicitlyCopyable>(x: T): void {} export function f(u: { a: int32 }): void { l(u); }",
+          "accepted": true
+        }
+      ]
+    }
+  ]
+}

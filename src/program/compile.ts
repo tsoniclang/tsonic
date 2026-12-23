@@ -72,7 +72,7 @@ function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: 
         constants.independent(bindings, headers, bodies, reports);
         return null;
     }
-    if (!tasks.finishDomains(bindings.syntax(), reports) || !tasks.finishStorage(bindings, reports)) return null;
+    if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports)) return null;
     if (reports.hasErrors()) return null;
     if (!constructors(bindings, tasks, reports) || !reachable(bindings, tasks, bodies, constants, reports)) return null;
     let headers = tasks.view();

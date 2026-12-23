@@ -62,7 +62,7 @@ export const portable = [
     "signatures/inputs.ts", "signatures/interfaces.ts", "signatures/kinds.ts", "signatures/named-types.ts",
     "signatures/origin-paths.ts", "signatures/origins.ts", "signatures/overloads.ts",
     "signatures/places.ts", "signatures/provided.ts", "signatures/publication.ts", "signatures/ranges.ts", "signatures/requests.ts", "signatures/specialize.ts",
-    "signatures/releases.ts", "signatures/shapes.ts", "signatures/static.ts", "signatures/storage.ts", "signatures/supply.ts", "signatures/threads.ts", "signatures/type-syntax.ts",
+    "signatures/releases.ts", "signatures/shape-bounds.ts", "signatures/shapes.ts", "signatures/static.ts", "signatures/storage.ts", "signatures/supply.ts", "signatures/threads.ts", "signatures/type-syntax.ts",
     "source/catalog.ts", "source/cursor.ts", "source/external.ts", "source/facts.ts", "source/items.ts", "source/limits.ts",
     "source/position.ts", "source/project.ts", "source/span.ts",
     "syntax/assignment.ts", "syntax/builder.ts",

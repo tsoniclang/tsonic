@@ -13,6 +13,8 @@ export class TypeBounds {
     private shares: PairIndex | null;
     private copyRights: PairIndex;
     private claims: List<TransferCapability>;
+    // The record type of a bound by shape.
+    private shapes: PairIndex;
 
     constructor() {
         this.kinds = new PairIndex();
@@ -21,6 +23,7 @@ export class TypeBounds {
         this.shares = null;
         this.copyRights = new PairIndex();
         this.claims = createList<TransferCapability>();
+        this.shapes = new PairIndex();
     }
 
     declareKind(this: mut<TypeBounds>, owner: DeclarationId, position: uint32, arity: uint32): void {
@@ -51,6 +54,15 @@ export class TypeBounds {
             throw new Error("Duplicate transfer bound");
         }
         appendRow(this.claims, capability);
+    }
+
+    declareShape(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, record: TypeId): void {
+        if (this.shapes.insert(owner.position, slot, record.position) !== null) throw new Error("Duplicate shape");
+    }
+
+    shape(owner: DeclarationId, slot: uint32): TypeId | null {
+        const index = this.shapes.lookup(owner.position, slot);
+        return index === null ? null : new Id<TypeRow>(index);
     }
 
     declareThread(this: mut<TypeBounds>, owner: DeclarationId, slot: uint32, requirement: ThreadCapability): void {

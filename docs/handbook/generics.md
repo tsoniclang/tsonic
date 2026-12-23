@@ -56,6 +56,18 @@ function area<T extends Shape>(shape: T): int32 {
 export function example(): int32 { return area(new Square()); }
 ```
 
+A bound can also ask for fields. A record or a class fits if it has them as public fields with these types. The body can read them, and cannot change them.
+
+```ts run example() = 7
+function size<T extends { width: int32, height: int32 }>(shape: T): int32 {
+    return shape.width + shape.height;
+}
+
+export function example(): int32 { return size({ width: 3, height: 4, name: "door" }); }
+```
+
+`has<{ width: int32 }>(shape)` asks the same for a type parameter without such a bound. Each type that a caller chooses has its own answer.
+
 A mistake is found where it was made. An error never appears inside a generic function because of the types a caller has chosen.
 
 ## Values of an unknown type
