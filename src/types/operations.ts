@@ -26,20 +26,24 @@ class Effect implements ImplicitlyCopyable {
     readonly failsWith: uint32;
     // Whether the inputs go into new shared storage.
     readonly stores: boolean;
+    // The result is a loan of what the first input refers to, with the access of that input.
+    readonly lends: boolean;
     readonly elements: ElementUse;
 
-    constructor(failsWith: uint32, stores: boolean, elements: ElementUse) {
+    constructor(failsWith: uint32, stores: boolean, lends: boolean, elements: ElementUse) {
         this.failsWith = failsWith;
         this.stores = stores;
+        this.lends = lends;
         this.elements = elements;
     }
 }
 
-const harmless = new Effect(0, false, noElements);
-const fallible = new Effect(1, false, noElements);
-const storing = new Effect(0, true, noElements);
-const adding = new Effect(0, false, new ElementUse(true, false, false));
-const clearing = new Effect(0, false, new ElementUse(false, false, true));
+const harmless = new Effect(0, false, false, noElements);
+const fallible = new Effect(1, false, false, noElements);
+const storing = new Effect(0, true, false, noElements);
+const lending = new Effect(2, false, true, noElements);
+const adding = new Effect(0, false, false, new ElementUse(true, false, false));
+const clearing = new Effect(0, false, false, new ElementUse(false, false, true));
 
 // How the inputs are passed. Without a receiver the first written input is the first one here.
 class Inputs implements ImplicitlyCopyable {
@@ -108,11 +112,14 @@ export const builtLock = new BuiltIn("lock", familyResource, reading, fallible);
 
 export const builtCount = new BuiltIn("count", familyList, reading, harmless);
 export const builtAdd = new BuiltIn("add", familyList, changing, adding);
-export const builtPop = new BuiltIn("pop", familyList, changing, new Effect(0, false, new ElementUse(false, true, false)));
-export const builtRemove = new BuiltIn("remove", familyList, changing, new Effect(1, false, new ElementUse(false, true, false)));
+export const builtPop = new BuiltIn("pop", familyList, changing, new Effect(0, false, false, new ElementUse(false, true, false)));
+export const builtRemove = new BuiltIn("remove", familyList, changing, new Effect(1, false, false, new ElementUse(false, true, false)));
 export const builtClear = new BuiltIn("clear", familyList, changing, clearing);
 export const builtReserve = new BuiltIn("reserve", familyList, changing, harmless);
-export const builtResize = new BuiltIn("resize", familyList, filling, new Effect(0, false, new ElementUse(true, false, true)));
+export const builtResize = new BuiltIn("resize", familyList, filling, new Effect(0, false, false, new ElementUse(true, false, true)));
+// A second input is the start, a third one the end. With one input it is the whole.
+export const builtPart = new BuiltIn("part", familyList, readingValue, lending);
+export const builtPartToChange = new BuiltIn("part to change", familyList, changing, lending);
 
 export const builtJoin = new BuiltIn("join", familyText, reading, harmless);
 export const builtIsEmpty = new BuiltIn("is empty", familyText, reading, harmless);
@@ -130,7 +137,7 @@ export const builtToBytes = new BuiltIn("to bytes", familyText, reading, harmles
 export const builtStart = new BuiltIn("start", familyText, reading, harmless);
 export const builtEnd = new BuiltIn("end", familyText, reading, harmless);
 // With a third input the search begins there, and it fails if that is a position of another text.
-export const builtFind = new BuiltIn("find", familyText, reading, new Effect(3, false, noElements));
+export const builtFind = new BuiltIn("find", familyText, reading, new Effect(3, false, false, noElements));
 export const builtFindLast = new BuiltIn("find last", familyText, reading, harmless);
 export const builtSlice = new BuiltIn("slice", familyText, reading, fallible);
 export const builtOffset16 = new BuiltIn("offset 16", familyText, reading, fallible);

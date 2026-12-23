@@ -12,8 +12,8 @@ import type { TypedRows } from "./body.js";
 import { ungroup } from "./calls.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, Read, ResourceCall, type TypedExpression } from "./expressions.js";
+import { faulty } from "./findings.js";
 import { Local } from "./locals.js";
-import { faulty } from "./operands.js";
 import { Declaration } from "./statements.js";
 
 // The name of a guard is only good for reading a member of it, in the body that holds the lock. `base` is the receiver

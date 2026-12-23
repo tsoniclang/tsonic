@@ -7,8 +7,8 @@ import { spelling } from "../names/declaration.js";
 import { libraryAtomic, libraryMutex, libraryShared } from "../names/standard.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { atomicDomain, Kind, kindAbsence, kindBoolean, kindGuard, kindInt32, kindList, kindPosition, kindShared, kindString, kindUInt8,
-    kindUInt32, kindVoid, kindWeak, libraryKind, scalarDomain } from "../types/domains.js";
+import { atomicDomain, Kind, kindAbsence, kindBoolean, kindGuard, kindInt32, kindList, kindPosition, kindShared, kindString,
+    kindUInt8, kindUInt32, kindVoid, kindWeak, libraryKind, scalarDomain, kindSlice } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { type BuiltIn, builtAtomic, builtMutex, builtResize, builtShared } from "../types/operations.js";
 import { explicitCopy, supportsCopy } from "../types/relations.js";
@@ -18,11 +18,13 @@ import { settled } from "./callables.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, Payload, Rights, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
-import { type Offer, offeredByName, type Result, type Shape, shapeBytes, shapeCount, shapeGuard, shapeInside, shapeNothing, shapeNumber,
-    shapeObserver, shapeOrder, shapeOwner, shapePosition, shapeText, shapeTexts, shapeTruth } from "./offers.js";
+import { type Offer, offeredByName, type Result, type Shape, shapeBytes, shapeCount, shapeGuard, shapeInside, shapeNothing,
+    shapeNumber, shapeObserver, shapeOrder, shapeOwner, shapePosition, shapeText, shapeTexts, shapeTruth, shapeByteView,
+    shapeSlice } from "./offers.js";
 import { resolve } from "./static.js";
 import { Grant } from "./transfers.js";
 import { shown } from "./interfaces.js";
+import { inside } from "./slices.js";
 
 export function hasPayload(types: Types, type: TypeId, name: string): boolean {
     const kind = types.kind(type);
@@ -75,12 +77,17 @@ function formed(context: mut<Context>, shape: Shape, base: TypeId): TypeId {
     if (plain !== null) return context.headers.types().existingPrimitive(plain);
     if (shape.same(shapeNumber)) return base;
     if (shape.same(shapePosition)) return context.headers.editTypes().library(kindPosition, new IdList<TypeRow>());
+    if (shape.same(shapeByteView)) {
+        const byte = context.headers.types().existingPrimitive(kindUInt8);
+        return applied(context, kindSlice, byte);
+    }
     if (shape.same(shapeTexts) || shape.same(shapeBytes)) {
         const element = context.headers.types().existingPrimitive(shape.same(shapeTexts) ? kindString : kindUInt8);
         return applied(context, kindList, element);
     }
     const inside = context.headers.types().argument(base, 0);
     if (shape.same(shapeInside)) return inside;
+    if (shape.same(shapeSlice)) return applied(context, kindSlice, inside);
     if (shape.same(shapeOwner)) return applied(context, kindShared, inside);
     if (shape.same(shapeObserver)) return applied(context, kindWeak, inside);
     if (shape.same(shapeGuard)) return applied(context, kindGuard, inside);
@@ -235,9 +242,9 @@ export class ResourceUse implements ImplicitlyCopyable {
         reports: mut<Reports>): ExpressionId | null {
         const input = this.destination(position);
         const mode = this.operation.inputs.at(this.receiver === null ? position : position + 1);
-        const id = shown(context, rows, input.type, given, reports);
-        const value: TypedExpression = rows.expressions.at(id);
         const grant = mode.owned() ? Grant.binding(mode, input.type) : Grant.argument(mode, input.type, null);
+        const id = shown(context, rows, grant, given, reports);
+        const value: TypedExpression = rows.expressions.at(id);
         if (is<Faulty>(value.meaning) || !input.fits(context, value.node, value.type, reports)
             || !grant.accepts(context, rows, value, reports) || !settled(context, rows, id, reports)) return null;
         return id;
@@ -256,7 +263,7 @@ export class ResourceUse implements ImplicitlyCopyable {
             if (id === null) sound = false;
             else inputs.append(id);
         }
-        if (!sound || reports.stopped()) return null;
+        if (!sound || reports.stopped() || (this.operation.effect.lends && !inside(context, rows, node, inputs, reports))) return null;
         const last = written === 0 ? null : this.destination(written - 1).type;
         const call = rows.resource(this.operation, this.type, inputs, last);
         return rows.expression(node, this.result, call);

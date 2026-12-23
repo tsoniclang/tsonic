@@ -47,11 +47,11 @@ A long text is best collected in a `string[]` and joined at the end with `parts.
 | `a.contains(b)`, `a.startsWith(b)`, `a.endsWith(b)` | `true` or `false` |
 | `a.compare(b)` | Less than 0, 0 or more than 0, by the numbers of the characters |
 | `a.split(b)` | A `string[]`. An empty `b` is an error at run time. |
-| `parts.join(b)` | One string from a `string[]` |
+| `parts.join(b)` | One string from a `string[]` or a [part](slices.md) of it |
 | `a.trim()` | The string without white space at both ends |
 | `a.upper()`, `a.lower()` | The string in upper or lower case, without regard to a language |
 | `a.characterCount`, `a.byteCount` | The number of characters, and of bytes in UTF-8. Both read the whole string. |
-| `a.toBytes()`, `string.fromBytes(data)` | Bytes in UTF-8, and back. The second gives `null` if the bytes are no text. |
+| `a.toBytes()`, `string.fromBytes(data)` | Bytes in UTF-8, and back. `data` is a `Slice<uint8>`, so a list, an array or a part fits. The second gives `null` if the bytes are no text. |
 | `int32.parse(a)`, and the same for each number type | The number, or `null` |
 
 ```ts run example("3,x,4") = 7

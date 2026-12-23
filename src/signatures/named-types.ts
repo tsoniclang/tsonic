@@ -17,7 +17,7 @@ import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Types } from "../types/formation.js";
 import { Kinds } from "./kinds.js";
-import { inputPosition } from "../types/requirements.js";
+import { inputPosition, lentPosition, sized } from "../types/requirements.js";
 import { Substitutions } from "../types/substitution.js";
 import { Annotations } from "./type-syntax.js";
 
@@ -78,7 +78,7 @@ export class NamedTypes {
         if (application && this.annotations.loans.permits(syntax, node)) {
             const referent = syntax.child(node, 1);
             const type = this.annotations.get(referent);
-            if (type === null || !this.substitutions.requirements().value(types, type, inputPosition, reports, syntax.span(referent))) return null;
+            if (type === null || !this.substitutions.requirements().value(types, type, lentPosition, reports, syntax.span(referent))) return null;
             return type;
         }
         if (target.isOriginContract() || target.isBorrowAccess() || target.isMutableAccess() || target.isOwnedAccess()) {
@@ -108,6 +108,7 @@ export class NamedTypes {
                     reports.report(Finding.plain(issueRESOURCE01, syntax.span(argument), syntax.span(head)));
                     return null;
                 }
+                if (target.denotes(libraryTask) && !sized(types, actual, reports, syntax.span(argument))) return null;
                 if (!target.isIndex() && !target.denotes(libraryTask) && !this.substitutions.requirements().value(types, actual, inputPosition, reports, syntax.span(argument))) return null;
                 this.items.append(actual);
             }

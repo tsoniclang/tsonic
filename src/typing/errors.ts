@@ -11,6 +11,7 @@ import { Awaiting, Calculation, Comparison, Conversion, DirectCall, Element, Err
     ResourceCall,
     UnaryCalculation, ValueCall } from "./expressions.js";
 import { Destination } from "./findings.js";
+import { uncertain } from "./releases.js";
 import { Grant } from "./transfers.js";
 
 export function errorType(context: mut<Context>): TypeId {
@@ -18,11 +19,17 @@ export function errorType(context: mut<Context>): TypeId {
 }
 
 // Each call is taken as one that can fail. Verify knows the bodies and is more exact.
-export function canFail(meaning: Meaning): boolean {
+export function canFail(context: mut<Context>, meaning: Meaning): boolean {
     if (is<ValueCall | Awaiting>(meaning)) return true;
     // The contract of an external operation says it. See `performed`.
     if (is<DirectCall>(meaning)) return meaning.target.header.external === null;
-    if (is<ResourceCall>(meaning)) return meaning.operation.fails(meaning.count);
+    if (is<ResourceCall>(meaning)) {
+        const operation = meaning.operation;
+        if (operation.fails(meaning.count)) return true;
+        if (!operation.effect.elements.releases) return false;
+        const element = context.headers.types().argument(meaning.type, 0);
+        return uncertain(context, element);
+    }
     if (is<Comparison>(meaning)) return positions(meaning.subject);
     if (is<Element>(meaning)) return meaning.bound !== null;
     if (is<Calculation>(meaning)) return meaning.fails;

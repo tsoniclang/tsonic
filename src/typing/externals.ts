@@ -10,7 +10,7 @@ import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 
 import type { ExternalRules, ParameterRule } from "../source/external.js";
 import { AllowedText, AllowedTruth } from "../source/facts.js";
 import type { Span } from "../source/span.js";
-import { Arrow, Call } from "../syntax/expression.js";
+import { Arrow, Call, Construct } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { numeric } from "../types/domains.js";
@@ -24,14 +24,14 @@ import type { DirectCall, ExpressionId, TypedExpression } from "./expressions.js
 import { leftOut } from "./overloads.js";
 import type { Selected } from "./targets.js";
 
-// The call in `unsafe(() => call)`.
+// The call or the construction in `unsafe(() => call)`.
 function written(syntax: Syntax, whole: Invocation): NodeId | null {
     if (whole.supplied !== null || whole.count() !== 1) return null;
     const arrow = ungroup(syntax, whole.argument(syntax, 0));
     const data = syntax.production(arrow);
     if (!is<Arrow>(data) || data.parameters.count !== 0 || data.annotation !== null) return null;
     const body = ungroup(syntax, data.body.of(arrow));
-    return is<Call>(syntax.production(body)) ? body : null;
+    return is<Call | Construct>(syntax.production(body)) ? body : null;
 }
 
 // The call that is acknowledged. It gives its result to the whole `unsafe(…)`, and there is no function.
@@ -40,10 +40,12 @@ export function acknowledged(context: Context, whole: Invocation, reports: mut<R
     const site = syntax.span(whole.node);
     const call = written(syntax, whole);
     const data = call === null ? null : syntax.production(call);
-    if (call === null || !is<Call>(data)) {
+    if (call === null || !is<Call | Construct>(data)) {
         reports.report(Finding.plain(issueUNSAFE02, site, null));
         return null;
     }
+    const inner = new Invocation(whole.node, call, data, whole.checked, whole.expected);
+    if (is<Construct>(data)) return inner;
     const name = ungroup(syntax, data.callee.of(call));
     if (context.bindings.named(name)) {
         const value = context.bindings.requireValue(name, reports);
@@ -53,10 +55,10 @@ export function acknowledged(context: Context, whole: Invocation, reports: mut<R
             return null;
         }
     }
-    return new Invocation(whole.node, call, data, whole.checked, whole.expected);
+    return inner;
 }
 
-// Only a declared function can be an external operation.
+// Only a declared function, method or constructor can be an external operation.
 export function refused(syntax: Syntax, call: NodeId, whole: Span): Finding {
     return Finding.plain(issueUNSAFE02, syntax.span(call), whole);
 }

@@ -1,10 +1,14 @@
+import { Id } from "../base/id.js";
 import { Constants } from "./constants.js";
 import { Bodies } from "./bodies.js";
 import { type InstanceId } from "../core/key.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { spelling } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { type ImplicitlyCopyable, move, type mut } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { type HeaderTasks, resolveHeaders } from "../signatures/headers.js";
+import type { Types } from "../types/formation.js";
+import { ClassType, ConstructorType, InterfaceType, type TypeRow } from "../types/type-rows.js";
 import { checkConstructors } from "../typing/construction.js";
 import { preparePrimitives } from "../typing/context.js";
 import { Demand } from "./demand.js";
@@ -82,6 +86,18 @@ function build(bindings: Bindings, tasks: mut<HeaderTasks>, roots: Roots, rows: 
     return reports.hasErrors() || reports.stopped() ? null : new Start(main);
 }
 
+// The name of everything that a closed type names, also if nothing has a value of that type.
+function names(bindings: Bindings, types: Types, rows: mut<ProgramRows>): void {
+    for (let position: uint32 = 0; position < types.count(); position += 1) {
+        const row = types.at(new Id<TypeRow>(position));
+        const shape = row.shape;
+        if (row.open) continue;
+        if (is<ClassType>(shape)) rows.addName(shape.declaration, spelling(bindings.syntax(), bindings.nameNode(shape.declaration)));
+        if (is<InterfaceType>(shape)) rows.addName(shape.declaration, spelling(bindings.syntax(), bindings.nameNode(shape.declaration)));
+        if (is<ConstructorType>(shape)) rows.addName(shape.declaration, spelling(bindings.syntax(), bindings.nameNode(shape.declaration)));
+    }
+}
+
 export function compile(bindings: Bindings, roots: Roots, reports: mut<Reports>): Program | null {
     const resolved = resolveHeaders(bindings, reports);
     if (resolved === null || reports.stopped()) return null;
@@ -96,5 +112,6 @@ export function compile(bindings: Bindings, roots: Roots, reports: mut<Reports>)
     const locations = sites(bindings.syntax(), rows.modules, reports);
     if (locations === null) return null;
     const types = move(tasks).intoTypes();
+    names(bindings, types, rows);
     return new Program(move(types), move(rows), move(locations), lines(bindings.syntax()), start.main);
 }

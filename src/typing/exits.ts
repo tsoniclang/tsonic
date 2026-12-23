@@ -25,6 +25,12 @@ export function fail(context: mut<Context>, site: Span, reports: mut<Reports>): 
     go(context, routeError, site, reports);
 }
 
+// The end of the scope is reached here, or not at all.
+export function closeScope(context: mut<Context>, site: Span, reports: mut<Reports>): void {
+    let union = new Union(context.headers.editTypes(), reports, site);
+    context.exits.closeScope(context.flow.facts, union);
+}
+
 export function jump(context: mut<Context>, exit: LoopExit, site: Span, reports: mut<Reports>): Break | Continue {
     const breaking = exit.same(exitBreak);
     if (context.exits.looping()) leave(context, breaking ? routeBreak : routeContinue, site, reports);

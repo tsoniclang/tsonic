@@ -45,7 +45,8 @@ function signature(headers: Headers, type: TypeId, body: Body, form: BodyForm, r
     const given = types.kind(types.resultType(type)).same(kindTask) && !form.same(ordinaryForm) ? null : body.result;
     const result = given === null ? types.resultType(type) : given.type;
     const mode = given === null ? new PassingMode(types.resultBinding(type).access) : given.content;
-    return new CallSignature(rows.pool.run(inputs), result, mode, types.resultBindingId(type));
+    const receiver = count !== types.parameterCount(type);
+    return new CallSignature(rows.pool.run(inputs), receiver, result, mode, types.resultBindingId(type));
 }
 
 export function definition(bindings: Bindings, id: DeclarationId): Definition {
@@ -82,6 +83,7 @@ export function publishExternal(bindings: Bindings, headers: Headers, id: Declar
     const owner = declaredOwner(bindings, headers, id);
     let inputs = new IdList<Input>();
     // The receiver comes first, as in a body.
+    const receiver = header.receiver !== null && owner !== null;
     if (header.receiver !== null && owner !== null) inputs.append(rows.inputs.add(new Input(owner, header.receiver)));
     for (let i: uint32 = 0; i < types.parameterCount(type); i += 1) {
         inputs.append(rows.inputs.add(new Input(types.parameterType(type, i), types.parameterAccess(type, i))));
@@ -89,7 +91,7 @@ export function publishExternal(bindings: Bindings, headers: Headers, id: Declar
     const mode = new PassingMode(types.resultBinding(type).access);
     const made = header.receiver === null && owner !== null;
     const result = made && owner !== null ? owner : types.resultType(type);
-    const contract = new CallSignature(rows.pool.run(inputs), result, mode, types.resultBindingId(type));
+    const contract = new CallSignature(rows.pool.run(inputs), receiver, result, mode, types.resultBindingId(type));
     const rules = headers.rules(header.external).copied();
     rows.externals.append(new External(definition(bindings, id), contract, move(rules)));
 }

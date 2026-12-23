@@ -363,9 +363,9 @@ The statements about the receiver have the subject `"receiver"`. It needs `escap
 
 At first `owner` and `view`, type parameters of a class and interfaces in its head are not supported yet. The class is then known, and every operation that has it as receiver, input, result or type argument of one of these is LINK10 with this reason. So no program can have a value of it.
 
-`new C(…)` of a class of a library without a constructor in its description is CALL05, or LINK10 if constructors were left out. It has no constructor of its own accord, as a class of the program has. A member that is not described is FIELD04, or LINK10 if it was left out: an omission with an `owner` has the name `Owner.member`, and that of a constructor is `constructor`.
+`new C(…)` of a class of a library without a constructor in its description is CALL05, or LINK10 if constructors were left out. It has no constructor of its own accord, as a class of the program has. A member that is not described is FIELD04, or LINK10 if it was left out: an omission with an `owner` has the name `Owner.member`, that of a constructor is `constructor`, and that of an operator is `operators.add`, as in the text of a class. A method with the name `add` is something else.
 
-**Omissions.** The known types of omitted inputs are aliases in the text of the module that nothing can name, so they are resolved like every other type. `typing/omissions` compares them with the arguments before an overload is chosen. The choice itself does not know them.
+**Omissions.** The known types of omitted inputs are aliases in the text of the module that nothing can name, so they are resolved like every other type. `typing/omissions` compares them with the arguments before an overload is chosen. The choice itself does not know them. `Overloads` names every omission that the choice has to ask: those with the name of the function, method or constructor, and for an operator those of the classes of both operands, also if a class has only the omission. If no class has the operator and no omission fits, the operand is refused as without the omission.
 
 **Loading.** The rule that a described library does nothing that can be noticed when it is loaded is in BOUNDARIES. A `.d.ts` file does not say this. See section 12.
 

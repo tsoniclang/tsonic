@@ -33,6 +33,8 @@ export class Reach {
     content: PassingMode;
     // It is in an object that is shared and can outlive every loan.
     persists: boolean;
+    // The last loan on the way is as the caller has given it.
+    unchanged: boolean;
 
     constructor(start: RegionId, type: TypeId, content: PassingMode) {
         this.ends = createList<Reached>();
@@ -40,6 +42,7 @@ export class Reach {
         this.type = type;
         this.content = content;
         this.persists = false;
+        this.unchanged = true;
         appendRow(this.ends, new Reached(start, by(noMembers<Region>())));
     }
 
@@ -277,12 +280,14 @@ export class Ledger {
         // Another owner, or another task, can read what is inside.
         if (is<PayloadStep>(step)) reach.persists = true;
         const direct = reach.direct();
+        // An index in a part that this body has made does not count from the start of the source.
+        const shifted = is<ElementStep>(step) && !reach.unchanged && this.evidence.partial(reach.type);
         // An arm is the same region as its union.
         const arm = is<ArmStep>(step) ? step.type : null;
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
             if (!direct && this.storage.closed(end.region)) continue;
-            const next = new Reached(this.below(end.region, step, content.owned()), end.way.seen(arm));
+            const next = new Reached(this.below(end.region, step, content.owned(), shifted), end.way.seen(arm));
             exchangeRow(reach.ends, position, next);
         }
         reach.type = stepType(step);
@@ -308,11 +313,11 @@ export class Ledger {
         }
     }
 
-    private below(this: mut<Ledger>, region: RegionId, step: Step, owned: boolean): RegionId {
+    private below(this: mut<Ledger>, region: RegionId, step: Step, owned: boolean, shifted: boolean): RegionId {
         if (is<FieldStep>(step)) return this.storage.field(region, step.position, step.type, owned);
         if (is<ElementStep>(step)) {
             const index = step.index;
-            const known = is<Id<Constant>>(index) ? this.evidence.index(index) : null;
+            const known = !shifted && is<Id<Constant>>(index) ? this.evidence.index(index) : null;
             return this.storage.element(region, known, step.type);
         }
         return is<ArmStep>(step) ? region : this.storage.element(region, null, stepType(step));
@@ -320,9 +325,12 @@ export class Ledger {
 
     private follow(this: mut<Ledger>, held: Lending, reach: mut<Reach>, type: TypeId): void {
         let ends = createList<Reached>();
+        reach.unchanged = true;
+        const partial = this.evidence.partial(type);
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
             const cell = this.storage.cell(end.region);
+            const given = partial ? this.storage.target(cell) : null;
             const support = this.supportOf(held, cell);
             const used = this.supports.cells.add(end.way.through, cell);
             const needs = this.supports.cells.add(end.way.needs, cell);
@@ -331,6 +339,7 @@ export class Ledger {
             for (let next: uint32 = 0; next < count; next += 1) {
                 const entry = this.supports.entryAt(support, next);
                 this.storage.know(entry.region, type);
+                if (given !== null && !entry.region.same(given)) reach.unchanged = false;
                 const all = this.supports.cells.union(used, entry.way.through);
                 const needed = this.supports.cells.union(needs, entry.way.needs);
                 add(ends, new Reached(entry.region, new Way(all, needed, entry.way.view)));

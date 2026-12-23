@@ -2,7 +2,7 @@ import { Error, is, type ImplicitlyCopyable, type uint32 } from "../platform/cor
 import type { ConversionRule as ConversionName, TypeKind } from "../platform/vocabulary.js";
 import type { CoreDeclaration } from "../names/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, libraryShared, libraryWeak,
+    domainUInt64, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, librarySlice, libraryShared, libraryWeak,
     libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryError, libraryPosition, NumericDomain,
     Library } from "../names/standard.js";
 
@@ -50,6 +50,7 @@ export const kindAbsence = new Kind(new Builtin("Absence"));
 export const kindVoid = new Kind(new Builtin("Void"));
 export const kindArray = new Kind(libraryArray);
 export const kindList = new Kind(libraryList);
+export const kindSlice = new Kind(librarySlice);
 export const kindIndex = new Kind(libraryIndex);
 export const kindShared = new Kind(libraryShared);
 export const kindWeak = new Kind(libraryWeak);
@@ -75,6 +76,10 @@ export function numeric(kind: Kind): NumericDomain | null {
     const value = kind.subject;
     return is<NumericDomain>(value) ? value : null;
 }
+
+// The number of elements is known only when the program runs.
+export function lengthVaries(kind: Kind): boolean { return kind.same(kindList) || kind.same(kindSlice); }
+export function hasElements(kind: Kind): boolean { return kind.same(kindArray) || lengthVaries(kind); }
 
 export function scalarDomain(declaration: CoreDeclaration): NumericDomain {
     const value = declaration.meaning;

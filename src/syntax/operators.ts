@@ -32,20 +32,23 @@ export const opComplement = new NumericOperator("Complement");
 class SlotOperator implements ImplicitlyCopyable {
     readonly operation: NumericOperator;
     readonly position: uint32;
+    // The name of the member without its brackets.
+    readonly name: string;
 
-    constructor(operation: NumericOperator, position: uint32) {
+    constructor(operation: NumericOperator, position: uint32, name: string) {
         this.operation = operation;
         this.position = position;
+        this.name = name;
     }
 }
 
 export type { SlotOperator };
 
-const slotAdd = new SlotOperator(opAdd, 0);
-const slotSubtract = new SlotOperator(opSubtract, 1);
-const slotMultiply = new SlotOperator(opMultiply, 2);
-const slotDivide = new SlotOperator(opDivide, 3);
-const slotRemainder = new SlotOperator(opRemainder, 4);
+const slotAdd = new SlotOperator(opAdd, 0, "operators.add");
+const slotSubtract = new SlotOperator(opSubtract, 1, "operators.subtract");
+const slotMultiply = new SlotOperator(opMultiply, 2, "operators.multiply");
+const slotDivide = new SlotOperator(opDivide, 3, "operators.divide");
+const slotRemainder = new SlotOperator(opRemainder, 4, "operators.remainder");
 
 export function operatorSlot(operator: NumericOperator | null): SlotOperator | null {
     if (operator === null) return null;

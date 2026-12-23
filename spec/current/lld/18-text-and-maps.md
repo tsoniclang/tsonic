@@ -17,12 +17,12 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Built in the fron
 | `a === b` | same characters |
 | `a.compare(b)` | order by the numbers of the characters, the same on every platform |
 | `a.contains(b)`, `a.startsWith(b)`, `a.endsWith(b)`, `a.isEmpty` | |
-| `a.split(b)`, `parts.join(b)` | a `string[]`, and one text from it |
+| `a.split(b)`, `parts.join(b)` | a `string[]`, and one text from it. A `Slice<string>` has `join` too. |
 | `a.trim()`, `a.upper()`, `a.lower()` | by the rules of Unicode, without a language. `trim` removes characters with the property White_Space, so also U+0085, but not U+FEFF. |
 | `for (const c of text)` | each character as its number, a `uint32` |
 | `"a".code` | the number of the character, a constant. The text is known at compile time and has exactly one character, otherwise it is an error. |
 | `int32.parse(a)`, and so for each number type | the number, or `null` |
-| `string.fromCode(c)`, `string.fromBytes(data)` | a text, or `null` if the input is not valid. Bytes are UTF-8. |
+| `string.fromCode(c)`, `string.fromBytes(data)` | a text, or `null` if the input is not valid. Bytes are UTF-8. `data` is a `Slice<uint8>`, so a whole list or a part of one fits. |
 | `a.toBytes()` | a `uint8[]` in UTF-8 |
 | `a.byteCount`, `a.characterCount` | counts; they read the text |
 
@@ -153,7 +153,32 @@ An operation with a second input that can be left out, such as `find(b, from)`, 
 | `"ab".code`, `name.code` with an unknown text | TEXT01 at the member |
 | `text.length`, `text[0]` | FIELD04, INDEX02 |
 
-## 6. Proof
+## 6. What a backend does for texts
+
+Every operation is a `Call` with a `BuiltInTarget` of the family `text`, except `Join`, `Compare` and the loop, which section 5 describes. A text, a position and a list are lent for reading, a number is given. In the table `T` is a text, `P` a position and `N` a `uint32`.
+
+| Constants | Inputs | Result |
+| --- | --- | --- |
+| `builtByteCount`, `builtCharacterCount`, `builtIsEmpty` | T | N, N, `boolean` |
+| `builtCompare` | T, T | `int32`: less than 0, 0 or more than 0 |
+| `builtContains`, `builtStartsWith`, `builtEndsWith` | T, T | `boolean` |
+| `builtTrim`, `builtUpper`, `builtLower` | T | T |
+| `builtSplit` | T, T | `string[]`. Fails with `faultSeparator` if the second one is empty. |
+| `builtJoin` | loan of a `string[]` or a `Slice<string>`, T | T |
+| `builtToBytes`, `builtFromBytes` | T; loan of a `Slice<uint8>` | `uint8[]`; T or `null` |
+| `builtFromCode`, `builtParse` | N; T | T or `null`; the number type or `null`. The type of the target is the number type. |
+| `builtStart`, `builtEnd` | T | P |
+| `builtFind`, `builtFindLast` | T, T, and for the first also P | P or `null` |
+| `builtSlice` | T, P, P or nothing | T |
+| `builtOffset16`, `builtAt16` | T, P; T, N | N; P or `null` |
+| `builtAfter` | P, T | P or `null` |
+| `builtNext`, `builtPrevious`, `builtCode` | P | P or `null`, P or `null`, N or `null` |
+| `builtUnits`, `builtCodeAt`, `builtWidth` | T; T, N; N | N. Only for a loop, see section 5. |
+
+- `find` with a start, `slice` and `offset16` fail with `faultForeign` if a position belongs to an unequal text, and `slice` then with `faultOrder` if the end is before the start. A `Compare` of positions fails with `faultForeign`. The texts of the errors are in `types/operators`.
+- `Join { result, parts }` takes its parts by copy, in order. A part is a text, a number or a truth value. It cannot fail.
+
+## 7. Proof
 
 1. The same programs with `é`, `😀` and combined characters on every platform give the same output, also for `upper`, `lower`, numbers as text and the order of a map.
 2. A refused case for each operation with two texts.

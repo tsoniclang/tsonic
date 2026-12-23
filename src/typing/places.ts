@@ -6,7 +6,8 @@ import { kindUnion } from "../types/domains.js";
 import { ownedPassing, readPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Payload, Present, Projection, View, Rights, Read, StaticRead, type TypedExpression, ValueCall } from "./expressions.js";
+import { type ExpressionId, Building, DirectCall, Element, ModuleRead, Payload, Present, Projection, View, Rights, Read,
+    StaticRead, type TypedExpression, ValueCall, type Meaning, ResourceCall } from "./expressions.js";
 
 export function refine(context: Context, rows: mut<TypedRows>, id: ExpressionId): ExpressionId {
     const type = context.flow.current(rows, id);
@@ -20,6 +21,11 @@ export function refine(context: Context, rows: mut<TypedRows>, id: ExpressionId)
 
 export function calledSignature(rows: TypedRows, call: DirectCall | ValueCall): TypeId {
     return is<DirectCall>(call) ? call.target.header.signature : rows.expressions.at(call.callee).type;
+}
+
+// A call whose result can be a loan. `rights` says which one.
+export function mayLend(meaning: Meaning): boolean {
+    return is<DirectCall | ValueCall>(meaning) || (is<ResourceCall>(meaning) && meaning.operation.effect.lends);
 }
 
 // A computed result is writable only through a mutable result loan.
@@ -39,6 +45,10 @@ export function rights(context: Context, rows: TypedRows, value: TypedExpression
     if (is<DirectCall | ValueCall>(meaning)) {
         const mode = context.headers.types().resultBinding(calledSignature(rows, meaning)).access;
         return new Rights(value.node, new PassingMode(mode), mode.mutable(), false);
+    }
+    if (is<ResourceCall>(meaning) && meaning.operation.effect.lends) {
+        const mode = meaning.operation.inputs.at(0);
+        return new Rights(value.node, mode, mode.mutable(), false);
     }
     return new Rights(value.node, ownedPassing, false, false);
 }

@@ -338,7 +338,7 @@ These are the read interfaces. Grouped names share the stated input or result. A
 | Expressions and statements, SYN03, SYN06 and SYN12 | Ambiguous arrows, discarded type arguments, line breaks after return, throw and yield, all eight optional for-header combinations, deep and flat inputs |
 | Reachability, components and forwarding, LINK01–06 | Package escape, conflicting routes, cycles, concealed exports and type-only value use |
 | Names, BIND01–05 | Shadowing, receiver and arrow captures, overload heads, alias cycles, unresolved sites and core identity |
-| Type equality, substitution and partitions, SIG01, SIG02, SIG05 and SIG10 | Ordered modes, context-renamed binders, union normalization, absence, wildcard and storage restrictions |
+| Type equality, substitution and partitions, SIG01, SIG02, SIG05, SIG10 and SIG11 | Ordered modes, context-renamed binders, union normalization, absence, wildcard and storage restrictions |
 | Numeric semantics | Signed minima, exact rounding, checked and wrapping arithmetic, conversion and comparison |
 | Binder sorts, arity and storage, KIND01–03, SIG03–04, SIG06–10, RESOURCE01 and BIND01 | Wrong atomic domain, forbidden wrappers, invalid self, recursive fields and equal overload domains |
 | Origins, claims and operators, ORIGIN01, CAP01–03, BOUND01, BIND01, IMPL01–02 and OP01–03 | Nested origins, exclusive views, forwarded constraints, member matching and operand ownership |

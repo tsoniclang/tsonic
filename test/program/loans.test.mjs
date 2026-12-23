@@ -1,0 +1,316 @@
+import assert from "node:assert/strict";
+import { before, test } from "node:test";
+import { compileClient } from "./build.mjs";
+
+let api;
+before(async () => { api = await compileClient("test/program/loans.tsonic.ts", { roots: ["src/index.ts"] }); });
+
+const range = count => Array.from({ length: count }, (_, i) => i);
+
+function compile(text) {
+    const project = api.createProject(false);
+    api.limitSource(project, 10, 1000000, 100000, 100);
+    api.limitAnalysis(project, 128, 100000000, 1000);
+    api.limitEvaluation(project, 10000, 128, 100000);
+    api.addModule(project, "app", "entry.ts", Buffer.from(text));
+    api.addRoot(project, "app", "entry.ts");
+    const result = api.checkSource(project);
+    assert.deepEqual([...result.diagnostics].map(row => [row.code, row.site.line, row.site.column]), []);
+    assert.ok(result.program, JSON.stringify([result.issue, result.limit]));
+    return result.program;
+}
+
+// The named nodes of a program: `f.x` a slot, `f` a result, `arrow 1` the first arrow, `Class#x` a field.
+function flowOf(text) {
+    const program = compile(text), flow = api.loanFlow(program), nodes = new Map();
+    assert.equal(api.sound(program, flow), true);
+    let arrows = 0;
+    for (const body of range(api.bodyCount(program))) {
+        const name = api.bodyText(program, body) ?? "arrow " + (arrows += 1);
+        nodes.set(name, api.resultNode(program, flow, body));
+        for (const slot of range(api.slotCount(program, body))) {
+            const text = api.slotText(program, body, slot);
+            if (text !== null) nodes.set(name + "." + text, api.slotNode(flow, body, slot));
+        }
+    }
+    for (const row of range(api.classCount(program))) {
+        for (const field of range(api.fieldCount(program, row))) {
+            nodes.set(api.className(program, row) + "#" + api.fieldName(program, row, field), api.fieldNode(program, flow, row, field));
+        }
+    }
+    for (const type of range(api.typeCount(program))) {
+        const text = api.typeText(program, type);
+        for (const [kind, node] of [["guard", api.guardNode(flow, type)], ["view", api.viewNode(flow, type)], ["released", api.releasedNode(flow, type)]]) {
+            if (text !== null && node !== null) nodes.set(kind + " " + text, node);
+        }
+    }
+    nodes.set("outside", api.outsideNode(flow));
+    const at = name => { assert.ok(nodes.has(name), name + " in " + [...nodes.keys()].join("; ")); return nodes.get(name); };
+    const list = (name, origins, crossing) => {
+        const marks = api.reached(flow, at(name), origins, crossing);
+        return [...nodes].filter(([other, node]) => other !== name && api.marked(marks, node)).map(([other]) => other).sort();
+    };
+    return {
+        origins: (name, crossing = true) => list(name, true, crossing), uses: (name, crossing = true) => list(name, false, crossing),
+        facts: name => ["replaced", "changed"].filter(key => api[key](flow, at(name))),
+        compared: name => api.comparedLater(flow, at(name)), changed: name => api.changedLater(flow, at(name)),
+    };
+}
+
+const point = "class Point { x: int32; y: int32; constructor(x: int32, y: int32) { this.x = x; this.y = y; } }\n";
+
+test("a loan goes through a result, a copy and a call to what is done with it", () => {
+    const flow = flowOf(point + `
+function pick(a: mut<Point>): mut<Point> { return a; }
+function part(b: mut<Point>): mut<int32> { return b.x; }
+function set(n: mut<int32>): void { n = 3; }
+function put(p: mut<Point>): void { p = new Point(1, 2); }
+function look(q: Point): int32 { return q.y; }
+export function run(): int32 {
+    let one = new Point(1, 2);
+    let two = new Point(3, 4);
+    set(part(pick(one)));
+    put(two);
+    return look(one) + look(two);
+}
+`);
+    assert.deepEqual(flow.origins("set.n"), ["part", "part.b", "pick", "pick.a", "run.one"]);
+    assert.deepEqual(flow.origins("put.p"), ["run.two"]);
+    assert.deepEqual(flow.origins("look.q"), ["run.one", "run.two"]);
+    assert.deepEqual(flow.uses("run.two"), ["look.q", "put.p"]);
+    assert.deepEqual(["set.n", "put.p", "look.q", "part.b"].map(flow.facts), [["replaced"], ["replaced"], [], []]);
+});
+
+test("a write to a part is no write to the whole", () => {
+    const flow = flowOf(point + `
+class Pair { a: Point; b: Point; constructor() { this.a = new Point(1, 2); this.b = new Point(3, 4); } }
+function part(p: mut<Pair>): void { p.a.x = 2; }
+function whole(p: mut<Pair>): void { p = new Pair(); }
+function element(v: mut<int32[4]>): void { v[1] = 2; }
+export function run(): void { let pair = new Pair(); part(pair); whole(pair); let v: int32[4] = [1, 2, 3, 4]; element(v); }
+`);
+    assert.deepEqual(["part.p", "whole.p", "element.v"].map(flow.facts), [["changed"], ["replaced"], ["changed"]]);
+});
+
+test("the way into another object is marked", () => {
+    const flow = flowOf(point + `
+@reference class Node { at: Point; constructor() { this.at = new Point(1, 2); } }
+class Row { at: Point; constructor() { this.at = new Point(1, 2); } }
+function set(p: mut<Point>): void { p.x = 1; }
+export function run(): void {
+    let row = new Row(); set(row.at);
+    let node = new Node(); set(node.at);
+    let list: Point[] = [new Point(1, 2)]; set(list[0]);
+    let fixed: Point[2] = [new Point(1, 2), new Point(1, 2)]; set(fixed[1]);
+}
+`);
+    assert.deepEqual(flow.origins("set.p"), ["run.fixed", "run.list", "run.node", "run.row"]);
+    assert.deepEqual(flow.origins("set.p", false), ["run.fixed", "run.row"]);
+});
+
+test("a loan in a field has the field as its node", () => {
+    const flow = flowOf(point + `
+class View { readonly text: borrow<Point, text>; constructor(text: Point) { this.text = text; } }
+class Editor { p: mut<Point, p>; constructor(p: mut<Point>) { this.p = p; } set(this: mut<Editor>): void { this.p.x = 2; } }
+function read(p: Point): int32 { return p.x; }
+export function run(): int32 {
+    let one = new Point(1, 2);
+    const two = new Point(3, 4);
+    let editor = new Editor(one); editor.set();
+    const view = new View(two);
+    return read(view.text);
+}
+`);
+    assert.deepEqual(flow.origins("read.p"), ["View#text", "View.constructor.text", "run.two"]);
+    assert.deepEqual(flow.origins("Editor#p"), ["Editor.constructor.p", "run.one"]);
+    assert.deepEqual([flow.facts("Editor#p"), flow.facts("View#text"), flow.facts("Editor.set.this")], [["changed"], [], []]);
+});
+
+test("a function type joins every function that becomes a value of it", () => {
+    const flow = flowOf(point + `
+function named(p: mut<Point>): void { p.x = 1; }
+function direct(p: mut<Point>): void { p.x = 1; }
+function apply(use: (p: mut<Point>) => void, q: mut<Point>): void { use(q); }
+export function run(): void {
+    let one = new Point(1, 2);
+    let two = new Point(1, 2);
+    apply(named, one);
+    apply(r => { r.y = 2; }, one);
+    direct(two);
+}
+`);
+    assert.deepEqual(flow.origins("named.p"), ["apply.q", "arrow 1.r", "run.one"]);
+    assert.deepEqual(flow.origins("arrow 1.r"), ["apply.q", "named.p", "run.one"]);
+    assert.deepEqual(flow.origins("direct.p"), ["run.two"]);
+});
+
+test("a capture is a loan of the variable", () => {
+    const flow = flowOf(point + `
+function call(use: () => int32): int32 { return use(); }
+export function run(): int32 { const kept = new Point(1, 2); return call(() => kept.x); }
+`);
+    assert.deepEqual(flow.origins("arrow 1.kept"), ["run.kept"]);
+});
+
+test("an interface joins the functions of its classes", () => {
+    const flow = flowOf(point + `
+interface Sink { put(this: mut<this>, p: mut<Point>): void; }
+class Left implements Sink { n: int32; constructor() { this.n = 1; } put(this: mut<Left>, p: mut<Point>): void { p.x = 1; this.n = 2; } }
+class Right implements Sink { constructor() {} put(this: mut<Right>, p: mut<Point>): void {} }
+function use(sink: mut<Sink>, q: mut<Point>): void { sink.put(q); }
+export function run(): void {
+    let one = new Point(1, 2);
+    let left: Sink = new Left(); use(left, one);
+    let right: Sink = new Right(); use(right, one);
+}
+`);
+    assert.deepEqual(flow.origins("Left.put.p"), ["Right.put.p", "run.one", "use.q"]);
+    assert.ok(flow.uses("view Sink").includes("Left.put.this"));
+    assert.ok(flow.uses("view Sink").includes("Right.put.this"));
+    assert.deepEqual(flow.facts("Left.put.this"), ["changed"]);
+});
+
+test("a release lends the value to its hook, also from inside another value", () => {
+    const flow = flowOf(`
+class File { n: int32; constructor() { this.n = 1; } @drop drop(this: mut<File>): void { this.n = 0; } }
+class Box { readonly file: File; constructor() { this.file = new File(); } }
+@reference class Far { readonly file: File; constructor() { this.file = new File(); } }
+export function run(): void { const direct = new File(); const box = new Box(); const far = new Far(); let list: File[] = [new File()]; list.clear(); }
+`);
+    assert.ok(["run.direct", "run.box", "run.far", "run.list", "released File"].every(name => flow.origins("File.drop.this").includes(name)));
+    const near = flow.origins("File.drop.this", false);
+    assert.deepEqual(near.filter(name => name.startsWith("run.")), ["run.box", "run.direct"]);
+});
+
+test("a guard keeps the loan of its mutex", () => {
+    const flow = flowOf(`
+function add(n: mut<int32>): void { n += 1; }
+export function run(m: Mutex<int32>): void { using a = m.lock(); add(a.value); }
+`);
+    assert.deepEqual(flow.origins("add.n").filter(name => name.startsWith("run.")), ["run.m"]);
+    assert.deepEqual(flow.origins("add.n", false), []);
+    assert.ok(flow.uses("run.m").some(name => name.startsWith("guard ")));
+});
+
+test("objects that are compared for identity", () => {
+    const flow = flowOf(`
+@reference class Node { n: int32; constructor() { this.n = 1; } }
+function same(a: Node, b: Node): boolean { return a === b; }
+function other(c: Node): int32 { return c.n; }
+export function run(): boolean { const x = new Node(); return same(x, x) && other(x) === 1; }
+`);
+    assert.deepEqual(["same.a", "same.b", "other.c"].map(flow.compared), [true, true, false]);
+});
+
+test("operations of a list change it", () => {
+    const flow = flowOf(`
+function grow(list: mut<int32[]>): void { list.add(1); }
+function count(list: int32[]): uint32 { return list.count; }
+export function run(): uint32 { let list: int32[] = []; grow(list); return count(list); }
+`);
+    assert.deepEqual([flow.changed("grow.list"), flow.changed("count.list")], [true, false]);
+});
+
+test("a slice is a loan of a part", () => {
+    const flow = flowOf(`
+function set(part: mut<Slice<int32>>): void { part[0] = 1; }
+function first(part: Slice<int32>): int32 { return part[0]; }
+export function run(): int32 {
+    let list: int32[] = [1, 2, 3];
+    let array: int32[3] = [1, 2, 3];
+    let other: int32[3] = [1, 2, 3];
+    set(list.slice(1));
+    set(array);
+    return first(other.slice(1));
+}
+`);
+    assert.deepEqual(flow.origins("set.part"), ["run.array", "run.list"]);
+    assert.deepEqual(flow.origins("set.part", false), ["run.array"]);
+    assert.deepEqual(["set.part", "first.part", "run.other"].map(flow.changed), [true, false, false]);
+});
+
+// `run` is looked at. Slots have their names, and a slot without one is left out.
+function sourcesOf(text) {
+    const program = compile(text);
+    const body = range(api.bodyCount(program)).find(i => api.bodyText(program, i) === "run");
+    const sources = api.loanSources(program, body), slots = new Map();
+    for (const slot of range(api.slotCount(program, body))) {
+        const name = api.slotText(program, body, slot);
+        if (name !== null) slots.set(name, slot);
+    }
+    const last = api.lastUses(program, sources, body);
+    return {
+        of: name => [...slots].filter(([, slot]) => api.refers(sources, slots.get(name), slot)).map(([other]) => other).sort(),
+        last: name => api.value(last, slots.get(name)),
+        size: name => api.blockSize(program, body, slots.get(name)),
+    };
+}
+
+test("a loan in a slot refers to the storage of every loan that can be in it", () => {
+    const run = sourcesOf(point + `
+class View { readonly text: borrow<Point, text>; constructor(text: Point) { this.text = text; } }
+function first(a: Point, b: Point): borrow<Point, a> { return a; }
+function either(a: Point, b: Point): borrow<Point, a | b> { return a; }
+export function run(given: Point): int32 {
+    const one = new Point(1, 2);
+    const two = new Point(3, 4);
+    const a: borrow<Point> = first(one, two);
+    const b: borrow<Point> = either(one, two);
+    const c = new View(two);
+    const d: borrow<Point> = c.text;
+    const e: borrow<Point> = first(given, one);
+    const f = one.x;
+    return a.x + b.x + d.x + e.x + f;
+}
+`);
+    assert.deepEqual(["a", "b", "c", "d", "e", "one", "f"].map(run.of), [["one"], ["one", "two"], ["two"], ["two"], ["given"], [], []]);
+});
+
+test("a call can put a loan into what it may change", () => {
+    const run = sourcesOf(`
+class View { text: borrow<string, text>; constructor(text: string) { this.text = text; } }
+export function run(): uint32 {
+    const one = "a";
+    const two = "b";
+    const other = "c";
+    let list: View[] = [new View(one)];
+    list.add(new View(two));
+    let plain: string[] = [];
+    plain.add(copy(other));
+    return list.count + plain.count;
+}
+`);
+    // A list that is lent for change also names itself.
+    assert.deepEqual([run.of("list"), run.of("plain")], [["list", "one", "two"], []]);
+});
+
+test("the last use of a slot is the last use of a loan of it", () => {
+    const run = sourcesOf(point + `
+function first(a: Point): borrow<Point> { return a; }
+function look(n: int32): void {}
+export function run(count: int32): void {
+    const early = new Point(1, 2);
+    const late = new Point(3, 4);
+    const loop = new Point(5, 6);
+    const never = new Point(7, 8);
+    look(early.x);
+    const loan: borrow<Point> = first(late);
+    for (let i: int32 = 0; i < count; i += 1) look(loop.x);
+    look(loan.x);
+    look(1);
+}
+`);
+    const [early, late, loop] = ["early", "late", "loop"].map(run.last);
+    assert.ok(early > 0 && early < loop && loop < late && late < run.size("late"), String([early, late, loop, run.size("late")]));
+    assert.equal(run.last("loan"), late);
+    assert.ok(run.last("never") < early);
+});
+
+test("a release that reads a loan is a use at the end of the scope", () => {
+    const run = sourcesOf(`
+class Seen { readonly n: borrow<int32, n>; constructor(n: int32) { this.n = n; } @drop drop(this: mut<Seen>): void { const last = this.n; } }
+export function run(): void { let total: int32 = 1; const other: int32 = 2; const seen = new Seen(total); const next = other; }
+`);
+    assert.ok(run.last("total") > run.size("total"));
+    assert.ok(run.last("other") <= run.size("other"));
+});

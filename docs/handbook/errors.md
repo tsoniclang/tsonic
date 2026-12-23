@@ -83,6 +83,7 @@ See [generics](generics.md), [interfaces](interfaces.md) and [operators](operato
 | `SIG08` | This access convention is invalid in this position. |
 | `SIG09` | The self type is unavailable in this context. |
 | `SIG10` | Check the placement and expansion of the wildcard type. |
+| `SIG11` | This type has no size, so it can only be lent. |
 | `KIND01` | Use a valid generic parameter kind and compatible bounds. |
 | `KIND02` | The type constructor does not match the required kind or arity. |
 | `KIND03` | Supply a compile-time value of the required type. |

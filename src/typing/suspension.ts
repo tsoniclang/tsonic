@@ -90,9 +90,10 @@ export class YieldSite implements ImplicitlyCopyable {
             refuse(context, this.node, reports);
             return null;
         }
-        const id = shown(context, rows, element, operand, reports);
+        const grant = Grant.binding(ownedPassing, element);
+        const id = shown(context, rows, grant, operand, reports);
         const value: TypedExpression = rows.expressions.at(id);
-        if (is<Faulty>(value.meaning) || !Grant.binding(ownedPassing, element).accepts(context, rows, value, reports)
+        if (is<Faulty>(value.meaning) || !grant.accepts(context, rows, value, reports)
             || !Destination.value(element, this.annotation).fits(context, value.node, value.type, reports)
             || !settled(context, rows, id, reports)) return null;
         return new Yielding(id, element);

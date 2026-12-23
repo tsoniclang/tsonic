@@ -323,7 +323,7 @@ without changing which loan supports each side. Where a result cannot
 identify a corresponding input path, keep all possible supports.
 
 A value containing a loan is lifetime-bound transitively through fields,
-union arms, fixed arrays, lists, generic storage and closure environments. It can
+union arms, fixed arrays, lists, slices, generic storage and closure environments. It can
 be moved and returned by value while its supporting origins live. It cannot
 enter unrestricted storage (including a `Shared` payload, a reference
 object's persistent fields or suspended frame). `Slot<ImageView>` cannot

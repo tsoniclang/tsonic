@@ -17,13 +17,13 @@ import { NewError } from "./errors.js";
 import { bound } from "./effects.js";
 import { ExternalUse } from "./externals.js";
 import { Choice, DirectCall, type ExpressionId, Faulty, type TypedExpression, Undecided } from "./expressions.js";
+import { faulty } from "./findings.js";
 import { omitted } from "./omissions.js";
 import { Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { ResourceUse } from "./resources.js";
 import { Explicit, type Grant } from "./transfers.js";
 import type { Destination } from "./findings.js";
-import { faulty } from "./operands.js";
 
 // An argument with what the parameter takes.
 class Given implements ImplicitlyCopyable {
@@ -106,7 +106,7 @@ export class Apply implements ImplicitlyCopyable {
         let given = new IdList<TypedExpression>();
         let pending = new Solution(this.invocation, target);
         pending.collect(context, results);
-        const missing = is<Overloads>(target) ? omitted(context, rows, pending, target, reports) : null;
+        const missing = is<Overloads>(target) ? omitted(context, rows, pending, target.missing, reports) : null;
         if (missing !== null) {
             reports.report(move(missing));
             return faulty(context, rows, node);
@@ -185,7 +185,7 @@ export class Apply implements ImplicitlyCopyable {
             given.input.reject(context, row.node, row.type, reports);
             return null;
         }
-        const id = wrong === null ? installed(context, rows, grant.type, place, reports) : place;
+        const id = wrong === null ? installed(context, rows, grant, place, reports) : place;
         const value = rows.expressions.at(id);
         const syntax = context.bindings.syntax();
         const source = this.invocation.argument(syntax, position);

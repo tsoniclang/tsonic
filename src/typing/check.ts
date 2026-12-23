@@ -26,7 +26,7 @@ import { condition } from "./conditions.js";
 import { type Bodies, type Context } from "./context.js";
 import { avoidable } from "./endings.js";
 import { errorType } from "./errors.js";
-import { closeGuard, fail, go, jump, leave, openFinalizer, openHandler, step } from "./exits.js";
+import { closeGuard, closeScope, fail, go, jump, leave, openFinalizer, openHandler, step } from "./exits.js";
 import type { ExpressionId } from "./expressions.js";
 import type { LocalId } from "./locals.js";
 import { errorName, thrown } from "./failure.js";
@@ -35,9 +35,10 @@ import { relayed, Visited } from "./iteration.js";
 import { exits } from "./narrowing.js";
 import { Request } from "./operands.js";
 import { checkExpression } from "./spine.js";
+import { holds, leaves } from "./releases.js";
 import { elementType, refuse, suspension, YieldSite } from "./suspension.js";
-import { type Combine, type Action, Branch, Evaluation, Handler, Iteration, Loop, Protect, type Relaying, Return,
-    type StatementId, type Store, type Throw, type TypedStatement, type Extend, type Update, type Yielding } from "./statements.js";
+import { type Action, type Combine, Branch, Evaluation, Handler, installed, Iteration, Loop, Protect, type Relaying, Return,
+    type Sequence, type StatementId, type Store, type Throw, type TypedStatement, type Extend, type Update, type Yielding } from "./statements.js";
 
 class Checker {
     rows: TypedRows;
@@ -55,8 +56,10 @@ class Checker {
 
     private test(this: mut<Checker>, context: mut<Context>, node: NodeId,
         reports: mut<Reports>): ExpressionId | null {
+        const first = this.rows.expressions.count();
         const id = checkExpression(context, this.rows, new Request(node, null, false,false), reports);
         if (id === null) return null;
+        this.ended(context, id, first, reports);
         condition(context, this.rows.expressions.at(id), reports);
         return id;
     }
@@ -93,6 +96,7 @@ class Checker {
         reports: mut<Reports>): Loop | Iteration | null {
         const visited = Visited.check(context, this.rows, node, data, reports);
         if (visited === null) return null;
+        if (visited.holds) context.exits.hold();
         return this.repeated(context, node, new ForLoop(null, null, null, data.body), visited, reports);
     }
 
@@ -157,7 +161,7 @@ class Checker {
             context.exits.closeLoop(context.flow.facts, false);
             if (body === null || (guard !== null && test === null) || (update !== null && last === null)) return null;
             if (!is<Visited>(before)) return new Loop(before, test, body, last);
-            return item === null ? null : new Iteration(before.source, item, before.bound, body);
+            return item === null ? null : new Iteration(before.source, item, before.bound, body, before.holds);
         }
         return null;
     }
@@ -280,35 +284,47 @@ class Checker {
         return id === null ? null : new Evaluation(id);
     }
 
+    private block(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Block, reports: mut<Reports>): Sequence | null {
+        let children = new IdList<TypedStatement>();
+        const range = data.statements;
+        context.exits.openScope();
+        for (let i: uint32 = 0; i < range.count && !reports.stopped(); i += 1) {
+            const child = context.bindings.syntax().child(node, range.first + i);
+            const id = this.statement(context, child, reports);
+            if (id !== null) children.append(id);
+        }
+        const site = context.bindings.syntax().span(node);
+        closeScope(context, site, reports);
+        return reports.stopped() ? null : this.rows.sequence(children);
+    }
+
     private action(this: mut<Checker>, context: mut<Context>, node: NodeId,
         reports: mut<Reports>): Action | null {
         const syntax = context.bindings.syntax();
         const data = syntax.production(node);
-        if (is<Block>(data)) {
-            let children = new IdList<TypedStatement>();
-            const range = data.statements;
-            for (let i: uint32 = 0; i < range.count; i += 1) {
-                const child = context.bindings.syntax().child(node, range.first + i);
-                const id = this.statement(context, child, reports);
-                if (reports.stopped()) return null;
-                if (id !== null) children.append(id);
-            }
-            return this.rows.sequence(children);
-        }
+        if (is<Block>(data)) return this.block(context, node, data, reports);
         if (is<If>(data)) return this.branch(context, node, data, reports);
         if (is<WhileLoop>(data)) {
             const phases = new ForLoop(null, data.test, null, data.body);
             return this.loop(context, node, phases, reports);
         }
-        if (is<ForLoop>(data)) return this.loop(context, node, data, reports);
-        if (is<ForEach>(data)) return this.visit(context, node, data, reports);
+        if (is<ForLoop | ForEach>(data)) {
+            context.exits.openScope();
+            const loop = is<ForLoop>(data) ? this.loop(context, node, data, reports) : this.visit(context, node, data, reports);
+            const site = context.bindings.syntax().span(node);
+            closeScope(context, site, reports);
+            return loop;
+        }
         if (is<LoopExit>(data)) {
             const site = syntax.span(node);
             return jump(context, data, site, reports);
         }
         if (is<Returning>(data)) {
             const site = syntax.span(node);
+            const first = this.rows.expressions.count();
             const result = this.returned(context, node, data, reports);
+            const value = result === null ? null : result.value;
+            if (value !== null) this.ended(context, value, first, reports);
             leave(context, routeReturn, site, reports);
             return result;
         }
@@ -322,12 +338,41 @@ class Checker {
         throw new Error("Expected a statement");
     }
 
+    // What the statement releases at its end, and what it leaves to its scope.
+    private release(this: mut<Checker>, context: mut<Context>, id: StatementId, first: uint32, reports: mut<Reports>): void {
+        const row: TypedStatement = this.rows.statements.at(id);
+        const action = row.action;
+        const root = installed(action);
+        if (root === null) return;
+        const taken = is<Evaluation>(action) ? null : root;
+        const temporary = leaves(context, this.rows, first, taken);
+        if (temporary) this.rows.leak(id);
+        if (temporary || this.rows.renews(id)) {
+            const site = context.bindings.syntax().span(row.node);
+            fail(context, site, reports);
+        }
+        if (!holds(context, this.rows, action)) return;
+        this.rows.hold(id);
+        context.exits.hold();
+    }
+
+    // The value of this expression goes on, but its temporaries end here.
+    private ended(this: mut<Checker>, context: mut<Context>, id: ExpressionId, first: uint32, reports: mut<Reports>): void {
+        if (!leaves(context, this.rows, first, id)) return;
+        this.rows.fail(id);
+        const site = context.bindings.syntax().span(this.rows.expressions.at(id).node);
+        fail(context, site, reports);
+    }
+
     statement(this: mut<Checker>, context: mut<Context>, node: NodeId,
         reports: mut<Reports>): StatementId | null {
         if (reports.stopped() || !reports.admitWork(chargeStatement, 1, context.bindings.syntax().span(node))) return null;
+        const first = this.rows.expressions.count();
         const action = this.action(context, node, reports);
         if (action === null) return null;
-        return this.rows.statement(node, action);
+        const id = this.rows.statement(node, action);
+        this.release(context, id, first, reports);
+        return id;
     }
 }
 

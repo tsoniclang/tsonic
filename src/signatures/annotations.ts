@@ -27,7 +27,7 @@ import { type Reports } from "../diagnostics/reports.js";
 import type { Syntax } from "../syntax/tree.js";
 import type { Types } from "../types/formation.js";
 import { Kinds } from "./kinds.js";
-import { storagePosition, ValueRequirements } from "../types/requirements.js";
+import { lentPosition, storagePosition, ValueRequirements } from "../types/requirements.js";
 import { Substitutions } from "../types/substitution.js";
 import { Annotations, callable, CallableSite } from "./type-syntax.js";
 
@@ -331,7 +331,8 @@ export class SignatureFormation {
         if (!this.resolveRange(bindings, types,
             new WrittenRange(annotation.position, end, self, null, null), reports)) return null;
         const type = this.annotations.get(annotation);
-        if (type === null || !this.substitutions.requirements().value(types, type, storagePosition, reports, syntax.span(annotation))) return null;
+        const position = this.annotations.loans.access(annotation).value() ? storagePosition : lentPosition;
+        if (type === null || !this.substitutions.requirements().value(types, type, position, reports, syntax.span(annotation))) return null;
         this.annotations.assign(definition, type);
         this.annotations.assign(bindings.nameNode(id), type);
         return type;

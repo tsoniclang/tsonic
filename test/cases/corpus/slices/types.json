@@ -1,0 +1,195 @@
+{
+  "rules": [
+    {
+      "rule": "Slice stands where a loan is",
+      "cases": [
+        {
+          "name": "every-place-of-a-loan",
+          "source": [
+            "type Bytes = Slice<uint8>;",
+            "export function total(data: Bytes): uint32 { let sum: uint32 = 0; for (const item of data) { sum += uint32(item); } return sum; }",
+            "export function middle(data: Slice<uint8>): borrow<Slice<uint8>, data> { return data.slice(1, 3); }",
+            "export function change(data: mut<Slice<uint8>>): mut<Slice<uint8>, data> { return data.slice(1); }",
+            "export function run(): uint32 {",
+            "    let items: uint8[4] = [1, 2, 3, 4];",
+            "    const view: borrow<Slice<uint8>> = items;",
+            "    const sum = total(view) + total(middle(items));",
+            "    let last: mut<Slice<uint8>> = change(items);",
+            "    last[0] = 9;",
+            "    return sum + total(last);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["total", "middle", "change", "run"],
+          "calls": [{ "call": "run", "with": [], "gives": 31 }]
+        },
+        {
+          "name": "a-field-that-holds-a-loan",
+          "source": [
+            "class Reader { data: borrow<Slice<int32>, data>; constructor(data: Slice<int32>) { this.data = data; } second(): int32 { return this.data[1]; } }",
+            "export function run(): int32 { const items: int32[] = [4, 5, 6]; const reader = new Reader(items.slice(1)); return reader.second(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6 }]
+        },
+        {
+          "name": "an-input-that-owns",
+          "source": "export function run(data: owned<Slice<int32>>): void {}",
+          "library": true,
+          "refused": [{ "code": "SIG11", "at": "owned<Slice<int32>>", "start": 26, "end": 45 }]
+        },
+        {
+          "name": "a-result-without-a-loan",
+          "source": "export function run(data: Slice<int32>): Slice<int32> { return data; }",
+          "library": true,
+          "refused": [{ "code": "SIG11", "at": "Slice<int32>", "start": 41, "end": 53 }]
+        },
+        {
+          "name": "a-local-without-a-loan",
+          "source": "export function run(data: int32[]): void { const part: Slice<int32> = data.slice(0); }",
+          "library": true,
+          "refused": [{ "code": "SIG11", "at": "Slice<int32>", "start": 55, "end": 67 }]
+        },
+        {
+          "name": "a-field-without-a-loan",
+          "source": "export class Reader { data: Slice<int32>; constructor(data: Slice<int32>) { this.data = data; } }",
+          "library": true,
+          "refused": [{ "code": "SIG11", "at": "Slice<int32>", "start": 28, "end": 40 }]
+        },
+        {
+          "name": "a-constant-of-a-module",
+          "source": [
+            "const items: Slice<int32> = [1, 2];",
+            "export function run(): int32 { return items[0]; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SIG11", "at": "Slice<int32>", "start": 13, "end": 25 }]
+        },
+        {
+          "name": "an-arm-of-a-union",
+          "source": "export function run(data: Slice<int32> | null): boolean { return data === null; }",
+          "library": true,
+          "refused": [{ "code": "SIG11", "at": "Slice<int32>", "start": 26, "end": 38 }]
+        },
+        {
+          "name": "an-element",
+          "source": "export function run(data: Slice<int32>[]): uint32 { return data.count; }",
+          "library": true,
+          "refused": [{ "code": "SIG11", "at": "Slice<int32>", "start": 26, "end": 38 }]
+        },
+        {
+          "name": "a-type-argument",
+          "source": [
+            "class Box<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } }",
+            "export function run(box: Box<Slice<int32>>): void {}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SIG11", "at": "Box<Slice<int32>>", "start": 111, "end": 128 }]
+        },
+        {
+          "name": "an-inferred-type-argument",
+          "source": [
+            "function first<T>(value: T): borrow<T, value> { return value; }",
+            "export function run(data: Slice<int32>): void { first(data); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SIG11", "at": "data", "start": 118, "end": 122 }]
+        },
+        {
+          "name": "a-result-of-a-function-type",
+          "source": "export function run(make: () => Slice<int32>): void {}",
+          "library": true,
+          "refused": [{ "code": "SIG11", "at": "Slice<int32>", "start": 32, "end": 44 }]
+        },
+        {
+          "name": "it-has-one-type-argument",
+          "source": "export function run(data: Slice<int32, 3>): void {}",
+          "library": true,
+          "refused": [
+            { "code": "SIG03", "at": "Slice<int32, 3>", "start": 26, "end": 41, "expected": 1, "actual": 2 },
+            { "code": "KIND03", "at": "3", "start": 39, "end": 40 }
+          ]
+        },
+        {
+          "name": "it-is-not-copied-and-not-made",
+          "source": "export function run(data: Slice<int32>): void { let mine = data; new Slice<int32>(); }",
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "data", "start": 59, "end": 63, "related": [{ "at": "data: Slice<int32>", "start": 20, "end": 38 }], "expected": "ImplicitlyCopyable", "actual": "Slice" },
+            { "code": "BIND04", "at": "Slice", "start": 69, "end": 74, "spelling": "Slice" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "An array and a list fit an input that asks for a slice",
+      "cases": [
+        {
+          "name": "both-and-a-literal",
+          "source": [
+            "function total(data: Slice<int32>): int32 { let sum: int32 = 0; for (const item of data) { sum += item; } return sum; }",
+            "export function run(): int32 { const fixed: int32[3] = [1, 2, 3]; const list: int32[] = [10, 20]; return total(fixed) + total(list) + total([100, 200]) + total([]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 336 }]
+        },
+        {
+          "name": "one-that-is-changed",
+          "source": [
+            "function fill(data: mut<Slice<int32>>, value: int32): void { for (let i: uint32 = 0; i < data.count; i += 1) { data[i] = value; } }",
+            "export function run(): int32 { let fixed: int32[3] = [1, 2, 3]; let list: int32[] = [10, 20]; fill(fixed, 5); fill(list.slice(1), 7); return fixed[2] + list[0] + list[1]; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 22 }]
+        },
+        {
+          "name": "the-type-of-the-elements-is-inferred",
+          "source": [
+            "function second<T extends Copyable>(data: Slice<T>): T { return copy(data[1]); }",
+            "export function run(): int32 { const fixed: int32[3] = [1, 2, 3]; const list: int32[] = [10, 20]; return second(fixed) + second(list) + second(list.slice(0)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 42 }]
+        },
+        {
+          "name": "another-type-of-elements",
+          "source": [
+            "function total(data: Slice<int32>): uint32 { return data.count; }",
+            "export function run(data: int64[]): uint32 { return total(data); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "data", "start": 124, "end": 128, "related": [{ "at": "data: Slice<int32>", "start": 15, "end": 33 }], "expected": "Slice", "actual": "List" }
+          ]
+        },
+        {
+          "name": "a-constant-is-not-changed",
+          "source": [
+            "function clear(data: mut<Slice<int32>>): void { data[0] = 0; }",
+            "export function run(): void { const items: int32[] = [1]; clear(items); clear(items.slice(0)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS01", "at": "items", "start": 127, "end": 132 },
+            { "code": "ACCESS01", "at": "items", "start": 141, "end": 146 }
+          ]
+        },
+        {
+          "name": "a-slice-is-no-list",
+          "source": [
+            "function count(data: int32[]): uint32 { return data.count; }",
+            "export function run(data: Slice<int32>): uint32 { return count(data); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "data", "start": 124, "end": 128, "related": [{ "at": "data: int32[]", "start": 15, "end": 28 }], "expected": "List", "actual": "Slice" }
+          ]
+        }
+      ]
+    }
+  ]
+}

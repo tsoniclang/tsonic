@@ -8,7 +8,8 @@ import { domainUInt32 } from "../names/standard.js";
 import { NumericBits } from "../platform/bits.js";
 import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindAbsence, kindArray, kindBoolean, kindIndex, kindList, kindNever, kindUInt32, kindUnion } from "../types/domains.js";
+import { kindAbsence, kindArray, kindBoolean, kindIndex, kindNever, kindUInt32, kindUnion, kindList, kindSlice,
+    lengthVaries } from "../types/domains.js";
 import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation.js";
 import { modeExact, NumericConversion } from "../types/operators.js";
@@ -49,7 +50,7 @@ export class Collection implements ImplicitlyCopyable {
         let values = new IdList<TypedExpression>();
         let ok = true;
         while (given.count() !== 0 && !reports.stopped()) {
-            const id = shown(context, rows, input.type, given.pop(), reports);
+            const id = shown(context, rows, grant, given.pop(), reports);
             const value = rows.expressions.at(id);
             if (is<Faulty>(value.meaning) || !input.fits(context, value.node, value.type, reports)
                 || !grant.accepts(context, rows, value, reports) || !settled(context, rows, id, reports)) ok = false;
@@ -119,6 +120,11 @@ export function wanted(types: Types, expected: TypeId | null): TypeId | null {
     return found;
 }
 
+// The type of the elements, if the place asks for a slice.
+export function lentElement(types: Types, expected: TypeId | null): TypeId | null {
+    return expected !== null && types.kind(expected).same(kindSlice) ? types.argument(expected, 0) : null;
+}
+
 // `[a, b]` as an array or a list that the place asks for.
 export function placed(context: Context, node: NodeId, array: TypeId, count: uint32, reports: mut<Reports>): Collection | null {
     const types = context.headers.types();
@@ -172,7 +178,7 @@ export class Subscript implements ImplicitlyCopyable {
         const types = context.headers.types();
         const syntax = context.bindings.syntax();
         const site = syntax.span(left.node);
-        const growing = types.kind(left.type).same(kindList);
+        const growing = lengthVaries(types.kind(left.type));
         if (!growing && !types.kind(left.type).same(kindArray)) {
             reports.report(Finding.difference(issueINDEX02, site, null, "Array", typeName(types.kind(left.type))));
             return null;

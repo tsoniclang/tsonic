@@ -5,6 +5,7 @@ import type { Bindings } from "../names/scopes.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, type ImplicitlyCopyable, type mut, type owned } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
+import { Releases } from "../signatures/releases.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindAbsence, kindBoolean, kindFloat32, kindFloat64, kindInt8, kindInt16, kindInt32, kindInt64, kindNever,
     kindString, kindUInt8, kindUInt16, kindUInt32, kindUInt64, kindVoid } from "../types/domains.js";
@@ -60,6 +61,7 @@ export class Context {
     flow: Narrowing;
     exits: Routes<Region, TypeRow>;
     choices: Choices;
+    releases: Releases;
     readonly bodies: borrow<Bodies, bodies>;
     trials: mut<Trials, trials>;
     readonly declaration: DeclarationId;
@@ -77,6 +79,7 @@ export class Context {
         this.flow = new Narrowing();
         this.exits = new Routes<Region, TypeRow>();
         this.choices = new Choices();
+        this.releases = new Releases();
         this.bodies = bodies;
         this.declaration = unit.declaration;
         this.arrow = unit.arrow;

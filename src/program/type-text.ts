@@ -1,6 +1,5 @@
 import { appendNumber } from "../base/digits.js";
 import type { InstanceId } from "../core/key.js";
-import type { ClassLayout, InterfaceLayout } from "../core/layout.js";
 import type { Run } from "../core/run.js";
 import { NumericDomain, Library } from "../names/standard.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
@@ -9,7 +8,7 @@ import { kindAbsence, kindArray, kindBoolean, kindCallable, kindInterface, kindL
     kindVoid } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { signedInteger, widthOf } from "../types/numbers.js";
-import type { PassingMode, TypeId, TypeRow } from "../types/type-rows.js";
+import { ConstructorType, type PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
 import type { Program } from "./program.js";
 
@@ -112,12 +111,17 @@ class TypeWriter {
             return;
         }
         this.left -= 1;
+        const shape = program.types.at(type).shape;
+        if (is<ConstructorType>(shape)) {
+            this.text(program.rows.nameOfDeclaration(shape.declaration));
+            return;
+        }
         const kind = program.types.kind(type);
         const subject = kind.subject;
         if (is<NumericDomain>(subject)) this.text(subject.name);
         else if (kind.same(kindArray) || kind.same(kindList)) this.array(program, type);
         else if (is<Library>(subject)) this.applied(program, subject.name, type);
-        else if (kind.same(kindNominal) || kind.same(kindInterface)) this.applied(program, declared(program, type), type);
+        else if (kind.same(kindNominal) || kind.same(kindInterface)) this.applied(program, program.rows.nameOfDeclaration(program.types.nominalOwner(type)), type);
         else if (kind.same(kindUnion)) this.union(program, type);
         else if (kind.same(kindCallable)) this.callable(program, type);
         else if (kind.same(kindStaticValue)) this.value(program.types.staticValue(type));
@@ -136,13 +140,6 @@ class TypeWriter {
         }
         if (types.count !== 0) this.text(">");
     }
-}
-
-function declared(program: Program, type: TypeId): string {
-    const layout: ClassLayout | InterfaceLayout | null = program.rows.classLayout(type) ?? program.rows.interfaceLayout(type);
-    if (layout === null) return "…";
-    if (is<ClassLayout>(layout)) return layout.name;
-    return layout.name;
 }
 
 // The type as a program writes it, for people. It is no identity: two classes of different modules can have the same text.

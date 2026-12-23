@@ -19,7 +19,7 @@ import { Kind, kindFloat64, kindInt32, kindNever, kindUInt32, kindVoid } from ".
 import { builtLock } from "../types/operations.js";
 import { modeChecked } from "../types/operators.js";
 import type { TypedRows } from "./body.js";
-import { Collection, measured, placed, Subscript, wanted } from "./arrays.js";
+import { Collection, measured, placed, Subscript, wanted, lentElement } from "./arrays.js";
 import { FunctionValue, noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
 import { coalesce } from "./coalesce.js";
@@ -34,9 +34,10 @@ import { acknowledged, performed, refused } from "./externals.js";
 import { guardName, misplacedLock } from "./guards.js";
 import { Awaiting, Calculation, Conversion, DefaultObject, DirectCall, type ExpressionId, Faulty, Required, type TypedExpression,
     UnaryCalculation } from "./expressions.js";
+import { faulty } from "./findings.js";
 import { refine } from "./places.js";
 import { Explicit } from "./transfers.js";
-import { fixedInput, operatorOverloads, Overloads } from "./overloads.js";
+import { fixedInput, LeftOut, operatorOverloads, Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { Apply } from "./application.js";
 import { Alternatives, Arms, FirstElement, Joined, Listed, Method, Otherwise, Pair, Prefix, Ready, Require, type Task, Then, Through, Weave } from "./tasks.js";
@@ -49,7 +50,7 @@ import { offered } from "./offers.js";
 import { hasPayload, ResourceMember, ResourceUse } from "./resources.js";
 import { writtenNumber } from "./literals.js";
 import { waiting, waitingArrow } from "./waiting.js";
-import { faulty, Operands, Request } from "./operands.js";
+import { Operands, Request } from "./operands.js";
 import { binaryOperator } from "./operators.js";
 import { recall } from "./static.js";
 
@@ -177,14 +178,22 @@ class Spine {
         const syntax = context.bindings.syntax();
         if (!reports.admitWork(chargeCandidate, 1, syntax.span(request.node))) return;
         const invocation = new Invocation(request.node, request.node, data, request.checked, request.expected);
-        if (is<Construct>(data)) {
-            const selected = invocation.construct(context, rows, data, reports);
-            if (is<DefaultObject>(selected)) {
-                this.results.append(rows.expression(request.node, selected.type, selected));
-            } else this.arguments(context, rows, invocation, selected, reports);
+        if (is<Construct>(data)) this.construct(context, rows, invocation, data, reports);
+        else this.invoke(context, rows, invocation, data, reports);
+    }
+
+    private construct(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, data: Construct,
+        reports: mut<Reports>): void {
+        const selected = invocation.construct(context, rows, data, reports);
+        if (!is<DefaultObject>(selected)) {
+            this.arguments(context, rows, invocation, selected, reports);
             return;
         }
-        this.invoke(context, rows, invocation, data, reports);
+        if (invocation.acknowledged()) {
+            const syntax = context.bindings.syntax();
+            reports.report(refused(syntax, invocation.call, syntax.span(invocation.node)));
+            this.results.append(faulty(context, rows, invocation.node));
+        } else this.results.append(rows.expression(invocation.node, selected.type, selected));
     }
 
     private invoke(this: mut<Spine>, context: mut<Context>, rows: mut<TypedRows>, invocation: Invocation, data: Call,
@@ -243,8 +252,9 @@ class Spine {
         reports: mut<Reports>): void {
         const inner = acknowledged(context, whole, reports);
         const data = inner === null ? null : context.bindings.syntax().production(inner.call);
-        if (inner === null || !is<Call>(data)) this.results.append(faulty(context, rows, whole.node));
-        else this.invoke(context, rows, inner, data, reports);
+        if (inner !== null && is<Call>(data)) this.invoke(context, rows, inner, data, reports);
+        else if (inner !== null && is<Construct>(data)) this.construct(context, rows, inner, data, reports);
+        else this.results.append(faulty(context, rows, whole.node));
     }
 
     // `[a, b]`. Without a type from its place, the first element that is no bare number gives the type of all.
@@ -258,6 +268,12 @@ class Spine {
         const array = wanted(context.headers.types(), request.expected);
         if (array !== null) {
             this.elements(context, rows, listed, placed(context, node, array, count, reports), null);
+            return;
+        }
+        const lent = lentElement(context.headers.types(), request.expected);
+        if (lent !== null) {
+            const target = measured(context, lent, count);
+            this.elements(context, rows, listed, target, null);
             return;
         }
         let domain: NumericDomain | null = null;
@@ -340,7 +356,7 @@ class Spine {
         const supplied = new Receiver(receiver, value.type, null);
         const bound = faulted || inside ? null : requiredMembers(context, supplied, task.name, rows.requirements, reports);
         if (bound !== null) {
-            const choices = new Overloads(bound, null, null, null);
+            const choices = new Overloads(bound, null, null, null, new LeftOut(null, null));
             if (bound.count() > 1) {
                 this.arguments(context, rows, task.invocation, choices, reports);
                 return;
@@ -552,7 +568,7 @@ class Spine {
         let suspends = false;
         for (let i = before; i < rows.expressions.count(); i += 1) {
             const meaning = rows.expressions.at(new Id<TypedExpression>(i)).meaning;
-            if (canFail(meaning)) fails = true;
+            if (canFail(context, meaning)) fails = true;
             if (is<Awaiting>(meaning)) suspends = true;
             if (!is<DirectCall>(meaning)) continue;
             const site = context.bindings.syntax().span(value.node);
