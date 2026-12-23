@@ -3471,6 +3471,7 @@ modules/entries:async-main-with-a-type
 modules/entries:async-main-with-an-input
 modules/entries:async-main-without-await
 modules/entries:async-result-without-a-task
+modules/entries:class-of-lists
 modules/entries:diagnostic-that-does-not-fit
 modules/entries:empty-module
 modules/entries:generator
@@ -3478,6 +3479,7 @@ modules/entries:main-that-never-returns
 modules/entries:main-that-passes-a-task-on
 modules/entries:main-with-a-result
 modules/entries:main-without-body
+modules/entries:name-for-a-task-with-a-number
 modules/entries:name-for-the-task
 modules/entries:name-for-the-value
 modules/entries:other-export-only

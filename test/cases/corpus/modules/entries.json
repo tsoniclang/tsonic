@@ -37,7 +37,7 @@
           "name": "main-with-a-result",
           "source": "export function main(): boolean {}",
           "refused": [
-            { "code": "ENTRY02", "at": "boolean", "start": 24, "end": 31, "expected": "Void", "actual": "Boolean" },
+            { "code": "ENTRY02", "at": "boolean", "start": 24, "end": 31, "expected": "void or Task<void>", "actual": "boolean" },
             { "code": "BODY01", "at": "}", "start": 33, "end": 34, "expected": "Boolean", "actual": "Fallthrough", "related": [{ "at": "boolean", "start": 24, "end": 31 }] }
           ]
         },
@@ -92,12 +92,12 @@
         {
           "name": "task-with-a-number",
           "source": "export async function main(): Task<int32> { return 1; }",
-          "refused": [{ "code": "ENTRY02", "at": "Task<int32>", "start": 30, "end": 41, "expected": "Void", "actual": "Task" }]
+          "refused": [{ "code": "ENTRY02", "at": "Task<int32>", "start": 30, "end": 41, "expected": "void or Task<void>", "actual": "Task<int32>" }]
         },
         {
           "name": "task-that-never-ends",
           "source": "export async function main(): Task<never> { throw new Error(\"end\"); }",
-          "refused": [{ "code": "ENTRY02", "at": "Task<never>", "start": 30, "end": 41, "expected": "Void", "actual": "Task" }]
+          "refused": [{ "code": "ENTRY02", "at": "Task<never>", "start": 30, "end": 41, "expected": "void or Task<void>", "actual": "Task<never>" }]
         },
         {
           "name": "task-of-a-task",
@@ -106,25 +106,25 @@
             "export async function main(): Task<Task<void>> { return work(); }"
           ],
           "refused": [
-            { "code": "ENTRY02", "at": "Task<Task<void>>", "start": 67, "end": 83, "expected": "Void", "actual": "Task" }
+            { "code": "ENTRY02", "at": "Task<Task<void>>", "start": 67, "end": 83, "expected": "void or Task<void>", "actual": "Task<Task<void>>" }
           ]
         },
         {
           "name": "task-or-null",
           "source": "export function main(): Task<void> | null { return null; }",
           "refused": [
-            { "code": "ENTRY02", "at": "Task<void> | null", "start": 24, "end": 41, "expected": "Void", "actual": "Union" }
+            { "code": "ENTRY02", "at": "Task<void> | null", "start": 24, "end": 41, "expected": "void or Task<void>", "actual": "null | Task<void>" }
           ]
         },
         {
           "name": "main-that-never-returns",
           "source": "export function main(): never { throw new Error(\"end\"); }",
-          "refused": [{ "code": "ENTRY02", "at": "never", "start": 24, "end": 29, "expected": "Void", "actual": "Never" }]
+          "refused": [{ "code": "ENTRY02", "at": "never", "start": 24, "end": 29, "expected": "void or Task<void>", "actual": "never" }]
         },
         {
           "name": "generator",
           "source": "export function* main(): Sequence<int32> { yield 1; }",
-          "refused": [{ "code": "ENTRY02", "at": "Sequence<int32>", "start": 25, "end": 40, "expected": "Void", "actual": "Sequence" }]
+          "refused": [{ "code": "ENTRY02", "at": "Sequence<int32>", "start": 25, "end": 40, "expected": "void or Task<void>", "actual": "Sequence<int32>" }]
         },
         {
           "name": "async-main-with-an-input",
@@ -141,6 +141,31 @@
           "source": "export async function main(): void {}",
           "refused": [
             { "code": "SUSPEND01", "at": "void", "start": 30, "end": 34, "related": [{ "at": "async", "start": 7, "end": 12 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the finding about the result has the whole type",
+      "cases": [
+        {
+          "name": "class-of-lists",
+          "source": [
+            "class Box<T> { x: T; constructor(x: owned<T>) { this.x = move(x); } }",
+            "export function main(): Box<int32[]> { return new Box<int32[]>([1]); }"
+          ],
+          "refused": [
+            { "code": "ENTRY02", "at": "Box<int32[]>", "start": 94, "end": 106, "expected": "void or Task<void>", "actual": "Box<int32[]>" }
+          ]
+        },
+        {
+          "name": "name-for-a-task-with-a-number",
+          "source": [
+            "type Done = Task<int32>;",
+            "export async function main(): Done { return 1; }"
+          ],
+          "refused": [
+            { "code": "ENTRY02", "at": "Done", "start": 55, "end": 59, "expected": "void or Task<void>", "actual": "Task<int32>" }
           ]
         }
       ]

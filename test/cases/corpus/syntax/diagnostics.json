@@ -137,7 +137,7 @@
           "name": "entry-selection-never-infers-winner-7",
           "source": "export function main(): boolean {}",
           "refused": [
-            { "code": "ENTRY02", "at": "boolean", "start": 24, "end": 31, "expected": "Void", "actual": "Boolean" },
+            { "code": "ENTRY02", "at": "boolean", "start": 24, "end": 31, "expected": "void or Task<void>", "actual": "boolean" },
             { "code": "BODY01", "at": "}", "start": 33, "end": 34, "expected": "Boolean", "actual": "Fallthrough", "related": [{ "at": "boolean", "start": 24, "end": 31 }] }
           ]
         },
