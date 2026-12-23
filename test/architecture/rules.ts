@@ -39,13 +39,18 @@ export function checkLength(file: string, source: string): void {
     assert.ok(lines <= 600, file + " has " + lines + " lines");
 }
 
+// A function of the interface is one row of data. `stateCalls` has a place of a function and five statements about it.
+function mostInputs(tree: ts.SourceFile, node: ts.SignatureDeclaration): number {
+    if (tree.fileName !== "index.ts") return 5;
+    return ts.isFunctionDeclaration(node) && node.name?.text === "stateCalls" ? 9 : 8;
+}
+
 function checkFunction(tree: ts.SourceFile, node: ts.SignatureDeclaration): void {
     const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line;
     const last = tree.getLineAndCharacterOfPosition(node.getEnd()).line;
     const where = tree.fileName + ":" + (line + 1);
     const inputs = node.parameters.filter(p => p.name.getText(tree) !== "this");
-    // A function of the interface is one row of data.
-    assert.ok(inputs.length <= (tree.fileName === "index.ts" ? 9 : 5), where + " has " + inputs.length + " inputs");
+    assert.ok(inputs.length <= mostInputs(tree, node), where + " has " + inputs.length + " inputs");
     assert.ok(last - line < 60, where + " spans " + (last - line + 1) + " lines");
 }
 

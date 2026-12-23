@@ -1,0 +1,191 @@
+{
+ "rules": [
+  {
+   "rule": "a copy of a union has its own members",
+   "cases": [
+    {
+     "name": "a-loan-for-reading-of-a-list",
+     "source": [
+      "class View implements Copyable { v: borrow<int32[], v>; count: int32; constructor(v: int32[]) { this.v = v; this.count = 0; } }",
+      "type Member = string | int32 | View;",
+      "function check(m: Member): int32 { if (is<string>(m)) return -1; let c = copy(m); if (is<int32>(c)) return c; c.count += 1; return c.count; }",
+      "export function go(flag: boolean): int32 { let values: int32[] = []; values.add(7); let v = new View(values); const r = flag ? check(v) : check(42); return v.count * 100 + r; }"
+     ],
+     "library": true,
+     "accepted": [
+      "go"
+     ],
+     "calls": [
+      {
+       "call": "go",
+       "with": [
+        true
+       ],
+       "gives": 1
+      },
+      {
+       "call": "go",
+       "with": [
+        false
+       ],
+       "gives": 42
+      }
+     ]
+    },
+    {
+     "name": "such-a-loan-inside-of-a-class",
+     "source": [
+      "class View implements Copyable { v: borrow<int32[], v>; count: int32; constructor(v: int32[]) { this.v = v; this.count = 0; } }",
+      "class Outer implements Copyable { view: View; own: int32; constructor(view: owned<View>) { this.view = move(view); this.own = 0; } }",
+      "type Member = string | int32 | Outer;",
+      "function check(m: Member): int32 { if (is<string>(m)) return -1; let c = copy(m); if (is<int32>(c)) return c; c.view.count += 1; c.own += 2; return c.view.count + c.own; }",
+      "export function go(flag: boolean): int32 { let values: int32[] = []; values.add(7); let v = new Outer(new View(values)); const r = flag ? check(v) : check(42); return (v.view.count + v.own) * 100 + r; }"
+     ],
+     "library": true,
+     "accepted": [
+      "go"
+     ],
+     "calls": [
+      {
+       "call": "go",
+       "with": [
+        true
+       ],
+       "gives": 3
+      },
+      {
+       "call": "go",
+       "with": [
+        false
+       ],
+       "gives": 42
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "rule": "a test excludes the members that have no copy",
+   "cases": [
+    {
+     "name": "a-loan-for-change",
+     "source": [
+      "class Edit { v: mut<int32, v>; count: int32; constructor(v: mut<int32>) { this.v = v; this.count = 0; } }",
+      "type Member = string | int32 | Edit;",
+      "function plain(m: Member): string | int32 { if (is<Edit>(m)) return 0; return copy(m); }",
+      "export function go(flag: boolean): int32 { let x: int32 = 7; let e = new Edit(x); e.count += 1; const r = flag ? plain(e) : plain(42); return is<int32>(r) ? r : 0; }"
+     ],
+     "library": true,
+     "accepted": [
+      "go"
+     ],
+     "calls": [
+      {
+       "call": "go",
+       "with": [
+        true
+       ],
+       "gives": 0
+      },
+      {
+       "call": "go",
+       "with": [
+        false
+       ],
+       "gives": 42
+      }
+     ]
+    },
+    {
+     "name": "a-loan-for-change-inside-of-a-class",
+     "source": [
+      "class Edit { v: mut<int32, v>; count: int32; constructor(v: mut<int32>) { this.v = v; this.count = 0; } }",
+      "class Outer { edit: Edit; own: int32; constructor(edit: owned<Edit>) { this.edit = move(edit); this.own = 0; } }",
+      "type Member = string | int32 | Outer;",
+      "function plain(m: Member): string | int32 { if (is<Outer>(m)) return 0; return copy(m); }",
+      "export function go(flag: boolean): int32 { let x: int32 = 7; let e = new Outer(new Edit(x)); e.own += 1; const r = flag ? plain(e) : plain(42); return is<int32>(r) ? r : 0; }"
+     ],
+     "library": true,
+     "accepted": [
+      "go"
+     ],
+     "calls": [
+      {
+       "call": "go",
+       "with": [
+        true
+       ],
+       "gives": 0
+      },
+      {
+       "call": "go",
+       "with": [
+        false
+       ],
+       "gives": 42
+      }
+     ]
+    },
+    {
+     "name": "a-list",
+     "source": [
+      "class Many { ids: int32[]; constructor() { this.ids = []; } }",
+      "type Member = string | int32 | Many;",
+      "function plain(m: Member): string | int32 { if (is<Many>(m)) return 0; return copy(m); }",
+      "export function go(flag: boolean): int32 { let many = new Many(); many.ids.add(1); const r = flag ? plain(many) : plain(42); return is<int32>(r) ? r : 0; }"
+     ],
+     "library": true,
+     "accepted": [
+      "go"
+     ],
+     "calls": [
+      {
+       "call": "go",
+       "with": [
+        true
+       ],
+       "gives": 0
+      },
+      {
+       "call": "go",
+       "with": [
+        false
+       ],
+       "gives": 42
+      }
+     ]
+    },
+    {
+     "name": "a-loan-for-change-inside-of-a-record",
+     "source": [
+      "class Edit { v: mut<int32, v>; count: int32; constructor(v: mut<int32>) { this.v = v; this.count = 0; } }",
+      "type Shape = { edit: Edit; own: int32 };",
+      "type Member = string | int32 | Shape;",
+      "function plain(m: Member): string | int32 { if (is<Shape>(m)) return 0; return copy(m); }",
+      "export function go(flag: boolean): int32 { let x: int32 = 7; let e: Shape = { edit: new Edit(x), own: 0 }; e.own += 1; const r = flag ? plain(e) : plain(42); return is<int32>(r) ? r : 0; }"
+     ],
+     "library": true,
+     "accepted": [
+      "go"
+     ],
+     "calls": [
+      {
+       "call": "go",
+       "with": [
+        true
+       ],
+       "gives": 0
+      },
+      {
+       "call": "go",
+       "with": [
+        false
+       ],
+       "gives": 42
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
