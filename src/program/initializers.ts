@@ -88,7 +88,7 @@ export class Initializers {
     }
 
     count(): uint32 { return this.declarations.count(); }
-    position(node: NodeId): uint32 | null { return this.sites.lookup(node.position, 0); }
+    position(node: NodeId, group: uint32): uint32 | null { return this.sites.lookup(node.position, group); }
 
     application(position: uint32): Applied | null {
         return position < this.count() ? null : this.operands.at(position).application;
@@ -218,7 +218,9 @@ export class Initializers {
         }
         for (let i = this.count(); i < this.end(); i += 1) {
             const input = this.operands.at(i);
-            if (input.application !== null) {
+            const applied = input.application;
+            if (applied !== null) {
+                this.sites.insert(input.site.position, applied.first + 1, i);
                 if (!bodies.appliedOperand(headers, group, input, rows, reports)) return false;
                 continue;
             }

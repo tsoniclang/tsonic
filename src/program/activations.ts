@@ -84,7 +84,7 @@ export class Activations {
             const rows: borrow<TypedRows> = templates.sources.at(key.declaration).rows();
             const context = bind(headers, key, site, reports);
             if (context === null) return false;
-            const projection = new Projection(new Applied(key, site), context);
+            const projection = new Projection(new Applied(key, site, inputs.end()), context);
             if (!projection.reserve(headers, group, inputs, rows, reports)) return false;
             if (!this.read(headers, rows, projection, group.bindings, reports)) return false;
         }

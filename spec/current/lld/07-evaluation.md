@@ -349,3 +349,9 @@ Record the instance identity of each explicit request when reserving its answer.
 A proof starts from the selected functions. It can discover additional operand bodies after it has numbered some callees. Record the result type of each private fragment at reservation. Form its owned, zero-input signature when the group forms contracts in id order. Such a signature promises no origin from a caller. This holds also for a request written in a constructor. A source declaration identifies the owner and supplies locations. Its ordinary signature and loan promises belong only to calls.
 
 Keep the expression id with its checked source. Index each private template by that expression's written node and each ordinary template by declaration. Reserve the same ranges of shared constants, closures and conversions for either kind of body. Never designate an operand as the representative of its owner's calls.
+
+### Locations of failed applications
+
+Number the operands of a single application consecutively. Use the first position to distinguish its answers when checking deferred bounds in the original typed rows. Check each application once, with its own results, and attach the call that selected it to any finding. The same written operand can have a valid count in one instance and an invalid count in another.
+
+A wait for an explicit answer contributes no source operation to the diagnostic trail. Keep the real call frames and module reads. If the cycle closes on an applied operand, name that operand and the selecting call. A failure in a module read by a generic request belongs to that producer. A failure in the applied operand itself names the written request and relates the selecting call. An explicit operand of a module initializer belongs to that module declaration.
