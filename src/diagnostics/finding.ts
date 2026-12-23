@@ -4,7 +4,7 @@ import { rowAt, rowCount, type List } from "../platform/list.js";
 import type { EvaluationFault, Production, TokenKind } from "../platform/vocabulary.js";
 import type { Span } from "../source/span.js";
 import { issueBIND05, issueCONST04, issueSYN06 } from "./codes.js";
-import { Decorator, Difference, Wanted, ExpectedName, FaultReport, Reference, Unavailable, Unsupported, diagnosticCode,
+import { Advice, Decorator, Difference, Wanted, ExpectedName, FaultReport, Reference, Unavailable, Unsupported, diagnosticCode,
     type Actual, type Code, type Detail, type DiagnosticCode, type Expected } from "./detail.js";
 
 class RelatedTrail {
@@ -81,6 +81,13 @@ export class Finding {
     static difference(code: Code<Difference>, span: Span, related: Span | null,
         expected: Expected, actual: Actual): Finding {
         return new Finding(span, new Difference(code.diagnostic, expected, actual), related);
+    }
+
+    static advised(advice: Advice, span: Span, related: Span | null): Finding { return new Finding(span, advice, related); }
+
+    // With what to write instead, if that is known.
+    static hinted(code: DiagnosticCode, span: Span, related: Span | null, reason: string | null): Finding {
+        return reason === null ? new Finding(span, code, related) : new Finding(span, new Advice(code, null, null, reason), related);
     }
 
     static invalidDecorator(span: Span, spelling: string, related: Span | null): Finding {

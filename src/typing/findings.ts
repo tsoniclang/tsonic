@@ -1,12 +1,13 @@
 import { issueBODY02, issueBODY03, issueCALL03 } from "../diagnostics/codes.js";
-import { type Code, Difference, type Expected } from "../diagnostics/detail.js";
+import { Advice, type Code, Difference, type Expected } from "../diagnostics/detail.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindNever } from "../types/domains.js";
+import { kindAbsence, kindNever } from "../types/domains.js";
+import { includes } from "../types/patterns.js";
 import { accepts } from "../types/relations.js";
 import { typeName } from "../types/type-names.js";
 import type { TypeId } from "../types/type-rows.js";
@@ -14,6 +15,8 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
 import { returnPlaces } from "./return-places.js";
+
+const absent = "The value can be null. Test it with === null first, or say with ?? what counts instead.";
 
 export function faulty(context: Context, rows: mut<TypedRows>, node: NodeId): ExpressionId {
     return rows.expression(node, context.headers.types().existingPrimitive(kindNever), new Faulty());
@@ -28,9 +31,14 @@ export function invalidOperand(context: Context, operand: TypedExpression, expec
 
 export function operandMismatch(context: Context, site: NodeId, type: TypeId, expected: Expected, related: NodeId | null): Finding {
     const syntax = context.bindings.syntax();
-    const actual = typeName(context.headers.types().kind(type));
+    const types = context.headers.types();
+    const kind = types.kind(type);
     const origin = related === null ? null : syntax.span(related);
-    return Finding.difference(issueBODY03, syntax.span(site), origin, expected, actual);
+    const actual = typeName(kind);
+    if (!includes(types, type, types.existingPrimitive(kindAbsence))) {
+        return Finding.difference(issueBODY03, syntax.span(site), origin, expected, actual);
+    }
+    return Finding.advised(new Advice(issueBODY03.diagnostic, expected, actual, absent), syntax.span(site), origin);
 }
 
 export class Destination implements ImplicitlyCopyable {

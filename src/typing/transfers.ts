@@ -1,6 +1,7 @@
 import { PairIndex } from "../base/pair-index.js";
 import { IdList } from "../base/id-list.js";
 import { issueACCESS01, issueACCESS02, issueBODY04, issueCAP04, issueFINISH03, issueLOAN01, issueMOVE01 } from "../diagnostics/codes.js";
+import { Advice } from "../diagnostics/detail.js";
 import { chargeAccess } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -15,6 +16,11 @@ import type { Context } from "./context.js";
 import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Payload, Present, Projection, Read,
     type Meaning, ModuleRead, Shown, Transfer, ValueCall, View, type TypedExpression, ResourceCall } from "./expressions.js";
 import { calledSignature, mayLend, rights } from "./places.js";
+
+const onlyMove = "Write move(…) to give it away. A return does not do that by itself either.";
+const moveOrCopy = "Write move(…) to give it away, or copy(…) to keep it. A return does not do that by itself either.";
+const onlyCopy = "It cannot be given away from here. Write copy(…).";
+const neither = "It can neither be given away from here nor copied. Lend it with borrow<T>, or make a new value.";
 
 export class Explicit implements ImplicitlyCopyable {
     readonly node: NodeId;
@@ -60,6 +66,14 @@ export class Explicit implements ImplicitlyCopyable {
     }
 }
 
+// What to write if a value is used where one of its own is needed.
+function handing(context: Context, value: TypedExpression, movable: boolean, reports: mut<Reports>): string {
+    const site = context.bindings.syntax().span(value.node);
+    const copyable = supportsCopy(context.headers.types(), value.type, explicitCopy, reports, site);
+    if (movable) return copyable ? moveOrCopy : onlyMove;
+    return copyable ? onlyCopy : neither;
+}
+
 function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, reports: mut<Reports>): boolean {
     const form = value.meaning;
     // See the check of the fields.
@@ -77,10 +91,11 @@ function ownedValue(context: Context, rows: TypedRows, value: TypedExpression, r
         return false;
     }
     if (supportsCopy(types, value.type, implicitCopy, reports, site)) return true;
-    if (!reports.stopped()) {
-        reports.report(Finding.difference(issueBODY04, site, syntax.span(access.site),
-            "ImplicitlyCopyable", typeName(types.kind(value.type))));
-    }
+    if (reports.stopped()) return false;
+    const advice = handing(context, value, access.movable, reports);
+    if (reports.stopped()) return false;
+    const detail = new Advice(issueBODY04.diagnostic, "ImplicitlyCopyable", typeName(types.kind(value.type)), advice);
+    reports.report(Finding.advised(detail, site, syntax.span(access.site)));
     return false;
 }
 

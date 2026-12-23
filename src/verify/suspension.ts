@@ -278,7 +278,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
         if (this.captured(slot)) {
             const site = this.records.evidence.root(this.body.rows.operations.at(operation).origin);
             const related = declaration(this.records, slot);
-            this.add(new Misuse(issueSUSPEND03, site, related));
+            this.add(Misuse.plain(issueSUSPEND03, site, related));
             return;
         }
         let chain = known;
@@ -298,7 +298,7 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
             const site = this.records.span(operation);
             const origin = this.body.rows.operations.at(this.chains.region(region)).origin;
             const whole = this.records.evidence.span(origin);
-            this.add(new Misuse(issueCLOSE01, site, whole));
+            this.add(Misuse.plain(issueCLOSE01, site, whole));
         }
         this.follow(facts);
         const count = this.held.count();

@@ -83,8 +83,14 @@ export class LoanPositions {
     }
 }
 
-function invalid(syntax: Syntax, site: NodeId, reports: mut<Reports>): null {
-    reports.report(Finding.plain(issueORIGIN01, syntax.span(site), null));
+const several = "It can come from more than one input. Write origins<T, a | b>, or borrow<T, a> and mut<T, a>, with the names of the inputs that it comes from.";
+const noInput = "No input is borrowed, so there is nothing that it could come from. Use a value instead of a borrow, or borrow an input.";
+const unusable = "Name an input that is borrowed or that can hold a borrow, and name it once.";
+const nothingHeld = "This type holds nothing that is borrowed. Leave the origins out.";
+const noField = "Name a field that can hold a borrow, and name it once.";
+
+function invalid(syntax: Syntax, site: NodeId, advice: string, reports: mut<Reports>): null {
+    reports.report(Finding.hinted(issueORIGIN01, syntax.span(site), null, advice));
     return null;
 }
 
@@ -127,7 +133,7 @@ class OriginMaps {
                 const name = syntax.child(entry, 0);
                 const found = beside(bindings, types, step, name);
                 if (found === null || this.terms.insert(term.position, found.position, entry.position) !== null) {
-                    return invalid(syntax, name, reports);
+                    return invalid(syntax, name, noField, reports);
                 }
                 this.entries.append(entry);
             }
@@ -143,7 +149,7 @@ class OriginMaps {
         for (let index: uint32 = 0; index < this.entries.count(); index += 1) {
             const entry = this.entries.at(index);
             if (this.matched.lookup(entry.position, 0) === null) {
-                invalid(syntax, syntax.child(entry, 0), reports);
+                invalid(syntax, syntax.child(entry, 0), noField, reports);
                 return false;
             }
         }
@@ -261,7 +267,7 @@ class Providers {
                 const slot: uint32 = parameter === null ? 0 : parameter + 1;
                 if ((!(is<Primitive>(kind) && kind.same(primitiveSelfType)) && parameter === null) || !eligible(receiver, parameters, slot, path.access, transferable)
                     || chosen.insert(slot, 0, position) !== null) {
-                    invalid(syntax, leaf, reports);
+                    invalid(syntax, leaf, unusable, reports);
                     return false;
                 }
             }
@@ -270,7 +276,7 @@ class Providers {
         if (added === null) return false;
         if (term === null && added === 0 && path.access.value()) return true;
         if (added !== 0 && (term !== null || added === 1)) return true;
-        invalid(syntax, annotation, reports);
+        invalid(syntax, annotation, added === 0 ? noInput : several, reports);
         return false;
     }
 
@@ -320,11 +326,11 @@ export function resultBinding(bindings: Bindings, types: mut<Types>, positions: 
     if (access.value() && !constructing && !form.same(kindCallable) && !form.same(kindUnion) && !form.same(kindVariable)
         && !form.same(kindApplication) && !form.same(kindInterface) && !form.same(kindNominal)
         && !form.same(kindRecord) && insideAt(form) === null) {
-        return term === null ? types.ownedBinding() : invalid(syntax, annotation, reports);
+        return term === null ? types.ownedBinding() : invalid(syntax, annotation, nothingHeld, reports);
     }
     const paths = loanPaths(bindings, annotation, constructing ? callable.owner : null, types.layouts, reports);
     if (paths === null) return null;
-    if (rowCount(paths) === 0) return term === null ? types.ownedBinding() : invalid(syntax, annotation, reports);
+    if (rowCount(paths) === 0) return term === null ? types.ownedBinding() : invalid(syntax, annotation, nothingHeld, reports);
     const transferable = callable.carried(bindings, types, reports);
     if (transferable === null) return null;
     const providers = new Providers(bindings, types, callable, transferable);

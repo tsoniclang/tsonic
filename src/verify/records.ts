@@ -73,7 +73,7 @@ export class Records {
 
     misuse(this: mut<Records>, code: DiagnosticCode, site: Span, subject: SubjectId): void {
         const related = this.declaration(subject, site);
-        this.blame(new Misuse(code, site, related));
+        this.blame(Misuse.plain(code, site, related));
     }
 
     // A new round of a loop finds the same things again.

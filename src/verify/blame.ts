@@ -1,19 +1,26 @@
+import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
+import type { BodyRows } from "../core/body.js";
+import { Await, Start } from "../core/control.js";
 import { type Edge, wayCompleted } from "../core/edge.js";
-import type { OperationId } from "../core/operation.js";
-import type { SlotId, Slot } from "../core/slot.js";
-import { Pin, Write } from "../core/transfer.js";
+import { Inputs, resultOf } from "../core/inputs.js";
+import type { OperationId, OperationRow } from "../core/operation.js";
+import type { Slot, SlotId } from "../core/slot.js";
+import { Borrow, Copy, Pin, Write } from "../core/transfer.js";
 import { suspends } from "../core/walk.js";
 import { issueACCESS03, issueLOAN02, issueSUSPEND03 } from "../diagnostics/codes.js";
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import type { Region, RegionId } from "../flow/regions.js";
-import { is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { Ledger, Lending } from "./access.js";
 import { Journal, Misuse } from "./journal.js";
 import { everything, type Recording } from "./recording.js";
 import { Endings, Search, Window } from "./uses.js";
+
+const readFirst = "Get this value in a statement before, and put it into a const.";
+const awaitFirst = "Await it in a statement before, and put the result into a const.";
 
 export function spanOf(ledger: Ledger, operation: OperationId): Span {
     return ledger.evidence.place(ledger.body.rows.operations.at(operation).origin);
@@ -50,6 +57,52 @@ function lateCode(ledger: mut<Ledger>, held: Lending, cause: RegionId): Diagnost
     const breaks = ledger.supports.at(support).breaks;
     if (ledger.supports.operations.count(breaks) === 0) return issueLOAN02;
     return codeOf(ledger, ledger.supports.operations.at(breaks, 0), issueLOAN02);
+}
+
+// Whether the operation reads this slot.
+function reads(inputs: Inputs, value: SlotId): boolean {
+    for (let position: uint32 = 0; position < inputs.count(); position += 1) {
+        if (inputs.at(position).slot.same(value)) return true;
+    }
+    return false;
+}
+
+// Whether what `by` borrows is still a loan when it arrives at `user`, perhaps through others in between.
+function arrives(ledger: Ledger, by: OperationId, user: OperationId): boolean {
+    const rows: borrow<BodyRows> = ledger.body.rows;
+    let value = resultOf(rows.operations.at(by).operation);
+    let inputs = new Inputs();
+    for (let next = by.position + 1; next <= user.position && value !== null; next += 1) {
+        const operation = rows.operations.at(new Id<OperationRow>(next)).operation;
+        inputs.read(rows, operation);
+        if (!reads(inputs, value)) continue;
+        if (next === user.position) return true;
+        const result = resultOf(operation);
+        value = result !== null && !ledger.storage.bare(result) ? result : null;
+    }
+    return false;
+}
+
+// What to write if an operation has broken the loan of a temporary that `user` needs. A part that gives a value can come before
+// the statement. If both loans go into one call, no order of the statements helps.
+function earlier(ledger: Ledger, by: OperationId, user: OperationId | null): string | null {
+    const operation = ledger.body.rows.operations.at(by).operation;
+    if (is<Await | Start>(operation)) return awaitFirst;
+    if (is<Copy>(operation)) return readFirst;
+    return is<Borrow>(operation) && user !== null && !arrives(ledger, by, user) ? readFirst : null;
+}
+
+// A temporary cannot use the loan in its cell. `cause` is the loan that was broken first, and `user` the operation that needs it.
+class Broken implements ImplicitlyCopyable {
+    readonly cell: RegionId;
+    readonly cause: RegionId;
+    readonly user: OperationId | null;
+
+    constructor(cell: RegionId, cause: RegionId, user: OperationId | null) {
+        this.cell = cell;
+        this.cause = cause;
+        this.user = user;
+    }
 }
 
 // What the rule for loans has found.
@@ -92,11 +145,11 @@ export class Blame {
         if (named(ledger, root)) {
             const code = lateCode(ledger, held, cause);
             const site = since === null ? usedAt(ledger, operation, code) : filledAt(ledger, slot, place);
-            this.add(new Misuse(code, site, declared(ledger, root, site)));
+            this.add(Misuse.plain(code, site, declared(ledger, root, site)));
             return false;
         }
         const related = filledAt(ledger, slot, place);
-        this.overlapping(ledger, held, cell, cause, related);
+        this.overlapping(ledger, held, new Broken(cell, cause, operation), related);
         const support = ledger.supportOf(held, cause);
         const whole = ledger.supports.whole(support);
         ledger.store(held, cause, whole);
@@ -110,19 +163,18 @@ export class Blame {
         const window = new Window(ledger.scopes.filler(pin), operation);
         if (!this.search.alone(ledger, held, this.endings, cell, window)) return;
         const related = spanOf(ledger, ledger.scopes.filler(pin) ?? operation);
-        this.overlapping(ledger, held, cell, cell, related);
+        this.overlapping(ledger, held, new Broken(cell, cell, operation), related);
     }
 
-    // Each operation that has broken the loan of a temporary before its use. `cause` is the loan that it broke first.
-    private overlapping(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, cell: RegionId, cause: RegionId,
-        related: Span): void {
-        const support = ledger.supportOf(held, cause);
+    // Each operation that has broken the loan of a temporary before its use.
+    private overlapping(this: mut<Blame>, ledger: mut<Ledger>, held: Lending, loan: Broken, related: Span): void {
+        const support = ledger.supportOf(held, loan.cause);
         const breaks = ledger.supports.at(support).breaks;
         for (let position: uint32 = 0; position < ledger.supports.operations.count(breaks); position += 1) {
             const by = ledger.supports.operations.at(breaks, position);
-            const maker = ledger.makers.maker(cause, by) ?? ledger.makers.maker(cell, by);
+            const maker = ledger.makers.maker(loan.cause, by) ?? ledger.makers.maker(loan.cell, by);
             const source = maker === null ? related : ledger.evidence.filled(ledger.body.rows.operations.at(maker).origin);
-            this.add(new Misuse(codeOf(ledger, by, issueACCESS03), spanOf(ledger, by), source));
+            this.add(Misuse.advised(codeOf(ledger, by, issueACCESS03), spanOf(ledger, by), source, earlier(ledger, by, loan.user)));
         }
     }
 
@@ -148,7 +200,7 @@ export class Blame {
             const breaks = ledger.supports.at(support).breaks;
             for (let next: uint32 = 0; next < ledger.supports.operations.count(breaks); next += 1) {
                 const by = ledger.supports.operations.at(breaks, next);
-                this.add(new Misuse(codeOf(ledger, by, issueLOAN02), spanOf(ledger, by), related));
+                this.add(Misuse.plain(codeOf(ledger, by, issueLOAN02), spanOf(ledger, by), related));
             }
         }
     }
@@ -172,10 +224,10 @@ export class Blame {
             const support = ledger.supportOf(held, cause);
             const lost = this.endings.needed(ledger, support);
             const code = lateCode(ledger, held, cause);
-            if (named(ledger, root) || lost) this.add(new Misuse(code, site, declared(ledger, root, site)));
+            if (named(ledger, root) || lost) this.add(Misuse.plain(code, site, declared(ledger, root, site)));
             else {
                 const related = filledAt(ledger, slot, site);
-                this.overlapping(ledger, held, cells.at(position), cause, related);
+                this.overlapping(ledger, held, new Broken(cells.at(position), cause, null), related);
             }
         }
     }

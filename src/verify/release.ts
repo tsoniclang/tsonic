@@ -98,7 +98,7 @@ function relays(records: Records, subject: SubjectId, edge: Edge): boolean {
 function abandoned(records: mut<Records>, subject: SubjectId, call: Request): void {
     if (relays(records, subject, call.edge)) return;
     const loss = lossAt(records, subject, call);
-    records.blame(new Misuse(issueFINISH02, loss.site, loss.related));
+    records.blame(Misuse.plain(issueFINISH02, loss.site, loss.related));
 }
 
 // The release of a slot or a field that can be there.
@@ -264,7 +264,7 @@ export function abandoning(records: mut<Records>, subject: SubjectId, edge: Edge
     if (!duty.same(dutyFinish)) return records.lists.owner(subject, true);
     const site = records.span(edge.operation);
     const related = records.source(subject, site);
-    records.blame(new Misuse(issueFINISH02, site, related));
+    records.blame(Misuse.plain(issueFINISH02, site, related));
     return noReleases();
 }
 
@@ -276,7 +276,7 @@ export function replaced(records: mut<Records>, held: Holdings, subject: Subject
     if (!duty.same(dutyFinish)) return records.lists.owner(subject, state.same(maybe()));
     const site = records.span(operation);
     const related = records.source(subject, site);
-    records.blame(new Misuse(issueFINISH02, site, related));
+    records.blame(Misuse.plain(issueFINISH02, site, related));
     return noReleases();
 }
 
@@ -288,6 +288,6 @@ export function replacedPart(records: mut<Records>, place: PlaceId, operation: O
     const root = records.body.rows.places.at(place).root;
     const site = records.span(operation);
     const related = is<Id<Slot>>(root) ? records.source(records.subjects.slot(root), site) : site;
-    records.blame(new Misuse(issueFINISH02, site, related));
+    records.blame(Misuse.plain(issueFINISH02, site, related));
     return noReleases();
 }

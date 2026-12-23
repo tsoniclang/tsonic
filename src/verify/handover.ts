@@ -147,7 +147,7 @@ export class Handover {
         if (code !== null) {
             const key: uint32 = callee === null ? 0 : callee.position + 1;
             if (this.refused.insert(key, by.position, 0) === null) {
-                this.demands.refuse(callee, new Misuse(code, siteOf(ledger, by), ledger.evidence.routine()), null);
+                this.demands.refuse(callee, Misuse.plain(code, siteOf(ledger, by), ledger.evidence.routine()), null);
             }
         }
         const share = this.share(ledger, region);

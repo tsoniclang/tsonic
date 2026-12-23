@@ -49,7 +49,7 @@ Findings and errors go to the error output. `Wrote out/js`, `Checked N modules` 
     tsonic.json:4:17 SET03 output must be a folder inside of the package.
     src/words.js.ts FILE02 The library is made for several targets and has a file for one of them.
 
-A line begins with the path from the folder of the command, then the line and the column if there is a place. Both count from 1, and a column is a unit of UTF-16 as in the frontend. Then come the code, the details of the finding and one sentence. The order is that of the frontend, or that of the places in a file of settings.
+A line begins with the path from the folder of the command, then the line and the column if there is a place. Both count from 1, and a column is a unit of UTF-16 as in the frontend. Then come the code, the details of the finding and one sentence. The sentence belongs to the code. If the frontend knows more about the case, its reason follows as a second sentence, which says what to write there. The part that finds the mistake makes the reason from what it has decided, never from the spelling of the source. The order is that of the frontend, or that of the places in a file of settings.
 
 A limit that was reached has no code. Its first line has the limit, what was in use, what was asked for and what is allowed. The lines after it have the place, and then the places that led there. A recursion has the same place many times, which is one line with the count.
 

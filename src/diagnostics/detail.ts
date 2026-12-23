@@ -101,6 +101,21 @@ export class Unavailable implements ImplicitlyCopyable {
     }
 }
 
+// What to write in this case. The code alone does not say it.
+export class Advice implements ImplicitlyCopyable {
+    readonly code: DiagnosticCode;
+    readonly expected: Expected | null;
+    readonly actual: Actual | null;
+    readonly reason: string;
+
+    constructor(code: DiagnosticCode, expected: Expected | null, actual: Actual | null, reason: string) {
+        this.code = code;
+        this.expected = expected;
+        this.actual = actual;
+        this.reason = reason;
+    }
+}
+
 export class Unsupported implements ImplicitlyCopyable {
     readonly code: DiagnosticCode;
     readonly production: Production;
@@ -113,7 +128,7 @@ export class Unsupported implements ImplicitlyCopyable {
     }
 }
 
-export type Detail = DiagnosticCode | Reference | ExpectedName | Wanted | Difference | FaultReport | Decorator | Unavailable | Unsupported;
+export type Detail = DiagnosticCode | Reference | ExpectedName | Wanted | Difference | FaultReport | Decorator | Unavailable | Advice | Unsupported;
 
 function unsupportedCode(failure: Unsupported): DiagnosticCode { return failure.code; }
 
@@ -126,6 +141,7 @@ export function diagnosticCode(detail: Detail): DiagnosticCode {
     if (is<FaultReport>(detail)) return detail.code;
     if (is<Decorator>(detail)) return detail.code;
     if (is<Unavailable>(detail)) return detail.code;
+    if (is<Advice>(detail)) return detail.code;
     return unsupportedCode(detail);
 }
 
@@ -133,11 +149,13 @@ export function expectedValue(detail: Detail): Expected | null {
     if (is<Wanted>(detail)) return detail.expected;
     if (is<ExpectedName>(detail)) return detail.expected;
     if (is<Difference>(detail)) return detail.expected;
+    if (is<Advice>(detail)) return detail.expected;
     return null;
 }
 
 export function actualValue(detail: Detail): Actual | null {
     if (is<Difference>(detail)) return detail.actual;
+    if (is<Advice>(detail)) return detail.actual;
     if (is<Unsupported>(detail)) return detail.actual;
     if (is<FaultReport>(detail)) return detail.fault;
     return null;
@@ -150,6 +168,7 @@ export function productionName(detail: Detail): Production | null {
 }
 
 export function suppliedReason(detail: Detail): string | null {
+    if (is<Advice>(detail)) return detail.reason;
     return is<Unavailable>(detail) ? detail.reason : null;
 }
 

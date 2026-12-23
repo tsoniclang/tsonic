@@ -265,7 +265,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private certain(this: mut<Loans>, code: DiagnosticCode, operation: OperationId): void {
         const site = spanOf(this.ledger, operation);
         for (let position: uint32 = 0; position < this.ledger.unlocked.count(); position += 1) {
-            this.blame.add(new Misuse(code, site, declared(this.ledger, this.ledger.unlocked.at(position), site)));
+            this.blame.add(Misuse.plain(code, site, declared(this.ledger, this.ledger.unlocked.at(position), site)));
         }
     }
 
@@ -407,7 +407,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
                 if (entry === null) continue;
                 const site = filledAt(this.ledger, value, spanOf(this.ledger, operation));
                 const related = declared(this.ledger, this.ledger.rootOf(entry.region), site);
-                this.blame.add(new Misuse(issueORIGIN02, site, related));
+                this.blame.add(Misuse.plain(issueORIGIN02, site, related));
                 this.refused = true;
                 return;
             }
@@ -446,7 +446,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const other = this.ledger.locked(held, slot);
         if (other === null) return;
         const site = declared(this.ledger, slot, this.evidence.routine());
-        this.blame.add(new Misuse(issueLOCK02, site, declared(this.ledger, other, site)));
+        this.blame.add(Misuse.plain(issueLOCK02, site, declared(this.ledger, other, site)));
     }
 
     // The arms of a choice store different loans in one temporary.

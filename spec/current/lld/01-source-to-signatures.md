@@ -84,7 +84,7 @@ The catalog keeps its key when discovery takes a unit. Two instances may use the
 | diagnostics/charge | Inventory, decode, source or evaluation site with its request chain | rendering |
 | diagnostics/refusal | Usage, reason, requested amount and charge of the first refusal | subsequent failures |
 | diagnostics/codes | Unique codes, ordering priority and required payload | allocating a finding |
-| diagnostics/detail | Plain code, expected value, actual value, difference, name, decorator, unsupported syntax or fault | unrelated optional fields |
+| diagnostics/detail | Plain code, expected value, actual value, difference, name, decorator, unsupported syntax, fault, or advice: what to write in this case, with the expected and the actual value if the code has them | unrelated optional fields |
 | diagnostics/finding | `Finding(span, detail, evidence, requests)` and constructors per shape | formatting text |
 | diagnostics/reports | Charge, retain, commit and discard findings. Sort by source order, position and priority | undoing real work spent by a failed candidate |
 | diagnostics/location | `SourceIndex` resolves a span to path, line and column | owning a tree |
