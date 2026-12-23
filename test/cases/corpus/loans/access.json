@@ -546,6 +546,72 @@
           "library": true,
           "accepted": ["run"],
           "calls": [{ "call": "run", "gives": 32 }]
+        },
+        {
+          "name": "receiver-prepared-before-next-call",
+          "source": [
+            "interface Combiner {",
+            "    combine(tail: int32): int32;",
+            "}",
+            "class Pair implements Combiner {",
+            "    readonly value: int32;",
+            "    constructor(value: int32) {",
+            "        this.value = value;",
+            "    }",
+            "    combine(tail: int32): int32 {",
+            "        return this.value * 100 + tail;",
+            "    }",
+            "}",
+            "function make(log: mut<int32>): Pair {",
+            "    log += 1;",
+            "    return new Pair(log * 10);",
+            "}",
+            "function bump(log: mut<int32>, step: int32): int32 {",
+            "    log += step;",
+            "    return log;",
+            "}",
+            "export function f(step: int32): int32 {",
+            "    let log = 0;",
+            "    const receiver: Combiner = make(log);",
+            "    return receiver.combine(bump(log, step)) * 10 + log;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [1], "gives": 10022}, {"call": "f", "with": [2], "gives": 10033}]
+        },
+        {
+          "name": "receiver-result-retains-mutable-argument",
+          "source": [
+            "interface Combiner {",
+            "    combine(tail: int32): int32;",
+            "}",
+            "class Pair implements Combiner {",
+            "    readonly value: int32;",
+            "    constructor(value: int32) {",
+            "        this.value = value;",
+            "    }",
+            "    combine(tail: int32): int32 {",
+            "        return this.value * 100 + tail;",
+            "    }",
+            "}",
+            "function make(log: mut<int32>): Combiner {",
+            "    log += 1;",
+            "    return new Pair(log * 10);",
+            "}",
+            "function bump(log: mut<int32>, step: int32): int32 {",
+            "    log += step;",
+            "    return log;",
+            "}",
+            "export function f(step: int32): int32 {",
+            "    let log = 0;",
+            "    return make(log).combine(bump(log, step)) * 10 + log;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {"code": "ACCESS03", "at": "log", "start": 533, "end": 536, "related": [{"at": "make(log)", "start": 510, "end": 519}]}
+          ]
         }
       ]
     },

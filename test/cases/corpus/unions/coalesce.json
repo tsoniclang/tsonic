@@ -38,6 +38,58 @@
             { "call": "read", "with": [""], "gives": "" },
             { "call": "read", "with": [0], "gives": 0 }
           ]
+        },
+        {
+          "name": "nullable-class-coalesce",
+          "source": [
+            "class Reading implements ImplicitlyCopyable {",
+            "    value: int32;",
+            "    constructor(value: int32) { this.value = value; }",
+            "}",
+            "",
+            "function read(input: Reading | null, fallback: int32): int32 {",
+            "    const chosen = input ?? new Reading(fallback);",
+            "    return chosen.value;",
+            "}",
+            "",
+            "export function f(value: int32 | null): int32 {",
+            "    if (value === null) return read(null, 9);",
+            "    return read(new Reading(value), 9);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call": "f", "with": [null], "gives": 9},
+            {"call": "f", "with": [4], "gives": 4},
+            {"call": "f", "with": [0], "gives": 0}
+          ]
+        },
+        {
+          "name": "nullable-class-branch",
+          "source": [
+            "class Reading implements ImplicitlyCopyable {",
+            "    value: int32;",
+            "    constructor(value: int32) { this.value = value; }",
+            "}",
+            "",
+            "function read(input: Reading | null, fallback: int32): int32 {",
+            "    if (input === null) return fallback;",
+            "    return input.value;",
+            "}",
+            "",
+            "export function f(value: int32 | null): int32 {",
+            "    if (value === null) return read(null, 9);",
+            "    return read(new Reading(value), 9);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call": "f", "with": [null], "gives": 9},
+            {"call": "f", "with": [4], "gives": 4},
+            {"call": "f", "with": [0], "gives": 0}
+          ]
         }
       ]
     },

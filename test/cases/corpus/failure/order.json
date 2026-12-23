@@ -28,6 +28,103 @@
             {"call":"f","with":[4,2],"gives":1234},
             {"call":"f","with":[4,0],"gives":135}
           ]
+        },
+        {
+          "name": "protected-return-selected-call-once",
+          "source": [
+            "function take(c: mut<int32>, d: int32): int32 {",
+            "    c = c * 10 + d;",
+            "    return d;",
+            "}",
+            "",
+            "function inner(c: mut<int32>, pick: boolean): int32 {",
+            "    try {",
+            "        return pick ? take(c, 2) : take(c, 3);",
+            "    } finally {",
+            "        take(c, 4);",
+            "    }",
+            "}",
+            "",
+            "export function f(pick: boolean): int32 {",
+            "    let c: int32 = 0;",
+            "    const r: int32 = inner(c, pick);",
+            "    return c * 10 + r;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [true], "gives": 242}, {"call": "f", "with": [false], "gives": 343}]
+        },
+        {
+          "name": "loop-break-continue-finally-order",
+          "source": [
+            "function tick(c: mut<int32>, d: int32): void {",
+            "    c = c * 10 + d;",
+            "}",
+            "",
+            "function run(c: mut<int32>, skip: boolean): int32 {",
+            "    let r: int32 = 0;",
+            "    for (let i: int32 = 0; i < 3; i += 1) {",
+            "        try {",
+            "            tick(c, i + 1);",
+            "            if (i === 1) {",
+            "                if (skip) {",
+            "                    continue;",
+            "                }",
+            "                r = 8;",
+            "                break;",
+            "            }",
+            "            r = r + 1;",
+            "        } finally {",
+            "            tick(c, 9);",
+            "        }",
+            "    }",
+            "    return r;",
+            "}",
+            "",
+            "export function f(skip: boolean): int32 {",
+            "    let c: int32 = 0;",
+            "    const r: int32 = run(c, skip);",
+            "    return c * 100 + r;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [true], "gives": 19293902}, {"call": "f", "with": [false], "gives": 192908}]
+        },
+        {
+          "name": "nested-finally-inner-before-outer",
+          "source": [
+            "function tick(c: mut<int32>, d: int32): void {",
+            "    c = c * 10 + d;",
+            "}",
+            "",
+            "function inner(c: mut<int32>, early: boolean): int32 {",
+            "    try {",
+            "        try {",
+            "            tick(c, 1);",
+            "            if (early) {",
+            "                return 2;",
+            "            }",
+            "            tick(c, 2);",
+            "            return 3;",
+            "        } finally {",
+            "            tick(c, 4);",
+            "        }",
+            "    } finally {",
+            "        tick(c, 5);",
+            "    }",
+            "}",
+            "",
+            "export function f(early: boolean): int32 {",
+            "    let c: int32 = 0;",
+            "    const r: int32 = inner(c, early);",
+            "    return c * 10 + r;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [true], "gives": 1452}, {"call": "f", "with": [false], "gives": 12453}]
         }
       ]
     },
@@ -109,6 +206,40 @@
           "calls": [
             {"call":"f","with":[true],"gives":134},
             {"call":"f","with":[false],"gives":124}
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a conditional evaluates only the chosen division, even when the divisor is computed",
+      "cases": [
+        {
+          "name": "lazy-guard-derived-denominator",
+          "source": [
+            "export function f(kind: int32, allow: boolean, d: int32): int32 {",
+            "    const room: int32 = 96;",
+            "    const denom: int32 = d - 6;",
+            "    const out: int32 =",
+            "        kind === 2",
+            "            ? (denom === 0 || !allow ? 9 : room / denom)",
+            "            : (kind === 1",
+            "                ? (allow && denom !== 0 ? room / denom : 10)",
+            "                : (allow ? (denom !== 0 ? room / denom : 11) : 12));",
+            "    return out;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call": "f", "with": [0, true, 6], "gives": 11},
+            {"call": "f", "with": [0, false, 9], "gives": 12},
+            {"call": "f", "with": [0, true, 10], "gives": 24},
+            {"call": "f", "with": [1, true, 6], "gives": 10},
+            {"call": "f", "with": [1, false, 10], "gives": 10},
+            {"call": "f", "with": [1, true, 4], "gives": -48},
+            {"call": "f", "with": [2, true, 6], "gives": 9},
+            {"call": "f", "with": [2, false, 10], "gives": 9},
+            {"call": "f", "with": [2, true, 9], "gives": 32}
           ]
         }
       ]

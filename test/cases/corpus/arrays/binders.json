@@ -18,6 +18,54 @@
             "}export function main(): void {}"
           ],
           "accepted": true
+        },
+        {
+          "name": "fixed-extent-comptime",
+          "source": [
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "function twice(n: uint32): uint32 {",
+            "    return n + n;",
+            "}",
+            "",
+            "const size: uint32 = comptime(twice(2));",
+            "",
+            "function pick<N extends comptime<uint32>>(",
+            "    row: FixedArray<int32, N>,",
+            "    index: uint32",
+            "): int32 {",
+            "    return row[index];",
+            "}",
+            "",
+            "export function f(index: uint32 | null): int32 {",
+            "    const row = new FixedArray<int32, size>(5, 7, 9, 11);",
+            "    return pick(row, index ?? 0);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [null], "gives": 5}, {"call": "f", "with": [2], "gives": 9}]
+        },
+        {
+          "name": "fixed-extent-literal",
+          "source": [
+            "import { FixedArray } from \"tsonic/collections\";",
+            "",
+            "function pick<N extends comptime<uint32>>(",
+            "    row: FixedArray<int32, N>,",
+            "    index: uint32",
+            "): int32 {",
+            "    return row[index];",
+            "}",
+            "",
+            "export function f(index: uint32 | null): int32 {",
+            "    const row = new FixedArray<int32, 4>(5, 7, 9, 11);",
+            "    return pick(row, index ?? 0);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [null], "gives": 5}, {"call": "f", "with": [2], "gives": 9}]
         }
       ]
     },

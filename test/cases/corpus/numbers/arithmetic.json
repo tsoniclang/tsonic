@@ -974,6 +974,63 @@
           "refused": [
             { "code": "NUM04", "at": "0xffffffff", "start": 51, "end": 61, "related": [{ "at": "input", "start": 42, "end": 47 }] }
           ]
+        },
+        {
+          "name": "unsigned-byte-direct-count-width-minus-one",
+          "source": [
+            "export function f(): int32 {",
+            "    let bits: uint8 = 1;",
+            "    const count: uint32 = 7;",
+            "    return int32(bits << count);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [], "gives": 128}]
+        },
+        {
+          "name": "unsigned-byte-direct-count-width",
+          "source": [
+            "export function f(): int32 {",
+            "    let bits: uint8 = 1;",
+            "    const count: uint32 = 8;",
+            "    return int32(bits << count);",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {"code": "NUM04", "at": "count", "related": [{"at": "bits", "start": 100, "end": 104}], "start": 108, "end": 113}
+          ]
+        },
+        {
+          "name": "unsigned-short-copied-count-width-minus-one",
+          "source": [
+            "export function f(): int32 {",
+            "    const bits: uint16 = 1;",
+            "    const count: uint32 = 15;",
+            "    const amount: uint32 = count;",
+            "    const shifted: uint16 = bits << amount;",
+            "    return int32(shifted);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [], "gives": 32768}]
+        },
+        {
+          "name": "unsigned-short-copied-count-width",
+          "source": [
+            "export function f(): int32 {",
+            "    const bits: uint16 = 1;",
+            "    const count: uint32 = 16;",
+            "    const amount: uint32 = count;",
+            "    return int32(bits << amount);",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {"code": "NUM04", "at": "amount", "related": [{"at": "bits", "start": 138, "end": 142}], "start": 146, "end": 152}
+          ]
         }
       ]
     },

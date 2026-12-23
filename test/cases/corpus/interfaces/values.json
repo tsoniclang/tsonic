@@ -219,6 +219,93 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "construction and dispatch through an interface each use only the selected implementation",
+      "cases": [
+        {
+          "name": "conditional-arms-to-expected-interface",
+          "source": [
+            "interface Shape {",
+            "    read(log: mut<int32>): int32;",
+            "}",
+            "class Tile implements Shape {",
+            "    readonly weight: int32;",
+            "    constructor(weight: int32, log: mut<int32>) {",
+            "        this.weight = weight;",
+            "        log += 1;",
+            "    }",
+            "    read(log: mut<int32>): int32 {",
+            "        log += 10;",
+            "        return this.weight;",
+            "    }",
+            "}",
+            "class Unit implements Shape {",
+            "    readonly weight: int32;",
+            "    constructor(weight: int32, log: mut<int32>) {",
+            "        this.weight = weight;",
+            "        log += 3;",
+            "    }",
+            "    read(log: mut<int32>): int32 {",
+            "        log += 20;",
+            "        return this.weight;",
+            "    }",
+            "}",
+            "export function f(flag: boolean): int32 {",
+            "    let log = 0;",
+            "    const shape: Shape = flag ? new Tile(7, log) : new Unit(2, log);",
+            "    return shape.read(log) * 100 + log;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [true], "gives": 711}, {"call": "f", "with": [false], "gives": 223}]
+        },
+        {
+          "name": "pre-existing-interface-through-generic-binder",
+          "source": [
+            "interface Shape {",
+            "    read(log: mut<int32>): int32;",
+            "}",
+            "class Tile implements Shape {",
+            "    readonly weight: int32;",
+            "    constructor(weight: int32, log: mut<int32>) {",
+            "        this.weight = weight;",
+            "        log += 1;",
+            "    }",
+            "    read(log: mut<int32>): int32 {",
+            "        log += 10;",
+            "        return this.weight;",
+            "    }",
+            "}",
+            "class Unit implements Shape {",
+            "    readonly weight: int32;",
+            "    constructor(weight: int32, log: mut<int32>) {",
+            "        this.weight = weight;",
+            "        log += 3;",
+            "    }",
+            "    read(log: mut<int32>): int32 {",
+            "        log += 20;",
+            "        return this.weight;",
+            "    }",
+            "}",
+            "function via<T extends Shape>(shape: T, log: mut<int32>): int32 {",
+            "    return shape.read(log);",
+            "}",
+            "export function f(large: boolean): int32 {",
+            "    let log = 0;",
+            "    const left: Shape = new Tile(7, log);",
+            "    const right: Shape = new Unit(2, log);",
+            "    const chosen: Shape = large ? move(left) : move(right);",
+            "    const found = via<Shape>(chosen, log);",
+            "    return found * 100 + log;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [true], "gives": 714}, {"call": "f", "with": [false], "gives": 224}]
+        }
+      ]
     }
   ]
 }

@@ -218,6 +218,34 @@
           "refused": [
             { "code": "NUM04", "at": "(false ? 2 : amount)", "start": 129, "end": 149, "actual": 8, "related": [{ "at": "value", "start": 121, "end": 126 }] }
           ]
+        },
+        {
+          "name": "unsigned-word-update-count-width-minus-one",
+          "source": [
+            "export function f(): int32 {",
+            "    let bits: uint32 = 1;",
+            "    const count: uint32 = 31;",
+            "    bits <<= count;",
+            "    return int32(bits / 2);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [], "gives": 1073741824}]
+        },
+        {
+          "name": "unsigned-word-update-count-width",
+          "source": [
+            "export function f(): void {",
+            "    let bits: uint32 = 1;",
+            "    const count: uint32 = 32;",
+            "    bits <<= count;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {"code": "NUM04", "at": "count", "related": [{"at": "bits", "start": 88, "end": 92}], "start": 97, "end": 102}
+          ]
         }
       ]
     },
