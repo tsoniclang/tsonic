@@ -19,7 +19,7 @@ import type { Node } from "../../src/syntax/node.js";
 import { type Input, mutablePassing, ownedPassing, type PassingMode, readPassing, type TypeId,
     type TypeRow } from "../../src/types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease, type Evidence, LoanPosition,
-    OriginPromise } from "../../src/verify/evidence.js";
+    OriginPromise, Placing } from "../../src/verify/evidence.js";
 
 // What a test says about its types: their fields and loans, and what a signature promises.
 // Bodies from plain numbers. The operation in row n has node n. The closing brace of a scope is at closings + n, the name
@@ -248,7 +248,29 @@ export class Answers implements Evidence, SourceIndex {
 
     ownPromiseCount(): uint32 { return this.rows(own); }
     ownPromise(position: uint32): OriginPromise { return rowAt(rowAt(this.types.promises, own), position); }
-    reference(type: TypeId): boolean { return this.shape(type).trait === "reference"; }
+    lasting(type: TypeId): boolean { return this.shape(type).trait === "reference" || this.shape(type).trait === "guard"; }
+    fits(place: TypeId, seen: TypeId): boolean { return place.same(seen); }
+
+    // No type here contains itself.
+    placing(outer: TypeId, seen: TypeId | null): Placing {
+        let holds = seen === null || outer.same(seen);
+        let lasts = false;
+        let nested = false;
+        let behind = false;
+        const shape: borrow<Shape> = this.shape(outer);
+        for (let position: uint32 = 0; position < rowCount(shape.fields); position += 1) {
+            const member = rowAt(shape.fields, position);
+            const part = this.placing(member.type, seen);
+            if (part.behind || (part.holds && !member.content.owned())) behind = true;
+            if (!member.content.owned()) continue;
+            if (!part.holds) continue;
+            holds = true;
+            nested = true;
+            if (part.lasts || this.lasting(outer)) lasts = true;
+        }
+        return new Placing(holds, lasts, nested, behind, 1);
+    }
+
     inputCount(type: TypeId): uint32 { return 0; }
     input(type: TypeId, position: uint32): Input { throw new Error("The type is not a function"); }
     parameter(body: BodyId | ExternalId, position: uint32): Span { return this.span(at(names + position)); }

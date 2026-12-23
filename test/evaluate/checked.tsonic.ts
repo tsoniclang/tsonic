@@ -21,7 +21,7 @@ import type { Types } from "../../src/types/formation.js";
 import type { Input, TypeId } from "../../src/types/type-rows.js";
 import { solve, Summaries } from "../../src/verify/effects.js";
 import { type Duty, dutyNothing, dutyPlain, dutyRelease, type Evidence, type LoanPosition,
-    type OriginPromise } from "../../src/verify/evidence.js";
+    type OriginPromise, Placing } from "../../src/verify/evidence.js";
 import { Handover } from "../../src/verify/handover.js";
 import { Demands, instanceOwner } from "../../src/verify/demands.js";
 import { Threads } from "../../src/verify/threads.js";
@@ -82,7 +82,10 @@ class Answers implements Evidence {
     loanField(type: TypeId, position: uint32, depth: uint32): uint32 { throw new Error("The type has no loans"); }
     promiseCount(target: Target | null, callee: TypeId | null): uint32 { return 0; }
     promise(target: Target | null, callee: TypeId | null, position: uint32): OriginPromise { throw new Error("The call has no origins"); }
-    reference(type: TypeId): boolean { return false; }
+    lasting(type: TypeId): boolean { return false; }
+    fits(place: TypeId, seen: TypeId): boolean { return true; }
+    // Without loans in a value nobody asks for the places in it.
+    placing(outer: TypeId, seen: TypeId | null): Placing { return new Placing(true, true, true, true, 1); }
     private known(): borrow<Types, this> {
         const types: borrow<Types | null> = this.types;
         if (types === null) throw new Error("The type is not a function");

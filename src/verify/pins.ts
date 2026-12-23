@@ -1,8 +1,8 @@
 import type { mut, uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
-import type { Ledger, Lending, Reach } from "./access.js";
+import type { Ledger, Reach } from "./access.js";
 import { Access, Entry, Touch } from "./entries.js";
-import { noSupport, type SupportId } from "./supports.js";
+import { type Lending, noSupport, type SupportId } from "./supports.js";
 
 // A pin reads which place this is, and nothing inside of it. So it ends the loans for change that could make it another
 // place: those of the place, of what is around it, and of the loans on the way. The result holds the place from now on.

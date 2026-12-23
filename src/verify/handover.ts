@@ -12,13 +12,13 @@ import type { RegionId } from "../flow/regions.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
-import type { Ledger, Lending, Reach } from "./access.js";
+import type { Ledger, Reach } from "./access.js";
 import { Crossings } from "./crossings.js";
 import { dutyFinish, type Evidence } from "./evidence.js";
 import { captureNumber, closureOwner, type DemandId, type Demands, type Owner, ownerOf, partBehind, partFirst,
     partKept, partLoan } from "./demands.js";
 import { Misuse } from "./journal.js";
-import type { SupportId } from "./supports.js";
+import type { Lending, SupportId } from "./supports.js";
 import type { Threads } from "./threads.js";
 import type { TypeId } from "../types/type-rows.js";
 
@@ -54,7 +54,16 @@ class Exposure {
         }
     }
 
-    private positions(this: mut<Exposure>, ledger: mut<Ledger>, held: Lending, region: RegionId, first: uint32 | null): void {
+    // The loan in the slot itself. The type says which places inside of something it can refer to.
+    private lent(this: mut<Exposure>, ledger: mut<Ledger>, support: SupportId, type: TypeId): void {
+        for (let position: uint32 = 0; position < ledger.supports.entryCount(support); position += 1) {
+            const entry = ledger.supports.entryAt(support, position);
+            if (entry.access.changes) this.add(partLoan, ledger.storage.typed(entry.region, type));
+        }
+    }
+
+    private positions(this: mut<Exposure>, ledger: mut<Ledger>, held: Lending, place: RegionId, first: uint32 | null): void {
+        const region = ledger.storage.regions.base(place);
         const type = ledger.storage.typeOf(region);
         if (type === null) {
             // Loans of several types are behind it.
@@ -84,7 +93,8 @@ class Exposure {
         else if (content.mutable()) {
             const cell = ledger.storage.cell(region);
             const support = ledger.supportOf(held, cell);
-            this.entries(ledger, support, partLoan);
+            const type = ledger.body.rows.slots.at(slot).type;
+            this.lent(ledger, support, type);
         }
         for (let position: uint32 = 0; position < rowCount(this.rows); position += 1) {
             const next = rowAt(this.rows, position).region;
@@ -141,8 +151,9 @@ export class Handover {
     }
 
     // The function does it by itself, or `callee` does it if it replaces its share.
-    private record(this: mut<Handover>, ledger: mut<Ledger>, region: RegionId, callee: DemandId | null, by: OperationId): void {
-        if (!this.active) return;
+    private record(this: mut<Handover>, ledger: mut<Ledger>, place: RegionId, callee: DemandId | null, by: OperationId): void {
+        const region = wholeOf(ledger, place);
+        if (!this.active || region === null) return;
         const code = receiver(ledger, region);
         if (code !== null) {
             const key: uint32 = callee === null ? 0 : callee.position + 1;
@@ -219,6 +230,15 @@ export class Handover {
             this.record(ledger, row.region, callee, filler);
         }
     }
+}
+
+// A place somewhere inside of a region can be the whole region, but only if the types say so.
+function wholeOf(ledger: Ledger, region: RegionId): RegionId | null {
+    if (!ledger.storage.loose(region)) return region;
+    const base = ledger.storage.regions.base(region);
+    const type = ledger.storage.typeOf(base);
+    const seen = ledger.storage.typeOf(region);
+    return type === null || seen === null || ledger.evidence.fits(type, seen) ? base : null;
 }
 
 // What a hook gets with `this`, and the value that a finish method owns.

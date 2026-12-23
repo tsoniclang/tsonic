@@ -5,6 +5,7 @@ import { type IdSet, IdSets, noMembers, type SetId } from "../base/id-sets.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { OperationRow } from "../core/operation.js";
+import type { Facts } from "../flow/facts.js";
 import type { Region } from "../flow/regions.js";
 import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { Access, Entry, Way } from "./entries.js";
@@ -23,6 +24,9 @@ export class Support implements ImplicitlyCopyable {
 }
 
 export type SupportId = Id<Support>;
+
+// What is known about each cell at one place of a body.
+export type Lending = Facts<Region, Support>;
 
 // The cell holds no loan.
 export function noSupport(): SupportId { return new Id<Support>(0); }

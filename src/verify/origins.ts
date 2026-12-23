@@ -7,6 +7,7 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../platform/l
 import type { Ledger } from "./access.js";
 import { Entry, type Reached, Way } from "./entries.js";
 import { noSupport, type SupportId } from "./supports.js";
+import { type Cells } from "./inside.js";
 
 // The declared origin of a position of the result.
 class Allowed implements ImplicitlyCopyable {
@@ -31,12 +32,21 @@ export class Origins {
     }
 
     // The first entry of a loan that must not come into this cell of the place. Null if there is none.
-    refused(this: mut<Origins>, ledger: mut<Ledger>, call: Installation, place: Reached, cell: RegionId): Entry | null {
+    private refused(this: mut<Origins>, ledger: mut<Ledger>, call: Installation, place: Reached, cell: RegionId): Entry | null {
         for (let position: uint32 = 0; position < ledger.supports.entryCount(call.support); position += 1) {
             const entry = ledger.supports.entryAt(call.support, position);
             // Nobody outside of this body knows that a release uses the loan.
             if (entry.access.cleans && (call.returned || outlives(ledger, cell))) return entry;
             if (call.returned ? !this.promised(ledger, cell, entry) : !fits(ledger, call, place, cell, entry)) return entry;
+        }
+        return null;
+    }
+
+    // The same for all cells in which this loan of the value can be.
+    unfit(this: mut<Origins>, ledger: mut<Ledger>, call: Installation, place: Reached, cells: Cells, position: uint32): Entry | null {
+        for (let next: uint32 = 0; next < cells.count(position); next += 1) {
+            const entry = this.refused(ledger, call, place, cells.at(position, next));
+            if (entry !== null) return entry;
         }
         return null;
     }
@@ -79,7 +89,7 @@ function provided(ledger: mut<Ledger>, input: SlotId, source: uint32 | null): Re
     }
     const own = ledger.storage.cell(base);
     const value = ledger.storage.target(own);
-    ledger.storage.know(value, slot.type);
+    ledger.storage.typed(value, slot.type);
     if (source === null) return value;
     const cell = ledger.storage.position(value, slot.type, source);
     return ledger.storage.target(cell);
@@ -142,10 +152,12 @@ export function settled(ledger: mut<Ledger>, support: SupportId, place: Reached)
 }
 
 function kept(ledger: mut<Ledger>, cells: SetId<Region>, place: Reached): SetId<Region> {
+    // The old value is still there if nobody knows which place it is.
+    const loose = ledger.storage.loose(place.region);
     let result = new IdList<Region>();
     for (let position: uint32 = 0; position < ledger.supports.cells.count(cells); position += 1) {
         const cell = ledger.supports.cells.at(cells, position);
-        const gone = ledger.supports.cells.contains(place.way.through, cell) || ledger.storage.regions.overlaps(cell, place.region);
+        const gone = ledger.supports.cells.contains(place.way.through, cell) || (!loose && ledger.storage.regions.overlaps(cell, place.region));
         if (!gone) result.append(cell);
     }
     return ledger.supports.cells.intern(result);

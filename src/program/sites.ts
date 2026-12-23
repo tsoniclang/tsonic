@@ -37,11 +37,12 @@ import { GapPart, Part } from "../syntax/parts.js";
 import type { Syntax } from "../syntax/tree.js";
 import { kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt } from "../types/domains.js";
 import { type Input, noArguments, readPassing, type TypeId } from "../types/type-rows.js";
-import { type Duty, type Evidence, LoanPosition, OriginPromise } from "../verify/evidence.js";
+import { type Duty, type Evidence, LoanPosition, OriginPromise, type Placing } from "../verify/evidence.js";
 import { Contents } from "./contents.js";
 import { formOf } from "./declarations.js";
 import type { Demand } from "./demand.js";
 import type { Externals } from "./externals.js";
+import { fits, lastingKind, placingOf } from "./placement.js";
 import { Module, Site } from "./boundary.js";
 
 export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
@@ -310,8 +311,12 @@ export class BodyEvidence implements Evidence {
         return this.demand.promises.loans.at(type).field(position, depth);
     }
 
-    reference(type: TypeId): boolean {
+    fits(place: TypeId, seen: TypeId): boolean { return fits(this.headers, place, seen); }
+    placing(outer: TypeId, seen: TypeId | null): Placing { return placingOf(this.demand.bindings, this.headers, outer, seen); }
+
+    lasting(type: TypeId): boolean {
         const types = this.headers.types();
+        if (lastingKind(types.kind(type))) return true;
         if (!types.kind(type).same(kindNominal)) return false;
         const header = this.headers.at(types.nominalOwner(type));
         return is<ClassHeader>(header) && header.reference;

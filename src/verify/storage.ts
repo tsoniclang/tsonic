@@ -1,5 +1,6 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
+import { PairIndex } from "../base/pair-index.js";
 import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
@@ -7,8 +8,9 @@ import type { FieldStep, SharedStep } from "../core/place.js";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../core/slot.js";
 import { type Region, type RegionId, Regions } from "../flow/regions.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
-import type { Evidence } from "./evidence.js";
+import type { Evidence, Placing } from "./evidence.js";
 
 // An object of the same class for the third time on one path stands for everything below it.
 const most: uint32 = 3;
@@ -16,7 +18,7 @@ const most: uint32 = 3;
 // The regions of one body. The number of a root is the position of its slot.
 export class Storage {
     private readonly body: borrow<Body, body>;
-    private readonly evidence: borrow<Evidence, evidence>;
+    readonly evidence: borrow<Evidence, evidence>;
     regions: Regions;
     // One more than the type of each region, or zero if nobody has gone there.
     private types: Uint32Vector;
@@ -24,6 +26,13 @@ export class Storage {
     private lent: Uint32Vector;
     // One more than the array or the union around each region that holds all its loans, or zero.
     private holders: Uint32Vector;
+    // One for each region in storage that can be there after every loan.
+    private lasting: Uint32Vector;
+    // Where a place of one type can be in another one: one more than each type, and the answers.
+    private places: PairIndex;
+    private placings: List<Placing>;
+    // What the answers have cost since somebody has asked.
+    work: uint32;
     // One more than the first and the last region of each slot that holds a loan, and for each such region one more than the
     // next one. Zero ends the list.
     private firsts: Uint32Vector;
@@ -45,6 +54,10 @@ export class Storage {
         this.types = new Uint32Vector(0xffff_ffff);
         this.lent = new Uint32Vector(0xffff_ffff);
         this.holders = new Uint32Vector(0xffff_ffff);
+        this.lasting = new Uint32Vector(0xffff_ffff);
+        this.places = new PairIndex();
+        this.placings = createList<Placing>();
+        this.work = 0;
         this.firsts = zeros(body.rows.slots.count());
         this.lasts = zeros(body.rows.slots.count());
         this.nexts = new Uint32Vector(0xffff_ffff);
@@ -58,11 +71,12 @@ export class Storage {
         }
     }
 
-    private keep(this: mut<Storage>, region: RegionId, type: TypeId | null, holder: uint32): RegionId {
+    private keep(this: mut<Storage>, region: RegionId, type: TypeId | null, holder: uint32, lasting: boolean): RegionId {
         if (region.position === this.types.count()) {
             this.types.append(0);
             this.lent.append(0);
             this.holders.append(holder);
+            this.lasting.append(lasting ? 1 : 0);
             this.listed.append(0);
             this.nexts.append(0);
         }
@@ -79,8 +93,8 @@ export class Storage {
         const region = this.regions.root(id.position);
         this.slots.replace(id.position, region.position + 1);
         const slot: Slot = this.body.rows.slots.at(id);
-        if (slot.content.owned()) return this.keep(region, slot.type, 0);
-        this.keep(region, null, 0);
+        if (slot.content.owned()) return this.keep(region, slot.type, 0, false);
+        this.keep(region, null, 0, false);
         return this.refer(region, slot.type);
     }
 
@@ -111,43 +125,99 @@ export class Storage {
 
     private typeAt(position: uint32): TypeId { return new Id<TypeRow>(position); }
 
+    // Whether the place is in an object with identity, in shared storage or behind a guard.
+    stays(region: RegionId): boolean { return this.lasting.at(region.position) !== 0; }
+
+    // The same for what is in the region. Its type is the one that has the step, if that is known.
+    private staysIn(region: RegionId, owner: TypeId | null): boolean {
+        return this.stays(region) || (owner !== null && this.evidence.lasting(owner));
+    }
+
+    // Where a place that a loan of the type `seen` refers to can be in a value of the type `outer`.
+    placing(this: mut<Storage>, outer: TypeId, seen: TypeId | null): Placing {
+        const next = rowCount(this.placings);
+        const known = this.places.insert(outer.position, seen === null ? 0 : seen.position + 1, next);
+        if (known !== null) return rowAt(this.placings, known);
+        const found = this.evidence.placing(outer, seen);
+        this.work += found.work;
+        appendRow(this.placings, found);
+        return found;
+    }
+
+    // Whether the region is only somewhere inside of another one, and whether its type is not known either.
+    loose(region: RegionId): boolean { return this.regions.at(region).loose; }
+    unknown(region: RegionId): boolean { return this.regions.at(region).inside() && this.types.at(region.position) === 0; }
+
+    // The region that such a place is in.
+    around(region: RegionId): RegionId {
+        const parent = this.unknown(region) ? this.regions.at(region).parent : null;
+        return parent ?? region;
+    }
+
+    // The loan has led to a value of this type.
+    typed(this: mut<Storage>, region: RegionId, type: TypeId): RegionId {
+        if (this.unknown(region)) return this.inner(region, type);
+        return this.keep(region, type, 0, false);
+    }
+
+    // A place of this type somewhere in the region, or null for any type. It is the region itself if nothing else is possible.
+    inner(this: mut<Storage>, region: RegionId, type: TypeId | null): RegionId {
+        const parent = this.regions.at(region).inside() ? this.regions.at(region).parent : null;
+        const base = parent ?? region;
+        const outer = this.typeOf(base);
+        const placing = outer === null ? null : this.placing(outer, type);
+        if (type !== null && outer !== null && outer.same(type) && placing !== null && !placing.nested) return base;
+        const inner = this.regions.inner(base, type === null ? 0 : type.position + 1);
+        const lasting = this.stays(base) || placing === null || placing.lasts;
+        return this.keep(inner, type, 0, lasting);
+    }
+
     // `owned` is false if the field is a loan of a value of this type.
     field(this: mut<Storage>, region: RegionId, position: uint32, type: TypeId, owned: boolean): RegionId {
+        if (this.loose(region)) return owned ? this.inner(region, type) : region;
         const holder = this.inside(region, false);
         const field = this.regions.field(region, position);
-        if (owned) return this.keep(field, type, holder);
-        this.keep(field, null, holder);
+        const lasting = this.staysIn(region, this.typeOf(region));
+        if (owned) return this.keep(field, type, holder, lasting);
+        this.keep(field, null, holder, lasting);
         return this.refer(field, type);
     }
 
     // A field below a union belongs to the member that has it.
     part(this: mut<Storage>, region: RegionId, owner: TypeId, step: FieldStep, owned: boolean): RegionId {
         const type = this.typeOf(region);
-        if (type === null || type.same(owner)) return this.field(region, step.position, step.type, owned);
+        if (type === null || type.same(owner) || this.loose(region)) return this.field(region, step.position, step.type, owned);
         const holder = this.inside(region, false);
         const part = this.regions.part(region, owner.position, step.position);
-        if (owned) return this.keep(part, step.type, holder);
-        this.keep(part, null, holder);
+        const lasting = this.staysIn(region, owner);
+        if (owned) return this.keep(part, step.type, holder, lasting);
+        this.keep(part, null, holder, lasting);
         return this.refer(part, step.type);
     }
 
     // A field that members of the union in this region have in common. It is a value, never a loan.
     shared(this: mut<Storage>, region: RegionId, step: SharedStep): RegionId {
+        if (this.loose(region)) return this.inner(region, step.type);
         const holder = this.inside(region, false);
         const name = this.names.intern(step.name);
         if (name === null) throw new Error("Too many names of fields");
         const shared = this.regions.shared(region, name);
+        let lasting = this.stays(region);
         for (let position: uint32 = 0; position < step.fields.count; position += 1) {
             const row = this.body.rows.members.at(this.body.rows.pool.at(step.fields, position));
             this.regions.cover(shared, row.member.position, row.position);
+            if (this.evidence.lasting(row.member)) lasting = true;
         }
-        return this.keep(shared, step.type, holder);
+        return this.keep(shared, step.type, holder, lasting);
     }
 
-    element(this: mut<Storage>, region: RegionId, index: uint32 | null, type: TypeId): RegionId {
+    // `owner` is the type that has the element, or the value inside.
+    element(this: mut<Storage>, region: RegionId, owner: TypeId, index: uint32 | null, type: TypeId): RegionId {
+        if (this.loose(region)) return this.inner(region, type);
         const holder = this.inside(region, true);
         const element = this.regions.element(region, index);
-        return this.keep(element, type, holder);
+        const lasting = this.staysIn(region, owner);
+        return this.keep(element, type, holder, lasting);
     }
 
     // One of the two parts that a split makes of the elements in the region. Their loans are those of the whole.
@@ -155,7 +225,8 @@ export class Storage {
         const holder = this.inside(region, true);
         const half = this.regions.half(region, split, second);
         const type = this.typeOf(region);
-        return this.keep(half, type, holder);
+        const lasting = this.stays(region);
+        return this.keep(half, type, holder, lasting);
     }
 
     // What the caller has put into the cell. An array or a union can have loans of several types, so the fields of what
@@ -165,16 +236,13 @@ export class Storage {
         const target = this.regions.target(cell);
         const type = this.lent.at(cell.position);
         const known = type === 0 ? null : this.typeAt(type - 1);
-        return this.keep(target, known, mixed ? target.position + 1 : 0);
+        return this.keep(target, known, mixed ? target.position + 1 : 0, false);
     }
-
-    // The loan has led to a value of this type.
-    know(this: mut<Storage>, region: RegionId, type: TypeId): void { this.keep(region, type, 0); }
 
     // The region stands for everything below it, so a path through a loan does not go further.
     closed(region: RegionId): boolean {
         const type = this.types.at(region.position);
-        if (type === 0 || this.fieldCount(region) === 0) return false;
+        if (type === 0 || this.loose(region) || this.fieldCount(region) === 0) return false;
         let seen: uint32 = 0;
         let at: RegionId | null = region;
         while (at !== null) {
@@ -186,6 +254,7 @@ export class Storage {
 
     // The cell for a loan in this region.
     cell(this: mut<Storage>, region: RegionId): RegionId {
+        if (this.loose(region)) throw new Error("A place somewhere inside has several cells");
         const holder = this.holders.at(region.position);
         const cell = holder === 0 ? region : new Id<Region>(holder - 1);
         if (this.listed.at(cell.position) === 0) {
