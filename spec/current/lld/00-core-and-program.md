@@ -39,7 +39,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/delivery | `Delivery` | choosing a function for a slot |
 | program/boundary | `External`, `ModuleConstant`, `Entry`, `Module`, `Site` | loading an implementation |
 | program/nesting | which temporaries can be written at their use, for a target that reads from left to right and for one that reads late | |
-| program/slot-access | how often each slot of a body is written and read, which slots a release or a suspension needs, and which are lent for change | |
+| program/slot-access | how often each slot of a body is written and read, which slots a release or a suspension needs, which are lent for change, and which operations compute what nobody uses | |
 | program/read-rule | `ReadRule`: what `program/nesting` asks about the moment at which a target reads | |
 | program/late-reads | the rule for a target that reads a place only when the operation runs that uses it | |
 | program/body-list | `BodyList`, one number for each instance and closure, and `SlotSpace`, one number for each slot of each body | |
@@ -342,6 +342,8 @@ A closed instance appears once for each distinct declaration, owner type and arg
 2. Every operation between the two is itself nested in the operation that uses it, in the order of its inputs. `Pin` and `Unpin` do not count, because they do nothing.
 3. No operation between the two can change a place that the using operation reads as an earlier operand. An operation reads its operands when it runs, but `x + f(x)` in a target reads `x` first.
 4. The temporary occurs in no release that is not plain, and does not live across a suspension.
+
+**What nobody uses.** `spares(operation)` of the same answer says that a backend writes nothing for an operation: a `Test`, a `Not` or a loan for reading whose result no operation, release or suspension uses, apart from operations that are left out themselves. They cannot fail and have no effect. Such a `Test` is in an instance as a read for the [verification](05-generics.md#5-from-a-template-to-an-instance). It keeps its number, and so does every operation that the facts name. The `Bound` beside it, a call that makes the operand and a release are operations of their own and stay. For the rules above it does not count.
 
 A `Choose` whose two blocks consist of nested operations and a last write to the same temporary counts as one operation that writes it: `test ? a : b`. The same holds for a `Scope`, if no way out of it has a release that is not plain. If other operations come before the nested ones in such a `Scope`, they stay before the use. So the test of `if (i === 3)`, which has a scope of its own, can be written in the `if`.
 

@@ -92,8 +92,9 @@ const left = [
         "records/inputs:a-generator",
     ]],
     ["A task runs only at run time.", [
-        "records/instances:a-protected-region-in-a-handler-that-only-an-instance-reaches",
-        "records/instances:an-error-of-a-release-that-only-an-instance-knows",
+        "failure/open-releases",
+        "records/instance-handlers:a-protected-region-in-a-handler-that-only-an-instance-reaches",
+        "records/instance-handlers:an-error-of-a-release-that-only-an-instance-knows",
     ]],
     ["A pattern is matched only at run time.", ["patterns/results"]],
     ["An `Unknown` is made only at run time.", ["unknown/values"]],
