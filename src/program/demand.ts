@@ -18,7 +18,7 @@ import type { Span } from "../source/span.js";
 import { Call } from "../syntax/expression.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { kindCallable, kindNominal } from "../types/domains.js";
-import { noArguments, ParameterList, type TypeId, type TypeRow } from "../types/type-rows.js";
+import { noArguments, ParameterList, type TypeId, TypeRow } from "../types/type-rows.js";
 import type { TypedBody, TypedRows } from "../typing/body.js";
 import { ArrowValue, Building, DirectCall, FunctionReference, type TypedExpression } from "../typing/expressions.js";
 import type { Local } from "../typing/locals.js";
@@ -45,12 +45,13 @@ export class Demand {
     // The types whose methods must not depend on their thread, and how many of them have been asked for their methods.
     private relied: IdList<TypeRow>;
     private asked: uint32;
-    private readonly symbolic: boolean;
+    readonly symbolic: boolean;
     private receivers: PairIndex;
     private methods: PairIndex;
     answers: Answers;
     private keys: Keys;
     private requests: Table<InstanceKey, Span>;
+    private results: PairIndex;
     private signatures: Table<InstanceKey, CallableHeader>;
     private published: uint32 | null;
     // The arrows of all bodies, and the declared functions that are used as values.
@@ -71,6 +72,7 @@ export class Demand {
         this.answers = new Answers();
         this.keys = new Keys();
         this.requests = new Table<InstanceKey, Span>();
+        this.results = new PairIndex();
         this.signatures = new Table<InstanceKey, CallableHeader>();
         this.published = null;
         this.arrows = new Arrows(0);
@@ -125,24 +127,35 @@ export class Demand {
         return this.keys.intern(key);
     }
 
-    // A fragment returns its value by ownership and has no source-visible callable declaration.
-    fragment(this: mut<Demand>, headers: mut<Headers>, id: DeclarationId, result: TypeId,
-        reports: mut<Reports>): InstanceId | null {
-        if (this.signatures.count() !== this.count()) throw new Error("Reserve initializers before callees");
+    // Fragments share the numbering of their group without becoming callable.
+    fragment(this: mut<Demand>, id: DeclarationId, result: TypeId): InstanceId {
         const key = new InstanceKey(id, null, noArguments);
         const site = this.span(this.bindings.nameNode(id));
+        return this.reserveFragment(key, result, site);
+    }
+
+    reserveFragment(this: mut<Demand>, key: InstanceKey, result: TypeId, site: Span): InstanceId {
         this.requests.append(site);
         const root = this.keys.fragment(key);
+        this.results.insert(root.position, 0, result.position);
+        return root;
+    }
+
+    private contract(this: mut<Demand>, headers: mut<Headers>, result: TypeId): void {
         let types = headers.editTypes();
         const binding = types.ownedBinding();
         const signature = types.callable(new ParameterList(), result, binding);
         this.signatures.append(new CallableHeader(signature, null, result, null));
-        const target = this.selected(root.position);
-        return this.promises.declare(this.bindings, headers, target, reports) ? root : null;
+        this.promises.fragment();
     }
 
     contracts(this: mut<Demand>, headers: mut<Headers>, reports: mut<Reports>): boolean {
         for (let i = this.signatures.count(); i < this.count(); i += 1) {
+            const result = this.results.lookup(i, 0);
+            if (result !== null) {
+                this.contract(headers, new Id<TypeRow>(result));
+                continue;
+            }
             const key = this.key(i);
             const site = this.span(this.bindings.nameNode(key.declaration));
             const header = signature(headers, key, site, reports);

@@ -1,4 +1,5 @@
 import { Arena } from "../base/arena.js";
+import { EvaluationTarget } from "../core/call.js";
 import { CallableConstant, StaticConstant } from "../core/constant.js";
 import { Id } from "../base/id.js";
 import { ModuleConstantKey } from "../core/key.js";
@@ -19,7 +20,7 @@ import { presentArm, retained } from "./coalesce.js";
 import { emptyObject } from "./construction.js";
 import { indexed, named, projected, rootOf, Segment } from "./places.js";
 import { deliver, read } from "./transfers.js";
-import { invoke, invokeValue } from "./calls.js";
+import { invoke, invokeValue, required } from "./calls.js";
 import { createError } from "./errors.js";
 import { Fork, predicate } from "./conditions.js";
 import type { Frame } from "./frame.js";
@@ -51,6 +52,11 @@ class Expressions {
         }
         if (is<ModuleRead | Required>(op)) {
             const key = is<ModuleRead>(op) ? new Id<ModuleConstantKey>(op.position) : frame.targets.required(row.node);
+            if (is<EvaluationTarget>(key)) {
+                const result = required(frame, row, key);
+                this.put(deliver(frame, row.node, result, visit.mode));
+                return true;
+            }
             if (!is<Id<ModuleConstantKey>>(key)) {
                 this.put(frame.constants.add(key));
                 return true;

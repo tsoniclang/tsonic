@@ -56,12 +56,11 @@ export class Sources {
         return true;
     }
 
-    collect(headers: mut<Headers>, demand: mut<Demand>, requests: mut<Requests>, reports: mut<Reports>): boolean {
+    collect(demand: mut<Demand>, requests: mut<Requests>): void {
         for (let i: uint32 = 0; i < this.marked.count(); i += 1) {
             const id = this.marked.at(i);
-            if (!requests.collect(headers, demand, id, this.at(id).rows(), reports)) return false;
+            requests.collect(demand, id, this.at(id).rows());
         }
-        return true;
     }
 
     translate(this: mut<Sources>, headers: mut<Headers>, demand: mut<Demand>, id: DeclarationId,

@@ -78,20 +78,17 @@ export class Requests {
         return position === null ? null : new Id<Node>(position);
     }
 
-    collect(this: mut<Requests>, headers: mut<Headers>, group: mut<Demand>, owner: DeclarationId, rows: TypedRows,
-        reports: mut<Reports>): boolean {
-        if (!rows.hasRequests) return true;
+    collect(this: mut<Requests>, group: mut<Demand>, owner: DeclarationId, rows: TypedRows): void {
+        if (!rows.hasRequests) return;
         for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
             const row = rows.expressions.at(new Id<TypedExpression>(i));
             const operation = row.meaning;
             if (is<DirectCall>(operation)) this.inputs(rows, row.node, operation.first, operation.count);
             if (is<ValueCall>(operation)) this.inputs(rows, row.node, operation.first, operation.count);
             if (!is<Required>(operation)) continue;
-            const root = group.fragment(headers, owner, row.type, reports);
-            if (root === null) return false;
+            const root = group.fragment(owner, row.type);
             group.answers.reserve(row.node, this.end(), root);
             appendRow(this.operands, new Operand(owner, row.node, rows.expressionAt(i), root));
         }
-        return true;
     }
 }

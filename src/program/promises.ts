@@ -98,6 +98,9 @@ export class Promises {
         return contract.project(headers, this.loans, site, reports);
     }
 
+    // The owned result of a zero-input request has no caller origin.
+    fragment(this: mut<Promises>): void { this.rows.append(createList<OriginPromise>()); }
+
     declare(this: mut<Promises>, bindings: Bindings, headers: Headers, target: Selected, reports: mut<Reports>): boolean {
         const site = bindings.syntax().span(bindings.nameNode(target.declaration));
         const contract = contractOf(bindings, headers, target);

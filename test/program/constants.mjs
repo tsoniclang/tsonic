@@ -178,6 +178,21 @@ export function checkConstants(client, check, accepted) {
             [["CONST04", "a"], ["BIND04", "missing"], ["BIND04", "unknown"], ["CONST04", "i"]]);
     });
 
+    test("an unused template proves its private operands without running them", () => {
+        const program = accepted(check({ "entry.ts": `
+            function unused<T>(): int32 { return comptime(1 / 0); }
+            export function run(): void {}
+        ` }));
+        assert.equal(client().instanceCount(program), 1);
+        assert.equal(client().constantCount(program), 0);
+        const overlap = check({ "entry.ts": `
+            function both(a: mut<int32>, b: mut<int32>): boolean { return true; }
+            function unused<T>(): boolean { let x = 1; return comptime(true || both(x, x)); }
+            export function run(): void {}
+        ` });
+        assert.deepEqual(overlap.diagnostics.map(d => d.code), ["ACCESS03"]);
+    });
+
     function free(operand) {
         return check({ "entry.ts": `
             function read(n: int32): int32 { return n; }

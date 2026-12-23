@@ -75,8 +75,8 @@ export class Bodies {
         return true;
     }
 
-    requests(headers: mut<Headers>, group: mut<Demand>, inputs: mut<Requests>, reports: mut<Reports>): boolean {
-        return this.templates.sources.collect(headers, group, inputs, reports);
+    requests(group: mut<Demand>, inputs: mut<Requests>): void {
+        this.templates.sources.collect(group, inputs);
     }
 
     bounds(check: Bounds, reports: mut<Reports>): boolean { return this.templates.sources.bounds(check, reports); }

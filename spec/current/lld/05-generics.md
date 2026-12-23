@@ -93,6 +93,10 @@ Only a verified body can supply an instance. Use the body and discard the open p
 
 A selected `comptime` operand belongs to its checked body. The template keeps each request with its original source site and operand. Instances answers each request once in the applied environment, using the private verified evaluation in part 7. A closed body follows the same path with an empty substitution. Typing checks the operand and its expected type once. No candidate trial or scalar query runs the operand. Resolve nested requests before the containing request, even when ordinary evaluation would skip them.
 
+In a proof, represent the use of a required value as a zero-input call with an `EvaluationTarget` naming the written node. Its type and the transfer into the surrounding expression follow the ordinary rules for a result. The answer has no runtime effect. Failure to produce one is a compile-time finding. Keep each operand as its own private body with its own range of closures and constants. Verify these bodies against the symbolic inputs even when their owner has no concrete application.
+
+Use the selected application key and the node together to identify an answer. Include the applied receiver and all actual arguments, even when the signature omits them. A private instance can read its reserved result while the machine resolves dependencies. An executable instance gets the completed value. Consume the open target during substitution and keep caller and operand locations for failures. Neither application selects an overload again.
+
 ### Open ownership
 
 A value of an unknown type `T` or an application `F<T>` might need explicit completion. A copy permission does not discharge that duty. Include the duty in the template proof and propagate it to owned fields, union arms and elements of arrays that could be nonempty. Exclude loans and arrays known to have no elements. Recompute duties on the projected types during closed verification.

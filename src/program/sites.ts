@@ -176,7 +176,7 @@ export class BodyEvidence implements Evidence {
 
     singleUseRoot(): boolean {
         const self = this.self;
-        return is<Id<InstanceKey>>(self) && this.demand.answers.singleUseRoot(self);
+        return is<Id<InstanceKey>>(self) && this.demand.answers.operand(self) !== null;
     }
 
     truth(constant: ConstantId): boolean | null {

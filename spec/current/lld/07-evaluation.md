@@ -343,3 +343,9 @@ Only a reached operation needs a value. For a place rooted at a capture slot, ch
 A nested arrow belongs to the private operand that creates it. Restrict both arrow numbering and body collection to the same selected expression range used for its calls. An inner arrow captures a free place through the normal transfer operations of the containing private root. These transfers themselves require storage if reached.
 
 Record the instance identity of each explicit request when reserving its answer. Only this single-use body has no caller and no second invocation. Its verification explores both edges of a constant test so a skipped operation must still respect the rules for grants. The machine chooses the edge when it executes the test. A failed private verification ends compilation. Only a successful pass may reuse the body queue.
+
+### Requests discovered during proof
+
+A proof starts from the selected functions. It can discover additional operand bodies after it has numbered some callees. Record the result type of each private fragment at reservation. Form its owned, zero-input signature when the group forms contracts in id order. Such a signature promises no origin from a caller. This holds also for a request written in a constructor. A source declaration identifies the owner and supplies locations. Its ordinary signature and loan promises belong only to calls.
+
+Keep the expression id with its checked source. Index each private template by that expression's written node and each ordinary template by declaration. Reserve the same ranges of shared constants, closures and conversions for either kind of body. Never designate an operand as the representative of its owner's calls.

@@ -193,17 +193,16 @@ export class Initializers {
             const position = this.positions.lookup(id.position, 0);
             if (position === null) continue;
             const source = this.sources.at(new Id<Source>(position));
-            const root = group.fragment(headers, id, source.result(), reports);
-            if (root === null) return false;
+            const root = group.fragment(id, source.result());
             this.roots.insert(id.position, 0, root.position);
         }
         const count = group.count();
         let operands = new Requests(this.count());
         for (let i: uint32 = 0; i < count; i += 1) {
             const id = group.at(i);
-            if (!operands.collect(headers, group, id, this.source(id).rows(), reports)) return false;
+            operands.collect(group, id, this.source(id).rows());
         }
-        if (!bodies.requests(headers, group, operands, reports)) return false;
+        bodies.requests(group, operands);
         this.operands = move(operands);
         if (group.count() === 0) return true;
         for (let i: uint32 = 0; i < count; i += 1) {

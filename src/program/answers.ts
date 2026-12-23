@@ -24,7 +24,7 @@ export class Answers {
         this.add(site, new Id<ModuleConstantKey>(position));
     }
 
-    singleUseRoot(id: InstanceId): boolean { return this.roots.lookup(id.position, 0) !== null; }
+    operand(id: InstanceId): uint32 | null { return this.roots.lookup(id.position, 0); }
 
     add(this: mut<Answers>, site: NodeId, value: ModuleConstantId | Constant): void {
         this.sites.insert(site.position, 0, rowCount(this.values));

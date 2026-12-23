@@ -1,3 +1,4 @@
+import { Requests } from "./requests.js";
 import { Sources } from "./sources.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
@@ -24,11 +25,13 @@ import { check, generic } from "./translation.js";
 
 
 class ProofWork {
+    operands: Requests;
     pending: Pending;
     roots: IdList<InstanceKey>;
     ranges: Arena<Range>;
 
     constructor() {
+        this.operands = new Requests(0);
         this.pending = new Pending();
         this.roots = new IdList<InstanceKey>();
         this.ranges = new Arena<Range>();
@@ -38,11 +41,13 @@ class ProofWork {
 // Each proof has its own symbolic application ids. A recursive call points to the representative for effects.
 class Proof {
     private definitions: PairIndex;
+    private fragments: PairIndex;
     bodies: Arena<Template>;
     shared: Shared;
 
     constructor() {
         this.definitions = new PairIndex();
+        this.fragments = new PairIndex();
         this.bodies = new Arena<Template>();
         this.shared = new Shared();
     }
@@ -60,7 +65,12 @@ class Proof {
             const id = group.at(i);
             this.shared.applications.append(group.key(i));
             const open = generic(group.bindings, headers, id);
-            if (open) {
+            const input = group.answers.operand(new Id<InstanceKey>(i));
+            if (input !== null) {
+                const operand = work.operands.at(input);
+                this.fragments.insert(operand.site.position, 0, work.roots.count());
+                work.roots.append(operand.root);
+            } else if (open) {
                 const root = group.reserveDefinition(headers, id, reports);
                 if (root === null) return false;
                 if (root.position !== i) {
@@ -73,8 +83,11 @@ class Proof {
             const first = this.shared.constants.count();
             const closures = group.arrows.count();
             const conversions = rowCount(group.conversions);
-            const bodies = sources.translate(headers, group, id, this.shared.constants, reports);
+            const bodies = input === null
+                ? sources.translate(headers, group, id, this.shared.constants, reports)
+                : work.operands.at(input).lower(headers, group, sources.at(id).rows(), this.shared.constants, reports);
             if (reports.stopped()) return false;
+            if (bodies !== null && open && input === null) work.operands.collect(group, id, sources.at(id).rows());
             work.pending.add(closures, move(bodies));
             if (open) {
                 const constants = new Run<Constant>(first, this.shared.constants.count() - first);
@@ -142,8 +155,8 @@ export class Templates {
         this.sources.saving = saving;
         const position = this.groups.add(move(proof)).position;
         for (let i: uint32 = 0; i < representatives.roots.count(); i += 1) {
-            const id = group.at(representatives.roots.at(i).position);
-            this.owners.insert(id.position, 0, position);
+            const root = representatives.roots.at(i);
+            if (group.answers.operand(root) === null) this.owners.insert(group.at(root.position).position, 0, position);
         }
         return true;
     }

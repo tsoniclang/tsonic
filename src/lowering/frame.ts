@@ -5,6 +5,7 @@ import { PairIndex } from "../base/pair-index.js";
 import type { Block } from "../core/block.js";
 import type { Body } from "../core/body.js";
 import { Builder } from "../core/builder.js";
+import type { EvaluationTarget } from "../core/call.js";
 import type { Constant } from "../core/constant.js";
 import { Scope } from "../core/control.js";
 import type { ClosureId, ClosureKey, InstanceId, ModuleConstantId } from "../core/key.js";
@@ -68,7 +69,7 @@ export class Surroundings {
 }
 
 export interface Targets {
-    required(node: NodeId): Constant | ModuleConstantId;
+    required(node: NodeId): Constant | ModuleConstantId | EvaluationTarget;
     instance(target: Selected): InstanceId;
     resultAccess(target: Selected): PassingMode;
     parameter(target: Selected, position: uint32): TypeId | null;
