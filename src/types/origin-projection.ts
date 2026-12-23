@@ -166,6 +166,18 @@ export function inputDepth(types: Types, receiver: DeclarationId | null, fields:
     return null;
 }
 
+// Whether a loan of an input, at this path, can be the one that the row means.
+export function selectsLoan(path: LoanPath, binding: ResultBinding, row: uint32): boolean {
+    const item = binding.at(row);
+    const depth = item.inputDepth;
+    if (depth === null) return true;
+    const start = item.fieldCount() - depth;
+    for (let i: uint32 = 0; i < depth && i < path.fields.count(); i += 1) {
+        if (!path.fields.at(i).same(binding.field(row, start + i))) return false;
+    }
+    return true;
+}
+
 // Each path owns an ordered provider set. Expand the path first, then
 // repeat the whole set for each resulting leaf, including its input depth.
 function specialize(types: Types, parameters: ParameterList, output: ResultProjection,

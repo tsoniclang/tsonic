@@ -179,6 +179,7 @@ export async function example(): Task<int32> {
 ## Restrictions
 
 - `await` and `for await` work only in an `async` function.
+- The task that `await` takes has to be [`Sendable`](threads.md), and so its result.
 - Constructors and the methods with `@drop` and `@finish` cannot be `async`.
 - A value that must be finished cannot be yielded by an `async` function, because nobody may take it.
 - There is no built-in way to wait for several tasks at once, and no timer. These come from the [platform](external.md).

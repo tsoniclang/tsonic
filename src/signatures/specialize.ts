@@ -40,7 +40,7 @@ export class Specialization implements ImplicitlyCopyable {
         if (result === null) return null;
         const rules = template.external;
         if (rules === null) return new CallableHeader(signature, template.receiver, result, null);
-        const operation = new AppliedOperation(rules, template.signature, signature, this.enclosing, this.callable);
+        const operation = new AppliedOperation(rules, template.receiver, signature, this.enclosing, this.callable);
         const closed = appliedRules(bindings, headers, operation, site, reports);
         return closed === null ? null : new CallableHeader(signature, template.receiver, result, closed);
     }
