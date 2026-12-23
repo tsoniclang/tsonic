@@ -9,7 +9,7 @@ import type { NodeId } from "../syntax/node.js";
 import type { BuiltIn } from "../types/operations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import { ArrayValue, ArrowValue, Calculation, type CapturedPlace, DirectCall, Element, type ExpressionId, type Meaning, Required,
-    Joining, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
+    Joining, type RecordPart, RecordValue, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
@@ -27,6 +27,7 @@ export class Boundary implements ImplicitlyCopyable {
     readonly arrows: uint32;
     readonly captures: uint32;
     readonly requirements: uint32;
+    readonly parts: uint32;
 
     constructor(rows: TypedRows, inputs: uint32, actions: uint32, captures: uint32) {
         this.locals = rows.locals.count();
@@ -39,6 +40,7 @@ export class Boundary implements ImplicitlyCopyable {
         this.arrows = rowCount(rows.arrows);
         this.captures = captures;
         this.requirements = rowCount(rows.requirements);
+        this.parts = rowCount(rows.parts);
     }
 }
 
@@ -77,6 +79,8 @@ export class TypedRows {
     statements: Arena<TypedStatement>;
     private arguments: IdList<TypedExpression>;
     private actions: IdList<TypedStatement>;
+    // Of all record literals.
+    parts: List<RecordPart>;
 
     constructor() {
         this.places = new Places();
@@ -99,6 +103,7 @@ export class TypedRows {
         this.statements = new Arena<TypedStatement>();
         this.arguments = new IdList<TypedExpression>();
         this.actions = new IdList<TypedStatement>();
+        this.parts = createList<RecordPart>();
     }
 
     boundary(): Boundary { return new Boundary(this, this.arguments.count(), this.actions.count(), rowCount(this.captures)); }
@@ -107,6 +112,7 @@ export class TypedRows {
         while (this.statements.count() > mark.statements) this.statements.pop();
         this.arguments.truncate(mark.arguments);
         this.actions.truncate(mark.actions);
+        while (rowCount(this.parts) > mark.parts) popRow(this.parts);
         this.places.discardFrom(mark.expressions);
         discard(this.failing, mark.expressions);
         discard(this.replacing, mark.expressions);
@@ -205,6 +211,14 @@ export class TypedRows {
         this.append(inputs);
         return new ResourceCall(operation, type, first, inputs.count(), given);
     }
+
+    record(this: mut<TypedRows>, given: List<RecordPart>): RecordValue {
+        const first = rowCount(this.parts);
+        for (let position: uint32 = 0; position < rowCount(given); position += 1) appendRow(this.parts, rowAt(given, position));
+        return new RecordValue(first, rowCount(given));
+    }
+
+    part(record: RecordValue, position: uint32): RecordPart { return rowAt(this.parts, record.first + position); }
 
     joining(this: mut<TypedRows>, parts: IdList<TypedExpression>): Joining {
         const first = this.arguments.count();

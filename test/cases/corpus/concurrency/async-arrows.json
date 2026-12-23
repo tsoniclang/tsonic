@@ -162,9 +162,7 @@
             "export async function run(): Task<int32> { const n: int32 = 4; const f = async (): Task<int32> => { const own = n; return own + await pause(); }; return await f(); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SEND01", "at": "await f()", "start": 203, "end": 212, "related": [{ "at": "const f = async (): Task<int32> => { con…", "start": 113, "end": 195 }] }
-          ]
+          "accepted": ["run"]
         },
         {
           "name": "a-borrowed-one-after",
@@ -174,8 +172,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "SUSPEND03", "at": "n", "start": 186, "end": 187, "related": [{ "at": "const n: int32 = 4;", "start": 93, "end": 112 }] },
-            { "code": "SEND01", "at": "await f()", "start": 199, "end": 208, "related": [{ "at": "const f = async (): Task<int32> => { con…", "start": 113, "end": 191 }] }
+            { "code": "SUSPEND03", "at": "n", "start": 186, "end": 187, "related": [{ "at": "const n: int32 = 4;", "start": 93, "end": 112 }] }
           ]
         },
         {
@@ -240,8 +237,7 @@
           ],
           "library": true,
           "refused": [
-            { "code": "SUSPEND03", "at": "n", "start": 164, "end": 165, "related": [{ "at": "let n: int32 = 4;", "start": 92, "end": 109 }] },
-            { "code": "SEND01", "at": "await f()", "start": 175, "end": 184, "related": [{ "at": "let f = move(async (): Task<void> => { a…", "start": 110, "end": 174 }] }
+            { "code": "SUSPEND03", "at": "n", "start": 164, "end": 165, "related": [{ "at": "let n: int32 = 4;", "start": 92, "end": 109 }] }
           ]
         },
         {
@@ -346,7 +342,7 @@
           "accepted": ["run"]
         },
         {
-          "name": "a-task-as-a-value-needs-sendable",
+          "name": "an-interface-value-lives-across-the-wait",
           "source": [
             "async function pause(): Task<int32> { return 1; }",
             "interface Shape { area(): int32; }",
@@ -354,10 +350,7 @@
             "export async function run(): Task<int32> { const f = async (shape: owned<Shape>): Task<int32> => { await pause(); return shape.area(); }; return await f(new Square()); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "SEND01", "at": "await pause()", "start": 246, "end": 259, "related": [{ "at": "shape: owned<Shape>", "start": 207, "end": 226 }] },
-            { "code": "SEND01", "at": "shape", "start": 268, "end": 273, "related": [{ "at": "shape: owned<Shape>", "start": 207, "end": 226 }] }
-          ]
+          "accepted": ["run"]
         }
       ]
     }

@@ -28,6 +28,15 @@ import { resolve } from "./static.js";
 import { Grant } from "./transfers.js";
 import { shown } from "./interfaces.js";
 
+// The value as an owned part of what is made here. Null after a finding.
+export function stored(context: mut<Context>, rows: mut<TypedRows>, input: Destination, given: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+    const grant = Grant.binding(ownedPassing, input.type);
+    const id = shown(context, rows, grant, given, reports);
+    const value = rows.expressions.at(id);
+    if (is<Faulty>(value.meaning) || !input.fits(context, value.node, value.type, reports)) return null;
+    return grant.accepts(context, rows, value, reports) && settled(context, rows, id, reports) ? id : null;
+}
+
 export class Collection implements ImplicitlyCopyable {
     readonly input: Destination;
     private readonly result: TypeId;
@@ -46,15 +55,12 @@ export class Collection implements ImplicitlyCopyable {
         const input = this.input;
         const count = given.count();
         if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(node))) return null;
-        const grant = Grant.binding(ownedPassing, input.type);
         let values = new IdList<TypedExpression>();
         let ok = true;
         while (given.count() !== 0 && !reports.stopped()) {
-            const id = shown(context, rows, grant, given.pop(), reports);
-            const value = rows.expressions.at(id);
-            if (is<Faulty>(value.meaning) || !input.fits(context, value.node, value.type, reports)
-                || !grant.accepts(context, rows, value, reports) || !settled(context, rows, id, reports)) ok = false;
-            values.append(id);
+            const id = stored(context, rows, input, given.pop(), reports);
+            if (id === null) ok = false;
+            else values.append(id);
         }
         if (!ok || reports.stopped()) return null;
         const finite = this.finite;

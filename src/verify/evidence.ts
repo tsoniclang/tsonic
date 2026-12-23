@@ -109,9 +109,6 @@ export interface Evidence {
     // The cleanup methods that the release runs.
     hooks(type: TypeId): IdList<InstanceKey>;
     guard(type: TypeId): boolean;
-    // Whether a value can go to another thread, and the methods that must not depend on their thread for that.
-    sendable(type: TypeId): boolean;
-    reliances(type: TypeId): IdList<InstanceKey>;
     // The fields of a class. Other types have none.
     fieldCount(type: TypeId): uint32;
     field(type: TypeId, position: uint32): Field;

@@ -227,8 +227,7 @@ class LoanProgram {
     private crosses(type: TypeId, part: CleanupPart): boolean {
         if (is<PayloadPart>(part)) return true;
         if (is<ElementsPart>(part)) return grows(this.program.types.kind(type));
-        const layout = this.program.rows.classLayout(type);
-        return is<FieldPart>(part) && layout !== null && layout.form.reference;
+        return is<FieldPart>(part) && this.program.rows.shared(type);
     }
 
     releases(table: mut<LoanTable>): void {

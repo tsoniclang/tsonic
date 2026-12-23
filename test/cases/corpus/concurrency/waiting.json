@@ -36,8 +36,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "ORIGIN02", "at": "v: owned<V>", "start": 170, "end": 181, "related": [{ "at": "*", "start": 166, "end": 167 }] },
-            { "code": "SEND01", "at": "v", "start": 215, "end": 216, "related": [{ "at": "v: owned<V>", "start": 170, "end": 181 }] }
+            { "code": "ORIGIN02", "at": "v: owned<V>", "start": 170, "end": 181, "related": [{ "at": "*", "start": 166, "end": 167 }] }
           ]
         },
         {
@@ -75,7 +74,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "SEND01", "at": "v", "start": 275, "end": 276, "related": [{ "at": "v: owned<V>", "start": 223, "end": 234 }] }
+            { "code": "ORIGIN02", "at": "v: owned<V>", "start": 223, "end": 234, "related": [{ "at": "await pau()", "start": 251, "end": 262 }] }
           ]
         },
         {
@@ -99,7 +98,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "SEND01", "at": "await pau()", "start": 222, "end": 233, "related": [{ "at": "v: owned<G>", "start": 184, "end": 195 }] }
+            { "code": "ORIGIN02", "at": "v: owned<G>", "start": 184, "end": 195, "related": [{ "at": "await pau()", "start": 222, "end": 233 }] }
           ]
         }
       ]
@@ -605,10 +604,7 @@
             "async function f(k: owned<() => int32>): Task<int32> { await pau(); return k(); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "await pau()", "start": 103, "end": 114, "related": [{ "at": "k: owned<() => int32>", "start": 65, "end": 86 }] },
-            { "code": "SEND01", "at": "k", "start": 123, "end": 124, "related": [{ "at": "k: owned<() => int32>", "start": 65, "end": 86 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "owners-live-across-suspension-4",
@@ -617,9 +613,7 @@
             "async function f(k: owned<() => int32>): Task<int32> { await pau(); return 1; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "await pau()", "start": 103, "end": 114, "related": [{ "at": "k: owned<() => int32>", "start": 65, "end": 86 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "owners-live-across-suspension-5",
@@ -628,9 +622,7 @@
             "async function f(k: owned<() => int32>): Task<int32> { k(); return await pau(); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "await pau()", "start": 115, "end": 126, "related": [{ "at": "k: owned<() => int32>", "start": 65, "end": 86 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "owners-live-across-suspension-6",
@@ -641,10 +633,7 @@
             "async function f(): Task<int32> { const i: I = new C(); await pau(); return i.m(); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "await pau()", "start": 182, "end": 193, "related": [{ "at": "const i: I = new C();", "start": 160, "end": 181 }] },
-            { "code": "SEND01", "at": "i", "start": 202, "end": 203, "related": [{ "at": "const i: I = new C();", "start": 160, "end": 181 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "owners-live-across-suspension-7",
@@ -684,10 +673,7 @@
             "async function f(): Task<int32> { let k = (): int32 => 1; k = (): int32 => 2; await pau(); return k(); }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "SEND01", "at": "await pau()", "start": 126, "end": 137, "related": [{ "at": "let k = (): int32 => 1;", "start": 82, "end": 105 }] },
-            { "code": "SEND01", "at": "k", "start": 146, "end": 147, "related": [{ "at": "let k = (): int32 => 1;", "start": 82, "end": 105 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "owners-live-across-suspension-11",
@@ -800,7 +786,9 @@
             "async function f(): Task<int32> { const o: { x: int32 } = 1; return 1; }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "SYN06", "at": "{ x: int32 }", "start": 43, "end": 55, "related": [], "production": "RecordType" }]
+          "refused": [
+            { "code": "BODY02", "at": "1", "start": 58, "end": 59, "related": [{ "at": "{ x: int32 }", "start": 43, "end": 55 }] }
+          ]
         },
         {
           "name": "task-sequence-as-value-8",

@@ -66,8 +66,6 @@ class Answers implements Evidence {
     conceals(type: TypeId): boolean { return false; }
     hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
     guard(type: TypeId): boolean { return false; }
-    sendable(type: TypeId): boolean { return true; }
-    reliances(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
 
     // The objects of a test hold loans of one list, and all write to it. The source language refuses that, so these loans
     // are not named here.

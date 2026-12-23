@@ -124,6 +124,12 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `LOOP01` | This jump has no enclosing loop in the current function. |
 | `LOOP02` | Loop-dependent choices do not converge on a consistent operation. |
 | `LOOP03` | Only an array, a list, a map, a set, a text, a sequence or a value with exactly one `Indexed<T>` can stand after `of`. After `for await` it is an `AsyncSequence`. |
+| `RECORD01` | The fields of a literal are not those of the expected record. The finding names the field that is missing or too much. |
+| `RECORD02` | No member of the expected union fits the literal, or more than one does. |
+| `SWITCH01` | A member of the union has no case. Add one for it, or `default`. |
+| `SWITCH02` | Nothing can reach this case, because the cases before it take everything that it asks for, or the value never has this type. |
+| `SWITCH03` | `break` does not end a case. Each case ends by itself. |
+| `SWITCH04` | A `switch` needs a variable or a field. Store the value in a `const` first. |
 | `MAP01` | A key is a string, a boolean or an integer. |
 | `MAP02` | Write `.key` or `.value` after the name of an entry. |
 

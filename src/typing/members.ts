@@ -12,8 +12,8 @@ import { scalarAt, unitLength } from "../platform/strings.js";
 import { FieldHeader } from "../signatures/publication.js";
 import { Constructor, Field, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindInterface, kindNominal, kindString, kindUInt32, kindVariable } from "../types/domains.js";
-import { PassingMode, type TypeId } from "../types/type-rows.js";
+import { kindInterface, kindNominal, kindRecord, kindString, kindUInt32, kindVariable } from "../types/domains.js";
+import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
@@ -110,6 +110,13 @@ export function entryName(context: Context, rows: mut<TypedRows>, id: Expression
     return faulty(context, rows, value.node);
 }
 
+// What the value around a field allows. A union has one state, so a part of its payload cannot leave a hole.
+function around(context: Context, rows: TypedRows, value: TypedExpression): Rights {
+    const whole = rights(context, rows, value);
+    const form = value.meaning;
+    return is<View>(form) && form.payload ? new Rights(whole.site, whole.content, whole.writable, false) : whole;
+}
+
 export class SelectField implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly name: NodeId;
@@ -141,6 +148,13 @@ export class SelectField implements ImplicitlyCopyable {
             reports.report(Finding.expected(issueBODY05, site, null, "Callable"));
             return null;
         }
+        const position = types.kind(value.type).same(kindRecord) ? types.fieldPosition(value.type, written) : null;
+        if (position !== null) {
+            const access = around(context, rows, value);
+            const type = types.argument(value.type, position);
+            const own = access.project(access.site, ownedPassing, false);
+            return rows.expression(this.node, type, new Projection(base, null, position, own));
+        }
         const field = instanceMember(context, value.type, this.name, reports);
         if (field === null) return null;
         const bindings: borrow<Bindings> = context.bindings;
@@ -154,12 +168,7 @@ export class SelectField implements ImplicitlyCopyable {
         }
         const type = context.headers.resolveComponent(value.type, field, syntax.span(site), reports);
         if (type === null) return null;
-        const whole = rights(context, rows, value);
-        const form = value.meaning;
-        // A union has one state. A part of its payload cannot leave a hole.
-        const inside = is<View>(form) && form.payload;
-        const parent = inside ? new Rights(whole.site, whole.content, whole.writable, false) : whole;
-        const access = parent.project(site, new PassingMode(header.access), declaration.frozen);
+        const access = around(context, rows, value).project(site, new PassingMode(header.access), declaration.frozen);
         const slot = bindings.fieldPosition(header.owner, field);
         return rows.expression(this.node, type, new Projection(base, field, slot, access));
     }

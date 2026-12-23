@@ -333,6 +333,7 @@ and operations. Unknown native guarantees do not qualify.
 | `Shared<T>` or `Weak<T>` crossing threads | Both properties for T, thread-safe ownership operations | Same: another thread can become the last owner |
 | `Mutex<T>` | T transferable and the primitive supports transfer | T transferable, exclusion and owner checks hold; T need not independently allow concurrent reads |
 | Scoped guard | No | No |
+| `Task<T>`, `Sequence<T>`, `AsyncSequence<T>` | No: they stay on the thread that started them | No |
 | Borrow/view | No detached escape. For a scoped transfer of read access require shareable referent, for exclusive access transferable referent, and a join within the loan. | Shared use requires a valid, shareable referent and a live grant. No duplicate exclusive access. |
 
 A primitive whose placement cannot move (for example an initialized native
@@ -397,9 +398,11 @@ At every possible suspension, including an await that may complete immediately:
    identity comparison needs the observed object to remain live.
    A return value or error pending through a suspending finally must
    also survive the suspension, even after its original owner moved.
-2. Owned state crossing a possible thread transfer must be transferable.
-   Completion and cancellation may also run on that thread. Never silently
-   copy a borrowed input to save it in a frame.
+2. A task, a sequence and an async sequence stay on the thread that started
+   them, so owned state that crosses need not be transferable. Completion and
+   closing run on that thread. An owned input whose hidden loans are needed
+   later is kept, and the caller must not pass a loan of its own in it. Never
+   silently copy a borrowed input to save it in a frame.
 3. Early termination/close unwinds the live owned state through the actual
    finally and release paths once. No forgotten explicit obligation, including
    before first advance. Closing is terminal, not a catchable resumption;

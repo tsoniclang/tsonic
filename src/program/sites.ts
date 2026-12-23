@@ -36,7 +36,6 @@ import { kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideA
 import { type Input, noArguments, readPassing, type TypeId } from "../types/type-rows.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise } from "../verify/evidence.js";
 import { Contents } from "./contents.js";
-import { reliedMethods } from "./reliances.js";
 import { formOf } from "./declarations.js";
 import type { Demand } from "./demand.js";
 import type { Externals } from "./externals.js";
@@ -444,17 +443,6 @@ export class BodyEvidence implements Evidence {
     }
 
     guard(type: TypeId): boolean { return this.headers.types().kind(type).same(kindGuard); }
-    sendable(type: TypeId): boolean { return this.demand.reliances.sendable(type); }
-
-    reliances(type: TypeId): IdList<InstanceKey> {
-        const keys = reliedMethods(this.demand.bindings, this.headers, this.demand.layouts, type, true);
-        let methods = new IdList<InstanceKey>();
-        for (let position: uint32 = 0; position < rowCount(keys); position += 1) {
-            methods.append(this.demand.required(rowAt(keys, position)));
-        }
-        return move(methods);
-    }
-
     duty(type: TypeId): Duty { return this.demand.layouts.duty(this.headers, type); }
     element(type: TypeId): TypeId | null {
         const types = this.headers.types();

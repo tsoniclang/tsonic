@@ -99,6 +99,12 @@ export function closureAt(position: uint32): BodyId { return new Id<ClosureKey>(
 
 export function answersFor(text: string, types: Types, role: string): origins<Answers, types> { return new Answers(text, types, role); }
 
+// SEND01 at the site if the body turns out to be tied to its thread.
+export function need(group: mut<Group>, evidence: Answers, position: uint32, id: BodyId): void {
+    const site = evidence.at(position);
+    group.threads.need(site, id);
+}
+
 export function close(group: owned<Group>, evidence: Answers): Answer {
     if (group.demands.solve(group.reports)) group.threads.solve(group.reports);
     const findings = group.reports.hasErrors() ? group.reports.rejection(evidence) : null;

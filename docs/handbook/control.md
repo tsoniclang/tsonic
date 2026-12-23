@@ -14,7 +14,7 @@ export function size(n: int32 | null): int32 {
 
 `a ? b : c` chooses between two values. Both must have the type that is expected, and only the chosen one is evaluated.
 
-There is no `switch`. A chain of `if` with a `return` in each branch does the same, and for a union the compiler knows at the end which case is left. See [Unions and narrowing](unions.md).
+A `switch` asks which member of a union a value is. It has no cases for numbers or texts: a chain of `if` does that. See [Unions and narrowing](unions.md).
 
 ## while and for
 

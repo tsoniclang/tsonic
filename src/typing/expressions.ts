@@ -79,13 +79,14 @@ export class Rights implements ImplicitlyCopyable {
     }
 }
 
+// The field of a class or a record. A record declares nothing, so its field has only the position.
 export class Projection implements ImplicitlyCopyable {
     readonly base: ExpressionId;
-    readonly field: DeclarationId;
+    readonly field: DeclarationId | null;
     readonly position: uint32;
     readonly rights: Rights;
 
-    constructor(base: ExpressionId, field: DeclarationId, position: uint32, rights: Rights) {
+    constructor(base: ExpressionId, field: DeclarationId | null, position: uint32, rights: Rights) {
         this.base = base;
         this.field = field;
         this.position = position;
@@ -122,6 +123,30 @@ export class ArrayValue implements ImplicitlyCopyable {
         this.first = first;
         this.count = count;
         this.fill = fill;
+    }
+}
+
+// The value of one field of a record literal, and the position and the type of the field.
+export class RecordPart implements ImplicitlyCopyable {
+    readonly value: ExpressionId;
+    readonly place: uint32;
+    readonly type: TypeId;
+
+    constructor(value: ExpressionId, place: uint32, type: TypeId) {
+        this.value = value;
+        this.place = place;
+        this.type = type;
+    }
+}
+
+// A record literal. Its parts are in the order of the source.
+export class RecordValue implements ImplicitlyCopyable {
+    readonly first: uint32;
+    readonly count: uint32;
+
+    constructor(first: uint32, count: uint32) {
+        this.first = first;
+        this.count = count;
     }
 }
 
@@ -431,7 +456,7 @@ export class Faulty implements ImplicitlyCopyable {
 }
 
 export type Meaning = Scalar | string | PatternText | StaticRead | Required | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
-    | Element | ArrayValue | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
+    | Element | ArrayValue | RecordValue | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
     | Comparison | Joining | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {

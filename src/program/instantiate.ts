@@ -222,7 +222,6 @@ export class Expansion {
             } else valid = false;
             if (reports.stopped()) return null;
         }
-        if (!valid || !demand.suspending(headers, key.declaration, first, bodies, reports)) return null;
-        return move(bodies);
+        return valid ? move(bodies) : null;
     }
 }

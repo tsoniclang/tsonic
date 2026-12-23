@@ -167,9 +167,8 @@ export class Bodies {
     private complete(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, last: boolean, reports: mut<Reports>): boolean {
         let constants = new Arena<Constant>();
         while (true) {
-            if (!this.drain(headers, demand, constants, reports) || !headers.contained(demand.bindings, reports)
-                || !demand.rely(headers, reports)) return false;
-            if (last && !this.bonds.collect(headers, demand, this.templates, reports)) return false;
+            if (!this.drain(headers, demand, constants, reports) || !headers.contained(demand.bindings, reports)) return false;
+            if (last && !this.bonds.collect(headers, demand, reports)) return false;
             if (this.pending.count() === demand.count()) break;
         }
         this.hidden = move(constants);
