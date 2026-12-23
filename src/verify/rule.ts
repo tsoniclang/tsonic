@@ -2,6 +2,7 @@ import type { Id } from "../base/id.js";
 import type { Edge } from "../core/edge.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
+import type { SlotId } from "../core/slot.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Facts } from "../flow/facts.js";
 import type { mut, uint32 } from "../platform/core.js";
@@ -15,6 +16,8 @@ export interface Rule<K, V> {
     take(this: mut<this>, facts: mut<Facts<K, V>>, operation: OperationId, reports: mut<Reports>): boolean;
     // It has ended normally. Not called for an operation with blocks and for a `Leave`.
     give(this: mut<this>, facts: mut<Facts<K, V>>, operation: OperationId, reports: mut<Reports>): boolean;
+    // An arm of the choice starts. `taken` says which one.
+    enter(this: mut<this>, facts: mut<Facts<K, V>>, choice: OperationId, taken: boolean): void;
     // Control goes out of the scope by this edge. That does not change the state.
     leave(this: mut<this>, facts: Facts<K, V>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean;
     // Whether one of the releases that belong to the last `leave` of the scope can fail, or without a scope one that the
@@ -33,9 +36,9 @@ export interface Rule<K, V> {
     arrive(this: mut<this>, facts: mut<Facts<K, V>>, protect: OperationId, departing: Departing, reports: mut<Reports>): boolean;
     // The finalizer has ended, and the edge goes on. An error is no longer in the slot.
     resume(this: mut<this>, facts: mut<Facts<K, V>>, protect: OperationId, departing: Departing, reports: mut<Reports>): boolean;
-    // Control leaves a finalizer by this edge, so nothing that waited goes on. `scope` contains the protected region, and it
-    // is left next.
-    abandon(this: mut<this>, facts: mut<Facts<K, V>>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean;
+    // Control leaves a finalizer by this edge, and the return that waits with this slot does not go on. `scope` contains the
+    // protected region, and it is left next.
+    abandon(this: mut<this>, facts: mut<Facts<K, V>>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean;
     // How much the rule has recorded. A new round of a loop goes back to what was there at its start.
     mark(): uint32;
     rewind(this: mut<this>, mark: uint32): void;

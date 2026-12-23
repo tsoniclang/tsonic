@@ -26,7 +26,8 @@ class Code {
     captured(type, content = "value") { return this.slot("captureSlot", type, content); }
     local(type, content = "value") { return this.slot("local", type, content); }
     temporary(type, content = "value") { return this.slot("temporary", type, content); }
-    output(type, content = "value") { return this.slot("output", type, content); }
+    // A return without a slot of its own names this one.
+    output(type, content = "value") { return this.out = this.slot("output", type, content); }
 
     // A module constant as the root of a place.
     constantPlace(constant, type, ...steps) { return [{ constant, type }, ...steps]; }
@@ -93,8 +94,8 @@ class Code {
         this.inside(() => step(mark));
         client.repeats(this.draft, mark);
     }
-    leave(result, from) { this.write([result], from); return this.end(); }
-    end() { client.returns(this.draft); return this.last(); }
+    leave(result, from) { this.write([result], from); return this.end(result); }
+    end(result = this.out ?? -1) { client.returns(this.draft, result + 1); return this.last(); }
     break(mark) { client.breaks(this.draft, mark); return this.last(); }
     continue(mark) { client.continues(this.draft, mark); return this.last(); }
 

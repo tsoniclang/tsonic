@@ -87,6 +87,8 @@ class Answers implements Evidence {
         if (this.rows.cleanup(type) !== null) return dutyRelease;
         return this.rows.classLayout(type) === null ? dutyNothing : dutyPlain;
     }
+    armCount(type: TypeId): uint32 { return 0; }
+    arm(type: TypeId, position: uint32): TypeId { return type; }
     fieldCount(type: TypeId): uint32 {
         const layout = this.rows.classLayout(type);
         return layout === null ? 0 : layout.fields.count;

@@ -164,15 +164,15 @@ function drained(machine: mut<Machine>, source: Source, account: mut<Account>, d
     } else if (error !== null) machine.blame(error);
 }
 
-function produced(machine: Machine, source: Source): Produced {
+function produced(machine: Machine, source: Source, exit: ReturnExit): Produced {
     const code = codeOf(source, machine.frame().code);
-    const slot = code.body.result;
-    const cell = resultCell(machine, source);
-    return new Produced(cell, slot === null ? null : code.body.rows.slots.at(slot).type);
+    const cell = resultCell(machine, source, exit.value);
+    const result = code.body.result;
+    return new Produced(cell, result === null ? null : result.type);
 }
 
-function returned(machine: mut<Machine>, source: Source, account: mut<Account>, calling: Calling): void {
-    const cell = resultCell(machine, source);
+function returned(machine: mut<Machine>, source: Source, account: mut<Account>, calling: Calling, exit: ReturnExit): void {
+    const cell = resultCell(machine, source, exit.value);
     machine.pop();
     close(machine, account);
     if (calling.result !== null) give(machine, calling.result, cell);
@@ -244,10 +244,11 @@ function outOfBody(machine: mut<Machine>, source: Source, account: mut<Account>,
     if (abandonResult(machine, source, departure)) return null;
     const failure = error(departure);
     if (failure === null) {
-        if (!is<ReturnExit>(departure.goal)) throw new Error("The loop is outside of the body");
+        const goal = departure.goal;
+        if (!is<ReturnExit>(goal)) throw new Error("The loop is outside of the body");
         machine.departure = null;
-        if (is<Requested>(activity)) return produced(machine, source);
-        if (is<Calling>(activity)) returned(machine, source, account, activity);
+        if (is<Requested>(activity)) return produced(machine, source, goal);
+        if (is<Calling>(activity)) returned(machine, source, account, activity, goal);
         else {
             machine.pop();
             close(machine, account);

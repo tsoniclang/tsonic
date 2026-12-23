@@ -88,7 +88,7 @@ export class Apply implements ImplicitlyCopyable {
         }
         let given = new IdList<TypedExpression>();
         if (is<PartialCall | Overloads>(target)) {
-            let pending = new Solution(this.invocation);
+            let pending = new Solution(this.invocation, target);
             pending.collect(context, results);
             const candidate = is<Overloads>(target) ? choose(context, rows, pending, target, reports) : target;
             if (candidate === null) return faulty(context, rows, node);

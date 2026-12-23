@@ -21,6 +21,7 @@ import { valueNameRole } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { Identifier } from "../syntax/production.js";
 import type { Bodies } from "./bodies.js";
+import type { Intact } from "./intact.js";
 import { Demand } from "./demand.js";
 import type { Bounds } from "../typing/bounds.js";
 import { Activations } from "./activations.js";
@@ -142,13 +143,16 @@ export class Initializers {
         return null;
     }
 
-    prepare(this: mut<Initializers>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
+    // After a finding only what is still intact gets a request.
+    prepare(this: mut<Initializers>, bindings: Bindings, tasks: mut<HeaderTasks>, intact: Intact | null,
+        reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
             if (!is<ModuleConstant>(syntax.production(bindings.definition(id)))) continue;
             tasks.number(id, this.count());
             this.declarations.append(id);
+            if (intact !== null && !intact.whole(id)) this.failed.insert(id.position, 0, 0);
         }
         for (let i: uint32 = 0; i < this.count(); i += 1) {
             const id = this.at(i);

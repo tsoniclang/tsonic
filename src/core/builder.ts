@@ -1,7 +1,7 @@
 import { IdList } from "../base/id-list.js";
 import { type mut, type owned, move, type uint32 } from "../platform/core.js";
 import type { Block } from "./block.js";
-import { Body, BodyRows } from "./body.js";
+import { Body, BodyRows, type Result } from "./body.js";
 import { LoopMark, ScopeMark, type LoopId, type ScopeId } from "./marks.js";
 import { type Operation, type OperationId, OperationRow } from "./operation.js";
 import type { Origin } from "./origin.js";
@@ -49,7 +49,7 @@ export class Builder {
         return this.rows.slots.add(new Slot(localSlot, type, content, name, scope));
     }
 
-    // What `finish` is given if the body has a result.
+    // For the value of the returns in one finalizer, or outside of all.
     result(this: mut<Builder>, type: TypeId, content: PassingMode): SlotId {
         return this.rows.slots.add(new Slot(resultSlot, type, content, null, this.root));
     }
@@ -73,7 +73,7 @@ export class Builder {
         return id;
     }
 
-    finish(this: owned<Builder>, root: Block, result: SlotId | null): Body {
+    finish(this: owned<Builder>, root: Block, result: Result | null): Body {
         const inputs = this.rows.pool.run(this.inputs);
         const captures = this.rows.pool.run(this.captures);
         const empty = new BodyRows();

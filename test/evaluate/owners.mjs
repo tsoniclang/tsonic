@@ -1,4 +1,4 @@
-import { failure, types } from "../verify/bodies.mjs";
+import { failure, returned, types } from "../verify/bodies.mjs";
 import { element, field, Program, target } from "./build.mjs";
 
 // The bodies of test/verify/bodies.mjs as programs that run. Type 0 is an int32. Each object of another type has its number, and
@@ -11,7 +11,8 @@ const constantOf = row => row.id % 3 === 0 ? 0 : 1;
 
 export class TooLong extends Error {}
 class Failure extends Error {}
-class Left extends Error { constructor(kind, mark) { super(kind); this.kind = kind; this.mark = mark; } }
+// `slot` is the one that a return names, or null.
+class Left extends Error { constructor(kind, mark, slot = null) { super(kind); Object.assign(this, { kind, mark, slot }); } }
 
 // What runs with real objects. This is the reference: an object is { type, number, fields, order }, and `order` is there while
 // it is built. `draws` are the numbers that the calls give.
@@ -52,15 +53,16 @@ export class Model {
         Object.assign(this, { body, draws, position: 0, steps: 0 });
         this.slots = body.slots.map(() => null);
         this.order = [];
+        let given = null;
         body.slots.forEach(({ kind, type }, slot) => { if (kind === "input") this.slots[slot] = this.make(type); });
         try {
             this.enter(0, () => this.run(body.operations));
         } catch (signal) {
             if (signal instanceof Failure) this.events.push(-1);
             else if (!(signal instanceof Left)) throw signal;
+            else given = signal.slot;
         }
-        const result = body.slots.findIndex(({ kind }) => kind === "result");
-        if (result >= 0 && this.slots[result] !== null) this.release(this.slots[result]);
+        if (given !== null && this.slots[given] !== null) this.release(this.slots[given]);
     }
     at([slot, ...fields]) { return fields.reduce((value, at) => value.fields[at], this.slots[slot]); }
     put([slot, ...fields], value) {
@@ -85,20 +87,20 @@ export class Model {
     enter(mark, run) {
         const { slots } = this.body, mine = slot => (slots[slot].scope ?? 0) === mark;
         slots.forEach(({ kind }, slot) => { if (mine(slot) && kind !== "input") this.put([slot], kind === "error" ? this.make(failure) : null); });
-        const end = returning => {
+        const end = given => {
             const names = slots.map((_, slot) => slot).filter(slot => slots[slot].kind !== "temporary").reverse();
             for (const slot of [...[...this.order].reverse(), ...names]) {
-                if (!mine(slot) || this.slots[slot] === null || slots[slot].kind === "loan" || (returning && slots[slot].kind === "result")) continue;
+                if (!mine(slot) || this.slots[slot] === null || slots[slot].kind === "loan" || slot === given) continue;
                 this.release(this.take(slot));
             }
         };
         try {
             run();
         } catch (signal) {
-            if (!(signal instanceof TooLong)) end(signal.kind === "return");
+            if (!(signal instanceof TooLong)) end(signal.slot ?? null);
             throw signal;
         }
-        end(false);
+        end(null);
     }
     run(block) {
         for (const row of block) {
@@ -171,13 +173,13 @@ export class Model {
         };
         waiting = attempt(row.body);
         if (waiting instanceof Failure && row.handler) waiting = attempt(row.handler);
-        const taken = row.finalizer ? attempt(row.finalizer) : null, result = this.body.slots.findIndex(({ kind }) => kind === "result");
-        if (taken !== null && taken.kind !== "return" && waiting?.kind === "return" && result >= 0 && !this.body.building) this.release(this.take(result));
+        const taken = row.finalizer ? attempt(row.finalizer) : null, given = waiting?.slot ?? null;
+        if (taken !== null && given !== null && !this.body.building) this.release(this.take(given));
         if (taken ?? waiting) throw taken ?? waiting;
     }
     break(row) { throw new Left("break", row.mark); }
     continue(row) { throw new Left("continue", row.mark); }
-    return() { throw new Left("return"); }
+    return(row) { throw new Left("return", null, returned(this.body, row)); }
     throw() { throw new Failure(); }
 }
 // The same body as a function of a program. Its facts come from `verify`.
@@ -365,7 +367,10 @@ class Writer {
         this.code.guard({ body: () => this.block(row.body), handler: row.handler && (() => { this.block(row.handler); return this.slots[row.error]; }),
             finalizer: row.finalizer && (() => this.block(row.finalizer)), pending: this.slots[row.pending] });
     }
-    return() { this.code.end(); }
+    return(row) {
+        const slot = returned(this.body, row);
+        this.code.end(slot === null ? undefined : this.slots[slot]);
+    }
     break(row) { this.code.break(this.loops.get(row.mark)); }
     continue(row) { this.code.continue(this.loops.get(row.mark)); }
     throw(row) { if (this.body.slots[row.error].type === failure) this.code.raise(this.slots[row.error]); else this.tape.fail(this.code); }

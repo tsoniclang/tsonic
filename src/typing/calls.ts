@@ -346,7 +346,7 @@ export function operatorSite(node: NodeId, checked: boolean): Invocation {
     return new Invocation(node, node, new Siblings(0, 2), checked, null);
 }
 
-// An operator that a class declares. An operand is null while it is a number that waits for the choice.
+// An operator that a class declares. An operand is null while it waits for the choice.
 export class OperatorUse implements ImplicitlyCopyable {
     readonly invocation: Invocation;
     readonly overloads: Overloads;

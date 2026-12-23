@@ -73,14 +73,12 @@ export class Protect implements ImplicitlyCopyable {
     }
 }
 
-class ReturnExit implements ImplicitlyCopyable {
-    constructor() {}
+export class ReturnExit implements ImplicitlyCopyable {
+    // The result slot with the value. Null if the body gives nothing.
+    readonly value: SlotId | null;
+
+    constructor(value: SlotId | null) { this.value = value; }
 }
-
-export type { ReturnExit };
-
-// The value was written to the result slot before.
-export const returnExit = new ReturnExit();
 
 export class BreakExit implements ImplicitlyCopyable {
     readonly loop: LoopId;

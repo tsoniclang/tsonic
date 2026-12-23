@@ -1,6 +1,6 @@
 import { Id } from "../../src/base/id.js";
 import { IdList } from "../../src/base/id-list.js";
-import { Body, BodyRows } from "../../src/core/body.js";
+import { Body, BodyRows, Result } from "../../src/core/body.js";
 import type { InstanceKey } from "../../src/core/key.js";
 import { type Continuation, type LivePlace, ScopeExit } from "../../src/core/release.js";
 import { Facts, OperationFacts, Verified } from "../../src/core/verified.js";
@@ -39,7 +39,9 @@ function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows): Verifie
     const empty = new BodyRows();
     const code = move(draft.code);
     draft.code = move(empty);
-    const body = new Body(move(code), inputs, captures, result === 0 ? null : slotAt(result - 1), root);
+    const slot = result === 0 ? null : code.slots.at(slotAt(result - 1));
+    const given = slot === null ? null : new Result(slot.type, slot.content);
+    const body = new Body(move(code), inputs, captures, given, root);
     if (!draft.byHand) return checked(move(body), rows);
     const none = new Facts();
     let facts = move(draft.facts);

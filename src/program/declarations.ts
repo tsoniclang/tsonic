@@ -28,7 +28,7 @@ export function formOf(bindings: Bindings, id: DeclarationId): BodyForm {
     return modifier.generator ? sequenceForm : taskForm;
 }
 
-// The body has the receiver before the written inputs and the constructed value in its result slot.
+// The body has the receiver before the written inputs and gives the constructed value.
 function signature(headers: Headers, type: TypeId, body: Body, form: BodyForm, rows: mut<ProgramRows>): CallSignature {
     const types = headers.types();
     for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
@@ -41,10 +41,10 @@ function signature(headers: Headers, type: TypeId, body: Body, form: BodyForm, r
         const input = body.rows.slots.at(body.rows.pool.at(body.inputs, i));
         inputs.append(rows.inputs.add(new Input(input.type, input.content)));
     }
-    // The body of a task has a slot for its value. A caller gets the task.
-    const slot = types.kind(types.resultType(type)).same(kindTask) && !form.same(ordinaryForm) ? null : body.result;
-    const result = slot === null ? types.resultType(type) : body.rows.slots.at(slot).type;
-    const mode = slot === null ? new PassingMode(types.resultBinding(type).access) : body.rows.slots.at(slot).content;
+    // The body of a task gives its value. A caller gets the task.
+    const given = types.kind(types.resultType(type)).same(kindTask) && !form.same(ordinaryForm) ? null : body.result;
+    const result = given === null ? types.resultType(type) : given.type;
+    const mode = given === null ? new PassingMode(types.resultBinding(type).access) : given.content;
     return new CallSignature(rows.pool.run(inputs), result, mode, types.resultBindingId(type));
 }
 

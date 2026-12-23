@@ -1,6 +1,6 @@
 import { type TypeId, type PassingMode } from "../types/type-rows.js";
 import type { Id } from "../base/id.js";
-import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import type { ScopeId } from "./marks.js";
 import type { Origin } from "./origin.js";
 
@@ -27,7 +27,6 @@ export class SlotUse implements ImplicitlyCopyable {
 export const localSlot = new SlotUse("local");
 export const temporarySlot = new SlotUse("temporary");
 export const resultSlot = new SlotUse("result");
-export const errorSlot = new SlotUse("error");
 
 export type SlotRole = InputSlot | CaptureSlot | SlotUse;
 
@@ -60,3 +59,9 @@ export class Slot implements ImplicitlyCopyable {
 }
 
 export type SlotId = Id<Slot>;
+
+// Whether a return can name the slot.
+export function isResult(slot: Slot): boolean {
+    const role = slot.role;
+    return is<SlotUse>(role) && role.same(resultSlot);
+}

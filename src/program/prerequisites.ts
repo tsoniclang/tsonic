@@ -7,7 +7,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { ConstantValue, Family } from "../names/symbol.js";
-import { is, move, type mut, type uint32 } from "../platform/core.js";
+import { is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { HeaderTasks } from "../signatures/headers.js";
 import { ConstantAnswer, Failed, Finished, type HeaderId, type HeaderTask, NeedConstant, NeedHeader,
@@ -18,7 +18,7 @@ import type { Node, NodeId } from "../syntax/node.js";
 import { Identifier } from "../syntax/production.js";
 import type { Bodies } from "./bodies.js";
 import { Early } from "./fragments.js";
-import { Evaluations } from "./outcomes.js";
+import type { Evaluations } from "./outcomes.js";
 
 // A parent re-reads its cursor after its prerequisite has finished. Only signatures can advance it.
 class Order {
@@ -137,10 +137,9 @@ class Order {
     }
 }
 
-export function prerequisites(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, reports: mut<Reports>): Evaluations | null {
-    let evaluations = new Evaluations(reports.evaluation());
-    if (tasks.taskCount() === 0 && tasks.argumentCount() === 0) return move(evaluations);
+export function prerequisites(bindings: Bindings, tasks: mut<HeaderTasks>, bodies: mut<Bodies>, evaluations: mut<Evaluations>,
+    reports: mut<Reports>): boolean {
+    if (tasks.taskCount() === 0 && tasks.argumentCount() === 0) return true;
     let order = new Order(evaluations, bodies);
-    if (!order.finish(bindings, tasks, reports)) return null;
-    return move(evaluations);
+    return order.finish(bindings, tasks, reports);
 }

@@ -1,0 +1,55 @@
+import { Id } from "../base/id.js";
+import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
+import type { Body } from "../core/body.js";
+import { Test } from "../core/compute.js";
+import { Choose } from "../core/control.js";
+import type { OperationId, OperationRow } from "../core/operation.js";
+import type { Place } from "../core/place.js";
+import { type Slot, type SlotId, SlotUse, temporarySlot } from "../core/slot.js";
+import { is, type mut, type uint32 } from "../platform/core.js";
+import type { TypeId } from "../types/type-rows.js";
+import type { Evidence } from "./evidence.js";
+import { wholeSlot } from "./suppliers.js";
+
+// Which temporaries hold no loan in one arm of a choice, because the test leaves only arms of the union without loans.
+export class Arms {
+    // For the result of a test one more than the operation.
+    private tests: Uint32Vector;
+
+    constructor(body: Body) { this.tests = zeros(body.rows.slots.count()); }
+
+    tested(this: mut<Arms>, result: SlotId, operation: OperationId): void { this.tests.replace(result.position, operation.position + 1); }
+
+    // The temporary that holds none in the arm of the choice that `taken` names. Null if there is none.
+    without(body: Body, evidence: Evidence, choice: OperationId, taken: boolean): SlotId | null {
+        const form = body.rows.operations.at(choice).operation;
+        if (!is<Choose>(form)) return null;
+        const operand = form.test;
+        const result = is<Id<Place>>(operand) ? wholeSlot(body, operand) : null;
+        if (result === null) return null;
+        const position = this.tests.at(result.position);
+        if (position === 0) return null;
+        const test = body.rows.operations.at(new Id<OperationRow>(position - 1)).operation;
+        const slot = is<Test>(test) ? wholeSlot(body, test.place) : null;
+        if (slot === null || !is<Test>(test) || !unnamed(body.rows.slots.at(slot))) return null;
+        const type: TypeId = body.rows.slots.at(slot).type;
+        const count = evidence.armCount(type);
+        for (let next: uint32 = 0; next < count; next += 1) {
+            const arm = evidence.arm(type, next);
+            if (named(body, test, arm) === taken && evidence.loanCount(arm) !== 0) return null;
+        }
+        return count === 0 ? null : slot;
+    }
+}
+
+function unnamed(slot: Slot): boolean {
+    const role = slot.role;
+    return slot.content.owned() && slot.name === null && is<SlotUse>(role) && role.same(temporarySlot);
+}
+
+function named(body: Body, test: Test, arm: TypeId): boolean {
+    for (let position: uint32 = 0; position < test.arms.count; position += 1) {
+        if (body.rows.pool.at(test.arms, position).same(arm)) return true;
+    }
+    return false;
+}

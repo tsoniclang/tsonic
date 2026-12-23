@@ -11,7 +11,7 @@ import { kindNominal } from "../types/domains.js";
 import { PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Faulty, Projection, type TypedExpression } from "./expressions.js";
+import { type ExpressionId, Faulty, Projection, Rights, type TypedExpression, View } from "./expressions.js";
 import { rights } from "./places.js";
 import { hasPayload, operationOf, payload } from "./resources.js";
 
@@ -85,7 +85,11 @@ export class SelectField implements ImplicitlyCopyable {
         }
         const type = context.headers.resolveComponent(value.type, field, syntax.span(site), reports);
         if (type === null) return null;
-        const parent = rights(context, rows, value);
+        const whole = rights(context, rows, value);
+        const form = value.meaning;
+        // A union has one state. A part of its payload cannot leave a hole.
+        const inside = is<View>(form) && form.payload;
+        const parent = inside ? new Rights(whole.site, whole.content, whole.writable, false) : whole;
         const access = parent.project(site, new PassingMode(header.access), declaration.frozen);
         const slot = bindings.fieldPosition(header.owner, field);
         return rows.expression(this.node, type, new Projection(base, field, slot, access));

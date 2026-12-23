@@ -1,7 +1,7 @@
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { issueARROW01, issueARROW02 } from "../diagnostics/codes.js";
-import { chargeAccess } from "../diagnostics/dimensions.js";
+import { chargeAccess, chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { RegionId, Regions } from "../flow/regions.js";
@@ -15,15 +15,17 @@ import { kindNominal, kindUnion } from "../types/domains.js";
 import { mutablePassing, ownedPassing, PassingMode, readPassing, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import { signature } from "./arrows.js";
+import { Attempt } from "./attempt.js";
 import { emptied, startReader } from "./callables.js";
-import { BodyResult, type TypedRows } from "./body.js";
-import { type Bodies, Context, Unit } from "./context.js";
+import { BodyResult, type TypedBody, type TypedRows } from "./body.js";
+import { type Bodies, Context, type Expectation, Unit } from "./context.js";
 import { openArrow } from "./enclosing.js";
 import { ArrowValue, CapturedPlace, Element, type ExpressionId, Payload, Projection, Read, Transfer,
     type TypedExpression, View } from "./expressions.js";
 import type { Local } from "./locals.js";
-import { faulty, type Request } from "./operands.js";
+import { faulty } from "./operands.js";
 import { rights } from "./places.js";
+import { contradicted, outerTypes } from "./trials.js";
 
 // A place outside that the body uses. `site` is the first use that needs this access.
 class Use implements ImplicitlyCopyable {
@@ -265,22 +267,44 @@ export class ArrowSite implements ImplicitlyCopyable {
         return new CapturedPlace(taken, ownedPassing, use.region);
     }
 
-    // Checks the body, then uses each captured place once in the outer body.
-    check(context: mut<Context>, rows: mut<TypedRows>, request: Request, reports: mut<Reports>): ExpressionId {
-        const type = signature(context, this.arrow, request.expected, reports);
-        if (type === null) return faulty(context, rows, this.node);
-        if (is<Id<Node>>(type)) {
-            reports.report(Finding.plain(issueARROW01, context.bindings.syntax().span(type), null));
-            return faulty(context, rows, this.node);
-        }
+    private body(context: mut<Context>, rows: TypedRows, type: TypeId, reports: mut<Reports>): TypedBody | null {
         const result = context.headers.types().resultType(type);
         const access = new PassingMode(context.headers.types().resultBinding(type).access);
         let readers = new IdList<Local>();
         let inputs = openArrow(context, rows, this.arrow, type, readers);
         const bodies: borrow<Bodies> = context.bodies;
-        let inner = new Context(context.bindings, context.headers, bodies, new Unit(context.declaration, this.arrow, result));
+        const unit = new Unit(context.declaration, this.arrow, result);
+        let inner = new Context(context.bindings, context.headers, bodies, context.trials, unit);
         for (let i: uint32 = 0; i < readers.count(); i += 1) startReader(inner, inputs, readers.at(i));
-        const body = bodies.arrow(inner, move(inputs), new BodyResult(result, access, false), reports);
+        return bodies.arrow(inner, move(inputs), new BodyResult(result, access, false), reports);
+    }
+
+    // Whether the types in the body fit this signature. The outer body stays as it is.
+    tried(context: mut<Context>, rows: mut<TypedRows>, type: TypeId, reports: mut<Reports>): boolean {
+        const names = outerTypes(context.bindings, rows, this.arrow);
+        if (names !== null && !reports.admitWork(chargeCandidate, names.count() + 1, context.bindings.syntax().span(this.arrow))) return false;
+        const path = names === null ? null : context.trials.path(this.arrow, names);
+        const known = path === null ? null : context.trials.answer(path, type);
+        if (known !== null) return known;
+        const trial = new Attempt(context, rows, reports);
+        const first = reports.findingCount();
+        const body = this.body(context, rows, type, reports);
+        const fits = body !== null || !contradicted(context.bindings, this.arrow, first, reports);
+        trial.discard(context, rows, reports);
+        if (reports.stopped()) return false;
+        if (path !== null) context.trials.record(path, type, fits);
+        return fits;
+    }
+
+    // Checks the body, then uses each captured place once in the outer body.
+    check(context: mut<Context>, rows: mut<TypedRows>, expected: Expectation, reports: mut<Reports>): ExpressionId {
+        const type = signature(context, this.arrow, expected, reports);
+        if (type === null) return faulty(context, rows, this.node);
+        if (is<Id<Node>>(type)) {
+            reports.report(Finding.plain(issueARROW01, context.bindings.syntax().span(type), null));
+            return faulty(context, rows, this.node);
+        }
+        const body = this.body(context, rows, type, reports);
         if (body === null) return faulty(context, rows, this.node);
         let uses = new Uses();
         uses.collect(body.rows);

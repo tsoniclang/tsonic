@@ -1,0 +1,243 @@
+{
+  "rules": [
+    {
+      "rule": "an arrow waits until the other arguments give its parameter a type",
+      "cases": [
+        {
+          "name": "arrow-waits-1",
+          "source": [
+            "function one<T extends ImplicitlyCopyable>(step: (x: T) => int32, value: T): int32 { return step(value); }",
+            "export function f(): int32 { return one(x => x + 1, 3); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        },
+        {
+          "name": "arrow-waits-2",
+          "source": [
+            "function one<T extends ImplicitlyCopyable>(step: (x: T) => int32, value: T): int32 { return step(value); }",
+            "export function f(): int32 { return one(x => x ? 5 : 6, true); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 5 }]
+        },
+        {
+          "name": "arrow-waits-3",
+          "source": [
+            "function two<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(value: T, step: (x: T) => U, next: (y: owned<U>) => int32): int32 { return next(step(value)); }",
+            "export function f(): int32 { return two(true, (x): int32 => x ? 1 : 2, y => y * 3); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "arrow-waits-4",
+          "source": [
+            "function two<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(value: T, step: (x: T) => U, next: (y: owned<U>) => int32): int32 { return next(step(value)); }",
+            "export function f(): int32 { return two(true, x => x ? 1 : 2, (y: owned<int32>) => y * 3); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "arrow-waits-5",
+          "source": [
+            "function two<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(value: T, step: (x: T) => U, next: (y: owned<U>) => int32): int32 { return next(step(value)); }",
+            "export function f(): int32 { return two(true, x => x, y => 3); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL06", "at": "two(true, x => x, y => 3)", "start": 205, "end": 230, "related": [{ "at": "U extends ImplicitlyCopyable", "start": 43, "end": 71 }] }
+          ]
+        },
+        {
+          "name": "arrow-waits-6",
+          "source": [
+            "function back<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(next: (y: owned<U>) => int32, step: (x: T) => U, value: T): int32 { return next(step(value)); }",
+            "export function f(): int32 { return back(y => y * 3, (x): int32 => x ? 1 : 2, false); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 6 }]
+        },
+        {
+          "name": "arrow-waits-7",
+          "source": [
+            "function one<T extends ImplicitlyCopyable>(step: (x: T) => int32, value: T): int32 { return step(value); }",
+            "export function f(): int32 { return one((x: int32) => x, true); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL06", "at": "(x: int32) => x", "start": 147, "end": 162, "related": [{ "at": "step: (x: T) => int32", "start": 43, "end": 64 }] }
+          ]
+        },
+        {
+          "name": "arrow-waits-8",
+          "source": [
+            "function one<T extends ImplicitlyCopyable>(step: (x: T) => int32, value: T): int32 { return step(value); }",
+            "export function f(): int32 { return one((x, y) => 1, true); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ARROW01", "at": "x", "start": 148, "end": 149, "related": [] }
+          ]
+        },
+        {
+          "name": "arrow-waits-9",
+          "source": [
+            "function one<T extends ImplicitlyCopyable>(step: (x: T) => int32, value: T): int32 { return step(value); }",
+            "export function f(): int32 { return one((x => x + 1), 3) + one(move(x => x + 1), 3); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 8 }]
+        },
+        {
+          "name": "arrow-waits-10",
+          "source": [
+            "class View { r: borrow<int32, r>; constructor(r: int32) { this.r = r; } }",
+            "function two<T extends ImplicitlyCopyable, U>(value: T, step: (x: T) => U, next: (y: owned<U>) => int32): int32 { return next(step(value)); }",
+            "export function f(): int32 { return two(int32(4), (x: int32): origins<View, x> => new View(x), (y: owned<View>): int32 => 3); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ORIGIN02", "at": "step(value)", "start": 200, "end": 211, "related": [{ "at": "value: T", "start": 120, "end": 128 }, { "at": "two(int32(4), (x: int32): origins<View, …", "start": 252, "end": 340 }] }
+          ]
+        },
+        {
+          "name": "arrow-waits-11",
+          "source": [
+            "function pick<T>(value: T | null, step: ((x: T) => int32) | null): int32 { return value === null || step === null ? 0 : step(value); }",
+            "export function f(): int32 { return pick(int32(5), x => x * 2); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL06", "at": "pick(int32(5), x => x * 2)", "start": 171, "end": 197, "related": [{ "at": "T", "start": 14, "end": 15 }] }
+          ]
+        },
+        {
+          "name": "arrow-waits-12",
+          "source": [
+            "function run<T>(value: T, step: ((x: T) => int32) | null): int32 { return step === null ? 0 : step(value); }",
+            "export function f(): int32 { return run(int32(5), x => x * 2); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 10 }]
+        },
+        {
+          "name": "arrow-waits-13",
+          "source": [
+            "function run<T>(value: T, step: ((x: T) => int32) | ((x: T, y: T) => int32)): int32 { return 0; }",
+            "export function f(): int32 { return run(int32(5), (x, y) => x * y); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 0 }]
+        },
+        {
+          "name": "arrow-waits-14",
+          "source": [
+            "function run<T>(value: T, step: ((x: T) => int32) | null): int32 { return 0; }",
+            "export function f(): int32 { return run(true, (x: int32): int32 => x); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "(x: int32): int32 => x", "start": 125, "end": 147, "related": [{ "at": "step: ((x: T) => int32) | null", "start": 26, "end": 56 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "the body of an arrow decides between overloads",
+      "cases": [
+        {
+          "name": "body-decides-1",
+          "source": [
+            "function g(step: (x: int32) => int32): int32 { return step(4); }",
+            "function g(step: (x: boolean) => boolean): int32 { return step(true) ? 1 : 2; }",
+            "export function f(): int32 { return g(x => x + 1) * 10 + g(x => !x); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 52 }]
+        },
+        {
+          "name": "body-decides-2",
+          "source": [
+            "function g(step: (x: int32) => int32): int32 { return step(4); }",
+            "function g(step: (x: boolean) => boolean): int32 { return 0; }",
+            "export function f(): int32 { return g(x => x); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL04", "at": "g(x => x)", "start": 164, "end": 173, "related": [{ "at": "g", "start": 74, "end": 75 }] }
+          ]
+        },
+        {
+          "name": "body-decides-3",
+          "source": [
+            "function g(step: (x: int32) => int32): int32 { return step(4); }",
+            "function g(step: (x: boolean) => boolean): int32 { return 0; }",
+            "export function f(): int32 { return g(x => \"a\"); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CALL03", "at": "x => \"a\"", "start": 166, "end": 174, "related": [{ "at": "step: (x: int32) => int32", "start": 11, "end": 36 }] }
+          ]
+        },
+        {
+          "name": "body-decides-4",
+          "source": [
+            "function g(a: int32, step: (x: int32) => int32): int32 { return step(a); }",
+            "function g(a: boolean, step: (x: boolean) => boolean): int32 { return step(a) ? 7 : 8; }",
+            "export function f(): int32 { return g(3, x => x) * 10 + g(false, x => x); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 38 }]
+        },
+        {
+          "name": "body-decides-5",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function g(step: (p: P) => P): int32 { return step(new P(2)).n; }",
+            "function g(step: (p: int32) => int32): int32 { return 0; }",
+            "export function f(): int32 { return g(p => new P(p.n + 3)); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 5 }]
+        },
+        {
+          "name": "body-decides-6",
+          "source": [
+            "function g(step: (x: int32) => int32): int32 { return step(4); }",
+            "function g(step: (x: boolean) => int32): int32 { return 0; }",
+            "export function f(): int32 { const base: int32 = 3; return g(x => { const y = base; return x; }) + g(x => base + x); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 11 }]
+        },
+        {
+          "name": "body-decides-7",
+          "source": [
+            "const fixed: int32 = 2;",
+            "function g(step: (x: int32) => void): int32 { return 0; }",
+            "function g(step: (x: boolean) => void): int32 { return 0; }",
+            "export function f(): int32 { return g(x => { fixed = x; }); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCAL02", "at": "fixed", "start": 187, "end": 192, "related": [{ "at": "fixed", "start": 6, "end": 11 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

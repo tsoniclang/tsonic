@@ -51,8 +51,7 @@
           "name": "late-local-annotations-construction-resume-2",
           "source": "function make():Dim<3>{const size=uint32(3);const local:Dim<size>=new Dim<5>();const bits=comptime(helper());return local;}class Dim<N extends comptime<uint32>> implements ImplicitlyCopyable{}function helper():uint32{return uint32(4);}export function main(): void {}",
           "refused": [
-            { "code": "BODY02", "at": "new Dim<5>()", "start": 66, "end": 78, "related": [{ "at": "Dim<size>", "start": 56, "end": 65 }] },
-            { "code": "LOCAL01", "at": "local", "start": 116, "end": 121, "related": [{ "at": "local", "start": 50, "end": 55 }] }
+            { "code": "BODY02", "at": "new Dim<5>()", "start": 66, "end": 78, "related": [{ "at": "Dim<size>", "start": 56, "end": 65 }] }
           ]
         },
         {

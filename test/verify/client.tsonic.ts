@@ -2,13 +2,13 @@ import { Id } from "../../src/base/id.js";
 import { Arena } from "../../src/base/arena.js";
 import { IdList } from "../../src/base/id-list.js";
 import type { Block } from "../../src/core/block.js";
-import type { Body } from "../../src/core/body.js";
+import { type Body, Result } from "../../src/core/body.js";
 import { Builder } from "../../src/core/builder.js";
 import { ArrayBuild, Begin, Capture, ClosureBuild, Complete } from "../../src/core/build.js";
 import { BuiltInTarget, builtLock, builtShared, Call, type Target, ValueTarget } from "../../src/core/call.js";
 import { Arithmetic, Test } from "../../src/core/compute.js";
 import type { Constant, ConstantId } from "../../src/core/constant.js";
-import { Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, returnExit, Scope, Start, ThrowExit, Yield } from "../../src/core/control.js";
+import { Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit, Yield } from "../../src/core/control.js";
 import { type BodyId, ClosureKey, type ClosureId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../src/core/key.js";
 import { Field } from "../../src/core/layout.js";
 import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
@@ -17,7 +17,7 @@ import { Origin, roleClosing, roleReceiver, roleWritten } from "../../src/core/o
 import { ElementStep, FieldStep, type Operand, Place, type PlaceId, type Step, type Taken, TargetStep } from "../../src/core/place.js";
 import { ByFlag, type Continuation, Either, type Flag, type FlagChange, type LivePlace, Release, type ReleaseListId, type ReleaseStep, type ScopeExit } from "../../src/core/release.js";
 import { Run } from "../../src/core/run.js";
-import { errorSlot, Slot, type SlotId, SlotName } from "../../src/core/slot.js";
+import { localSlot, Slot, type SlotId, SlotName } from "../../src/core/slot.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../src/core/transfer.js";
 import type { Facts, OperationFacts, Verified } from "../../src/core/verified.js";
 import { Counter } from "../../src/diagnostics/counter.js";
@@ -224,6 +224,8 @@ class Answers implements Evidence, SourceIndex {
     reliances(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
     duty(type: TypeId): Duty { return this.shape(type).duty; }
 
+    armCount(type: TypeId): uint32 { return 0; }
+    arm(type: TypeId, position: uint32): TypeId { return type; }
     fieldCount(type: TypeId): uint32 {
         const shape: borrow<Shape> = this.shape(type);
         return shape.array ? 0 : rowCount(shape.fields);
@@ -287,7 +289,7 @@ export class Draft {
     current: IdList<OperationRow>;
     taken: IdList<Taken>;
     captures: IdList<Capture>;
-    result: SlotId | null;
+    result: Result | null;
     // The place that the next operation uses.
     root: SlotId;
     steps: IdList<Step>;
@@ -329,7 +331,8 @@ export function input(draft: mut<Draft>, type: uint32, content: string): void {
 }
 
 export function result(draft: mut<Draft>, type: uint32, content: string): void {
-    draft.result = draft.builder.result(typeAt(type), modeOf(content));
+    draft.builder.result(typeAt(type), modeOf(content));
+    draft.result = new Result(typeAt(type), modeOf(content));
 }
 
 export function local(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
@@ -349,7 +352,7 @@ export function loan(draft: mut<Draft>, type: uint32, scope: uint32, content: st
 export function error(draft: mut<Draft>, type: uint32, scope: uint32, named: boolean): void {
     let name: SlotName | null = null;
     if (named) name = draft.name();
-    draft.builder.rows.slots.add(new Slot(errorSlot, typeAt(type), ownedPassing, name, new Id<ScopeMark>(scope)));
+    draft.builder.rows.slots.add(new Slot(localSlot, typeAt(type), ownedPassing, name, new Id<ScopeMark>(scope)));
 }
 
 export function scope(draft: mut<Draft>): uint32 { return draft.builder.scope().position; }
@@ -551,7 +554,10 @@ export function protect(draft: mut<Draft>, body: uint32, error: uint32, handler:
     draft.add(new Protect(inside, first, second));
 }
 
-export function leaveReturn(draft: mut<Draft>): void { draft.add(new Leave(returnExit)); }
+export function leaveReturn(draft: mut<Draft>, value: uint32 | null): void {
+    const exit = new ReturnExit(value === null ? null : slotAt(value));
+    draft.add(new Leave(exit));
+}
 export function leaveBreak(draft: mut<Draft>, mark: uint32): void { draft.add(new Leave(new BreakExit(new Id<LoopMark>(mark)))); }
 export function leaveContinue(draft: mut<Draft>, mark: uint32): void { draft.add(new Leave(new ContinueExit(new Id<LoopMark>(mark)))); }
 export function leaveThrow(draft: mut<Draft>, error: uint32): void { draft.add(new Leave(new ThrowExit(slotAt(error)))); }

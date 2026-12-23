@@ -5,7 +5,7 @@ import { Id } from "../base/id.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import type { Block } from "../core/block.js";
-import { Choose, Finalizer, Handler as Caught, Leave, Loop as Repeat, Protect as Guard, returnExit, Scope } from "../core/control.js";
+import { Choose, Finalizer, Handler as Caught, Leave, Loop as Repeat, Protect as Guard, ReturnExit, Scope } from "../core/control.js";
 import type { ClosureKey } from "../core/key.js";
 import { Origin, roleClosing, roleCondition, roleResult, roleWritten } from "../core/origin.js";
 import type { Operand } from "../core/place.js";
@@ -136,7 +136,9 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
         frame.emit(origin, new Guard(body, handler, null));
         return;
     }
+    frame.openFinalizer();
     const block = part(frame, rows, last);
+    frame.closeFinalizer();
     if (frame.stopped()) return;
     frame.emit(origin, new Guard(body, handler, new Finalizer(pending, block)));
     frame.endExpression(origin);
@@ -144,6 +146,7 @@ function guarded(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Prote
 
 function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Return): void {
     const origin = new Origin(node, roleResult);
+    const result = frame.returning();
     frame.beginExpression();
     if (action.value !== null) {
         const mode = frame.output.access;
@@ -152,10 +155,9 @@ function returned(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Retu
         const type = frame.output.type;
         const value = widen(frame, source, source.type, type, input);
         if (frame.stopped()) return;
-        const result = frame.result;
         install(frame, origin, result, value);
     }
-    frame.emit(origin, new Leave(returnExit));
+    frame.emit(origin, new Leave(new ReturnExit(result)));
     frame.endExpression(origin);
 }
 
@@ -223,7 +225,8 @@ function lowerBody(body: TypedBody, around: Surroundings, targets: Targets, cons
     start(frame, body.generator);
     sequence(frame, body.rows, group);
     if (frame.stopped()) return null;
-    if (body.fallsThrough) frame.emit(new Origin(root.node, roleClosing), new Leave(returnExit));
+    const end = new Leave(new ReturnExit(frame.object));
+    if (body.fallsThrough) frame.emit(new Origin(root.node, roleClosing), end);
     return move(frame).finish();
 }
 

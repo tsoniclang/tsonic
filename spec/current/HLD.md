@@ -248,6 +248,9 @@ Example of the intended style (lowering/coalesce.ts):
 - Returning an arrow that changes a local is ARROW02, not ORIGIN02. Taking a value that has to be finished into a closure is only ARROW02, without the FINISH02 that follows from it.
 - FINISH02 for a value that is overwritten is at the assignment, without its semicolon, and relates to the declaration of the destination. For a field it relates to the field. The previous compiler related the write, the method or the constructor.
 - DROP03 for a hook that hands its receiver on is at the argument or the arrow that carries it, for example at `other` in `let other = reborrow(this); reset(other);`. If the hook can also fail, that is a finding of its own.
+- If a place may not be written, the value of the assignment is checked too: `fixed = true;` with `const fixed: int32` is LOCAL02 and BODY02. The previous compiler reported only the first. A trial of an arrow needs this, because the type of the value can decide between two overloads and the permission cannot.
+- A generic body is refused for an origin only where an application has one. In `next(step(value))` with `step: (x: T) => U` and `next: (y: owned<U>) => int32`, the body is valid. An application whose `U` is a view of `value` is ORIGIN02 at `step(value)`, related to `value` and to the application. The previous compiler refused the body for every `U`. ([Generics](lld/05-generics.md), section 5)
+- An arrow with the wrong number of parameters is ARROW01 at the first parameter without a type, in a generic and an overloaded call as in a plain one. The previous compiler reported CALL03 there.
 - A hole in the receiver of a method call is at the receiver, without the name of the method. The place of an argument does not include the parentheses around it.
 - An access in a branch that never returns does not conflict with an argument that is already prepared, because the call is never made: `write(value, flag ? stop(value) : 0)`. The same holds for a call behind `true ||`.
 - The thread rule decides a closed type by its closed methods. If `A<T>` calls a method of `T` that is tied to its thread for one `T` and not for another, only the first `A` is refused. The previous compiler refused both. ([Concurrency](lld/09-concurrency.md))
@@ -264,6 +267,10 @@ Example of the intended style (lowering/coalesce.ts):
 - A constructor that calls a method before all fields are set, as in `this.height = this.area()`, gets FIELD03 at `this.area`, the place that needs the whole object.
 - For `const x = true || input`, a rejected `comptime(x)` identifies the runtime input `input`. This location stays the same if an earlier `if (x)` tested the value. In that case 0.2.0 pointed to the whole initializer.
 - If neither operand fits a declared operator, each has its own CALL03, as in a call. The previous compiler reported the first one.
+- After a refused declaration, a body that mentions it, also through other declarations, is not checked until the declaration is right. All other bodies still get their type findings. The previous compiler checked every body and could report what only follows from the first error. ([Evaluation](lld/07-evaluation.md#independent-failures))
+- A refused expression gives one finding. The previous compiler could add another one for its type arguments, for example KIND03 at the `4` in `FixedArray<boolean, 4>` if `FixedArray` is not imported, or for the arguments of a call whose function is unknown.
+- After `x += f(x)` the place `x` has the type of the result, also if the assignment itself is refused. The previous compiler took it as unknown.
+- In the choice between candidates, a missing return in the body of an arrow does not count if the body asks for a `comptime` answer that is not known yet. Two candidates that both stay are CALL04. The previous compiler reported CALL03 for some of these.
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
 ## 12. Order of work

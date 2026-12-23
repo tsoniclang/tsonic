@@ -77,7 +77,7 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
         return true;
     }
 
-    abandon(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+    abandon(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean {
         return true;
     }
 
@@ -90,6 +90,8 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
     forget(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean {
         return true;
     }
+
+    enter(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, choice: OperationId, taken: boolean): void {}
 
     mark(): uint32 { return rowCount(this.callees); }
     rewind(this: mut<Calls>, mark: uint32): void {

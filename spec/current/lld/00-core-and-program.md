@@ -46,7 +46,7 @@ A **slot** is storage of one body.
 
 | `Slot` field | Meaning |
 | --- | --- |
-| role | `InputSlot(position)`, `LocalSlot`, `TemporarySlot`, `CaptureSlot(position)`, `ResultSlot` or `ErrorSlot` of a handler |
+| role | `InputSlot(position)`, `LocalSlot`, `TemporarySlot`, `CaptureSlot(position)` or `ResultSlot`. The error of a handler is a local, or a temporary if it has no name. The `Protect` names it. |
 | type | type of the value, or of the referent if the slot holds a loan |
 | content | the passing mode of part 1: owned, or a loan for reading or for changing |
 | name | `SlotName { text, origin }`: the written name and its declaration. Null for a slot that has no name in the source. |
@@ -108,8 +108,8 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Scope` | body: Block | owns the slots that name it. Every way out releases what is still owned. | |
 | `Choose` | test: Operand, yes, no | both write the result slot, if there is one | |
 | `Loop` | body, step | repeats until a `Leave` | |
-| `Protect` | body, handler or null, finalizer or null | Each block is one `Scope`. The handler has an error slot, which belongs to its scope and is full when the scope opens. With a finalizer, `pending` has an error while the finalizer runs. An error owes nothing, so no list releases these slots. It belongs to a scope outside that contains only the `Protect`. A pending return value is in the result slot. | |
-| `Leave` | exit | `ReturnExit`, `BreakExit(loop)`, `ContinueExit(loop)`, `ThrowExit(value)`. A return value was written to the result slot before. | throw |
+| `Protect` | body, handler or null, finalizer or null | Each block is one `Scope`. The handler has an error slot, which belongs to its scope and is full when the scope opens. With a finalizer, `pending` has an error while the finalizer runs. An error owes nothing, so no list releases these slots. It belongs to a scope outside that contains only the `Protect`. A pending return value is in the result slot of its `return`. | |
+| `Leave` | exit | `ReturnExit(value)`, `BreakExit(loop)`, `ContinueExit(loop)`, `ThrowExit(value)`. `value` of a return is its [result slot](08-failure.md#result-slots), which was written before, or null if the body gives nothing. | throw |
 
 **Union conversion.** In `Widen`, `from` describes the storage of the incoming value and `to` describes the destination. Every arm that can be active here belongs to `to`. For example, after a test excludes `A`, storage of type `A | B | C` can supply `B | C`. A target converts only the arms that both types have. The interpreter treats an active arm outside `to` as a compiler fault.
 
@@ -201,7 +201,7 @@ The `released` edge describes this. An operation has one if control continues no
 | Releases | State at the edge |
 | --- | --- |
 | at the end of a scope, on its `completed` edge | the scope is gone. The scopes around it have an exit for `(operation, released)`. |
-| of a `Leave` | all scopes that it leaves are gone. The scopes around its destination have an exit. For a return, the root scope has one that releases only the result, because nobody gets it. It runs after the list of the `left` edge. |
+| of a `Leave` | all scopes that it leaves are gone. The scopes around its destination have an exit. For a return, the root scope has one that releases only the result slot of this return, because nobody gets it. It runs after the list of the `left` edge. |
 | of the previous value of a `Write` | the new value is stored. The scope of the operation and those around it have an exit. |
 
 If the last operation of a scope is a `Write` whose own releases can fail as well, the exit of that scope is for the first of the two points. For the scopes around it the lists are equal. A failure that is already on its way needs no edge: the lists of its `failed` edge stay valid, and the new error takes the place of the old one.
@@ -239,6 +239,8 @@ await last();
 A target can use an unusual value of the place itself as the flag, if it has one.
 
 ## 6. Verified bodies
+
+`Body.result` says what the body gives: `Result { type, content }`, or null. Where a value waits is said by the `Leave` that returns it.
 
 `Verified` owns a `Body` and adds facts. Only verify creates one. Evaluation, instances and `Program` accept nothing else.
 

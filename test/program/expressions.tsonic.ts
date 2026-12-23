@@ -23,6 +23,7 @@ import { typeName } from "../../src/types/type-names.js";
 import type { TypedBody, TypedRows } from "../../src/typing/body.js";
 import { ArrowBodies, checkBody } from "../../src/typing/check.js";
 import { Context, preparePrimitives, Unit } from "../../src/typing/context.js";
+import { Trials } from "../../src/typing/trials.js";
 import { DirectCall, Read } from "../../src/typing/expressions.js";
 import { SourceFacts } from "../../src/typing/observations.js";
 import { Return, Sequence } from "../../src/typing/statements.js";
@@ -77,7 +78,8 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
     const result = headers.bodyResult(declaration);
     if (result === null) throw new Error("No result");
     const arrows = new ArrowBodies();
-    let context = new Context(bindings, headers, arrows, new Unit(declaration, null, result));
+    let trials = new Trials();
+    let context = new Context(bindings, headers, arrows, trials, new Unit(declaration, null, result));
     const body = checkBody(context, reports);
     if (reports.hasErrors()) return reports.latestCode().name;
     if (body === null) throw new Error("Stopped during typing");

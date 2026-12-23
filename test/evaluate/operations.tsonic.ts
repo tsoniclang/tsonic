@@ -5,7 +5,7 @@ import { builtAtomic, builtError, type BuiltIn, BuiltInTarget, builtLoad, builtL
     Call, SlotTarget, type Target, ValueTarget } from "../../src/core/call.js";
 import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../../src/core/compute.js";
 import type { Constant } from "../../src/core/constant.js";
-import { Await, BreakExit, Choose, ContinueExit, Leave, Loop, returnExit, Start, Yield } from "../../src/core/control.js";
+import { Await, BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Start, Yield } from "../../src/core/control.js";
 import { Block } from "../../src/core/block.js";
 import type { ClosureKey, DeliveryKey, ExternalKey, InstanceKey } from "../../src/core/key.js";
 import { LoopMark } from "../../src/core/marks.js";
@@ -82,7 +82,10 @@ export function suspends(draft: mut<Draft>, form: uint32): void { draft.form = f
 export function starts(draft: mut<Draft>): void { add(draft, new Start()); }
 export function awaits(draft: mut<Draft>, result: uint32, task: uint32): void { add(draft, new Await(result === 0 ? null : slotAt(result - 1), slotAt(task))); }
 export function yields(draft: mut<Draft>, value: uint32): void { add(draft, new Yield(slotAt(value))); }
-export function returns(draft: mut<Draft>): void { add(draft, new Leave(returnExit)); }
+export function returns(draft: mut<Draft>, result: uint32): void {
+    const exit = new ReturnExit(result === 0 ? null : slotAt(result - 1));
+    add(draft, new Leave(exit));
+}
 export function breaks(draft: mut<Draft>, mark: uint32): void { add(draft, new Leave(new BreakExit(new Id<LoopMark>(mark)))); }
 export function continues(draft: mut<Draft>, mark: uint32): void { add(draft, new Leave(new ContinueExit(new Id<LoopMark>(mark)))); }
 

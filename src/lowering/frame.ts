@@ -2,8 +2,9 @@ import type { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Block } from "../core/block.js";
-import type { Body } from "../core/body.js";
+import { type Body, Result } from "../core/body.js";
 import { Builder } from "../core/builder.js";
 import type { EvaluationTarget, Target } from "../core/call.js";
 import type { Constant } from "../core/constant.js";
@@ -116,9 +117,14 @@ export class Frame {
     private outer: uint32;
     private captures: PairIndex;
     private readonly around: borrow<Surroundings, around>;
-    readonly result: SlotId | null;
     readonly fragment: boolean;
     readonly output: BodyResult;
+    // What the body gives, or null.
+    private readonly result: Result | null;
+    // The object that a constructor builds. Every return in it names this slot.
+    readonly object: SlotId | null;
+    // For the body and for each finalizer that is open one more than the slot of its returns, or zero.
+    private results: Uint32Vector;
     private blocks: List<PendingBlock>;
 
     constructor(body: TypedBody | BodyResult, around: Surroundings, targets: Targets, constants: mut<Arena<Constant>>, reports: mut<Reports>) {
@@ -137,7 +143,10 @@ export class Frame {
         this.fragment = is<BodyResult>(body);
         this.output = output;
         const kind = targets.kind(output.type);
-        this.result = kind.same(kindVoid) || kind.same(kindNever) ? null : builder.result(output.type, output.access);
+        this.result = kind.same(kindVoid) || kind.same(kindNever) ? null : new Result(output.type, output.access);
+        this.object = output.constructing ? builder.result(output.type, output.access) : null;
+        this.results = new Uint32Vector(0xffff_ffff);
+        this.results.append(0);
         let captures = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(around.inputs); i += 1) {
             const input = rowAt(around.inputs, i);
@@ -176,6 +185,21 @@ export class Frame {
     stopped(): boolean { return this.reports.stopped(); }
 
     scope(): ScopeId { return rowAt(this.blocks, rowCount(this.blocks) - 1).scope; }
+    openFinalizer(this: mut<Frame>): void { this.results.append(0); }
+    closeFinalizer(this: mut<Frame>): void { this.results.pop(); }
+
+    // The slot for the value of a return that stands here.
+    returning(this: mut<Frame>): SlotId | null {
+        const result = this.result;
+        if (result === null || this.object !== null) return this.object;
+        const last = this.results.count() - 1;
+        const known = this.results.at(last);
+        if (known !== 0) return new Id<Slot>(known - 1);
+        const slot = this.builder.result(result.type, result.content);
+        this.results.replace(last, slot.position + 1);
+        return slot;
+    }
+
     loop(): LoopId | null { return rowAt(this.blocks, rowCount(this.blocks) - 1).loop; }
 
     declare(this: mut<Frame>, id: LocalId, local: Local): void {

@@ -4,7 +4,7 @@ import { CallableConstant } from "../core/constant.js";
 import { ordinaryForm } from "../core/function.js";
 import type { ClosureId, ClosureKey, ExternalId, ExternalKey, InstanceId, InstanceKey } from "../core/key.js";
 import { rootScope } from "../core/marks.js";
-import type { Slot } from "../core/slot.js";
+import type { Slot, SlotId } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { faultThrow } from "../types/operators.js";
@@ -147,10 +147,9 @@ export function call(machine: mut<Machine>, source: Source, account: mut<Account
     return null;
 }
 
-// What the running body returned. A body without a result gives an empty cell.
-export function resultCell(machine: Machine, source: Source): Cell {
+// What the running body returned in this slot. Without a slot the cell is empty.
+export function resultCell(machine: Machine, source: Source, slot: SlotId | null): Cell {
     const code = codeOf(source, machine.frame().code);
-    const slot = code.body.result;
     if (slot === null) return emptyCell;
     const cell = slotCell(machine, code, slot);
     if (cell.value === null) throw new Error("The body has not written its result");

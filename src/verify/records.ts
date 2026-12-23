@@ -9,6 +9,7 @@ import type { Evidence } from "./evidence.js";
 import { type Entry, Journal, Misuse } from "./journal.js";
 import { Lists } from "./lists.js";
 import { everything, type Recording } from "./recording.js";
+import { Returns } from "./returns.js";
 import { Scopes } from "./scopes.js";
 import type { State } from "./state.js";
 import { FieldSubject, type Subject, type SubjectId, Subjects } from "./subjects.js";
@@ -28,8 +29,8 @@ export class Records {
     recording: Recording;
     // Where the last release was that can fail.
     spilled: Span | null;
-    // What stored the result that waits for the open finalizer.
-    returned: OperationId | null;
+    // What stored the results that wait for a finalizer.
+    returns: Returns;
 
     constructor(body: Body, evidence: Evidence) {
         const subjects = new Subjects(body, evidence);
@@ -42,7 +43,7 @@ export class Records {
         this.holed = null;
         this.recording = everything;
         this.spilled = null;
-        this.returned = null;
+        this.returns = new Returns(body);
     }
 
     // Something about a finding, and something that the facts need.
@@ -65,10 +66,8 @@ export class Records {
         const slot = this.subjects.root(subject);
         const name = this.body.rows.slots.at(slot).name;
         if (name !== null) return this.evidence.declaration(name.origin);
-        const result = this.body.result;
-        const returned = this.returned;
-        if (result === null || returned === null || !result.same(slot)) return site;
-        return this.evidence.filled(this.body.rows.operations.at(returned).origin);
+        const stored = this.returns.of(slot);
+        return stored === null ? site : this.evidence.filled(this.body.rows.operations.at(stored).origin);
     }
 
     misuse(this: mut<Records>, code: DiagnosticCode, site: Span, subject: SubjectId): void {

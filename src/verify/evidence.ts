@@ -112,6 +112,9 @@ export interface Evidence {
     // The fields of a class. Other types have none.
     fieldCount(type: TypeId): uint32;
     field(type: TypeId, position: uint32): Field;
+    // The arms of a union. Other types have none.
+    armCount(type: TypeId): uint32;
+    arm(type: TypeId, position: uint32): TypeId;
     // The loans in a value of the type, and the fields on the way to each one.
     loanCount(type: TypeId): uint32;
     loan(type: TypeId, position: uint32): LoanPosition;

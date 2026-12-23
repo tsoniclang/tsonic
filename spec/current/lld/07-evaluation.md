@@ -131,7 +131,7 @@ The machine has one list of activities. The last one is running.
 
 An activity that is the last one, and is not `Steps` or a list, sees that what was above it has ended normally. An operation with blocks is completed at that point, and the cursor below goes on. Control leaves the root block only through a `Leave`, so the end of the root block is a fault of the compiler. A called body and the requested one end by a departure as well.
 
-**A departure** is control on its way out: `Departure { edge, goal }`. The goal is the end of a scope, `ReturnExit`, `BreakExit`, `ContinueExit`, or an error. While there is a departure, the machine takes the last activity from the list and asks what it means for it:
+**A departure** is control on its way out: `Departure { edge, goal }`. The goal is the end of a scope, `ReturnExit` with the slot of the value, `BreakExit`, `ContinueExit`, or an error. While there is a departure, the machine takes the last activity from the list and asks what it means for it:
 
 | Activity | Effect |
 | --- | --- |
@@ -244,7 +244,7 @@ The compiler owns the order of requests. A declaration may be needed before the 
 | Owner | Responsibility |
 | --- | --- |
 | program/prerequisites | Walk the header and constant dependencies, submit each answer once, distinguish cycles and propagate the original failure |
-| typing/fragment | Check an initializer with its declared expectation or infer a result, then check its transfer to the result slot |
+| typing/fragment | Check an initializer with its declared expectation or infer a result, then check its transfer to a result slot |
 | program/fragments | Lower and verify the request and its callees in a private group |
 | program/evaluation | Read the verified rows on behalf of the machine |
 | program/outcomes | Translate the value, budget refusal or failure and its origins into the caller's vocabulary |
@@ -329,6 +329,25 @@ Walk selected operations once in their original order when a count or index may 
 A failed source blocks the declarations waiting on its type. Mark those declarations once, discard their unfinished cursors and continue in declaration order. A declared type can still be read without demanding its failed value. A machine that reaches the failed value stops without another finding.
 
 When typing has already refused the project, keep the complete diagnostics and all charges. Use the existing view of a completed prerequisite to check the other private roots. Record the count of findings at the start of private verification. Only a group with no additional finding can run. The failed project cannot publish its headers, constants or bodies. Stop immediately on a limit.
+
+A refused declaration does not hide what is wrong elsewhere. `program/intact` computes once, after the stage that failed, which declarations can be relied on. A declaration is **intact** if
+
+- its header is published,
+- no finding lies in it, except in its body,
+- every declaration that it mentions outside of its body is intact, and
+- for a class or an interface, all its members are intact.
+
+The initializer of a module constant belongs to the declaration, because its type or value can depend on it. A type name that no declaration was found for counts like a mention of a refused one. The result is the largest set with these properties: start with the declarations that have a finding or no header, then follow the mentions backwards.
+
+`program/remaining` then checks the types of each body that has not been checked, whose own header is published, that has no finding from the names, and that together with its header and its class mentions only intact declarations. A module initializer follows the same rule before it gets a request. A body that is not checked says nothing, also not that it was left out. For example, in
+
+```ts
+function wrong(): Missing { … }          // BIND02
+function user(): int32 { wrong(); return true; }   // not checked
+function other(): int32 { return true; } // BODY02
+```
+
+only `user` waits until `wrong` is right. The rule needs no special case in typing: whatever a checked body asks for exists. Only the types are checked. Ownership, failure and loans need the code of callees, so their findings come when every declaration is right. If a function that an initializer calls is not intact, the remaining initializers are not evaluated.
 
 ### Free places in a required operand
 
