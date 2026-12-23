@@ -1,0 +1,55 @@
+{
+  "rules": [
+    {
+      "rule": "the release of a type that grows in each instance is looked at once, so the instances end first and not the work",
+      "cases": [
+        {
+          "name": "a-class-around-a-class-with-little-work",
+          "source": [
+            "class Box<T> {",
+            "    item: T;",
+            "    constructor(item: owned<T>) { this.item = move(item); }",
+            "}",
+            "function grow<T>(value: owned<T>): void { grow(new Box<T>(move(value))); }",
+            "export function main(): void { grow(1); }"
+          ],
+          "limits": { "instances": 2000, "work": 60000 },
+          "limited": { "dimension": "instances", "used": 2000, "requested": "1" }
+        },
+        {
+          "name": "a-class-around-a-class",
+          "source": [
+            "class Box<T> {",
+            "    item: T;",
+            "    constructor(item: owned<T>) { this.item = move(item); }",
+            "}",
+            "function grow<T>(value: owned<T>): void { grow(new Box<T>(move(value))); }",
+            "export function main(): void { grow(1); }"
+          ],
+          "limited": { "dimension": "instances", "used": 100000, "requested": "1" }
+        },
+        {
+          "name": "a-union-in-each-class",
+          "source": [
+            "class Box<T> {",
+            "    item: T;",
+            "    other: Shared<T> | null;",
+            "    constructor(item: owned<T>) { this.item = move(item); this.other = null; }",
+            "}",
+            "function grow<T>(value: owned<T>): void { grow<Box<T> | null>(new Box<T>(move(value))); }",
+            "export function main(): void { grow(1); }"
+          ],
+          "limited": { "dimension": "instances", "used": 100000, "requested": "1" }
+        },
+        {
+          "name": "a-list-in-a-list",
+          "source": [
+            "function grow<T>(value: owned<T>): void { let items: T[] = []; items.add(move(value)); grow(move(items)); }",
+            "export function main(): void { grow(1); }"
+          ],
+          "limited": { "dimension": "instances", "used": 100000, "requested": "1" }
+        }
+      ]
+    }
+  ]
+}

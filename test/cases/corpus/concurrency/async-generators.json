@@ -552,6 +552,61 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a sequence that is passed on has one finding for items that somebody has to finish",
+      "cases": [
+        {
+          "name": "an-ordinary-one",
+          "source": [
+            "class Ticket { constructor() {} @finish end(this: owned<Ticket>): void {} }",
+            "function* plain(): Sequence<Ticket> { yield new Ticket(); }",
+            "export async function* rows(): AsyncSequence<Ticket> { yield* plain(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "yield* plain();", "start": 191, "end": 206, "related": [{ "at": "Ticket", "start": 6, "end": 12 }] }
+          ]
+        },
+        {
+          "name": "beside-another-value",
+          "source": [
+            "class Ticket { constructor() {} @finish end(this: owned<Ticket>): void {} }",
+            "function* plain(): Sequence<Ticket> { yield new Ticket(); }",
+            "export async function* rows(): AsyncSequence<Ticket> { const other = new Ticket(); yield* plain(); move(other).end(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "yield* plain();", "start": 219, "end": 234, "related": [{ "at": "Ticket", "start": 6, "end": 12 }] },
+            { "code": "FINISH02", "at": "yield* plain();", "start": 219, "end": 234, "related": [{ "at": "const other = new Ticket();", "start": 191, "end": 218 }] }
+          ]
+        },
+        {
+          "name": "a-loop-has-two-because-the-sequence-stays",
+          "source": [
+            "class Ticket { constructor() {} @finish end(this: owned<Ticket>): void {} }",
+            "function* plain(): Sequence<Ticket> { yield new Ticket(); }",
+            "export async function* rows(): AsyncSequence<Ticket> { for (const t of plain()) yield move(t); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "yield move(t);", "start": 216, "end": 230, "related": [{ "at": "Ticket", "start": 6, "end": 12 }] },
+            { "code": "FINISH02", "at": "yield move(t);", "start": 216, "end": 230, "related": [{ "at": "plain()", "start": 207, "end": 214 }] }
+          ]
+        },
+        {
+          "name": "a-loop-that-finishes-each-one",
+          "source": [
+            "class Ticket { constructor() {} @finish end(this: owned<Ticket>): void {} }",
+            "function* plain(): Sequence<Ticket> { yield new Ticket(); }",
+            "export async function* rows(): AsyncSequence<int32> { for (const t of plain()) { move(t).end(); yield 1; } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "yield 1;", "start": 232, "end": 240, "related": [{ "at": "plain()", "start": 206, "end": 213 }] }
+          ]
+        }
+      ]
     }
   ]
 }

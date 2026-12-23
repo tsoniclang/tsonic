@@ -48,6 +48,102 @@
           "limited": { "dimension": "diagnostics", "used": 0, "requested": "1" }
         }
       ]
+    },
+    {
+      "rule": "a program that waits returns a task without a value",
+      "cases": [
+        {
+          "name": "async-main",
+          "source": [
+            "async function twice(n: owned<int32>): Task<int32> { return n * 2; }",
+            "export async function main(): Task<void> { const n = await twice(21); if (n !== 42) throw new Error(\"wrong\"); }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "async-main-without-await",
+          "source": "export async function main(): Task<void> {}",
+          "accepted": true
+        },
+        {
+          "name": "main-that-passes-a-task-on",
+          "source": [
+            "async function work(): Task<void> {}",
+            "export function main(): Task<void> { return work(); }"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "name-for-the-task",
+          "source": [
+            "type Done = Task<void>;",
+            "export async function main(): Done {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "name-for-the-value",
+          "source": [
+            "type Nothing = void;",
+            "export async function main(): Task<Nothing> {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "task-with-a-number",
+          "source": "export async function main(): Task<int32> { return 1; }",
+          "refused": [{ "code": "ENTRY02", "at": "Task<int32>", "start": 30, "end": 41, "expected": "Void", "actual": "Task" }]
+        },
+        {
+          "name": "task-that-never-ends",
+          "source": "export async function main(): Task<never> { throw new Error(\"end\"); }",
+          "refused": [{ "code": "ENTRY02", "at": "Task<never>", "start": 30, "end": 41, "expected": "Void", "actual": "Task" }]
+        },
+        {
+          "name": "task-of-a-task",
+          "source": [
+            "async function work(): Task<void> {}",
+            "export async function main(): Task<Task<void>> { return work(); }"
+          ],
+          "refused": [
+            { "code": "ENTRY02", "at": "Task<Task<void>>", "start": 67, "end": 83, "expected": "Void", "actual": "Task" }
+          ]
+        },
+        {
+          "name": "task-or-null",
+          "source": "export function main(): Task<void> | null { return null; }",
+          "refused": [
+            { "code": "ENTRY02", "at": "Task<void> | null", "start": 24, "end": 41, "expected": "Void", "actual": "Union" }
+          ]
+        },
+        {
+          "name": "main-that-never-returns",
+          "source": "export function main(): never { throw new Error(\"end\"); }",
+          "refused": [{ "code": "ENTRY02", "at": "never", "start": 24, "end": 29, "expected": "Void", "actual": "Never" }]
+        },
+        {
+          "name": "generator",
+          "source": "export function* main(): Sequence<int32> { yield 1; }",
+          "refused": [{ "code": "ENTRY02", "at": "Sequence<int32>", "start": 25, "end": 40, "expected": "Void", "actual": "Sequence" }]
+        },
+        {
+          "name": "async-main-with-an-input",
+          "source": "export async function main(n: owned<int32>): Task<void> {}",
+          "refused": [{ "code": "ENTRY03", "at": "n: owned<int32>", "start": 27, "end": 42 }]
+        },
+        {
+          "name": "async-main-with-a-type",
+          "source": "export async function main<T>(): Task<void> {}",
+          "refused": [{ "code": "ENTRY05", "at": "<T>", "start": 26, "end": 29 }]
+        },
+        {
+          "name": "async-result-without-a-task",
+          "source": "export async function main(): void {}",
+          "refused": [
+            { "code": "SUSPEND01", "at": "void", "start": 30, "end": 34, "related": [{ "at": "async", "start": 7, "end": 12 }] }
+          ]
+        }
+      ]
     }
   ]
 }

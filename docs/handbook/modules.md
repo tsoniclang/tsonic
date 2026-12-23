@@ -73,6 +73,8 @@ A program starts at the exported function `main` of the module given with `--app
 export function main(): void {}
 ```
 
+A program that waits for something returns a `Task<void>`. It ends when the task has ended. [Async functions](async.md#a-program-that-waits) has an example.
+
 A library has no start. Its exported functions are called from outside.
 
 ## Every file is checked
@@ -96,7 +98,7 @@ The number types, words such as `mut`, `owned`, `move`, `copy`, `is` and `compti
 
 A name that the file declares or imports comes first. So a program can have its own class `Shared`, and the other files still mean the one of the language. To use a name of the language beside your own, pass it on under another name:
 
-```ts
+```ts sketch
 // names.ts
 export { Shared as Counted };
 

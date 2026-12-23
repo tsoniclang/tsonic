@@ -2,7 +2,7 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
-import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { type Kind, kindApplication, kindArray, kindAtomic, kindCallable, kindInterface, kindMutex, kindNominal, kindSelf,
     kindShared, kindUnion, kindVariable, grows, insideAt, produces } from "../types/domains.js";
@@ -59,20 +59,25 @@ class Owner {
 function hidden(kind: Kind): boolean { return kind.same(kindCallable) || kind.same(kindInterface); }
 function undecided(kind: Kind): boolean { return kind.same(kindApplication) || kind.same(kindSelf); }
 
-// Goes through everything that a value owns. Each class is read once, whatever its type arguments are.
+// Goes through everything that a value owns. Each class is read once, whatever its type arguments are, and a type that was
+// asked before is not opened again.
 class Search {
+    private readonly answers: borrow<PairIndex, answers>;
     private known: PairIndex;
     private owners: List<Owner>;
     private pending: List<Part>;
     private methods: boolean;
     private open: boolean;
+    steps: uint32;
 
-    constructor() {
+    constructor(answers: PairIndex) {
+        this.answers = answers;
         this.known = new PairIndex();
         this.owners = createList<Owner>();
         this.pending = createList<Part>();
         this.methods = false;
         this.open = false;
+        this.steps = 0;
     }
 
     private add(this: mut<Search>, owner: uint32, type: TypeId): void {
@@ -134,10 +139,19 @@ class Search {
         }
     }
 
+    // The answer for a part is part of the answer for the whole.
+    private takes(this: mut<Search>, answer: Release): boolean {
+        if (answer.same(releaseMethods)) this.methods = true;
+        if (answer.same(releaseOpen)) this.open = true;
+        return !answer.same(releaseFails);
+    }
+
     // False if the release can fail whatever the cleanup methods do.
     private visit(this: mut<Search>, headers: Headers, bindings: Bindings, part: Part): boolean {
         const types = headers.types();
         const type = part.type;
+        const answer = part.owner === 0 ? this.answers.lookup(type.position, 0) : null;
+        if (answer !== null) return this.takes(new Release(answer));
         const kind = types.kind(type);
         if (produces(kind) || hidden(kind)) return false;
         if (undecided(kind)) this.open = true;
@@ -163,6 +177,7 @@ class Search {
         this.add(0, type);
         while (rowCount(this.pending) !== 0) {
             const part = popRow(this.pending);
+            this.steps += 1;
             if (!this.visit(headers, bindings, part)) return releaseFails;
         }
         if (this.open) return releaseOpen;
@@ -186,15 +201,21 @@ function plain(kind: Kind): boolean {
 // The answers for the types that were asked.
 export class Releases {
     private answers: PairIndex;
+    // How many parts were looked at. The one who pays for them sets it back.
+    work: uint32;
 
-    constructor() { this.answers = new PairIndex(); }
+    constructor() {
+        this.answers = new PairIndex();
+        this.work = 0;
+    }
 
     of(this: mut<Releases>, headers: Headers, bindings: Bindings, type: TypeId): Release {
         if (plain(headers.types().kind(type))) return releaseQuiet;
         const known = this.answers.lookup(type.position, 0);
         if (known !== null) return new Release(known);
-        let search = new Search();
+        let search = new Search(this.answers);
         const result = search.run(headers, bindings, type);
+        this.work += search.steps;
         this.answers.insert(type.position, 0, result.rank);
         return result;
     }

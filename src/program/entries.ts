@@ -18,9 +18,10 @@ import { externalOperation, Routine } from "../syntax/declaration.js";
 import type { SyntaxFile } from "../syntax/file.js";
 import type { NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
-import { kindVoid } from "../types/domains.js";
+import { kindTask, kindVoid } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
-import { noArguments } from "../types/type-rows.js";
+import type { Types } from "../types/formation.js";
+import { noArguments, type TypeId } from "../types/type-rows.js";
 import { Entry } from "./boundary.js";
 import type { Demand } from "./demand.js";
 import type { ProgramRows } from "./program.js";
@@ -33,6 +34,12 @@ export class Roots {
         this.application = application;
         this.positions = positions;
     }
+}
+
+// A program that waits gives a task without a value.
+function ends(types: Types, result: TypeId): boolean {
+    const kind = types.kind(result);
+    return kind.same(kindVoid) || (kind.same(kindTask) && types.kind(types.argument(result, 0)).same(kindVoid));
 }
 
 function signature(bindings: Bindings, headers: Headers, id: DeclarationId, reports: mut<Reports>): DeclarationId | null {
@@ -55,10 +62,11 @@ function signature(bindings: Bindings, headers: Headers, id: DeclarationId, repo
         reports.report(Finding.plain(issueENTRY03, syntax.span(syntax.child(node, inputs.first)), null));
         return null;
     }
-    const kind = headers.types().kind(headers.types().resultType(header.signature));
-    if (!kind.same(kindVoid)) {
+    const types = headers.types();
+    const result = types.resultType(header.signature);
+    if (!ends(types, result)) {
         const span = syntax.span(data.result.of(node));
-        reports.report(Finding.difference(issueENTRY02, span, null, "Void", typeName(kind)));
+        reports.report(Finding.difference(issueENTRY02, span, null, "Void", typeName(types.kind(result))));
         return null;
     }
     return id;

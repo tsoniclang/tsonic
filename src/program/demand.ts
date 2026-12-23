@@ -329,7 +329,7 @@ export class Demand {
             for (; expanded < this.layouts.count(); expanded += 1) {
                 const type = this.layouts.at(expanded);
                 const site = this.siteOf(headers, type, other);
-                if (!this.layouts.expand(headers, type, site, reports)) return false;
+                if (!this.layouts.expand(headers, type, site, reports) || !this.layouts.paid(site, reports)) return false;
             }
             const type = this.layouts.at(next);
             const site = this.siteOf(headers, type, other);

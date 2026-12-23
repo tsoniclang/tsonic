@@ -37,7 +37,7 @@ console.log(library[name](40, 2));   // 42
 
 ## A program
 
-A program has one exported function called `main`, without parameters and without a result.
+A program has one exported function called `main`, without parameters and without a result. A program that waits for something has [`async function main(): Task<void>`](async.md#a-program-that-waits).
 
 ```ts compiles
 export function main(): void {}
@@ -68,7 +68,6 @@ npx tsonic-js --out out/app --app main.ts shapes.ts drawing.ts
 | `--export NAME` | One of these functions. Repeat it for more. |
 | `--diagnostics COUNT` | Stop after this many errors. The default is 200. |
 | `--worker` | Make output for a worker thread, where a `Mutex` can be used |
-| `--contracts FILE`, `--providers FILE` | Descriptions of external functions |
 
 Options such as `--worker` and `--diagnostics` come before `--out`.
 

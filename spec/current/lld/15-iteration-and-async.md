@@ -96,6 +96,28 @@ It is no prelude ([part 13, section 6](13-modules.md)). The alternative is a kin
 - Constructors, `@drop` and `@finish` cannot be `async`. Arrows cannot be generators.
 - Whether a function is async and whether it is a generator are two facts in one place, for functions, methods and arrows alike. `await` and `yield` depend on these and not on the type of the result: a function that is not `async` can return a `Task`.
 
+### A `main` that waits
+
+*(Decided by Jeswin and agreed with Codex on 2026-12-23. The frontend is built; the start files of the targets are not.)* A program that waits for something begins with a `main` that gives a task:
+
+    export async function main(): Task<void> {
+        const text = await readFile("notes.txt", "utf8");
+        console.log(text);
+    }
+
+- `main` has no inputs and no type parameters, and its result is `void` or exactly `Task<void>`, after names for types are resolved. Every other result is ENTRY02, also `Task<int32>`, `Task<never>`, a task of a task and a task that can be `null`. The type decides, as for every call: a `main` that is not `async` and returns a `Task<void>` is the same for the program.
+- **The start owns the task.** It calls `main` once on the first thread and waits until the task has ended. Nothing of the program is asked again after that. The task and what it owns are released before the program ends.
+- **An error** that `main` throws, before or after its first `await`, ends the program as one from a `main(): void` does: the same text on the error output and the same code.
+- **The end.** Every task has an owner. So after `main` has ended, with or without an error, no task of the program is left. Nothing is stopped by force. What a library keeps open itself, such as a server of Node, keeps the program alive to the same extent as after a `main(): void`.
+- **A wait that nothing can end.** A target reports it as an error if it can establish, while `main` has not ended, that there is no work to run, no result on its way and nothing registered that could bring one. An empty list of ready tasks alone does not show that. As long as something outside is registered, such as a timer or another thread, the program waits, and no target has to find out whether it will ever answer. There is no time limit. Node ends such a program with code 13. The clean-up of the program is not promised then.
+- The task goes on through the ordinary loop of the target (part 9). There is no second way to run it, and a target needs no mark in the program: the result type of the entry says it.
+
+| Layer | What changes |
+| --- | --- |
+| `program/entries` | accepts the two results. The text of ENTRY02 becomes "The application entry must return void or Task<void>." |
+| core, `verify` | nothing. `main` is a function like every other. |
+| start file of a target | reads the result of the entry from its signature, which has the declared one. The `result` slot of an `async` body is the one of its value and does not say it. For `Task<void>` it takes the task once in the ordinary way and waits for it. |
+
 ### How the frontend does it
 
 **Syntax.** `FunctionModifier { word, star }` has the places of `async` and of `*`, each or null. Functions, methods and arrows have the same field for it, and `suspensionOf` in `syntax/production` reads it from any of them. Nothing else asks what kind of function a body is.
@@ -155,7 +177,7 @@ It is no prelude ([part 13, section 6](13-modules.md)). The alternative is a kin
 
 **What waits outside of a slot.** While a body waits, the operation has the task, the sequence or the item. Each of them can go to another thread as a slot can. So SEND01 is at an `await`, a `for await` or a `yield*` whose task or sequence is not `Sendable`, and at a `yield` in an async generator whose item is not. A `yield` in a plain generator hands its item to a caller that runs on the same thread.
 
-**Items that must be finished.** The item between a `yield` and the one who takes it has no owner who could finish it. FINISH02 is at the `yield` of an async generator, and at the step of a loop over an `AsyncSequence` from a library. For an item type that is not known yet the instance decides, as for a value in `Shared` ([part 5](05-generics.md#open-ownership)).
+**Items that must be finished.** The item between a `yield` and the one who takes it has no owner who could finish it. FINISH02 is at the `yield` of an async generator, and at the step of a loop over an `AsyncSequence` from a library. For an item type that is not known yet the instance decides, as for a value in `Shared` ([part 5](05-generics.md#open-ownership)). With `yield* other()` this is one finding, at the statement and with the class. The other sequence is not reported as well, because it is lost for the same reason. In a loop that does `yield move(t)` both are reported: the loop over `plain()` can be closed at every `yield`, whatever is yielded there.
 
 **Release of an item.** An `AsyncSequence` can release an item that nobody took. So the hooks of the item type belong to the body that yields it, as those of the result belong to the body of a task.
 

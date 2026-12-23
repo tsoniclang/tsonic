@@ -3,8 +3,9 @@ import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { namesOf } from "../../bootstrap/statements.mjs";
 import { limits } from "../cases/read.mjs";
-import { namesOf, providersFor } from "./providers.mjs";
+import { providersFor } from "./providers.mjs";
 
 const instance = "project";
 const entries = ["renderMarkdown", "convertData", "renderTemplate", "fillArchetype", "buildSite"];

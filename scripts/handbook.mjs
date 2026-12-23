@@ -78,7 +78,7 @@ async function check(sample) {
     }
     if (!made.ok) return fail(made.text);
     if (mode === "compiles") return;
-    const [expression, wanted] = rest.split(" = ");
+    const cut = rest.lastIndexOf(" = "), expression = rest.slice(0, cut), wanted = rest.slice(cut + 3);
     writeFileSync(join(place, "call.mjs"), caller.replace("EXPRESSION", () => expression.replaceAll("\\", "\\\\").replaceAll('"', '\\"'))
         .replace("WANTED", () => wanted.replaceAll("\\", "\\\\").replaceAll('"', '\\"')) + `import { isDeepStrictEqual, inspect } from "node:util";\nif (!isDeepStrictEqual(result, wanted)) { console.error("is", inspect(result)); process.exitCode = 1; }\n`);
     const ran = await run(["call.mjs"], place);
