@@ -245,7 +245,7 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |
 | signatures/overloads | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |
 | signatures/threads | Collect declaration requirements and propagate demands through fields | a second closed-type transfer algorithm |
-| signatures/external | Match operation offsets and validate modes, writes, callbacks, retention and conditions | loading providers |
+| signatures/external | Match operation offsets and validate modes, writes, retention and conditions | loading providers |
 
 ### Construction and queries
 

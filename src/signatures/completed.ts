@@ -17,7 +17,7 @@ import type { ResultMode } from "../types/origins.js";
 import { inputPosition, type SubstitutionMark, type ValuePosition } from "../types/requirements.js";
 import { ClassType, type ParameterList, type PassingMode, type TypeId, type TypeList, type TypeRow, type Variable } from "../types/type-rows.js";
 
-import { CallableHeader, ClassHeader, FieldHeader, type Header, type Declarations } from "./publication.js";
+import { CallableHeader, ClassHeader, FieldHeader, type Header, type Declarations, type Place } from "./publication.js";
 import { type Contract, Contracts, ClaimSearch } from "./contracts.js";
 import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "./annotations.js";
@@ -230,6 +230,11 @@ export class Headers {
 
     // The contract of a function without a body.
     rules(id: owned<RulesId>): borrow<ExternalRules> { return this.declarations.rules(id); }
+    refuse(this: mut<Headers>, id: RulesId, reason: string): void { this.declarations.refuse(id, reason); }
+
+    split(this: mut<Headers>, id: RulesId, places: owned<List<Place>>): void { this.declarations.split(id, move(places)); }
+    placeCount(id: RulesId): uint32 { return this.declarations.placeCount(id); }
+    place(id: RulesId, index: uint32): Place { return this.declarations.place(id, index); }
 
     // The contract of an application, if it was asked for before.
     applied(rules: RulesId, owner: uint32, actuals: uint32): RulesId | null { return this.declarations.application(rules, owner, actuals); }

@@ -1,0 +1,79 @@
+import { nameItem, nameItems, type SourceProject, stateCalls, stateFact, stateRequires, stateThread } from "../owners/client.mjs";
+import { bindProject, resolveHeaders } from "../owners/client.mjs";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { discovered, entry } from "../fixtures/declarations.ts";
+import { projectOf, root } from "../fixtures/project.ts";
+
+type Statement = (project: SourceProject) => void;
+
+// The function that gets the statement can be called during the operation and later, and its calls can overlap.
+const overlaps = (subject: "input" | "result", position: number): Statement => project => {
+    stateCalls(project, "op", subject, position, true, true, true, false, true);
+    stateFact(project, "op", subject, position, "accepts", "native");
+};
+
+// The findings about the last declaration, and why a program cannot use it.
+function operation(text: string, ...statements: Statement[]) {
+    const project = projectOf([root()], [entry(text)]);
+    nameItems(project, root().instance, root().module, text);
+    nameItem(project, "op", "op");
+    stateFact(project, "op", "whole", 0, "fails", "no");
+    stateThread(project, "op", "any", 0);
+    stateRequires(project, "op", "whole", 0, "nothing", null);
+    for (const state of statements) state(project);
+    const { closure, syntax, reports } = discovered(project);
+    const bindings = bindProject(syntax, closure, reports);
+    assert.ok(bindings);
+    const headers = resolveHeaders(bindings, reports);
+    assert.ok(headers, text);
+    if (reports.hasErrors()) return reports.rejection(bindings.syntax()).diagnostics.map(row => row.code);
+    assert.ok(headers.finishDomains(bindings.syntax(), reports) && headers.finishStorage(bindings, reports));
+    return headers.publish(reports).refusal(bindings.declarationAt(bindings.count() - 1));
+}
+
+const input = (type: string, before = "") => `${before} export declare function op(x: ${type}): void;`;
+const result = (type: string, before = "") => `${before} export declare function op(): ${type};`;
+
+test("a function in a field of a record reaches the library like one in a field of a class", () => {
+    const box = "class Box<T> { value: T; constructor(value: owned<T>) { this.value = move(value); } }";
+    for (const type of ["{ run: () => void }", "{ a: { run: () => void } | null }", "Box<() => void>", "Box<{ run: () => void }>"]) {
+        assert.equal(typeof operation(input(`owned<${type}>`, box)), "string", type);
+        assert.equal(operation(input(`owned<${type}>`, box), overlaps("input", 0)), null, type);
+    }
+    for (const type of ["{ a: int32, b: string }", "{ a: { b: int32 } | null }", "Box<int32>"]) {
+        assert.equal(operation(input(`owned<${type}>`, box)), null, type);
+        assert.deepEqual(operation(input(`owned<${type}>`, box), overlaps("input", 0)), ["EXTERNAL02"], type);
+    }
+});
+
+test("the direction of a function in a record is that of the record", () => {
+    const writer = "(text: mut<string>) => void", held = "class Held { f: " + writer + "; constructor(f: owned<" + writer + ">) { this.f = move(f); } }";
+    const refused = "a function with a `mut` input whose calls can overlap is not supported yet";
+    for (const row of [`{ f: ${writer} }`, "Held"]) {
+        // It comes from the library, so the program calls it.
+        assert.equal(operation(input(`owned<(row: ${row}) => void>`, held), overlaps("input", 0)), null, row);
+        // It goes to the library.
+        assert.equal(operation(input(`owned<() => ${row}>`, held), overlaps("input", 0)), refused, row);
+        assert.equal(operation(input(`owned<${row}>`, held), overlaps("input", 0)), refused, row);
+    }
+    // What the program gives to a function of the library goes to the library.
+    assert.equal(operation(input(`owned<(row: { f: (call: ${writer}) => void }) => void>`), overlaps("input", 0)), refused);
+});
+
+test("the places in a record of the result have the order of the text", () => {
+    const text = result("{ z: (next: owned<() => void>, n: int32) => void, a: (s: string) => void }");
+    assert.equal(typeof operation(text), "string");
+    assert.equal(operation(text, overlaps("result", 0)), null);
+    // The second place is lent, so it breaks two rules: nothing lent is called later, and it is no function.
+    for (const [place, count] of [[1, 2], [2, 2], [3, 1]] as const) {
+        assert.deepEqual(operation(text, overlaps("result", place)), Array(count).fill("EXTERNAL02"), String(place));
+    }
+});
+
+test("a record is opened at each use of its name", () => {
+    const text = result("{ z: H, a: { b: H } | null }", "type H = { f: (next: owned<() => void>) => void };");
+    assert.equal(typeof operation(text, overlaps("result", 0)), "string");
+    assert.equal(operation(text, overlaps("result", 0), overlaps("result", 1)), null);
+    assert.deepEqual(operation(text, overlaps("result", 0), overlaps("result", 1), overlaps("result", 2)), ["EXTERNAL02"]);
+});

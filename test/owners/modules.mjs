@@ -58,6 +58,7 @@ export const modules = {
     "platform/utf8.ts": "decodeSource",
     "platform/vocabulary.ts": "TokenKind TypeKind",
     "project/collection.ts": "Collection",
+    "project/descriptions.ts": "placeItems",
     "project/input-data.ts": "ProjectInput",
     "project/input.ts": "Admitted admitLimits",
     "project/project.ts": "Progress SourceProject",

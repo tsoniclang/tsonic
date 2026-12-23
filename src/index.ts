@@ -162,9 +162,9 @@ export function stateWrites(project: mut<SourceProject>, id: string, subject: st
     state(project, id, "writes", stated(subjectNamed(subject), position, writesNamed(success, error)));
 }
 
-export function stateCalls(project: mut<SourceProject>, id: string, position: uint32, during: boolean, later: boolean,
-    repeated: boolean, foreign: boolean, overlapping: boolean): void {
-    state(project, id, "calls", stated(subjectInput, position, new Calls(during, later, repeated, foreign, overlapping)));
+export function stateCalls(project: mut<SourceProject>, id: string, subject: string, position: uint32, during: boolean,
+    later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean): void {
+    state(project, id, "calls", stated(subjectNamed(subject), position, new Calls(during, later, repeated, foreign, overlapping)));
 }
 
 export function stateRequires(project: mut<SourceProject>, id: string, subject: string, position: uint32, condition: string,

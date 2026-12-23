@@ -12,6 +12,7 @@ import { chargeDependency, chargeHeaders } from "../diagnostics/dimensions.js";
 import { issueKIND03 } from "../diagnostics/codes.js";
 import { kindVoid } from "../types/domains.js";
 import { type ThreadClaim } from "./threads.js";
+import { checkCallbacks } from "./callbacks.js";
 import { checkClass, checkValues, ruleOf } from "./categories.js";
 import { contractOf, ExternalHead } from "./external.js";
 import { declareLayouts } from "./origin-paths.js";
@@ -275,13 +276,19 @@ export class HeaderTasks {
         this.inputs.assertComplete();
         const verified = checkOverloads(bindings, this.table, this.signatures, reports)
             && this.membersReady(bindings, reports)
-            && checkValues(bindings, this.table, this.signatures.annotations, reports);
+            && checkValues(bindings, this.table, this.signatures.annotations, reports)
+            && this.callbacks(bindings, reports);
         if (this.claims === null || this.members.storage.complete) throw new Error("Invalid header completion");
         const valid = verified && this.members.storage.declare(bindings, this.table, this.signatures.annotations, reports)
             && checkCapabilities(bindings, this.table, this.signatures.annotations, this.claims, reports)
             && this.signatures.substitutions.requirements().finishRequirements(this.table, reports);
         this.claims = null;
         return valid;
+    }
+
+    private callbacks(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
+        let headers = this.view();
+        return checkCallbacks(bindings, headers, reports);
     }
 
     finishDomains(this: mut<HeaderTasks>, syntax: Syntax, reports: mut<Reports>): boolean {
