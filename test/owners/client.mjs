@@ -7,7 +7,7 @@ const { owners } = await import(pathToFileURL(join(root, "views.mjs")));
 
 export const {
     AnalysisLimits, Check, EvaluationLimits, ModuleKey, ProjectLimits, SourceLimits, addModule, addRoot, createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule,
-    describeModule, declareItem, referTo, passOn, omitItem, omittedInput, omittedKind, nameItems, nameItem, stateFact, stateWrites,
+    describeModule, declareItem, declareType, declareMember, referTo, passOn, omitItem, omittedInput, omittedKind, nameItems, nameItem, stateFact, stateContains, stateWrites,
     stateCalls, stateRequires, stateThread, stateText, stateNumber, stateTruth,
     PrerequisiteAnswer, arithmeticFails, conversionFails, numericTerm, unaryFails, Calculation, Charge, Closure, Components, Counter, DeclarationId, Finding, Items, Literal, ModuleId,
     NodeId, NumericBits, NumericConversion, NumericOperation, OrderedPositions, PairIndex, ParameterList, Problems, Reports, Scanner,

@@ -35,6 +35,7 @@ A program uses a library of a platform that has no Tsonic source. The target rea
 - Members have ids of their own, inside the entry of their class. If one native function becomes several forms, for example `f()` and `f(x)` for an optional input, each form has its own id that names the form.
 - An **id** is made by the target from the native identity: library, module, owner, name and native signature. It does not depend on what else is described. The compiler compares ids and does not read them.
 - A **subject** is the part of a declaration that a fact is about: the whole, the receiver, an input, a type parameter, the result. Two `mut` inputs have two rows.
+- A function or a class with a body is no description. It is IN10 with the field `declaration`.
 - The text of a module is the list of its declarations. The compiler puts it together and so knows the place of each id. It needs no second parser.
 - A row that is double, that names an unknown id, or that contradicts another row is IN10.
 - A **link** is for the backend: the exact native function, how it is called (function, method, constructor, reading, writing), the native type of each input and of the result, how each is converted, and how an error arrives. The compiler does not get it. `Program` has the id of the operation, and the backend finds the link by it ([interface](11-interface.md)).
@@ -126,6 +127,36 @@ A test compares the selected with the full description: the same program has the
 **What the platform guarantees in general is a statement.** Safe Rust guarantees that a loan goes only where its lifetime allows. Section 6 lists these guarantees. They are the only general statements that a target makes.
 
 Who can state facts: the target from the platform's data, and the author of a native file in `<name>.rules.json` beside the declaration, for this file only. There, a function is named by its name, or by `name(types)` if it has overloads.
+
+**The rules file.** It has the same form for every target. It is an object with one field for each declaration without a body. The name of the field is
+- `name` for a function or a class, and `Class.member` for a member. A constructor is `Class.constructor`.
+- `name(types)` or `Class.member(types)` if the name has overloads. The types are those of the inputs as the source writes them. Blanks do not count.
+
+    {
+      "abs": { "fails": false, "reenters": false, "thread": "any", "requires": "nothing",
+               "inputs": [{ "requires": "minimum" }] },
+      "Buffer": { "category": "handle", "identity": true, "contains": [["nothing"]] },
+      "Buffer.fill(uint8)": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] }
+    }
+
+| Field | Values | Function of the frontend |
+| --- | --- | --- |
+| `fails`, `ends`, `reenters` | `true`, `false` | `stateFact` |
+| `category` of a class | `"value"`, `"owner"`, `"handle"`, `"view"` | `stateFact` |
+| `identity`, `sendable`, `shareable` of a class | `true`, `false` | `stateFact` |
+| `contains` of a class | a list of `["nothing"]`, `["parameter", name]` and `["loan", origin, "read"]` or `["loan", origin, "mut"]` | `stateContains` |
+| `thread` | `"any"`, `"program"`, or `{ "input": 0 }` | `stateThread` |
+| `requires`, also of an input | `"nothing"`, `"minimum"`, or `{ "text": "…" }` | `stateRequires` |
+| `receiver` of a member | the facts of an input, about the object itself | |
+| `inputs` | a list with one object for each input, without the receiver | |
+| `keeps` of an input | `true`, `false` | `stateFact` |
+| `escapes` of an input | `"no"`, `"result"` | `stateFact` |
+| `accepts` of an input | `"no"`, `"native"`, `"passes"` | `stateFact` |
+| `writes` of an input | two of `"none"`, `"contents"`, `"replace"`: after success, after an error | `stateWrites` |
+| `calls` of an input | a list with some of `"during"`, `"later"`, `"repeated"`, `"foreign"`, `"overlapping"` | `stateCalls` |
+| `values` of an input | a list of texts, numbers or truth values | `stateText`, `stateNumber`, `stateTruth` |
+
+The command that reads the file refuses another field or another value. Everything else is a rule of the frontend: a name that fits no declaration or several is IN10, a fact that is missing or does not fit is EXTERNAL01 or EXTERNAL02, and a declaration without rules is EXTERNAL01.
 
 ## 5. Four categories of a class
 
