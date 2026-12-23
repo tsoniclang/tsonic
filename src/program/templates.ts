@@ -93,7 +93,8 @@ class Proof {
 
     prove(this: mut<Proof>, headers: mut<Headers>, group: mut<Demand>, work: mut<ProofWork>,
         sources: mut<Sources>, reports: mut<Reports>): boolean {
-        if (!this.collect(headers, group, work, sources, reports)) return false;
+        const before = reports.findingCount();
+        if (!this.collect(headers, group, work, sources, reports) || reports.findingCount() !== before) return false;
         const constants: borrow<Arena<Constant>> = this.shared.constants;
         const facts = new Facts(headers, group);
         const effects = work.pending.effects(facts, constants, constants, reports);
@@ -106,14 +107,14 @@ class Proof {
             if (open === null) continue;
             const code = groups.check(move(open), constants, demands, threads, reports);
             if (reports.stopped()) return false;
-            if (code === null || reports.hasErrors()) continue;
+            if (code === null || reports.findingCount() !== before) continue;
             const range = work.ranges.at(new Id<Range>(i));
             const position = this.bodies.add(new Template(move(code), constants, range));
             if (!position.same(new Id<Template>(i))) throw new Error("Missing verified template");
         }
         groups.convert(constants, demands);
         demands.solve(reports);
-        return !reports.stopped() && !reports.hasErrors();
+        return !reports.stopped() && reports.findingCount() === before;
     }
 }
 

@@ -72,7 +72,12 @@ export class Execution {
     // A previous request for a header input already paid for its evaluation.
     private previous(this: mut<Execution>, headers: Headers): void {
         for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
-            const term = headers.term(this.requests.at(i));
+            const owner = this.requests.at(i);
+            if (this.requests.refused(owner)) {
+                this.failed.insert(i, 0, 0);
+                continue;
+            }
+            const term = headers.term(owner);
             if (term === null) continue;
             const type = headers.types().staticDomain(term);
             if (type === null) throw new Error("Missing domain of a header input");
@@ -244,6 +249,15 @@ export class Constants {
     constructor(requests: owned<Initializers>, evaluations: owned<Evaluations>) {
         this.requests = move(requests);
         this.evaluations = move(evaluations);
+    }
+
+    independent(this: mut<Constants>, bindings: Bindings, headers: mut<Headers>, bodies: mut<Bodies>,
+        reports: mut<Reports>): void {
+        let group = new Demand(bindings, false);
+        let code = new ProgramRows();
+        if (!this.requests.verify(headers, bodies, group, code, reports)) return;
+        let execution = new Execution(bindings, this.requests, move(code));
+        execution.evaluate(headers, this.evaluations, reports);
     }
 
     finish(this: mut<Constants>, demand: mut<Demand>, headers: mut<Headers>, bodies: mut<Bodies>, rows: mut<ProgramRows>,

@@ -163,4 +163,18 @@ export function checkConstants(client, check, accepted) {
         assert.deepEqual(result.diagnostics.map(d => [d.code, where(d.site), d.related.map(where)]),
             [["CONST02", "f", ["g()", "f()"]]]);
     });
+
+    test("independent faults survive a binding failure and failed inputs never repeat their report", () => {
+        const text = `
+            const a = b; const b = 1 / 0; const c = b;
+            const d = missing; const e = d; const f = e;
+            const g: int32 = unknown; const h = g;
+            const i = 3 % 0;
+            export function run(): void {}
+        `;
+        const result = check({ "entry.ts": text });
+        assert.equal(result.program, null);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),
+            [["CONST04", "a"], ["BIND04", "missing"], ["BIND04", "unknown"], ["CONST04", "i"]]);
+    });
 }

@@ -25,6 +25,15 @@ export function compile(bindings: Bindings, roots: Roots, reports: mut<Reports>)
     if (evaluations === null) return null;
     let requests = new Initializers();
     if (!requests.prepare(bindings, tasks, reports)) return null;
+    if (reports.hasErrors()) {
+        const next = requests.remaining(bindings);
+        if (next !== null) {
+            let headers = tasks.available(next);
+            let rest = new Constants(move(requests), move(evaluations));
+            rest.independent(bindings, headers, bodies, reports);
+        }
+        return null;
+    }
     let constants = new Constants(move(requests), move(evaluations));
     if (!tasks.finishDomains(syntax, reports) || !tasks.finishStorage(bindings, reports)) return null;
     if (reports.hasErrors() || reports.stopped()) return null;
@@ -44,7 +53,7 @@ export function compile(bindings: Bindings, roots: Roots, reports: mut<Reports>)
     if (!constants.finish(demand, headers, bodies, rows, reports)) return null;
     if (!bodies.collect(bindings, headers, demand, rows, reports)) return null;
     if (!demand.contracts(headers, reports)) return null;
-    bodies.finish(bindings, headers, demand, rows, reports);
+    bodies.finish(0, headers, demand, rows, reports);
     if (reports.hasErrors() || reports.stopped()) return null;
     const locations = sites(syntax, rows.modules, reports);
     if (locations === null) return null;
