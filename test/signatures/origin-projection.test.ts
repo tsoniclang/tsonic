@@ -73,3 +73,13 @@ test("substitution drops the empty field alone in a mixed result", () => {
     assert.equal(remaining.at(0).access.read(), true);
     assert.equal(image.position, closed.position);
 });
+
+test("a nullable requirement keeps a shared origin only when its closed arm carries a loan", () => {
+    for (const value of ["int32", "View"]) {
+        const { reports } = resolved(classes + `
+            interface Source<T> { next(): T | null; }
+            class Counter implements Source<${value}> { next(): ${value} | null { return null; } }
+        `);
+        assert.equal(reports.errorCount(), 0, value);
+    }
+});
