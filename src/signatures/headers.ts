@@ -167,7 +167,7 @@ export class HeaderTasks {
                     }
                 }
                 if (role.same(routineExternalFunction) && !this.external.check(syntax, definition, this.table, type, reports)) {
-                    return false;
+                    return !reports.stopped();
                 }
             }
             if (reports.findingCount() !== before) return true;
@@ -185,6 +185,11 @@ export class HeaderTasks {
     available(this: mut<HeaderTasks>, request: NeedConstant): origins<Headers, this> {
         this.signatures.requireOpen();
         if (this.inputs.pending(request.constant)) throw new Error("Pending initializer type");
+        return new Headers(this.table, this.rows, this.signatures, this.conformance.evidence, this.claimed);
+    }
+
+    // For bodies that mention only completed records, after a stage was refused.
+    unfinished(this: mut<HeaderTasks>): origins<Headers, this> {
         return new Headers(this.table, this.rows, this.signatures, this.conformance.evidence, this.claimed);
     }
 

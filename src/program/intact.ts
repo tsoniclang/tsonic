@@ -1,0 +1,176 @@
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
+import { chargeDependency } from "../diagnostics/dimensions.js";
+import type { Reports } from "../diagnostics/reports.js";
+import type { Declaration, DeclarationId } from "../names/declaration.js";
+import { typeParameters } from "../names/inputs.js";
+import { bodyOf } from "../names/locals.js";
+import type { Bindings } from "../names/scopes.js";
+import { ClassValue, ConstantValue, DeclaredType, Family } from "../names/symbol.js";
+import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import type { HeaderTasks } from "../signatures/headers.js";
+import type { Span } from "../source/span.js";
+import { ModuleConstant } from "../syntax/declaration.js";
+import { constructorNameRole, decoratorNameRole, operatorBaseName, typeHeadName, typeNameRole, valueNameRole } from "../syntax/leaves.js";
+import type { Node, NodeId } from "../syntax/node.js";
+import { Identifier } from "../syntax/production.js";
+
+// What a finding reaches. The header of a declaration includes the value of a constant.
+const wrongBody: uint32 = 1;
+const wrongHeader: uint32 = 2;
+const nothing: uint32 = 0xffff_ffff;
+
+// `user` mentions a declaration, in its header or only in its body.
+class Mention implements ImplicitlyCopyable {
+    readonly user: DeclarationId;
+    readonly header: boolean;
+    readonly next: uint32;
+
+    constructor(user: DeclarationId, header: boolean, next: uint32) {
+        this.user = user;
+        this.header = header;
+        this.next = next;
+    }
+}
+
+function covers(outer: Span, inner: Span): boolean {
+    return outer.key().compare(inner.key()) === 0 && outer.start() <= inner.start() && inner.end() <= outer.end();
+}
+
+// Which declarations can be relied on after a finding.
+export class Intact {
+    private levels: Uint32Vector;
+    // 1 for a body that is not checked.
+    private blocked: Uint32Vector;
+    private latest: Uint32Vector;
+    private mentions: List<Mention>;
+    private work: IdList<Declaration>;
+
+    private constructor(count: uint32) {
+        this.levels = new Uint32Vector(count);
+        this.blocked = new Uint32Vector(count);
+        this.latest = new Uint32Vector(count);
+        this.mentions = createList<Mention>();
+        this.work = new IdList<Declaration>();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            this.levels.append(0);
+            this.blocked.append(0);
+            this.latest.append(nothing);
+        }
+    }
+
+    header(id: DeclarationId): boolean { return this.levels.at(id.position) < wrongHeader; }
+    // The declaration, and everything that its code can reach.
+    whole(id: DeclarationId): boolean { return this.levels.at(id.position) === 0; }
+    body(id: DeclarationId): boolean { return this.blocked.at(id.position) === 0; }
+
+    private refuse(this: mut<Intact>, id: DeclarationId, level: uint32): void {
+        if (this.levels.at(id.position) >= level) return;
+        this.levels.replace(id.position, level);
+        this.work.append(id);
+    }
+
+    private mention(this: mut<Intact>, used: DeclarationId, user: DeclarationId, header: boolean): void {
+        const next = this.latest.at(used.position);
+        this.latest.replace(used.position, rowCount(this.mentions));
+        appendRow(this.mentions, new Mention(user, header, next));
+    }
+
+    // A type name without a declaration has the finding at an import, or here.
+    private typeName(this: mut<Intact>, bindings: Bindings, id: DeclarationId, node: NodeId, header: boolean): void {
+        if (bindings.originTerm(node)) return;
+        const target = bindings.typeTarget(node);
+        if (is<DeclaredType>(target)) this.mention(target.owner, id, header);
+        if (target !== null) return;
+        const source = bindings.inputSource(node);
+        if (is<ConstantValue>(source)) this.mention(source.owner, id, header);
+        if (source !== null || bindings.wildcardOwner(node) !== null) return;
+        this.blocked.replace(id.position, 1);
+        this.refuse(id, header ? wrongHeader : wrongBody);
+    }
+
+    private valueName(this: mut<Intact>, bindings: Bindings, id: DeclarationId, node: NodeId, header: boolean): void {
+        const value = bindings.value(node);
+        if (is<ConstantValue>(value)) this.mention(value.owner, id, header);
+        else if (is<ClassValue>(value)) this.mention(value.owner, id, header);
+        else if (is<Family>(value)) {
+            for (let i: uint32 = 0; i < value.count(); i += 1) this.mention(bindings.overload(value, i), id, header);
+        }
+    }
+
+    private names(this: mut<Intact>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): void {
+        const syntax = bindings.syntax();
+        const definition = bindings.definition(id);
+        const body = bodyOf(syntax, definition);
+        const parent = bindings.parent(id);
+        if (parent !== null) {
+            this.mention(id, parent, true);
+            this.mention(parent, id, false);
+        }
+        const member = id.position + 1;
+        const nested = member < bindings.count() && syntax.belongsTo(member, id.position);
+        const end = nested ? syntax.definition(member).position : bindings.extent(id);
+        if (!reports.admitWork(chargeDependency, end - definition.position, syntax.span(definition))) return;
+        for (let position = definition.position; position < end; position += 1) {
+            const node = new Id<Node>(position);
+            const data = syntax.production(node);
+            if (!is<Identifier>(data)) continue;
+            const header = body === null || position < body.position;
+            const role = data.role;
+            if (role.same(typeNameRole) || role.same(typeHeadName)) this.typeName(bindings, id, node, header);
+            else if (role.same(valueNameRole) || role.same(constructorNameRole) || role.same(operatorBaseName)
+                || role.same(decoratorNameRole)) this.valueName(bindings, id, node, header);
+        }
+    }
+
+    // The innermost declaration around a finding. A finding at an import belongs to none.
+    private locate(this: mut<Intact>, bindings: Bindings, span: Span, reports: mut<Reports>): void {
+        const syntax = bindings.syntax();
+        if (!reports.admitWork(chargeDependency, bindings.count(), span)) return;
+        let found: DeclarationId | null = null;
+        for (let i: uint32 = 0; i < bindings.count(); i += 1) if (covers(syntax.span(syntax.definition(i)), span)) found = bindings.declarationAt(i);
+        if (found === null) return;
+        const definition = bindings.definition(found);
+        const body = bodyOf(syntax, definition);
+        const inside = body !== null && span.start() >= syntax.span(body).start();
+        const binders = typeParameters(syntax, definition);
+        if (inside || (binders !== null && covers(syntax.span(binders), span))) this.blocked.replace(found.position, 1);
+        this.refuse(found, inside ? wrongBody : wrongHeader);
+    }
+
+    private spread(this: mut<Intact>): void {
+        while (this.work.count() !== 0) {
+            const used = this.work.pop();
+            const level = this.levels.at(used.position);
+            let position = this.latest.at(used.position);
+            while (position !== nothing) {
+                const mention: Mention = rowAt(this.mentions, position);
+                if (level === wrongHeader) this.blocked.replace(mention.user.position, 1);
+                this.refuse(mention.user, mention.header ? level : wrongBody);
+                position = mention.next;
+            }
+        }
+    }
+
+    static after(bindings: Bindings, tasks: HeaderTasks, reports: mut<Reports>): Intact {
+        let result = new Intact(bindings.count());
+        const syntax = bindings.syntax();
+        for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+            const id = bindings.declarationAt(i);
+            const data = syntax.production(bindings.definition(id));
+            // An inferred type comes from the value, and the value has its own findings.
+            const inferred = is<ModuleConstant>(data) && data.annotation === null;
+            if (!inferred && tasks.at(id) === null) result.refuse(id, wrongHeader);
+            result.names(bindings, id, reports);
+        }
+        const count = reports.findingCount();
+        for (let i: uint32 = 0; i < count; i += 1) {
+            const span = reports.spanAt(i);
+            result.locate(bindings, span, reports);
+        }
+        result.spread();
+        return move(result);
+    }
+}

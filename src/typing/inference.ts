@@ -6,12 +6,16 @@ import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { typeParameters } from "../names/inputs.js";
-import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import type { DeclarationId } from "../names/declaration.js";
+import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
-import type { Node, NodeId } from "../syntax/node.js";
+import type { NodeId } from "../syntax/node.js";
+import { kindCallable, kindUnion } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
-import { Application, ClassType, InterfaceType, LibraryType, Signature, type TypeId, type TypeList, type TypeRow,
+import { Application, ClassType, InterfaceType, LibraryType, PassingMode, Signature, type TypeId, type TypeList, type TypeRow,
     Variable } from "../types/type-rows.js";
+import { parameterCount, written } from "./arrows.js";
 import { Argument, type PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import type { Selected } from "./targets.js";
@@ -26,16 +30,78 @@ function sameHead(types: Types, pattern: TypeId, actual: TypeId): boolean {
     return is<Application>(p) && is<Application>(a) && p.head.same(a.head);
 }
 
+// A slot without a site has no type yet.
+class Slot implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly site: NodeId | null;
+    readonly literal: boolean;
+
+    constructor(type: TypeId, site: NodeId | null, literal: boolean) {
+        this.type = type;
+        this.site = site;
+        this.literal = literal;
+    }
+}
+
+// What the parameters of one declaration stand for in a call.
+class Slots {
+    private readonly declaration: DeclarationId;
+    private readonly written: uint32;
+    private rows: List<Slot>;
+    filled: uint32;
+
+    constructor(declaration: DeclarationId, written: uint32) {
+        this.declaration = declaration;
+        this.written = written;
+        this.rows = createList<Slot>();
+        this.filled = 0;
+    }
+
+    append(this: mut<Slots>, slot: Slot): void {
+        if (slot.site !== null) this.filled += 1;
+        appendRow(this.rows, slot);
+    }
+
+    count(): uint32 { return rowCount(this.rows); }
+    at(position: uint32): Slot { return rowAt(this.rows, position); }
+
+    copy(): Slots {
+        let result = new Slots(this.declaration, this.written);
+        for (let i: uint32 = 0; i < this.count(); i += 1) result.append(this.at(i));
+        return move(result);
+    }
+
+    variable(types: Types, pattern: TypeId): uint32 | null {
+        const shape = types.at(pattern).shape;
+        if (!is<Variable>(shape) || !shape.declaration.same(this.declaration)) return null;
+        return shape.position < this.written ? null : shape.position;
+    }
+
+    // False if the slot is something else already. A literal gives way to every other evidence.
+    bind(this: mut<Slots>, position: uint32, type: TypeId, site: NodeId, literal: boolean): boolean {
+        const slot = this.at(position);
+        if (slot.site !== null) return (literal && !slot.literal) || slot.type.same(type);
+        this.filled += 1;
+        exchangeRow(this.rows, position, new Slot(type, site, literal));
+        return true;
+    }
+}
+
 // An equation can contain a shared type graph. Expand each pair at most once for this operand.
 class Equations {
-    patterns: TypeList;
-    values: TypeList;
+    private patterns: TypeList;
+    private values: TypeList;
     private seen: PairIndex;
+    private readonly site: NodeId;
+    // Whether a part is something else than the pattern asks for. A single parameter leaves that to the final check.
+    misfit: boolean;
 
-    constructor() {
+    constructor(site: NodeId) {
         this.patterns = new IdList<TypeRow>();
         this.values = new IdList<TypeRow>();
         this.seen = new PairIndex();
+        this.site = site;
+        this.misfit = false;
     }
 
     add(this: mut<Equations>, pattern: TypeId, actual: TypeId): void {
@@ -44,9 +110,28 @@ class Equations {
         this.values.append(actual);
     }
 
-    expand(this: mut<Equations>, types: Types, pattern: TypeId, actual: TypeId, site: Span, reports: mut<Reports>): boolean {
+    // The written parts of an arrow. The others say nothing.
+    arrow(this: mut<Equations>, context: Context, pattern: TypeId, arrow: NodeId): void {
+        const types = context.headers.types();
+        const count = parameterCount(context, arrow);
+        if (!types.kind(pattern).same(kindCallable) || types.parameterCount(pattern) !== count) {
+            this.misfit = true;
+            return;
+        }
+        for (let i: uint32 = 0; i <= count; i += 1) {
+            const part = written(context, arrow, i);
+            if (part === null) continue;
+            const result = i === count;
+            const access = result ? new PassingMode(types.resultBinding(pattern).access) : types.parameterAccess(pattern, i);
+            if (access.same(part.access)) this.add(result ? types.resultType(pattern) : types.parameterType(pattern, i), part.type);
+            else this.misfit = true;
+        }
+    }
+
+    private expand(this: mut<Equations>, types: Types, pattern: TypeId, actual: TypeId, site: Span, reports: mut<Reports>): boolean {
         const p = types.at(pattern).shape;
         const a = types.at(actual).shape;
+        this.misfit = this.misfit || !matches(types, pattern, actual);
         if (is<Signature>(p) && is<Signature>(a)) {
             const count = p.inputs.count;
             if (count !== a.inputs.count) return true;
@@ -64,79 +149,155 @@ class Equations {
         }
         return true;
     }
+
+    // False if a slot would have two types.
+    solve(this: mut<Equations>, context: Context, slots: mut<Slots>, reports: mut<Reports>): boolean {
+        const types = context.headers.types();
+        const span = context.bindings.syntax().span(this.site);
+        while (this.patterns.count() !== 0) {
+            const left = this.patterns.pop();
+            const right = this.values.pop();
+            if (!types.open(left)) {
+                if (!left.same(right)) this.misfit = true;
+                continue;
+            }
+            if (!reports.admitWork(chargeCandidate, 1, span)) return false;
+            const slot = slots.variable(types, left);
+            if (slot !== null) {
+                if (!slots.bind(slot, right, this.site, false)) return false;
+            } else if (!this.expand(types, left, right, span, reports)) return false;
+        }
+        return true;
+    }
+}
+
+// Whether the outermost form of an open pattern is that of the type.
+function matches(types: Types, pattern: TypeId, actual: TypeId): boolean {
+    if (pattern.same(actual)) return true;
+    const p = types.at(pattern).shape;
+    if (!is<Signature>(p)) return sameHead(types, pattern, actual) && types.argumentCount(pattern) === types.argumentCount(actual);
+    const a = types.at(actual).shape;
+    if (!is<Signature>(a) || p.inputs.count !== a.inputs.count) return false;
+    for (let i: uint32 = 0; i < p.inputs.count; i += 1) {
+        if (!types.parameterAccess(pattern, i).same(types.parameterAccess(actual, i))) return false;
+    }
+    const access = types.resultBinding(pattern).access;
+    if (!access.same(types.resultBinding(actual).access)) return false;
+    return access.value() || types.resultBindingId(pattern).same(types.resultBindingId(actual));
+}
+
+// A function at a parameter that is a union with an open arm. The arm is not known yet.
+class Site implements ImplicitlyCopyable {
+    readonly pattern: TypeId;
+    // The type of the value, or the arrow that waits.
+    readonly operand: TypeId | NodeId;
+    readonly node: NodeId;
+
+    constructor(pattern: TypeId, operand: TypeId | NodeId, node: NodeId) {
+        this.pattern = pattern;
+        this.operand = operand;
+        this.node = node;
+    }
+
+    fits(context: Context, arm: TypeId, slots: mut<Slots>, reports: mut<Reports>): boolean {
+        const types = context.headers.types();
+        const position = slots.variable(types, arm);
+        const slot = position === null ? null : slots.at(position);
+        // It can still become a function type.
+        if (slot !== null && slot.site === null) return true;
+        const pattern = slot === null ? arm : slot.type;
+        let work = new Equations(this.node);
+        const operand = this.operand;
+        if (is<Id<TypeRow>>(operand)) work.add(pattern, operand);
+        else work.arrow(context, pattern, operand);
+        return work.solve(context, slots, reports) && !work.misfit;
+    }
 }
 
 export class Inference {
     private readonly call: PartialCall;
-    private actuals: TypeList;
-    private evidence: PairIndex;
+    private slots: Slots;
+    private sites: List<Site>;
 
     constructor(types: Types, call: PartialCall) {
         this.call = call;
-        this.actuals = new IdList<TypeRow>();
-        this.evidence = new PairIndex();
+        this.slots = new Slots(call.callee.declaration, call.written);
+        this.sites = createList<Site>();
         const pattern = call.pattern.actuals;
-        for (let i: uint32 = 0; i < pattern.count; i += 1) this.actuals.append(types.argument(pattern, i));
-    }
-
-    private variable(types: Types, pattern: TypeId): uint32 | null {
-        const shape = types.at(pattern).shape;
-        if (!is<Variable>(shape) || !shape.declaration.same(this.call.callee.declaration)) return null;
-        return shape.position < this.call.written ? null : shape.position;
-    }
-
-    private bind(this: mut<Inference>, slot: uint32, type: TypeId, site: NodeId, literal: boolean): boolean {
-        const first = this.evidence.lookup(slot, 0);
-        if (first !== null) {
-            if (literal && this.evidence.lookup(slot, 1) === null) return true;
-            return this.actuals.at(slot).same(type);
-        }
-        this.evidence.insert(slot, 0, site.position);
-        if (literal) this.evidence.insert(slot, 1, site.position);
-        this.actuals.replace(slot, type);
-        return true;
+        for (let i: uint32 = 0; i < pattern.count; i += 1) this.slots.append(new Slot(types.argument(pattern, i), null, false));
     }
 
     literal(this: mut<Inference>, types: Types, pattern: TypeId, type: TypeId, site: NodeId): boolean {
-        const slot = this.variable(types, pattern);
-        return slot === null || this.bind(slot, type, site, true);
+        const slot = this.slots.variable(types, pattern);
+        return slot === null || this.slots.bind(slot, type, site, true);
     }
 
-    match(this: mut<Inference>, context: Context, pattern: TypeId, value: TypeId, site: NodeId,
+    // `operand` is the type of a value or an arrow that waits.
+    match(this: mut<Inference>, context: Context, pattern: TypeId, operand: TypeId | NodeId, site: NodeId,
         reports: mut<Reports>): boolean {
         const types = context.headers.types();
-        const span = context.bindings.syntax().span(site);
-        let work = new Equations();
-        work.add(pattern, value);
-        while (work.patterns.count() !== 0) {
-            const left = work.patterns.pop();
-            const right = work.values.pop();
-            if (!types.open(left)) continue;
-            if (!reports.admitWork(chargeCandidate, 1, span)) return false;
-            const slot = this.variable(types, left);
-            if (slot !== null) {
-                if (!this.bind(slot, right, site, false)) return false;
-            } else if (!work.expand(types, left, right, span, reports)) return false;
+        if (!types.open(pattern)) return true;
+        const value = is<Id<TypeRow>>(operand) ? operand : null;
+        if (types.kind(pattern).same(kindUnion) && (value === null || types.kind(value).same(kindCallable))) {
+            appendRow(this.sites, new Site(pattern, operand, site));
+            return true;
         }
+        let work = new Equations(site);
+        if (is<Id<TypeRow>>(operand)) work.add(pattern, operand);
+        else work.arrow(context, pattern, operand);
+        return work.solve(context, this.slots, reports);
+    }
+
+    // Whether the site needs no other round.
+    private decided(this: mut<Inference>, context: Context, site: Site, reports: mut<Reports>): boolean {
+        const types = context.headers.types();
+        const count = types.alternativeCount(site.pattern);
+        if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(site.node))) return true;
+        let found: Slots | null = null;
+        for (let arm: uint32 = 0; arm < count; arm += 1) {
+            let slots = this.slots.copy();
+            if (!site.fits(context, types.alternative(site.pattern, arm), slots, reports)) continue;
+            if (found !== null) return false;
+            found = move(slots);
+        }
+        // The check of the argument explains why no arm fits.
+        if (found !== null) this.slots = move(found);
         return true;
+    }
+
+    settle(this: mut<Inference>, context: Context, reports: mut<Reports>): void {
+        let progress = true;
+        while (progress && !reports.stopped()) {
+            const before = this.slots.filled;
+            let rest = createList<Site>();
+            for (let i: uint32 = 0; i < rowCount(this.sites); i += 1) {
+                const site: Site = rowAt(this.sites, i);
+                if (!this.decided(context, site, reports)) appendRow(rest, site);
+            }
+            this.sites = move(rest);
+            progress = this.slots.filled !== before;
+        }
     }
 
     complete(context: mut<Context>, node: NodeId, reports: mut<Reports>): Selected | null {
         const declaration = this.call.callee.declaration;
         const list = typeParameters(context.bindings.syntax(), context.bindings.definition(declaration));
         if (list === null) throw new Error("Missing type parameters");
-        for (let i = this.call.written; i < this.actuals.count(); i += 1) {
+        let actuals = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < this.slots.count(); i += 1) {
+            const slot = this.slots.at(i);
+            actuals.append(slot.type);
+            if (i < this.call.written) continue;
             const syntax = context.bindings.syntax();
             const binder = syntax.child(list, i);
-            const source = this.evidence.lookup(i, 0);
-            if (source === null) {
+            const site = slot.site;
+            if (site === null) {
                 reports.report(Finding.plain(issueCALL06, syntax.span(node), syntax.span(binder)));
                 return null;
             }
-            const site = new Id<Node>(source);
-            const valid = new Argument(declaration, i).check(context, this.actuals.at(i), site, binder, reports);
+            const valid = new Argument(declaration, i).check(context, slot.type, site, binder, reports);
             if (valid === null) return null;
         }
-        return this.call.callee.apply(context, node, this.actuals, reports);
+        return this.call.callee.apply(context, node, actuals, reports);
     }
 }

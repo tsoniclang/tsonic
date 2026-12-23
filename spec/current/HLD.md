@@ -264,6 +264,10 @@ Example of the intended style (lowering/coalesce.ts):
 - A constructor that calls a method before all fields are set, as in `this.height = this.area()`, gets FIELD03 at `this.area`, the place that needs the whole object.
 - For `const x = true || input`, a rejected `comptime(x)` identifies the runtime input `input`. This location stays the same if an earlier `if (x)` tested the value. In that case 0.2.0 pointed to the whole initializer.
 - If neither operand fits a declared operator, each has its own CALL03, as in a call. The previous compiler reported the first one.
+- After a refused declaration, a body that mentions it, also through other declarations, is not checked until the declaration is right. All other bodies still get their type findings. The previous compiler checked every body and could report what only follows from the first error. ([Evaluation](lld/07-evaluation.md#independent-failures))
+- A refused expression gives one finding. The previous compiler could add another one for its type arguments, for example KIND03 at the `4` in `FixedArray<boolean, 4>` if `FixedArray` is not imported, or for the arguments of a call whose function is unknown.
+- After `x += f(x)` the place `x` has the type of the result, also if the assignment itself is refused. The previous compiler took it as unknown.
+- In the choice between candidates, a missing return in the body of an arrow does not count if the body asks for a `comptime` answer that is not known yet. Two candidates that both stay are CALL04. The previous compiler reported CALL03 for some of these.
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
 ## 12. Order of work

@@ -149,6 +149,9 @@ export class Reports {
         return rowAt(this.findings, count - 1).code();
     }
 
+    spanAt(position: uint32): Span { return rowAt(this.findings, position).span; }
+    codeAt(position: uint32): DiagnosticCode { return rowAt(this.findings, position).code(); }
+
     refusedDimension(): Dimension | null {
         return this.refusal === null ? null : this.refusal.usage.dimension.name;
     }

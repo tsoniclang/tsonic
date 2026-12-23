@@ -330,6 +330,25 @@ A failed source blocks the declarations waiting on its type. Mark those declarat
 
 When typing has already refused the project, keep the complete diagnostics and all charges. Use the existing view of a completed prerequisite to check the other private roots. Record the count of findings at the start of private verification. Only a group with no additional finding can run. The failed project cannot publish its headers, constants or bodies. Stop immediately on a limit.
 
+A refused declaration does not hide what is wrong elsewhere. `program/intact` computes once, after the stage that failed, which declarations can be relied on. A declaration is **intact** if
+
+- its header is published,
+- no finding lies in it, except in its body,
+- every declaration that it mentions outside of its body is intact, and
+- for a class or an interface, all its members are intact.
+
+The initializer of a module constant belongs to the declaration, because its type or value can depend on it. A type name that no declaration was found for counts like a mention of a refused one. The result is the largest set with these properties: start with the declarations that have a finding or no header, then follow the mentions backwards.
+
+`program/remaining` then checks the types of each body that has not been checked, whose own header is published, that has no finding from the names, and that together with its header and its class mentions only intact declarations. A module initializer follows the same rule before it gets a request. A body that is not checked says nothing, also not that it was left out. For example, in
+
+```ts
+function wrong(): Missing { … }          // BIND02
+function user(): int32 { wrong(); return true; }   // not checked
+function other(): int32 { return true; } // BODY02
+```
+
+only `user` waits until `wrong` is right. The rule needs no special case in typing: whatever a checked body asks for exists. Only the types are checked. Ownership, failure and loans need the code of callees, so their findings come when every declaration is right. If a function that an initializer calls is not intact, the remaining initializers are not evaluated.
+
 ### Free places in a required operand
 
 A private root can have capture slots and no environment. A selected operand may refer to parameters, mutable places or enclosing locals whose initializers do not establish a closed scalar. For these, allocate one capture per original region. Keep the declaration, region, type and mode solely for verification. No runtime storage or input is supplied. A closed scalar or a completed request instead supplies its own constant. The ordinary grant and ownership checks include every branch of the operand. A private root has no call target. Its capture demands have no caller that could transfer them to an enclosing function.

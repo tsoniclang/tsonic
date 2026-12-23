@@ -19,6 +19,7 @@ import type { TypedBody, TypedRows } from "../typing/body.js";
 import { ArrowBodies, checkBody } from "../typing/check.js";
 import { Context, Unit, unwritten } from "../typing/context.js";
 import { declaredOwner } from "../typing/targets.js";
+import { Trials } from "../typing/trials.js";
 import type { Demand } from "./demand.js";
 import { ResolvedTargets } from "./targets.js";
 
@@ -73,7 +74,8 @@ export function request(bindings: Bindings, headers: mut<Headers>, id: Declarati
     if (!is<ModuleConstant>(data)) throw new Error("Expected a module initializer");
     const unit = new Unit(id, null, headers.types().existingPrimitive(kindVoid));
     const bodies = new ArrowBodies();
-    let context = new Context(bindings, headers, bodies, unit);
+    let trials = new Trials();
+    let context = new Context(bindings, headers, bodies, trials, unit);
     const body = initializer(context, node, data, reports);
     if (body === null) return null;
     return new Source(id, move(body));
@@ -89,7 +91,8 @@ export function check(bindings: Bindings, headers: mut<Headers>, id: Declaration
     const result = headers.bodyResult(id);
     if (result === null) return unwritten(node);
     const bodies = new ArrowBodies();
-    let context = new Context(bindings, headers, bodies, new Unit(id, null, result));
+    let trials = new Trials();
+    let context = new Context(bindings, headers, bodies, trials, new Unit(id, null, result));
     const body = checkBody(context, reports);
     return body === null ? null : new Source(id, move(body));
 }

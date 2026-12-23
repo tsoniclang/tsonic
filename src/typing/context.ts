@@ -11,6 +11,7 @@ import { kindAbsence, kindBoolean, kindFloat32, kindFloat64, kindInt8, kindInt16
 import type { Types } from "../types/formation.js";
 import type { BodyResult, TypedBody, TypedRows } from "./body.js";
 import { Narrowing } from "./narrowing.js";
+import type { Trials } from "./trials.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 
 // Literal defaults and conversion targets need not occur in a written signature.
@@ -58,11 +59,13 @@ export class Context {
     flow: Narrowing;
     exits: Routes<Region, TypeRow>;
     readonly bodies: borrow<Bodies, bodies>;
+    trials: mut<Trials, trials>;
     readonly declaration: DeclarationId;
     readonly arrow: NodeId | null;
     readonly result: TypeId;
 
-    constructor(bindings: Bindings, headers: mut<Headers>, bodies: Bodies, unit: Unit) {
+    constructor(bindings: Bindings, headers: mut<Headers>, bodies: Bodies, trials: mut<Trials>, unit: Unit) {
+        this.trials = trials;
         this.bindings = bindings;
         this.headers = headers;
         this.flow = new Narrowing();
