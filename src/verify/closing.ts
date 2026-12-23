@@ -10,13 +10,14 @@ import { Slot, type SlotId } from "../core/slot.js";
 import type { Region } from "../flow/regions.js";
 import { type borrow, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt } from "../platform/list.js";
-import { Ledger, type Lending } from "./access.js";
+import { Ledger } from "./access.js";
 import { Blame } from "./blame.js";
 import type { Course } from "./course.js";
 import type { Evidence } from "./evidence.js";
 import { givenBy, returnOf, Returns } from "./returns.js";
 import type { Scopes } from "./scopes.js";
 import type { Subject } from "./subjects.js";
+import type { Lending } from "./supports.js";
 
 // Whether the release of a slot can use a loan. Only a function or an interface value itself knows what it owns.
 function cleans(slot: Slot, evidence: Evidence): boolean {

@@ -22,6 +22,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/journal | What the rounds record: findings, exits, previous values, fills and clears. Cut back at the start of a round | Its meaning |
 | verify/publish | `Facts` from the journal, with a flag for each subject that a list asks for. | Decisions |
 | verify/storage | The regions and cells of one body: types, shared cells below arrays and unions, where a path stops | Loans |
+| verify/inside | The places that a loan from a call can refer to, and the cells in them | Which types fit |
 | verify/entries | One thing that a loan depends on: a region, the access and the way to it | How they are stored |
 | verify/supports | Cells, entries and supports, each stored once | What an operation does |
 | verify/access | The regions that a place reaches, and the loans that an access breaks | Findings |
@@ -41,7 +42,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | flow/regions | Places as paths from a root, whether two of them overlap, and which ones a change reaches. Also used by `typing/paths` and `instances/members` | Types and declarations |
 | flow/seeds | The changes that a visit of a loop leaves for the next one | The walk |
 
-**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `armCount(type)` and `arm(type, position)` for the arms of a union; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions; `promiseCount` and `promise` for the origins that a call target declares, `ownPromiseCount` and `ownPromise` for those of this body; `index(constant)`, the value of a constant index; `hook()`, whether this is the body of a `@drop` method; `routine()`, the whole declaration of the function; `replaces(target, input)` for a target without a body; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
+**What `Evidence` answers in addition**: `terminal()`, whether this is the body of a `@finish` method; `duty(type)`, one of `nothing` (implicitly copyable), `plain`, `release` and `finish`; `armCount(type)` and `arm(type, position)` for the arms of a union; `fieldCount(type)` and `field(type, position)` for the fields of a class; `loanCount(type)`, `loan(type, position)` and `loanField(type, position, depth)` for the loan positions; `promiseCount` and `promise` for the origins that a call target declares, `ownPromiseCount` and `ownPromise` for those of this body; `index(constant)`, the value of a constant index; `fits(place, seen)` and `placing(outer, seen)` for places *somewhere inside*, and `lasting(type)`, whether what is in such a value can be there after every loan; `hook()`, whether this is the body of a `@drop` method; `routine()`, the whole declaration of the function; `replaces(target, input)` for a target without a body; `root(origin)` and `member(origin, depth)`, the names in the source at the root of a place and of a field below it; `declaration(name)`, the whole declaration of a slot, for FINISH02. There is one object for each body. The closing brace of a block is the span of an origin with the role `closing`.
 
 **The rule and the walk.** `Rule` gets `end(key)`, `quit(facts, scope)` and `forget(facts, scope)` for the end of a scope (section 4), and `mark()` and `rewind(mark)` for the journal. `take`, `give`, `leave`, `quit` and `forget` receive the reports and return false if a unit of work is refused: one release list can need much work, so the charge cannot wait for its end.
 
@@ -256,7 +257,7 @@ In a body with other slots the walk skips an operation if it transfers, computes
 
 ### What is stored
 
-A **region** is a place as a path from a root: `flow/regions` has a tree of them. A root is a slot. The steps are a field, a field that several members of a union have, an element with a known index, an element with an unknown index, and `target`, which is what a loan refers to if the caller has provided it. An `ArmStep` is no step: a union and its active arm are the same region. Two regions **overlap** if no step on the common part of their paths is proved different. Different fields and different known indices are. So are two shared fields with different names. A shared field and a field below the same union are different if no row of the shared step has the member of this field with its position. A row with an open position stands for every field of its member. A field below a union belongs to one member, so the fields of two members at one position are different too.
+A **region** is a place as a path from a root: `flow/regions` has a tree of them. A root is a slot. The steps are a field, a field that several members of a union have, an element with a known index, an element with an unknown index, `inside`, which is any place in a region or behind it (see below), and `target`, which is what a loan refers to if the caller has provided it. An `ArmStep` is no step: a union and its active arm are the same region. Two regions **overlap** if no step on the common part of their paths is proved different. Different fields and different known indices are. So are two shared fields with different names. A shared field and a field below the same union are different if no row of the shared step has the member of this field with its position. A row with an open position stands for every field of its member. A field below a union belongs to one member, so the fields of two members at one position are different too.
 
 A type has **loan positions**: the borrows in it, each with its path of fields, as `types/origin-projection` lists them. A function value and an interface value have one position, because they can hold loans. Everything below a list, an array, a map or a union shares one position. A **cell** is a region that holds a loan: a slot or a field with a loan as its content, or an array or a union that has loans inside. Cells are the keys of the walk.
 
@@ -274,7 +275,26 @@ Most uses find nothing broken. `verify/access` keeps a list of the cells in open
 
 A cell behind an input that nothing has written holds what the caller put there: one entry with the `target` of the cell. So nothing is listed at the start of a body.
 
-**The regions are finite.** A step below what a loan refers to ends at the third object of the same class on one path. That region then stands for everything below it, and a write to it never replaces a fact but adds to it. A place that the source writes field by field from a slot is not cut.
+**The regions are finite.** A step below what a loan refers to ends at the third object of the same class on one path. What a loan refers to below it is *somewhere inside* of it (next paragraph). A place that the source writes field by field from a slot is not cut.
+
+**Somewhere inside.** A signature says from which input a loan in the result comes, and not from which place in it. So the entry of such a loan is the region of the input with the step `inside`: a place in this region, or behind a loan that is in it, at an unknown depth. The step has the depth of its region, as a half has. Such a region overlaps everything that its region overlaps, and it is never exact.
+
+    class Holder { n: int32; f: (() => int32)[]; get(this: mut<Holder>): mut<(() => int32)[]> { return this.f; } }
+    h.get().add(() => n.value); return move(h);    // ORIGIN02 at `move(h)`, with the declaration of `n`
+
+The type of the loan limits the places when somebody goes through the loan. `verify/inside` finds them: all regions that can be meant, which are the region itself and what the loans inside of it refer to, also through other loans, and in each of them the cells below a place that can have this type. A function value lends nothing that it has captured, so no place is behind one. A write adds its loans to all these cells and replaces none. A read gets the loans of all of them. If the region itself has the type and cannot contain another value of it, it is the place, and nothing is uncertain: `b.add(1).add(2)`.
+
+Whether a place of type `P` can be meant by a loan of type `X` is answered by `program/placement`. The answer is yes if
+
+- both are the same type,
+- `P` or `X` is a union and one of its members fits: the place has the type of the union, the loan that of the member,
+- `X` is a slice, and `P` is a list, an array or a slice with elements of the same type,
+- `X` is a record type and `P` is a record or a class, because `has` shows fewer fields than there are,
+- both are function types,
+- `X` is an interface, a type parameter or its application. Any place can be behind these, so every cell counts,
+- `P` is an interface, a type parameter or its application, because it can contain a place of any type.
+
+A type that the rule does not know counts as yes. The step stays also if the function gives back the input itself. A part of a list, and the lock of a `Mutex`, are operations of the language that say which place they lend, so their entries have no such step.
 
 ### Accesses
 
@@ -376,7 +396,14 @@ First the place is accessed, which breaks the loans that depend on the old value
 | --- | --- | --- |
 | the result, or a part of it, also if a constructor fills it through a loan as in `this.items.add(item)` | its region is inside one that the declared origins of this position name, or behind a loan inside of it | ORIGIN02 |
 | behind an input | its region is inside what the caller has put into this cell, and it was made only through inputs and through the loans used to reach the place | ORIGIN02 |
+| in lasting storage: the way to the place, through all its steps, arms and loans, leads through a `@reference` object, a `Shared` or the guard of a `Mutex` | an input has brought the loan, and the function then keeps this input ([closures](06-closures.md), section 9) | ORIGIN02 |
 | anything else | its region is not inside the place itself, and if the place is reached without a loan, it was not made through a cell of the place | ORIGIN02 |
+
+Whether a region is in lasting storage is kept with the region when it is made. It has the answer of the region around it, or it is yes because of the type that has the step. So the answer cannot get lost where a union has another type than its arm, or where a loan begins inside of the object. A place *somewhere inside* is in lasting storage if a place of its type can be in such storage there.
+
+If a write reaches several places, the rule holds for each of them.
+
+A called function that stores a value is checked twice, each time by what is known there. In `function put(i: mut<In>, k: owned<() => int32>): void { i.f = move(k); }` the store is ORIGIN02, because no input can name another one as its origin. In `function put(c: mut<Cell>, k: owned<() => int32>): void { c.f = move(k); }` with a `@reference` class the function keeps `k`. Its body is right, and a caller that gives it the loan of a local gets ORIGIN02 at the argument.
 
 An explicit transfer has a call and an operand. A rejected read refers to the operand. ORIGIN02 is at the operation that filled the value (the whole call for an explicit move or copy), with the declaration of the root of the entry. A local that ends too early needs no check here: its end breaks the loan.
 
@@ -437,6 +464,7 @@ A capture of a closure is an input of its body. A function value and an interfac
 | lowering/transfers | Preparation of inputs, loans, moves and copies from the selected use | Selection of a grant |
 | lowering/construction | Start and completion of the result object | Whether completion is legal |
 | program/loans | Whether a closed type holds a loan, its numbered loan positions, field positions and hooks that can reach a loan | Active loans at a point |
+| program/placement | Whether a value of one type can have a place in it that a loan of another type refers to, also in lasting storage | Regions and loans |
 | program/promises | Signature origins projected to numbered input and result positions for each instance | Body analysis |
 | program/layouts | Reachable layouts, fields, hooks and cleanup parts in the program | Physical representation |
 

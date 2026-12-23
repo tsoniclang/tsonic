@@ -22,10 +22,10 @@ import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Merge } from "../flow/paths.js";
-import type { Region } from "../flow/regions.js";
+import type { Region, RegionId } from "../flow/regions.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
-import { Ledger, type Lending, type Reach } from "./access.js";
+import { Ledger, type Reach } from "./access.js";
 import { Blame, declared, filledAt, spanOf } from "./blame.js";
 import type { TypeId } from "../types/type-rows.js";
 import { type Course, inputOf } from "./course.js";
@@ -46,10 +46,11 @@ import type { Rule } from "./rule.js";
 import { Arms } from "./arms.js";
 import type { Scopes } from "./scopes.js";
 import { join, pooled, promised } from "./supply.js";
-import { noSupport, type Support, type SupportId } from "./supports.js";
+import { type Lending, noSupport, type Support, type SupportId } from "./supports.js";
 import { loansIn } from "./uses.js";
 import type { Departing } from "./waiting.js";
 import { Closing } from "./closing.js";
+import { Cells, loanCells } from "./inside.js";
 
 // What each loan depends on, and whether it can still be used.
 export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
@@ -97,8 +98,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     }
 
     private charge(this: mut<Loans>, operation: OperationId, reports: mut<Reports>): boolean {
-        const work = this.ledger.work;
-        this.ledger.work = 0;
+        const work = this.ledger.spent();
         return work === 0 || reports.spend(work) || reports.admitWork(chargeFlow, work, spanOf(this.ledger, operation));
     }
 
@@ -201,19 +201,33 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             const source = this.ledger.behind(held, value);
             this.gather(held, source);
             if (this.refused) return;
-            if (!reach.persists) this.admit(reach, value, operation);
-            else if (!persist(this.handover, this.ledger, this.moved, value, operation)) this.refused = true;
+            this.admit(reach, value, operation);
+            if (this.ledger.lasting(reach)) this.keep(value, operation);
         }
         appendRow(this.targets, move(reach));
+    }
+
+    // The value goes to a place that can be there after every loan.
+    private keep(this: mut<Loans>, value: SlotId, operation: OperationId): void {
+        if (!this.refused && !persist(this.handover, this.ledger, this.moved, value, operation)) this.refused = true;
     }
 
     // The loans of the values there.
     private gather(this: mut<Loans>, held: Lending, reach: Reach): void {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
-            const region = rowAt(reach.ends, position).region;
-            const cells = this.ledger.storage.all(region, reach.type, reach.content.owned());
-            this.collect(held, cells);
+            this.gatherAt(held, rowAt(reach.ends, position).region, reach);
         }
+    }
+
+    private gatherAt(this: mut<Loans>, held: Lending, region: RegionId, reach: Reach): Cells {
+        const cells = new Cells(this.ledger.storage, region, reach.type, reach.content.owned());
+        for (let position: uint32 = 0; position < cells.positions; position += 1) {
+            for (let next: uint32 = 0; next < cells.count(position); next += 1) {
+                const support = this.ledger.supportOf(held, cells.at(position, next));
+                join(this.ledger, this.moved, position, support);
+            }
+        }
+        return move(cells);
     }
 
     // The loans of the slots that the operation takes over are somewhere else now.
@@ -232,8 +246,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         if (reach === null) return null;
         let used = new IdList<Region>();
         for (let position: uint32 = 0; position < rowCount(reach.crossed); position += 1) {
-            const region = rowAt(reach.crossed, position).region;
-            used.append(this.ledger.storage.cell(region));
+            const cells = loanCells(this.ledger.storage, rowAt(reach.crossed, position).region);
+            for (let next: uint32 = 0; next < cells.count(); next += 1) used.append(cells.at(next));
         }
         this.useAll(held, used, operation);
         return move(reach);
@@ -301,10 +315,9 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.examine(held, reach, operation);
         this.strike(held, reach, moving, operation);
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
-            const region = rowAt(reach.ends, position).region;
-            const cells = this.ledger.storage.all(region, reach.type, reach.content.owned());
-            this.collect(held, cells);
-            if (moving) this.ledger.clear(held, cells);
+            const cells = this.gatherAt(held, rowAt(reach.ends, position).region, reach);
+            if (!moving || cells.loose) continue;
+            for (let next: uint32 = 0; next < cells.positions; next += 1) this.ledger.store(held, cells.at(next, 0), noSupport());
         }
     }
 
@@ -355,8 +368,9 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.discard(held, reach, operation);
         this.strike(held, reach, true, operation);
         if (is<Id<Slot>>(value) && !this.refused) {
-            if (!reach.persists && !(this.lasting && this.stored(row.place))) this.admit(reach, value, operation);
-            else if (!persist(this.handover, this.ledger, this.moved, value, operation)) this.refused = true;
+            const waits = this.lasting && this.stored(row.place);
+            if (!waits) this.admit(reach, value, operation);
+            if (waits || this.ledger.lasting(reach)) this.keep(value, operation);
         }
         if (reach.content.owned() && !this.refused) this.handover.wrote(this.ledger, reach, operation);
         if (!reach.content.owned() && !this.stored(row.place)) this.fresh(held, reach);
@@ -377,9 +391,11 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     // A write into a filled loan goes through the loan, so this one installs the first loan.
     private fresh(this: mut<Loans>, held: Lending, reach: Reach): void {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
-            const cell = this.ledger.storage.cell(rowAt(reach.ends, position).region);
-            const support = this.ledger.supportOf(held, cell);
-            if (this.ledger.supports.entryCount(support) !== 0) throw new Error("A loan is installed twice");
+            const cells = loanCells(this.ledger.storage, rowAt(reach.ends, position).region);
+            for (let next: uint32 = 0; next < cells.count(); next += 1) {
+                const support = this.ledger.supportOf(held, cells.at(next));
+                if (this.ledger.supports.entryCount(support) !== 0) throw new Error("A loan is installed twice");
+            }
         }
     }
 
@@ -397,14 +413,16 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private admit(this: mut<Loans>, reach: Reach, value: SlotId, operation: OperationId): void {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
+            // What goes there is asked by `persist`.
+            if (this.ledger.storage.stays(end.region)) continue;
             const root = this.ledger.rootOf(end.region);
             // A constructor also fills its object through a loan of a field, as in `this.items.add(item)`.
             const returned = this.leaves(this.body.rows.slots.at(root)) && !this.ledger.storage.behind(end.region);
             if (returned) this.origins.prepare(this.ledger, root);
-            const cells = this.ledger.storage.all(end.region, reach.type, reach.content.owned());
+            const cells = new Cells(this.ledger.storage, end.region, reach.type, reach.content.owned());
             for (let next: uint32 = 0; next < rowCount(this.moved); next += 1) {
                 const call = new Installation(rowAt(this.moved, next), returned, reach.direct());
-                const entry = this.origins.refused(this.ledger, call, end, cells.at(next));
+                const entry = this.origins.unfit(this.ledger, call, end, cells, next);
                 if (entry === null) continue;
                 const site = filledAt(this.ledger, value, spanOf(this.ledger, operation));
                 const related = declared(this.ledger, this.ledger.rootOf(entry.region), site);
@@ -455,6 +473,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const by = this.scopes.filler(value);
         if (by === null || !reach.direct() || rowCount(reach.ends) !== 1) return;
         const region = rowAt(reach.ends, 0).region;
+        if (this.ledger.storage.loose(region)) return;
         if (this.body.rows.slots.at(this.ledger.rootOf(region)).name !== null) return;
         const cells = this.ledger.storage.all(region, reach.type, reach.content.owned());
         const sources = this.ledger.storage.ofSlot(value);
@@ -467,9 +486,31 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         const only = rowCount(reach.ends) === 1;
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
+            if (this.ledger.storage.loose(end.region)) {
+                this.scatter(held, end, reach);
+                continue;
+            }
             const cells = this.ledger.storage.all(end.region, reach.type, reach.content.owned());
             const exact = only && this.ledger.storage.exact(end.region);
             this.put(held, cells, end, exact);
+        }
+    }
+
+    // Every loan of the value can be in every cell of a place that is not known. Nothing is gone there.
+    private scatter(this: mut<Loans>, held: mut<Lending>, at: Reached, reach: Reach): void {
+        let all = noSupport();
+        for (let position: uint32 = 0; position < rowCount(this.moved); position += 1) {
+            all = this.ledger.supports.union(all, rowAt(this.moved, position));
+        }
+        const support = settled(this.ledger, all, at);
+        const cells = new Cells(this.ledger.storage, at.region, reach.type, reach.content.owned());
+        if (cells.count(0) === 0 && this.ledger.supports.entryCount(support) !== 0 && !this.ledger.storage.stays(at.region)) {
+            throw new Error("A loan has no cell in this place");
+        }
+        for (let next: uint32 = 0; next < cells.count(0); next += 1) {
+            const before = this.ledger.supportOf(held, cells.at(0, next));
+            const both = this.ledger.supports.union(before, support);
+            this.ledger.store(held, cells.at(0, next), both);
         }
     }
 

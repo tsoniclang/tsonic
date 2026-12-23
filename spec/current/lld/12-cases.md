@@ -148,6 +148,17 @@ A name selects a case, a file or a group. Both print each difference and a table
 - What only a caller in JavaScript can do wrong: `test/project` and `test/public` ([interface](11-interface.md)).
 - Reading files: the command of a backend does it.
 
+### Loans that try to get out
+
+`test/escapes` has programs that are made and not written out, because the rule is the same for a great number of combinations. Each program puts a value with a loan of a local where it would outlive the local. It has to be ORIGIN02, once. Its twin differs only in the value, which has no loan there, and has to be accepted. So a way that the compiler forgets shows up as an accepted program, and a rule that refuses too much as a refused twin.
+
+| File | Has |
+| --- | --- |
+| `test/escapes/ways-in.mjs` | the ways to a place in an object: fields, loans one after the other, functions, methods, closures, bounds, views, interface values, the tests of a union, elements, slices, parts of a split. Each with the owners of the object: a result, the caller, an object with identity, a `Mutex` |
+| `test/escapes/escapes.test.mjs` | the test |
+
+A combination that the language cannot write has its reason beside the list. The positions of the findings are in the corpus, in `loans/lent-places.json`.
+
 ## 6. Whole projects
 
 The cases compare what the language says about small programs. A second command compares two compilers on whole projects: 0.2.0, and a compiler with the present interface and a backend. It also measures them. It is used until no comparison with 0.2.0 is needed.

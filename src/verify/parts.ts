@@ -6,10 +6,10 @@ import type { Slot, SlotId } from "../core/slot.js";
 import type { Region } from "../flow/regions.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, type List, rowAt } from "../platform/list.js";
-import type { Ledger, Lending } from "./access.js";
+import type { Ledger } from "./access.js";
 import { by, Reached } from "./entries.js";
 import { settled } from "./origins.js";
-import { noSupport, type SupportId } from "./supports.js";
+import { type Lending, noSupport, type SupportId } from "./supports.js";
 
 // The loans in each field go to the slot of the field. A field that is a loan itself has no owner to give away.
 function divided(ledger: mut<Ledger>, held: Lending, value: SlotId, row: Unpack, loans: mut<List<SupportId>>): void {

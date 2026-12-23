@@ -13,7 +13,7 @@ import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { TypeId } from "../types/type-rows.js";
-import type { Ledger, Lending } from "./access.js";
+import type { Ledger } from "./access.js";
 import { declared, spanOf } from "./blame.js";
 import { calleeOf, inputOf } from "./course.js";
 import { captureNumber, type DemandId, type Demands, ownerOf, partKept } from "./demands.js";
@@ -21,7 +21,7 @@ import type { Evidence } from "./evidence.js";
 import type { Handover } from "./handover.js";
 import { Misuse } from "./journal.js";
 import type { Records } from "./records.js";
-import type { SupportId } from "./supports.js";
+import type { Lending, SupportId } from "./supports.js";
 import type { Survivors } from "./suspension.js";
 import { declaration } from "./threads.js";
 
@@ -43,11 +43,13 @@ class Contents {
     }
 
     private inside(this: mut<Contents>, ledger: mut<Ledger>, held: Lending, region: RegionId): void {
-        const type = ledger.storage.typeOf(region);
+        const base = ledger.storage.regions.base(region);
+        const type = ledger.storage.typeOf(base);
+        // An input has brought loans of several types there. The region itself names it.
         if (type === null) return;
-        for (let position: uint32 = 0; position < ledger.evidence.loanCount(type); position += 1) {
-            const cell = ledger.storage.position(region, type, position);
-            const support = ledger.supportOf(held, cell);
+        const cells = ledger.storage.all(base, type, true);
+        for (let position: uint32 = 0; position < cells.count(); position += 1) {
+            const support = ledger.supportOf(held, cells.at(position));
             this.entries(ledger, support);
         }
     }
@@ -61,8 +63,7 @@ class Contents {
             const cell = ledger.storage.cell(region);
             const loan = ledger.supportOf(held, cell);
             for (let position: uint32 = 0; position < ledger.supports.entryCount(loan); position += 1) {
-                const target = ledger.supports.entryAt(loan, position).region;
-                ledger.storage.know(target, row.type);
+                const target = ledger.storage.typed(ledger.supports.entryAt(loan, position).region, row.type);
                 this.inside(ledger, held, target);
             }
         }

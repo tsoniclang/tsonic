@@ -27,8 +27,8 @@ export function halves(ledger: mut<Ledger>, row: Split, split: uint32, loans: mu
     let second = noSupport();
     for (let position: uint32 = 0; position < ledger.supports.entryCount(source); position += 1) {
         const entry = ledger.supports.entryAt(source, position);
-        const whole = around(ledger, source, entry.region);
-        ledger.storage.know(whole, slot.type);
+        const place = around(ledger, source, entry.region);
+        const whole = ledger.storage.typed(place, slot.type);
         const low = ledger.storage.half(whole, split, false);
         const high = ledger.storage.half(whole, split, true);
         first = ledger.supports.withEntry(first, new Entry(low, entry.access, entry.way.seen(null)));

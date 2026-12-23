@@ -10,9 +10,10 @@ import type { DiagnosticCode } from "../diagnostics/detail.js";
 import type { Region, RegionId } from "../flow/regions.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
-import type { Ledger, Lending } from "./access.js";
+import type { Ledger } from "./access.js";
 import { Journal, Misuse } from "./journal.js";
 import { everything, type Recording } from "./recording.js";
+import type { Lending } from "./supports.js";
 import { Endings, Search, Window } from "./uses.js";
 
 export function spanOf(ledger: Ledger, operation: OperationId): Span {

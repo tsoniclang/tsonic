@@ -7,24 +7,22 @@ import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../core/place.js";
+import { ArmStep, ElementStep, EntryStep, FieldStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../core/place.js";
 import { InputSlot, isLoop, Slot, type SlotId } from "../core/slot.js";
-import type { Facts } from "../flow/facts.js";
 import type { Region, RegionId, Regions } from "../flow/regions.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { ownedPassing, type PassingMode, type TypeId } from "../types/type-rows.js";
 import { meet, relays } from "./arms.js";
-import { Access, by, Entry, Reached, Touch, Way } from "./entries.js";
+import { by, Entry, Reached, Touch, Way } from "./entries.js";
 import type { Crossings } from "./crossings.js";
 import type { Evidence } from "./evidence.js";
+import { landings, loanCells, positionCells, supportIn, usualIn } from "./inside.js";
 import { Makers } from "./makers.js";
 import type { Scopes } from "./scopes.js";
 import { Storage } from "./storage.js";
 import type { Suppliers } from "./suppliers.js";
-import { noSupport, type Support, type SupportId, Supports } from "./supports.js";
-
-export type Lending = Facts<Region, Support>;
+import { type Lending, noSupport, type SupportId, Supports } from "./supports.js";
 
 export class Reach {
     ends: List<Reached>;
@@ -33,8 +31,6 @@ export class Reach {
     type: TypeId;
     // Whether the place is a loan itself.
     content: PassingMode;
-    // It is in an object that is shared and can outlive every loan.
-    persists: boolean;
     // The last loan on the way is as the caller has given it.
     unchanged: boolean;
 
@@ -43,7 +39,6 @@ export class Reach {
         this.crossed = createList<Reached>();
         this.type = type;
         this.content = content;
-        this.persists = false;
         this.unchanged = true;
         appendRow(this.ends, new Reached(start, by(noMembers<Region>())));
     }
@@ -127,17 +122,14 @@ export class Ledger {
         this.unlocked.clear();
     }
 
-    // Without a row a cell has what the caller has put there, or nothing.
-    private usual(this: mut<Ledger>, cell: RegionId): SupportId {
-        if (!this.storage.given(this.storage.regions.at(cell).root)) return noSupport();
-        const changes = this.storage.lends(cell);
-        const target = this.storage.target(cell);
-        return this.supports.withEntry(noSupport(), new Entry(target, new Access(changes, false, false), by(noMembers<Region>())));
-    }
+    supportOf(this: mut<Ledger>, held: Lending, cell: RegionId): SupportId { return supportIn(this.storage, this.supports, held, cell); }
 
-    supportOf(this: mut<Ledger>, held: Lending, cell: RegionId): SupportId {
-        const row = held.get(cell);
-        return row === null ? this.usual(cell) : row;
+    // What everything has cost since the last question.
+    spent(this: mut<Ledger>): uint32 {
+        const all = this.work + this.storage.work;
+        this.work = 0;
+        this.storage.work = 0;
+        return all;
     }
 
     // The cells hold no loan any more.
@@ -146,7 +138,7 @@ export class Ledger {
     }
 
     store(this: mut<Ledger>, held: mut<Lending>, cell: RegionId, support: SupportId): void {
-        const normal = this.usual(cell);
+        const normal = usualIn(this.storage, this.supports, cell);
         held.set(cell, support.same(normal) ? null : support);
         const count = this.supports.entryCount(support);
         for (let position: uint32 = 0; position < count; position += 1) {
@@ -165,7 +157,7 @@ export class Ledger {
 
     // Where two paths meet.
     joined(this: mut<Ledger>, cell: RegionId, left: SupportId | null, right: SupportId | null): SupportId | null {
-        const normal = this.usual(cell);
+        const normal = usualIn(this.storage, this.supports, cell);
         const support = this.supports.union(left === null ? normal : left, right === null ? normal : right);
         return support.same(normal) ? null : support;
     }
@@ -253,32 +245,17 @@ export class Ledger {
         let reach = this.behind(held, id);
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
-            if (this.persists(end.region)) reach.persists = true;
-            const next = new Reached(this.storage.element(end.region, null, type), end.way.seen(null));
+            const next = new Reached(this.storage.element(end.region, reach.type, null, type), end.way.seen(null));
             exchangeRow(reach.ends, position, next);
         }
         reach.type = type;
         return move(reach);
     }
 
-    // Whether the region is a part of an object that is shared and can outlive every loan.
-    private persists(region: RegionId): boolean {
-        let at = this.storage.regions.at(region);
-        while (!at.refers()) {
-            const parent = at.parent;
-            if (parent === null) return false;
-            const type = this.storage.typeOf(parent);
-            if (type !== null && (this.evidence.reference(type) || this.evidence.guard(type))) return true;
-            at = this.storage.regions.at(parent);
-        }
-        return false;
-    }
-
-    // Whether a member with this field is a class with shared objects.
-    private referred(step: SharedStep): boolean {
-        for (let position: uint32 = 0; position < step.fields.count; position += 1) {
-            const row = this.body.rows.members.at(this.body.rows.pool.at(step.fields, position));
-            if (this.evidence.reference(row.member)) return true;
+    // Whether one of the places can be there after every loan.
+    lasting(reach: Reach): boolean {
+        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+            if (this.storage.stays(rowAt(reach.ends, position).region)) return true;
         }
         return false;
     }
@@ -286,12 +263,7 @@ export class Ledger {
     private descend(this: mut<Ledger>, reach: mut<Reach>, step: Step): void {
         let content = ownedPassing;
         if (is<ArmStep>(step)) this.keep(reach, step.type);
-        if (is<FieldStep>(step)) {
-            content = this.evidence.field(reach.type, step.position).content;
-            if (this.evidence.reference(reach.type)) reach.persists = true;
-        }
-        // Another owner, or another task, can read what is inside.
-        if (is<PayloadStep>(step) || (is<SharedStep>(step) && this.referred(step))) reach.persists = true;
+        if (is<FieldStep>(step)) content = this.evidence.field(reach.type, step.position).content;
         const direct = reach.direct();
         // An index in a part that this body has made does not count from the start of the source.
         const shifted = is<ElementStep>(step) && !reach.unchanged && this.evidence.partial(reach.type);
@@ -299,8 +271,10 @@ export class Ledger {
         const arm = is<ArmStep>(step) ? step.type : null;
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
-            if (!direct && this.storage.closed(end.region)) continue;
-            const next = new Reached(this.below(end.region, reach.type, step, content.owned(), shifted), end.way.seen(arm));
+            const whole = !direct && this.storage.closed(end.region);
+            if (whole && (!content.owned() || arm !== null)) continue;
+            const region = whole ? this.storage.inner(end.region, stepType(step)) : this.below(end.region, reach.type, step, content.owned(), shifted);
+            const next = new Reached(region, end.way.seen(arm));
             exchangeRow(reach.ends, position, next);
         }
         reach.type = stepType(step);
@@ -333,39 +307,47 @@ export class Ledger {
         if (is<ElementStep>(step)) {
             const index = step.index;
             const known = !shifted && is<Id<Constant>>(index) ? this.evidence.index(index) : null;
-            return this.storage.element(region, known, step.type);
+            return this.storage.element(region, owner, known, step.type);
         }
         // The key of an entry is apart from its value, but not from the key of another one.
         if (is<EntryStep>(step) && step.key) return this.storage.field(region, 0, step.type, true);
-        return is<ArmStep>(step) ? region : this.storage.element(region, null, stepType(step));
+        return is<ArmStep>(step) ? region : this.storage.element(region, owner, null, stepType(step));
     }
 
     private follow(this: mut<Ledger>, held: Lending, reach: mut<Reach>, type: TypeId): void {
         let ends = createList<Reached>();
         reach.unchanged = true;
-        const partial = this.evidence.partial(type);
+        reach.type = type;
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
-            const end = rowAt(reach.ends, position);
-            const cell = this.storage.cell(end.region);
-            const given = partial ? this.storage.target(cell) : null;
-            const support = this.supportOf(held, cell);
-            const used = this.supports.cells.add(end.way.through, cell);
-            const needs = this.supports.cells.add(end.way.needs, cell);
-            appendRow(reach.crossed, new Reached(end.region, by(used)));
-            const count = this.supports.entryCount(support);
-            for (let next: uint32 = 0; next < count; next += 1) {
-                const entry = this.supports.entryAt(support, next);
-                this.storage.know(entry.region, type);
-                if (given !== null && !entry.region.same(given)) reach.unchanged = false;
-                const all = this.supports.cells.union(used, entry.way.through);
-                const needed = this.supports.cells.union(needs, entry.way.needs);
-                add(ends, new Reached(entry.region, new Way(all, needed, entry.way.view)));
-            }
-            this.work += 1 + count;
+            const end: Reached = rowAt(reach.ends, position);
+            const cells = loanCells(this.storage, end.region);
+            for (let next: uint32 = 0; next < cells.count(); next += 1) this.cross(held, reach, end, cells.at(next), ends);
         }
         reach.ends = move(ends);
-        reach.type = type;
         reach.content = ownedPassing;
+    }
+
+    // Goes through the loan in this cell, which is in the place. The type of `reach` is the one behind it.
+    private cross(this: mut<Ledger>, held: Lending, reach: mut<Reach>, place: Reached, cell: RegionId, ends: mut<List<Reached>>): void {
+        const type = reach.type;
+        const support = this.supportOf(held, cell);
+        const used = this.supports.cells.add(place.way.through, cell);
+        const needs = this.supports.cells.add(place.way.needs, cell);
+        appendRow(reach.crossed, new Reached(place.region, by(used)));
+        const count = this.supports.entryCount(support);
+        this.work += 1 + count;
+        const given = this.evidence.partial(type) ? this.storage.target(cell) : null;
+        for (let next: uint32 = 0; next < count; next += 1) {
+            const entry = this.supports.entryAt(support, next);
+            if (given !== null && !entry.region.same(given)) reach.unchanged = false;
+            const places = landings(this.storage, this.supports, held, entry, type);
+            for (let at: uint32 = 0; at < rowCount(places); at += 1) {
+                const row: Reached = rowAt(places, at);
+                const all = this.supports.cells.union(used, row.way.through);
+                const needed = this.supports.cells.union(needs, row.way.needs);
+                add(ends, new Reached(row.region, new Way(all, needed, row.way.view)));
+            }
+        }
     }
 
     // Breaks the loans that do not allow this access.
@@ -442,7 +424,7 @@ export class Ledger {
         return true;
     }
 
-    private cross(support: SupportId, slot: SlotId, crossings: mut<Crossings>): void {
+    private note(support: SupportId, slot: SlotId, crossings: mut<Crossings>): void {
         for (let position: uint32 = 0; position < this.supports.entryCount(support); position += 1) {
             const region = this.supports.entryAt(support, position).region;
             const role = this.body.rows.slots.at(this.rootOf(region)).role;
@@ -481,7 +463,7 @@ export class Ledger {
                 this.work += 1 + this.supports.entryCount(support);
                 if (this.supports.at(support).broken()) continue;
                 if (this.carried(support)) {
-                    this.cross(support, slot, crossings);
+                    this.note(support, slot, crossings);
                     continue;
                 }
                 if (this.framed(held, slot)) continue;
@@ -527,9 +509,11 @@ export class Ledger {
         for (let position: uint32 = 0; position < this.evidence.loanCount(type); position += 1) {
             const loan = this.evidence.loan(type, position);
             if (!loan.cleanup && !loan.access.owned()) continue;
-            const cell = this.storage.position(region, type, position);
-            const support = this.supportOf(held, cell);
-            if (loan.cleanup || this.supports.cleans(support)) result.append(cell);
+            const cells = positionCells(this.storage, region, type, position);
+            for (let next: uint32 = 0; next < cells.count(); next += 1) {
+                const support = this.supportOf(held, cells.at(next));
+                if (loan.cleanup || this.supports.cleans(support)) result.append(cells.at(next));
+            }
         }
         return move(result);
     }

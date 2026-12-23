@@ -34,6 +34,9 @@ const namespaces = "0.2.0 does not know `import * as` and imports without `.js` 
 const texts = "0.2.0 has no operations of a text (low-level design 18, section 1).";
 const slices = "0.2.0 has no `Slice` (low-level design 17, section 2).";
 const maps = "0.2.0 has no `Map` and no `Set` (low-level design 18, section 4).";
+const places = "a loan from a call can refer to any place of its type in the object. 0.2.0 refused each write of a loan there. Now the "
+    + "object keeps it, and the finding is where the object leaves. In an object that stays, the finding names the local";
+const replaced = "a hook can replace a part of its object also through a method that lends the part";
 const united = "0.2.0 finds no type argument in a member of a union (low-level design 05, section 3).";
 const waits = "0.2.0 asks for Sendable at a suspension. A task stays on its thread (low-level design 09, section 6).";
 const keeps = "0.2.0 refuses the input because it is not sendable. The input is kept, and its loan is the reason (low-level design 09, section 9).";
@@ -370,6 +373,9 @@ export const intended = new Map([
         .map(name => ["generics/" + name, maps]),
     ...["a-local-in-a-map", "for-a-result-and-a-field", "another-input-in-the-field"].map(name => ["loans/filled-fields:" + name, maps]),
     ...["overloads", "one-of-two-constructors"].map(name => ["generics/union-arguments:" + name, united]),
+    ...["method", "behind-two-loans", "behind-an-interface-value", "a-member-of-a-union", "a-loan-of-a-field", "a-loan-from-a-call",
+        "a-loan-behind-a-lock", "the-caller-knows-the-object"].map(name => ["loans/lent-places:" + name, places]),
+    ["loans/lent-places:a-hook-replaces-a-part", replaced],
     [contextual + "arrow-waits-11", united],
     [threads + "each-type-argument-use-own-3", united],
 ]);
