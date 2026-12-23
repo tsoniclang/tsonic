@@ -26,9 +26,6 @@ test("headers share semantic result and callable types", () => {
     assert.notEqual(headers.callableType(syntax, main).position, headers.callableType(syntax, helper).position);
     assert.equal(types.resultType(headers.callableType(syntax, helper)).position, headers.resultType(syntax, helper).position);
     assert.equal(types.resultType(headers.callableType(syntax, main)).position, headers.resultType(syntax, main).position);
-    assert.equal(headers.annotation(syntax, helper).position, syntax.child(bindings.definition(helper), 1).position);
-    assert.equal(headers.annotation(syntax, main).position, syntax.child(bindings.definition(main), 1).position);
-    assert.equal(headers.annotation(syntax, third).position, syntax.child(bindings.definition(third), 1).position);
     assert.throws(() => types.resultType(headers.resultType(syntax, helper)));
 });
 
@@ -60,8 +57,6 @@ test("duplicate declarations resolve independent headers with only BIND01", () =
     assert.equal(typeName(types.kind(headers.resultType(syntax, first))), "Boolean");
     assert.equal(typeName(types.kind(headers.resultType(syntax, second))), "Void");
     assert.notEqual(headers.resultType(syntax, first).position, headers.resultType(syntax, second).position);
-    assert.equal(headers.annotation(syntax, first).position, syntax.child(bindings.definition(first), 1).position);
-    assert.equal(headers.annotation(syntax, second).position, syntax.child(bindings.definition(second), 1).position);
     assert.equal(reports.errorCount(), 1);
     const after = reports.rejection(syntax).diagnostics;
     assert.equal(after.length, 1);

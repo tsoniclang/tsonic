@@ -11,6 +11,7 @@ import type { Edge } from "../core/edge.js";
 import { Inputs, resultOf } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
+import type { Parts } from "../core/parts.js";
 import type { Operand, Place, PlaceId } from "../core/place.js";
 import { isResult, Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
@@ -32,6 +33,7 @@ import type { Fallible } from "./fallible.js";
 import type { Handover } from "./handover.js";
 import { Misuse } from "./journal.js";
 import { Installation, Origins, settled } from "./origins.js";
+import { divide, shares } from "./parts.js";
 import { Quiet } from "./quiet.js";
 import type { Recording } from "./recording.js";
 import { suspends } from "./outcome.js";
@@ -131,6 +133,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         else if (is<Call>(row)) this.call(held, row, operation);
         else if (is<Yield>(row)) this.hand(held, row, operation);
         else if (is<Start>(row)) started(this.handover, this.ledger, operation);
+        else if (is<Parts>(row)) shares(this.ledger, held, row, this.moved);
         else {
             if (is<ClosureBuild>(row)) {
                 this.handover.captured(this.ledger, held, row);
@@ -140,7 +143,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         }
         this.drain(held);
         if (suspends(row)) {
-            this.ledger.suspend(held);
+            this.ledger.suspend(held, this.handover.crossings);
             this.certain(issueSUSPEND03, operation);
         }
         return this.charge(operation, reports);
@@ -399,8 +402,10 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
 
     give(this: mut<Loans>, held: mut<Lending>, operation: OperationId, reports: mut<Reports>): boolean {
         if (this.refused) return true;
-        const result = resultOf(this.body.rows.operations.at(operation).operation);
-        if (rowCount(this.targets) !== 0) {
+        const form = this.body.rows.operations.at(operation).operation;
+        const result = resultOf(form);
+        if (is<Parts>(form)) divide(this.ledger, held, form, this.moved);
+        else if (rowCount(this.targets) !== 0) {
             const reach = popRow(this.targets);
             const row = this.body.rows.operations.at(operation).operation;
             const value = is<Write>(row) ? row.value : null;

@@ -14,8 +14,9 @@ import { Identifier, type Production } from "./production.js";
 function admitItem(root: Completion, reports: mut<Reports>): boolean {
     const data = root.data;
     if (is<Routine>(data)) {
-        const count: uint32 = externalOperation(data) ? 3 : 4;
-        return reports.admitNodes(chargeFunction, count, root.span);
+        const count: uint32 = externalOperation(data) ? 2 : 3;
+        const result: uint32 = data.result === null ? 0 : 1;
+        return reports.admitNodes(chargeFunction, count + result, root.span);
     }
     if (is<Contract>(data)) {
         const charge = data.role.same(contractInterface) ? chargeInterface : chargeClass;

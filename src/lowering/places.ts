@@ -1,9 +1,10 @@
 import { Arena } from "../base/arena.js";
 import type { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { ArmStep, FieldStep, PayloadStep, Place, type PlaceId, type Step, TargetStep } from "../core/place.js";
+import { ArmStep, FieldStep, MemberField, PayloadStep, Place, type PlaceId, SharedStep, type Step, TargetStep } from "../core/place.js";
 import type { Slot, SlotId } from "../core/slot.js";
 import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { rowAt } from "../platform/list.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
 import { Building, Element, Payload, Present, Projection, View, type ExpressionId, Read } from "../typing/expressions.js";
@@ -58,6 +59,17 @@ export function through(frame: mut<Frame>, slot: SlotId): PlaceId {
     return frame.builder.rows.places.add(new Place(slot, path, row.type));
 }
 
+function field(frame: mut<Frame>, rows: TypedRows, part: Projection, type: TypeId): FieldStep | SharedStep {
+    const shared = part.shared;
+    if (shared === null) return new FieldStep(part.position, type);
+    let members = new IdList<MemberField>();
+    for (let position: uint32 = 0; position < shared.count; position += 1) {
+        const member = rowAt(rows.members, shared.first + position);
+        members.append(frame.builder.rows.members.add(new MemberField(member.type, member.position)));
+    }
+    return new SharedStep(shared.text, type, frame.builder.rows.pool.run(members));
+}
+
 // Within one segment the syntax points towards the root. Emit the steps in the other direction.
 function append(frame: mut<Frame>, rows: TypedRows, path: mut<IdList<Step>>, leaf: ExpressionId, cell: boolean): void {
     const first = path.count();
@@ -91,7 +103,8 @@ function append(frame: mut<Frame>, rows: TypedRows, path: mut<IdList<Step>>, lea
         if ((!cell || !current.same(leaf)) && !part.rights.content.owned()) {
             path.append(frame.builder.rows.steps.add(new TargetStep(row.type)));
         }
-        path.append(frame.builder.rows.steps.add(new FieldStep(part.position, row.type)));
+        const step = field(frame, rows, part, row.type);
+        path.append(frame.builder.rows.steps.add(step));
         current = part.base;
     }
     path.reverseFrom(first);

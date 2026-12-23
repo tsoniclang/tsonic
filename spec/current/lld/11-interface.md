@@ -214,14 +214,14 @@ A description brings no source, so it opens no row. A name of a described module
     - Three cases differ. An input without a row is unknown and rules nothing out. The type `never` rules out every argument, for example for a `ref struct` of .NET. The kind `"null"` is a `null` that is written; an input that is left out is a matter of `count`.
 - **`nameItems`** compares `text` with the content of the module. A difference is IN10, so facts for yesterday's file are never used for today's. Each `name` has to fit exactly one declaration; none and several are IN10. This is for a native file and for the platform list.
 
-**Facts.** Each function states one fact about a subject of an id. A subject is `"whole"`, `"receiver"`, `"result"`, `"input"` or `"type"`. `position` counts inputs and type parameters and is 0 for the first three. A function without a subject below is about the input at `position`.
+**Facts.** Each function states one fact about a subject of an id. A subject is `"whole"`, `"receiver"`, `"result"`, `"input"` or `"type"`. `position` counts inputs and type parameters, and for `"result"` the inputs of the functions that the operation gives ([part 14](14-descriptions.md), section 9). It is 0 for the first two. A function without a subject below is about the input at `position`.
 
 | Function | Facts of part 14, section 4 |
 | --- | --- |
 | `stateFact(project, id, subject, position, fact, value)` | those with one closed value: `fails`, `ends`, `keeps`, `accepts`, `reenters`, `category`, `identity`, `escapes`, `provided`, `open`, and `sendable` and `shareable` with `no`, `yes` or `if` |
 | `stateCondition(project, id, fact, parameter)` | one type parameter on which `sendable` or `shareable` with `if` depends |
 | `stateWrites(project, id, subject, position, success, error)` | `writes` |
-| `stateCalls(project, id, position, during, later, repeated, foreign, overlapping)` | `calls` |
+| `stateCalls(project, id, subject, position, during, later, repeated, foreign, overlapping)` | `calls`, for an input or a place of the result |
 | `stateRequires(project, id, subject, position, condition, text)` | `requires`: nothing, a condition that the compiler knows, or a text. The whole operation and each input can have one. |
 | `stateThread(project, id, place, position)` | `thread`: `"any"`, `"program"` for the thread on which the program runs, or `"input"` with its position |
 | `stateContains(project, id, kind, name, access)` | `contains`: `"nothing"`; `"parameter"` with its name; or `"loan"` with the name of its origin and `"read"` or `"mut"`. One row for each part. |

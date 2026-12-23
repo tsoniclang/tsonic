@@ -3,11 +3,12 @@ import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import { type borrow, Error, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { ExternalRules, RulesId } from "../source/external.js";
 import type { NodeId } from "../syntax/node.js";
 import type { ResultMode } from "../types/origins.js";
 import type { ClassRule } from "./categories.js";
-import { type PassingMode, type TypeId, TypeRow } from "../types/type-rows.js";
+import { type ParameterList, type PassingMode, type TypeId, TypeRow } from "../types/type-rows.js";
 
 export class CallableHeader implements ImplicitlyCopyable {
     readonly signature: TypeId;
@@ -21,6 +22,19 @@ export class CallableHeader implements ImplicitlyCopyable {
         this.receiver = receiver;
         this.bodyResult = bodyResult;
         this.external = external;
+    }
+}
+
+// The header of a function whose result comes from its body. It has no type before that.
+export class OpenFunction {
+    readonly id: DeclarationId;
+    readonly receiver: PassingMode | null;
+    readonly inputs: ParameterList;
+
+    constructor(id: DeclarationId, receiver: PassingMode | null, inputs: owned<ParameterList>) {
+        this.id = id;
+        this.receiver = receiver;
+        this.inputs = move(inputs);
     }
 }
 
@@ -64,6 +78,25 @@ export class FieldHeader implements ImplicitlyCopyable {
     }
 }
 
+// One part of the result of an external operation, as the declaration writes it.
+export class Place implements ImplicitlyCopyable {
+    // The number of an input of a function that the operation gives. Null for a part that the text does not open: a type
+    // parameter, a class or an interface.
+    readonly number: uint32 | null;
+    readonly type: TypeId;
+    // How the function gets the input.
+    readonly access: ResultMode;
+    // The program can put something into this part.
+    readonly given: boolean;
+
+    constructor(number: uint32 | null, type: TypeId, access: ResultMode, given: boolean) {
+        this.number = number;
+        this.type = type;
+        this.access = access;
+        this.given = given;
+    }
+}
+
 export class AliasHeader implements ImplicitlyCopyable {
     readonly target: TypeId;
 
@@ -80,9 +113,16 @@ export type Header = CallableHeader | ClassHeader | InterfaceHeader | FieldHeade
 
 export class Declarations {
     private headers: Table<Declaration, Header | null>;
+    // The functions without a written result, and those of them that have no result yet.
+    private opened: PairIndex;
+    private openings: List<OpenFunction>;
+    private refused: PairIndex;
     private contracts: Table<ExternalRules, ExternalRules>;
     // The contracts of applications: by the contract and the arguments of the class, and then by those of the operation.
     private families: PairIndex;
+    // The parts of the result, by the contract of the declaration.
+    private results: PairIndex;
+    private places: List<List<Place>>;
     private applied: PairIndex;
     private terms: PairIndex;
     private modules: PairIndex;
@@ -92,8 +132,13 @@ export class Declarations {
 
     constructor(count: uint32) {
         this.headers = new Table<Declaration, Header | null>();
+        this.opened = new PairIndex();
+        this.openings = createList<OpenFunction>();
+        this.refused = new PairIndex();
         this.contracts = new Table<ExternalRules, ExternalRules>();
         this.families = new PairIndex();
+        this.results = new PairIndex();
+        this.places = createList<List<Place>>();
         this.applied = new PairIndex();
         this.terms = new PairIndex();
         this.modules = new PairIndex();
@@ -113,6 +158,30 @@ export class Declarations {
 
     rules(id: owned<RulesId>): borrow<ExternalRules> { return this.contracts.at(id); }
 
+    // No program can use the operation, for this reason.
+    refuse(this: mut<Declarations>, id: RulesId, reason: string): void {
+        const rules = this.contracts.at(id);
+        const refused = rules.applied(rules.effects.refused(reason));
+        this.contracts.exchange(id, move(refused));
+    }
+
+    split(this: mut<Declarations>, id: RulesId, places: owned<List<Place>>): void {
+        const position = rowCount(this.places);
+        if (this.results.insert(id.position, 0, position) !== null) throw new Error("Repeated result");
+        appendRow(this.places, move(places));
+    }
+
+    placeCount(id: RulesId): uint32 {
+        const position = this.results.lookup(id.position, 0);
+        return position === null ? 0 : rowCount(rowAt(this.places, position));
+    }
+
+    place(id: RulesId, index: uint32): Place {
+        const position = this.results.lookup(id.position, 0);
+        if (position === null) throw new Error("Missing result");
+        return rowAt(rowAt(this.places, position), index);
+    }
+
     application(rules: RulesId, owner: uint32, actuals: uint32): RulesId | null {
         const family = this.families.lookup(rules.position, owner);
         const known = family === null ? null : this.applied.lookup(family, actuals);
@@ -131,6 +200,27 @@ export class Declarations {
         if (this.at(id) !== null) throw new Error("Header already published");
         this.headers.exchange(id, header);
     }
+
+    open(this: mut<Declarations>, header: owned<OpenFunction>): void {
+        const id = header.id;
+        if (this.at(id) !== null || this.opened.insert(id.position, 0, rowCount(this.openings)) !== null) throw new Error("Header already published");
+        appendRow(this.openings, move(header));
+    }
+
+    // Whether the function has no result, because its body was not checked or was refused.
+    unfinished(id: DeclarationId): boolean { return this.opened.lookup(id.position, 0) !== null && this.at(id) === null; }
+
+    // Whether the function waits for the result of its body.
+    waits(id: DeclarationId): boolean { return this.unfinished(id) && this.refused.lookup(id.position, 0) === null; }
+
+    opening(id: DeclarationId): borrow<OpenFunction, this> {
+        const row = this.opened.lookup(id.position, 0);
+        if (row === null) throw new Error("The function has a written result");
+        return rowAt(this.openings, row);
+    }
+
+    // The body gives no result.
+    refuseResult(this: mut<Declarations>, id: DeclarationId): void { this.refused.insert(id.position, 0, 0); }
 
     number(this: mut<Declarations>, id: DeclarationId, position: uint32): void {
         if (this.modules.insert(id.position, 0, position) !== null) throw new Error("Repeated constant declaration");

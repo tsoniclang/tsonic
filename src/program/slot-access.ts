@@ -1,8 +1,10 @@
 import { Id } from "../base/id.js";
+import type { IdList } from "../base/id-list.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { BodyRows } from "../core/body.js";
-import { Inputs, resultOf } from "../core/inputs.js";
+import { Inputs, resultOf, partSlots } from "../core/inputs.js";
 import type { OperationRow } from "../core/operation.js";
+import type { Parts } from "../core/parts.js";
 import { type PlaceId, selector } from "../core/place.js";
 import { type Continuation, type LivePlace, Release, type ReleaseStep } from "../core/release.js";
 import type { Slot, SlotId } from "../core/slot.js";
@@ -61,6 +63,10 @@ export class SlotAccess {
         }
     }
 
+    private fill(this: mut<SlotAccess>, slots: IdList<Slot>): void {
+        for (let position: uint32 = 0; position < slots.count(); position += 1) this.writes.add(slots.at(position));
+    }
+
     operations(this: mut<SlotAccess>, body: BodyRows): void {
         let inputs = new Inputs();
         for (let row: uint32 = 0; row < body.operations.count(); row += 1) {
@@ -69,6 +75,7 @@ export class SlotAccess {
             for (let position: uint32 = 0; position < inputs.count(); position += 1) this.reads.add(inputs.at(position).slot);
             const result = resultOf(operation);
             if (result !== null) this.writes.add(result);
+            if (is<Parts>(operation)) this.fill(partSlots(body, operation));
             if (is<Write>(operation)) {
                 const place = body.places.at(operation.place);
                 const root = place.root;

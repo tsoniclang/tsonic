@@ -1,5 +1,5 @@
 import { IdList } from "../base/id-list.js";
-import { issueBODY01, issueBODY02 } from "../diagnostics/codes.js";
+import { issueBODY01, issueBODY02, issueSWITCH03 } from "../diagnostics/codes.js";
 import { chargeStatement } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -9,21 +9,22 @@ import { Span } from "../source/span.js";
 import { bodyOf } from "../names/locals.js";
 import { Constructor, Routine } from "../syntax/declaration.js";
 import { Arrow } from "../syntax/expression.js";
-import { LoopExit } from "../syntax/leaves.js";
+import { exitBreak, LoopExit } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
 import { evaluateForUpdate, evaluateRelay, evaluateStatement, evaluateThrow, evaluateYield } from "../syntax/operation-roles.js";
-import { Assignment, Block, Branch as If, Evaluation as Evaluate, Finalizer, ForEach, ForLoop, Handler as Written,
-    Local as Binding, Protected, Return as Returning, Uninitialized, WhileLoop } from "../syntax/statement.js";
+import { Assignment, Block, Branch as If, Clause, Evaluation as Evaluate, Finalizer, ForEach, ForLoop, Handler as Written,
+    Local as Binding, Protected, Return as Returning, Switch, Uninitialized, WhileLoop } from "../syntax/statement.js";
 import { kindVoid } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
-import type { TypeId } from "../types/type-rows.js";
+import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
+import { appendRow, rowCount } from "../platform/list.js";
 import { assign, declare } from "./assignment.js";
 import { Round } from "./attempt.js";
-import { type BodyResult, TypedBody, TypedRows } from "./body.js";
+import { BodyEnd, BodyResult, TypedBody, TypedRows } from "./body.js";
 import { expressionBody, Result } from "./fragment.js";
 import { bindInputs } from "./construction.js";
 import { condition } from "./conditions.js";
-import { type Bodies, type Context } from "./context.js";
+import type { Bodies, Context, Output } from "./context.js";
 import { avoidable } from "./endings.js";
 import { errorType } from "./errors.js";
 import { closeGuard, closeScope, fail, go, jump, leave, openFinalizer, openHandler, step } from "./exits.js";
@@ -32,9 +33,11 @@ import type { LocalId } from "./locals.js";
 import { errorName, thrown } from "./failure.js";
 import { installations } from "./installation.js";
 import { relayed, Visited } from "./iteration.js";
+import { conclude, type Returned, ReturnSource, type Unresolved, Way } from "./returned.js";
 import { exits } from "./narrowing.js";
 import { Request } from "./operands.js";
 import { checkExpression } from "./spine.js";
+import { Cases } from "./switches.js";
 import { holds, leaves } from "./releases.js";
 import { elementType, refuse, suspension, YieldSite } from "./suspension.js";
 import { type Action, asks, type Combine, Branch, Evaluation, Handler, installed, Iteration, Loop, Protect, type Relaying, Return,
@@ -43,15 +46,18 @@ import { type Action, asks, type Combine, Branch, Evaluation, Handler, installed
 class Checker {
     rows: TypedRows;
     readonly annotation: NodeId;
-    readonly output: BodyResult;
+    readonly output: Output;
     // The findings before the body.
     readonly before: uint32;
+    // Directly in a case of a `switch`, without a loop in between.
+    private inCase: boolean;
 
-    constructor(annotation: NodeId, rows: owned<TypedRows>, output: BodyResult, before: uint32) {
+    constructor(annotation: NodeId, rows: owned<TypedRows>, output: Output, before: uint32) {
         this.rows = move(rows);
         this.output = output;
         this.annotation = annotation;
         this.before = before;
+        this.inCase = false;
     }
 
     private test(this: mut<Checker>, context: mut<Context>, node: NodeId,
@@ -84,6 +90,24 @@ class Checker {
         return new Branch(test, yes, no);
     }
 
+    private choose(this: mut<Checker>, context: mut<Context>, node: NodeId, data: Switch, reports: mut<Reports>): Branch | Sequence | null {
+        const opened = Cases.open(context, this.rows, node, data, reports);
+        if (opened === null) return null;
+        let cases = move(opened);
+        const outer = this.inCase;
+        for (let position: uint32 = 0; position < data.clauses.count && !reports.stopped(); position += 1) {
+            const clause = context.bindings.syntax().child(node, data.clauses.first + position);
+            const form = context.bindings.syntax().production(clause);
+            if (!is<Clause>(form)) throw new Error("Expected the cases of a body");
+            const test = cases.enter(context, this.rows, clause, form, reports);
+            this.inCase = true;
+            const body = this.statement(context, form.body.of(clause), reports);
+            this.inCase = outer;
+            cases.leave(context, clause, test, body, reports);
+        }
+        return cases.close(context, this.rows, reports);
+    }
+
     private loop(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForLoop,
         reports: mut<Reports>): Loop | Iteration | null {
         const initial = data.initializer;
@@ -104,6 +128,8 @@ class Checker {
     private repeated(this: mut<Checker>, context: mut<Context>, node: NodeId, data: ForLoop, before: StatementId | Visited | null,
         reports: mut<Reports>): Loop | Iteration | null {
         const outermost = context.choices.enter(node);
+        const outer = this.inCase;
+        this.inCase = false;
         const entered = context.exits.active;
         const start = new Round(context, this.rows);
         while (true) {
@@ -114,6 +140,7 @@ class Checker {
             if (!outermost || !clean || !context.choices.advance(context.bindings.syntax(), this.rows, node, reports)) {
                 if (outermost) context.choices.reset();
                 context.choices.leave();
+                this.inCase = outer;
                 return reports.commitFlow(findings) ? result : null;
             }
             reports.discardFlow(findings);
@@ -203,10 +230,14 @@ class Checker {
         const handler = data.handler;
         const finalizer = data.finalizer;
         const mark = context.flow.facts.mark();
+        const first = rowCount(this.rows.ways);
         context.exits.openGuard(mark, handler !== null, finalizer !== null);
         const body = this.statement(context, data.body.of(node), reports);
         const caught = handler === null ? null : this.handled(context, handler.of(node), type, reports);
+        const waiting = rowCount(this.rows.ways);
         const last = finalizer === null ? null : this.finalized(context, finalizer.of(node), reports);
+        // What waits for a finalizer that never ends normally does not go on.
+        if (finalizer !== null && !context.exits.active) this.rows.replaceWays(first, waiting);
         closeGuard(context, finalizer !== null, site, reports);
         if (body === null || (handler !== null && caught === null) || (finalizer !== null && last === null)) return null;
         return new Protect(body, caught, last, type);
@@ -216,7 +247,8 @@ class Checker {
         reports: mut<Reports>): Return | null {
         const child = data.value;
         if (child === null) {
-            const kind = context.headers.types().kind(context.result);
+            const result = context.result;
+            const kind = result === null ? kindVoid : context.headers.types().kind(result);
             if (!kind.same(kindVoid)) {
                 const syntax = context.bindings.syntax();
                 reports.report(Finding.difference(issueBODY02, syntax.span(node), syntax.span(this.annotation),
@@ -231,16 +263,35 @@ class Checker {
         const request = new Request(source, context.result, false,false);
         const id = checkExpression(context, this.rows, request, reports);
         if (id === null) return null;
-        return new Result(this.output, this.annotation).take(context, this.rows, source, id, reports);
+        const known = this.output;
+        const output = is<BodyResult>(known) ? known : new BodyResult(this.rows.expressions.at(id).type, known, false);
+        return new Result(output, this.annotation).take(context, this.rows, source, id, reports);
     }
 
     // The expression behind `=>` is the result. The return has the arrow as its place.
     expression(this: mut<Checker>, context: mut<Context>, arrow: NodeId, source: NodeId, reports: mut<Reports>): StatementId | null {
+        const reached = context.exits.active;
         const result = this.given(context, source, reports);
         const site = context.bindings.syntax().span(arrow);
         leave(context, routeReturn, site, reports);
         if (result === null) return null;
-        return expressionBody(this.rows, arrow, source, result);
+        const exit = this.rows.statement(arrow, result);
+        this.note(exit, reached);
+        return expressionBody(this.rows, source, exit);
+    }
+
+    // If the body says its result, each `return` is a way that gives a member, or it gives nothing.
+    private note(this: mut<Checker>, id: StatementId, reached: boolean): void {
+        const row = this.rows.statements.at(id);
+        const action = row.action;
+        if (is<BodyResult>(this.output) || !is<Return>(action)) return;
+        if (!reached) {
+            this.rows.abandon(id);
+            return;
+        }
+        const value = action.value === null ? null : this.rows.expressions.at(action.value);
+        const source = value === null ? null : new ReturnSource(value.type, value.node);
+        appendRow(this.rows.ways, new Way(id, row.node, source));
     }
 
     // A body that waits here can also be closed instead of going on.
@@ -305,6 +356,7 @@ class Checker {
         const data = syntax.production(node);
         if (is<Block>(data)) return this.block(context, node, data, reports);
         if (is<If>(data)) return this.branch(context, node, data, reports);
+        if (is<Switch>(data)) return this.choose(context, node, data, reports);
         if (is<WhileLoop>(data)) {
             const phases = new ForLoop(null, data.test, null, data.body);
             return this.loop(context, node, phases, reports);
@@ -318,6 +370,12 @@ class Checker {
         }
         if (is<LoopExit>(data)) {
             const site = syntax.span(node);
+            // It could be meant for a loop around the `switch`.
+            if (this.inCase && data.same(exitBreak)) {
+                reports.report(Finding.plain(issueSWITCH03, site, null));
+                context.exits.active = false;
+                return null;
+            }
             return jump(context, data, site, reports);
         }
         if (is<Returning>(data)) {
@@ -369,41 +427,58 @@ class Checker {
         reports: mut<Reports>): StatementId | null {
         if (reports.stopped() || !reports.admitWork(chargeStatement, 1, context.bindings.syntax().span(node))) return null;
         const first = this.rows.expressions.count();
+        const reached = context.exits.active;
         const action = this.action(context, node, reports);
         if (action === null) return null;
         const id = this.rows.statement(node, action);
+        this.note(id, reached);
         this.release(context, id, first, reports);
         return id;
     }
+}
+
+// The end of a body that gives a value is not reached. Null after a finding.
+function resulting(context: mut<Context>, checker: Checker, body: NodeId, open: boolean, reports: mut<Reports>): Returned | BodyResult | null {
+    const syntax = context.bindings.syntax();
+    const span = syntax.span(body);
+    const closing = new Span(span.key(), span.end() - 1, span.end());
+    const output = checker.output;
+    if (!is<BodyResult>(output)) return conclude(context.headers.editTypes(), context.bindings.syntax(), checker.rows.ways, open ? closing : null, reports);
+    const result = context.result;
+    if (result === null) throw new Error("Missing result of a body");
+    const kind = context.headers.types().kind(result);
+    if (!open || kind.same(kindVoid)) return output;
+    reports.report(Finding.difference(issueBODY01, closing, syntax.span(checker.annotation), typeName(kind), "Fallthrough"));
+    return null;
 }
 
 // What holds at the end of every body.
 function completed(context: mut<Context>, checker: owned<Checker>, body: NodeId, root: StatementId | null,
     reports: mut<Reports>): TypedBody | null {
     if (root === null || reports.stopped()) return null;
-    const kind = context.headers.types().kind(context.result);
-    if (context.exits.active && !kind.same(kindVoid) && !(context.tried && avoidable(context, checker.rows, root))) {
-        const written = context.bindings.syntax();
-        const span = written.span(body);
-        const closing = new Span(span.key(), span.end() - 1, span.end());
-        reports.report(Finding.difference(issueBODY01, closing, written.span(checker.annotation), typeName(kind), "Fallthrough"));
-    }
-    if (reports.stopped() || reports.findingCount() !== checker.before) return null;
+    const clean = reports.findingCount() === checker.before;
+    if (!clean && !is<BodyResult>(checker.output)) return null;
+    const open = context.exits.active && !(context.tried && avoidable(context, checker.rows, root));
+    let given = resulting(context, checker, body, open, reports);
+    if (given === null || reports.stopped() || !clean) return null;
     // A refused readonly store leaves other paths to check for uninitialized fields.
-    if (checker.output.constructing && !installations(context, checker.rows, root, reports)) return null;
+    if (is<BodyResult>(given) && given.constructing && !installations(context, checker.rows, root, reports)) return null;
     if (reports.stopped()) return null;
     const empty = new TypedRows();
     const rows = move(checker.rows);
     checker.rows = move(empty);
     const modifier = suspension(context);
     const generator = modifier === null || !modifier.yields() ? null : context.bindings.definition(context.declaration);
-    return new TypedBody(move(rows), root, checker.output, context.exits.active, generator);
+    const end = new BodyEnd(context.exits.active, generator);
+    if (is<BodyResult>(given)) return new TypedBody(move(rows), root, given, null, end);
+    const result = new BodyResult(given.type, is<PassingMode>(checker.output) ? checker.output : ownedPassing, false);
+    return new TypedBody(move(rows), root, result, move(given), end);
 }
 
 export class ArrowBodies implements Bodies {
     constructor() {}
 
-    arrow(context: mut<Context>, inputs: owned<TypedRows>, output: BodyResult, reports: mut<Reports>): TypedBody | null {
+    arrow(context: mut<Context>, inputs: owned<TypedRows>, output: Output, reports: mut<Reports>): TypedBody | null {
         const syntax = context.bindings.syntax();
         const node = context.arrow;
         const data = node === null ? null : syntax.production(node);
@@ -417,14 +492,20 @@ export class ArrowBodies implements Bodies {
     }
 }
 
-export function checkBody(context: mut<Context>, reports: mut<Reports>): TypedBody | null {
+// The body of a declaration. `Unresolved` if it needs the result of another function first.
+export function checkBody(context: mut<Context>, reports: mut<Reports>): TypedBody | Unresolved | null {
+    const body = declared(context, reports);
+    return context.trials.unresolved(reports) ?? move(body);
+}
+
+function declared(context: mut<Context>, reports: mut<Reports>): TypedBody | null {
     const syntax = context.bindings.syntax();
     const definition = context.bindings.definition(context.declaration);
     const data = syntax.production(definition);
     if (!is<Routine>(data) && !is<Constructor>(data)) throw new Error("Expected a function with a body");
     const body = bodyOf(syntax, definition);
     if (body === null) throw new Error("Expected a function with a body");
-    const annotation = is<Routine>(data) ? data.result.of(definition) : data.name.of(definition);
+    const annotation = is<Routine>(data) && data.result !== null ? data.result.of(definition) : context.bindings.nameNode(context.declaration);
     let inputs = new TypedRows();
     const output = bindInputs(context, data, inputs);
     let checker = new Checker(annotation, move(inputs), output, reports.findingCount());

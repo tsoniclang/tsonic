@@ -41,7 +41,7 @@ test("line breaks inside comments terminate return but do not discard a later re
 test("bare return leaves the next statement intact at an unambiguous boundary", () => {
     for (const pair of [
         "return\nconst x = 1;", "return\nlet x = 1;", "return\nif (flag) return;",
-        "return\nusing guard = box.lock();", "return\n{}", "return;\nrun();", "return\n; x = 1;",
+        "return\nusing guard = box.lock();", "return;\nrun();", "return\n; x = 1;",
     ]) {
         const { syntax, reports } = parsed("function test(): void {" + pair + "}");
         assert.equal(reports.errorCount(), 0, pair);

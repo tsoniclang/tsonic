@@ -79,8 +79,7 @@
           "name": "escaped-punctuation-incomplete-escapes-cannot-4",
           "source": "export function main\\u{}(): void {}",
           "refused": [
-            { "code": "SYN07", "at": "main\\u{", "start": 16, "end": 23 },
-            { "code": "SYN06", "at": "(", "start": 24, "end": 25 }
+            { "code": "SYN07", "at": "main\\u{", "start": 16, "end": 23 }
           ]
         },
         {
@@ -92,8 +91,7 @@
           "name": "escaped-punctuation-incomplete-escapes-cannot-6",
           "source": "export function main\\u{110000}(): void {}",
           "refused": [
-            { "code": "SYN07", "at": "main\\u{11000", "start": 16, "end": 28 },
-            { "code": "SYN06", "at": "(", "start": 30, "end": 31 }
+            { "code": "SYN07", "at": "main\\u{11000", "start": 16, "end": 28 }
           ]
         },
         {

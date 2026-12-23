@@ -19,6 +19,13 @@ function compile(files, roots = ["entry.ts"]) {
 }
 
 const range = count => Array.from({ length: count }, (_, i) => i);
+// Every type of a slot has an answer, and only what has a copy is copied.
+function agrees(program) {
+    const without = new Set();
+    for (const type of api.slotTypes(program)) try { api.copies(program, type); } catch { without.add(api.typeText(program, type)); }
+    assert.deepEqual([...without], []);
+    assert.equal(api.consistent(program), true);
+}
 const names = program => range(api.instanceCount(program)).map(i => api.instanceText(program, i)).sort();
 // The closed types by their text.
 const types = program => new Map(range(api.typeCount(program)).filter(i => !api.typeOpen(program, i)).map(i => [api.typeText(program, i), i]));
@@ -71,6 +78,36 @@ export function other(value: Seen): string { return "x"; }
     assert.deepEqual(range(api.interfaceCount(program)).map(i => api.interfaceName(program, i)), ["Seen"]);
     assert.equal(api.classId(program, 0), null);
     assert.ok(types(program).has("(Named, mut<int32>, owned<string>) => int32 | null"), [...types(program).keys()].join("; "));
+});
+
+test("the program says which types have a copy", () => {
+    const source = `
+class Plain { readonly n: int32; constructor() { this.n = 1; } }
+class Written implements Copyable { readonly n: int32; constructor() { this.n = 1; } }
+class Small implements ImplicitlyCopyable { readonly n: int32; constructor() { this.n = 1; } }
+class View { readonly text: borrow<string, text>; constructor(text: string) { this.text = text; } }
+class CopiedView implements Copyable { readonly text: borrow<string, text>; constructor(text: string) { this.text = text; } }
+class Editor { value: mut<Plain, value>; constructor(value: mut<Plain>) { this.value = value; } }
+export function run(a: Plain, b: Written, c: Small, d: View, e: CopiedView, f: Editor, g: { a: Plain }, h: { a: Written }, i: { a: View },
+    j: { a: CopiedView }, k: { a: Editor }, l: Written | Small | null, m: Written | Plain, n: Shared<Plain>, o: { a: Shared<Plain>, b: int32 },
+    p: int32[], q: { a: int32[] }, r: Plain[2], s: () => int32): Written | null {
+    if (is<Written>(m)) return copy(m);
+    return null;
+}
+`;
+    const program = compile({ "entry.ts": source });
+    const answers = Object.fromEntries([...types(program)].filter(([text]) => !text.includes("=> Written")).map(([text, i]) => {
+        try { return [text, api.copies(program, i)]; } catch { return [text, null]; }
+    }));
+    const expected = { Plain: false, Written: true, Small: true, View: false, CopiedView: true, Editor: false, "{ a: Plain }": false,
+        "{ a: Written }": true, "{ a: View }": false, "{ a: CopiedView }": true, "{ a: Editor }": false, "Shared<Plain>": true,
+        "{ a: Shared<Plain>, b: int32 }": true, "int32[]": false, "{ a: int32[] }": false, "Plain[2]": false,
+        "() => int32": false, int32: true, string: true };
+    for (const [name, answer] of Object.entries(expected)) assert.equal(answers[name], answer, `${name} in ${JSON.stringify(answers)}`);
+    const union = parts => Object.entries(answers).find(([text]) => text.split(" | ").sort().join() === [...parts].sort().join())?.[1];
+    assert.equal(union(["Written", "Small", "null"]), true);
+    assert.equal(union(["Written", "Plain"]), false);
+    agrees(program);
 });
 
 test("the text of an array says the outer size first", () => {
@@ -166,7 +203,7 @@ export function value(): int32 { const use: (n: int32) => int32 = named; return 
     assert.deepEqual(at("shown"), [["Item.constructor", "Item.show", "near", "shown", "take"], 5]);
     assert.deepEqual(at("called"), [["called", "far*"], 3]);
     assert.deepEqual(at("value"), [["named", "value"], 2]);
-    assert.equal(api.consistent(program), true);
+    agrees(program);
 });
 
 test("a body says whether it waits and whether it gives a sequence", () => {
@@ -232,5 +269,21 @@ export function run(n: int32): int32 {
 }
 ` });
     assert.equal(api.bodyCount(program), 2);
-    assert.equal(api.consistent(program), true);
+    agrees(program);
+});
+
+test("an operation that no block of an instance contains is a stop, also inside of blocks", () => {
+    const program = compile({ "entry.ts": `
+function twice(value: int32): int32 { return value * 2; }
+function total<T>(x: T, n: int32): int32 {
+    if (has<{ age: int32 }>(x)) {
+        return x.age + (n > 1 ? twice(n) : n > 0 ? twice(n + 1) : 3);
+    }
+    return 0;
+}
+export function run(): int32 { return total(1, 2) + total({ age: 4 }, 1); }
+` });
+    const [count, others] = [...api.unreached(program)];
+    assert.ok(count > 5, String(count));
+    assert.equal(others, 0);
 });

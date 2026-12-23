@@ -13,6 +13,8 @@ class StepForm implements ImplicitlyCopyable {
 
 const rootStep = new StepForm("root");
 const fieldStep = new StepForm("field");
+// A field that several members of a union have under one name.
+const sharedStep = new StepForm("shared");
 const elementStep = new StepForm("element");
 // An element whose index is not known.
 const someStep = new StepForm("some");
@@ -22,16 +24,19 @@ const targetStep = new StepForm("target");
 export class Region implements ImplicitlyCopyable {
     readonly parent: Id<Region> | null;
     readonly form: StepForm;
-    // The number of the root, the position of the field or the index of the element.
+    // The number of the root, the position of the field, the number of its name or the index of the element.
     readonly label: uint32;
+    // One more than the type of the member of a union that has the field. Zero if there is no union, or if it is not known.
+    readonly member: uint32;
     readonly root: uint32;
     readonly depth: uint32;
     // An index on the way is not known, so it can be one of several places.
     readonly uncertain: boolean;
 
     // `over` is the row of the parent.
-    constructor(form: StepForm, label: uint32, parent: Id<Region> | null, over: Region | null) {
+    constructor(form: StepForm, label: uint32, member: uint32, parent: Id<Region> | null, over: Region | null) {
         this.parent = parent;
+        this.member = member;
         this.form = form;
         this.label = label;
         this.root = over === null ? label : over.root;
@@ -45,14 +50,23 @@ export class Region implements ImplicitlyCopyable {
 
 export type RegionId = Id<Region>;
 
+const unknownPosition: uint32 = 0xffff_ffff;
+
 // The places that somebody has asked for.
 export class Regions {
     private rows: Arena<Region>;
     private roots: PairIndex;
     private fields: PairIndex;
     private elements: PairIndex;
-    // What a region refers to has the key 0, its unknown element the key 1.
+    // What a region refers to has the key 0, its unknown element the key 1, and the shared field with the name `n` the key n + 2.
     private others: PairIndex;
+    // The fields of members of a union: by the region of the union, and the number of the member and the position.
+    private parts: PairIndex;
+    private members: PairIndex;
+    // For each shared field one more than each position that it can have. Zero if one is not known.
+    private covered: PairIndex;
+    // For each shared field the numbers of its members and positions.
+    private exact: PairIndex;
     // One more than the first region below each one, and than the next one below the same region. Zero ends the list.
     private below: Uint32Vector;
     private rest: Uint32Vector;
@@ -63,6 +77,10 @@ export class Regions {
         this.fields = new PairIndex();
         this.elements = new PairIndex();
         this.others = new PairIndex();
+        this.parts = new PairIndex();
+        this.members = new PairIndex();
+        this.covered = new PairIndex();
+        this.exact = new PairIndex();
         this.below = new Uint32Vector(0xffff_ffff);
         this.rest = new Uint32Vector(0xffff_ffff);
     }
@@ -83,13 +101,40 @@ export class Regions {
         if (known !== null) return new Id<Region>(known);
         this.below.append(0);
         this.rest.append(0);
-        return this.rows.add(new Region(rootStep, number, null, null));
+        return this.rows.add(new Region(rootStep, number, 0, null, null));
     }
 
     field(this: mut<Regions>, parent: RegionId, position: uint32): RegionId {
         const next = this.rows.count();
         const known = this.fields.insert(parent.position, position, next);
-        return known === null ? this.add(parent, fieldStep, position) : new Id<Region>(known);
+        return known === null ? this.add(parent, fieldStep, position, 0) : new Id<Region>(known);
+    }
+
+    private numbered(this: mut<Regions>, member: uint32, position: uint32): uint32 {
+        const next = this.members.count();
+        return this.members.insert(member, position, next) ?? next;
+    }
+
+    // The field at this position in one member of the union in the parent. Another member can have another field there.
+    part(this: mut<Regions>, parent: RegionId, member: uint32, position: uint32): RegionId {
+        const next = this.rows.count();
+        const number = this.numbered(member + 1, position);
+        const known = this.parts.insert(parent.position, number, next);
+        return known === null ? this.add(parent, fieldStep, position, member + 1) : new Id<Region>(known);
+    }
+
+    // The field with this name in the member of the union that is active.
+    shared(this: mut<Regions>, parent: RegionId, name: uint32): RegionId {
+        const next = this.rows.count();
+        const known = this.others.insert(parent.position, name + 2, next);
+        return known === null ? this.add(parent, sharedStep, name, 0) : new Id<Region>(known);
+    }
+
+    // The shared field is at this position in one of the members. Null if only an instance knows it.
+    cover(this: mut<Regions>, shared: RegionId, member: uint32, position: uint32 | null): void {
+        const number = this.numbered(member + 1, position ?? unknownPosition);
+        this.exact.insert(shared.position, number, 0);
+        this.covered.insert(shared.position, position === null ? 0 : position + 1, 0);
     }
 
     element(this: mut<Regions>, parent: RegionId, index: uint32 | null): RegionId {
@@ -97,19 +142,19 @@ export class Regions {
         const known = index === null ? this.others.insert(parent.position, 1, next)
             : this.elements.insert(parent.position, index, next);
         if (known !== null) return new Id<Region>(known);
-        return index === null ? this.add(parent, someStep, 0) : this.add(parent, elementStep, index);
+        return index === null ? this.add(parent, someStep, 0, 0) : this.add(parent, elementStep, index, 0);
     }
 
     // What the loan in this region refers to. It is no part of the storage of the region.
     target(this: mut<Regions>, parent: RegionId): RegionId {
         const next = this.rows.count();
         const known = this.others.insert(parent.position, 0, next);
-        return known === null ? this.add(parent, targetStep, 0) : new Id<Region>(known);
+        return known === null ? this.add(parent, targetStep, 0, 0) : new Id<Region>(known);
     }
 
-    private add(this: mut<Regions>, parent: RegionId, form: StepForm, label: uint32): RegionId {
+    private add(this: mut<Regions>, parent: RegionId, form: StepForm, label: uint32, member: uint32): RegionId {
         const over = this.rows.at(parent);
-        const row = new Region(form, label, parent, over);
+        const row = new Region(form, label, member, parent, over);
         const first = this.below.at(parent.position);
         this.below.append(0);
         this.rest.append(first);
@@ -138,11 +183,30 @@ export class Regions {
             if (first.same(second)) return true;
             const one = this.at(first);
             const other = this.at(second);
-            if (apart(one, other)) return false;
+            if (apart(one, other) && !this.meets(first, second)) return false;
             first = one.parent;
             second = other.parent;
         }
         return false;
+    }
+
+    // Whether one is a shared field and the other one a field that it can be.
+    private meets(one: RegionId, other: RegionId): boolean {
+        const first = this.at(one);
+        const second = this.at(other);
+        if (first.form.same(sharedStep) && second.form.same(fieldStep)) return this.covers(one, second);
+        return first.form.same(fieldStep) && second.form.same(sharedStep) && this.covers(other, first);
+    }
+
+    // Two members can have different fields at one position, so the position alone decides only if the member is not known.
+    private covers(shared: RegionId, field: Region): boolean {
+        if (field.member !== 0) return this.lists(shared, field.member, field.label) || this.lists(shared, field.member, unknownPosition);
+        return this.covered.lookup(shared.position, 0) !== null || this.covered.lookup(shared.position, field.label + 1) !== null;
+    }
+
+    private lists(shared: RegionId, member: uint32, position: uint32): boolean {
+        const number = this.members.lookup(member, position);
+        return number !== null && this.exact.lookup(shared.position, number) !== null;
     }
 
     // The same, but also for what the loans inside of the second one refer to.
@@ -164,7 +228,9 @@ export class Regions {
 }
 
 function apart(one: Region, other: Region): boolean {
-    if (one.form.same(other.form)) return one.label !== other.label;
+    if (one.form.same(other.form)) {
+        return one.label !== other.label || (one.member !== other.member && one.member !== 0 && other.member !== 0);
+    }
     const elements = (one.form.same(elementStep) || one.form.same(someStep))
         && (other.form.same(elementStep) || other.form.same(someStep));
     return !elements;

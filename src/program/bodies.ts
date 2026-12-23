@@ -117,9 +117,7 @@ export class Bodies {
 
     bounds(check: Bounds, reports: mut<Reports>): boolean { return this.templates.sources.bounds(check, reports); }
 
-    prepare(this: mut<Bodies>, bindings: Bindings, headers: mut<Headers>, id: DeclarationId, reports: mut<Reports>): boolean {
-        return this.templates.sources.ensure(bindings, headers, id, reports);
-    }
+    keep(this: mut<Bodies>, id: DeclarationId, source: owned<Source>): void { this.templates.sources.keep(id, move(source)); }
 
     has(id: DeclarationId): boolean { return this.templates.sources.has(id); }
     source(id: DeclarationId): borrow<Source, this> { return this.templates.sources.at(id); }
@@ -167,9 +165,8 @@ export class Bodies {
     private complete(this: mut<Bodies>, headers: mut<Headers>, demand: mut<Demand>, last: boolean, reports: mut<Reports>): boolean {
         let constants = new Arena<Constant>();
         while (true) {
-            if (!this.drain(headers, demand, constants, reports) || !headers.contained(demand.bindings, reports)
-                || !demand.rely(headers, reports)) return false;
-            if (last && !this.bonds.collect(headers, demand, this.templates, reports)) return false;
+            if (!this.drain(headers, demand, constants, reports) || !headers.contained(demand.bindings, reports)) return false;
+            if (last && !this.bonds.collect(headers, demand, reports)) return false;
             if (this.pending.count() === demand.count()) break;
         }
         this.hidden = move(constants);

@@ -40,6 +40,7 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | base/graph | `Graph`: edges between numbered nodes, and `spread`, which marks everything that marked nodes reach. The backends use it. | what a node or a mark means |
 | base/pair-index | Exact ordered pairs. Up to 8 rows are searched from the first one. More rows have a table of buckets with collision chains, which doubles when it is full. | interpreting a key |
 | base/text-index | Spelling interning and reverse lookup | case or Unicode normalization |
+| base/text-order | Compare two texts by the numbers of their characters | an order for people |
 | base/order | Stable index merge, ties retain input order | moving input rows |
 | base/range | Check a slice without overflowing its end | allocation |
 | base/digits | Digit and radix recognition, and the decimal text of a number | choosing a numeric type |
@@ -100,14 +101,14 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/escapes | Escape decoding and first invalid range | accepting an invalid name |
 | syntax/numbers | Radix digits, separators, fractions and exponents | rounding |
 | syntax/punctuation | Punctuation and contextual angle splitting | expression precedence |
-| syntax/scan | `Scanner` with current token, trivia line break and restorable cursor | grammar recovery |
+| syntax/scan | `Scanner` with current token, trivia line break, the number of open braces and restorable cursor | grammar recovery |
 | syntax/grammar | Keyword, reserved name, binding and member rules, expected and unsupported diagnostics | selecting a declaration |
-| syntax/lookahead | Preview of a parenthesized head, of `async` before an arrow, of a conditional colon, and of an extent after `new` | keeping speculative events |
+| syntax/lookahead | Preview of a parenthesized head, of `async` before an arrow, of a conditional colon, of an extent after `new`, of an assignment to parts, and of a loop over items | keeping speculative events |
 | syntax/precedence | Prefix and binary choices, open delimiters, reduction and coalescing restrictions | value semantics |
 | syntax/assignment | Assignment token to assignment operator | desugaring |
 | syntax/operators | Numeric operation vocabulary and the overloadable subset | resolving overloads |
 | syntax/modifier | The places of `async` and `*` | validating the result type |
-| syntax/leaves | Name roles, primitives, static atoms, modifiers, literals and loop exits | universal form tags |
+| syntax/leaves | Name roles, primitives, static atoms, modifiers, literals, loop exits, and the cases `null` and `default` | universal form tags |
 | syntax/declaration-roles | Routine, contract, parameter, list, link and sequence choices | type lookup |
 | syntax/operation-roles | Separate unary, binary, assignment, evaluation and local choices | precedence or checking |
 | syntax/children | `Child(offset).of(parent)` and `Siblings(first, count)` | absolute file placement |
@@ -115,8 +116,8 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/production | `Production` union, module, identifier with name id, quoted text and path, and the modifier of a function | reverse projection to a tag |
 | syntax/declaration | Routines, fields, constructors, classes, interfaces, aliases, module constants, parameters, links and decorators | inferred declarations |
 | syntax/type-syntax | Application, array, signature, union, group, sequence, binder and negative argument | normalization |
-| syntax/expression | Operand edges for unary, binary, conditional, member, index, call, construction, array literal and arrow | selected operations |
-| syntax/statement | Local, assignment, branch, loop, protection, handler, exit and block edges | control-flow facts |
+| syntax/expression | Operand edges for unary, binary, conditional, member, index, call, construction, array literal, record literal and arrow | selected operations |
+| syntax/statement | Local, assignment, branch, `switch`, loop, protection, handler, exit and block edges | control-flow facts |
 | syntax/events | Postorder `Completion(data, span, width)`, pending roots and child view | translating a tag to a production |
 | syntax/declaration-data | Place declaration edges using slots supplied by the grammar | recovering roles from child cases |
 | syntax/type-data | Place type edges and ordered argument runs | interpreting children or binding |
@@ -125,10 +126,10 @@ Speculative angle parsing restores the scanner, event suffix, provisional findin
 | syntax/modules | Import and export lists, aliases, type markers and paths | forwarding |
 | syntax/declarations | Top-level grammar and brace-aware recovery | following imports |
 | syntax/members | Callable headers, bodies, decorators and class members | validating conformance |
-| syntax/types | Type grammar, constraints, origin maps and static arguments | deciding whether a type is permitted |
+| syntax/types | Type grammar, constraints, record types, which are also the maps of origins, and static arguments | deciding whether a type is permitted |
 | syntax/operands | Primary values, arrow inputs, call-angle trials and constructor targets | ranking candidates |
 | syntax/expressions | Iterate pending operators and questions. Resume after a block arrow | recursive descent along a flat chain |
-| syntax/statements | Statement grammar, line breaks and unmatched brace depth | reachability |
+| syntax/statements | Statement grammar, line breaks, and the reader for a complete expression | reachability |
 | syntax/builder | Commit complete items in preorder, intern spellings, record child offsets | guessing a production from its children |
 | syntax/file-tree | File-local columns of the nodes, keyed production table, path offsets and spellings | assigning global ids |
 | syntax/file | Parsed file and its placement with node and name bases | resolution |
@@ -155,7 +156,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | names/heads | Record declaration names, namespace heads and overload membership | comparing signature domains |
 | names/members | Fields and slots, instance and static members, constructors and operator groups | receiver typing |
 | names/links | Collect requests and resolve forwarding groups by component | per-use lexical shadowing |
-| names/locals | Visible heads, shadow log and scope exit | flow liveness |
+| names/locals | Visible heads, shadow log, scope exit, and names that are declared twice in one region | flow liveness |
 | names/captures | Ordered uses through intervening arrows and lexical receivers | deciding copy, borrow or escape |
 | names/inputs | Bind type parameters, static inputs, origin names and wildcard sites | evaluating an extent |
 | names/resolution | The answers of the resolver for each occurrence | finding them |
@@ -178,6 +179,8 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | types/operators | Arithmetic policy, scalar faults and selected numeric and comparison descriptors | syntax lookup |
 | types/operations | One constant for each operation of a type of the library: how inputs are passed, whether it fails, what it does with elements | names of members |
 | types/type-names | Display names for types and scalar domains | equality by display name |
+| types/type-text | the text of a whole type for people, also of an open one; it asks for the names of declarations | identity |
+| signatures/declared-text | the text of a type before there is a program, for a finding | identity |
 | types/type-rows | Type cases, interned row, typed ids, argument ranges, access and partition | constructing a second identity from an ordinal |
 | types/sequences | Intern ordered runs of type ids and parameter modes | sorting callable inputs |
 | types/formation | `Types` owns the arena, canonical keys and primitive identities | interpreting annotations |
@@ -207,10 +210,11 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | Open application | Head and ordered actuals |
 | Callable | Ordered input type and passing-mode pairs, result type and result binding |
 | Union | Ordered distinct non-bottom alternatives |
+| Record | The set of the names of its fields, and the types of the fields in the order of the names |
 
 `Types` returns an existing id on an equal key. Exact pair indices and interned prefixes are implementation details. A storage index never selects a type case. A singleton union returns its member. Reject invalid written constituents before simplifying. Substituting two variables to one type can collapse two arms. Keep the original occurrence and its source span for checks in part 5.
 
-`types/origin-projection` expands the paths of a closed type. Below an array or a union the path is opaque: all loans there share one path. So an opaque part expands each type once, and a second time would add nothing. That is also why the expansion ends. A class that contains itself by value is SIG06, and a `@reference` class has no paths. A class can still contain itself through an array of length 0, as `Tree<None>` does with `type None<T> = T[0]` and a field `F<Tree<F>>`. Such a way back goes through the array, so it is opaque.
+`types/origin-projection` expands the paths of a closed type. Below an array, a union or a record the path is opaque: all loans there share one path. So an opaque part expands each type once, and a second time would add nothing. That is also why the expansion ends. A class that contains itself by value is SIG06, and a `@reference` class has no paths. A class can still contain itself through an array of length 0, as `Tree<None>` does with `type None<T> = T[0]` and a field `F<Tree<F>>`. Such a way back goes through the array, so it is opaque.
 
 `ResultBinding` records result access and ordered origins. Each origin names receiver or parameter, access, path extent, and any carried projection. Substitution projects both type and binding. An environment is scoped by its owner, receiver and ordered arguments. Failed speculative obligations rewind to their mark without deleting canonical types used by other headers.
 
@@ -236,6 +240,7 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/origin-paths | Discover loan leaves in ordered stored paths and actuals | deciding a flow origin |
 | signatures/origins | Eligible source positions, complete maps and result bindings | inferring an ambiguous source |
 | signatures/storage | Inline field dependency graph under actuals and positive extents | rejecting indirection as inline recursion |
+| signatures/growth | Classes and interfaces that need themselves with a larger type argument each time | functions, whose instances have a limit of their own |
 | signatures/capabilities | Declared capabilities, copy, drop and finish eligibility | computing cleanup |
 | signatures/contracts | Claims, groups and bound entailment | implicit structural opt-in |
 | signatures/provided | The claims of arrays, lists and slices for `Indexed` | the search for a claim |
@@ -243,7 +248,7 @@ Whether a type can be copied, holds a loan or can go to another thread is asked 
 | signatures/interfaces | Required and supplied member pairs, receiver convention, inputs and result after substitution | overload selection at a call |
 | signatures/overloads | Rename binder domains, detect duplicates and validate operator slots | ranking candidates |
 | signatures/threads | Collect declaration requirements and propagate demands through fields | a second closed-type transfer algorithm |
-| signatures/external | Match operation offsets and validate modes, writes, callbacks, retention and conditions | loading providers |
+| signatures/external | Match operation offsets and validate modes, writes, retention and conditions | loading providers |
 
 ### Construction and queries
 
@@ -341,7 +346,7 @@ These are the read interfaces. Grouped names share the stated input or result. A
 | Expressions and statements, SYN03, SYN06 and SYN12 | Ambiguous arrows, discarded type arguments, line breaks after return, throw and yield, all eight optional for-header combinations, deep and flat inputs |
 | Reachability, components and forwarding, LINK01–06 | Package escape, conflicting routes, cycles, concealed exports and type-only value use |
 | Names, BIND01–05 | Shadowing, receiver and arrow captures, overload heads, alias cycles, unresolved sites and core identity |
-| Type equality, substitution and partitions, SIG01, SIG02, SIG05, SIG10 and SIG11 | Ordered modes, context-renamed binders, union normalization, absence, wildcard and storage restrictions |
+| Type equality, substitution and partitions, SIG01, SIG02, SIG05, SIG10, SIG11 and SIG12 | Ordered modes, context-renamed binders, union normalization, absence, wildcard and storage restrictions |
 | Numeric semantics | Signed minima, exact rounding, checked and wrapping arithmetic, conversion and comparison |
 | Binder sorts, arity and storage, KIND01–03, SIG03–04, SIG06–10, RESOURCE01 and BIND01 | Wrong atomic domain, forbidden wrappers, invalid self, recursive fields and equal overload domains |
 | Origins, claims and operators, ORIGIN01, CAP01–03, BOUND01, BIND01, IMPL01–02 and OP01–03 | Nested origins, exclusive views, forwarded constraints, member matching and operand ownership |
@@ -351,6 +356,13 @@ These are the read interfaces. Grouped names share the stated input or result. A
 ## 10. Limits of depth
 
 The written nesting ceiling is 128. A smaller project depth wins. On default Node and with a 1 MiB process stack and a 512 KiB V8 stack, type applications, grouped types, function types, both arrow bodies, controls, groups, blocks, indices and mixed paths accepted 128 and refused 129 at the inducing token. The refusal reports depth, used 128 and ceiling 128 even when the project requests a larger budget. Flat lists and long left spines do not consume a level per item. Repeat this measurement with each new target.
+
+**Types without an end.** `class Node<T> { next: Shared<Node<T[]>> | null }` needs `Node<T[]>`, then `Node<T[][]>`, and so on. A closed `Node<int32>` never has all its types. Every step costs work and some memory, so the limit `work` came after many gigabytes. `signatures/growth` refuses the declaration with SIG12 at the member, before a type is closed, also if nobody uses it.
+
+- A closed class needs the types of its fields, also those behind a `Shared`, in a list or in a function type. A closed interface needs the signatures of its methods. A method of a class is needed only where it is called, so `parts(): Seq<T[]>` in `class Seq<T>` is allowed.
+- Each type parameter of a class or an interface is a node. If one of these types is `G<A>`, every type parameter in `A` has an edge to the parameter of `G` for which `A` stands. The edge grows if the type parameter stands in `A` below something that is not a union. A union has each member once, so `Node<T | null>` gives `Node<int32 | null>` and then the same type again. In `T | T[]` the parameter has both edges. A circle with a growing edge has no end. Without one, only finitely many types can arise.
+- A type made by applying a type parameter, such as `F<T>`, gives edges for its parts only. What a chosen `F` adds is not seen, and `work` ends it.
+- A generic function that calls itself with a larger type argument is no type. The limit `instances` ends it, at the call. One instance of a small function costs about 14 KB.
 
 ## 11. Origins and restrictions after substitution
 

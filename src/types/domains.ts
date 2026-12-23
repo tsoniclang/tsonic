@@ -4,7 +4,7 @@ import type { CoreDeclaration } from "../names/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
     domainUInt64, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, librarySlice, libraryShared, libraryWeak,
     libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryAsyncSequence,
-    libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryMap, librarySet, NumericDomain,
+    libraryError, libraryPosition, libraryRegExp, libraryMatch, libraryUnknown, libraryMap, librarySet, NumericDomain,
     Library } from "../names/standard.js";
 
 class Builtin implements ImplicitlyCopyable {
@@ -65,6 +65,7 @@ export const kindError = new Kind(libraryError);
 export const kindPosition = new Kind(libraryPosition);
 export const kindRegExp = new Kind(libraryRegExp);
 export const kindMatch = new Kind(libraryMatch);
+export const kindUnknown = new Kind(libraryUnknown);
 export const kindMap = new Kind(libraryMap);
 export const kindSet = new Kind(librarySet);
 // One entry of a map or a set, or none. Only the compiler has values of this type.
@@ -75,6 +76,7 @@ export const kindStaticValue = new Kind(new Builtin("StaticValue"));
 export const kindCallable = new Kind(new Builtin("Callable"));
 export const kindVariable = new Kind(new Builtin("Variable"));
 export const kindUnion = new Kind(new Builtin("Union"));
+export const kindRecord = new Kind(new Builtin("Record"));
 export const kindNominal = new Kind(new Builtin("Nominal"));
 export const kindInterface = new Kind(new Builtin("Interface"));
 export const kindApplication = new Kind(new Builtin("Application"));

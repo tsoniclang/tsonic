@@ -29,7 +29,7 @@ export class Supply implements ImplicitlyCopyable {
         }
         const result = types.resultType(this.signature);
         if (!binding.access.value() || types.open(result)) return true;
-        const found = expandOrigins(types.layouts, types, result, reports, this.site);
+        const found = expandOrigins(types, result, false, reports, this.site);
         if (found === null) {
             if (reports.stopped()) return null;
             throw new Error("Missing loan paths of a closed type");
@@ -57,7 +57,7 @@ export class Supply implements ImplicitlyCopyable {
         if (parameter === null) return true;
         const type = types.parameterType(this.signature, parameter);
         if (types.open(type)) return true;
-        const found = expandOrigins(types.layouts, types, type, reports, this.site);
+        const found = expandOrigins(types, type, false, reports, this.site);
         if (found === null) {
             if (reports.stopped()) return null;
             throw new Error("Missing loan paths of a closed type");

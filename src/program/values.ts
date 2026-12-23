@@ -2,7 +2,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { AggregateConstant, ChangedElement, type Constant, type ConstantId, FilledConstant } from "../core/constant.js";
-import type { ClassLayout, Cleanup, Field } from "../core/layout.js";
+import type { Cleanup, Field } from "../core/layout.js";
 import type { Run } from "../core/run.js";
 import type { ConstantRows } from "../evaluate/source.js";
 import type { Bindings } from "../names/scopes.js";
@@ -27,7 +27,8 @@ export class Writer implements ConstantRows {
     }
 
     types(): borrow<Types> { return this.table; }
-    layout(type: TypeId): ClassLayout | null { return this.rows.classLayout(type); }
+    fieldsOf(type: TypeId): Run<Field> | null { return this.rows.fieldsOf(type); }
+    shared(type: TypeId): boolean { return this.rows.shared(type); }
     cleanup(type: TypeId): Cleanup | null { return this.rows.cleanup(type); }
     field(run: Run<Field>, position: uint32): Field { return this.rows.fields.at(this.rows.pool.at(run, position)); }
 

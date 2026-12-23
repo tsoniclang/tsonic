@@ -1,6 +1,6 @@
 import type { CoreDeclaration } from "../names/core.js";
 import { type ImplicitlyCopyable, type uint32 } from "../platform/core.js";
-import { type Kind, kindAtomic, kindError, kindList, kindMutex, kindPosition, kindRegExp, kindMatch, kindShared, kindString,
+import { type Kind, kindAtomic, kindError, kindList, kindMutex, kindPosition, kindRegExp, kindMatch, kindShared, kindString, kindUnknown,
     kindWeak, lengthVaries, hasElements, hasEntries, kindMap } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { allowed } from "../types/keys.js";
@@ -11,7 +11,7 @@ import { type BuiltIn, builtAdd, builtAfter, builtAt16, builtByteCount, builtCha
     builtTrim, builtUpgrade, builtUpper, builtWeaken, builtPart, builtPut, builtGet, builtReplace, builtTake, builtHas,
     builtInclude, builtExclude, builtTest, builtMatch, builtMatches, builtSwap, builtSwapAll, builtRewrite, builtRewriteAll,
     builtDivide, builtMatchText, builtMatchStart, builtMatchEnd, builtGroup, builtGroupStart, builtGroupEnd, builtNamed,
-    builtNamedStart, builtNamedEnd } from "../types/operations.js";
+    builtNamedStart, builtNamedEnd, builtAsNumber, builtAsText, builtAsTruth, builtIsAbsent } from "../types/operations.js";
 import type { TypeId } from "../types/type-rows.js";
 
 // A type as a member of a library type sees it.
@@ -29,7 +29,7 @@ export const shapeNothing = new Shape("nothing");
 export const shapeInside = new Shape("inside");
 // The key of a map or a set.
 export const shapeKey = new Shape("key");
-// The number type in front of the member.
+// The number type in front of the member, or the one that the call names.
 export const shapeNumber = new Shape("number");
 export const shapeCount = new Shape("count");
 export const shapeOrder = new Shape("order");
@@ -224,6 +224,13 @@ function ofMatch(name: string): Offer | null {
     return name === "groupEnd" ? ofGroup(builtGroupEnd, builtNamedEnd, maybePlace) : null;
 }
 
+function ofUnknown(name: string): Offer | null {
+    if (name === "asString") return method(builtAsText, none, maybeText);
+    if (name === "asBoolean") return method(builtAsTruth, none, new Result(shapeTruth, true));
+    if (name === "asNumber") return method(builtAsNumber, none, new Result(shapeNumber, true));
+    return name === "isAbsent" ? method(builtIsAbsent, none, truth) : null;
+}
+
 function ofResource(kind: Kind, name: string): Offer | null {
     if (kind.same(kindShared)) return name === "weak" ? method(builtWeaken, none, new Result(shapeObserver, false)) : null;
     if (kind.same(kindWeak)) return name === "upgrade" ? method(builtUpgrade, none, new Result(shapeOwner, true)) : null;
@@ -240,6 +247,7 @@ function named(types: Types, type: TypeId, name: string): Offer | null {
     if (kind.same(kindPosition)) return ofPosition(name);
     if (kind.same(kindRegExp)) return ofPattern(name);
     if (kind.same(kindMatch)) return ofMatch(name);
+    if (kind.same(kindUnknown)) return ofUnknown(name);
     if (hasElements(kind)) return ofElements(types, type, name);
     if (hasEntries(kind)) return ofEntries(kind, name);
     return ofResource(kind, name);

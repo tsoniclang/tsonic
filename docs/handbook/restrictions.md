@@ -44,7 +44,8 @@ These depend on the object model of JavaScript, where anything can change while 
 
 | Feature | For now |
 | --- | --- |
-| `switch` and `do` | `if` and `while` |
+| `do` | `while` |
+| `switch` over numbers and texts | `if` |
 | Destructuring, spread and rest | Name the fields one by one |
 | `++` and `--` | `i += 1` |
 | Exponent `**`, unsigned shift `>>>`, `??=`, `&&=`, `\|\|=` | Write the operation in full |

@@ -2,7 +2,7 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { type borrow, move, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
-import { kindAtomic, kindArray, kindGuard, kindMutex, kindNominal, kindShared, kindUnion, kindWeak, grows,
+import { kindAtomic, kindArray, kindGuard, kindMutex, kindNominal, kindShared, kindRecord, kindUnion, kindWeak, grows,
     produces } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
@@ -13,7 +13,7 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId, weak: b
     const types: borrow<Types> = headers.types();
     const kind = types.kind(type);
     let found = new IdList<TypeRow>();
-    if (kind.same(kindNominal)) {
+    if (kind.same(kindNominal) || kind.same(kindRecord)) {
         const count = layouts.fieldCount(headers, type);
         for (let position: uint32 = 0; position < count; position += 1) {
             const field = layouts.field(headers, type, position);

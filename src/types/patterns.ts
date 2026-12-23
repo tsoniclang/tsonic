@@ -2,7 +2,7 @@ import { type TypeId, type TypeRow, Partition, type TypeList } from "./type-rows
 import { IdList } from "../base/id-list.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
 import { issueSIG10 } from "../diagnostics/codes.js";
-import { kindAbsence, kindApplication, kindInterface, kindNever, kindNominal, kindUnion, kindVariable, kindWildcard } from "./domains.js";
+import { kindAbsence, kindApplication, kindInterface, kindNever, kindNominal, kindRecord, kindUnion, kindVariable, kindWildcard } from "./domains.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { Span } from "../source/span.js";
@@ -19,9 +19,21 @@ function width(types: Types, root: TypeId): uint32 {
     return types.kind(root).same(kindUnion) ? types.alternativeCount(root) : 1;
 }
 
+// Whether every member of the second type is one of the first. Both have their members in the order of the rows.
+export function includes(types: Types, whole: TypeId, part: TypeId): boolean {
+    const count = width(types, whole);
+    let next: uint32 = 0;
+    for (let slot: uint32 = 0; slot < width(types, part); slot += 1) {
+        const member = arm(types, part, slot);
+        while (next < count && arm(types, whole, next).position < member.position) next += 1;
+        if (next === count || !arm(types, whole, next).same(member)) return false;
+    }
+    return true;
+}
+
 function concreteHead(types: Types, type: TypeId): boolean {
     const kind = types.kind(type);
-    return kind.same(kindNominal) || kind.same(kindInterface) || kind.library();
+    return kind.same(kindNominal) || kind.same(kindInterface) || kind.same(kindRecord) || kind.library();
 }
 
 function validate(types: Types, partials: TypeList, reports: mut<Reports>, site: Span): boolean {
@@ -96,6 +108,7 @@ export function matchPattern(types: Types, subject: TypeId, pattern: TypeId, rep
         }
         if (!types.kind(source).same(types.kind(target))) return differs;
         if ((types.kind(source).same(kindNominal) || types.kind(source).same(kindInterface)) && types.nominalOwner(source).position !== types.nominalOwner(target).position) return differs;
+        if (types.kind(source).same(kindRecord) && types.recordNames(source).set !== types.recordNames(target).set) return differs;
         if (seen.insert(source.position, target.position, 0) !== null) continue;
         const count = types.argumentCount(target);
         if (!reports.admitWork(chargeRelation, count, site)) return null;

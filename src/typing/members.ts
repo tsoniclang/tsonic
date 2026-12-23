@@ -12,17 +12,19 @@ import { scalarAt, unitLength } from "../platform/strings.js";
 import { FieldHeader } from "../signatures/publication.js";
 import { Constructor, Field, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindInterface, kindNominal, kindString, kindUInt32, kindVariable } from "../types/domains.js";
-import { PassingMode, type TypeId } from "../types/type-rows.js";
+import { kindInterface, kindNominal, kindRecord, kindString, kindUInt32, kindVariable } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
+import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Faulty, Projection, Rights, type TypedExpression, View, type Meaning, Read } from "./expressions.js";
+import { type ExpressionId, Faulty, FieldAt, Projection, Rights, type TypedExpression, View, type Meaning, Read } from "./expressions.js";
 import { faulty } from "./findings.js";
 import type { LocalId } from "./locals.js";
 import { leftOutMember } from "./overloads.js";
 import { rights } from "./places.js";
 import { offered } from "./offers.js";
+import { sharedField, WrittenField } from "./shared-fields.js";
 import { hasPayload, payload, property, ResourceMember } from "./resources.js";
 
 // The number of the only character of a text that is known here.
@@ -91,6 +93,11 @@ export function instanceMember(context: Context, type: TypeId, name: NodeId, rep
     return member(context, owner, name, false, reports);
 }
 
+// Whether the value is a record with this field.
+export function inRecord(types: Types, type: TypeId, name: string): boolean {
+    return types.kind(type).same(kindRecord) && types.fieldPosition(type, name) !== null;
+}
+
 // The key or the value of an entry of a map.
 function partOfEntry(rows: TypedRows, meaning: Meaning, name: string): LocalId | null {
     if (!is<Read>(meaning)) return null;
@@ -108,6 +115,13 @@ export function entryName(context: Context, rows: mut<TypedRows>, id: Expression
     const syntax = context.bindings.syntax();
     reports.report(Finding.plain(issueMAP02, syntax.span(value.node), syntax.span(rows.locals.at(form.local).site)));
     return faulty(context, rows, value.node);
+}
+
+// What the value around a field allows. A union has one state, so a part of its payload cannot leave a hole.
+function around(context: Context, rows: TypedRows, value: TypedExpression): Rights {
+    const whole = rights(context, rows, value);
+    const form = value.meaning;
+    return is<View>(form) && form.payload ? new Rights(whole.site, whole.content, whole.writable, false) : whole;
 }
 
 export class SelectField implements ImplicitlyCopyable {
@@ -141,6 +155,16 @@ export class SelectField implements ImplicitlyCopyable {
             reports.report(Finding.expected(issueBODY05, site, null, "Callable"));
             return null;
         }
+        const position = types.kind(value.type).same(kindRecord) ? types.fieldPosition(value.type, written) : null;
+        if (position !== null) {
+            const access = around(context, rows, value);
+            const type = types.argument(value.type, position);
+            const own = access.project(access.site, ownedPassing, false);
+            const at = new FieldAt(null, position, rows.places.field(written));
+            return rows.expression(this.node, type, new Projection(base, at, null, own));
+        }
+        const shared = sharedField(context, rows, new WrittenField(this.node, this.name), base, reports);
+        if (shared !== null || reports.stopped()) return shared;
         const field = instanceMember(context, value.type, this.name, reports);
         if (field === null) return null;
         const bindings: borrow<Bindings> = context.bindings;
@@ -154,13 +178,9 @@ export class SelectField implements ImplicitlyCopyable {
         }
         const type = context.headers.resolveComponent(value.type, field, syntax.span(site), reports);
         if (type === null) return null;
-        const whole = rights(context, rows, value);
-        const form = value.meaning;
-        // A union has one state. A part of its payload cannot leave a hole.
-        const inside = is<View>(form) && form.payload;
-        const parent = inside ? new Rights(whole.site, whole.content, whole.writable, false) : whole;
-        const access = parent.project(site, new PassingMode(header.access), declaration.frozen);
+        const access = around(context, rows, value).project(site, new PassingMode(header.access), declaration.frozen);
         const slot = bindings.fieldPosition(header.owner, field);
-        return rows.expression(this.node, type, new Projection(base, field, slot, access));
+        const at = new FieldAt(field, slot, rows.places.field(written));
+        return rows.expression(this.node, type, new Projection(base, at, null, access));
     }
 }

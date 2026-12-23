@@ -95,3 +95,13 @@ export type { LoopExit };
 
 export const exitBreak = new LoopExit("Break");
 export const exitContinue = new LoopExit("Continue");
+
+export class CaseLabel implements ImplicitlyCopyable {
+    readonly label: NodeKind;
+
+    constructor(label: NodeKind) { this.label = label; }
+    same(other: CaseLabel): boolean { return this.label === other.label; }
+}
+
+export const caseAbsent = new CaseLabel("AbsentCase");
+export const caseOther = new CaseLabel("DefaultCase");

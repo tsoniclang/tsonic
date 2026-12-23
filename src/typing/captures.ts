@@ -20,7 +20,7 @@ import { emptied, startReader } from "./callables.js";
 import { type TypedBody, type TypedRows } from "./body.js";
 import { type Bodies, Context, type Expectation, Unit } from "./context.js";
 import { openArrow } from "./enclosing.js";
-import { CapturedPlace, Element, type ExpressionId, Payload, Projection, Read, Transfer, type TypedExpression, View } from "./expressions.js";
+import { CapturedPlace, Element, type ExpressionId, FieldAt, Payload, Projection, Read, Transfer, type TypedExpression, View } from "./expressions.js";
 import { faulty } from "./findings.js";
 import type { Local } from "./locals.js";
 import { rights } from "./places.js";
@@ -189,7 +189,10 @@ function rebuilt(outer: mut<TypedRows>, inner: TypedRows, place: ExpressionId): 
         const row = inner.expressions.at(path.pop());
         const part = row.meaning;
         if (is<Projection>(part)) {
-            result = outer.expression(row.node, row.type, new Projection(result, part.field, part.position, part.rights));
+            const shared = part.shared === null ? null : outer.adopt(inner, part.shared);
+            const name = outer.places.field(inner.places.nameOf(part.name));
+            const at = new FieldAt(part.field, part.position, name);
+            result = outer.expression(row.node, row.type, new Projection(result, at, shared, part.rights));
             continue;
         }
         if (!is<Element>(part)) throw new Error("Expected a step of a capture");

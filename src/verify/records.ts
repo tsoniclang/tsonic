@@ -55,7 +55,8 @@ export class Records {
     // The declaration of the subject, or the site if it has none.
     declaration(subject: SubjectId, site: Span): Span {
         const row = this.subjects.at(subject);
-        if (is<FieldSubject>(row)) return this.evidence.span(row.origin);
+        const origin = is<FieldSubject>(row) ? row.origin : null;
+        if (origin !== null) return this.evidence.span(origin);
         const name = this.body.rows.slots.at(this.subjects.root(subject)).name;
         return name === null ? site : this.evidence.span(name.origin);
     }

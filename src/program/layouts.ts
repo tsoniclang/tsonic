@@ -1,8 +1,9 @@
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { InstanceId } from "../core/key.js";
-import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart, InterfaceLayout, PayloadPart } from "../core/layout.js";
+import { ArmPart, ElementsPart, ClassForm, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart, hidden, InterfaceLayout, laidOut, PayloadPart, RecordLayout, resource } from "../core/layout.js";
 import { Origin, roleWritten } from "../core/origin.js";
+import type { Run } from "../core/run.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
@@ -17,8 +18,9 @@ import type { Span } from "../source/span.js";
 import { Field as FieldSyntax } from "../syntax/declaration.js";
 import { explicitCopy, implicitCopy, offersCopy, supportsCopy } from "../types/relations.js";
 import { type Kind, kindApplication, kindAtomic, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal,
-    kindShared, kindUnion, kindVariable, kindWeak, grows, insideAt, kindMap, produces } from "../types/domains.js";
-import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
+    kindShared, kindRecord, kindUnion, kindVariable, kindWeak, grows, insideAt, kindMap, produces } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
+import { ownedPassing, PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
 import type { ProgramRows } from "./program.js";
 
@@ -49,7 +51,6 @@ class Reachable {
     }
 }
 
-function hidden(kind: Kind): boolean { return kind.same(kindCallable) || kind.same(kindInterface); }
 function open(kind: Kind): boolean { return kind.same(kindVariable) || kind.same(kindApplication); }
 
 // A type of a template whose values perhaps have to be finished. A value that can be copied never has to be.
@@ -60,11 +61,6 @@ function undecided(headers: Headers, type: TypeId): boolean {
 // A type of a template whose values perhaps have a release, although nobody has to finish them.
 function releasable(headers: Headers, type: TypeId): boolean {
     return open(headers.types().kind(type)) && !undecided(headers, type) && !offersCopy(headers.types(), type, implicitCopy);
-}
-
-function resource(kind: Kind): boolean {
-    return kind.same(kindShared) || kind.same(kindWeak) || kind.same(kindAtomic) || kind.same(kindMutex) || kind.same(kindGuard)
-        || produces(kind);
 }
 
 // Follow all fields for layout. A cleanup reaches its containers only along owned fields.
@@ -85,6 +81,8 @@ export class Layouts {
     private unreliable: PairIndex;
     private conceals: Reachable;
     private owners: PairIndex;
+    // Of the owners, those that have a copy all the same.
+    private written: PairIndex;
 
     constructor(bindings: Bindings) {
         this.bindings = bindings;
@@ -101,6 +99,7 @@ export class Layouts {
         this.unreliable = new PairIndex();
         this.conceals = new Reachable();
         this.owners = new PairIndex();
+        this.written = new PairIndex();
     }
 
     count(): uint32 { return this.order.count(); }
@@ -155,12 +154,17 @@ export class Layouts {
 
     fieldCount(headers: Headers, type: TypeId): uint32 {
         const types = headers.types();
+        if (types.kind(type).same(kindRecord)) return types.argumentCount(type);
         if (!types.kind(type).same(kindNominal)) return 0;
         return this.bindings.fieldCount(types.nominalOwner(type));
     }
 
     field(headers: Headers, type: TypeId, position: uint32): Field {
-        const owner = headers.types().nominalOwner(type);
+        const types: borrow<Types> = headers.types();
+        if (types.kind(type).same(kindRecord)) {
+            return new Field(null, types.fieldName(type, position), types.argument(type, position), ownedPassing, false);
+        }
+        const owner = types.nominalOwner(type);
         const id = this.bindings.fieldAt(owner, position);
         const info = headers.at(id);
         if (!is<FieldHeader>(info)) throw new Error("Missing field header");
@@ -176,6 +180,11 @@ export class Layouts {
     releasesValue(type: TypeId): boolean { return this.releases.has(type); }
     readsLoans(type: TypeId): boolean { return this.reads.has(type); }
 
+    // Whether `copy(x)` is allowed for a value of the type.
+    copies(type: TypeId): boolean {
+        return this.owners.lookup(type.position, 0) === null || this.written.lookup(type.position, 0) !== null;
+    }
+
     failing(type: TypeId): boolean { return this.unreliable.lookup(type.position, 0) !== null; }
     concealing(type: TypeId): boolean { return this.conceals.has(type); }
 
@@ -184,7 +193,7 @@ export class Layouts {
     include(this: mut<Layouts>, headers: Headers, type: TypeId): void {
         const kind = headers.types().kind(type);
         if (this.answers.of(headers, this.bindings, type).same(releaseFails)) this.unreliable.insert(type.position, 0, 0);
-        if (!kind.same(kindNominal) && !kind.same(kindUnion) && insideAt(kind) === null && !hidden(kind) && !resource(kind)) return;
+        if (!laidOut(kind)) return;
         const next = this.order.count();
         if (this.positions.insert(type.position, 0, next) !== null) return;
         this.order.append(type);
@@ -243,7 +252,10 @@ export class Layouts {
     expand(this: mut<Layouts>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
         const types = headers.types();
         const kind = types.kind(type);
-        if (!supportsCopy(types, type, implicitCopy, reports, site)) this.owners.insert(type.position, 0, 0);
+        if (!supportsCopy(types, type, implicitCopy, reports, site)) {
+            this.owners.insert(type.position, 0, 0);
+            if (supportsCopy(types, type, explicitCopy, reports, site)) this.written.insert(type.position, 0, 0);
+        }
         if (reports.stopped()) return false;
         if (hidden(kind)) {
             // Only the value knows what it owns.
@@ -255,10 +267,10 @@ export class Layouts {
             this.resource(headers, type);
             return reports.admitWork(chargePublication, 1, site);
         }
-        if (kind.same(kindUnion)) {
-            const count = types.alternativeCount(type);
+        if (kind.same(kindUnion) || kind.same(kindRecord)) {
+            const count = types.partCount(type);
             if (!reports.admitWork(chargePublication, count, site)) return false;
-            for (let i: uint32 = 0; i < count; i += 1) this.contain(headers, type, types.alternative(type, i));
+            for (let i: uint32 = 0; i < count; i += 1) this.contain(headers, type, types.part(type, i));
             return true;
         }
         if (kind.same(kindArray)) {
@@ -304,6 +316,29 @@ export class Layouts {
         this.conceals.propagate(this.positions, this.parents);
     }
 
+    // The fields in their order. `parts` gets those that have a release, the last one first.
+    private fields(headers: Headers, type: TypeId, parts: mut<IdList<CleanupPart>>, rows: mut<ProgramRows>): Run<Field> {
+        let fields = new IdList<Field>();
+        for (let position: uint32 = 0; position < this.fieldCount(headers, type); position += 1) {
+            const field = this.field(headers, type, position);
+            fields.append(rows.fields.add(field));
+            if (field.content.owned() && this.releasesValue(field.type)) {
+                parts.append(rows.parts.add(new FieldPart(position, field.type)));
+            }
+        }
+        parts.reverse();
+        return rows.pool.run(fields);
+    }
+
+    private publishRecord(headers: Headers, type: TypeId, rows: mut<ProgramRows>): void {
+        let parts = new IdList<CleanupPart>();
+        const fields = this.fields(headers, type, parts, rows);
+        rows.addRecord(new RecordLayout(type, fields));
+        if (!this.releasesValue(type)) return;
+        const cleanup = new Cleanup(type, null, rows.pool.run(parts));
+        rows.addCleanup(cleanup);
+    }
+
     publish(headers: Headers, type: TypeId, hook: InstanceId | null, rows: mut<ProgramRows>): void {
         const types = headers.types();
         const kind = types.kind(type);
@@ -312,6 +347,10 @@ export class Layouts {
             const name = this.bindings.nameNode(owner);
             const text = spelling(this.bindings.syntax(), name);
             rows.addInterface(new InterfaceLayout(new Origin(name, roleWritten), type, text, this.external(owner)));
+        }
+        if (kind.same(kindRecord)) {
+            this.publishRecord(headers, type, rows);
+            return;
         }
         if (!kind.same(kindNominal)) {
             if (!this.releasesValue(type)) return;
@@ -338,21 +377,13 @@ export class Layouts {
         const name = this.bindings.nameNode(owner);
         const origin = new Origin(name, roleWritten);
         const text = spelling(this.bindings.syntax(), name);
-        let fields = new IdList<Field>();
         let parts = new IdList<CleanupPart>();
-        for (let i: uint32 = 0; i < header.fields; i += 1) {
-            const field = this.field(headers, type, i);
-            fields.append(rows.fields.add(field));
-            if (field.content.owned() && this.releasesValue(field.type)) {
-                parts.append(rows.parts.add(new FieldPart(i, field.type)));
-            }
-        }
+        const fields = this.fields(headers, type, parts, rows);
         const category = header.rule === null ? null : header.rule.category;
         const form = new ClassForm(header.reference, category, header.compares(), this.external(owner));
-        const layout = new ClassLayout(origin, type, text, form, rows.pool.run(fields));
+        const layout = new ClassLayout(origin, type, text, form, fields);
         rows.addClass(layout);
         if (this.releasesValue(type)) {
-            parts.reverse();
             const cleanup = new Cleanup(type, hook, rows.pool.run(parts));
             rows.addCleanup(cleanup);
         }

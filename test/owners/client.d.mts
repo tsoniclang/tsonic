@@ -214,6 +214,7 @@ export class Components {
     end(group: uint32): uint32;
     file(position: uint32): uint32;
 }
+export class CopyRequirement { private constructor(); private readonly brand: void; }
 export class Counter {
     private readonly brand: void; constructor(dimension: Budget, ceiling: uint32);
     used(): uint32;
@@ -291,6 +292,7 @@ export class Origin {
     readonly parameter: uint32 | null;
     readonly shape: OriginExtent;
     readonly access: ResultMode;
+    readonly inputDepth: uint32 | null;
     fieldCount(): uint32;
 }
 export class OriginExtent {
@@ -350,7 +352,7 @@ export class ResultBinding {
     private constructor(); private readonly brand: void;
     count(): uint32;
     at(position: owned<uint32>): borrow<Origin>;
-    field(position: uint32, depth: uint32): DeclarationId;
+    field(position: uint32, depth: uint32): StepId;
 }
 export class ResultMode {
     private constructor(); private readonly brand: void;
@@ -366,6 +368,10 @@ export class Scanner {
     stringValue(): string;
     position(): uint32;
     lineBefore(): boolean;
+}
+export class StepId {
+    private constructor(); private readonly brand: void;
+    readonly position: uint32;
 }
 export class ScopeId {
     private constructor(); private readonly brand: void;
@@ -468,9 +474,15 @@ export class TypeId {
     constructor(ordinal: uint32); private readonly brand: void;
     readonly position: uint32;
 }
+export class RecordFields {
+    private readonly brand: void; constructor();
+    append(this: mut<RecordFields>, name: string, type: TypeId): void;
+}
 export class TypeList {
     private readonly brand: void; constructor();
     append(this: mut<TypeList>, type: TypeId): void;
+    count(): uint32;
+    at(position: uint32): TypeId;
 }
 export class Types {
     private readonly brand: void; constructor();
@@ -490,6 +502,13 @@ export class Types {
     domain(id: TypeId): uint32;
     parameterAccess(id: TypeId, position: uint32): PassingMode;
     library(this: mut<Types>, kind: Kind, actuals: TypeList): TypeId;
+    record(this: mut<Types>, fields: RecordFields, reports: mut<Reports>, span: Span): TypeId | null;
+    fieldName(record: TypeId, position: uint32): string;
+    fieldPosition(record: TypeId, name: string): uint32 | null;
+    stepName(step: StepId): string | null;
+    alternativeCount(id: TypeId): uint32;
+    alternative(id: TypeId, position: uint32): TypeId;
+    union(this: mut<Types>, members: TypeList, reports: mut<Reports>, span: Span): TypeId | null;
     layouts: OriginLayouts;
 }
 export class Uint32Vector {
@@ -516,6 +535,7 @@ export class ValueBinding {
     constant(): DeclarationId | null;
 }
 
+export function placeItems(input: ProjectInput, catalog: Catalog, syntax: mut<Syntax>): InputIssue | null;
 export function createProject(application: boolean): SourceProject;
 export function limitSource(project: mut<SourceProject>, modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32): void;
 export function limitAnalysis(project: mut<SourceProject>, depth: uint32, work: uint32, instances: uint32): void;
@@ -538,7 +558,7 @@ export function nameItem(project: mut<SourceProject>, name: string, id: string):
 export function stateFact(project: mut<SourceProject>, id: string, subject: string, position: uint32, fact: string, value: string): void;
 export function stateContains(project: mut<SourceProject>, id: string, part: string, name: string | null, access: string | null): void;
 export function stateWrites(project: mut<SourceProject>, id: string, subject: string, position: uint32, success: string, error: string): void;
-export function stateCalls(project: mut<SourceProject>, id: string, position: uint32, during: boolean, later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean): void;
+export function stateCalls(project: mut<SourceProject>, id: string, subject: string, position: uint32, during: boolean, later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean): void;
 export function stateRequires(project: mut<SourceProject>, id: string, subject: string, position: uint32, condition: string, text: string | null): void;
 export function stateThread(project: mut<SourceProject>, id: string, place: string, position: uint32): void;
 export function stateText(project: mut<SourceProject>, id: string, position: uint32, value: string): void;
@@ -546,6 +566,7 @@ export function stateNumber(project: mut<SourceProject>, id: string, position: u
 export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void;
 export function admitLimits(input: ProjectInput, problems: mut<Problems>): ProjectLimits | null;
 export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null;
+export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean;
 export function comparison(operator: NumericOperator): boolean;
 export function decodeSource(bytes: InputBytes, byteLimit: uint32): Choice<SourceText, boolean>;
 export function encodeLiteral(value: Literal, negative: boolean, domain: NumericDomain): NumericBits | null;

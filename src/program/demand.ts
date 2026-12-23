@@ -4,11 +4,8 @@ import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import type { Body } from "../core/body.js";
-import { ordinaryForm } from "../core/function.js";
-import { ClosureKey, type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
+import { type DeliveryId, DeliveryKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import { Delivery } from "../core/delivery.js";
-import { Slot } from "../core/slot.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Keys } from "../instances/keys.js";
 import { Arrows } from "../lowering/closures.js";
@@ -29,13 +26,12 @@ import type { Local } from "../typing/locals.js";
 import { declaredOwner, Selected } from "../typing/targets.js";
 import { Conversion } from "../instances/template.js";
 import { selectedKey, signature } from "./applications.js";
-import { formOf, publishExternal } from "./declarations.js";
+import { publishExternal } from "./declarations.js";
 import { Deliveries, implementations, requirements } from "./deliveries.js";
 import { Externals } from "./externals.js";
 import { Layouts } from "./layouts.js";
 import type { ProgramRows } from "./program.js";
 import { Promises } from "./promises.js";
-import { reliedMethods, Reliances } from "./reliances.js";
 
 // One instance per closed application. Reserve before checking the body, so recursion uses the same id.
 export class Demand {
@@ -44,10 +40,6 @@ export class Demand {
     promises: Promises;
     externals: Externals;
     deliveries: Deliveries;
-    reliances: Reliances;
-    // The types whose methods must not depend on their thread, and how many of them have been asked for their methods.
-    private relied: IdList<TypeRow>;
-    private asked: uint32;
     readonly symbolic: boolean;
     private receivers: PairIndex;
     private methods: PairIndex;
@@ -68,9 +60,6 @@ export class Demand {
         this.promises = new Promises();
         this.externals = new Externals();
         this.deliveries = new Deliveries();
-        this.reliances = new Reliances();
-        this.relied = new IdList<TypeRow>();
-        this.asked = 0;
         this.receivers = new PairIndex();
         this.methods = new PairIndex();
         this.answers = new Answers();
@@ -214,27 +203,6 @@ export class Demand {
         return id;
     }
 
-    // Everything in a slot can live across a suspension. Verification needs an answer for each type, and has no budget for it.
-    // The first body is that of the function. The arrows inside follow, and `first` is the number of the first one.
-    suspending(this: mut<Demand>, headers: Headers, declaration: DeclarationId, first: uint32, bodies: List<Body>,
-        reports: mut<Reports>): boolean {
-        for (let i: uint32 = 0; i < rowCount(bodies); i += 1) {
-            const inside = i !== 0;
-            const node = inside ? this.arrows.node(new Id<ClosureKey>(first + i - 1)) : this.bindings.definition(declaration);
-            if (formOf(this.bindings, node).same(ordinaryForm)) continue;
-            const site = this.span(inside ? node : this.bindings.nameNode(declaration));
-            if (!this.crossing(headers, rowAt(bodies, i), site, reports)) return false;
-        }
-        return true;
-    }
-
-    private crossing(this: mut<Demand>, headers: Headers, body: Body, site: Span, reports: mut<Reports>): boolean {
-        for (let i: uint32 = 0; i < body.rows.slots.count(); i += 1) {
-            if (!this.reliable(headers, body.rows.slots.at(new Id<Slot>(i)).type, site, reports)) return false;
-        }
-        return true;
-    }
-
     references(this: mut<Demand>, headers: Headers, rows: TypedRows, range: Range, reports: mut<Reports>): boolean {
         for (let i = range.first; i < range.end; i += 1) {
             if (rows.hasRequests) i = range.next(i);
@@ -339,32 +307,13 @@ export class Demand {
         return true;
     }
 
-    // A value of the type can go to another thread, if the type allows it. False if the work is refused.
-    reliable(this: mut<Demand>, headers: Headers, type: TypeId, site: Span, reports: mut<Reports>): boolean {
-        if (this.reliances.known(type)) return true;
-        if (!this.reliances.include(this.bindings, headers, type, site, reports)) return false;
-        if (this.reliances.sendable(type)) this.relied.append(type);
-        return true;
-    }
-
-    // Requests the methods of the types that were noted since the last call. Nobody has to call them.
-    rely(this: mut<Demand>, headers: Headers, reports: mut<Reports>): boolean {
-        while (this.asked < this.relied.count()) {
-            const methods = reliedMethods(this.bindings, headers, this.layouts, this.relied.at(this.asked), true);
-            this.asked += 1;
-            for (let position: uint32 = 0; position < rowCount(methods); position += 1) {
-                if (this.reserve(rowAt(methods, position), reports) === null) return false;
-            }
-        }
-        return true;
-    }
-
     publish(headers: Headers, rows: mut<ProgramRows>): void {
         for (let i: uint32 = 0; i < this.layouts.count(); i += 1) {
             const type = this.layouts.at(i);
             const hook = this.layouts.hook(headers, type);
             const instance = hook === null ? null : this.required(new InstanceKey(hook, type, noArguments));
             this.layouts.publish(headers, type, instance, rows);
+            rows.addCopy(type, this.layouts.copies(type));
         }
         for (let i: uint32 = 0; i < this.externals.count(); i += 1) {
             const id = new Id<ExternalKey>(i);

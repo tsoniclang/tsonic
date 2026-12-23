@@ -35,10 +35,16 @@ const namespaces = "0.2.0 does not know `import * as` and imports without `.js` 
 const texts = "0.2.0 has no operations of a text (low-level design 18, section 1).";
 const slices = "0.2.0 has no `Slice` (low-level design 17, section 2).";
 const maps = "0.2.0 has no `Map` and no `Set` (low-level design 18, section 4).";
-const waits = "0.2.0 does not check the task that is awaited (high-level design, section 11).";
+const waits = "0.2.0 asks for Sendable at a suspension. A task stays on its thread (low-level design 09, section 6).";
+const keeps = "0.2.0 refuses the input because it is not sendable. The input is kept, and its loan is the reason (low-level design 09, section 9).";
 const releases = "0.2.0 does not see that a release can fail inside of a `try` (low-level design 08, section 3).";
 const copyable = "0.2.0 asks for the end of a value that can be copied. It never has to be finished (high-level design, section 11).";
 const left = "0.2.0 accepts it. The test of a union ends the duty only for the choice that it decides, if no arm that is left has a release (high-level design, section 11).";
+const tasks = "0.2.0 has no `main` that gives a task (low-level design 15).";
+const result = "0.2.0 has no `main` that gives a task, and names only the kind of the result in ENTRY02 (low-level design 15).";
+const indexes = "0.2.0 has no `Indexed` (low-level design 15, section 1).";
+const unknowns = "0.2.0 has no `Unknown` (low-level design 15, section 6).";
+const nested = "0.2.0 ends such classes with the work. The number of instances has a ceiling of its own (high-level design, section 11).";
 const contextual = "closures/contextual-calls:";
 const waiting = "concurrency/waiting:";
 const guards = "concurrency/guards:";
@@ -57,7 +63,11 @@ const terminal = "ownership/terminal-ownership:";
 
 const numbered = (name, count, reason) => Array.from({ length: count }, (_, i) => [name + "-" + (i + 1), reason]);
 
+const endless = "0.2.0 has no rule for a type that needs itself with a larger type argument (source to signatures, section 10)";
+
 export const intended = new Map([
+    ...["class-that-nobody-uses", "class-in-use", "class-in-a-function-type", "two-classes", "interface", "interface-in-use", "member-of-a-union-beside-the-parameter", "union-below-an-array"]
+        .map(name => ["generics/endless-types:" + name, endless]),
     ["constants/comptime:immutable-statically-known-input-not-4", "A flow query used to change the related site. Both forms name the runtime input (high-level design, section 11)."],
     ["unions/union:part-of-union-lent-for-change-2", part],
     ...numbered("functions/return-expressions:split-return-rejected-at-expression", 19, breaks),
@@ -130,7 +140,6 @@ export const intended = new Map([
     ...[guards + "names-library-program-8", threads + "methods-call-through-bound-1", threads + "methods-call-through-bound-2",
         threads + "methods-call-through-bound-6"].map(name => [name, closed]),
     [waiting + "what-caller-lends-task-sequence-2", "0.2.0 reports a generator once for a value that must be finished (high-level design, section 11)."],
-    [waiting + "what-caller-lends-task-sequence-3", "0.2.0 reports the loan of the input only at its declaration."],
     [waiting + "loans-suspension-meets-2", types],
     [waiting + "loans-suspension-meets-6", "0.2.0 names the await. The place is the assignment that needs the loan after it (high-level design, section 11)."],
     ...[2, 3, 6].map(number => [waiting + "no-suspension-while-sequence-closed-" + number,
@@ -213,10 +222,20 @@ export const intended = new Map([
     ["concurrency/suspension:temporary-waits-3", "0.2.0 relates only the object. The related place is the whole operand that makes the loan (low-level design 09, section 5)."],
     ...["tied-by-release-1", "tied-by-release-3"].map(name => [threads + name,
         "0.2.0 relates the function that is called or captured. The related place is the declaration of what is released (low-level design 09, section 6)."]),
-    ...["function-across-await-4", "function-across-await-5"].map(name => [threads + name, broken]),
+    ...["function-across-await-2", "function-across-await-4", "function-across-await-5", "methods-type-argument-relies-8",
+        "methods-type-argument-relies-10", "methods-type-argument-relies-11"].map(name => [threads + name, waits]),
+    ...[3, 4, 5, 6, 10].map(number => [waiting + "owners-live-across-suspension-" + number, waits]),
+    [waiting + "what-caller-lends-task-sequence-6", keeps],
+    ...["the-result-of-a-task", "an-open-type", "a-task", "a-sequence", "a-mutex-of-a-task", "a-class-with-a-task", "a-function-without-a-loan",
+        "a-type-argument-that-is-not-needed-later"].map(name => ["concurrency/one-thread:" + name, waits]),
+    ...["a-function", "a-function-that-is-only-released", "moved-into-an-arrow", "in-a-sequence", "in-a-field", "a-value-of-an-interface",
+        "a-type-argument", "a-type-argument-of-a-sequence", "a-loan-that-the-type-shows", "through-another-function"]
+        .map(name => ["concurrency/one-thread:" + name, keeps]),
+    ...["a-method-of-an-interface", "a-function-value"].map(name => ["concurrency/one-thread:" + name,
+        "0.2.0 relates the use in the arrow. The related place is the declaration of what is lent (high-level design, section 11)."]),
+    ["concurrency/one-thread:an-unknown-value", unknowns],
     ...["loan-inside-input-1", "loan-inside-input-2"].map(name => [threads + name,
-        "0.2.0 reports SUSPEND03. A loan inside of an owned input does not refer to the frame, but it is not sendable (low-level design 09, section 6)."]),
-    [threads + "sequence-start-1", "0.2.0 accepts a function as the input of a sequence. The sequence can go to another thread with it (low-level design 09, section 6)."],
+        "0.2.0 reports SUSPEND03. The body keeps the input, and the place is its declaration (low-level design 09, section 9)."]),
     ["loans/absent-arms:arm-of-choice-1", hooks],
     ["loans/loan-sources:behind-one-class-4", "0.2.0 accepts it. The third object of one class on a path stands for all below it (low-level design 03, section 5)."],
     ["loans/loan-sources:payload-keeps-loan-1", backing],
@@ -291,4 +310,24 @@ export const intended = new Map([
         .map(name => ["modules/modules:" + name, library]),
     ...["functions-constants-classes", "three-endings", "types-only", "a-local-name-hides-the-module", "behind-another-module",
         "a-missing-function", "a-missing-type", "not-exported", "the-module-alone"].map(name => ["modules/namespaces:" + name, namespaces]),
+    ...["async-main", "async-main-without-await", "main-that-passes-a-task-on", "name-for-the-task", "name-for-the-value"]
+        .map(name => ["modules/entries:" + name, tasks]),
+    ["patterns/members:replace-a-text", texts],
+    ...["a-class-around-a-class-with-little-work", "a-union-in-each-class"].map(name => ["limits/instances:" + name, nested]),
+    ...["other-types-of-the-language", "a-slice-has-no-size", "a-function-with-another-type",
+        "an-element-that-is-owned", "the-same-one-twice", "without-an-argument"]
+        .map(name => ["interfaces/indexed:" + name, indexes]),
+    ...["main-with-a-result", "task-with-a-number", "task-that-never-ends", "task-of-a-task", "task-or-null",
+        "main-that-never-returns", "generator", "name-for-a-task-with-a-number"]
+        .map(name => ["modules/entries:" + name, result]),
+    ["syntax/diagnostics:entry-selection-never-infers-winner-7", result],
+    ...["a-text-as-a-result", "a-number-as-an-argument", "null-in-a-variable", "object-of-a-class", "function",
+        "a-value-that-can-be-null", "an-unknown", "value-of-a-type-parameter", "error", "equality", "text",
+        "key-of-a-map", "nothing-named", "a-text", "two", "type-parameter", "type-argument-of-another-question",
+        "of-a-value", "of-the-name", "new", "called", "the-name-as-a-value", "without-a-value", "with-an-argument",
+        "sendable", "of-a-module"]
+        .map(name => ["unknown/refused:" + name, unknowns]),
+    ...["a-text", "a-truth-value", "a-number", "no-value", "from-float64", "from-integers",
+        "no-value-inside-is-present", "a-text-inside-is-not-the-string", "replaced", "in-a-shared"]
+        .map(name => ["unknown/values:" + name, unknowns]),
 ]);

@@ -112,7 +112,7 @@ export function nameItems(project: SourceProject, instance: string, module: stri
 export function nameItem(project: SourceProject, name: string, id: string): void;
 export function stateFact(project: SourceProject, id: string, subject: string, position: number, fact: string, value: string): void;
 export function stateWrites(project: SourceProject, id: string, subject: string, position: number, success: string, error: string): void;
-export function stateCalls(project: SourceProject, id: string, position: number, during: boolean, later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean): void;
+export function stateCalls(project: SourceProject, id: string, subject: string, position: number, during: boolean, later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean): void;
 export function stateRequires(project: SourceProject, id: string, subject: string, position: number, condition: string, text: string | null): void;
 export function stateThread(project: SourceProject, id: string, place: string, position: number): void;
 export function stateContains(project: SourceProject, id: string, part: string, name: string | null, access: string | null): void;

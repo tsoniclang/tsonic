@@ -130,7 +130,7 @@ are lowercase with no separators. Ordinary class, trait and library type
 names use PascalCase. Preserve user names and actual native import names;
 do not normalize them to detect compiler meanings. Examples of ordinary
 library types: `Index`, `Shared`, `Weak`, `Mutex`, `Atomic`,
-`Error`, `Task`, `Sequence`, `AsyncSequence`, `Indexed`. Their operations require the corresponding
+`Error`, `Task`, `Sequence`, `AsyncSequence`, `Indexed`, `Unknown`. Their operations require the corresponding
 definitions and contracts of the language, not spelling recognition. The
 type of a held lock has no name (`BIND02`): a guard is a local that `using`
 introduces.
@@ -172,8 +172,11 @@ the one construction spelling for both value and identity-bearing classes.
 A literal in brackets makes a fixed array, or a list where the place asks for
 one. It has no holes and no spread. `T[]` has the operations of
 [Resources](RESOURCES.md#values-with-many-elements) and no others.
-No initializer lists, object spread, implicit record literals or constructor
-destructuring. A declaration-only example of an operation presupposes a typed
+`{ name: value }` makes a record: a value with exactly these fields, whose type
+is `{ name: string }`. The order of the fields is not a part of the type
+([part 20](lld/20-records-and-patterns.md)). `switch` chooses by the member of a
+union with `is<T>`, `has<{…}>` and `null`. No initializer lists and no object
+spread. A declaration-only example of an operation presupposes a typed
 contract or is a signature excerpt, not an additional ambient feature.
 
 This is **not** a promise of every TypeScript form. Reject other forms at
@@ -189,7 +192,7 @@ followed by an expression starter is an error (`SYN12`) at that token.
 The decision uses tokens alone, even in a `void` function.
 
 Expression starters are names, string and numeric literals, templates, `true`, `false`,
-`null`, `this`, `new`, `await`, `(`, `[`, `!`, `~`, `+` and `-`. Apply the usual
+`null`, `this`, `new`, `await`, `(`, `[`, `{`, `!`, `~`, `+` and `-`. Apply the usual
 contextual declaration rule first. Plain `using` followed on the same line
 by a binding name begins a declaration, while `using(` starts an expression.
 
@@ -268,6 +271,12 @@ file has.
   low rank of every name of the language. The members of an array, a list and
   a slice stay what they are: `count()` and `at` are found only through the
   interface or a bound.
+- `Unknown` is a value of a library whose type the library does not say. It is held, copied and
+  passed, and has only `asString()`, `asBoolean()`, `asNumber<N>()`, which give the value or
+  `null`, and `isAbsent()`. `asNumber` does not convert and gives only a number that `N` has
+  exactly. `Unknown.from(x)` makes one from a text, a truth value, a number, `null` or a handle
+  whose class is `Shareable`; anything else is UNKNOWN01. Nothing becomes `Unknown` by itself. It
+  is never `Sendable` or `Shareable`, is not compared (BODY03) and is no constant (CONST03).
 - `for await (const item of source)` stands only in a function with `async`, else SUSPEND02.
   The source is an owned `AsyncSequence<T>`, which `for` without `await` does not take (LOOP03).
   Each round asks for one item, and each request is a suspension. In all else it is the loop over a

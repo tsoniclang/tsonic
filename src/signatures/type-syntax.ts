@@ -1,8 +1,8 @@
-import { type borrow, type ImplicitlyCopyable, is, Error, type mut, type uint32 } from "../platform/core.js";
-import { ArrayType, TypeApplication, GroupedType, UnionType, FunctionType } from "../syntax/type-syntax.js";
+import { type borrow, type ImplicitlyCopyable, is, move, Error, type mut, type uint32 } from "../platform/core.js";
+import { ArrayType, TypeApplication, GroupedType, UnionType, FunctionType, TypeSequence } from "../syntax/type-syntax.js";
 import { type Primitive, primitiveVoidType, primitiveBooleanType, primitiveStringType, primitiveNeverType,
     primitiveNullType, primitiveUndefinedType, openExtent, StaticAtom } from "../syntax/leaves.js";
-import { routineMethod, routineRequirement } from "../syntax/declaration-roles.js";
+import { routineMethod, routineRequirement, sequenceRecord } from "../syntax/declaration-roles.js";
 import { Parameter, Routine } from "../syntax/declaration.js";
 import { parameters as inputRange } from "../names/inputs.js";
 import { sameTypeId, type TypeId, type TypeRow, mutablePassing, ownedPassing, readPassing, type PassingMode,
@@ -123,17 +123,10 @@ export class CallableSite implements ImplicitlyCopyable {
     }
 }
 
-export function callable(bindings: Bindings, site: CallableSite, types: mut<Types>, annotations: Annotations,
-    reports: mut<Reports>): TypeId | null {
-    const syntax = bindings.syntax();
-    const node = site.node;
-    const owner = site.owner;
-    const data = syntax.production(node);
+// The inputs of a function or of a function type. Null after a finding.
+export function parameterList(syntax: Syntax, node: NodeId, annotations: Annotations): ParameterList | null {
     const inputs = inputRange(syntax, node);
     if (inputs === null) throw new Error("Expected callable");
-    const output = is<Routine>(data) ? data.result.of(node) : is<FunctionType>(data) ? data.result.of(node) : null;
-    const result = output === null ? types.primitive(kindVoid) : annotations.get(output);
-    if (result === null) return null;
     let items = new ParameterList();
     for (let slot: uint32 = 0; slot < inputs.count; slot += 1) {
         const parameter = syntax.child(node, inputs.first + slot);
@@ -141,6 +134,20 @@ export function callable(bindings: Bindings, site: CallableSite, types: mut<Type
         if (type === null) return null;
         items.append(type, annotations.access(syntax, parameter));
     }
+    return move(items);
+}
+
+export function callable(bindings: Bindings, site: CallableSite, types: mut<Types>, annotations: Annotations,
+    reports: mut<Reports>): TypeId | null {
+    const syntax = bindings.syntax();
+    const node = site.node;
+    const owner = site.owner;
+    const data = syntax.production(node);
+    const output = is<Routine>(data) ? data.written().of(node) : is<FunctionType>(data) ? data.result.of(node) : null;
+    const result = output === null ? types.primitive(kindVoid) : annotations.get(output);
+    if (result === null) return null;
+    const items = parameterList(syntax, node, annotations);
+    if (items === null) return null;
     const receiver = is<Routine>(data) && (data.modifiers.role.same(routineMethod) || data.modifiers.role.same(routineRequirement))
         ? annotations.receiverAccess(syntax, node) : null;
     const origins = new CallableOrigins(node, owner, receiver, items, result);
@@ -234,6 +241,21 @@ export class TypeReader {
         return type;
     }
 
+    private record(this: mut<TypeReader>, node: NodeId, types: mut<Types>, reports: mut<Reports>): TypeId | null {
+        const syntax = this.bindings.syntax();
+        const annotations: borrow<Annotations> = this.annotations;
+        const names = types.layouts.sites.at(node);
+        if (names === null) return null;
+        this.items.clear();
+        for (let position: uint32 = 0; position < names.count; position += 1) {
+            const field = syntax.child(syntax.child(node, types.layouts.sites.written(node, position)), 1);
+            const type = annotations.get(field);
+            if (type === null || !this.requirements.value(types, type, inputPosition, reports, syntax.span(field))) return null;
+            this.items.append(type);
+        }
+        return types.recordOf(names, this.items);
+    }
+
     resolve(this: mut<TypeReader>, node: NodeId, types: mut<Types>, reports: mut<Reports>): TypeId | null {
         const syntax = this.bindings.syntax();
         const kind = syntax.production(node);
@@ -257,6 +279,7 @@ export class TypeReader {
         if (is<FunctionType>(kind)) return callable(this.bindings, new CallableSite(node, null), types, this.annotations, reports);
         if (is<UnionType>(kind)) return this.union(node, types, reports);
         if (is<ArrayType>(kind)) return this.array(node, kind, types, reports);
+        if (is<TypeSequence>(kind) && kind.role.same(sequenceRecord)) return this.record(node, types, reports);
         throw new Error("Unexpected type syntax");
     }
 }

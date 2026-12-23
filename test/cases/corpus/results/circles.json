@@ -1,0 +1,278 @@
+{
+  "rules": [
+    {
+      "rule": "a result that depends on itself has to be written once",
+      "cases": [
+        {
+          "name": "itself",
+          "library": true,
+          "source": "function f(n: int32) { if (n === 0) return 1; return n * f(n - 1); }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "f",
+              "start": 9,
+              "end": 10,
+              "related": [
+                {
+                  "at": "f(n - 1)",
+                  "start": 57,
+                  "end": 65
+                }
+              ],
+              "reason": "The result depends on itself. One function in the circle has to write its result."
+            }
+          ]
+        },
+        {
+          "name": "two-functions",
+          "library": true,
+          "source": "function a() { return b(); } function b() { return a(); }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "a",
+              "start": 9,
+              "end": 10,
+              "related": [
+                {
+                  "at": "b()",
+                  "start": 22,
+                  "end": 25
+                },
+                {
+                  "at": "a()",
+                  "start": 51,
+                  "end": 54
+                }
+              ],
+              "reason": "The result depends on itself. One function in the circle has to write its result."
+            }
+          ]
+        },
+        {
+          "name": "through-a-constant",
+          "library": true,
+          "source": "const size = f(); function f() { return size; }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "f",
+              "start": 27,
+              "end": 28,
+              "related": [
+                {
+                  "at": "f()",
+                  "start": 13,
+                  "end": 16
+                },
+                {
+                  "at": "size",
+                  "start": 40,
+                  "end": 44
+                }
+              ],
+              "reason": "The result depends on itself. One function in the circle has to write its result."
+            }
+          ]
+        },
+        {
+          "name": "through-a-method",
+          "library": true,
+          "source": "class C { constructor() {} private a() { return this.b(); } private b() { return this.a(); } }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "a",
+              "start": 35,
+              "end": 36,
+              "related": [
+                {
+                  "at": "this.b()",
+                  "start": 48,
+                  "end": 56
+                },
+                {
+                  "at": "this.a()",
+                  "start": 81,
+                  "end": 89
+                }
+              ],
+              "reason": "The result depends on itself. One function in the circle has to write its result."
+            }
+          ]
+        },
+        {
+          "name": "two-circles",
+          "library": true,
+          "source": "function a() { return a(); } function b() { return b(); }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "a",
+              "start": 9,
+              "end": 10,
+              "related": [
+                {
+                  "at": "a()",
+                  "start": 22,
+                  "end": 25
+                }
+              ],
+              "reason": "The result depends on itself. One function in the circle has to write its result."
+            },
+            {
+              "code": "RESULT01",
+              "at": "b",
+              "start": 38,
+              "end": 39,
+              "related": [
+                {
+                  "at": "b()",
+                  "start": 51,
+                  "end": 54
+                }
+              ],
+              "reason": "The result depends on itself. One function in the circle has to write its result."
+            }
+          ]
+        },
+        {
+          "name": "one-circle-of-three-called-from-outside",
+          "library": true,
+          "source": "export function run(): int32 { return a(); } function a() { return b(); } function b() { return c(); } function c() { return b(); }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "b",
+              "start": 83,
+              "end": 84,
+              "related": [
+                {
+                  "at": "c()",
+                  "start": 96,
+                  "end": 99
+                },
+                {
+                  "at": "b()",
+                  "start": 125,
+                  "end": 128
+                }
+              ],
+              "reason": "The result depends on itself. One function in the circle has to write its result."
+            }
+          ]
+        },
+        {
+          "name": "private-method-of-a-refused-one",
+          "library": true,
+          "source": "class C { constructor() {} private a() { return this.b(); } private b() { return this.b(); } get(): int32 { return this.a(); } }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "b",
+              "start": 68,
+              "end": 69,
+              "related": [
+                {
+                  "at": "this.b()",
+                  "start": 81,
+                  "end": 89
+                }
+              ],
+              "reason": "The result depends on itself. One function in the circle has to write its result."
+            }
+          ]
+        },
+        {
+          "name": "wrong-input",
+          "library": true,
+          "source": "function f(a: Missing) { return a; } export function run(): void { f(1); }",
+          "refused": [
+            {
+              "code": "BIND02",
+              "at": "Missing",
+              "start": 14,
+              "end": 21,
+              "related": []
+            }
+          ]
+        },
+        {
+          "name": "the-others-are-checked",
+          "library": true,
+          "source": "function f() { return f(); } function g() { return h(); } function h(): int32 { return \"x\"; }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "f",
+              "start": 9,
+              "end": 10,
+              "related": [
+                {
+                  "at": "f()",
+                  "start": 22,
+                  "end": 25
+                }
+              ],
+              "reason": "The result depends on itself. One function in the circle has to write its result."
+            },
+            {
+              "code": "BODY02",
+              "at": "\"x\"",
+              "start": 87,
+              "end": 90,
+              "related": [
+                {
+                  "at": "int32",
+                  "start": 72,
+                  "end": 77
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "one-finding-before-the-open-call",
+          "library": true,
+          "source": "function f() { const a: string = 1; return g(); } function g() { return 1; }",
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "1",
+              "start": 33,
+              "end": 34,
+              "related": [
+                {
+                  "at": "string",
+                  "start": 24,
+                  "end": 30
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "a-caller-of-a-refused-function",
+          "library": true,
+          "source": "function f() { const a: string = 1; return g(); } function g() { return 1; } function h() { return f() + 1; }",
+          "refused": [
+            {
+              "code": "BODY02",
+              "at": "1",
+              "start": 33,
+              "end": 34,
+              "related": [
+                {
+                  "at": "string",
+                  "start": 24,
+                  "end": 30
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

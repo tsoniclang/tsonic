@@ -11,21 +11,43 @@ import type { Reports } from "../diagnostics/reports.js";
 import { checks, Dimensions } from "../instances/checks.js";
 import { Relocation } from "../instances/relocate.js";
 import { witness } from "../instances/witnesses.js";
+import { SharedFields, type Shapes } from "../instances/shared-fields.js";
 import { substitute } from "../instances/substitute.js";
 import { Conversion, type GroupCode, type References, type Template } from "../instances/template.js";
 import { Arrows } from "../lowering/closures.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
+import type { Bindings } from "../names/scopes.js";
 import type { Headers } from "../signatures/completed.js";
+import { hasShape, shapeField } from "../signatures/shapes.js";
 import type { Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
 import type { Types } from "../types/formation.js";
+import type { TypeId } from "../types/type-rows.js";
 import { Selected } from "../typing/targets.js";
 import { bind, Methods, project, signature } from "./applications.js";
 import type { Demand } from "./demand.js";
 import { Externals } from "./externals.js";
 import { Deliveries } from "./deliveries.js";
 import { DimensionSites } from "./sites.js";
+
+// The layouts of an instance are complete, so all types of fields are there.
+class ClosedShapes implements Shapes {
+    private readonly bindings: borrow<Bindings, bindings>;
+    private readonly headers: borrow<Headers, headers>;
+
+    constructor(bindings: Bindings, headers: Headers) {
+        this.bindings = bindings;
+        this.headers = headers;
+    }
+
+    field(type: TypeId, name: string, content: TypeId): uint32 | null {
+        const field = shapeField(this.bindings, this.headers, type, name);
+        return field === null || !field.type.same(content) ? null : field.position;
+    }
+
+    fits(type: TypeId, shape: TypeId): boolean { return hasShape(this.bindings, this.headers, type, shape); }
+}
 
 // What the templates of one graph share. An application here can be open.
 export class Shared {
@@ -194,11 +216,12 @@ export class Expansion {
             const body: borrow<Body> = code.at(i).body;
             if (!reports.admitWork(chargeSpecialization, body.rows.operations.count(), this.site)) return null;
             map.begin();
-            if (checks(headers.editTypes(), body.rows, map, dimensions, reports)) appendRow(bodies, substitute(headers.types(), body, map));
-            else valid = false;
+            if (checks(headers.editTypes(), body.rows, map, dimensions, reports)) {
+                const shapes = new ClosedShapes(demand.bindings, headers);
+                appendRow(bodies, substitute(new SharedFields(headers.types(), shapes), body, map));
+            } else valid = false;
             if (reports.stopped()) return null;
         }
-        if (!valid || !demand.suspending(headers, key.declaration, first, bodies, reports)) return null;
-        return move(bodies);
+        return valid ? move(bodies) : null;
     }
 }

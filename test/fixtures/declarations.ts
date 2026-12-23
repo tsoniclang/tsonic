@@ -1,5 +1,5 @@
 import {
-    Closure, type SourceProject, bindProject, parseModule, resolveHeaders,
+    Closure, type SourceProject, bindProject, parseModule, placeItems, resolveHeaders,
 } from "../owners/client.mjs";
 import assert from "node:assert/strict";
 import { projectOf, root } from "./project.ts";
@@ -25,6 +25,7 @@ export function discovered(project: SourceProject) {
     const closure = new Closure();
     const syntax = discovery.close(admitted.catalog, admitted.paths, closure, admitted.take(), reports);
     assert.ok(syntax);
+    assert.equal(placeItems(project.input, admitted.catalog, syntax), null);
     return { closure, syntax, reports };
 }
 

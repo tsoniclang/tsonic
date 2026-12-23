@@ -4,7 +4,7 @@ import type { ChangedElement, Constant, ConstantId } from "../core/constant.js";
 import type { Delivery } from "../core/delivery.js";
 import type { Closure, Instance } from "../core/function.js";
 import type { ClosureId, DeliveryId, InstanceId, ModuleConstantId } from "../core/key.js";
-import type { ClassLayout, Cleanup, CleanupPart, Field } from "../core/layout.js";
+import type { Cleanup, CleanupPart, Field } from "../core/layout.js";
 import type { Run } from "../core/run.js";
 import type { Verified } from "../core/verified.js";
 import type { Source } from "../evaluate/source.js";
@@ -39,7 +39,7 @@ export class Evaluation implements Source {
     }
 
     value(id: ConstantId): Constant { return this.rows.constants.at(id); }
-    layout(type: TypeId): ClassLayout | null { return this.rows.classLayout(type); }
+    fieldsOf(type: TypeId): Run<Field> | null { return this.rows.fieldsOf(type); }
     cleanup(type: TypeId): Cleanup | null { return this.rows.cleanup(type); }
     delivery(id: DeliveryId): Delivery { return this.rows.deliveries.at(id); }
 

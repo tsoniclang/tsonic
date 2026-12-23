@@ -31,7 +31,8 @@ import { Pattern } from "./patterns.js";
 import { Apply } from "./application.js";
 import { FirstElement, Listed, Method, Ready, Require, Through } from "./tasks.js";
 import { Receiver, requiredMembers } from "./interfaces.js";
-import { instanceMember, member, SelectField } from "./members.js";
+import { sharedField, WrittenField } from "./shared-fields.js";
+import { inRecord, instanceMember, member, SelectField } from "./members.js";
 import { domainFloat64, type NumericDomain } from "../names/standard.js";
 import { offered } from "./offers.js";
 import { hasPayload, ResourceMember, ResourceUse } from "./resources.js";
@@ -241,7 +242,8 @@ export class Calls {
             this.operate(context, rows, task, new ResourceMember(offer, receiver), reports);
             return;
         }
-        const inside = offer !== null || (!faulted && hasPayload(context.headers.types(), value.type, written));
+        const inside = offer !== null || (!faulted && (hasPayload(context.headers.types(), value.type, written)
+            || inRecord(context.headers.types(), value.type, written)));
         const supplied = new Receiver(receiver, value.type, null);
         const bound = faulted || inside ? null : requiredMembers(context, supplied, task.name, rows.requirements, reports);
         if (bound !== null) {
@@ -255,17 +257,29 @@ export class Calls {
             this.arguments(context, rows, task.invocation, call, reports);
             return;
         }
+        const common = faulted || inside ? null
+            : sharedField(context, rows, new WrittenField(task.callee, task.name), receiver, reports);
+        if (common !== null) {
+            this.stored(context, rows, task, common, reports);
+            return;
+        }
         const id = faulted || inside ? null : instanceMember(context, value.type, task.name, reports);
         if (inside || (id !== null && is<FieldHeader>(context.headers.at(id)))) {
             const field = new SelectField(task.callee, task.name).select(context, rows, receiver, reports);
             const place = field === null ? faulty(context, rows, task.callee) : field;
-            const refined = refine(context, rows, place);
-            this.stack.results.append(noteFunction(context, rows, refined));
-            this.through(context, rows, new Through(task.invocation, task.callee), reports);
+            this.stored(context, rows, task, place, reports);
             return;
         }
         const target = id === null ? null : task.invocation.chosen(context, id, supplied, null, reports);
         this.arguments(context, rows, task.invocation, target, reports);
+    }
+
+    // Calls the function that is in this field.
+    private stored(this: mut<Calls>, context: mut<Context>, rows: mut<TypedRows>, task: Method, field: ExpressionId,
+        reports: mut<Reports>): void {
+        const refined = refine(context, rows, field, reports);
+        this.stack.results.append(noteFunction(context, rows, refined));
+        this.through(context, rows, new Through(task.invocation, task.callee), reports);
     }
 
     // Calls the value that has just been evaluated.

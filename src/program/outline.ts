@@ -5,9 +5,9 @@ import type { Body, BodyRows } from "../core/body.js";
 import { Protect, Scope } from "../core/control.js";
 import { rootScope, type ScopeId, type ScopeMark } from "../core/marks.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
+import { blocksOf } from "../core/walk.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
-import { blocksOf } from "./order.js";
 
 // An operation by its block and its position there.
 export class Spot implements ImplicitlyCopyable {

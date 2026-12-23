@@ -1,5 +1,5 @@
 import { RoutineRole, ContractRole, ParameterRole, ModuleAction, LinkRole, routineRequirement } from "./declaration-roles.js";
-import { type ImplicitlyCopyable, is } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is } from "../platform/core.js";
 import type { Child, Siblings } from "./children.js";
 import type { FunctionModifier } from "./modifier.js";
 
@@ -35,16 +35,22 @@ export class RoutineModifiers implements ImplicitlyCopyable {
 export class Routine implements ImplicitlyCopyable {
     readonly name: Child;
     readonly parameters: Parameters;
-    readonly result: Child;
+    // Null if the body decides.
+    readonly result: Child | null;
     readonly body: Child | null;
     readonly modifiers: RoutineModifiers;
 
-    constructor(name: Child, parameters: Parameters, result: Child, body: Child | null, modifiers: RoutineModifiers) {
+    constructor(name: Child, parameters: Parameters, result: Child | null, body: Child | null, modifiers: RoutineModifiers) {
         this.name = name;
         this.parameters = parameters;
         this.result = result;
         this.body = body;
         this.modifiers = modifiers;
+    }
+
+    written(): Child {
+        if (this.result === null) throw new Error("The result is not known yet");
+        return this.result;
     }
 }
 
@@ -134,6 +140,7 @@ export class Field implements ImplicitlyCopyable {
 
 export class Parameter implements ImplicitlyCopyable {
     readonly role: ParameterRole;
+    // A name, or the parts of a value.
     readonly name: Child;
     readonly annotation: Child | null;
 

@@ -4,7 +4,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
-import { libraryError, libraryRegExp } from "../names/standard.js";
+import { libraryError, libraryRegExp, libraryUnknown } from "../names/standard.js";
 import type { Bindings } from "../names/scopes.js";
 import { BinderValue, ClassValue, Family, firstSource, LocalValue, ParameterValue, type ValueBinding } from "../names/symbol.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -32,11 +32,13 @@ import { fitNumber, type WrittenNumber } from "./literals.js";
 import { LeftOut, leftOutMember, leftOut, Overloads } from "./overloads.js";
 import { accessible } from "./members.js";
 import { Pattern } from "./patterns.js";
+import { shapeNumber } from "./offers.js";
 import { creates, namedOffer, type ResourceMember, ResourceUse } from "./resources.js";
 import { type Receiver, requiredHeader } from "./interfaces.js";
 import { Callee, constructed, PartialCall } from "./callee.js";
 import { declaredOwner, type Selected } from "./targets.js";
 import { Grant, Explicit } from "./transfers.js";
+import { numberNamed, Wrapping } from "./unknowns.js";
 
 // The name that a value was declared with, for what can only be called or constructed in another way.
 function named(context: Context, rows: TypedRows, value: ValueBinding): Span | null {
@@ -98,13 +100,13 @@ export class CheckedCall implements ImplicitlyCopyable {
 
 // The other names of the core are types, or are only meant for `new`.
 function called(value: CoreDeclaration): boolean {
-    return value.isComptimeOperation() || value.isPatternOperation() || value.isMoveOperation() || value.isCopyOperation()
+    return value.isComptimeOperation() || value.isPatternOperation() || value.isShapeOperation() || value.isMoveOperation() || value.isCopyOperation()
         || value.isScalar() || value.isOverflowScope();
 }
 
 export type Construction = Overloads | DeclaredCall | PartialCall | DefaultObject | Collection | NewError | ResourceUse;
 export type Selection = Overloads | FunctionValue | PartialCall | Collection | NewError | ResourceUse | DeclaredCall | ScalarCall | CheckedCall
-    | Explicit | Pattern;
+    | Explicit | Pattern | Wrapping;
 
 export function ungroup(syntax: Syntax, site: NodeId): NodeId {
     let node = site;
@@ -188,6 +190,10 @@ export class Invocation implements ImplicitlyCopyable {
         reports: mut<Reports>): DeclaredCall | PartialCall | null {
         const syntax = context.bindings.syntax();
         const definition = context.bindings.definition(id);
+        if (context.headers.openResult(id)) {
+            context.trials.need(this.call, id, reports);
+            return null;
+        }
         const header = context.headers.at(id);
         if (!is<CallableHeader>(header)) {
             const type = context.headers.typeAt(definition);
@@ -317,17 +323,24 @@ export class Invocation implements ImplicitlyCopyable {
         return ResourceUse.construct(context, target, value, reports);
     }
 
-    // A member of a library type. Its type arguments come first, because the member has none.
+    // A member of a library type. Only one that gives a number type has a type argument.
     member(context: mut<Context>, rows: TypedRows, callee: NodeId, target: ResourceMember, reports: mut<Reports>): ResourceUse | null {
         const syntax = context.bindings.syntax();
         const count = target.offer.form.expects(this.count());
-        if (!this.noTypeArguments(syntax, callee, reports) || !this.runtimeArity(syntax, callee, count, reports)) return null;
-        return ResourceUse.member(context, rows, target, reports);
+        const counted = target.offer.result.shape.same(shapeNumber);
+        if ((!counted && !this.noTypeArguments(syntax, callee, reports)) || !this.runtimeArity(syntax, callee, count, reports)) return null;
+        if (!counted) return ResourceUse.member(context, rows, target, reports);
+        const number = numberNamed(context, callee, this.supplied === null ? null : this.supplied.of(this.call), reports);
+        return number === null ? null : ResourceUse.counted(context, rows, target, number, reports);
     }
 
     // A member of a type name, such as `int32.parse`.
-    named(context: mut<Context>, owner: CoreDeclaration, name: NodeId, reports: mut<Reports>): ResourceUse | null {
+    named(context: mut<Context>, owner: CoreDeclaration, name: NodeId, reports: mut<Reports>): ResourceUse | Wrapping | null {
         const syntax = context.bindings.syntax();
+        if (owner.denotes(libraryUnknown)) {
+            const wrapping = Wrapping.select(context, name, reports);
+            return wrapping !== null && this.arity(syntax, name, 1, reports) ? wrapping : null;
+        }
         const offer = namedOffer(context, owner, name, reports);
         if (offer === null || !this.arity(syntax, name, offer.form.expects(this.count()), reports)) return null;
         return ResourceUse.named(context, owner, offer, name, reports);
@@ -351,13 +364,13 @@ export class Invocation implements ImplicitlyCopyable {
                 }
                 return null;
             }
-            if (value.isPatternOperation()) {
+            if (value.isPatternOperation() || value.isShapeOperation()) {
                 if (this.count() !== 1) {
                     this.arity(syntax, callee, 1, reports);
                     return null;
                 }
                 const list = this.supplied;
-                return Pattern.select(context, callee, list === null ? null : list.of(this.call), reports);
+                return Pattern.select(context, callee, list === null ? null : list.of(this.call), value.isShapeOperation(), reports);
             }
             if (value.isMoveOperation() || value.isCopyOperation()) {
                 if (!this.arity(syntax, callee, 1, reports)) return null;

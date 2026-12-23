@@ -1,3 +1,4 @@
+import { Filled, meetsShape } from "../signatures/shape-bounds.js";
 import { IdList } from "../base/id-list.js";
 import { issueBOUND01, issueKIND02, issueKIND03, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -167,6 +168,13 @@ export class Callee implements ImplicitlyCopyable {
             const site = syntax.span(node);
             const missing = context.headers.missing(scope, enclosing, i, site, reports);
             if (reports.stopped()) return false;
+            if (!meetsShape(context.bindings, context.headers, new Filled(scope, enclosing, i), site, reports)) {
+                if (reports.stopped()) return false;
+                const parameters = typeParameters(syntax, context.bindings.definition(scope.owner));
+                if (parameters === null) throw new Error("Missing type parameters");
+                reports.report(Finding.plain(issueBOUND01, site, syntax.span(syntax.child(parameters, i))));
+                return false;
+            }
             if (missing !== null) {
                 reports.report(Finding.plain(issueBOUND01, site, syntax.span(missing)));
                 return false;

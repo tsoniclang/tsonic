@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Tasks and sequences](09-concurrency.md) · [Resources](../RESOURCES.md) · [Ownership](../OWNERSHIP.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of` and `yield*` (section 1), async methods and arrows (section 2), async generators and `for await` (section 3), the text of an error (section 5), and generic code (section 7). The rest is not built yet. A name or an operation that the text calls proposed can still change, in the design first.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Built: `for…of` and `yield*` (section 1), async methods and arrows (section 2), async generators and `for await` (section 3), the text of an error (section 5), unknown values (section 6), and generic code (section 7). `Indexed<T>` is part of section 1. Nothing is left. A name or an operation that the text calls proposed can still change, in the design first.
 
 ## 1. `for…of`
 
@@ -193,7 +193,7 @@ It is no prelude ([part 13, section 6](13-modules.md)). The alternative is a kin
 
 **`yield*`** in an async generator takes both kinds of sequence with the same item type. The operand has no expected type then, because two are possible. An operand of any other type is BODY02 with the type of the body's own sequence.
 
-**What waits outside of a slot.** While a body waits, the operation has the task, the sequence or the item. Each of them can go to another thread as a slot can. So SEND01 is at an `await`, a `for await` or a `yield*` whose task or sequence is not `Sendable`, and at a `yield` in an async generator whose item is not. A `yield` in a plain generator hands its item to a caller that runs on the same thread.
+**What waits outside of a slot.** While a body waits, the operation has the task, the sequence or the item. None of them has to be `Sendable`, because a task stays on its thread ([part 9](09-concurrency.md#a-task-stays-on-its-thread)).
 
 **Items that must be finished.** The item between a `yield` and the one who takes it has no owner who could finish it. FINISH02 is at the `yield` of an async generator, and at the step of a loop over an `AsyncSequence` from a library. For an item type that is not known yet the instance decides, as for a value in `Shared` ([part 5](05-generics.md#open-ownership)). With `yield* other()` this is one finding, at the statement and with the class. The other sequence is not reported as well, because it is lost for the same reason. In a loop that does `yield move(t)` both are reported: the loop over `plain()` can be closed at every `yield`, whatever is yielded there.
 
@@ -240,6 +240,31 @@ And: 100,000 items that are ready at once need no growing stack and no growing m
 - It contains no loan and no duty. It is never `Sendable` or `Shareable`, also inside other types. A handle can become an `Unknown` only if its class is `Shareable`, because the library could use it on another thread while the program holds it. It cannot be a constant.
 - The checks ask only for the kinds of the table. There is no question for a class or for a field.
 - A program that uses no such library contains nothing of this.
+
+**What the text above leaves open**, and how it is built:
+
+- `from` takes a value of exactly one type. A `string | null` or another union is UNKNOWN01: the program tests it first. So every call has one conversion that the backend knows, and no test of a member is hidden in it. An `Unknown`, an array, a list, a function, an error, a value of a type parameter and an object of a class of the program are UNKNOWN01 too.
+- Of the classes of a library only a handle goes in, not a class with the category `value`: the table names handles only.
+- A number that is written without a type has the type that it has alone: `Unknown.from(3)` is an `int32`, `Unknown.from(2.5)` a `float64`.
+- `asNumber` needs exactly one type argument (SIG03), and it is a number type (RESOURCE01), as in `Atomic<T>`. A type parameter is refused as there.
+- `Unknown` has the low rank of every name of the language. `new Unknown()` is CALL05, any other member FIELD04.
+
+**What a backend does.** Every operation is a `Call` with a `BuiltInTarget` of the family `unknown`. None can fail. The `Unknown` in front of the member is lent for reading.
+
+| Constant | Input | Type of the target | Result |
+| --- | --- | --- | --- |
+| `builtUnknown` | the value, given | the type of the value: a text, a truth value, a number type, the absent value or a class | `Unknown` |
+| `builtAsText`, `builtAsTruth` | `Unknown` | `Unknown` | a text or a truth value, or `null` |
+| `builtAsNumber` | `Unknown` | the number type | the number, or `null` |
+| `builtIsAbsent` | `Unknown` | `Unknown` | `boolean` |
+
+- The kind of the slots is `kindUnknown`. It is copied implicitly and has no release. A platform that counts its references counts them inside of the value.
+- A backend that has two forms of a number, such as `number` and `bigint` in JavaScript, asks both.
+- The compiler evaluates none of these operations (CONST03).
+
+| File | Part |
+| --- | --- |
+| typing/unknowns | `Unknown.from` and the number type of `asNumber`. The members themselves are in `typing/offers`, as those of every type of the language. |
 
 ## 7. Generic code
 

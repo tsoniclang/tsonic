@@ -133,7 +133,8 @@ export function checkCollections(check, accepted) {
     test("a member needs one possible receiver and a test refines only stable storage", () => {
         const prefix = "class A{n:int32;constructor(){this.n=1;}}class B{n:int32;constructor(){this.n=2;}}" +
             "export function f(x:A|B|null):int32{";
-        assert.deepEqual(codes(prefix + "if(x===null)return 0;return x.n;}"), ["FIELD04"]);
+        assert.deepEqual(codes(prefix + "return x.n;}"), ["FIELD04"]);
+        ok(prefix + "if(x===null)return 0;return x.n;}");
         ok(prefix + "if(is<A>(x))return x.n;if(x===null)return 0;return x.n;}");
         ok(prefix + "if(is<A|B>(x))return is<A>(x)?x.n:x.n;return 0;}");
         ok(prefix + "if(is<int32>(x))return 0;return 1;}");

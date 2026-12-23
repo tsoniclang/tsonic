@@ -25,12 +25,14 @@ class Lines implements SourceIndex {
 
 class Origin {
     readonly parameter: uint32 | null;
+    readonly inputDepth: uint32 | null;
     readonly shape: OriginExtent;
     readonly access: ResultMode;
     readonly fields: uint32;
     constructor(binding: ResultBinding, index: uint32) {
         const path = binding.at(index);
         this.parameter = path.parameter;
+        this.inputDepth = path.inputDepth;
         this.shape = path.shape;
         this.access = path.access;
         this.fields = path.fieldCount();
@@ -146,7 +148,7 @@ export async function probes() {
             lines.push(body(m).replace("key, logicalPath, diagnosticPath, text,",
                 "key, new SourcePaths(logicalPath, diagnosticPath), text,"));
         } else if (m.owner === "OriginLayouts" && m.name === "expand") {
-            lines.push(body(m).replace("view.expand(", "expandOrigins(view, "));
+            lines.push(body(m).replace("view.expand(types, root, ", "expandOrigins(types, root, false, "));
         } else if (m.owner === "ResultBinding" && m.name === "at") {
             m.result = "Origin";
             lines.push("export function " + symbol(m) + "(view: ResultBinding, position: uint32): Origin { return new Origin(view, position); }");

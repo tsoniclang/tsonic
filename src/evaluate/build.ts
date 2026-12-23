@@ -15,9 +15,9 @@ import { join } from "./texts.js";
 import { Cell, CellPlace, FunctionValue, plainCell, ShownValue, placeOf } from "./value.js";
 
 function begin(machine: mut<Machine>, source: Source, account: mut<Account>, operation: Begin): void {
-    const layout = source.layout(operation.type);
-    if (layout === null) throw new Error("Expected a class");
-    const count = layout.fields.count;
+    const fields = source.fieldsOf(operation.type);
+    if (fields === null) throw new Error("Expected a class or a record");
+    const count = fields.count;
     if (!account.takeObject(count)) return;
     const object = machine.memory.make(count);
     give(machine, operation.result, plainCell(object));

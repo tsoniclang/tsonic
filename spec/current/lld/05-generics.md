@@ -34,6 +34,7 @@ Existing files keep the responsibilities in parts 0 to 4. In particular, `types/
 | instances/template | The verified bodies of a group, its ranges of constants, closures and conversions, and references to types and selected targets | Checking syntax |
 | instances/relocate | Translate operand and target ids between a template and its instance | Forming types |
 | instances/substitute | Substitute a verified body, its places, slots, operations, constants and targets | Choosing calls |
+| instances/stops | `Stop` in front of an access that no member allows, the end of the block behind it, and a `Stop` for every operation that is then in no block | Whether a test holds |
 | instances/normalize | Restore canonical tests, steps and conversions for closed unions | Ownership decisions |
 | instances/numbers | Recover numeric results of closed scalar operations and prove absence of faults | Evaluating user functions or mutable reads |
 | instances/checks | Repartition tests and discharge delayed checks on actual inputs | Running a verifier rule |
@@ -95,6 +96,61 @@ A local with a known immutable scalar has a flow fact on the root of its storage
 
 An immutable scalar initializer supplies its known value on paths where the local is live. Its value ends at a move. Join by agreement on every incoming path. A moved static argument rules out that interpretation alone. Body annotations, constructor heads and patterns consult the same environment. A module constant or an open evaluation request uses the contract of [part 7](07-evaluation.md).
 
+### Arrows that leave out inputs
+
+*(Approved by Jeswin on 2026-12-23 and agreed with Codex, not built yet.)* An arrow in the place of a function type may write fewer inputs than the type has. The inputs that it leaves out are the last ones.
+
+```ts
+// map<U>(call: (item: T, index: uint32, list: T[]) => U): U[]
+list.map(x => x * 2);
+list.map((x, i) => x + int32(i));
+const f: (a: int32, b: int32) => int32 = a => a;
+```
+
+**The type.** The value has the expected type with all its inputs. An input that is left out is an input without a name: `list.map(x => x * 2)` means `list.map((x, _1, _2) => x * 2)` with two names that nobody can write. So the core gets one `ClosureBuild` whose body has all input slots, the last ones with a null name. No second function and no wrapper is made, and there is no allocation that the longer form would not have. Verify, instances and evaluation see an ordinary body.
+
+**What happens to such an input:**
+
+| Input | Rule |
+| --- | --- |
+| lent for reading or for change | Nothing in the body uses the loan. At the caller it is a loan as before: what may be lent, changed or passed twice does not depend on what the arrow writes. |
+| owned | the call owns it and releases it at its end, in the same order as an input with a name that is not used: the inputs from the last one to the first, after the locals |
+| owned, and it must be finished | FINISH02 at the list of the inputs of the arrow, related to the input in the expected type. Its text says that the arrow has to name it. For an open type the instance decides, as for a named input. |
+| in an async arrow | the same, also when the task fails, waits or is closed. It lives in the frame until the body ends, as a named one that is not used does. |
+
+A release at the start of the call would be earlier, but then giving the input a name would change when a hook runs.
+
+**Only an arrow that stands there.** That is an arrow at the place of the expected type, also in parentheses, in `move(…)` and in the branches of a conditional. A name of a function, a method or a value of a function type needs a type with the same inputs, as today. A function pointer with fewer inputs has another call on .NET and Mojo, so a value would need a wrapper that owns the first one, and nobody would see that. It would also make `texts.map(parse)` change its meaning when `parse` gets a second input. `texts.map(x => parse(x))` says it.
+
+An arrow without an expected type has the inputs that it writes. An arrow with more inputs than the type is an error, as today. Only the last inputs can be left out; for one in the middle a name is written.
+
+**Selection.**
+
+- The equations of an arrow come from the inputs that it writes and from its result. An input that is left out gives none, and its type has to be found elsewhere, else CALL06.
+- In a union with several function types, an arm with exactly the inputs of the arrow comes first. Only if there is none that fits, the arms with more inputs are asked. An arm with the exact number whose trial of the body fails does not count as one that fits, so it does not hide a longer one. If more than one longer arm fits, the site stays undecided as today.
+- **Overloads.** Every candidate that can take the arrow takes part. The grade of an argument gets a third step: exact, inclusion, then inputs left out. Between two that leave out inputs, the one that leaves out fewer is better. One candidate wins if it is no worse everywhere and better somewhere, as today. So `on(call: () => void)` wins against `on(call: (event: Event) => void)` for `on(() => { })`. For `on(x => { })` with `(a: int32) => void` and `(a: int32, b: int32) => void` the first one wins. If two candidates differ only in the types of inputs that are left out, they are ambiguous (the finding of today), and the arrow has to name the input.
+- A candidate with all inputs that does not fit by its body loses to one that does, because the trial of the body comes before the grades, as today.
+- **Rounds** (part 20, step 4 of a call): an arrow is ready if the types of the inputs that it writes are found. The types of the others can come from a later round.
+- What a trial has found about the body is kept by what it depends on: the types and the access of the inputs that are written, and the expected result. Two candidates that differ only behind them need one check of the body. Everything else is checked for each candidate: the whole signature with all inputs, the result, access, origins and what has to be finished.
+
+**Targets.** The body has all inputs, so each target can write them all.
+
+| Target | What it emits |
+| --- | --- |
+| JavaScript | the parameters up to the last one that the body reads or releases. The caller gives all of them, and the engine ignores the rest. |
+| .NET | a method with all parameters. The ones without a name get a generated name. No cost beyond passing them, which the caller does anyway. |
+| Mojo, later Rust | a function with all parameters, the same |
+
+**What changes in the files:**
+
+- `typing/arrows`: forms the signature from the written inputs and the rest of the expected type
+- `typing/inference`, `typing/arrow-results`: equations of a prefix, arms with more inputs
+- `typing/overloads`: the third grade
+- `typing/trials`: the key of a kept answer
+- lowering of closures: input slots without a name. Their origin is the arrow with the new role `roleOmitted` and the position, so that FINISH02 can point to the list of inputs.
+
+**Cases:** each row of the first table, in a function, in a generic function and in an async arrow; the order of releases, equal to the arrow with the name; a name, a method value and a local with a function type refused; both overload examples, the ambiguity, a candidate that only the body removes; a union of two function types; a type parameter that only an input left out could give (CALL06); an arrow inside an arrow, with the number of checks counted.
+
 ## 4. Loops
 
 A loop is checked in rounds until the facts at its header stay the same. A header fact only gets weaker, so the rounds end. For most loops that is all.
@@ -135,6 +191,8 @@ Only a verified body can supply an instance. Use the body and discard the open p
 1. `reserve(key, site, reports)` interns a **closed** key, charges a new key once and puts it on the demand queue before any descendant. Repeated requests, including recursion, see the same id. A growing family of distinct applications consumes the instance budget with the request trail. Checking an ordinary private definition or an open template consumes no instance. New concrete applications count even when a private body requests them. Only the published prefix reaches the backend.
 2. `substitute(template, environment, requests, reports)` produces a core body and the keys it needs. Traverse the flat tables and regions with explicit work lists. Project all types including nested callable signatures, capture types, implicit receivers, fields, built-ins, static values and callable constants. Translate ids of targets and constants into the new environment. Request a concrete implementation for a requirement and an answer for an evaluation site. A closed body cannot keep an open target. No syntax or selection is needed here.
 3. Normalize unions with the type interner. Compare projected arms before removing duplicates, including when an argument itself becomes a union. Repartition tests and presence, remove redundant arm steps and identity conversions, and keep the original order, storage access and origins. For `T | U` with both arguments `A`, a test for `T` succeeds for the whole value. A test that becomes constant still evaluates the operand.
+
+   An operation that is in no block of the instance is a `Stop`, and ids do not change. So whoever reads all operation rows of a body meets only operations with a place in it. An operation that is still in a block can stand behind one that never completes, for example behind a scope that ends with a `Stop`. `completes` in the facts of the earlier one says so. Rows of slots, places, taken values and captures that only such operations used can remain. Nobody concludes from such a row that the body uses its type or needs a layout of it: ask the operations.
 4. Revisit extents including zero, construction, fixed indices and shift counts using actual static inputs. Project storage, layouts, loan positions, declared origins, replacement contracts, hooks and child duties on the actual owner. Feed closed targets to the existing effect solver. When a previously unknown operand becomes constant, recompute a possible numeric fault with `types/faults`. An operation already proved safe stays safe. Verify the normalized body in full even when all union arms stay distinct. Report a finding with the same code, primary site and related sites once across instances of a declaration. A template error prevents instantiation.
 5. Drain requests in stable source and input order. Only executable roots and their dependencies reach the program. Publish each verified closed body with its signature, origins and effects. A library export of an open definition alone produces no executable specialization. Keep private checks and their constants separate.
 

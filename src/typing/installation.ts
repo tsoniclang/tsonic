@@ -9,7 +9,7 @@ import { Facts } from "../flow/facts.js";
 import { type Merge, Paths } from "../flow/paths.js";
 import { type Passage, routeBreak, routeContinue, routeError, routeReturn, Routes } from "../flow/routes.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
-import { is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { Field } from "../syntax/declaration.js";
 import { kindNever } from "../types/domains.js";
 import { ownedPassing } from "../types/type-rows.js";
@@ -72,14 +72,16 @@ class Installation {
         const target = rows.expressions.at(action.target);
         const part = target.meaning;
         if (!is<Projection>(part) || !is<Building>(rows.expressions.at(part.base).meaning)) return;
+        const declared = part.field;
+        if (declared === null) throw new Error("An object under construction has a class");
         const place = action.target.position;
         if (this.refused.lookup(place, 0) !== null) return;
         const access = part.rights;
         if (access.writable && access.content.owned()) return;
         const syntax = this.context.bindings.syntax();
-        const previous = this.facts.get(part.field);
+        const previous = this.facts.get(declared);
         if (previous !== null) {
-            const field = syntax.production(this.context.bindings.definition(part.field));
+            const field = syntax.production(this.context.bindings.definition(declared));
             const frozen = is<Field>(field) && field.frozen;
             if (frozen || previous.same(partial()) || access.content.read()) {
                 const uncertain = !frozen && previous.same(partial());
@@ -99,13 +101,14 @@ class Installation {
         }
         if (previous !== null) return;
         if (!mode.owned()) this.cells.insert(place, 0, place);
-        this.facts.set(part.field, filled());
+        this.facts.set(declared, filled());
     }
 
     // Whether the field has had no value before.
     private first(action: Store): boolean {
         const part = this.rows.expressions.at(action.target).meaning;
-        return is<Projection>(part) && is<Building>(this.rows.expressions.at(part.base).meaning) && this.facts.get(part.field) === null;
+        return is<Projection>(part) && is<Building>(this.rows.expressions.at(part.base).meaning)
+            && part.field !== null && this.facts.get(part.field) === null;
     }
 
     // An error leaves with the fields stored before the statement.
@@ -115,21 +118,30 @@ class Installation {
         if (this.context.headers.types().kind(type).same(kindNever)) this.exits.active = false;
     }
 
-    private branch(this: mut<Installation>, action: Branch, reports: mut<Reports>): void {
-        this.evaluate(action.test);
-        if (!this.exits.active) return;
-        const known = this.rows.known.test(this.rows.expressions, action.test);
+    // All branches of a chain begin with the same facts, because a test stores nothing.
+    private branch(this: mut<Installation>, first: Branch, reports: mut<Reports>): void {
         let end = new Paths<Declaration, Fill>(this.facts.mark());
-        if (known === null || known) {
-            this.walk(action.yes, reports);
-            if (this.exits.active) end.collect(this.facts, this.join);
+        let current = first;
+        while (true) {
+            this.evaluate(current.test);
+            if (!this.exits.active) break;
+            const known = this.rows.known.test(this.rows.expressions, current.test);
+            if (known === null || known) {
+                this.walk(current.yes, reports);
+                if (this.exits.active) end.collect(this.facts, this.join);
+                this.facts.undo(end.mark);
+            }
+            this.exits.active = known === null || !known;
+            const no = current.no;
+            if (!this.exits.active || no === null) break;
+            const next = this.rows.statements.at(no).action;
+            if (!is<Branch>(next)) {
+                this.walk(no, reports);
+                break;
+            }
+            current = next;
         }
-        this.facts.undo(end.mark);
-        if (known === null || !known) {
-            this.exits.active = true;
-            if (action.no !== null) this.walk(action.no, reports);
-            if (this.exits.active) end.collect(this.facts, this.join);
-        }
+        if (this.exits.active) end.collect(this.facts, this.join);
         this.exits.active = end.resume(this.facts);
     }
 

@@ -7,15 +7,16 @@ import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
-import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, type Step, stepType, TargetStep } from "../core/place.js";
+import { ArmStep, ElementStep, EntryStep, FieldStep, PayloadStep, type Place, type PlaceId, SharedStep, type Step, stepType, TargetStep } from "../core/place.js";
 import { InputSlot, isLoop, Slot, type SlotId } from "../core/slot.js";
 import type { Facts } from "../flow/facts.js";
 import type { Region, RegionId } from "../flow/regions.js";
-import { type borrow, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import { ownedPassing, type PassingMode, type TypeId } from "../types/type-rows.js";
 import { meet, relays } from "./arms.js";
 import { Access, by, Entry, Reached, Way } from "./entries.js";
+import type { Crossings } from "./crossings.js";
 import type { Evidence } from "./evidence.js";
 import type { Scopes } from "./scopes.js";
 import { Storage } from "./storage.js";
@@ -275,6 +276,15 @@ export class Ledger {
         return false;
     }
 
+    // Whether a member with this field is a class with shared objects.
+    private referred(step: SharedStep): boolean {
+        for (let position: uint32 = 0; position < step.fields.count; position += 1) {
+            const row = this.body.rows.members.at(this.body.rows.pool.at(step.fields, position));
+            if (this.evidence.reference(row.member)) return true;
+        }
+        return false;
+    }
+
     private descend(this: mut<Ledger>, reach: mut<Reach>, step: Step): void {
         let content = ownedPassing;
         if (is<ArmStep>(step)) this.keep(reach, step.type);
@@ -283,7 +293,7 @@ export class Ledger {
             if (this.evidence.reference(reach.type)) reach.persists = true;
         }
         // Another owner, or another task, can read what is inside.
-        if (is<PayloadStep>(step)) reach.persists = true;
+        if (is<PayloadStep>(step) || (is<SharedStep>(step) && this.referred(step))) reach.persists = true;
         const direct = reach.direct();
         // An index in a part that this body has made does not count from the start of the source.
         const shifted = is<ElementStep>(step) && !reach.unchanged && this.evidence.partial(reach.type);
@@ -292,7 +302,7 @@ export class Ledger {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
             if (!direct && this.storage.closed(end.region)) continue;
-            const next = new Reached(this.below(end.region, step, content.owned(), shifted), end.way.seen(arm));
+            const next = new Reached(this.below(end.region, reach.type, step, content.owned(), shifted), end.way.seen(arm));
             exchangeRow(reach.ends, position, next);
         }
         reach.type = stepType(step);
@@ -318,8 +328,10 @@ export class Ledger {
         }
     }
 
-    private below(this: mut<Ledger>, region: RegionId, step: Step, owned: boolean, shifted: boolean): RegionId {
-        if (is<FieldStep>(step)) return this.storage.field(region, step.position, step.type, owned);
+    // `owner` is the type that has the step.
+    private below(this: mut<Ledger>, region: RegionId, owner: TypeId, step: Step, owned: boolean, shifted: boolean): RegionId {
+        if (is<FieldStep>(step)) return this.storage.part(region, owner, step, owned);
+        if (is<SharedStep>(step)) return this.storage.shared(region, step);
         if (is<ElementStep>(step)) {
             const index = step.index;
             const known = !shifted && is<Id<Constant>>(index) ? this.evidence.index(index) : null;
@@ -425,6 +437,15 @@ export class Ledger {
         return true;
     }
 
+    private cross(support: SupportId, slot: SlotId, crossings: mut<Crossings>): void {
+        for (let position: uint32 = 0; position < this.supports.entryCount(support); position += 1) {
+            const region = this.supports.entryAt(support, position).region;
+            const role = this.body.rows.slots.at(this.rootOf(region)).role;
+            if (!is<InputSlot>(role)) throw new Error("Expected an input");
+            crossings.add(slot, new Id<OperationRow>(this.now), role.position);
+        }
+    }
+
     // Whether the loan in this cell is one of a temporary in which there is no loan.
     private framed(this: mut<Ledger>, held: Lending, slot: SlotId): boolean {
         const temporary = this.body.rows.slots.at(slot).content.owned() ? null : this.suppliers.temporary(slot);
@@ -439,8 +460,8 @@ export class Ledger {
     }
 
     // The frame of a body that waits can move to another place. That breaks every loan of something in it, and every loan that
-    // came with a parameter.
-    suspend(this: mut<Ledger>, held: mut<Lending>): void {
+    // came with a parameter. One that came inside of an owned input stays, and is noted.
+    suspend(this: mut<Ledger>, held: mut<Lending>, crossings: mut<Crossings>): void {
         for (let position: uint32 = 0; position < this.lenders.count(); position += 1) {
             const slot = this.lenders.at(position);
             const end = this.scopes.end(this.body.rows.slots.at(slot).scope);
@@ -453,7 +474,12 @@ export class Ledger {
                 next = this.storage.after(cell);
                 const support = this.supportOf(held, cell);
                 this.work += 1 + this.supports.entryCount(support);
-                if (this.supports.at(support).broken() || this.carried(support) || this.framed(held, slot)) continue;
+                if (this.supports.at(support).broken()) continue;
+                if (this.carried(support)) {
+                    this.cross(support, slot, crossings);
+                    continue;
+                }
+                if (this.framed(held, slot)) continue;
                 if (this.follows(support)) continue;
                 if (isLoop(this.body.rows.slots.at(slot))) {
                     this.unlocked.append(slot);

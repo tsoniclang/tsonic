@@ -61,6 +61,8 @@ export const libraryPosition = new Library("Position", false, 0);
 export const libraryRegExp = new Library("RegExp", true, 0);
 // What a pattern has found in a text.
 export const libraryMatch = new Library("Match", false, 0);
+// A value of a library whose type the library does not say.
+export const libraryUnknown = new Library("Unknown", false, 0);
 
 export class ThreadCapability implements ImplicitlyCopyable {
     readonly name: ThreadName;

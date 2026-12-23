@@ -1,7 +1,9 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
+import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
+import type { FieldStep, SharedStep } from "../core/place.js";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../core/slot.js";
 import { type Region, type RegionId, Regions } from "../flow/regions.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
@@ -33,6 +35,8 @@ export class Storage {
     private plain: Uint32Vector;
     // One more than the region of each slot, or zero.
     private slots: Uint32Vector;
+    // The names of shared fields.
+    private names: TextIndex;
 
     constructor(body: Body, evidence: Evidence) {
         this.body = body;
@@ -47,6 +51,7 @@ export class Storage {
         this.plain = new Uint32Vector(body.rows.slots.count());
         this.listed = new Uint32Vector(0xffff_ffff);
         this.slots = zeros(body.rows.slots.count());
+        this.names = new TextIndex(0xffff_fff0);
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const slot: Slot = body.rows.slots.at(new Id<Slot>(position));
             this.plain.append(slot.content.owned() && evidence.loanCount(slot.type) === 0 ? 1 : 0);
@@ -113,6 +118,30 @@ export class Storage {
         if (owned) return this.keep(field, type, holder);
         this.keep(field, null, holder);
         return this.refer(field, type);
+    }
+
+    // A field below a union belongs to the member that has it.
+    part(this: mut<Storage>, region: RegionId, owner: TypeId, step: FieldStep, owned: boolean): RegionId {
+        const type = this.typeOf(region);
+        if (type === null || type.same(owner)) return this.field(region, step.position, step.type, owned);
+        const holder = this.inside(region, false);
+        const part = this.regions.part(region, owner.position, step.position);
+        if (owned) return this.keep(part, step.type, holder);
+        this.keep(part, null, holder);
+        return this.refer(part, step.type);
+    }
+
+    // A field that members of the union in this region have in common. It is a value, never a loan.
+    shared(this: mut<Storage>, region: RegionId, step: SharedStep): RegionId {
+        const holder = this.inside(region, false);
+        const name = this.names.intern(step.name);
+        if (name === null) throw new Error("Too many names of fields");
+        const shared = this.regions.shared(region, name);
+        for (let position: uint32 = 0; position < step.fields.count; position += 1) {
+            const row = this.body.rows.members.at(this.body.rows.pool.at(step.fields, position));
+            this.regions.cover(shared, row.member.position, row.position);
+        }
+        return this.keep(shared, step.type, holder);
     }
 
     element(this: mut<Storage>, region: RegionId, index: uint32 | null, type: TypeId): RegionId {

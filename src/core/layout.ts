@@ -1,3 +1,5 @@
+import { insideAt, type Kind, kindAtomic, kindCallable, kindGuard, kindInterface, kindMutex, kindNominal, kindRecord, kindShared, kindUnion,
+    kindWeak, produces } from "../types/domains.js";
 import { type TypeId, type PassingMode } from "../types/type-rows.js";
 import type { InstanceId } from "./key.js";
 import type { Category } from "../source/facts.js";
@@ -5,15 +7,30 @@ import type { Origin } from "./origin.js";
 import type { Run } from "./run.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 
+// Only a value of such a type knows what it contains.
+export function hidden(kind: Kind): boolean { return kind.same(kindCallable) || kind.same(kindInterface); }
+
+// Its release does something, whatever it contains.
+export function resource(kind: Kind): boolean {
+    return kind.same(kindShared) || kind.same(kindWeak) || kind.same(kindAtomic) || kind.same(kindMutex) || kind.same(kindGuard)
+        || produces(kind);
+}
+
+// A closed type of another kind, such as a number or `Error`, is one value without parts and has no layout.
+export function laidOut(kind: Kind): boolean {
+    return kind.same(kindNominal) || kind.same(kindUnion) || kind.same(kindRecord) || insideAt(kind) !== null || hidden(kind) || resource(kind);
+}
+
 export class Field implements ImplicitlyCopyable {
-    readonly origin: Origin;
+    // Null for a field of a record, which has no declaration.
+    readonly origin: Origin | null;
     readonly name: string;
     readonly type: TypeId;
     readonly content: PassingMode;
     // It is declared `readonly`.
     readonly frozen: boolean;
 
-    constructor(origin: Origin, name: string, type: TypeId, content: PassingMode, frozen: boolean) {
+    constructor(origin: Origin | null, name: string, type: TypeId, content: PassingMode, frozen: boolean) {
         this.origin = origin;
         this.name = name;
         this.type = type;
@@ -53,6 +70,17 @@ export class ClassLayout implements ImplicitlyCopyable {
         this.type = type;
         this.name = name;
         this.form = form;
+        this.fields = fields;
+    }
+}
+
+// A closed record type. The fields stand in the order of the type. All of them hold a value, and none is `readonly`.
+export class RecordLayout implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly fields: Run<Field>;
+
+    constructor(type: TypeId, fields: Run<Field>) {
+        this.type = type;
         this.fields = fields;
     }
 }

@@ -3,7 +3,8 @@ import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { AbsentConstant, AggregateConstant, ChangedElement, type Constant, type ConstantId, FilledConstant,
     ScalarConstant, TextConstant, PatternConstant } from "../core/constant.js";
-import type { ClassLayout } from "../core/layout.js";
+import type { Field } from "../core/layout.js";
+import type { Run } from "../core/run.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
 import { kindAbsence, kindArray, kindList, hasEntries } from "../types/domains.js";
@@ -123,11 +124,11 @@ class Storing {
     }
 
     private fields<R extends ConstantRows>(this: mut<Storing>, rows: R, memory: Memory, object: ObjectId,
-        layout: ClassLayout): void {
-        const count = layout.fields.count;
-        appendRow<Visit | Join | Change>(this.work, new Join(layout.type, count));
+        type: TypeId, fields: Run<Field>): void {
+        const count = fields.count;
+        appendRow<Visit | Join | Change>(this.work, new Join(type, count));
         for (let position = count; position > 0; position -= 1) {
-            const field = rows.field(layout.fields, position - 1);
+            const field = rows.field(fields, position - 1);
             this.begin(memory.read(object, position - 1), field.type);
         }
     }
@@ -140,11 +141,11 @@ class Storing {
             return true;
         }
         if (hasEntries(rows.types().kind(type))) return false;
-        const layout = rows.layout(type);
-        if (layout === null) throw new Error("An object without a class");
+        const fields = rows.fieldsOf(type);
+        if (fields === null) throw new Error("An object without fields");
         const cleanup = rows.cleanup(type);
-        if (layout.form.reference || (cleanup !== null && cleanup.hook !== null)) return false;
-        this.fields(rows, memory, object, layout);
+        if (rows.shared(type) || (cleanup !== null && cleanup.hook !== null)) return false;
+        this.fields(rows, memory, object, type, fields);
         return true;
     }
 

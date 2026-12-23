@@ -1,9 +1,8 @@
-import { type BodyId, type InstanceId, InstanceKey } from "../core/key.js";
+import { type InstanceId, InstanceKey } from "../core/key.js";
 import { Id } from "../base/id.js";
-import type { IdList } from "../base/id-list.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { ThreadClaim } from "../signatures/threads.js";
-import { type borrow, type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { Span } from "../source/span.js";
@@ -11,7 +10,7 @@ import { instanceOwner } from "../verify/demands.js";
 import type { Threads } from "../verify/threads.js";
 import type { Demand } from "./demand.js";
 import { reliedMethods } from "./reliances.js";
-import type { Proof, Templates } from "./templates.js";
+import type { Proof } from "./templates.js";
 import { symbolic } from "./translation.js";
 
 // The definition calls this function.
@@ -47,21 +46,19 @@ class Want implements ImplicitlyCopyable {
     }
 }
 
-// The part of the thread rule that no closed body has: the definitions of generic functions, the demands of templates and
-// those of type arguments. A closed function answers for itself. A definition answers for all of its applications.
+// The part of the thread rule that no closed body has: the definitions of generic functions, and
+// the demands of type arguments. A closed function answers for itself. A definition answers for all of its applications.
 export class Bonds {
     private links: List<Link>;
     private ties: List<Tie>;
     private wants: List<Want>;
     private claimed: uint32;
-    private proved: uint32;
 
     constructor() {
         this.links = createList<Link>();
         this.ties = createList<Tie>();
         this.wants = createList<Want>();
         this.claimed = 0;
-        this.proved = 0;
     }
 
     // Null if the work is refused.
@@ -111,35 +108,12 @@ export class Bonds {
         return true;
     }
 
-    // A function that crosses a suspension of a template, or a method of a type that does.
-    private crossing(this: mut<Bonds>, headers: Headers, demand: mut<Demand>, proof: Proof, position: uint32,
-        reports: mut<Reports>): boolean {
-        const site = proof.threads.needSite(position);
-        const body: BodyId = proof.threads.needBody(position);
-        if (is<Id<InstanceKey>>(body)) return this.want(headers, demand, site, proof.shared.applications.at(body), reports);
-        const reach = proof.reach(body);
-        const reason = reach.reason;
-        if (reason !== null) appendRow(this.wants, new Want(site, reason));
-        const calls: borrow<IdList<InstanceKey>> = reach.calls;
-        for (let i: uint32 = 0; i < calls.count(); i += 1) {
-            if (!this.want(headers, demand, site, proof.shared.applications.at(calls.at(i)), reports)) return false;
-        }
-        return true;
-    }
-
     // Everything that the sources have asked for since the last call. False if the work is refused.
-    collect(this: mut<Bonds>, headers: mut<Headers>, demand: mut<Demand>, templates: Templates, reports: mut<Reports>): boolean {
+    collect(this: mut<Bonds>, headers: mut<Headers>, demand: mut<Demand>, reports: mut<Reports>): boolean {
         while (this.claimed < rowCount(headers.claims)) {
             const claim: ThreadClaim = rowAt(headers.claims, this.claimed);
             this.claimed += 1;
             if (!this.claim(headers, demand, claim, reports)) return false;
-        }
-        while (this.proved < templates.count()) {
-            const proof = templates.proof(this.proved);
-            this.proved += 1;
-            for (let i: uint32 = 0; i < proof.threads.needCount(); i += 1) {
-                if (!this.crossing(headers, demand, proof, i, reports)) return false;
-            }
         }
         return true;
     }

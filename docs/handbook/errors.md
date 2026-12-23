@@ -88,6 +88,7 @@ See [generics](generics.md), [interfaces](interfaces.md) and [operators](operato
 | `SIG09` | The self type is unavailable in this context. |
 | `SIG10` | Check the placement and expansion of the wildcard type. |
 | `SIG11` | This type has no size, so it can only be lent. |
+| `SIG12` | This type needs itself with a larger type argument each time, so it has no end. |
 | `KIND01` | Use a valid generic parameter kind and compatible bounds. |
 | `KIND02` | The type constructor does not match the required kind or arity. |
 | `KIND03` | Supply a compile-time value of the required type. |
@@ -124,6 +125,16 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `LOOP01` | This jump has no enclosing loop in the current function. |
 | `LOOP02` | Loop-dependent choices do not converge on a consistent operation. |
 | `LOOP03` | Only an array, a list, a map, a set, a text, a sequence or a value with exactly one `Indexed<T>` can stand after `of`. After `for await` it is an `AsyncSequence`. |
+| `RECORD01` | The fields of a literal are not those of the expected record. The finding names the field that is missing or too much. |
+| `RECORD02` | No member of the expected union fits the literal, or more than one does. |
+| `RESULT02` | Some ways through the function give a value and others end without one. Write the result, or give a value on every way. |
+| `SHAPE01` | The answer of this `has` is known: no member of the value has these fields, or every member has them. |
+| `SHAPE02` | `has` asks for the fields of a record type, as in `has<{ age: int32 }>(x)`. For another type use `is`. |
+| `RESULT01` | The result of this function has to be written. The reason says why. |
+| `SWITCH01` | A member of the union has no case. Add one for it, or `default`. |
+| `SWITCH02` | Nothing can reach this case, because the cases before it take everything that it asks for, or the value never has this type. |
+| `SWITCH03` | `break` does not end a case. Each case ends by itself. |
+| `SWITCH04` | A `switch` needs a variable or a field. Store the value in a `const` first. |
 | `MAP01` | A key is a string, a boolean or an integer. |
 | `MAP02` | Write `.key` or `.value` after the name of an entry. |
 
@@ -178,11 +189,12 @@ See [owning, reading and changing](ownership.md), [copying](copying.md), [origin
 
 ## Resources
 
-See [cleanup](cleanup.md), [values that must be finished](finish.md) and [locks](locks.md).
+See [cleanup](cleanup.md), [values that must be finished](finish.md), [locks](locks.md) and [values without a known type](external.md#values-without-a-known-type).
 
 | Code | Meaning |
 | --- | --- |
 | `RESOURCE01` | Check the resource type, payload and construction arguments. |
+| `UNKNOWN01` | Only a text, a truth value, a number, `null` or a handle of a library that is `Shareable` can become an `Unknown`. Test a value that can be `null` first. |
 | `LOCK01` | Acquire and release this guard through its scoped using binding. |
 | `LOCK02` | The same mutex is already held in this scope. |
 | `DROP01` | Check the drop method declaration and receiver. |

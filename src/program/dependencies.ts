@@ -62,7 +62,21 @@ export class Question implements ImplicitlyCopyable {
     }
 }
 
-export type Step = Prerequisite | Helper | Reach | NeedType | Useful | Question;
+// The result of a function that does not write it. Its body is checked for that.
+export class NeedResult implements ImplicitlyCopyable {
+    readonly site: NodeId | null;
+    readonly id: DeclarationId;
+    // A private method of the same class with this name. Only the type of the object says whether it is the one that is called.
+    readonly proposed: boolean;
+
+    constructor(site: NodeId | null, id: DeclarationId, proposed: boolean) {
+        this.site = site;
+        this.id = id;
+        this.proposed = proposed;
+    }
+}
+
+export type Step = Prerequisite | Helper | Reach | NeedType | NeedResult | Useful | Question;
 
 // A question has no use of its own to show.
 export function siteOf(step: Step): NodeId | null {
@@ -71,6 +85,7 @@ export function siteOf(step: Step): NodeId | null {
     if (is<Helper>(step)) return step.site;
     if (is<Reach>(step)) return step.site;
     if (is<NeedType>(step)) return step.site;
+    if (is<NeedResult>(step)) return step.site;
     if (is<Useful>(step)) return step.site;
     return null;
 }
@@ -78,6 +93,7 @@ export function siteOf(step: Step): NodeId | null {
 // Without this step the check still gives an answer. A step without a site is the request itself.
 export function optional(step: Step): boolean {
     if (is<Question>(step)) return !step.needed;
+    if (is<NeedResult>(step)) return step.proposed;
     return is<Useful>(step) || (is<Reach>(step) && step.site !== null);
 }
 
@@ -172,6 +188,17 @@ export class Path {
     inferred(first: uint32): boolean {
         for (let i = first; i < this.count(); i += 1) if (!is<NeedType>(this.at(i).step)) return false;
         return true;
+    }
+
+    // The first function in a cycle of types and results. Null if a value or something else is in it.
+    result(first: uint32): DeclarationId | null {
+        let found: DeclarationId | null = null;
+        for (let i = first; i < this.count(); i += 1) {
+            const step = this.at(i).step;
+            if (is<NeedResult>(step)) found = found ?? step.id;
+            else if (!is<NeedType>(step)) return null;
+        }
+        return found;
     }
 
     constant(position: uint32): DeclarationId | null { return constantOf(this.at(position).step); }

@@ -79,9 +79,9 @@ function contentAt(source: Source, code: Verified, place: Place): PassingMode {
     let type = place.type;
     if (count > 1) type = stepType(stepAt(code, place, count - 2));
     else if (is<Id<Slot>>(root)) type = code.body.rows.slots.at(root).type;
-    const layout = source.layout(type);
-    if (layout === null) throw new Error("Expected a class");
-    return source.field(layout.fields, step.position).content;
+    const fields = source.fieldsOf(type);
+    if (fields === null) throw new Error("Expected a class or a record");
+    return source.field(fields, step.position).content;
 }
 
 // Stores the value of a `Write`. What was there before is released already.

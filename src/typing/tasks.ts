@@ -5,9 +5,10 @@ import type { Subscript } from "./arrays.js";
 import type { TypedRows } from "./body.js";
 import { Fork } from "./narrowing.js";
 import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
-import type { ArrayLiteral, Binary, Unary } from "../syntax/expression.js";
+import type { ArrayLiteral, Binary, RecordLiteral, Unary } from "../syntax/expression.js";
 import type { CoreDeclaration } from "../names/core.js";
 import type { NodeId } from "../syntax/node.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { Invocation, LiteralInput } from "./calls.js";
 import type { Context, Expectation } from "./context.js";
 import type { ExpressionId } from "./expressions.js";
@@ -216,4 +217,28 @@ export class Selector implements ImplicitlyCopyable {
     }
 }
 
-export type Task = Ready | Selector | FirstElement | Require | Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;
+// A record literal: which record it is, or which member of a union.
+export class Contest implements ImplicitlyCopyable {
+    readonly request: Request;
+    readonly data: RecordLiteral;
+
+    constructor(request: Request, data: RecordLiteral) {
+        this.request = request;
+        this.data = data;
+    }
+}
+
+// The values of a record literal. Without a type they say which one it is.
+export class Gathered implements ImplicitlyCopyable {
+    readonly node: NodeId;
+    readonly data: RecordLiteral;
+    readonly record: TypeId | null;
+
+    constructor(node: NodeId, data: RecordLiteral, record: TypeId | null) {
+        this.node = node;
+        this.data = data;
+        this.record = record;
+    }
+}
+
+export type Task = Ready | Contest | Gathered | Selector | FirstElement | Require | Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;

@@ -1,13 +1,19 @@
 import { projectOf, readCases } from "../cases/read.mjs";
+import { faults } from "../cases/released.mjs";
 
 const values = new URL("../cases/values.mjs", import.meta.url).href;
 
 function client(calls) {
     return `import { readFileSync } from "node:fs";
+// 0.2.0 has the name of a failure where the language has a text now.
+const faults = ${JSON.stringify(faults)};
 import { called } from ${JSON.stringify(values)};
 const { entries } = JSON.parse(readFileSync("out/manifest.json", "utf8")), functions = {};
 for (const { name, module } of entries) functions[name] = (await import("./out/" + module))[name];
-for (const row of ${JSON.stringify(calls)}) console.log(JSON.stringify(called(functions[row.call], row.with ?? [])));
+for (const row of ${JSON.stringify(calls)}) {
+    const { throws, ...answer } = called(functions[row.call], row.with ?? []);
+    console.log(JSON.stringify(throws === undefined ? answer : { ...answer, throws: faults[throws] ?? throws }));
+}
 `;
 }
 

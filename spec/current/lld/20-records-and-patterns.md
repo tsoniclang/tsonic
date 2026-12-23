@@ -1,8 +1,8 @@
 # 20. Records, shapes, `switch`, destructuring, inferred results
 
-[Index](README.md) · [High-level design](../HLD.md) · [Iteration and async](15-iteration-and-async.md)
+[Index](README.md) · [High-level design](../HLD.md) · [Unions](04-unions.md) · [Generics](05-generics.md) · [Iteration and async](15-iteration-and-async.md)
 
-State: approved by Jeswin on 2026-12-23 for the pull request of parts 13 to 19. In review with Codex, not built.
+State: the features are approved by Jeswin on 2026-12-23 for the pull request of parts 13 to 19. This text is the corrected draft after the review by Codex (A-478, A-479). The steps that are built are marked in section 11. Three rules narrow the first text and are approved too. They are marked **Limit 1** to **Limit 3** ([section 15](#15-decided-on-2026-12-23)).
 
 Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two meanings. As a type it is a record with exactly these fields. In `has` and in a bound it means: has at least these public fields, with exactly these types.
 
@@ -11,10 +11,12 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
     type Person = { name: string, age: int32 };
     type Pair<A, B> = { first: A, second: B };
 
-- Two record types are the same if they have the same names of fields with the same types. The order does not matter. `type` gives a shape a name and makes no new type.
-- Nothing is converted: one field more or less, or another type of a field, is another type.
-- A field has any type that can be stored. A field that is a loan is refused at first.
-- Refused: `{}`, optional fields, `readonly`, methods, index signatures, names in quotes, and a record that contains itself (SIG06 as for classes).
+- Two record types are the same if they have the same names of fields with the same types. The order in which they are written, the name of an alias and the module do not matter. `type` gives a shape a name and makes no new type.
+- Names are compared after escapes are decoded, without any other normalization. The **positions** of the fields follow the order of their names by Unicode scalar values ([part 18](18-text-and-maps.md), section 1).
+- Nothing is converted: one field more or less, or another type of a field, is another type. `{ p: { x: int32, y: int32 } }` does not fit a shape `{ p: { x: int32 } }`, because only the outer set of fields can be larger.
+- Two members of a union that become equal by substitution are one member: `R<int32> | { value: int32 }` with `type R<T> = { value: T }`. `{ value: A | B }` is not `{ value: A } | { value: B }`.
+- A field has any type that can be stored. A field that is a loan or a `Slice` is refused. A field can have a class that holds loans. The record then has these loans with their origins, and every rule about storing, returning and threads sees them.
+- Refused: `{}`, optional fields, `readonly`, methods, index signatures, names in quotes, and a name twice. A record type cannot name itself, also not inside a list (BIND03, as for every alias). A class can stand in between: `class Node { next: { node: Node | null, weight: int32 }[] }`. If a value would contain itself in place, it is SIG06 as for classes.
 
 ## 2. Literals
 
@@ -22,27 +24,36 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
     function person(name: owned<string>, age: int32): Person { return { name: move(name), age }; }
     const make = (): Person => ({ name: "x", age: 1 });
 
-- If a record type is expected, each value is checked against its field. Otherwise a value has the type that it has alone: `55` is `int32`, `1.5` is `float64`. `null` alone needs an expected type.
-- If a union is expected, the members with the same names of fields are tried. Exactly one has to fit.
-- The values are evaluated in the order in which they are written. If one fails, the earlier ones are released in reverse order.
+- If a record type is expected, the literal has exactly its fields, and each value is checked against its field. A field that is missing is an error even if its type allows `null`.
+- Otherwise a value has the type that it has alone: `55` is `int32`, `1.5` is `float64`. `null` or `[]` alone needs an expected type. Fields do not influence each other.
+- `{ name }` reads, copies or lends `name` once, like an argument.
+- If a union is expected, the members with the same set of names are tried, each in an `Attempt`. Exactly one has to fit. If two fit, as `{ n: 1 }` for `{ n: int8 } | { n: int32 }`, it is an error that proposes `{ n: int32(1) }`. An attempt that is dropped leaves nothing but its work. The values run once.
+- The values are evaluated in the order in which they are written. If one fails, the earlier ones are released in reverse order. A value that has to be finished cannot stand before one that can fail (FINISH02, as for arguments).
 - Refused: a name twice, `...x`, computed names, names in quotes, methods.
 
 ## 3. Ownership
 
-- A record has one owner and is moved or lent like a class. Its fields are read, lent, moved out and restored as public fields of a class are. They change only through `let` or `mut`.
+- A record has one owner and is moved or lent like a class. Its fields are read, lent, moved out and restored as public fields of a class are: after `move(row.file)` the hole has to be filled on every path (MOVE02). They change only through `let` or `mut`.
 - It is `Copyable` if all fields are, and is copied implicitly if all fields are. Whether it can go to another thread, and whether it has to be finished, follows from the fields too. Nothing is declared.
-- The fields are released in the reverse order of their names. **Reason:** the order in which they are written is not part of the type.
-- A record is no class and implements no interface. `===` does not compare two records. There is no `a["name"]`.
+- A complete record releases its fields in the reverse order of their positions. **Reason:** the order in which they are written is not part of the type. While the values of a literal are evaluated, there is no record yet: they are temporaries, and are released in the reverse order of the evaluation if one of them fails.
+- A function in a field is called through the record: `holder.callback()`. The field is selected as in a read, and the record is evaluated once. The same holds for a field that all remaining members have. A method is found first, and no method is called through a union.
+- A record is no class, has no hook and implements no interface. `===` does not compare two records. There is no `a["name"]`.
 
 ## 4. `is` and `has`
 
     if (has<{ age: int32 }>(x)) console.log(`${x.age}`);
 
-- `is<T>(x)` asks for exactly the member `T`, as today. `has<{…}>(x)` asks for a member with at least these public fields with exactly these types: a record or a class. An interface value, a function, a number or a text has no fields.
-- The members that fit are known to the compiler. A program compares only which member the value is. Nothing looks at fields while the program runs.
-- After the test, `x` has the members that fit, and in the other branch the others. A field that all members left have with the same type can be used without another test. The place of the field can differ between the members, so this is a selection by the member.
-- A test that no member can meet is an error, and so is one that every member meets. In generic code the answer is found for each instance, and these two errors are not reported.
-- A private field does not count, also inside of its own class.
+- `is<T>(x)` asks for exactly the member `T`, as today, with its patterns. `has<{…}>(x)` asks for a member with at least these public fields with exactly these types: a record or a class. A `readonly` field counts. A private field does not, also inside of its own class. A method, a static field, an interface value, a function, a number, a text and `Unknown` have no fields.
+- The members that fit are known to the compiler. A program compares only which member the value is. Nothing looks at fields while the program runs. The operand is evaluated once.
+- After the test, `x` has the members that fit, and in the other branch the others, under the rules of part 4 for places that stay the same.
+- **A field that all remaining members have** with the same type can be read, copied and lent for reading without a test: `x.age` for `x: Cat | Person`. This holds with and without `has` before it. Today it is FIELD04. To change or to move such a field, one member has to be left, because the operation would otherwise depend on the member.
+- `has` is a name of the language like `is`. A function, a method or a field with the name `has` keeps its meaning.
+
+**Tests with a known answer.** A `has` that no member can meet is an error, and so is one that every member meets: the first is a wrong name or type, the second is not needed. What counts are the members that are left at this place. If the answer depends on a type parameter, there is no error, and each instance has its own answer.
+
+`is` and `=== null` with a known answer stay accepted. **Reason:** more than 30 accepted cases of today use one, for example `x === null` after a check, `is<int32>(x)` with `x: int32`, and tests in constants. A known answer is a fact there and no mistake. These two compare with a whole type, whose name the compiler has already found.
+
+**In generic code** the test of a `T` is answered for each instance. In the branch where it holds, the fields of the shape can be read from `x`. `x` keeps the type `T`: it does not become the smaller record, because then its other fields, its duties and the way back to `T` would be lost.
 
 ## 5. `switch`
 
@@ -54,20 +65,23 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
         default:                  return "something else";
     }
 
-- A case is `is<T>`, `has<{…}>` or `null` (`undefined` is the same). There are no cases for numbers, texts or truth values.
+- A case is `is<T>`, `has<{…}>` or `null` (`undefined` is the same). There are no cases for numbers, texts or truth values. `is` and `has` in this place always mean the names of the language.
 - The operand is what `is` can narrow: a variable or a field. For another expression the message proposes a `const`.
-- The first case that fits is taken. Inside, `x` has only the members that are left for this case. Several cases in a row with one body have the members of all of them.
-- Every member has a case, or `default` stands at the end. A member without a case is an error that names it. A case or a `default` that nothing can reach is an error.
-- Each body is a scope and does not go on into the next one. `break` directly in a case is an error, because it could be meant for the loop outside. `continue` belongs to the loop. A loop inside a case has its own `break`.
+- The first case that fits is taken. Inside, `x` has only the members that are left for this case. Several cases in a row without statements have one body and the members of all of them. `case is<A>: ;` has a body, an empty one. The last case of a `switch` needs a body.
+- Every member has a case, or `default` stands at the end. A member without a case is an error that names it. A case that takes none of the members that are left, and a `default` for which none is left, are errors that name the case before it which took them. A `has` that takes all members that are left is right here.
+- With a type parameter as a member, `default` is needed unless the cases provably take it. A case that is empty only in one instance is no error.
+- Each body is a scope and does not go on into the next one. `break` directly in a case, also inside an `if`, is an error, because it could be meant for the loop outside. `continue` belongs to the loop. A loop inside a case has its own `break`.
+- The choice is over when a body starts. A body can move `x` or write to it.
 - If every case returns or throws, the end of the `switch` is not reached.
 
 ## 6. Bounds by shape
 
     function label<T extends { name: string }>(value: T): string { return copy(value.name); }
 
-- A record or a class fits if it has these public fields with exactly these types. A union fits only if each member does. The bound is checked at each application, and a body can use exactly the fields of the bound.
-- A field that a class declares `readonly` fits, so a body can only read fields through such a bound, lend them for reading, copy them, or move them out of a value that it owns.
-- A bound can have interfaces beside it: `T extends { name: string } & Copyable`.
+- A record or a class fits if it has these public fields with exactly these types. A union fits only if each member does. The bound is checked at each application (BOUND01), after the types are filled in, and a body can use exactly the fields of the bound.
+- A type in the shape can use other parameters: `T extends { item: U }`. A field never gives a type to `U`. If nothing else does, that is CALL06.
+- A bound can have interfaces beside it: `T extends { name: string } & Copyable`. Two shapes in one bound with different types for one name are an error.
+- **Limit 3.** Such a bound permits reading: read a field, copy it if it can be copied, lend it for reading, destructure a value that is lent. It does not permit writing, `move(value.name)`, or taking a value of the type `T` apart. For that, the function takes a concrete type, or the bound has an interface with a method that does it. **Reason:** a class with a `readonly` field fits the bound, and so does one with a `@drop` that reads the field, or one with another field that has to be finished. The bound says nothing about these.
 
 ## 7. Destructuring
 
@@ -84,16 +98,31 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
 
 | From | What a name gets |
 | --- | --- |
-| a new value: a call, a literal, `move(x)`, `copy(x)` | it owns its part. Parts without a name are released after all names have their values. |
-| a variable, a field, an input that is lent, an element in a loop | a loan of its part, for reading. A part that is copied implicitly is copied. With `let` each part has to be one that is copied implicitly. |
+| a new value: a call that gives an owned value, a literal, `move(x)`, `copy(x)` | it owns its part. Parts without a name are released after all names have their values. |
+| a place that exists: a variable, a field, an input that is lent, a loan that a call returns, an element in a loop | a loan of its part, for reading. A part that is copied implicitly is copied. With `let` each part has to be one that is copied implicitly. |
 
-- **Records and classes:** the public fields. A class with `@drop` or `@finish` cannot be taken apart by moving. A type parameter gives the fields of its bound by shape. Without such a bound it is an error.
-- **Arrays, lists and slices:** by position, with gaps. The positions of an array `T[N]` are checked by the compiler. A list that is too short fails as `values[2]` does, unless the element has a default.
-- **Default:** for a field, it is used if the field is `null`, and the name then has the type without `null`. For an element, it is used if the position does not exist. It is evaluated only if it is used. A default for a part that can never be missing is an error.
-- **The rest:** `...others` is a record of the public fields without a name, `...tail` a list. Both own their contents, so they need a new value on the right. The rest stands at the end.
-- **Order:** the right side is evaluated once, then the parts from left to right with their defaults. An assignment takes all parts first and then assigns from left to right, so `[a, b] = [b, a]` exchanges the two. If a step fails, everything that was taken is released.
-- **Places:** `const`, `let`, assignments, inputs of functions, methods and arrows, and loops. An input keeps its written type and access.
-- **Refused:** a union or a type with `null` (test it first), computed names, and names in quotes.
+What counts is the value, not how it is written: a call can give a loan, and `flag ? a : b` is a place if both sides are.
+
+- **Records and classes:** the public fields. Naming one field twice, or one name twice, is an error. A name is usable in the defaults after it, not in its own and not before.
+- **A class that is taken apart** has no `@drop`, no `@finish`, is not `@reference`, and has no field that is a loan, also no private one and none that the pattern leaves out. **Reason:** what the loan refers to belongs to somebody else and gets no new owner. For the others a pattern on a lent value works, and a method can give the parts away. A private field cannot be named. It is released with the other parts without a name, and FINISH02 if it has to be finished.
+- **A type parameter** gives the fields of its bound by shape, from a value that is lent (Limit 3). Without such a bound it is an error.
+- **Arrays, lists and slices:** by position, with gaps. A position outside an array `T[N]` is INDEX01, also if it has a default. Each position of a list is checked once. A list that is too short fails at the first missing position without a default, as `values[2]` does.
+- **Default:** for a field it means `part ?? default`, with the rules of `??`: it is used if the field is `null`, and the name has the type without `null`. So `const { file = open() } = row` is an error while `row` is only lent, because one name would hold a loan or an owner (BODY04 today). For an element it is used if the position does not exist, and an element that is `null` stays `null`. It is evaluated only if it is used. A default for a part that can never be missing is an error.
+- **The rest:** `...others` is a record of the public fields without a name, `...tail` a list, also from an array. Both own their contents, so they need a new value on the right. The rest stands at the end and is a single name. A record rest without any field is an error, because `{}` is no type. An empty `tail` is an empty list. What has to be finished has to be finished in the rest too.
+- **Order:** the right side is evaluated once, then the parts from left to right with their defaults. If a step fails, the names that have a value are released in reverse order and then what is left of the source.
+- **Constants of a module:** `const { width, height } = size;` and `export const [low, high] = limits;` make one constant for each name. The right side is evaluated once, and the value of each constant is its part of that value, with its default. Each name is exported if the declaration is. Two equal names, the order of evaluation and cycles have the rules of other constants: a cycle through one of the names is a cycle through the declaration.
+- **Places:** `const`, also of a module, `let`, assignments, inputs of functions, methods and arrows, and loops. An input keeps its position, its written type and its access, and the parts are taken when the body begins. If a result depends on the input, the input needs a name for the origin.
+- **Loops:** the item is a place for an array, a list, a slice and `Indexed`, and a new value for a `Sequence` or an `AsyncSequence`. The names end before the loop goes on.
+- **Maps:** an entry is no value (MAP02), so `{ key, value }` in the head of a loop over a map is a rule of its own: the two names of the entry, each once, one can be left out, with another name or a pattern below them. There is no default and no rest.
+- **Waiting:** a name that holds a loan cannot be used after an `await` or a `yield` (SUSPEND03). A copied part can.
+- **Refused:** a union with several members or a type with `null` (test it first), computed names, names in quotes, and patterns in `catch` and `using`.
+- **Limit 1.** A pattern has only declared names, or positions in arrays, lists and slices. It does not go through a `Sequence` or a class with `iterator()`. There is one rest, at the end, with one name, and it owns its parts. A default stands for an absent field or a missing position. JavaScript differs in three points: it takes any iterable, a rest can be a pattern, and `null` does not use the default.
+
+**Assignments.** All parts are taken first, with their defaults. If that fails, nothing was assigned. Then each destination is evaluated and written, from left to right, so `[i, a[i]] = [1, 9]` writes `a[1]`. If a destination fails, the earlier ones keep their new value. There is no way back. The same destination twice is an error if the compiler sees it. An assignment by pattern is a statement and has no value.
+
+**`[a, b] = [b, a]`.** If a list in brackets stands directly opposite a pattern of positions, for an assignment or a new name, its elements are single values and no array. Element and position belong together, each with a type of its own: `const [n, s] = [1, "ok"]`. Both sides have the same number of positions, without a rest, a default or a spread. The values are evaluated from left to right and each is read once. An element without a name is evaluated and released. Nothing is moved without `move`: for values that are not copied, the program writes `[a, b] = [move(b), move(a)]`. **Reason:** as an array literal, both would have one type, and the exchange would make an array.
+
+**`split`.** `const [low, high] = data.split(at)` lends two parts of `data`. It is an operation of its own and has nothing to do with taking a value apart ([part 17](17-arrays.md#10-split)).
 
 ## 8. Inferred results
 
@@ -102,36 +131,282 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
         return null;
     }                                   // { name: string, age: int32 } | null
 
-- The result is the union of the types of all `return` expressions, each once. Each expression is checked without an expected type. For an `async` function the result is a `Task` of it. Without a value it is `void`.
-- A function in which some ways give a value and others end without one is an error.
-- The result has to be written for exported functions, public methods, a function whose result depends on itself (also through others), functions with several declarations, generators, functions without a body, and a result that is a loan. The message says which one it is, and which type was found if there is one.
-- Arrows stay as they are.
+- The result is the union of the types of the `return` expressions that can be reached, each once. Each expression is checked without an expected type: `return 1` and `return 1.5` give `int32 | float64`, and `return b ? 1 : 1.5` has one type under the rule for `? :`. For an `async` function the result is a `Task` of the union. The callers have no influence.
+- A function without a `return` that has an expression gives `void`, an `async` one `Task<void>`. This is known without a look at any type, so such a function can call itself. So a body that only throws gives `void`, and `never` has to be written there. A `return` expression of the type `never` counts as a way that throws: `if (b) return fail();` with an ordinary end is `void`. The result is `never` only if there are `return` expressions, all of them have the type `never`, and the end cannot be reached. Functions inside the body do not count.
+- A function in which some ways give a value and others end without one is an error. A way that throws or never ends is no such way.
+- An expression without a value, such as `return log(x)`, is a way that ends without one.
+- A `return` that a `finally` replaces does not count. A `return` that cannot be reached is checked and does not count.
+- A generic function has one result with its parameters in it, found once.
 - A message about a wrong use at a caller names the `return` expressions that gave the members.
+- **Limit 2.** The result has to be written if somebody sees the function who does not read its body: exported functions, also those exported later by name or passed on by another module, public methods of classes, requirements of interfaces, functions without a body, and `main`. It also has to be written for functions with several declarations, for operators, for generators, and if the result is a loan or holds one, because the origin is part of the result. A result with a type parameter, a function or an interface value in it can hold a loan. Then it has the origin that the written type has without `origins`: the one input that can give the loan. If there are several, the result has to be written. The message says which reason applies, and which type was found if there is one.
+- A function whose result depends on itself, also through others or through a constant, needs one written result in the circle. `a() { return b(); }` with `b() { return 1; }` works in any order.
+- **A file for all targets that is not in force** ([part 13](13-modules.md#4-the-file-of-a-module)): F1 to F5 stay. Its headers mention no inferred result, because everything that is exported has a written one. A private function without a result there is not asked for and gives no finding. A constant that calls it is LINK08 as before.
 
-## 9. Targets
+**Arrows.** An arrow whose inputs are known, and that has no written and no expected result, gets it from its body by the same rules. This includes `const next = (x: int32) => x + 1`, ARROW01 today, and the argument of a generic call:
+
+    function map<T, U>(list: T[], call: (item: T) => U): U[]
+    map(names, (x) => x.byteCount);     // T = string from `names`, then U = uint32 from the body
+
+- The body gives only the type. Whether the result is a loan, and from what, is said by the parameter. An arrow without such a parameter gives an owned value or a copied one. A loan has to be written.
+- The body of an arrow is the only thing in a call that is looked at twice: once for the type, once as the argument with all its findings. The first look leaves nothing behind.
+- What stays CALL06 or ARROW01: a type that stands only in the inputs of an arrow that does not write them; two arrows that each need the other one; two bodies that give different types for one parameter; a body in which every way throws; a type parameter that no input mentions.
+
+## 9. How the frontend does it
+
+### Records
+
+A record type is a row in `types` with its fields in the order of positions: name and type. The row is the identity. The order of a literal stays in the typed tree. A shape in a bound or in `has` is the same row, read as a requirement. A record has a `RecordLayout` in `Program` with the same `Field` rows as a class, without a declaration, a hook or `@reference`. The origin of such a field is null. `fieldsOf` gives the fields of a class or a record, for readers that do not care which of the two it is. Walks over what a value contains ask `types` for the parts of a type: the members of a union or the fields of a record. A literal is made in two steps, so that no unfinished record is there while a value is evaluated:
+
+1. Each value is evaluated in the order of the source, converted to the type of its field and kept in a temporary, as the arguments of a call are. If one fails or its evaluation is closed at an `await`, the ordinary lists release the temporaries before it, from the last to the first.
+2. `Begin`, a `Write` for each field and `Complete` make the record. Nothing between them can fail or wait.
+
+`signatures/shapes` is the only place that answers "does this type have a public field with this name and this type, and at which position". It reads headers of classes and rows of records. `has`, bounds, common fields and the instances use it. The types of the fields of a generic class are formed first (`prepareShape`). In an instance the layouts have already done that.
+
+**The loans of the fields of a record are kept apart,** as those of the fields of a class. `{ a: x, b: y }` is as exact as a class with the same two fields: the source of `row.a` can change while only `row.b` is used.
+
+- A path of loans is a list of steps. A step is a declared field of a class, or a name in a set of names: the row of that name among all sets that `types/records` has. Both are one number (`types/steps`), so every table of paths has one form, and every reader compares steps and never asks what they are.
+- The step does not hold the type of the record. The paths of a class are found before type parameters are filled in, and `{ a: View, b: T }` becomes another type with `T` = `int32`, with the same names. The type of a field is read from the actual record.
+- The set of names of each record type in the source is known before the first path (`RecordSites`). The fields of a record are visited in the order of their positions, so two spellings of one record give the same contract of origins.
+- Below an array or a union a record has no steps, as a class has none there: everything below shares one origin.
+- **What an input contributes.** A result `{ a: R, b: int32 }` with `R = { a: View, b: View }` and an input `r: R` has the path `a.b`, and its loan is that of `r.b`, not of `r.a`. The rest of the path that belongs to the input begins where the type of the result at that place is the type of the input. Names do not decide this, because the outer and the inner record have the same names. The same holds for a class that contains itself through a type argument, such as `Pair<Pair<View>>`. If the type at the place is not known and more than one place could be the input, every loan of the input counts.
+- A map of origins names the fields of a record as it names those of a class: `origins<{ a: View, b: View }, { a: x; b: y }>`.
+
+**Checking a literal** (`typing/records`). The task is a part of the spine like an array in brackets, and the values are requests in the order of the source.
+
+| Expected | What happens |
+| --- | --- |
+| a record | The names have to be the same (RECORD01, at the literal with the name that is missing, or at the name that is too much). Each value gets the type of its field as its expected type. |
+| a union in which one member is a record with these names | as with this member alone |
+| a union in which several are | Each member gets an `Attempt` of its own, with facts, exits and the log of writes put back after it. If exactly one fits, it is checked again and kept. Otherwise RECORD02 at the literal. The work of all of them counts. |
+| a union with records, but none with these names | RECORD02 |
+| nothing, or a type that is no record and no such union | Each value is typed alone, and the type is formed from the results. `null` or `[]` alone is CALL06. For another type the finding is that of any value that does not fit. |
+
+The typed tree gets one row, `RecordValue`, with the values in the order of the source and the position of each field.
+
+### A field that several members have
+
+A `FieldStep` has one position in one class. For `x: Cat | Person` and for `T extends { name: string }` the position depends on the member or on the instance. The place gets one step for this:
+
+`SharedStep { name, type, members }`: the field with this name in the member that is active. `members` has a row `MemberField { member, position }` for each member that is left at this place. The position is open for a member that depends on a type parameter, and only there.
+
+- **Checked once.** The template is typed and verified with the step. For verify, two shared steps with different names are apart, and one with the same name is the same place. A shared step overlaps with a `FieldStep` below the same union if one of its rows has this member with this position. A position alone does not decide: in `{ a: int32, v: C } | { v: C, z: string }` the field `a` of the first member has the position that `v` has in the second one, and the two are different storage. The whole union overlaps with all of them. So a loan of `x.age` excludes a change of `x` and none of a neighbour.
+- **Instances.** `instances/shared-fields` asks `signatures/shapes` with the closed type. For a class or a record the step becomes a `FieldStep`. For a union it gets its positions. If two members have become one, they have one row. Nothing is selected again, and an instance cannot miss a field, because the bound was checked. An instance can have a row for a member that the test before it has excluded, if this member has the field too. That changes nothing.
+- **`has` on a `T`.** `Test` gets the shape beside its arms: in a template `Test { result, place, arms, shape }`, in an instance only the arms, found again with the closed type. Where the test holds, typing keeps the fact "has this shape" for the place, and `x.age` is a shared step. In an instance where nothing fits, the test has no arm, and control cannot get to the access. The operation that would use the place becomes `Stop`, and the rest of its block is left out. After a `Stop` nothing goes on, so no way leads from it into a join. A closed body has no `SharedStep` without a row: verify, evaluation, the layouts and the backends never ask for a position that is not there. A backend writes code for `Stop` that ends the program, or nothing. In a template, verify concludes nothing about the arms from a `Test` with a shape: an owner that is there before the test is there in both blocks.
+- **The fact of a shape.** Typing has one table of facts: a place and the type that is known for it. The fact that a `T` has a shape needs no second table. For each field of the shape it is a fact directly below the place of the field, `x.age` below `x`, and its type is the shape. So the present rules hold for it: a new value for `x` removes it, and after a join there is a fact only if there was one on all ways. If the shapes of the ways differ, the fact is their union, and the field can be read if each of them has it with the same type. It does not stand at the place of the field itself, because a test of `x.age` writes there, and the type in which the field is stored must stay known. The fact is written only if a member that is left depends on a type parameter. For all others `signatures/shapes` has the answer.
+- **One place for one storage.** In typing a field has its place by its name and not by its position. `x.v` is one place, whether it is read as the field of all members, after `is<A>(x)` or after `has`. So every write to it, every loan for change and every way through a loop ends what is known about it, under all of these names, and nothing has to compare two names of one storage. Two fields with different names are two places, also if they have one position in two members. If members have a field with one name and different types, what is known can come from another member. Then a read takes from it only what its own member can hold. What is known about `x.a` is gone after a join with a way on which `x` was another member.
+- **Loans.** A shared step always leads to a value and never to a loan. A field that is a loan is not a part of a shape, so `has` does not see it.
+- **Constants.** The place of a constant of a module keeps its shared step, and the step is resolved as in a slot.
+- **Why one step and no `Choose` with a `FieldStep` in each arm.** Verify and the loans would see several sources for one read. Each read would be a branch in core, also on a target that needs none. The step is one place, and each target decides.
+
+| Target | Cost of a shared step |
+| --- | --- |
+| JavaScript | none: `x.age` reads by name. Only if the members are stored in a wrapper, the wrapper is opened first, as for any member. |
+| .NET, Mojo, later Rust, a bound with a class or a record | none: a direct field |
+| .NET, Mojo, later Rust, a union | none if the field has the same offset in all members that are left. Otherwise one branch on the member for each read, or for each loan. The loan then has an address, and its uses have no branch. |
+
+### A `switch`
+
+`typing/switches` checks the cases in their order and makes a chain of ordinary branches from them, so no later stage has a row or a file for `switch`.
+
+- **Operand.** It has to be a place that keeps its facts: a variable, a field, or an element with a known index. Otherwise SWITCH04. Each case reads it with the facts that the cases before it have left.
+- **Cases.** `is<T>` and `null` give the same `Tested` as `is<T>(x)` and `x === null`. Several cases with one body are joined as with `||`. The facts of the ways into a body are united, and what is left goes to the next case.
+- **Dead cases.** A test that is known to fail, a case after which nothing is left before it, and such a `default` are SWITCH02. The finding names the first case before it that took a part of the same type. If the operand never had the member, it names none.
+- **The end.** If something is left, there is one SWITCH01 for each member, with the text of its type: `{ x: int32 }`, `Cat`, `Box<T>`. If nothing is left after a case, this case gets no test at all: its body is the last branch. A `switch` with one body is a read of the operand and the body.
+- **`break`.** The checker knows whether it is directly in a case. A loop ends that, and so does the body of an arrow.
+- **Nesting.** The whole `switch` counts one level, whatever the number of its cases. A union can have hundreds of members, and the author has written one level.
+- **No stage goes deeper with each case.** In core the next test stands in the block `no` of the one before it. A walk that called itself for each of them would need a stack as deep as the union is wide. So every walk over branches follows this chain in a loop, or keeps its own stack: `lowering/lower`, `typing/endings`, `typing/installation`, and all walks over core. The same holds for a backend: the last `Choose` in a block `no` is the next one of the chain, as in `else if`.
+- **Why no row of its own in core.** Its walks have explicit stacks already and take a chain of any length. A row with many arms would need its own rules in verify, evaluation, the instances and each backend for the same facts.
+
+### Bounds by shape
+
+- **One shape for each type parameter.** `types/bounds` keeps a record type for a parameter with a bound by shape. Its fields can have open types, as in `T extends { item: U }`. Several shapes in one bound are joined into one record. The same name with the same type is there once. With another type it is BIND01 at the second shape, related to the first one.
+- **What is a bound by shape.** A record type written in the bound, or the name of an alias for one, also with type arguments. Whether an alias stands for a record is known only when the types are formed. So `signatures/kinds` lets an alias pass, and `signatures/contracts` decides when it collects the claims of the parameter: a record is added to the shape, and anything else that is no interface and no capability is KIND01, as before.
+- **The check.** Three places put a type in for a parameter: a written application in a declaration, a call or a construction in a body, and an instance. The first two fill the arguments into the shape and ask `signatures/shapes`. Without the shape it is BOUND01 at the argument, related to the parameter. An instance asks nothing again, because its template was checked.
+- **What `signatures/shapes` answers.** A union has a shape if each member has it. Another type parameter has it if its own bound has these fields with these types, so `function g<U extends { name: string, age: int32 }>(u: U)` can call `label(u)`. The position of such a field is open, and that is the open position in a `MemberField`. An interface value, a function and an applied parameter `F<T>` have none.
+- **Methods of an interface.** A method that implements another one can ask for the same fields or fewer, and not for more (IMPL02), as with the other bounds.
+- **Two forms of a module.** Both files need the same shape for a parameter, compared through the counterparts of the types.
+- **No type comes from a field.** The search for type arguments does not read shapes. `U` in the example above needs another input that names it.
+- `typing/shared-fields` reads a field of a `T` as a `SharedStep` with one row whose position is open. The limits of what is permitted (limit 3) are checked there and in `typing/pattern-sources`.
+
+### Taking a value apart
+
+Two operations take a value completely and give its parts to slots. They cannot fail. Nothing sees a state in between, and no hook runs.
+
+| Operation | Fields | Effect |
+| --- | --- | --- |
+| `Unpack` | value, parts | takes a record or an object of a class. `parts` has a slot for each field in the order of the layout. Every slot is an owner afterwards, because a class with a loan as a field is refused before. Loans inside of a part stay in it with their origins. |
+| `UnpackList` | value, count, width, named, skipped, tail | takes an array or a list and gives the elements that are there. `width` is the number of positions in the pattern, gaps included. `count` is the slot for the number of elements that a list had, null for an array. `named` has a position and a slot for each name. For a list the slot has the type `T \| null`, and `null` if the position is missing. `tail` is the slot of a list with the elements behind the last position. `skipped` is the slot of an array or a list with the elements in gaps and, without a rest, of those behind the last position, in their order. It is null if there can be no such element, or if the elements owe nothing. |
+
+- `value` is `Taken`, so a variable is emptied by the `Move` before it, as in a call. An ordinary `move(row.file)` stays what it is and leaves a hole.
+- Lowering opens a scope for the pattern, unpacks into temporaries in it, and then gives each name its value from left to right, with a default as in `??`. When the scope ends, it releases the parts that nobody took. The order is that of the slots from the last one to the first: for a record the reverse order of the fields, for a list `tail`, then `skipped`, then the names from the last to the first. If a default fails, the ordinary lists of the edge release the names and the parts. There is no new rule for releases, and FINISH02 comes at the end of this scope.
+- A nested pattern unpacks the temporary of its part when it is that part's turn.
+- Whether a position of a list exists is decided when its turn comes, by the count and never by `null`: with a default a `Compare` and a `Choose`, otherwise a `Bound`, which fails like `values[2]`. After that the element is moved out of its slot. So in `const [a = mark(), b] = move(xs)` with an empty list `mark` runs once before the error about `b`, and if it throws, that error wins. An element that is `null` stays `null`.
+- The work is one pass over what is moved. A list gives its storage to `tail` where the target can do that. Nothing is removed from the front one by one. The rows are as many as the names and gaps in the pattern, whatever the length of the array is.
+- Patterns on a place, on a map entry and on two sides of a list literal need no operation: they are `Borrow`, `Copy` and `Move` of `FieldStep`, `ElementStep`, `EntryStep` or of the single values.
+
+### The order of inferred results
+
+A type checker in `signatures` would be a second one, and `signatures` cannot import `typing`. So the result is found by the ordinary check of the body, and the driver `program/prerequisites` decides when.
+
+1. `signatures` forms the header without the result: parameters, inputs with access, bounds. `signatures/results` keeps the declaration as open, or reports why the result has to be written. An open result is a state of the work and never a placeholder type: `openResult(declaration)` says so, `parameter` and `receiverAccess` give the inputs, and there is no `CallableHeader` yet. `void` without a look at the body is set here.
+2. `Needs` finds the names of functions in a body before it is typed. A function with an open result gives the step `NeedResult { site, declaration }`, beside `NeedType` for constants. A body that needs only a written result needs nothing.
+3. `NeedResult` first works through the needs of its own body. Then it checks the body in `typing` with an open result, over `HeaderTasks.view()`. `typing/returned` gives the union and the `return` expressions of each member. The view ends, `signatures/results` completes the header once, and the body gets the conversions to the union. It is kept in `program/sources` as for constants, so it is typed once and lowered once.
+   - **`Returned { type, sources }`.** `type` is complete for its declaration and not always closed: `wrap<T extends ImplicitlyCopyable>(x: T) { return x; }` keeps `T`, and a caller fills it in as with a written result. `sources` has the `return` expressions of each member as places in the syntax, never as rows of an attempt. The result of an `async` function is in its `Task` once.
+   - **Reached.** Typing alone decides which `return` is reached, also when a `finally` replaces one. Such a `return` gives no member and no conversion to the result. Its value is evaluated and waits in a result slot of its own type until it is replaced, as every pending value does ([Resources](../RESOURCES.md)). So in core the slot of a `ReturnExit` has the type of the result only if the exit leaves the function.
+   - **A callable type exists only with its result.** Until then the inputs are a list of types, and nothing with an open or an invented result is stored among the types.
+4. **`Unresolved { site, declaration }` is a third outcome of typing**, beside a finding and a candidate that does not fit. Every use that needs the signature of an open function gives it: a call, a function used as a value (`const f = later;`), and both inside of an arrow, which has its own collector of results and no driver. It goes up through every trial to the attempt of the driver and keeps the place of the first use. It is no reason against a candidate, no CALL06 and no missing input of an arrow. A candidate that its ordinary inputs exclude does not ask for a result. While the check ends, `reports.stopped()` holds as after a limit, so no stage says anything more. The driver ends the attempt: rows, substitutions, claims, annotations, the bodies of arrows, conversions and findings are gone. The work that it cost stays, and so does a limit that was reached. Types that are complete stay in the table, which says nothing about whether a program has them. The next check can find another open result. This goes on until the body is complete or a function on the active path is asked for again.
+5. Which private method `x.load()` means is known only with the type of `x`. `Needs` puts private methods of the same class with this name before the body as a proposal. A proposal that is already active is left out and is no circle. If typing still meets an open result, the attempt ends as in point 4, the step is added, and the body is checked again from the start. There is no half-checked body that waits. The work of the dropped attempt counts.
+6. A `NeedResult` that is already active is a circle: RESULT01 at the function, with the uses on the way, like the trace of CONST01. A circle that needs a value stays CONST02.
+7. After the headers, the driver asks for all results that are still open in files in force, in the order of the source, also those of functions that nobody calls. A function whose body has a finding gets no result, and the bodies that need it are left out, as today after a refused declaration.
+
+The steps are a list and no calls inside calls, so the depth is limited by `work` only. Loops, instances and evaluation see only complete headers.
+
+### The order of a call with arrows
+
+The order of [part 5](05-generics.md#arrows-that-wait) stays. Step 4 is new:
+
+1. Written type arguments.
+2. Arguments that are no arrows. Numbers wait.
+3. The written parts of the arrows, and the unions that they decide.
+4. **A round of arrows.** An arrow is ready if the types of its inputs are found, its result is not written, and the result of the parameter has a type that is not found. All ready arrows are checked, each for itself in an `Attempt` with its inputs and an open result. Each gives an equation between the type of its body and the result of the parameter. Then the unions again, and the next round, until none is ready.
+5. The default types of the numbers, if something is still open. Then step 4 again.
+6. What is open now is CALL06. Otherwise every arrow is checked as the argument.
+
+- The arrows of one round do not see each other, so the order in the source has no influence. Two that disagree are a contradiction, and CALL06 names both.
+- Step 4 stands before the defaults: `pick(1, () => int64(2))` with `pick<U>(a: U, call: () => U)` gives `int64`.
+- A type finding in the body during step 4 is reported as the finding of the body, without a CALL06 beside it. With several candidates it removes the candidate, as in a trial today.
+- `typing/trials` keeps the type found, by arrow, types of its inputs, and types and known values of the names from outside. Today it does not keep an answer if a name has a known value. Without this, arrows inside arrows would be checked twice at each level, which doubles with the depth. With it the number of checks of the innermost body grows with the depth and not faster.
+- A body is checked with the facts that hold before the call. In a loop the type can change from round to round as every other type does, and LOOP02 stays as it is.
+
+## 10. Targets
+
+Every target has one layout for each closed record type, with the same type and positions wherever it is used, also in another module. `Program` has no open step and no open result. A backend compares members and never fields.
 
 | | A record is |
 | --- | --- |
-| JavaScript | a plain object with the names of its fields, also for a caller outside |
-| .NET, Mojo, later Rust | one generated type of values for each shape, with fields that are read directly |
+| JavaScript | a plain object with the names of its fields as own properties, also `__proto__` and `constructor`. A copy is a copy of the nested records too. If two members of a union look the same, such as `{ x: int32 } | { x: float64 }`, the member is stored beside the value, as today for such members. An exported function with such a union is refused at the entry, because a caller outside cannot say which member they mean. |
+| .NET | one generated value type for each closed record in the program. The limits for the size of a value are those of its own design. |
+| Mojo, later Rust | one generated struct for each closed record, in a place that all modules can import |
 
-## 10. The frontend
+## 11. Files, lanes and order
 
-| Stage | Does | Does not |
+Three lanes work at the same time. A file has one owner. A lane that needs a change in a file of another one asks for it.
+
+**Shared lane**: syntax, names, types, signatures, the driver, layouts.
+
+| File | Owns | Excludes |
 | --- | --- | --- |
-| syntax | record types, literals, patterns, `switch`, a function without a result | say what a name means |
-| types | the record type with its fields in the order of their names, equality, substitution, union | know a literal |
-| signatures | bounds by shape; results that are found, in the order in which functions need each other, with an error for a circle | read a body for a function whose result is written |
-| typing | literals, `has`, narrowing, `switch`, patterns. A pattern becomes reads of fields and elements, a `switch` becomes tests of the member. | make a second way for either |
-| core, verify | nothing new for patterns and `switch`. A record is made and taken apart like a class without a constructor. | know shapes |
-| program | one layout for each shape | |
+| syntax/records | the name of a field in a literal, also `{ name }`. `syntax/types` reads record types, `syntax/expressions` the values of the fields. | patterns |
+| syntax/parts | the rows of a pattern: its parts, the rest, a gap, a new name | reading them |
+| syntax/destructuring | grammar of a pattern in declarations, inputs and loops, and of the places on the left of an assignment | what it takes |
+| syntax/switches | grammar of the cases of a `switch`. `syntax/statements` reads the bodies. | which members a case has |
+| names/destructuring | the names that a declaration or a pattern makes | from where each can be used |
+| names/fields | a field stands once in a record type, a literal and a pattern | types |
+| names/unbuilt | the forms that have syntax and are not built yet, and the finding for each | |
+| types/steps | one step of a path of loans, and the record types of the source with their sets of names | the type of a field |
+| types/records | the sets of names of record types, the order of the names, and the position of a name | the types of the fields, classes |
+| signatures/shapes | the public field of a type by name, whether a type has a shape, and the members of a union that have it | narrowing |
+| signatures/shape-bounds | whether the types that stand for type parameters have the shapes of their bounds | where a shape comes from, which is in `signatures/contracts` |
+| signatures/results | open results, the reasons for a written one, completing a header once | checking a body |
 
-The files get their names here before they are written. No file mixes two of these subjects.
+It extends:
 
-## 11. Not included
+- step 1: `syntax/types`, `syntax/expressions`, `syntax/statements`, `syntax/members`, `syntax/declarations`, `syntax/lookahead`, `syntax/scan`, `syntax/operands`, `names/core`, `names/locals`, `names/resolve-names`, `types/type-rows`, `types/domains`, `types/formation`, `types/substitution`, `types/origin-projection`, `types/origins`, `types/relations`, `signatures/origin-paths`, `signatures/origins`, `signatures/counterpart`, `program/loans`, `types/patterns`. `names/resolve-names` has 548 lines, so it only calls the new files.
+- step 2: `types/bounds`, `types/requirements`, `signatures/kinds`, `signatures/contracts`, `signatures/form` and `signatures/counterpart` for bounds by shape in the two forms of a module, `core/layout`, `program/layouts`, `program/contents` and `program/type-text` for records in `Program`.
+- step 3: `syntax/declaration`, `syntax/statements`, `names/members`, `names/links` and `program/constants` for a pattern in a constant of a module, `signatures/headers`, `program/prerequisites`, `program/dependencies`, `program/needs` and `program/sources`.
 
-Records as options of a library function; conditions on a case; patterns in a case; a `switch` that gives a value; shapes with methods.
+How the grammar tells the forms apart:
 
-## 12. Proof
+- `{` is a block at the start of a statement and after `=>`, and a record where an expression is expected.
+- An assignment to parts begins with `[` or `({`, and `=` follows the closing bracket. The statement grammar looks ahead for it, so no expression is read a second time as a pattern. The destinations are read as expressions at once.
+- `({ a, b }: P) =>` and `([a, b]) =>` are the inputs of an arrow. The look-ahead passes only over what a pattern can have before a default. A default already proves that the brackets are a pattern. Each token is seen once for each pair of parentheses.
+- A default is a complete expression, also with an arrow that has a block. `syntax/statements` gives its reader for that to `syntax/destructuring`, because blocks belong to it.
+- The scanner counts the open braces. Recovery after an error starts from this count, because braces now also stand in types, expressions and patterns.
+- A name in a pattern has a node of its own, which a use of the name leads to, as it leads to a `const` with one name. The names of an input are in one region with the body.
+- A body of a `switch` is a block without braces, so it has a scope like any block.
 
-Cases for each rule and each refusal above; equality of shapes with another order, through aliases and type parameters; the order of evaluation and release with failures at every step; a field that lies at different places in the members; `switch` in loops, async functions and generators; exchange of two elements; circles of inferred results; the same output on every target. A record has no cost over a class with the same fields, measured on each target.
+`syntax/pattern` belongs to regular expressions, `types/patterns` and `typing/patterns` to `is`. So the patterns of this part are called destructuring in `syntax` and `names`.
+
+**Language lane**: typing, core, lowering, instances, verify, evaluation.
+
+| File | Owns | Excludes |
+| --- | --- | --- |
+| typing/records | record literals, and the choice of a member of an expected union | the identity of a record |
+| typing/shared-fields | `has`, the fact of a shape, and a field that all remaining members have | which fields a type has |
+| typing/switches | the members left for each case, missing and dead cases, facts of each body | ways out of a body |
+| typing/pattern-sources (not written yet) | whether a pattern has a place or a new value, and what a name gets | order |
+| typing/pattern-bindings (not written yet) | patterns that make names, with defaults and rest, in declarations, inputs and loops | assignments |
+| typing/pattern-assignments (not written yet) | parts first, then destinations, and the two sides of a list literal | |
+| typing/returned | the types of the returns that count, and the error for a mixed function | when it is asked |
+| typing/arrow-results (not written yet) | rounds of arrows and their equations | trials between candidates |
+| core/parts | `Unpack`, `UnpackList` | `Split`, which is in part 17 |
+| lowering/patterns (not written yet) | the scope of a pattern, defaults, release of what is left | |
+| instances/shared-fields | positions of shared steps, and the arms of a `has` in an instance | |
+| verify/parts | states, origins and duties before and after the two operations | the release lists |
+| evaluate/parts | running the two operations | |
+
+It extends `core/place`, `core/compute`, `core/operation`, `core/walk`, `core/inputs`, `flow/regions`, `typing/patterns`, `typing/narrowing`, `typing/endings`, `typing/arrows`, `typing/solutions`, `typing/trials`, `typing/check`, `lowering/construction`, `lowering/places`, `instances/substitute`, `instances/normalize`, `verify/access`, `verify/ownership`, `evaluate/build` and `evaluate/location`. `verify/access`, `verify/ownership` and `verify/loans` have more than 520 lines, so they only call the new files. `program/loan-place` and `program/loan-scan` are changed by this lane, because they read the new step and operations. No file gets more than 600 lines, 500 is preferred, tests included.
+
+**JavaScript lane**, in tsonic-js: `layout` for records and for members that look the same, `emit` for the shared step and the two operations, the check of an entry, declarations of exported records. Its files are named in `docs/design/output.md` there. It touches no file of tsonic.
+
+| Step | Shared | Language | JavaScript | Needs |
+| ---: | --- | --- | --- | --- |
+| 1 | syntax and names of all forms; `types/records`, `signatures/shapes` | `core`: `SharedStep`, `shape` in `Test`, `core/parts`, with walk, evaluation and verify, tested with bodies written by hand | layouts and emission of the same rows | the rows of section 9 |
+| 2 | `RecordLayout`, bounds by shape, comparing forms | literals, common fields, `has`, `switch` | records in entries and declarations | 1 |
+| 3 | `signatures/results`, the step in `program/prerequisites`, constants of a module by pattern | `typing/returned`, then patterns on places, inputs and loops | cost tests of records and common fields | 2. The driver needs only `typing/returned`. |
+| 4 | complete runs, limits, circles | taking apart, defaults, rest, assignments, arrows, `split` | `UnpackList` without a copy of the tail, `Split` | 3 |
+
+A step is merged when its cases pass. `types/records` comes first and alone, because all lanes need its row.
+
+**Forms that are not built yet.** Step 1 gives all forms their syntax. `names/unbuilt` has one table of the forms that have no typing yet. It runs directly after the names and refuses each of them with a finding, so typing and the backends never see such a node. The lane that builds a form removes its row in the same change. The table is empty at the end of step 4, and a test then says that it stays so.
+
+## 12. Codes
+
+| Code | Rule |
+| --- | --- |
+| RECORD01 | the fields of a literal are not those of the expected record: the field that is missing or too much |
+| RECORD02 | no member, or more than one, of an expected union fits a literal |
+| SHAPE01 | a `has` with a known answer |
+| SHAPE02 | the type of a `has` is no record type |
+| SWITCH01 | a member without a case |
+| SWITCH02 | a case or `default` that nothing can reach, related to the case that took the members |
+| SWITCH03 | `break` directly in a case |
+| SWITCH04 | the operand is no place that a test can say something about |
+| PATTERN01 | the value has no such parts: a union, a type without a bound by shape, a pattern of names for an array |
+| PATTERN02 | a default that is never used, or a rest without a field |
+| PATTERN03 | the value cannot be taken apart: a hook, `@reference`, a type parameter, or a rest of something that is lent |
+| RESULT01 | the result has to be written, with the reason, or the circle |
+| RESULT02 | some ways give a value and others end without one |
+
+Existing codes stay for what they already mean: BIND01 for a name twice, FIELD04 for a field that is missing, INDEX01, BOUND01, BODY04, CALL06, ARROW01, FINISH02, MOVE02, SUSPEND03, SYN03 for a form that is not in the grammar.
+
+## 13. Not included
+
+Records as options of a library function; conditions on a case; patterns in a case; a `switch` that gives a value; shapes with methods; `{}`; optional and `readonly` fields; spread in a literal; results for functions that others see.
+
+## 14. Proof
+
+The list of 184 cases in the review of Codex is the checklist. Those that the draft decides differently are changed: `const next = (x: int32) => x + 1` works, a function that only throws gives `void`, and a class with a private field can be taken apart. In `test/cases/corpus` the groups `records`, `switch`, `patterns-of-values` and `results` get at least:
+
+- **Identity:** another order, aliases, type parameters, escapes in names, two modules, two names whose order differs between UTF-16 and Unicode, members that become one in an instance.
+- **Literals:** each expected form, no fitting and two fitting members, one evaluation in spite of two attempts, a failure at every field with a trace of the releases.
+- **`has` and common fields:** positions that differ between members, a class with a private field before the public one, a field of another type, both errors for `has`, the same tests with `is` and `=== null` accepted, one generic function whose guarded access has an instance with a record, one with a union of which only one member fits, and one with `int32`, a loan of a common field during a change of the whole and of a neighbour.
+- **Bounds:** each limit of Limit 3 refused, a union as the argument, a member that does not fit, a bound with another parameter.
+- **`switch`:** missing, dead and empty cases, groups, `has` as the last case, `break`, `continue`, `return` through a `finally`, a move in one case and a read after the `switch`, loops, async functions and generators.
+- **Patterns:** each row of the table in section 7 with a copied, a lent and an owned part; three owners and a failure at every step of taking, default, destination and release; a list that is too short after a default that runs and after one that throws, also nested; a class with a loan as a field, whose referent must not change its owner; an element that is `null` and one that is missing; exchange of numbers, of two types, of owners with `move`; `[i, a[i]] = [1, 9]`; an array of 100 000 elements with one name; a list of 100 000 elements with a rest in time that grows with the length.
+- **Results:** each rule and each reason of section 8, circles through functions, methods and constants, both orders of the source, private methods with the same name in other classes, a function that calls itself and gives nothing, `finally`, forms with a private function, a chain of 10 000 functions.
+- **Arrows:** `map` with a result of another type, two arrows in one round, an arrow that needs the result of another one, one before the default of a number, each reason for CALL06, overloads, eight arrows inside each other within a fixed number of checks.
+- **Limits:** each new amount of work at the limit and one above it.
+- **Every target:** the same results and traces, and the cost of a record against a class with the same fields, of a common field against a direct one, and of an exchange against one with a third variable.
+
+When a part is built, its rules go to [LANGUAGE](../LANGUAGE.md), [GENERICS](../GENERICS.md), [OWNERSHIP](../OWNERSHIP.md) and [VALUES](../VALUES.md), and parts 0, 1, 3, 4, 5, 6 and 15 get their lines. Changed are: "no implicit record literals" and "no structurally inferred conformance", the rule that a common field needs a test, the ban on patterns in a loop, and in part 5 the last step of a call with arrows.
+
+## 15. Decided on 2026-12-23
+
+Jeswin has approved all five points as recommended.
+
+1. **How far patterns go** (limit 1, section 7): declared names, positions in arrays, lists and slices, one owned rest with a name, `null` uses the default. Everything in the examples of section 7 works. Not possible: `const [a, b] = numbers()` with a generator. Without the limit, patterns also need a rule for closing a sequence early.
+2. **Where the result is written** (limit 2, section 8): for exported functions, public methods, overloads, functions without a body, generators, results with a loan, and `main`. `function area(s: Shape) { … }` works, `export function area(s: Shape) { … }` asks for `: float64`. Without the limit, another module or a file for all targets would have to read bodies, and a change inside a body could break a caller.
+3. **What a bound by shape permits** (limit 3, section 6): reading. `const { name } = value` works for `T extends { name: string }`. `const { name } = move(value)` does not: a `T` can have a `@drop` or a field that has to be finished. The first text let a body move a field out. A check for each instance would give the error for the caller's type inside a function that somebody else wrote.
+4. **A class that is `@reference` cannot be taken apart** (section 7). The first text excluded only `@drop` and `@finish`. Such an object is meant to be one thing with an identity. A method can still give its parts away.
+5. **`is` and `=== null` with a known answer stay accepted** (section 4). Only a `has` with a known answer is an error.

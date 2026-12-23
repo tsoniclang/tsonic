@@ -11,7 +11,7 @@ import { missingValue } from "./ambient-names.js";
 import type { CaptureUse } from "./captures.js";
 import type { Closure } from "./closure.js";
 import type { CoreCatalog, CoreDeclaration } from "./core.js";
-import { nameId, type DeclarationId, type ScopeId, type Declaration } from "./declaration.js";
+import { exported, nameId, type DeclarationId, type ScopeId, type Declaration } from "./declaration.js";
 import { Links } from "./links.js";
 import { Declarations, type OperatorGroup } from "./members.js";
 import { Resolution } from "./resolution.js";
@@ -52,6 +52,12 @@ export class Bindings {
 
     exportedValue(name: NameId): ValueBinding | null {
         return this.symbols.value(this.declared.heads, name, true);
+    }
+
+    // Whether another module can call the function by a name, also by one that a list gives it.
+    exportsFunction(id: DeclarationId): boolean {
+        const group = this.family(nameId(this.tree, this.nameNode(id)));
+        return exported(this.tree, this.definition(id)) || (group !== null && this.symbols.exportsFamily(group.first));
     }
 
     // `Indexed` of the language, if a name of the program leads there.

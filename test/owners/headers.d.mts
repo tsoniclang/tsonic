@@ -1,5 +1,5 @@
 import type {
-    Bindings, DeclarationId, NodeId, NumericBits, NumericDomain, PassingMode, Reports, ResultMode, Syntax, TypeId, Types,
+    Bindings, DeclarationId, NodeId, NumericBits, NumericDomain, PassingMode, Reports, ResultMode, Span, Syntax, TypeId, TypeList, Types,
 } from "./client.mjs";
 type uint32 = number;
 type mut<T> = T;
@@ -47,6 +47,9 @@ export class Headers {
     domain(id: DeclarationId): uint32 | null;
     receiverAccess(id: DeclarationId): PassingMode | null;
     dropHook(id: DeclarationId): DeclarationId | null;
+    // Why the program cannot use an operation of a library, or null.
+    refusal(id: DeclarationId): string | null;
+    sendable(syntax: Syntax, type: TypeId, reports: mut<Reports>, site: Span): boolean;
     requiresFinish(id: DeclarationId): boolean;
     implementation(head: NodeId, required: DeclarationId): DeclarationId | null;
     requirement(head: NodeId, required: DeclarationId): TypeId | null;
@@ -58,7 +61,6 @@ export class HeaderTasks {
     resultType(syntax: Syntax, id: DeclarationId): TypeId;
     count(): uint32;
     types(): borrow<Types>;
-    annotation(syntax: Syntax, id: DeclarationId): NodeId;
     implementation(head: NodeId, requirement: DeclarationId): DeclarationId | null;
     declaredType(syntax: Syntax, id: DeclarationId): TypeId;
     resolved(syntax: Syntax, id: DeclarationId): boolean;
@@ -69,10 +71,19 @@ export class HeaderTasks {
     at(id: DeclarationId): Header | null;
     complete(this: mut<HeaderTasks>, bindings: Bindings, key: HeaderId, reply: PrerequisiteAnswer, reports: mut<Reports>): HeaderState;
     validate(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean;
-    finishDomains(this: mut<HeaderTasks>, syntax: Syntax, reports: mut<Reports>): boolean;
+    finishDomains(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean;
     finishStorage(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean;
     publish(this: mut<HeaderTasks>, reports: Reports): origins<Headers, this>;
     inferConstant(this: mut<HeaderTasks>, syntax: Syntax, id: DeclarationId, type: TypeId): void;
 }
+export class ShapeField {
+    private constructor(); private readonly brand: void;
+    readonly position: uint32;
+    readonly type: TypeId;
+}
+export function prepareShape(bindings: Bindings, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean;
+export function shapeField(bindings: Bindings, headers: Headers, type: TypeId, name: string): ShapeField | null;
+export function hasShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): boolean;
+export function membersWithShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): TypeList;
 export function resolveHeaders(bindings: Bindings, reports: mut<Reports>): HeaderTasks | null;
 export function numericTerm(types: mut<Types>, domain: NumericDomain, bits: NumericBits): TypeId;

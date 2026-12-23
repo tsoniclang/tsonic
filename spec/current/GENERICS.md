@@ -27,8 +27,14 @@ A class must explicitly `implement` the required interface (TypeScript
 generic arguments and original parameter identities, then check a public
 instance member with the same modes, types, arity, result, origin relations
 and compatible exit guarantees. Parameter *names* may differ if the origin
-relations still match. No structurally inferred conformance. An interface
+relations still match. No structurally inferred conformance to an interface. An interface
 cannot claim a compiler-derived transfer or sharing capability.
+
+A bound by shape, `T extends { name: string }`, asks for public fields with
+exactly these types. A record, a class, a union whose members all have them,
+and a parameter with such a bound fit. The body can read, copy and lend these
+fields, and cannot change or move them. `has<{ age: int32 }>(x)` asks the same
+in a body, and each instance has its own answer.
 
 In a **bound**, an interface supplies requirements at check time. No
 runtime argument is added for the bound. Require all intersection members.

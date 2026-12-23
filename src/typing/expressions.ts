@@ -79,16 +79,59 @@ export class Rights implements ImplicitlyCopyable {
     }
 }
 
+// A member of a union that has a shared field. The position is null if only an instance knows it.
+export class SharedMember implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly position: uint32 | null;
+
+    constructor(type: TypeId, position: uint32 | null) {
+        this.type = type;
+        this.position = position;
+    }
+}
+
+// The name of a field that all members have which are left at the place, and its rows among the members.
+export class SharedName implements ImplicitlyCopyable {
+    readonly text: string;
+    readonly first: uint32;
+    readonly count: uint32;
+
+    constructor(text: string, first: uint32, count: uint32) {
+        this.text = text;
+        this.first = first;
+        this.count = count;
+    }
+}
+
+// The field of a class or a record. A record declares nothing, so its field has no declaration.
+export class FieldAt implements ImplicitlyCopyable {
+    readonly declaration: DeclarationId | null;
+    readonly position: uint32;
+    // The number of its name in the places of the body. All fields with this name at one place are one storage.
+    readonly name: uint32;
+
+    constructor(declaration: DeclarationId | null, position: uint32, name: uint32) {
+        this.declaration = declaration;
+        this.position = position;
+        this.name = name;
+    }
+}
+
+// A shared field has no position of its own.
 export class Projection implements ImplicitlyCopyable {
     readonly base: ExpressionId;
-    readonly field: DeclarationId;
+    readonly field: DeclarationId | null;
     readonly position: uint32;
+    readonly name: uint32;
+    readonly shared: SharedName | null;
     readonly rights: Rights;
 
-    constructor(base: ExpressionId, field: DeclarationId, position: uint32, rights: Rights) {
+    constructor(base: ExpressionId, at: FieldAt, shared: SharedName | null, rights: Rights) {
+        this.shared = shared;
         this.base = base;
-        this.field = field;
-        this.position = position;
+        this.field = at.declaration;
+        this.position = at.position;
+        this.name = at.name;
         this.rights = rights;
     }
 }
@@ -122,6 +165,30 @@ export class ArrayValue implements ImplicitlyCopyable {
         this.first = first;
         this.count = count;
         this.fill = fill;
+    }
+}
+
+// The value of one field of a record literal, and the position and the type of the field.
+export class RecordPart implements ImplicitlyCopyable {
+    readonly value: ExpressionId;
+    readonly place: uint32;
+    readonly type: TypeId;
+
+    constructor(value: ExpressionId, place: uint32, type: TypeId) {
+        this.value = value;
+        this.place = place;
+        this.type = type;
+    }
+}
+
+// A record literal. Its parts are in the order of the source.
+export class RecordValue implements ImplicitlyCopyable {
+    readonly first: uint32;
+    readonly count: uint32;
+
+    constructor(first: uint32, count: uint32) {
+        this.first = first;
+        this.count = count;
     }
 }
 
@@ -164,17 +231,51 @@ export class Present implements ImplicitlyCopyable {
     }
 }
 
+// A test for a shape. What it says about the fields of an open type are rows among the lessons.
+export class ShapeTest implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly first: uint32;
+    readonly count: uint32;
+
+    constructor(type: TypeId, first: uint32, count: uint32) {
+        this.type = type;
+        this.first = first;
+        this.count = count;
+    }
+}
+
+// If the test holds, the fact at this place is the shape.
+export class Lesson implements ImplicitlyCopyable {
+    readonly place: RegionId;
+    readonly type: TypeId;
+
+    constructor(place: RegionId, type: TypeId) {
+        this.place = place;
+        this.type = type;
+    }
+}
+
+// What a test asks for. With `retain` it is about the members that stay.
+export class Question implements ImplicitlyCopyable {
+    readonly pattern: TypeId;
+    readonly retain: boolean;
+    readonly shape: ShapeTest | null;
+
+    constructor(pattern: TypeId, retain: boolean, shape: ShapeTest | null) {
+        this.pattern = pattern;
+        this.retain = retain;
+        this.shape = shape;
+    }
+}
+
 export class Tested implements ImplicitlyCopyable {
     readonly subject: ExpressionId;
     readonly split: Partition;
-    readonly pattern: TypeId;
     readonly known: boolean | null;
+    readonly question: Question;
 
-    readonly retain: boolean;
-
-    constructor(subject: ExpressionId, split: Partition, known: boolean | null, retain: boolean, pattern: TypeId) {
-        this.pattern = pattern;
-        this.retain = retain;
+    constructor(subject: ExpressionId, split: Partition, known: boolean | null, question: Question) {
+        this.question = question;
         this.subject = subject;
         this.split = split;
         this.known = known;
@@ -431,7 +532,7 @@ export class Faulty implements ImplicitlyCopyable {
 }
 
 export type Meaning = Scalar | string | PatternText | StaticRead | Required | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
-    | Element | ArrayValue | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
+    | Element | ArrayValue | RecordValue | IndexFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
     | Comparison | Joining | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Undecided | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {

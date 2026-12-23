@@ -7,9 +7,10 @@ import type { Build } from "../core/build.js";
 import { Call, type Target, ValueTarget } from "../core/call.js";
 import { CallableConstant } from "../core/constant.js";
 import { Advance, Await } from "../core/control.js";
-import { Inputs, resultOf } from "../core/inputs.js";
+import { Inputs, resultOf, partSlots } from "../core/inputs.js";
 import type { ExternalKey, InstanceKey } from "../core/key.js";
 import type { Operation, OperationRow } from "../core/operation.js";
+import { type Parts, partsOf } from "../core/parts.js";
 import { type Place, type PlaceId, type Taken, TargetStep } from "../core/place.js";
 import { Release, type ReleaseStep } from "../core/release.js";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../core/slot.js";
@@ -183,6 +184,9 @@ class LoanSlots {
         else if (is<Write>(operation)) {
             const root = this.rows.places.at(operation.place).root;
             if (is<Id<Slot>>(root)) this.pass(operation.value, root);
+        } else if (is<Parts>(operation)) {
+            const slots = partSlots(this.rows, operation);
+            for (let position: uint32 = 0; position < slots.count(); position += 1) this.pass(partsOf(operation), slots.at(position));
         } else if (is<Build | Await | Advance>(operation)) {
             const result = resultOf(operation);
             if (result !== null) this.gathered(operation, result);

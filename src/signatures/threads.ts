@@ -3,8 +3,8 @@ import { contractExternalClass, routineMethod } from "../syntax/declaration-role
 import { Contract, Routine, Field } from "../syntax/declaration.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
 import { kindApplication, kindCallable, kindArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSelf, kindShared,
-    kindStaticValue, kindTypeConstructor, kindUnion, kindVariable, kindVoid, kindWeak, kindWildcard, lengthVaries, kindMap,
-    produces } from "../types/domains.js";
+    kindStaticValue, kindTypeConstructor, kindRecord, kindUnion, kindVariable, kindVoid, kindWeak, kindWildcard, lengthVaries, kindMap,
+    kindUnknown, produces } from "../types/domains.js";
 import { sendable, shareable, type ThreadCapability } from "../names/standard.js";
 import type { Declaration, DeclarationId } from "../names/declaration.js";
 import { type TypeId } from "../types/type-rows.js";
@@ -262,11 +262,11 @@ class Derivation {
                 if (!this.project(bounds, demand, methods, reports, site)) return false;
             } else if (kind.same(kindVariable)) {
                 if (!this.need(types, demand, reports, site)) return false;
-            } else if (kind.same(kindUnion)) {
-                const count = types.alternativeCount(type);
+            } else if (kind.same(kindUnion) || kind.same(kindRecord)) {
+                const count = types.partCount(type);
                 if (!reports.admitWork(chargeRelation, count, site)) return false;
                 for (let index: uint32 = 0; index < count; index += 1) {
-                    this.demand(receiver, types.alternative(type, index), capability);
+                    this.demand(receiver, types.part(type, index), capability);
                 }
             } else if (kind.same(kindArray)) {
                 if (!types.emptyExtent(types.extent(type))) this.demand(receiver, types.argument(type, 0), capability);
@@ -277,11 +277,9 @@ class Derivation {
                 this.demand(receiver, types.argument(type, 0), shareable);
             } else if (kind.same(kindMutex)) {
                 this.demand(receiver, types.argument(type, 0), sendable);
-            } else if (produces(kind)) {
-                if (!capability.send) return false;
-                if (!types.kind(types.argument(type, 0)).same(kindVoid)) this.demand(receiver, types.argument(type, 0), capability);
-            } else if (kind.same(kindGuard) || kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindSelf) || kind.same(kindWildcard)
-                || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)) {
+            } else if (produces(kind) || kind.same(kindGuard) || kind.same(kindCallable) || kind.same(kindInterface) || kind.same(kindSelf) || kind.same(kindWildcard)
+                || kind.same(kindStaticValue) || kind.same(kindTypeConstructor) || kind.same(kindApplication) || kind.same(kindVoid)
+                || kind.same(kindUnknown)) {
                 return false;
             }
         }

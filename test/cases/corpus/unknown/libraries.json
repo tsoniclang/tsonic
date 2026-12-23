@@ -1,0 +1,64 @@
+{
+  "rules": [
+    {
+      "rule": "a function of a library takes and gives an Unknown",
+      "cases": [
+        {
+          "name": "result",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { get } from \"files\";", "export function f(): string | null { const v = get(\"title\"); return v.asString(); }"] }
+          ],
+          "library": true,
+          "maps": [["app", "files", ["sys", "files"]]],
+          "accepted": ["f"],
+          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(key: string): Unknown;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "put", "name": "put", "text": "export declare function put(key: string, value: Unknown): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }] }]
+        },
+        {
+          "name": "input",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { get, put } from \"files\";", "export function f(): void { put(\"a\", Unknown.from(\"b\")); put(\"c\", get(\"d\")); put(\"e\", Unknown.from(null)); }"] }
+          ],
+          "library": true,
+          "maps": [["app", "files", ["sys", "files"]]],
+          "accepted": ["f"],
+          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(key: string): Unknown;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "put", "name": "put", "text": "export declare function put(key: string, value: Unknown): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a handle goes in only if its class is Shareable",
+      "cases": [
+        {
+          "name": "shareable",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { put, Stats } from \"files\";", "export function f(s: Stats): void { put(\"a\", Unknown.from(s)); }"] }
+          ],
+          "library": true,
+          "maps": [["app", "files", ["sys", "files"]]],
+          "accepted": ["f"],
+          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(key: string): Unknown;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "put", "name": "put", "text": "export declare function put(key: string, value: Unknown): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }, { "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle", "contains": [["nothing"]], "sendable": true, "shareable": true } }] }]
+        },
+        {
+          "name": "only-sendable",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { put, Stats } from \"files\";", "export function f(s: Stats): void { put(\"a\", Unknown.from(s)); }"] }
+          ],
+          "library": true,
+          "maps": [["app", "files", ["sys", "files"]]],
+          "refused": [{ "code": "UNKNOWN01", "at": "s", "start": 94, "end": 95 }],
+          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(key: string): Unknown;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "put", "name": "put", "text": "export declare function put(key: string, value: Unknown): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }, { "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle", "contains": [["nothing"]], "sendable": true } }] }]
+        },
+        {
+          "name": "nothing-stated",
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["import { put, Stats } from \"files\";", "export function f(s: Stats): void { put(\"a\", Unknown.from(s)); }"] }
+          ],
+          "library": true,
+          "maps": [["app", "files", ["sys", "files"]]],
+          "refused": [{ "code": "UNKNOWN01", "at": "s", "start": 94, "end": 95 }],
+          "libraries": [{ "instance": "sys", "module": "files", "native": "Files", "content": "1", "items": [{ "id": "get", "name": "get", "text": "export declare function get(key: string): Unknown;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}] } }, { "id": "put", "name": "put", "text": "export declare function put(key: string, value: Unknown): void;", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}, {}] } }, { "id": "Stats", "name": "Stats", "text": "export declare class Stats implements ImplicitlyCopyable", "members": [], "facts": { "category": "handle", "contains": [["nothing"]] } }] }]
+        }
+      ]
+    }
+  ]
+}

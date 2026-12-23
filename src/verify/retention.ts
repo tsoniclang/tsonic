@@ -20,7 +20,10 @@ import { captureNumber, type DemandId, type Demands, ownerOf, partKept } from ".
 import type { Evidence } from "./evidence.js";
 import type { Handover } from "./handover.js";
 import { Misuse } from "./journal.js";
+import type { Records } from "./records.js";
 import type { SupportId } from "./supports.js";
+import type { Survivors } from "./suspension.js";
+import { declaration } from "./threads.js";
 
 // Everything that the loans inside of a value refer to, directly or through other loans. Each region is there once.
 class Contents {
@@ -158,17 +161,24 @@ export function started(handover: mut<Handover>, ledger: mut<Ledger>, operation:
         const id = body.rows.pool.at(body.inputs, position);
         const slot: Slot = body.rows.slots.at(id);
         if (!slot.content.owned()) continue;
-        for (let next: uint32 = 0; next < ledger.evidence.loanCount(slot.type); next += 1) {
-            // Only the caller knows what is inside of a function or of an interface value.
-            if (ledger.evidence.loan(slot.type, next).access.owned()) {
-                const own = handover.demands.node(handover.owner, position, partKept);
-                handover.demands.mark(own);
-                continue;
-            }
-            const site = declared(ledger, id, ledger.evidence.routine());
-            handover.refuse(null, operation, new Misuse(issueORIGIN02, site, spanOf(ledger, operation)));
-            return;
-        }
+        if (handover.keepsInput(ledger.evidence, position, slot.type)) continue;
+        const site = declared(ledger, id, ledger.evidence.routine());
+        handover.refuse(null, operation, new Misuse(issueORIGIN02, site, spanOf(ledger, operation)));
+    }
+}
+
+// A body that waits keeps each input whose loans it still needs after a suspension. A sequence has kept all of them already.
+export function crossed(handover: mut<Handover>, records: Records, survivors: Survivors): void {
+    if (records.evidence.form().yields) return;
+    for (let row: uint32 = 0; row < handover.crossings.count(); row += 1) {
+        const cut = handover.crossings.cut(row);
+        if (!survivors.has(cut, handover.crossings.slot(row))) continue;
+        const input = handover.crossings.input(row);
+        const slot = records.body.rows.pool.at(records.body.inputs, input);
+        const type = records.body.rows.slots.at(slot).type;
+        if (handover.keepsInput(records.evidence, input, type)) continue;
+        const site = declaration(records, slot);
+        handover.refuse(null, cut, new Misuse(issueORIGIN02, site, records.span(cut)));
     }
 }
 

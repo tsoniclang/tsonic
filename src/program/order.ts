@@ -2,10 +2,10 @@ import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { Block } from "../core/block.js";
 import type { BodyRows } from "../core/body.js";
-import { Advance, Choose, Loop, Protect, Scope } from "../core/control.js";
-import type { Operation, OperationId, OperationRow } from "../core/operation.js";
-import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import { is, move, type mut, type uint32 } from "../platform/core.js";
+import type { OperationId, OperationRow } from "../core/operation.js";
+import { blocksOf } from "../core/walk.js";
+import { rowAt, rowCount } from "../platform/list.js";
+import { move, type mut, type uint32 } from "../platform/core.js";
 
 // Blocks that still have operations. The last one runs next.
 class OpenBlocks {
@@ -39,27 +39,6 @@ class OpenBlocks {
         }
         return new Block(first, 1);
     }
-}
-
-// The blocks of an operation as they are written.
-export function blocksOf(operation: Operation): List<Block> {
-    let result = createList<Block>();
-    if (is<Scope>(operation)) appendRow(result, operation.body);
-    else if (is<Choose>(operation)) {
-        appendRow(result, operation.yes);
-        appendRow(result, operation.no);
-    } else if (is<Advance>(operation)) appendRow(result, operation.end);
-    else if (is<Loop>(operation)) {
-        appendRow(result, operation.body);
-        appendRow(result, operation.step);
-    } else if (is<Protect>(operation)) {
-        appendRow(result, operation.body);
-        const handler = operation.handler;
-        if (handler !== null) appendRow(result, handler.body);
-        const finalizer = operation.finalizer;
-        if (finalizer !== null) appendRow(result, finalizer.body);
-    }
-    return move(result);
 }
 
 function open(blocks: mut<OpenBlocks>, rows: BodyRows, id: OperationId): void {

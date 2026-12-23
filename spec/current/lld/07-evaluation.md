@@ -105,6 +105,7 @@ A place is resolved step by step:
 | root slot | a cell of the frame, or of the environment for a capture |
 | root module constant | its constant |
 | `FieldStep`, `ElementStep` | the cell holds an object: its cell at this position |
+| `SharedStep` | the object of the active arm: its cell at the position that `members` has for this arm |
 | `ArmStep` | the same cell. The arm must be the one named. |
 | `TargetStep` | the cell holds a location: that location. An interface value: the same cell. |
 | `PayloadStep` | cannot occur: `Shared` and guards cannot be built here |

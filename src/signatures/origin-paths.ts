@@ -1,17 +1,21 @@
 import { type borrow, is, move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { ArrayType, TypeApplication, GroupedType, UnionType, FunctionType } from "../syntax/type-syntax.js";
+import { ArrayType, TypeApplication, GroupedType, UnionType, FunctionType, TypeSequence } from "../syntax/type-syntax.js";
+import { declaredStep, type LoanStep, namedStep, type StepId, type StepList } from "../types/steps.js";
+import type { Types } from "../types/formation.js";
+import { FieldNames } from "../types/records.js";
 import { typeNameRole } from "../syntax/leaves.js";
 import { Identifier } from "../syntax/production.js";
-import { classRole, contractInterface } from "../syntax/declaration-roles.js";
+import { classRole, contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate, TypeAlias, Field } from "../syntax/declaration.js";
 import { LoanPath, type OriginLayouts, mutableMode, readMode, valueMode, commonOrigin, leafOrigin,
     subtreeOrigin, type OriginExtent, type ResultMode } from "../types/origins.js";
 import { type TypeBinder, typeSource } from "../names/symbol.js";
-import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
+import { type DeclarationId, nameId, spelling } from "../names/declaration.js";
+import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
 import type { Bindings } from "../names/scopes.js";
-import { type NodeId } from "../syntax/node.js";
+import type { Node, NodeId } from "../syntax/node.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList, popRow, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -44,14 +48,14 @@ class Depth implements ImplicitlyCopyable {
 class Cursor implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly depth: Depth;
-    readonly field: DeclarationId | null;
+    readonly step: StepId | null;
     readonly actuals: uint32 | null;
     readonly opaque: boolean;
 
-    constructor(node: NodeId, depth: Depth, field: DeclarationId | null, actuals: uint32 | null, opaque: boolean) {
+    constructor(node: NodeId, depth: Depth, step: StepId | null, actuals: uint32 | null, opaque: boolean) {
         this.node = node;
         this.depth = depth;
-        this.field = field;
+        this.step = step;
         this.actuals = actuals;
         this.opaque = opaque;
     }
@@ -61,7 +65,7 @@ class Traversal {
     private pending: List<Cursor>;
     private scopes: List<Arguments> | null;
     private scopeCount: uint32;
-    private fields: DeclarationList | null;
+    private fields: StepList | null;
     leaves: uint32;
 
     constructor() {
@@ -72,14 +76,14 @@ class Traversal {
         this.leaves = 0;
     }
 
-    visit(this: mut<Traversal>, node: NodeId, field: DeclarationId | null, actuals: uint32 | null, opaque: boolean): void {
+    visit(this: mut<Traversal>, node: NodeId, step: StepId | null, actuals: uint32 | null, opaque: boolean): void {
         const depth = new Depth(this.depth(), this.scopeCount);
-        appendRow(this.pending, new Cursor(node, depth, opaque ? null : field, actuals, opaque));
+        appendRow(this.pending, new Cursor(node, depth, opaque ? null : step, actuals, opaque));
     }
 
     depth(): uint32 { return this.fields === null ? 0 : this.fields.count(); }
 
-    field(index: uint32): DeclarationId {
+    step(index: uint32): StepId {
         if (this.fields === null) throw new Error("Missing origin path");
         return this.fields.at(index);
     }
@@ -106,9 +110,9 @@ class Traversal {
     next(this: mut<Traversal>, bindings: Bindings, empty: mut<PairIndex | null>): Cursor {
         const cursor = popRow(this.pending);
         if (this.fields !== null) this.fields.truncate(cursor.depth.fields);
-        if (cursor.field !== null) {
-            if (this.fields === null) this.fields = new IdList<Declaration>();
-            this.fields.append(cursor.field);
+        if (cursor.step !== null) {
+            if (this.fields === null) this.fields = new IdList<LoanStep>();
+            this.fields.append(cursor.step);
         }
         this.close(cursor.depth.scopes, bindings, empty);
         this.scopeCount = cursor.depth.scopes;
@@ -176,7 +180,20 @@ class PathRequest {
             const definition = bindings.definition(field);
             const data = syntax.production(definition);
             if (!is<Field>(data)) continue;
-            walk.visit(data.annotation.of(definition), field, actuals, opaque);
+            walk.visit(data.annotation.of(definition), declaredStep(field), actuals, opaque);
+        }
+        return true;
+    }
+
+    // The fields of a record type in the order of their positions.
+    fields(cursor: Cursor, walk: mut<Traversal>, reports: mut<Reports>): boolean {
+        const syntax = this.bindings.syntax();
+        const names = this.layouts.sites.at(cursor.node);
+        if (names === null) return true;
+        if (!reports.admitWork(chargeHeaders, names.count, syntax.span(this.annotation))) return false;
+        for (let position = names.count; position > 0; position -= 1) {
+            const field = syntax.child(cursor.node, this.layouts.sites.written(cursor.node, position - 1));
+            walk.visit(syntax.child(field, 1), namedStep(names, position - 1), cursor.actuals, cursor.opaque);
         }
         return true;
     }
@@ -278,6 +295,10 @@ function collectPaths(request: PathRequest, empty: mut<PairIndex | null>, report
             for (let index = count; index > 0; index -= 1) walk.visit(syntax.child(node, index - 1), null, actuals, true);
             continue;
         }
+        if (is<TypeSequence>(kind)) {
+            if (!request.fields(cursor, walk, reports)) return null;
+            continue;
+        }
         let leaf: Leaf | null = null;
         if ((is<Identifier>(kind) && kind.role.same(typeNameRole)) || is<TypeApplication>(kind)) {
             const head = is<TypeApplication>(kind) ? kind.head.of(node) : node;
@@ -287,8 +308,8 @@ function collectPaths(request: PathRequest, empty: mut<PairIndex | null>, report
         if (leaf === null) continue;
         if (!reports.admitWork(chargeHeaders, walk.depth(), site)) return null;
         walk.leaves += 1;
-        let fields = new IdList<Declaration>();
-        for (let i: uint32 = 0; i < walk.depth(); i += 1) fields.append(walk.field(i));
+        let fields = new IdList<LoanStep>();
+        for (let i: uint32 = 0; i < walk.depth(); i += 1) fields.append(walk.step(i));
         if (cursor.opaque && rowCount(result) !== 0 && editLast(result).merge(fields, leaf.access)) continue;
         const shape = cursor.opaque ? commonOrigin : leaf.extent;
         appendRow(result, new LoanPath(move(fields), leaf.access, shape, shape.subtree() ? leaf.slot : null));
@@ -297,9 +318,31 @@ function collectPaths(request: PathRequest, empty: mut<PairIndex | null>, report
     return move(result);
 }
 
+// The names of all record types, which the steps through them refer to. One with a name twice has a finding already.
+function declareRecords(bindings: Bindings, types: mut<Types>, reports: mut<Reports>): boolean {
+    const syntax = bindings.syntax();
+    for (let position: uint32 = 0; position < syntax.count(); position += 1) {
+        const node = new Id<Node>(position);
+        const data = syntax.production(node);
+        if (!is<TypeSequence>(data) || !data.role.same(sequenceRecord) || bindings.originTerm(node)) continue;
+        let names = new FieldNames();
+        let known = new PairIndex();
+        let distinct = true;
+        for (let slot: uint32 = 0; slot < syntax.childCount(node); slot += 1) {
+            const name = syntax.child(syntax.child(node, slot), 0);
+            if (known.insert(nameId(syntax, name).position, 0, slot) !== null) distinct = false;
+            names.append(spelling(syntax, name));
+        }
+        if (distinct && !types.declareRecord(node, names, reports, syntax.span(node))) return false;
+    }
+    return true;
+}
+
 // Classify the declared paths before any aliases or callable signatures
 // can be substituted. No concrete type IDs are retained across trials.
-export function declareLayouts(bindings: Bindings, layouts: mut<OriginLayouts>, reports: mut<Reports>): boolean {
+export function declareLayouts(bindings: Bindings, types: mut<Types>, reports: mut<Reports>): boolean {
+    if (!declareRecords(bindings, types, reports)) return false;
+    let layouts: mut<OriginLayouts> = types.layouts;
     const syntax = bindings.syntax();
     let empty: PairIndex | null = new PairIndex();
     for (let end = bindings.count(); end > 0; end -= 1) {

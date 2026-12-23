@@ -10,9 +10,10 @@ import { appendRow, createList, type List, rowAt, rowCount } from "../platform/l
 import type { Headers } from "../signatures/completed.js";
 import { FieldHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
-import { kindCallable, kindInterface, kindNominal, kindUnion, insideAt } from "../types/domains.js";
+import { kindCallable, kindInterface, kindNominal, kindRecord, kindUnion, insideAt } from "../types/domains.js";
 import { expandOrigins, selectsLoan } from "../types/origin-projection.js";
 import type { LoanPath, ResultBinding } from "../types/origins.js";
+import { declaredField, recordPosition, type StepId } from "../types/steps.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { Layouts } from "./layouts.js";
 import { LoanPosition } from "../verify/evidence.js";
@@ -41,7 +42,18 @@ class Positions {
             let inner: TypeId | null = type;
             let prefix: uint32 = 0;
             for (let j: uint32 = 0; j < path.fields.count(); j += 1) {
-                const field = path.fields.at(j);
+                const step = path.fields.at(j);
+                const next = steps.count() + 1;
+                prefix = steps.insert(prefix, step.position, next) ?? next;
+                const names = headers.types().stepNames(step);
+                if (names !== null) {
+                    if (inner === null) throw new Error("Invalid loan field path");
+                    fields.append(recordPosition(step, names) ?? 0);
+                    inner = partType(headers, inner, step);
+                    continue;
+                }
+                const field = declaredField(step);
+                if (field === null) throw new Error("Unknown step of a loan");
                 const owner = bindings.parent(field);
                 if (owner === null) throw new Error("Missing loan field owner");
                 if (headers.dropHook(owner) !== null) cleanup = true;
@@ -49,8 +61,6 @@ class Positions {
                 if (inner === null || !is<FieldHeader>(member)) throw new Error("Invalid loan field path");
                 inner = member.access.value() ? headers.component(inner, field) : null;
                 fields.append(bindings.fieldPosition(owner, field));
-                const next = steps.count() + 1;
-                prefix = steps.insert(prefix, field.position, next) ?? next;
             }
             leaves.insert(prefix, 0, i);
             appendRow(hidden, inner);
@@ -101,6 +111,7 @@ function partCount(headers: Headers, type: TypeId): uint32 {
     const types = headers.types();
     const kind = types.kind(type);
     if (kind.same(kindUnion)) return types.alternativeCount(type);
+    if (kind.same(kindRecord)) return types.argumentCount(type);
     if (insideAt(kind) !== null) return 1;
     if (!kind.same(kindNominal)) return 0;
     const owner = types.nominalOwner(type);
@@ -110,11 +121,26 @@ function partCount(headers: Headers, type: TypeId): uint32 {
     return count;
 }
 
+// The type of the field behind this step, in a class or a record.
+function partType(headers: Headers, type: TypeId, step: StepId): TypeId {
+    const types = headers.types();
+    const field = declaredField(step);
+    if (field !== null) {
+        const found = headers.component(type, field);
+        if (found === null) throw new Error("Missing type of a field with loans");
+        return found;
+    }
+    const position = types.kind(type).same(kindRecord) ? recordPosition(step, types.recordNames(type)) : null;
+    if (position === null) throw new Error("Not a field of this record");
+    return types.argument(type, position);
+}
+
 // The type of a part, or null if the part is a loan itself.
 function partOf(headers: Headers, type: TypeId, position: uint32): TypeId | null {
     const types = headers.types();
     const kind = types.kind(type);
     if (kind.same(kindUnion)) return types.alternative(type, position);
+    if (kind.same(kindRecord)) return types.argument(type, position);
     const at = insideAt(kind);
     if (at !== null) return types.argument(type, at);
     const path = types.layouts.path(types.nominalOwner(type), position);
@@ -123,9 +149,7 @@ function partOf(headers: Headers, type: TypeId, position: uint32): TypeId | null
     if (slot !== null) return types.argument(type, slot);
     let inner = type;
     for (let step: uint32 = 0; step < path.fields.count(); step += 1) {
-        const next = headers.component(inner, path.fields.at(step));
-        if (next === null) throw new Error("Missing type of a field with loans");
-        inner = next;
+        inner = partType(headers, inner, path.fields.at(step));
     }
     return inner;
 }
@@ -232,7 +256,7 @@ export class Loans {
             return true;
         }
         const types = headers.types();
-        const paths = expandOrigins(types.layouts, types, type, reports, site);
+        const paths = expandOrigins(types, type, false, reports, site);
         if (paths === null) {
             if (reports.stopped()) return false;
             throw new Error("Missing loan paths for closed type");

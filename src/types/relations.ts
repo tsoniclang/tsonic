@@ -1,9 +1,10 @@
 import type { Types } from "./formation.js";
 import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { IdList } from "../base/id-list.js";
+import { PairIndex } from "../base/pair-index.js";
 import { chargeRelation } from "../diagnostics/dimensions.js";
-import { kindAbsence, kindBoolean, kindIndex, kindNever, kindNominal, kindPosition, kindShared, kindString, kindUnion,
-    kindVariable, kindVoid, kindWeak, kindEntry, kindRegExp } from "./domains.js";
+import { kindAbsence, kindBoolean, kindIndex, kindNever, kindNominal, kindPosition, kindRecord, kindShared, kindString, kindUnion,
+    kindVariable, kindVoid, kindWeak, kindEntry, kindRegExp, kindUnknown } from "./domains.js";
 import { type TransferCapability, copyable, implicitlyCopyable } from "../names/standard.js";
 import { type TypeId, type TypeRow } from "./type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -54,7 +55,7 @@ export function joinAbsence(types: mut<Types>, left: TypeId, right: TypeId,
     return types.union(pair, reports, site);
 }
 
-// For a type that is no union.
+// For a type that is no union and no record. `supportsCopy` looks into these.
 export function offersCopy(types: Types, type: TypeId, requirement: CopyRequirement): boolean {
     const kind = types.kind(type);
     if (kind.same(kindNominal) || kind.same(kindVariable)) {
@@ -64,16 +65,30 @@ export function offersCopy(types: Types, type: TypeId, requirement: CopyRequirem
     }
     if (kind.same(kindShared) || kind.same(kindWeak)) return !requirement.grant.implicit();
     return kind.numeric() || kind.same(kindIndex) || kind.same(kindBoolean) || kind.same(kindString) || kind.same(kindPosition) || kind.same(kindEntry)
-        || kind.same(kindRegExp)
+        || kind.same(kindRegExp) || kind.same(kindUnknown)
         || kind.same(kindAbsence) || kind.same(kindNever);
 }
 
 export function supportsCopy(types: Types, type: TypeId, requirement: CopyRequirement, reports: mut<Reports>, site: Span): boolean {
-    if (!types.kind(type).same(kindUnion)) return offersCopy(types, type, requirement);
-    const count = types.alternativeCount(type);
-    if (!reports.admitWork(chargeRelation, count, site)) return false;
-    for (let index: uint32 = 0; index < count; index += 1) {
-        if (!offersCopy(types, types.alternative(type, index), requirement)) return false;
+    let seen = new PairIndex();
+    let pending = new IdList<TypeRow>();
+    pending.append(type);
+    while (pending.count() !== 0) {
+        const part = pending.pop();
+        const kind = types.kind(part);
+        const union = kind.same(kindUnion);
+        if (!union && !kind.same(kindRecord)) {
+            if (!offersCopy(types, part, requirement)) return false;
+            continue;
+        }
+        // Many fields can have the same record as their type.
+        if (seen.insert(part.position, 0, 0) !== null) continue;
+        const count = union ? types.alternativeCount(part) : types.argumentCount(part);
+        if (!reports.admitWork(chargeRelation, count, site)) return false;
+        for (let end = count; end > 0; end -= 1) {
+            const next = union ? types.alternative(part, end - 1) : types.argument(part, end - 1);
+            pending.append(next);
+        }
     }
     return true;
 }

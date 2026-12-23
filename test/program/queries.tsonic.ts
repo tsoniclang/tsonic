@@ -1,10 +1,15 @@
 import { Id } from "../../src/base/id.js";
+import { zeros } from "../../src/base/uint32-vector.js";
 import type { Body } from "../../src/core/body.js";
+import { Stop } from "../../src/core/control.js";
 import type { ClassLayout, InterfaceLayout } from "../../src/core/layout.js";
 import type { InstanceKey } from "../../src/core/key.js";
 import type { OperationRow } from "../../src/core/operation.js";
-import type { borrow, uint32 } from "../../src/platform/core.js";
-import { appendRow, createList } from "../../src/platform/list.js";
+import type { Slot } from "../../src/core/slot.js";
+import { Copy } from "../../src/core/transfer.js";
+import { kindVoid } from "../../src/types/domains.js";
+import { type borrow, is, move, type uint32 } from "../../src/platform/core.js";
+import { appendRow, createList, type List } from "../../src/platform/list.js";
 import { BodyList, SlotSpace } from "../../src/program/body-list.js";
 import type { Entry } from "../../src/program/boundary.js";
 import { written } from "../../src/program/order.js";
@@ -22,6 +27,44 @@ export function instanceText(program: Program, position: uint32): string { retur
 export function typeCount(program: Program): uint32 { return program.types.count(); }
 export function typeOpen(program: Program, position: uint32): boolean { return program.types.open(new Id<TypeRow>(position)); }
 export function typeText(program: Program, position: uint32): string { return textOfType(program, new Id<TypeRow>(position)); }
+
+export function copies(program: Program, position: uint32): boolean { return program.copies(new Id<TypeRow>(position)); }
+
+// The types of all slots.
+export function slotTypes(program: Program): List<uint32> {
+    let result = createList<uint32>();
+    const bodies = new BodyList(program);
+    for (let number: uint32 = 0; number < bodies.count; number += 1) {
+        const body: borrow<Body> = bodies.code(program, number).body;
+        for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
+            const type = body.rows.slots.at(new Id<Slot>(position)).type;
+            if (!program.types.kind(type).same(kindVoid)) appendRow(result, type.position);
+        }
+    }
+    return move(result);
+}
+
+// The operations that no block contains: first how many there are, then how many of them are something else than a `Stop`.
+export function unreached(program: Program): List<uint32> {
+    let count: uint32 = 0;
+    let others: uint32 = 0;
+    const bodies = new BodyList(program);
+    for (let number: uint32 = 0; number < bodies.count; number += 1) {
+        const body: borrow<Body> = bodies.code(program, number).body;
+        const order = written(body.rows, body.root);
+        let inside = zeros(body.rows.operations.count());
+        for (let place: uint32 = 0; place < order.count(); place += 1) inside.replace(order.at(place).position, 1);
+        for (let position: uint32 = 0; position < inside.count(); position += 1) {
+            if (inside.at(position) !== 0) continue;
+            count += 1;
+            if (!is<Stop>(body.rows.operations.at(new Id<OperationRow>(position)).operation)) others += 1;
+        }
+    }
+    let result = createList<uint32>();
+    appendRow(result, count);
+    appendRow(result, others);
+    return move(result);
+}
 
 export function classCount(program: Program): uint32 { return program.rows.classes.count(); }
 export function className(program: Program, position: uint32): string { return program.rows.classes.at(new Id<ClassLayout>(position)).name; }
@@ -77,10 +120,20 @@ export function consistent(program: Program): boolean {
         const body: borrow<Body> = bodies.code(program, number).body;
         if (!agree(body)) return false;
         const last = slots.result(program, bodies, number);
+        if (!copied(program, body)) return false;
         if (last < before || last >= slots.count) return false;
         before = last + 1;
     }
     return before === slots.count;
+}
+
+// Only what has a copy is copied.
+function copied(program: Program, body: Body): boolean {
+    for (let position: uint32 = 0; position < body.rows.operations.count(); position += 1) {
+        const operation = body.rows.operations.at(new Id<OperationRow>(position)).operation;
+        if (is<Copy>(operation) && !program.copies(body.rows.slots.at(operation.result).type)) return false;
+    }
+    return true;
 }
 
 function agree(body: Body): boolean {

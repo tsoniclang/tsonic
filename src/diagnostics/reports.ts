@@ -49,6 +49,8 @@ export class Reports {
     private readonly depth: uint32;
     private readonly limits: EvaluationLimits;
     private refusal: LimitIssue | null;
+    // The check has met something that has to be found first. It ends as after a refusal, and nothing it says counts.
+    private waiting: boolean;
     private findings: List<Finding>;
     private requests: List<List<Span>> | null;
     private flowDepth: uint32;
@@ -99,6 +101,7 @@ export class Reports {
     constructor(limits: ProjectLimits, work: owned<Counter>) {
         this.priorNodes = null;
         this.refusal = null;
+        this.waiting = false;
         this.findings = createList<Finding>();
         this.requests = null;
         this.flowDepth = 0;
@@ -120,8 +123,18 @@ export class Reports {
     }
 
     stopped(): boolean {
-        return this.refusal !== null;
+        return this.waiting || this.refusal !== null;
     }
+
+    // False if a limit was reached before.
+    suspend(this: mut<Reports>): boolean {
+        if (this.stopped()) return false;
+        this.waiting = true;
+        return true;
+    }
+
+    // Whoever drops the findings of the check goes on.
+    resume(this: mut<Reports>): void { this.waiting = false; }
 
     latestCode(): DiagnosticCode {
         const count = rowCount(this.findings);
