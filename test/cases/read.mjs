@@ -74,6 +74,9 @@ function checkCase(name, content) {
         if (!Object.hasOwn(limits, dimension)) complain(name, "unknown limit " + dimension);
     }
     if (content.calls !== undefined && (content.accepted === undefined || !content.library)) complain(name, "calls need an accepted library");
+    for (const { call } of Array.isArray(content.accepted) ? content.calls ?? [] : []) {
+        if (!content.accepted.includes(call)) complain(name, "calls " + call + ", which is not in `accepted`");
+    }
     const project = projectOf(content);
     for (const row of content.refused ?? []) {
         for (const field of Object.keys(row)) if (!details.has(field)) complain(name, "unknown detail " + field);
