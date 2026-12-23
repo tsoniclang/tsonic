@@ -1,15 +1,15 @@
+import { IdList } from "../base/id-list.js";
 import { Table } from "../base/table.js";
 import { issueBIND01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
-import { Constructor, Parameter, Routine } from "../syntax/declaration.js";
-import { arrowParameterRole, catchParameterRole, loopItemRole } from "../syntax/declaration-roles.js";
-import type { NameId, NodeId } from "../syntax/node.js";
-import { Local, Uninitialized } from "../syntax/statement.js";
+import { Constructor, Routine } from "../syntax/declaration.js";
+import type { NameId, Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { nameId, type DeclarationId } from "./declaration.js";
+import { declaredNames } from "./destructuring.js";
 import type { Inputs } from "./inputs.js";
 
 class Shadow {
@@ -29,16 +29,6 @@ export function bodyOf(syntax: Syntax, definition: NodeId): NodeId | null {
     if (is<Constructor>(data) && data.body !== null) return data.body.of(definition);
     if (is<Routine>(data) && data.body !== null) return data.body.of(definition);
     return null;
-}
-
-function localName(syntax: Syntax, item: NodeId): NodeId | null {
-    const data = syntax.production(item);
-    if (is<Local>(data)) return data.name.of(item);
-    if (is<Uninitialized>(data)) return data.name.of(item);
-    if (!is<Parameter>(data)) return null;
-    const role = data.role;
-    const local = role.same(arrowParameterRole) || role.same(catchParameterRole) || role.same(loopItemRole);
-    return local ? data.name.of(item) : null;
 }
 
 // A name of an outer block can be declared after the inner block.
@@ -80,20 +70,28 @@ export class LexicalNames {
     enter(this: mut<LexicalNames>, syntax: Syntax, inputs: Inputs, region: Region, block: NodeId,
         reports: mut<Reports>): boolean {
         const owner = region.owner;
-        const body = bodyOf(syntax, syntax.definition(owner.position));
-        const outer = body !== null && body.same(block);
+        const definition = syntax.definition(owner.position);
+        const body = bodyOf(syntax, definition);
+        // The inputs of a function and the names of its body are one region.
+        const outer = definition.same(block) || (body !== null && body.same(block));
+        const root = outer ? definition : region.root;
         const end = syntax.subtreeEnd(block);
+        let names = new IdList<Node>();
         for (let index: uint32 = 0; index < syntax.childCount(block); index += 1) {
-            const item = syntax.child(block, index);
-            const name = localName(syntax, item);
-            if (name === null) continue;
+            declaredNames(syntax, syntax.child(block, index), names);
+        }
+        for (let index: uint32 = 0; index < names.count(); index += 1) {
+            const item = names.at(index);
+            const name = syntax.child(item, 0);
             const key = nameId(syntax, name);
             const previous = this.resolve(key);
             const parameter = outer ? inputs.valueParameter(syntax, owner, key) : null;
-            const prior = parameter ?? (previous !== null && within(syntax, region.root, previous) ? previous : null);
+            const prior = parameter ?? (previous !== null && within(syntax, root, previous) ? previous : null);
             if (prior !== null) {
                 const original = syntax.child(prior, 0);
-                if (!reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(original)))) return false;
+                const later = name.position > original.position;
+                const repeated = syntax.span(later ? name : original);
+                if (!reports.report(Finding.plain(issueBIND01, repeated, syntax.span(later ? original : name)))) return false;
                 continue;
             }
             appendRow(this.stack, new Shadow(end, key, previous));

@@ -95,8 +95,8 @@ export class Skim {
     }
 }
 
-// A body that does not count. It becomes a block without statements. The result is the number of braces that stay open.
-export function passBlock(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): uint32 {
+// A body that does not count. It becomes a block without statements. False if it has no end.
+export function passBlock(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
     const first = events.count();
     const start = scanner.start();
     let skim = new Skim(true);
@@ -104,10 +104,7 @@ export function passBlock(scanner: mut<Scanner>, events: mut<Completions>, repor
     while (true) {
         scanner.preview();
         const kind = scanner.kind();
-        if (kind.same(tokenEnd)) {
-            failure(scanner, reports, "RBrace", "Block");
-            return open;
-        }
+        if (kind.same(tokenEnd)) return failure(scanner, reports, "RBrace", "Block");
         if (kind.same(tokenLBrace)) open += 1;
         if (kind.same(tokenRBrace)) open -= 1;
         if (open === 0) break;
@@ -115,5 +112,5 @@ export function passBlock(scanner: mut<Scanner>, events: mut<Completions>, repor
     }
     const data = new Block(new Children(events, first).from(0));
     events.close(data, scanner.range(start, scanner.end()), first);
-    return 0;
+    return true;
 }

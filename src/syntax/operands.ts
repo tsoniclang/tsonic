@@ -6,13 +6,14 @@ import { parameter } from "./declaration-data.js";
 import { sequence } from "./type-data.js";
 import { chargeExpression, chargeParameter, chargeType } from "../diagnostics/dimensions.js";
 import { type Terminal, tokenArrow, tokenColon, tokenComma, tokenFloat, tokenGreater, tokenInteger,
-    tokenLBracket, tokenLParen, tokenLess, tokenRParen, tokenSlash, tokenSlashAssign, tokenString, tokenTemplate } from "./terminals.js";
+    tokenLParen, tokenLess, tokenRParen, tokenSlash, tokenSlashAssign, tokenString, tokenTemplate } from "./terminals.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { type mut, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { Children, type Completions } from "./events.js";
 import { binding, failure, unsupported, keyword, readPointedName, reserved, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
-import { arrayTarget } from "./lookahead.js";
+import { readParts, type ReadExpression } from "./destructuring.js";
+import { arrayTarget, beginsParts } from "./lookahead.js";
 import type { FunctionModifier } from "./modifier.js";
 import { readArray, readResult, readType, readTypeArgument } from "./types.js";
 import { ArrowHead, allowsArrow, prefix, type Operation } from "./precedence.js";
@@ -23,7 +24,7 @@ function literal(kind: Terminal): boolean {
 
 export function startsExpression(scanner: Scanner): boolean {
     const kind = scanner.kind();
-    if (prefix(scanner) !== null || literal(kind) || kind.same(tokenTemplate) || kind.same(tokenLBracket)
+    if (prefix(scanner) !== null || literal(kind) || kind.same(tokenTemplate) || beginsParts(kind)
         || kind.same(tokenSlash) || kind.same(tokenSlashAssign)) return true;
     return word(kind) && (!reserved(scanner) || keyword(scanner, "this") || keyword(scanner, "new")
         || keyword(scanner, "true") || keyword(scanner, "false") || keyword(scanner, "null"));
@@ -120,14 +121,29 @@ export function construction(scanner: mut<Scanner>, events: mut<Completions>, de
     return scanner.scan(reports);
 }
 
-export function arrowInputs(scanner: mut<Scanner>, events: mut<Completions>, depth: uint32,
-    suspension: FunctionModifier | null, reports: mut<Reports>): ArrowHead | null {
+// Where the inputs of an arrow stand, and what stands before them.
+export class InputsAt implements ImplicitlyCopyable {
+    readonly depth: uint32;
+    readonly suspension: FunctionModifier | null;
+
+    constructor(depth: uint32, suspension: FunctionModifier | null) {
+        this.depth = depth;
+        this.suspension = suspension;
+    }
+}
+
+export function arrowInputs(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>, at: InputsAt,
+    read: ReadExpression): ArrowHead | null {
     const start = events.count();
+    const depth = at.depth;
     if (!scanner.scan(reports)) return null;
     while (!scanner.kind().same(tokenRParen)) {
         const first = events.count();
         const name = scanner.span();
-        if (!reports.admitNodes(chargeParameter, 2, name) || !binding(scanner, events, reports)) return null;
+        if (!reports.admitNodes(chargeParameter, 2, name)) return null;
+        if (beginsParts(scanner.kind())) {
+            if (!readParts(scanner, events, reports, depth, read)) return null;
+        } else if (!binding(scanner, events, reports)) return null;
         if (scanner.kind().same(tokenColon)) {
             if (!reports.admitNodes(chargeType, 1, scanner.span()) || !scanner.scan(reports)
                 || !readType(scanner, events, reports, "Parameters", depth)) return null;
@@ -157,5 +173,5 @@ export function arrowInputs(scanner: mut<Scanner>, events: mut<Completions>, dep
         unsupported(scanner, reports, "Expression");
         return null;
     }
-    return scanner.scan(reports) ? new ArrowHead(inputs, annotation, suspension) : null;
+    return scanner.scan(reports) ? new ArrowHead(inputs, annotation, at.suspension) : null;
 }

@@ -800,7 +800,7 @@
             "async function f(): Task<int32> { const o: { x: int32 } = 1; return 1; }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "SIG08", "at": "{ x: int32 }", "start": 43, "end": 55, "related": [] }]
+          "refused": [{ "code": "SYN06", "at": "{ x: int32 }", "start": 43, "end": 55, "related": [], "production": "RecordType" }]
         },
         {
           "name": "task-sequence-as-value-8",

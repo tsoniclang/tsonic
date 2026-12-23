@@ -377,7 +377,7 @@ export class HeaderTasks {
         const node = syntax.definition(id.position);
         const routine = syntax.production(node);
         if (!is<Routine>(routine)) throw new Error("Expected routine result");
-        return routine.result.of(node);
+        return routine.written().of(node);
     }
 
     private inputDomain(this: mut<HeaderTasks>, input: StaticInput): TypeId | null {

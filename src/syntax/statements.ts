@@ -1,12 +1,12 @@
 import { LoopExit, exitBreak, exitContinue } from "./leaves.js";
 import { catchParameterRole, loopItemRole } from "./declaration-roles.js";
 import { localLet, localConst, localUsing, evaluateStatement, evaluateThrow, evaluateYield, evaluateRelay,
-    evaluateForUpdate } from "./operation-roles.js";
+    evaluateForUpdate, simpleAssignment } from "./operation-roles.js";
 import { parameter as catchInput } from "./declaration-data.js";
-import { Child } from "./children.js";
+import { Child, Siblings } from "./children.js";
 import { localBinding, write } from "./statement-data.js";
-import { Block, Branch, Evaluation, ForEach, ForLoop, Protected, Finalizer, Handler, Local, Return, Statement,
-    Uninitialized, WhileLoop } from "./statement.js";
+import { Block, Branch, Clause, Evaluation, ForEach, ForLoop, Protected, Finalizer, Handler, Local, Return, Statement,
+    Switch, Uninitialized, WhileLoop } from "./statement.js";
 import { ModuleConstant } from "./declaration.js";
 import { chargeExpression, chargeStatement, chargeType } from "../diagnostics/dimensions.js";
 import { type Production } from "../platform/vocabulary.js";
@@ -16,10 +16,13 @@ import { issueSYN12 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { createList, rowCount } from "../platform/list.js";
+import { rowCount } from "../platform/list.js";
 import { assignment } from "./assignment.js";
 import { Children, type Completions } from "./events.js";
-import { type Pending, readExpression } from "./expressions.js";
+import { Frames, readExpression } from "./expressions.js";
+import { readParts, readPlaces } from "./destructuring.js";
+import { assignsParts, beginsParts, beginsVisit } from "./lookahead.js";
+import { beginsCase, readCase } from "./switches.js";
 import { startsExpression } from "./operands.js";
 import { binding, failure, unsupported, keyword, word } from "./grammar.js";
 import type { Scanner } from "./scan.js";
@@ -49,13 +52,11 @@ class Body {
     private scanner: mut<Scanner, scanner>;
     private events: mut<Completions, events>;
     private reports: mut<Reports, reports>;
-    braces: uint32;
 
     constructor(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>) {
         this.scanner = scanner;
         this.events = events;
         this.reports = reports;
-        this.braces = 0;
     }
 
     private next(this: mut<Body>): boolean { return this.scanner.scan(this.reports); }
@@ -81,10 +82,10 @@ class Body {
         return true;
     }
 
-    private expression(this: mut<Body>, depth: uint32): boolean {
-        let pending = createList<Pending>();
-        while (readExpression(this.scanner, this.events, depth, pending, this.reports)) {
-            const count = rowCount(pending);
+    expression(this: mut<Body>, depth: uint32): boolean {
+        let frames = new Frames(depth);
+        while (readExpression(this.scanner, this.events, frames, readValue, this.reports)) {
+            const count = rowCount(frames.rows);
             if (count === 0) return true;
             // A block arrow suspends its surrounding expression until the closing brace.
             if (!this.nestedBlock(depth + count)) return false;
@@ -92,7 +93,25 @@ class Body {
         return false;
     }
 
+    // `[a, b] = value` or `({ a, b } = value)`. The parentheses belong to the assignment.
+    private distribution(this: mut<Body>, depth: uint32, mark: Start): boolean {
+        const group = this.scanner.kind().same(tokenLParen);
+        if (!this.reports.admitNodes(chargeStatement, 3, this.scanner.span()) || (group && !this.next())) return false;
+        if (!readPlaces(this.scanner, this.events, this.reports, depth, readValue)) return false;
+        if (!this.scanner.kind().same(tokenAssign)) return failure(this.scanner, this.reports, "Assign", "ExpressionStatement");
+        if (!this.next() || !this.expression(depth)) return false;
+        const data = write(new Children(this.events, mark.first), simpleAssignment);
+        if (!group) {
+            this.close(data, mark);
+            return true;
+        }
+        if (!this.scanner.kind().same(tokenRParen)) return failure(this.scanner, this.reports, "RParen", "ExpressionStatement");
+        this.events.close(data, this.scanner.range(mark.start, this.scanner.end()), mark.first);
+        return this.next();
+    }
+
     private update(this: mut<Body>, depth: uint32, mark: Start): boolean {
+        if (assignsParts(this.scanner)) return this.distribution(depth, mark);
         if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span()) || !this.expression(depth)) return false;
         const operator = assignment(this.scanner.kind());
         if (operator === null) return true;
@@ -103,12 +122,16 @@ class Body {
         return true;
     }
 
-    private local(this: mut<Body>, depth: uint32): Local | Uninitialized | null {
+    // A constant of a module has one name.
+    private local(this: mut<Body>, depth: uint32, single: boolean): Local | Uninitialized | null {
         const first = this.events.count();
         const constant = keyword(this.scanner, "const");
         const site = this.scanner.span();
         if (!this.reports.admitNodes(chargeStatement, 2, site) || !this.next()) return null;
-        if (!binding(this.scanner, this.events, this.reports)) return null;
+        const parts = !single && beginsParts(this.scanner.kind());
+        if (parts) {
+            if (!readParts(this.scanner, this.events, this.reports, depth, readValue)) return null;
+        } else if (!binding(this.scanner, this.events, this.reports)) return null;
         const annotated = this.scanner.kind().same(tokenColon);
         if (annotated) {
             if (!this.reports.admitNodes(chargeType, 1, this.scanner.span()) || !this.next()) return null;
@@ -118,9 +141,9 @@ class Body {
             if (!this.next() || !this.expression(depth)) return null;
             return localBinding(new Children(this.events, first), constant ? localConst : localLet);
         }
-        if (annotated && !constant) {
-            const parts = new Children(this.events, first);
-            return new Uninitialized(parts.at(0), parts.at(1));
+        if (annotated && !constant && !parts) {
+            const rows = new Children(this.events, first);
+            return new Uninitialized(rows.at(0), rows.at(1));
         }
         failure(this.scanner, this.reports, "Assign", "Local");
         return null;
@@ -128,7 +151,7 @@ class Body {
 
     constant(this: mut<Body>, start: uint32, exported: boolean): boolean {
         const mark = new Start(this.events.count(), start, this.scanner.end());
-        const local = this.local(0);
+        const local = this.local(0, true);
         if (!is<Local>(local)) return false;
         const value = new ModuleConstant(local.name, local.annotation, local.value, exported);
         return this.terminated(value, mark, "Local");
@@ -186,7 +209,7 @@ class Body {
             return this.terminated(value, mark, "Using");
         }
         if (keyword(this.scanner, "let") || keyword(this.scanner, "const")) {
-            const value = this.local(depth);
+            const value = this.local(depth, false);
             return value !== null && this.terminated(value, mark, "Local");
         }
         if (keyword(this.scanner, "return") || keyword(this.scanner, "throw") || keyword(this.scanner, "yield")
@@ -201,14 +224,12 @@ class Body {
 
     block(this: mut<Body>, depth: uint32): boolean {
         const mark = this.start();
-        this.braces += 1;
         if (!this.next()) return false;
         while (!this.scanner.kind().same(tokenRBrace)) {
             if (!this.statement(depth)) return false;
         }
         const data = new Block(new Children(this.events, mark.first).from(0));
         this.events.close(data, this.scanner.range(mark.start, this.scanner.end()), mark.first);
-        this.braces -= 1;
         return true;
     }
 
@@ -267,7 +288,7 @@ class Body {
         const mark = this.start();
         let form: Command = new Evaluation(evaluateStatement, new Child(1));
         if (keyword(this.scanner, "const") || keyword(this.scanner, "let")) {
-            const local = this.local(depth);
+            const local = this.local(depth, false);
             if (local === null) return false;
             form = local;
         } else {
@@ -278,25 +299,18 @@ class Body {
         return this.terminated(form, mark, "For");
     }
 
-    // Whether `const name of` starts here.
-    private visits(this: mut<Body>): boolean {
-        if (!keyword(this.scanner, "const") && !keyword(this.scanner, "let")) return false;
-        const saved = this.scanner.bookmark();
-        const named = this.scanner.preview() && word(this.scanner.kind()) && this.scanner.preview();
-        const found = named && keyword(this.scanner, "of");
-        this.scanner.restore(saved);
-        return found;
-    }
-
     private forEach(this: mut<Body>, mark: Start, depth: uint32, waits: boolean): boolean {
         const site = this.scanner.span();
         if (!keyword(this.scanner, "const")) return failure(this.scanner, this.reports, "Const", "For");
         if (!this.reports.admitNodes(chargeStatement, 2, site) || !this.next()) return false;
-        const name = this.scanner.span();
+        const start = this.scanner.start();
         const first = this.events.count();
-        if (!binding(this.scanner, this.events, this.reports)) return false;
+        if (beginsParts(this.scanner.kind())) {
+            if (!readParts(this.scanner, this.events, this.reports, depth + 1, readValue)) return false;
+        } else if (!binding(this.scanner, this.events, this.reports)) return false;
+        const end = this.events.lastEnd();
         const item = catchInput(new Children(this.events, first), loopItemRole);
-        this.events.close(item, name, first);
+        this.events.close(item, this.scanner.range(start, end), first);
         if (!this.next() || !this.expression(depth + 1) || !this.controlBody(depth, "For")) return false;
         const parts = new Children(this.events, mark.first);
         const data = new ForEach(parts.at(0), parts.at(1), parts.at(2), waits);
@@ -309,7 +323,7 @@ class Body {
         const waits = keyword(this.scanner, "await");
         if (waits && !this.next()) return false;
         if (!this.opened("For")) return false;
-        if (this.visits()) return this.forEach(mark, depth, waits);
+        if (beginsVisit(this.scanner)) return this.forEach(mark, depth, waits);
         if (waits) return unsupported(this.scanner, this.reports, "For");
         const initial = this.scanner.kind().same(tokenSemicolon) ? null : this.events.nextChild(mark.first);
         if (!this.initializer(depth + 1)) return false;
@@ -329,6 +343,56 @@ class Body {
         if (!this.controlBody(depth, "For")) return false;
         this.close(new ForLoop(initial, test, step, body), mark);
         return true;
+    }
+
+    // The cases in a row and their body. Whether `default` is the last of them, or null after a finding.
+    private clause(this: mut<Body>, depth: uint32): boolean | null {
+        const mark = this.start();
+        if (!this.reports.enter(chargeStatement, depth, this.scanner.span())) return null;
+        let last = false;
+        while (beginsCase(this.scanner) && !last) {
+            last = keyword(this.scanner, "default");
+            if (!readCase(this.scanner, this.events, this.reports, depth + 1)) return null;
+        }
+        const body = this.start();
+        if (this.scanner.kind().same(tokenRBrace) || beginsCase(this.scanner)) {
+            failure(this.scanner, this.reports, "Statement", "Switch");
+            return null;
+        }
+        if (!this.reports.admitNodes(chargeStatement, 1, this.scanner.span())) return null;
+        if (this.scanner.kind().same(tokenSemicolon)) {
+            if (!this.next()) return null;
+        } else {
+            while (!this.scanner.kind().same(tokenRBrace) && !beginsCase(this.scanner)) {
+                if (!this.statement(depth + 1)) return null;
+            }
+        }
+        const block = new Block(new Children(this.events, body.first).from(0));
+        this.close(block, body);
+        const parts = new Children(this.events, mark.first);
+        const data = new Clause(new Siblings(0, parts.count - 1), parts.last());
+        this.close(data, mark);
+        return last;
+    }
+
+    private choice(this: mut<Body>, depth: uint32): boolean {
+        const mark = this.start();
+        if (!this.openControl(depth, "Switch") || !this.expression(depth + 1)) return false;
+        if (!this.scanner.kind().same(tokenRParen)) return failure(this.scanner, this.reports, "RParen", "Switch");
+        if (!this.next()) return false;
+        if (!this.scanner.kind().same(tokenLBrace)) return failure(this.scanner, this.reports, "LBrace", "Switch");
+        if (!this.next()) return false;
+        let last = false;
+        while (!this.scanner.kind().same(tokenRBrace)) {
+            if (last || !beginsCase(this.scanner)) return failure(this.scanner, this.reports, last ? "RBrace" : "Case", "Switch");
+            const found = this.clause(depth + 1);
+            if (found === null) return false;
+            last = found;
+        }
+        const parts = new Children(this.events, mark.first);
+        const data = new Switch(parts.at(0), parts.from(1));
+        this.events.close(data, this.scanner.range(mark.start, this.scanner.end()), mark.first);
+        return this.next();
     }
 
     private child(this: mut<Body>, depth: uint32, production: Production): boolean {
@@ -378,17 +442,27 @@ class Body {
             return this.control(depth);
         }
         if (keyword(this.scanner, "try")) return this.protection(depth);
+        if (keyword(this.scanner, "switch")) return this.choice(depth);
         return this.simple(depth);
     }
 }
 
-export function readBlock(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): uint32 {
+export function readBlock(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
     let body = new Body(scanner, events, reports);
-    return body.block(0) ? 0 : body.braces;
+    return body.block(0);
+}
+
+function readValue(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>, depth: uint32): boolean {
+    let body = new Body(scanner, events, reports);
+    return body.expression(depth);
+}
+
+export function inputParts(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): boolean {
+    return readParts(scanner, events, reports, 0, readValue);
 }
 
 export function readConstant(scanner: mut<Scanner>, events: mut<Completions>, start: uint32, exported: boolean,
-    reports: mut<Reports>): uint32 | null {
+    reports: mut<Reports>): boolean {
     let body = new Body(scanner, events, reports);
-    return body.constant(start, exported) ? null : body.braces;
+    return body.constant(start, exported);
 }

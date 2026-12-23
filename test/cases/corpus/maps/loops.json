@@ -119,7 +119,7 @@
           "name": "a-pattern-is-not-written-here",
           "source": "export function run(ages: Map<string, int32>): void { for (const { key, value } of ages) {} }",
           "library": true,
-          "refused": [{ "code": "SYN03", "at": "{", "start": 65, "end": 66, "expected": "BindingName", "actual": "LBrace" }]
+          "refused": [{ "code": "SYN06", "at": "{ key, value }", "start": 65, "end": 79, "production": "Parts" }]
         }
       ]
     },

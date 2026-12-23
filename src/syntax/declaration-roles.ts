@@ -85,7 +85,8 @@ export type { SequenceRole };
 
 export const sequenceTypeArguments = new SequenceRole("TypeArguments");
 export const sequenceTypeParameters = new SequenceRole("TypeParameters");
-export const sequenceOriginMap = new SequenceRole("OriginMap");
-export const sequenceOriginField = new SequenceRole("OriginField");
+// `{ name: T }`. In `origins` it gives fields their origins.
+export const sequenceRecord = new SequenceRole("RecordType");
+export const sequenceRecordField = new SequenceRole("RecordField");
 export const sequenceImplements = new SequenceRole("Implements");
 export const sequenceConstructorTarget = new SequenceRole("ConstructorTarget");

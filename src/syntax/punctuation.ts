@@ -2,7 +2,7 @@ import { type Terminal, tokenAmp, tokenAmpAssign, tokenAnd, tokenArrow, tokenAss
     tokenColon, tokenComma, tokenDot, tokenEqual, tokenGreater, tokenLBrace, tokenLBracket, tokenLParen, tokenLess,
     tokenMinus, tokenMinusAssign, tokenNotEqual, tokenOr, tokenOther, tokenPercent, tokenPercentAssign, tokenPipe,
     tokenPipeAssign, tokenPlus, tokenPlusAssign, tokenQuestion, tokenRBrace, tokenRBracket, tokenRParen, tokenSemicolon,
-    tokenSlash, tokenSlashAssign, tokenStar, tokenStarAssign, tokenTilde, tokenXor,
+    tokenSlash, tokenSlashAssign, tokenSpread, tokenStar, tokenStarAssign, tokenTilde, tokenXor,
     tokenXorAssign, tokenGreaterEqual, tokenLessEqual, tokenShiftLeft, tokenShiftLeftAssign, tokenShiftRight,
     tokenShiftRightAssign } from "./terminals.js";
 import type { SourceCursor } from "../source/cursor.js";
@@ -42,7 +42,11 @@ export function punctuation(source: SourceText, cursor: mut<SourceCursor>, scala
     if (scalar === 0x3b) return tokenSemicolon;
     if (scalar === 0x40) return tokenAt;
     if (scalar === 0x2c) return tokenComma;
-    if (scalar === 0x2e) return tokenDot;
+    if (scalar === 0x2e) {
+        if (!source.hasScalar(cursor.position() + 1, 0x2e) || !take(source, cursor, 0x2e)) return tokenDot;
+        cursor.read();
+        return tokenSpread;
+    }
     if (scalar === 0x3c) return tokenLess;
     if (scalar === 0x3e) return tokenGreater;
     if (scalar === 0x7e) return tokenTilde;

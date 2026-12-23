@@ -113,7 +113,7 @@ What counts is the value, not how it is written: a call can give a loan, and `fl
 - **Loops:** the item is a place for an array, a list, a slice and `Indexed`, and a new value for a `Sequence` or an `AsyncSequence`. The names end before the loop goes on.
 - **Maps:** an entry is no value (MAP02), so `{ key, value }` in the head of a loop over a map is a rule of its own: the two names of the entry, each once, one can be left out, with another name or a pattern below them. There is no default and no rest.
 - **Waiting:** a name that holds a loan cannot be used after an `await` or a `yield` (SUSPEND03). A copied part can.
-- **Refused:** a union with several members or a type with `null` (test it first), computed names, names in quotes, and patterns in `catch` and `using`.
+- **Refused:** a union with several members or a type with `null` (test it first), computed names, names in quotes, and patterns in `catch`, in `using` and for a constant of a module, which has one name.
 - **Limit 1.** A pattern has only declared names, or positions in arrays, lists and slices. It does not go through a `Sequence` or a class with `iterator()`. There is one rest, at the end, with one name, and it owns its parts. A default stands for an absent field or a missing position. JavaScript differs in three points: it takes any iterable, a rest can be a pattern, and `null` does not use the default.
 
 **Assignments.** All parts are taken first, with their defaults. If that fails, nothing was assigned. Then each destination is evaluated and written, from left to right, so `[i, a[i]] = [1, 9]` writes `a[1]`. If a destination fails, the earlier ones keep their new value. There is no way back. The same destination twice is an error if the compiler sees it. An assignment by pattern is a statement and has no value.
@@ -239,12 +239,13 @@ Three lanes work at the same time. A file has one owner. A lane that needs a cha
 
 | File | Owns | Excludes |
 | --- | --- | --- |
-| syntax/records (not written yet) | grammar of record types and literals | patterns |
-| syntax/destructuring (not written yet) | the rows of a pattern, for declarations, inputs and loops, and an expression that turns out to be the pattern of an assignment | what it takes |
-| syntax/switches (not written yet) | grammar of `switch` and its cases | which members a case has |
-| names/destructuring (not written yet) | the names of a pattern in their scope, and from where each can be used | types |
-| names/switches (not written yet) | the scopes of the bodies of a `switch`, and the types that its cases name | which members a case has |
-| names/unbuilt (not written yet) | the forms that have syntax and are not built yet, and the finding for each | |
+| syntax/records | the name of a field in a literal, also `{ name }`. `syntax/types` reads record types, `syntax/expressions` the values of the fields. | patterns |
+| syntax/parts | the rows of a pattern: its parts, the rest, a gap, a new name | reading them |
+| syntax/destructuring | grammar of a pattern in declarations, inputs and loops, and of the places on the left of an assignment | what it takes |
+| syntax/switches | grammar of the cases of a `switch`. `syntax/statements` reads the bodies. | which members a case has |
+| names/destructuring | the names that a declaration or a pattern makes | from where each can be used |
+| names/fields | a field stands once in a record type, a literal and a pattern | types |
+| names/unbuilt | the forms that have syntax and are not built yet, and the finding for each | |
 | types/records | the sets of names of record types, the order of the names, and the position of a name | the types of the fields, classes |
 | signatures/shapes (not written yet) | the public field of a type by name, whether a type has a shape, and the members of a union that have it | narrowing |
 | signatures/results (not written yet) | open results, the reasons for a written one, completing a header once | checking a body |
@@ -252,9 +253,19 @@ Three lanes work at the same time. A file has one owner. A lane that needs a cha
 
 It extends:
 
-- step 1: `syntax/types`, `syntax/expressions`, `syntax/statements`, `syntax/members`, `syntax/declarations`, `syntax/lookahead`, `syntax/children`, `names/resolve-names`, `names/type-order`, `types/type-rows`, `types/domains`, `types/formation`, `types/substitution`, `types/origin-projection`, `types/relations`, `types/patterns`. `names/resolve-names` has 548 lines, so it only calls the new files.
+- step 1: `syntax/types`, `syntax/expressions`, `syntax/statements`, `syntax/members`, `syntax/declarations`, `syntax/lookahead`, `syntax/scan`, `syntax/operands`, `names/core`, `names/locals`, `names/resolve-names`, `types/type-rows`, `types/domains`, `types/formation`, `types/substitution`, `types/origin-projection`, `types/relations`, `types/patterns`. `names/resolve-names` has 548 lines, so it only calls the new files.
 - step 2: `types/bounds`, `types/requirements`, `signatures/kinds`, `signatures/contracts`, `signatures/form` and `signatures/counterpart` for bounds by shape in the two forms of a module, `core/layout`, `program/layouts`, `program/contents` and `program/type-text` for records in `Program`.
 - step 3: `signatures/headers`, `program/prerequisites`, `program/dependencies`, `program/needs` and `program/sources`.
+
+How the grammar tells the forms apart:
+
+- `{` is a block at the start of a statement and after `=>`, and a record where an expression is expected.
+- An assignment to parts begins with `[` or `({`, and `=` follows the closing bracket. The statement grammar looks ahead for it, so no expression is read a second time as a pattern. The destinations are read as expressions at once.
+- `({ a, b }: P) =>` and `([a, b]) =>` are the inputs of an arrow. The look-ahead passes only over what a pattern can have before a default. A default already proves that the brackets are a pattern. Each token is seen once for each pair of parentheses.
+- A default is a complete expression, also with an arrow that has a block. `syntax/statements` gives its reader for that to `syntax/destructuring`, because blocks belong to it.
+- The scanner counts the open braces. Recovery after an error starts from this count, because braces now also stand in types, expressions and patterns.
+- A name in a pattern has a node of its own, which a use of the name leads to, as it leads to a `const` with one name. The names of an input are in one region with the body.
+- A body of a `switch` is a block without braces, so it has a scope like any block.
 
 `syntax/pattern` belongs to regular expressions, `types/patterns` and `typing/patterns` to `is`. So the patterns of this part are called destructuring in `syntax` and `names`.
 

@@ -18,9 +18,10 @@ import { Children, type Completions } from "./events.js";
 import { binding, failure, unsupported, keyword, memberBinding, reserved, word } from "./grammar.js";
 import { readResult, readType, typeParameters } from "./types.js";
 import type { Production } from "../platform/vocabulary.js";
+import { beginsParts } from "./lookahead.js";
 import type { Scanner } from "./scan.js";
 import { passBlock } from "./skim.js";
-import { readBlock } from "./statements.js";
+import { inputParts, readBlock } from "./statements.js";
 
 // Whether a member goes on with this after a modifier.
 function goesOn(terminal: Terminal): boolean {
@@ -63,22 +64,18 @@ export class Members {
     private readonly external: boolean;
     // Only headers count. A body is passed over.
     private readonly headers: boolean;
-    unclosed: uint32;
 
     constructor(scanner: mut<Scanner>, external: boolean, headers: boolean) {
         this.scanner = scanner;
         this.external = external;
         this.headers = headers;
-        this.unclosed = 0;
     }
 
     private parameters(this: mut<Members>, events: mut<Completions>, receiver: Child | null, reports: mut<Reports>): boolean {
         let firstSlot = true;
         while (!this.scanner.kind().same(tokenRParen)) {
-            if (!word(this.scanner.kind())) {
-                if (this.scanner.kind().same(tokenLBrace)) return unsupported(this.scanner, reports, "Parameters");
-                return failure(this.scanner, reports, "RParen", "Parameters");
-            }
+            const parts = beginsParts(this.scanner.kind());
+            if (!parts && !word(this.scanner.kind())) return failure(this.scanner, reports, "RParen", "Parameters");
             const first = events.count();
             const name = this.scanner.span();
             if (!reports.admitNodes(chargeParameter, 3, name)) return false;
@@ -86,6 +83,8 @@ export class Members {
             if (self) {
                 events.text(receiverNameRole, name, null);
                 if (!this.scanner.scan(reports)) return false;
+            } else if (parts) {
+                if (!inputParts(this.scanner, events, reports)) return false;
             } else if (!binding(this.scanner, events, reports)) return false;
             if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, reports, "Colon", "Parameters");
             if (!this.scanner.scan(reports) || !readType(this.scanner, events, reports, "Parameters", 0)) return false;
@@ -101,9 +100,7 @@ export class Members {
     }
 
     private body(this: mut<Members>, events: mut<Completions>, reports: mut<Reports>): boolean {
-        const open = this.headers ? passBlock(this.scanner, events, reports) : readBlock(this.scanner, events, reports);
-        this.unclosed = open;
-        return open === 0;
+        return this.headers ? passBlock(this.scanner, events, reports) : readBlock(this.scanner, events, reports);
     }
 
     // Something without a body ends with a semicolon, a new line, or what contains it.
@@ -132,11 +129,16 @@ export class Members {
         const receiver = method && keyword(this.scanner, "this") ? events.nextChild(mark.first) : null;
         if (!this.parameters(events, receiver, reports)) return false;
         const inputs = parameters(new Children(events, mark.first), mark.prefix, types, receiver);
-        const result = events.nextChild(mark.first);
+        // Without a colon the body decides.
+        const result = this.scanner.kind().same(tokenColon) ? events.nextChild(mark.first) : null;
         const modifiers = new RoutineModifiers(form, mark.prefix.decorator, mark.prefix.restricted, mark.suspension, mark.exported);
-        if (!this.scanner.kind().same(tokenColon)) return failure(this.scanner, reports, "Colon", "Result");
-        if (!this.scanner.scan(reports)) return false;
-        if (!readResult(this.scanner, events, reports, 0)) return false;
+        if (result !== null) {
+            const required = form.same(routineRequirement);
+            const member = required || form.same(routineMethod) || form.same(routineStaticMethod);
+            const charge = required ? chargeInterface : chargeClass;
+            if (member && !reports.admitNodes(charge, 1, this.scanner.span())) return false;
+            if (!this.scanner.scan(reports) || !readResult(this.scanner, events, reports, 0)) return false;
+        }
         if (this.external) {
             if (!this.ended(form.same(routineFunction), reports)) return false;
             const end = this.scanner.kind().same(tokenSemicolon) ? this.scanner.end() : events.lastEnd();
@@ -184,7 +186,7 @@ export class Members {
     private operator(this: mut<Members>, mark: Opening, events: mut<Completions>, reports: mut<Reports>): boolean {
         const open = this.scanner.start();
         const key = events.count();
-        if (!reports.admitNodes(chargeClass, 6, this.scanner.span()) || !this.scanner.scan(reports)) return false;
+        if (!reports.admitNodes(chargeClass, 5, this.scanner.span()) || !this.scanner.scan(reports)) return false;
         if (!word(this.scanner.kind()) || reserved(this.scanner)) {
             return failure(this.scanner, reports, "BindingName", "Class");
         }
@@ -307,7 +309,6 @@ export class Members {
             return this.construction(mark, events, reports);
         }
         if (!frozen && (shared || this.scanner.kind().same(tokenLParen) || this.scanner.kind().same(tokenLess))) {
-            if (!reports.admitNodes(chargeClass, 1, name)) return false;
             if (this.external && mark.prefix.restricted) return unsupported(this.scanner, reports, "Class");
             if (!this.callable(shared ? routineStaticMethod : routineMethod, mark, name, events, reports)) return false;
             return this.next(reports);
@@ -319,7 +320,7 @@ export class Members {
     requirement(this: mut<Members>, events: mut<Completions>, reports: mut<Reports>): boolean {
         const first = events.count();
         const name = this.scanner.span();
-        if (!reports.admitNodes(chargeInterface, 3, name) || !memberBinding(this.scanner, events, reports)) return false;
+        if (!reports.admitNodes(chargeInterface, 2, name) || !memberBinding(this.scanner, events, reports)) return false;
         return this.callable(routineRequirement, new Opening(name.start(), first, plain, false, null), name, events, reports);
     }
 }
