@@ -131,7 +131,7 @@ export function callable(bindings: Bindings, site: CallableSite, types: mut<Type
     const data = syntax.production(node);
     const inputs = inputRange(syntax, node);
     if (inputs === null) throw new Error("Expected callable");
-    const output = is<Routine>(data) ? data.result.of(node) : is<FunctionType>(data) ? data.result.of(node) : null;
+    const output = is<Routine>(data) ? data.written().of(node) : is<FunctionType>(data) ? data.result.of(node) : null;
     const result = output === null ? types.primitive(kindVoid) : annotations.get(output);
     if (result === null) return null;
     let items = new ParameterList();

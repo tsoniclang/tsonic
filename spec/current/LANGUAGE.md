@@ -189,7 +189,7 @@ followed by an expression starter is an error (`SYN12`) at that token.
 The decision uses tokens alone, even in a `void` function.
 
 Expression starters are names, string and numeric literals, templates, `true`, `false`,
-`null`, `this`, `new`, `await`, `(`, `[`, `!`, `~`, `+` and `-`. Apply the usual
+`null`, `this`, `new`, `await`, `(`, `[`, `{`, `!`, `~`, `+` and `-`. Apply the usual
 contextual declaration rule first. Plain `using` followed on the same line
 by a binding name begins a declaration, while `using(` starts an expression.
 

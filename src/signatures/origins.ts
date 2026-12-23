@@ -3,7 +3,7 @@ import { TypeApplication, TypeSequence, GroupedType, UnionType, FunctionType } f
 import { type Primitive, typeNameRole, primitiveSelfType } from "../syntax/leaves.js";
 import { Identifier } from "../syntax/production.js";
 import { Arrow } from "../syntax/expression.js";
-import { sequenceOriginMap } from "../syntax/declaration-roles.js";
+import { sequenceRecord } from "../syntax/declaration-roles.js";
 import { Constructor, Routine, Field } from "../syntax/declaration.js";
 import { parameters as inputRange } from "../names/inputs.js";
 import { type TypeId, type ParameterList, type PassingMode } from "../types/type-rows.js";
@@ -106,7 +106,6 @@ class OriginMaps {
         if (this.maps.insert(term.position, 0, 0) === null) {
             const count = syntax.childCount(term);
             if (!reports.admitWork(chargeHeaders, count, syntax.span(term))) return null;
-            if (count === 0) return invalid(syntax, term, reports);
             for (let slot: uint32 = 0; slot < count; slot += 1) {
                 const entry = syntax.child(term, slot);
                 const name = syntax.child(entry, 0);
@@ -176,7 +175,7 @@ export class CallableOrigins {
         let annotation: NodeId | null = null;
         if (is<Constructor>(kind)) annotation = signature;
         if (is<Arrow>(kind) && kind.annotation !== null) annotation = kind.annotation.of(signature);
-        if (is<Routine>(kind)) annotation = kind.result.of(signature);
+        if (is<Routine>(kind)) annotation = kind.written().of(signature);
         if (is<FunctionType>(kind)) annotation = kind.result.of(signature);
         if (annotation === null) throw new Error("Missing declared result");
         return annotation;
@@ -314,7 +313,7 @@ export function resultBinding(bindings: Bindings, types: mut<Types>, positions: 
         const start: uint32 = constructing ? 1 : 0;
         for (let step: uint32 = start; step < path.fields.count() && selected !== null; step += 1) {
             const item = syntax.production(selected);
-            if (!is<TypeSequence>(item) || !item.role.same(sequenceOriginMap)) break;
+            if (!is<TypeSequence>(item) || !item.role.same(sequenceRecord)) break;
             selected = maps.select(bindings, selected, path.fields.at(step), reports);
             if (reports.stopped()) return null;
         }

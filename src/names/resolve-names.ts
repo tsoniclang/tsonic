@@ -1,28 +1,28 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { issueBIND01, issueBIND02, issueLINK03, issueLINK06, issueLINK10, issueOP01, issueSIG08,
-    issueSIG10 } from "../diagnostics/codes.js";
+import { issueBIND01, issueBIND02, issueLINK03, issueLINK06, issueLINK10, issueOP01, issueSIG10 } from "../diagnostics/codes.js";
 import { chargeBinding } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { Siblings } from "../syntax/children.js";
 import { Constructor, Contract, Parameter, Routine } from "../syntax/declaration.js";
-import { contractClass, ordinaryParameter, routineMethod, sequenceOriginMap,
-    sequenceTypeArguments } from "../syntax/declaration-roles.js";
+import { contractClass, ordinaryParameter, routineMethod, sequenceTypeArguments } from "../syntax/declaration-roles.js";
 import { Arrow, Call, Member } from "../syntax/expression.js";
 import { constructorNameRole, decoratorNameRole, literalThis, operatorBaseName, typeHeadName,
     openExtent, StaticAtom, typeNameRole, valueNameRole, type Literal } from "../syntax/leaves.js";
 import type { Node, NodeId, NodeList } from "../syntax/node.js";
 import { operatorKey } from "../syntax/operators.js";
 import { Identifier } from "../syntax/production.js";
-import { Block, ForEach, ForLoop, Handler } from "../syntax/statement.js";
+import { Block, CaseTest, ForEach, ForLoop, Handler } from "../syntax/statement.js";
 import type { Span } from "../source/span.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ArrayType, GroupedType, TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
 import { ambientType, ambientValue, missingValue, unknownName } from "./ambient-names.js";
 import { valueRole, type CoreDeclaration } from "./core.js";
 import { nameId, spelling, type Declaration, type DeclarationId, pointed, type PointedName } from "./declaration.js";
+import { hasParts } from "./destructuring.js";
+import { distinctFields, namesFields } from "./fields.js";
 import { parameters, typeParameters } from "./inputs.js";
 import { MissingMember, type Links } from "./links.js";
 import { LexicalNames, Region } from "./locals.js";
@@ -429,18 +429,20 @@ export class Resolver {
             this.arrows.pop();
         }
         let scope = site;
-        const arrow = this.pendingArrow;
-        if (arrow !== null) {
-            const data = syntax.production(arrow);
-            if (is<Arrow>(data) && data.body.of(arrow).same(site)) {
-                if (!this.locals.enter(syntax, this.rows.inputs, new Region(owner, arrow), arrow, this.reports)) return false;
-                this.arrows.append(arrow);
-                this.pendingArrow = null;
-                scope = arrow;
-            }
+        // The defaults of the inputs already see the inputs.
+        const pending = this.pendingArrow;
+        if (pending !== null) {
+            if (!this.locals.enter(syntax, this.rows.inputs, new Region(owner, pending), pending, this.reports)) return false;
+            this.arrows.append(pending);
+            this.pendingArrow = null;
         }
         const data = syntax.production(site);
         if (!is<Block>(data) && !is<ForLoop>(data) && !is<ForEach>(data)) return true;
+        if (this.arrows.count() !== 0) {
+            const last = this.arrows.at(this.arrows.count() - 1);
+            const arrow = syntax.production(last);
+            if (is<Arrow>(arrow) && arrow.body.of(last).same(site)) scope = last;
+        }
         const handler = this.pendingCatch;
         if (handler !== null) {
             if (!this.locals.enter(syntax, this.rows.inputs, new Region(owner, handler), handler, this.reports)) return false;
@@ -450,22 +452,26 @@ export class Resolver {
         return this.locals.enter(syntax, this.rows.inputs, new Region(owner, scope), site, this.reports);
     }
 
-    private parameterNames(this: mut<Resolver>, site: NodeId): boolean {
+    private parameterNames(this: mut<Resolver>, owner: DeclarationId, site: NodeId): boolean {
         const syntax: borrow<Syntax> = this.syntax;
         const list = parameters(syntax, site);
         if (list === null) return true;
         for (let slot: uint32 = 0; slot < list.count; slot += 1) {
             const name = syntax.child(syntax.child(site, list.first + slot), 0);
+            if (hasParts(syntax, name)) continue;
             const prior = this.rows.inputs.parameters.insert(site.position, nameId(syntax, name).position, slot);
             if (prior === null || is<Arrow>(syntax.production(site))) continue;
             const first = syntax.child(syntax.child(site, list.first + prior), 0);
             if (!this.reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(first)))) return false;
         }
-        return true;
+        const data = syntax.production(site);
+        if (!is<Routine>(data) && !is<Constructor>(data)) return true;
+        return this.locals.enter(syntax, this.rows.inputs, new Region(owner, site), site, this.reports);
     }
 
     private parameter(this: mut<Resolver>, owner: DeclarationId, name: NodeId): boolean {
         const syntax: borrow<Syntax> = this.syntax;
+        if (hasParts(syntax, name)) return true;
         const binder = this.rows.inputs.staticParameter(syntax, owner, nameId(syntax, name));
         if (binder === null || !binder.owner.same(owner)) return true;
         return this.reports.report(Finding.plain(issueBIND01, syntax.span(name), syntax.span(syntax.child(binder.site, 0))));
@@ -484,23 +490,23 @@ export class Resolver {
         if (this.rows.inputs.origins.lookup(site.position, 0) !== null) return true;
         const data = this.syntax.production(site);
         if (is<Identifier>(data)) return this.identifier(owner, site, data);
+        if (namesFields(data) && !distinctFields(this.syntax, site, this.reports)) return false;
         if (is<Literal>(data) && data.same(literalThis)) return this.receiver(owner, site);
         if (is<Arrow>(data)) this.markArrow(site, data);
         else if (is<Member>(data)) return this.member(owner, site, data);
         else if (is<Handler>(data)) this.pendingCatch = site;
         else if (is<Call>(data)) this.markCall(owner, site, data);
-        else if (is<TypeApplication>(data)) this.wildcards(site, data.inputs);
+        else if (is<CaseTest>(data) && !data.shape) {
+            this.patternCall = site;
+            this.patternEnd = this.syntax.subtreeEnd(site);
+        } else if (is<TypeApplication>(data)) this.wildcards(site, data.inputs);
         else if (is<ArrayType>(data)) this.array(owner, site, data);
         else if (is<TypeSequence>(data)) {
-            if (data.role.same(sequenceOriginMap)) {
-                if (!this.reports.report(Finding.plain(issueSIG08, this.syntax.span(site), null))) return false;
-                return this.origin(site, site);
-            }
             if (data.role.same(sequenceTypeArguments)) this.typeArguments(owner, site);
         } else if (is<Parameter>(data) && data.role.same(ordinaryParameter)) {
             return this.parameter(owner, data.name.of(site));
         }
-        return this.parameterNames(site);
+        return this.parameterNames(owner, site);
     }
 
     // The source of the language comes last, and only if a name of the program leads there.
