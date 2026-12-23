@@ -282,7 +282,13 @@ An operation reads or changes the place that it names. To **reach** a place is t
 
 A `Pin` is a **shallow read** of the place, and then holds it.
 
-- **The read.** The loans on the way are used, so they must be valid here, as for every access: a target may look for the place now. Then the pin ends each loan for change that refers to the place or to something around it, or to a cell on the way or something around that. The loans on the way are the exception, as for every access. The read is shallow: a loan for change of something deeper stays, and so does every loan for reading.
+- **The read.** The loans on the way are used, so they must be valid here, as for every access: a target may look for the place now. Then the pin ends each loan for change that refers to the place or to something around it, or to a cell on the way or something around that. The loans on the way are the exception, as for every access. The read is shallow: a loan for change of something deeper stays, and so does every loan for reading. This is so if the place is written with fields only. An index before it reads the count of the list, because `a[i]` does so ([part 17](17-arrays.md)), and that ends a loan for change of anything in the list:
+
+  ```ts
+  let p: mut<int32> = xs[0].n;   // xs: K[]
+  xs[0].m = 7;
+  p = 5;          // LOAN02: the index in the line before has read the count
+  ```
 - **The hold.** The pin makes an entry that is neither read nor changed but **held**. Its region is the place, and its set is as for a borrow. A change breaks it if it is of the place or of something around it, or of a loan on the way or something around that, however deep this loan lies. A change inside of the place does not. These are two questions: the depth of two places is compared only if they lie in the same storage. The `Unpin` reports each operation that has broken the pin itself, with the operation that made the pin as the related site: ACCESS03 at `s` for `s.red = reset(s)`. If the same operation has broken a loan on the way, the access of the place reports that one.
 
 Ownership ignores both operations.

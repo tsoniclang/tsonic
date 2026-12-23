@@ -33,7 +33,7 @@ import { accessibleField, divisible, fieldCount, fieldPlace, fieldType, lends, p
 import { Gathering } from "./pattern-records.js";
 import { constantNames, Facing, itemAt, moduleNames, partsAt, Steps, type Taker, taken, variableNames } from "./pattern-steps.js";
 import { refine } from "./places.js";
-import { checkExpression, checkFallback } from "./spine.js";
+import { checkExpression } from "./spine.js";
 import { halvesOf, Halving, splits } from "./splits.js";
 import { Expecting, type Sequence, Unpacking } from "./statements.js";
 import { resolve } from "./static.js";
@@ -245,7 +245,7 @@ export class Naming {
     // The part or its default.
     private chosen(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, node: NodeId, choice: Coalesce, reports: mut<Reports>): void {
         const whole = new Request(node, null, false, false);
-        const id = checkFallback(context, rows, new Fallback(choice, whole), reports);
+        const id = checkExpression(context, rows, new Fallback(choice, whole), reports);
         if (id === null) this.steps.sound = false;
         else this.target(context, rows, node, id, reports);
     }

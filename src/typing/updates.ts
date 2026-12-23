@@ -22,7 +22,7 @@ import { arithmetic, ArithmeticRequest, shiftInRange } from "./operators.js";
 import { uncertain } from "./releases.js";
 import { fixedInput, operatorOverloads, type Overloads } from "./overloads.js";
 import { Peers } from "./peers.js";
-import { checkExpression, checkOperator } from "./spine.js";
+import { checkExpression } from "./spine.js";
 import { Combine, Extend, Update } from "./statements.js";
 import { Grant } from "./transfers.js";
 
@@ -110,7 +110,7 @@ export class CompoundWrite implements ImplicitlyCopyable {
     private declared(context: mut<Context>, rows: mut<TypedRows>, overloads: Overloads, right: ExpressionId | null,
         reports: mut<Reports>): Combine | null {
         const use = new OperatorUse(operatorSite(this.node, false), overloads, this.place, right);
-        const call = checkOperator(context, rows, use, reports);
+        const call = checkExpression(context, rows, use, reports);
         if (call === null) return null;
         const result: TypedExpression = rows.expressions.at(call);
         if (is<Faulty>(result.meaning)) return null;

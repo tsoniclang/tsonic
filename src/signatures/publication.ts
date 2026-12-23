@@ -59,12 +59,8 @@ export class ClassHeader implements ImplicitlyCopyable {
 
 export class InterfaceHeader implements ImplicitlyCopyable {
     readonly self: TypeId;
-    readonly value: TypeId | null;
 
-    constructor(self: TypeId, value: TypeId | null) {
-        this.self = self;
-        this.value = value;
-    }
+    constructor(self: TypeId) { this.self = self; }
 }
 
 export class FieldHeader implements ImplicitlyCopyable {

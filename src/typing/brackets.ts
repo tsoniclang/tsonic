@@ -1,4 +1,5 @@
 import { IdList } from "../base/id-list.js";
+import { ungroup } from "../names/resolution.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
@@ -14,7 +15,6 @@ import type { TypeId, TypeRow } from "../types/type-rows.js";
 import { misfit } from "./alternatives.js";
 import { arrayOf, asked, countOf } from "./arrays.js";
 import type { TypedRows } from "./body.js";
-import { ungroup } from "./calls.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
 import type { Inference } from "./inference.js";

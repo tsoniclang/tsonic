@@ -1,6 +1,7 @@
 import { IdList } from "../base/id-list.js";
+import { onlyArgument } from "./callee.js";
 import { indexLimit } from "./bounds.js";
-import { issueCALL02, issueINDEX02, issueSIG03 } from "../diagnostics/codes.js";
+import { issueCALL02, issueINDEX02 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -162,12 +163,8 @@ export function measured(context: mut<Context>, element: TypeId, count: uint32):
 export function factory(context: mut<Context>, node: NodeId, callee: NodeId, list: NodeId | null,
     reports: mut<Reports>): Collection | null {
     const syntax = context.bindings.syntax();
-    const count: uint32 = list === null ? 0 : syntax.childCount(list);
-    if (list === null || count !== 1) {
-        reports.report(Finding.difference(issueSIG03, syntax.span(list ?? callee), null, 1, count));
-        return null;
-    }
-    const argument = syntax.child(list, 0);
+    const argument = onlyArgument(syntax, callee, list, reports);
+    if (argument === null) return null;
     if (!resolve(context, argument, reports)) return null;
     const extent = context.headers.typeAt(argument);
     if (extent === null) return null;

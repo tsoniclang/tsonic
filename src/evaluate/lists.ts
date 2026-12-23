@@ -13,7 +13,7 @@ import { Scalar } from "../types/value.js";
 import type { Account } from "./account.js";
 import { Discarding, Draining, Shrinking } from "./activity.js";
 import { copyOf, isUnion, valueOf, zeroOf } from "./constants.js";
-import { give, present, Spot, take, lentConstant } from "./location.js";
+import { give, present, Spot, take, lentConstant, inputOf, resultOf } from "./location.js";
 import type { Machine } from "./machine.js";
 import type { Source } from "./source.js";
 import { CellPlace, ConstantPlace, type Location, type ObjectId, ObjectMark, plainCell, placeOf, SlicePlace,
@@ -71,13 +71,13 @@ class ListCall {
 
     // Null if the account does not have enough.
     private input(machine: mut<Machine>, source: Source, account: mut<Account>, position: uint32): Cell | null {
-        const taken = this.code.body.rows.taken.at(this.code.body.rows.pool.at(this.call.inputs, position));
+        const taken = inputOf(this.code, this.call, position);
         return take(machine, source, account, this.code, taken);
     }
 
     // What the first input refers to.
     private receiver(machine: mut<Machine>, source: Source, account: mut<Account>): Location | null {
-        const taken = this.code.body.rows.taken.at(this.code.body.rows.pool.at(this.call.inputs, 0));
+        const taken = inputOf(this.code, this.call, 0);
         const cell = lentConstant(taken, readPassing) ?? take(machine, source, account, this.code, taken);
         return cell === null ? null : location(cell);
     }
@@ -91,9 +91,7 @@ class ListCall {
     }
 
     private result(machine: mut<Machine>, cell: Cell): void {
-        const slot = this.call.result;
-        if (slot === null) throw new Error("The operation has no result");
-        give(machine, slot, cell);
+        give(machine, resultOf(this.call), cell);
     }
 
     private add(machine: mut<Machine>, source: Source, account: mut<Account>, list: ObjectId): void {
@@ -104,8 +102,7 @@ class ListCall {
     // The last element, or `null`.
     private pop(machine: mut<Machine>, source: Source, list: ObjectId): void {
         const count = machine.memory.count(list);
-        const slot = this.call.result;
-        if (slot === null) throw new Error("The operation has no result");
+        const slot = resultOf(this.call);
         if (count === 0) {
             const type = this.code.body.rows.slots.at(slot).type;
             const nothing = zeroOf(source.types(), type);
@@ -169,7 +166,7 @@ class ListCall {
             this.shrink(machine, list, count);
             return false;
         }
-        const taken = this.code.body.rows.taken.at(this.code.body.rows.pool.at(this.call.inputs, 2));
+        const taken = inputOf(this.code, this.call, 2);
         const loan = is<Id<Slot>>(taken) ? take(machine, source, account, this.code, taken) : plainCell(new ConstantPlace(taken));
         if (loan === null) return true;
         const spot = new Spot(location(loan), loan.arm);

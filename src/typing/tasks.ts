@@ -6,7 +6,6 @@ import type { TypedRows } from "./body.js";
 import { type Fork, forked } from "./narrowing.js";
 import { move, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { ArrayLiteral, Binary, RecordLiteral, Unary } from "../syntax/expression.js";
-import type { CoreDeclaration } from "../names/core.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Invocation, LiteralInput } from "./calls.js";
@@ -205,12 +204,10 @@ export class Arms {
 
 export class Require implements ImplicitlyCopyable {
     readonly node: NodeId;
-    readonly operation: CoreDeclaration;
     readonly first: uint32;
 
-    constructor(node: NodeId, operation: CoreDeclaration, first: uint32) {
+    constructor(node: NodeId, first: uint32) {
         this.node = node;
-        this.operation = operation;
         this.first = first;
     }
 }

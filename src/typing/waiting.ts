@@ -1,10 +1,11 @@
 import { CoreDeclaration } from "../names/core.js";
+import { ungroup } from "../names/resolution.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
 import { ArrayLiteral, Arrow, Call, Construct } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import { complete, hasLonger } from "./arrows.js";
 import { PartialCall } from "./callee.js";
-import { type Invocation, ungroup } from "./calls.js";
+import { type Invocation } from "./calls.js";
 import { ArrowSite } from "./captures.js";
 import type { Context } from "./context.js";
 import { writtenNumber, type WrittenNumber } from "./literals.js";

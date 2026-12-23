@@ -166,6 +166,24 @@ $ check
 ! packages/words/src/index.x.ts FILE02 The library is made for several targets and has a file for one of them.
 = 1
 
+== a library for several targets has no rules for functions of one of them
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+words@1 packages/words
+-- src/main.ts
+import { one } from "acme";
+export function main(): void { one(); }
+-- packages/words/tsonic.json
+{ "name": "acme", "targets": ["x", "y"] }
+-- packages/words/src/index.ts
+export declare function one(): int32;
+-- packages/words/src/index.rules.json
+{ "one": { "fails": false, "thread": "any", "requires": "nothing" } }
+$ check
+! packages/words/src/index.rules.json FILE02 The library is made for several targets and has rules for functions of one of them.
+= 1
+
 == the settings of a library have mistakes
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }

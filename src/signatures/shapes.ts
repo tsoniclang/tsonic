@@ -6,7 +6,7 @@ import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import { Field } from "../syntax/declaration.js";
-import { kindNominal, kindRecord, kindUnion, kindVariable } from "../types/domains.js";
+import { kindNominal, kindRecord, kindVariable } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { Headers } from "./completed.js";
@@ -30,21 +30,12 @@ function offered(bindings: Bindings, headers: Headers, field: DeclarationId): bo
     return is<Field>(declaration) && !declaration.restricted && is<FieldHeader>(header) && header.access.value();
 }
 
-// The members of a union, or the type itself.
-function memberCount(types: Types, type: TypeId): uint32 {
-    return types.kind(type).same(kindUnion) ? types.alternativeCount(type) : 1;
-}
-
-function memberAt(types: Types, type: TypeId, position: uint32): TypeId {
-    return types.kind(type).same(kindUnion) ? types.alternative(type, position) : type;
-}
-
 // Forms the types of all public fields of the members, so that the questions below have an answer. False if a limit stops it
 // or a type cannot be formed.
 export function prepareShape(bindings: Bindings, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
-    const count = memberCount(headers.types(), type);
+    const count = headers.types().memberCount(type);
     for (let position: uint32 = 0; position < count; position += 1) {
-        const member = memberAt(headers.types(), type, position);
+        const member = headers.types().member(type, position);
         if (!headers.types().kind(member).same(kindNominal)) continue;
         const owner = headers.types().nominalOwner(member);
         const width = bindings.fieldCount(owner);
@@ -96,9 +87,9 @@ export function hasShape(bindings: Bindings, headers: Headers, type: TypeId, sha
 
 // Whether a value of the type has the fields in any case: each member of a union has the shape.
 export function membersHaveShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): boolean {
-    const count = memberCount(headers.types(), type);
+    const count = headers.types().memberCount(type);
     for (let position: uint32 = 0; position < count; position += 1) {
-        const member = memberAt(headers.types(), type, position);
+        const member = headers.types().member(type, position);
         if (!hasShape(bindings, headers, member, shape)) return false;
     }
     return true;
@@ -107,9 +98,9 @@ export function membersHaveShape(bindings: Bindings, headers: Headers, type: Typ
 // The members of the type that have the shape, in their order.
 export function membersWithShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): IdList<TypeRow> {
     let found = new IdList<TypeRow>();
-    const count = memberCount(headers.types(), type);
+    const count = headers.types().memberCount(type);
     for (let position: uint32 = 0; position < count; position += 1) {
-        const member = memberAt(headers.types(), type, position);
+        const member = headers.types().member(type, position);
         if (hasShape(bindings, headers, member, shape)) found.append(member);
     }
     return move(found);

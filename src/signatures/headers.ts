@@ -1,5 +1,5 @@
 import { routineRequirement, routineMethod, contractInterface } from "../syntax/declaration-roles.js";
-import { is, move, Error, type origins, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { is, move, Error, type origins, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Headers, Members } from "./completed.js";
 import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, Declarations, FieldHeader,
     InterfaceHeader, OpenFunction, type Header } from "./publication.js";
@@ -27,10 +27,9 @@ import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { RulesId } from "../source/external.js";
-import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Types } from "../types/formation.js";
-import { type SubstitutionMark } from "../types/requirements.js";
 import { BinderDomain, ConstantAnswer, Failed, Finished, HeaderInputs, NeedConstant, NeedHeader, Refused,
     type HeaderId, type HeaderState, type HeaderTask, type Pending, type PrerequisiteAnswer, ownerOf } from "./inputs.js";
 import { Witnesses } from "./interfaces.js";
@@ -40,18 +39,6 @@ import { givesValue, inferable, inferredSignature, outcome, ReturnSource } from 
 import { Applications } from "./applications.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
 import { SignatureFormation } from "./annotations.js";
-
-export class HeaderMark implements ImplicitlyCopyable {
-    readonly obligations: SubstitutionMark;
-    readonly annotations: uint32;
-    readonly claimed: uint32;
-
-    constructor(formation: mut<SignatureFormation>, claimed: uint32) {
-        this.claimed = claimed;
-        this.obligations = formation.substitutions.mark();
-        this.annotations = formation.mark();
-    }
-}
 
 export class HeaderTasks {
     private rows: Declarations;
@@ -75,18 +62,6 @@ export class HeaderTasks {
     editFormation(this: mut<HeaderTasks>): mut<SignatureFormation> {
         this.signatures.requireOpen();
         return this.signatures;
-    }
-
-    mark(this: mut<HeaderTasks>): HeaderMark {
-        const claimed = rowCount(this.claimed);
-        return new HeaderMark(this.editFormation(), claimed);
-    }
-
-    rewind(this: mut<HeaderTasks>, mark: HeaderMark): void {
-        while (rowCount(this.claimed) > mark.claimed) popRow(this.claimed);
-        let formation = this.editFormation();
-        formation.substitutions.rewind(mark.obligations);
-        formation.rewind(mark.annotations);
     }
 
     declare(this: mut<HeaderTasks>, bindings: Bindings, order: DeclarationList, reports: mut<Reports>): boolean {
@@ -141,8 +116,7 @@ export class HeaderTasks {
             const type = this.signatures.annotations.get(definition);
             if (type === null) throw new Error("Missing aggregate type");
             if (data.role.same(contractInterface)) {
-                const value = this.signatures.annotations.interfaceType(id);
-                this.rows.publish(id, new InterfaceHeader(type, value));
+                this.rows.publish(id, new InterfaceHeader(type));
             } else {
                 const fields = bindings.fieldCount(id);
                 this.rows.publish(id, new ClassHeader(type, fields, bindings.hasReferenceDecorator(id), ruleOf(bindings, id)));

@@ -156,7 +156,6 @@ export async function probes() {
             const type = m.owner === "TypeList" ? "IdList<TypeRow>"
                 : m.owner === "TypeId" ? "Id<TypeRow>"
                 : m.owner === "DeclarationId" ? "Id<Declaration>"
-                : m.owner === "ScopeId" ? "Id<Scope>"
                 : m.owner === "ModuleId" ? "Id<ModuleKey>" : "Id<Node>";
             lines.push(body(m).replace("new " + m.owner + "(", "new " + type + "("));
         } else lines.push(body(m));

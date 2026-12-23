@@ -12,19 +12,16 @@ import { contractInterface, routineStaticMethod } from "../syntax/declaration-ro
 import type { NodeId } from "../syntax/node.js";
 import type { SlotOperator } from "../syntax/operators.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { CoreId } from "./core.js";
 import { Declaration, type DeclarationId, definitionName, nameId, spelling } from "./declaration.js";
 import { hasParts } from "./destructuring.js";
 import { Heads } from "./heads.js";
 import { DeclaredType, Families, Family } from "./symbol.js";
 
 export class OperatorGroup implements ImplicitlyCopyable {
-    readonly table: CoreId;
     readonly slot: SlotOperator;
     readonly family: Family;
 
-    constructor(table: CoreId, slot: SlotOperator, family: Family) {
-        this.table = table;
+    constructor(slot: SlotOperator, family: Family) {
         this.slot = slot;
         this.family = family;
     }
@@ -42,13 +39,13 @@ export class Operators {
     }
 
     register(this: mut<Operators>, heads: mut<Heads>, owner: DeclarationId, method: DeclarationId,
-        slot: SlotOperator, table: CoreId): void {
+        slot: SlotOperator): void {
         const next = rowCount(this.groups);
         const known = this.byOwner.insert(owner.position, slot.position, next);
-        if (known === null) appendRow(this.groups, new OperatorGroup(table, slot, Family.single(method)));
+        if (known === null) appendRow(this.groups, new OperatorGroup(slot, Family.single(method)));
         else {
             const family = heads.families.extend(rowAt(this.groups, known).family, method);
-            replaceRow(this.groups, known, new OperatorGroup(table, slot, family));
+            replaceRow(this.groups, known, new OperatorGroup(slot, family));
         }
         this.byMethod.insert(method.position, 0, known ?? next);
     }

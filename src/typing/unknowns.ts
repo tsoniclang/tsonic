@@ -1,11 +1,12 @@
 // The two operations around an `Unknown` whose types are not fixed: what goes in, and the number type that is asked for.
-import { issueFIELD04, issueRESOURCE01, issueSIG03, issueUNKNOWN01 } from "../diagnostics/codes.js";
+import { issueFIELD04, issueRESOURCE01, issueUNKNOWN01 } from "../diagnostics/codes.js";
+import { onlyArgument } from "./callee.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { IdList } from "../base/id-list.js";
 import { spelling } from "../names/declaration.js";
 import { shareable } from "../names/standard.js";
-import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
 import { crosses } from "../signatures/categories.js";
 import { ClassHeader } from "../signatures/publication.js";
 import type { NodeId } from "../syntax/node.js";
@@ -22,12 +23,8 @@ import { Grant } from "./transfers.js";
 // The type `N` of `v.asNumber<N>()`. `list` has the type arguments, and `callee` is what stands before them.
 export function numberNamed(context: mut<Context>, callee: NodeId, list: NodeId | null, reports: mut<Reports>): TypeId | null {
     const syntax = context.bindings.syntax();
-    const count: uint32 = list === null ? 0 : syntax.childCount(list);
-    if (list === null || count !== 1) {
-        reports.report(Finding.difference(issueSIG03, syntax.span(list ?? callee), null, 1, count));
-        return null;
-    }
-    const argument = syntax.child(list, 0);
+    const argument = onlyArgument(syntax, callee, list, reports);
+    if (argument === null) return null;
     const type = argumentAt(context, argument, reports);
     if (type === null || context.headers.types().kind(type).numeric()) return type;
     const site = context.bindings.syntax().span(argument);

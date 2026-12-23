@@ -5,7 +5,7 @@ import { bound, resolved } from "../fixtures/declarations.ts";
 
 const duplicateText = "export function main(): void {}\nfunction main(): void {}\nfunction main(): boolean {}";
 
-test("binds declarations, scopes and export links in authored order", () => {
+test("binds declarations and export links in authored order", () => {
     const { syntax, bindings } = bound("function helper(): void {}\nexport function main(): void {}\n");
     const helper = bindings.declarationAt(0);
     const main = bindings.declarationAt(1);
@@ -16,7 +16,6 @@ test("binds declarations, scopes and export links in authored order", () => {
     for (const id of [helper, main]) {
         const body = syntax.child(bindings.definition(id), 2);
         assert.equal(bindings.ownerOf(body)?.position, id.position);
-        assert.notEqual(bindings.scopeOf(body).position, bindings.scopeOf(bindings.definition(id)).position);
     }
     const helperName = syntax.nameId(bindings.nameNode(helper));
     const helperNameFamily = bindings.family(helperName);

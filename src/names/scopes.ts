@@ -10,14 +10,14 @@ import type { Syntax } from "../syntax/tree.js";
 import { missingValue } from "./ambient-names.js";
 import type { CaptureUse } from "./captures.js";
 import type { Closure } from "./closure.js";
-import type { CoreCatalog, CoreDeclaration } from "./core.js";
-import { exported, nameId, type DeclarationId, type ScopeId, type Declaration } from "./declaration.js";
+import type { CoreDeclaration } from "./core.js";
+import { exported, nameId, type DeclarationId, type Declaration } from "./declaration.js";
 import { hasParts } from "./destructuring.js";
 import { Links } from "./links.js";
 import { Declarations, type OperatorGroup } from "./members.js";
 import { Resolution } from "./resolution.js";
 import { Resolver } from "./resolve-names.js";
-import { Family, type InputSource, type NamedLink, type StaticInput, type TypeBinding, type TypeTarget,
+import { Family, type InputSource, type StaticInput, type TypeBinding, type TypeTarget,
     type ValueBinding } from "./symbol.js";
 
 export class Bindings {
@@ -34,14 +34,11 @@ export class Bindings {
     }
 
     syntax(): borrow<Syntax> { return this.tree; }
-    core(): borrow<CoreCatalog> { return this.declared.heads.core; }
 
     captureCount(arrow: NodeId): uint32 { return this.rows.captures.count(arrow); }
 
     capture(arrow: NodeId, index: uint32): CaptureUse { return this.rows.captures.at(arrow, index); }
 
-    link(site: NodeId): NamedLink | null { return this.symbols.link(site); }
-    broken(name: NameId, external: boolean): boolean { return this.symbols.broken(name, external); }
     family(name: NameId): Family | null {
         const value = this.symbols.value(this.declared.heads, name, false);
         return is<Family>(value) ? value : null;
@@ -74,7 +71,6 @@ export class Bindings {
 
     exportSite(name: NameId): NodeId | null { return this.symbols.exportSite(this.tree, this.declared.heads, name); }
 
-    scopeCount(): uint32 { return this.rows.scopes.count(); }
     count(): uint32 { return this.declared.rows.count(); }
 
     declarationAt(position: uint32): DeclarationId {
@@ -120,7 +116,6 @@ export class Bindings {
     }
 
     ownerOf(node: NodeId): DeclarationId | null { return this.rows.owners.at(node); }
-    scopeOf(node: NodeId): ScopeId { return this.rows.scopes.at(node); }
 
     wildcardOwner(site: NodeId): NodeId | null { return this.rows.inputs.wildcard(site); }
 
@@ -200,7 +195,6 @@ export class Bindings {
         if (actual === null || !actual.same(owner)) throw new Error("Value outside declaration");
         return this.value(node);
     }
-
 }
 
 export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null {

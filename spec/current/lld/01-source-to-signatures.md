@@ -11,7 +11,7 @@ A project can contain files that no root reaches. Check the inventory first. The
 | Admission | Source records, roots, package routes, descriptions, statements and limits | The admitted rows (`Admitted`), an input issue or the first refusal |
 | `Discovery.close` | Admitted project, selected roots, module paths and reports | Ordered `Syntax` and the edges in the closure, or refusal |
 | `parseModule` | One owned `UnitSource` and reports | A `ParsedFile` with its cursor and completeness bit, or refusal |
-| `bindProject` | Owned syntax, closure and reports | `Bindings` with declarations, scopes, links and resolved references |
+| `bindProject` | Owned syntax, closure and reports | `Bindings` with declarations and resolved references |
 | `resolveHeaders` | Bindings and reports | `Headers` with interned types, header tasks, claims and checked signatures |
 | Finish pending headers | Ready prerequisite and its typed constant value, or a failed prerequisite | Completed header or a recorded failure, with dependants made ready |
 
@@ -159,7 +159,7 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | names/locals | Visible heads, shadow log, scope exit, and names that are declared twice in one region | flow liveness |
 | names/captures | Ordered uses through intervening arrows and lexical receivers | deciding copy, borrow or escape |
 | names/inputs | Bind type parameters, static inputs, origin names and wildcard sites | evaluating an extent |
-| names/resolution | The answers of the resolver for each occurrence | finding them |
+| names/resolution | The answers of the resolver for each occurrence, and the expression inside its parentheses | finding them |
 | names/resolve-names | Walk occurrences in source order and record type and value answers | skipping unreachable code |
 | names/type-order | Iterative dependency order for aliases and constraints | rejecting a recursive function |
 | names/scopes | `bindProject`, immutable queries over the finished tables | modifying a declaration in a later stage |
@@ -176,14 +176,14 @@ Closing a production consumes a suffix of roots. For a child ending at postorder
 | --- | --- | --- |
 | types/domains | Numeric and primitive domains, library arity, atomics and conversions | resolving a spelling |
 | types/keys | which types are keys of a map, how a key is passed, and whether an operation exists for a type | reporting a wrong key |
-| types/operators | Arithmetic policy, scalar faults and selected numeric and comparison descriptors | syntax lookup |
+| types/operators | Arithmetic policy, scalar faults and selected numeric and comparison descriptors, and the operator behind an order | syntax lookup |
 | types/operations | One constant for each operation of a type of the library: how inputs are passed, whether it fails, what it does with elements | names of members |
 | types/type-names | Display names for types and scalar domains | equality by display name |
 | types/type-text | the text of a whole type for people, also of an open one; it asks for the names of declarations | identity |
 | signatures/declared-text | the text of a type before there is a program, for a finding | identity |
 | types/type-rows | Type cases, interned row, typed ids, argument ranges, access and partition | constructing a second identity from an ordinal |
 | types/sequences | Intern ordered runs of type ids and parameter modes | sorting callable inputs |
-| types/formation | `Types` owns the arena, canonical keys and primitive identities | interpreting annotations |
+| types/formation | `Types` owns the arena, canonical keys and primitive identities, and gives the members of a union | interpreting annotations |
 | types/unions | Flatten, remove bottom, order and deduplicate arms | permitting void in a written union |
 | types/environments | Substitution environments keyed by owner, self and ordered actuals | lexical scopes |
 | types/requirements | Value-position obligations, pending forwarding edges and rollback of speculative obligations | type construction |

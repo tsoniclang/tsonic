@@ -270,11 +270,6 @@ export class Headers {
         return this.declarations.apply(rules, owner, actuals, move(closed));
     }
 
-    domain(id: DeclarationId): uint32 | null {
-        const header = this.at(id);
-        return is<CallableHeader>(header) ? this.table.domain(header.signature) : null;
-    }
-
     // Applications formed in bodies arrive after the initial storage walk.
     resolveComponent(this: mut<Headers>, type: TypeId, field: DeclarationId, site: Span,
         reports: mut<Reports>): TypeId | null {

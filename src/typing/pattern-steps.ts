@@ -1,4 +1,5 @@
 import { IdList } from "../base/id-list.js";
+import { ungroup } from "../names/resolution.js";
 import { issuePATTERN01 } from "../diagnostics/codes.js";
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -13,7 +14,6 @@ import { ownedPassing, readPassing, type TypeId } from "../types/type-rows.js";
 import { Probe } from "./attempt.js";
 import type { TypedRows } from "./body.js";
 import { declareFunction, isFunction, noteFunction, settled } from "./callables.js";
-import { ungroup } from "./calls.js";
 import type { Context } from "./context.js";
 import { fail } from "./exits.js";
 import { type ExpressionId, Faulty, Read, Transfer, type TypedExpression, View } from "./expressions.js";

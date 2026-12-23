@@ -58,7 +58,6 @@ export class ModulePaths {
         this.answers = new Table<Address, Answer | null>();
     }
 
-    count(): uint32 { return this.rows.count(); }
     row(id: AddressId): Address { return this.rows.at(id); }
 
     address(this: mut<ModulePaths>, address: Address): AddressId {

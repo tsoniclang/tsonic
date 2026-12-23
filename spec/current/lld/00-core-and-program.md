@@ -402,6 +402,8 @@ An edge goes from a loan to what comes from it. If the edge is a `Borrow` or a r
 
 Each of the three is about this node only. A backend marks the nodes for which one holds and goes towards the origins. The functions that a library exports get loans from callers that the graph does not know. They are in `rows.entries`, and a backend marks their inputs itself.
 
+`LoanFlow` is built and tested here, and the native targets use it. `tsonic-js` still has a calculation of its own, in `layout/loan*`.
+
 **Loans of a body.** `LoanSources(program, contents, code)` answers for one body:
 - `of(slot)` lists the slots to which a loan in the slot can refer. An input or a capture that holds a loan stands for what the caller has lent.
 - `lastUses(code, outline)` gives for each slot one more than the position, in the block of its scope, of the last operation that uses the slot or a loan of it. Zero says that there is none. A number above the size of the block says that the slot is needed until its scope ends. A release of a slot that holds a loan counts as a use at the end of the scope of that slot, except if it is plain.
@@ -414,7 +416,7 @@ Both answers ignore the order of the operations. A variable that gets two loans 
 
 ### Answers that the next backends need
 
-The designs of the targets .NET and Mojo ask the questions below. None of the answers is built, because JavaScript needs none. An answer that would be the same in every backend is given once, here. What depends on a platform, such as a size or a form, stays in the backend.
+The designs of the targets .NET and Mojo ask the questions below, and none of the answers to them is built. An answer that would be the same in every backend is given once, here. What depends on a platform, such as a size or a form, stays in the backend.
 
 Each one is built before the first part of a backend that needs it. A backend does not wait with what depends on none of them, such as its tree, its printer and its runtime. It never makes an answer of its own meanwhile.
 
@@ -430,7 +432,7 @@ Each one is built before the first part of a backend that needs it. A backend do
 | Which requirement does a slot of a delivery fulfil? | the id that the target gave to the requirement, for an interface of a library. One that is `provided` and has no function of the class is listed as missing. |
 | Can an owner of this `Shared` reach another thread? | yes or no for the whole program. Everything that goes to external code counts, and a `Weak` counts as an owner. |
 
-What `tsonic-js` has today and what contains nothing of JavaScript moves here before another backend needs it, one part at a time: the choice of releases, the comparison of links, and the runner of the shared cases.
+What `tsonic-js` has and what contains nothing of JavaScript moves here before another backend needs it, one part at a time: the choice of releases, the comparison of links, and the runner of the shared cases.
 
 **Start and end of a program.** The same for every target: an error that nobody caught writes `Error: <text>` and its place to the error output, and the exit code is 1.
 

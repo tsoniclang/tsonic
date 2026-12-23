@@ -6,10 +6,8 @@ import { Id } from "../base/id.js";
 import { domainUInt32, type NumericDomain } from "../names/standard.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { NumericBits } from "../platform/bits.js";
-import { type NumericOperator, opGreater, opGreaterEqual, opLess, opLessEqual } from "../syntax/operators.js";
-import { compareIdentity, compareText, type Fault, faultBounds, faultForeign, faultKey, PlainSubject, positions, type Relation, relationEqual,
-    relationGreater, relationGreaterEqual, relationLess, relationLessEqual,
-    relationNotEqual } from "../types/operators.js";
+import { orderOf, compareIdentity, compareText, type Fault, faultBounds, faultForeign, faultKey, PlainSubject,
+    positions, relationEqual, relationNotEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
 import { isUnion } from "./constants.js";
 import { armAt, give, owned, resolve, scalarAt, valueAt } from "./location.js";
@@ -46,14 +44,6 @@ function convert(machine: mut<Machine>, source: Source, code: Verified, operatio
     return number(machine, operation.result, operation.to, bits, operation.fails);
 }
 
-function order(relation: Relation): NumericOperator {
-    if (relation.same(relationLess)) return opLess;
-    if (relation.same(relationLessEqual)) return opLessEqual;
-    if (relation.same(relationGreater)) return opGreater;
-    if (relation.same(relationGreaterEqual)) return opGreaterEqual;
-    throw new Error("Expected an order");
-}
-
 // The object that a place holds, lends or shows.
 function objectOf(machine: Machine, value: Value): ObjectId {
     let current = value;
@@ -83,7 +73,7 @@ function places(machine: mut<Machine>, source: Source, code: Verified, operation
     if (relation.same(relationNotEqual)) return answer(machine, operation.result, left.offset !== right.offset);
     const first = new NumericBits(0, left.offset);
     const second = new NumericBits(0, right.offset);
-    const holds = machine.calculation.compare(order(relation), domainUInt32, first, second);
+    const holds = machine.calculation.compare(orderOf(relation), domainUInt32, first, second);
     return answer(machine, operation.result, holds);
 }
 
@@ -108,7 +98,7 @@ function compare(machine: mut<Machine>, source: Source, code: Verified, operatio
     const left = scalarAt(machine, source, code, operation.left).bits;
     const right = scalarAt(machine, source, code, operation.right).bits;
     if (equality) return machine.calculation.equal(left, right, subject) === relation.same(relationEqual);
-    return machine.calculation.compare(order(relation), subject, left, right);
+    return machine.calculation.compare(orderOf(relation), subject, left, right);
 }
 
 function bound(machine: Machine, source: Source, code: Verified, index: Operand, length: Operand): Fault | null {

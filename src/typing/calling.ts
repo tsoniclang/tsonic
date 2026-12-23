@@ -1,4 +1,5 @@
 import { IdList } from "../base/id-list.js";
+import { ungroup } from "../names/resolution.js";
 import { issueCALL06, issueSIG01 } from "../diagnostics/codes.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -18,7 +19,7 @@ import { Collection, measured, placed, wanted, lentElement } from "./arrays.js";
 import { type Brackets, brackets } from "./brackets.js";
 import { FunctionValue, noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
-import { CheckedCall, DeclaredCall, Invocation, LiteralInput, OpenCall, type Selection, ungroup } from "./calls.js";
+import { CheckedCall, DeclaredCall, Invocation, LiteralInput, OpenCall, type Selection } from "./calls.js";
 import { PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";
@@ -55,12 +56,12 @@ class Known implements ImplicitlyCopyable {
     }
 }
 
-// The steps of the calls and of the array literals in one expression.
 // The function that is called has no meaning, so it can be one that never gives control back.
 function doubt(context: mut<Context>, rows: mut<TypedRows>): void {
     context.flow.doubt(rows, context.headers.types().existingPrimitive(kindNever));
 }
 
+// The steps of the calls and of the array literals in one expression.
 export class Calls {
     stack: Stack;
     // The call that may take a lock.
@@ -120,7 +121,7 @@ export class Calls {
             }
             if (is<CoreDeclaration>(name) && name.isComptimeOperation()) {
                 if (invocation.arity(syntax, callee, 1, reports)) {
-                    this.stack.push(new Require(invocation.node, name, rows.expressions.count()));
+                    this.stack.push(new Require(invocation.node, rows.expressions.count()));
                     this.stack.push(new Request(invocation.argument(syntax, 0), invocation.expected, invocation.checked,false));
                 } else this.stack.results.append(faulty(context, rows, invocation.node));
                 return;

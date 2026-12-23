@@ -1,4 +1,5 @@
 import { IdList } from "../base/id-list.js";
+import { ungroup } from "../names/resolution.js";
 import { issueLINK10, issueBODY05, issueCALL01, issueCALL02, issueCALL05, issueSIG03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -14,9 +15,8 @@ import { Application } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
 import { type Child, Siblings } from "../syntax/children.js";
 import { Routine } from "../syntax/declaration.js";
-import { Call, Construct, Unary } from "../syntax/expression.js";
+import { Call, Construct } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
-import { unaryGroupedExpression } from "../syntax/operation-roles.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ArrayType } from "../syntax/type-syntax.js";
 import { scalarDomain, hasEntries, libraryKind } from "../types/domains.js";
@@ -130,13 +130,12 @@ export type Construction = Overloads | DeclaredCall | OpenCall | PartialCall | D
 export type Selection = Overloads | FunctionValue | PartialCall | Collection | NewError | ResourceUse | DeclaredCall | OpenCall | ScalarCall | CheckedCall
     | Explicit | Pattern | Wrapping;
 
-export function ungroup(syntax: Syntax, site: NodeId): NodeId {
-    let node = site;
-    while (true) {
-        const data = syntax.production(node);
-        if (!is<Unary>(data) || !data.operator.same(unaryGroupedExpression)) return node;
-        node = data.operand.of(node);
-    }
+// Whether the class behind `new` has as many type arguments as it needs.
+function typed(syntax: Syntax, target: NodeId, expected: uint32, reports: mut<Reports>): boolean {
+    const count = syntax.childCount(target) - 1;
+    if (count === expected) return true;
+    reports.report(Finding.difference(issueSIG03, syntax.span(target), null, expected, count));
+    return false;
 }
 
 // Nothing says how the platform makes a value of this class.
@@ -345,33 +344,21 @@ export class Invocation implements ImplicitlyCopyable {
 
     private error(context: mut<Context>, target: NodeId, reports: mut<Reports>): NewError | null {
         const syntax = context.bindings.syntax();
-        const types = syntax.childCount(target) - 1;
-        if (types !== 0) {
-            reports.report(Finding.difference(issueSIG03, syntax.span(target), null, 0, types));
-            return null;
-        }
+        if (!typed(syntax, target, 0, reports)) return null;
         if (!this.arity(syntax, target, 1, reports)) return null;
         return NewError.select(context);
     }
 
     private pattern(context: mut<Context>, target: NodeId, reports: mut<Reports>): ResourceUse | null {
         const syntax = context.bindings.syntax();
-        const types = syntax.childCount(target) - 1;
-        if (types !== 0) {
-            reports.report(Finding.difference(issueSIG03, syntax.span(target), null, 0, types));
-            return null;
-        }
+        if (!typed(syntax, target, 0, reports)) return null;
         // The flags can be left out.
         return this.arity(syntax, target, this.count() === 2 ? 2 : 1, reports) ? ResourceUse.pattern(context) : null;
     }
 
     private resource(context: mut<Context>, target: NodeId, value: CoreDeclaration, reports: mut<Reports>): ResourceUse | null {
         const syntax = context.bindings.syntax();
-        const types = syntax.childCount(target) - 1;
-        if (types !== value.arity()) {
-            reports.report(Finding.difference(issueSIG03, syntax.span(target), null, value.arity(), types));
-            return null;
-        }
+        if (!typed(syntax, target, value.arity(), reports)) return null;
         const empty = hasEntries(libraryKind(value));
         if (!this.arity(syntax, target, empty ? 0 : 1, reports)) return null;
         if (empty) return ResourceUse.collection(context, target, value, reports);

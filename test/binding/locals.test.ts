@@ -7,17 +7,9 @@ test("active names undo the inner block and predeclare later names before a sing
     const { bindings, syntax, reports } = bound(text);
     assert.equal(reports.errorCount(), 0);
     const root = syntax.child(bindings.definition(bindings.declarationAt(0)), 3);
-    const scope = bindings.scopeOf(root);
     const middle = syntax.child(root, 1);
     const inner = syntax.child(middle, 2);
-    const innerScope = bindings.scopeOf(inner);
-    assert.equal(bindings.scopeCount(), 4);
-    assert.equal(bindings.scopeOf(root).position, scope.position);
-    assert.equal(bindings.scopeOf(middle).position, innerScope.position - 1);
     assert.equal(bindings.ownerOf(inner)?.position, 0);
-    const outerName = syntax.child(syntax.child(root, 0), 0);
-    assert.equal(bindings.scopeOf(outerName).position, scope.position);
-    assert.notEqual(bindings.scopeOf(outerName).position, innerScope.position);
     const select = (block: typeof root, slot: number) => {
         const name = syntax.child(syntax.child(block, slot), 0);
         const value = bindings.value(name);

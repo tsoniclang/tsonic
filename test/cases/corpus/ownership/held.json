@@ -319,6 +319,27 @@
           "calls": [{ "call": "run", "with": [], "gives": 44 }]
         },
         {
+          "name": "a-field-beside-the-lent-one",
+          "source": [
+            "class K { n: int32; m: int32; constructor() { this.n = 1; this.m = 2; } }",
+            "export function run(): int32 { let k = new K(); let p: mut<int32> = k.n; k.m = 7; p = 5; return k.n * 10 + k.m; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 57 }]
+        },
+        {
+          "name": "the-same-after-another-index",
+          "source": [
+            "class K { n: int32; m: int32; constructor() { this.n = 1; this.m = 2; } }",
+            "export function run(): int32 { let xs: K[] = [new K()]; let p: mut<int32> = xs[0].n; xs[0].m = 7; p = 5; return xs[0].n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p = 5", "start": 172, "end": 177, "related": [{ "at": "let p: mut<int32> = xs[0].n;", "start": 130, "end": 158 }] }
+          ]
+        },
+        {
           "name": "another-field",
           "source": [
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = 0; } }",

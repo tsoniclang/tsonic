@@ -1,7 +1,8 @@
-import { opAdd, opDivide, opMultiply, opNegate, opRemainder, opShiftLeft, opSubtract, type NumericOperator } from "../syntax/operators.js";
+import { opAdd, opDivide, opGreater, opGreaterEqual, opLess, opLessEqual,
+    opMultiply, opNegate, opRemainder, opShiftLeft, opSubtract, type NumericOperator } from "../syntax/operators.js";
 import { type NumericDomain } from "../names/standard.js";
 import { floating } from "./domains.js";
-import { is, type ImplicitlyCopyable } from "../platform/core.js";
+import { Error, is, type ImplicitlyCopyable } from "../platform/core.js";
 
 import type { EvaluationFault, ArithmeticPolicy as ArithmeticName } from "../platform/vocabulary.js";
 
@@ -14,8 +15,6 @@ class Fault implements ImplicitlyCopyable {
         this.label = label;
         this.text = text;
     }
-
-    same(other: Fault): boolean { return this.label === other.label; }
 }
 
 export type { Fault };
@@ -29,7 +28,6 @@ export const faultKey = new Fault("Key", "The key is not in the map");
 export const faultForeign = new Fault("Foreign", "The position belongs to another text");
 export const faultOrder = new Fault("Order", "The end is before the start");
 export const faultSeparator = new Fault("Separator", "The separator is empty");
-export const faultGroup = new Fault("Group", "The pattern has no such group");
 // The program gives the text.
 export const faultThrow = new Fault("Throw", "");
 // No evaluation takes a lock, so this is no fault of one. A backend uses the text.
@@ -117,4 +115,13 @@ export type CompareSubject = NumericDomain | PlainSubject;
 
 export function positions(subject: CompareSubject): boolean {
     return is<PlainSubject>(subject) && subject.same(comparePosition);
+}
+
+// The operator of an order. Equality has none.
+export function orderOf(relation: Relation): NumericOperator {
+    if (relation.same(relationLess)) return opLess;
+    if (relation.same(relationLessEqual)) return opLessEqual;
+    if (relation.same(relationGreater)) return opGreater;
+    if (relation.same(relationGreaterEqual)) return opGreaterEqual;
+    throw new Error("Expected an order");
 }

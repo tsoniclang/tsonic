@@ -44,7 +44,6 @@ export class Headers {
     typeAt(node: NodeId): TypeId | null;
     loanAccess(node: NodeId): ResultMode;
     bodyResult(id: DeclarationId): TypeId | null;
-    domain(id: DeclarationId): uint32 | null;
     receiverAccess(id: DeclarationId): PassingMode | null;
     dropHook(id: DeclarationId): DeclarationId | null;
     // Why the program cannot use an operation of a library, or null.

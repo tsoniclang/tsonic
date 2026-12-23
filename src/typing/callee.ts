@@ -10,6 +10,7 @@ import { permitsTransfer, ThreadInput } from "../signatures/applications.js";
 import type { CallableHeader } from "../signatures/publication.js";
 import { Application, type Specialization } from "../signatures/specialize.js";
 import type { Node, NodeId } from "../syntax/node.js";
+import type { Syntax } from "../syntax/tree.js";
 import { kindVoid } from "../types/domains.js";
 import { sized } from "../types/requirements.js";
 import { noArguments, sameTypeId, type TypeId, type TypeList, type TypeRow, Variable } from "../types/type-rows.js";
@@ -17,6 +18,14 @@ import type { ExpressionId } from "./expressions.js";
 import type { Context } from "./context.js";
 import { writtenType } from "./static.js";
 import { Selected } from "./targets.js";
+
+// The type argument of an operation that has exactly one. `callee` is what stands before the list.
+export function onlyArgument(syntax: Syntax, callee: NodeId, list: NodeId | null, reports: mut<Reports>): NodeId | null {
+    const count: uint32 = list === null ? 0 : syntax.childCount(list);
+    if (list !== null && count === 1) return syntax.child(list, 0);
+    reports.report(Finding.difference(issueSIG03, syntax.span(list ?? callee), null, 1, count));
+    return null;
+}
 
 export class Argument implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;

@@ -5,12 +5,10 @@ import { Table } from "../base/table.js";
 import { Facts } from "../flow/facts.js";
 import { NumericDomain } from "../names/standard.js";
 import type { NumericBits } from "../platform/bits.js";
-import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import { opGreater, opGreaterEqual, opLess, opLessEqual, type NumericOperator } from "../syntax/operators.js";
 import { Calculation as Arithmetic } from "../types/arithmetic.js";
-import { type NumericOperation, type Relation, relationEqual, relationNotEqual, relationLess,
-    relationLessEqual, relationGreater, relationGreaterEqual } from "../types/operators.js";
+import { orderOf, type NumericOperation, relationEqual, relationNotEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
 import { ModuleRead, Required, StaticRead, type Awaiting, type Building, type Joining, type Payload, type Projection, type ResourceCall, type View, Tested, type DefaultObject, Transfer, ArrowValue, FunctionReference, type KnownBody, type ValueCall, Calculation, Choice, Comparison,
     Conversion, DirectCall, type ErrorValue, type ExpressionId, Faulty, type Meaning, Negation, ArrayValue, RecordValue, Element, IndexFrom, Present, Read, ShortCircuit, type Shown, type Undecided,
@@ -18,14 +16,6 @@ import { ModuleRead, Required, StaticRead, type Awaiting, type Building, type Jo
 import type { Local, LocalId, Locals } from "./locals.js";
 
 export type Value = Scalar | string | null;
-
-function ordering(relation: Relation): NumericOperator {
-    if (relation.same(relationLess)) return opLess;
-    if (relation.same(relationLessEqual)) return opLessEqual;
-    if (relation.same(relationGreater)) return opGreater;
-    if (relation.same(relationGreaterEqual)) return opGreaterEqual;
-    throw new Error("Expected ordered relation");
-}
 
 function compared(test: Comparison, left: Scalar | string, right: Scalar | string): Scalar {
     const subject = test.subject;
@@ -37,7 +27,7 @@ function compared(test: Comparison, left: Scalar | string, right: Scalar | strin
         if (is<NumericDomain>(subject)) {
             let arithmetic = new Arithmetic();
             if (!relation.same(relationEqual) && !relation.same(relationNotEqual)) {
-                return truth(arithmetic.compare(ordering(relation), subject, left.bits, right.bits));
+                return truth(arithmetic.compare(orderOf(relation), subject, left.bits, right.bits));
             }
             equal = arithmetic.equal(left.bits, right.bits, subject);
         } else {

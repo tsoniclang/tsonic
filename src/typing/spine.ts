@@ -1,4 +1,5 @@
 import { Id } from "../base/id.js";
+import { ungroup } from "../names/resolution.js";
 import { chargeExpression } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { routeClosed } from "../flow/routes.js";
@@ -17,15 +18,15 @@ import { Subscript } from "./arrays.js";
 import { noteFunction } from "./callables.js";
 import { ArrowSite } from "./captures.js";
 import { coalesce, Fallback } from "./coalesce.js";
-import { CheckedCall, LiteralInput, operatorSite, OperatorUse, ungroup } from "./calls.js";
+import { CheckedCall, LiteralInput, operatorSite, OperatorUse } from "./calls.js";
 import type { Context, Expectation } from "./context.js";
 import { canFail } from "./errors.js";
 import { fail, go } from "./exits.js";
 import { bound } from "./effects.js";
 import { performed } from "./externals.js";
 import { guardName } from "./guards.js";
-import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, Required, type TypedExpression,
-    UnaryCalculation } from "./expressions.js";
+import { Awaiting, Calculation, Conversion, DirectCall, type ExpressionId, Faulty, type Meaning, Required,
+    type TypedExpression, UnaryCalculation } from "./expressions.js";
 import { faulty } from "./findings.js";
 import { refine } from "./places.js";
 import { fixedInput, operatorOverloads } from "./overloads.js";
@@ -256,7 +257,7 @@ class Spine {
             const row = rows.expressions.at(value);
             if (is<Faulty>(row.meaning)) return value;
             const type = row.type;
-            const id = rows.expression(task.node, type, new Required(task.operation, task.first, value));
+            const id = rows.expression(task.node, type, new Required(task.first, value));
             recall(context, rows, task.node, id);
             return id;
         }
@@ -352,12 +353,7 @@ class Spine {
                 const result = this.finish(context, rows, task, reports);
                 this.reach(context, rows, before, result, reports);
                 const meaning = rows.expressions.at(result).meaning;
-                if (result.position >= before && is<Calculation>(meaning) && meaning.operation.policy.same(modeChecked))
-                    this.calls.stack.checks += 1;
-                if (result.position >= before && is<UnaryCalculation>(meaning) && meaning.operation.policy.same(modeChecked))
-                    this.calls.stack.checks += 1;
-                if (result.position >= before && is<Conversion>(meaning) && meaning.operation.policy.same(modeChecked))
-                    this.calls.stack.checks += 1;
+                if (result.position >= before && checks(meaning)) this.calls.stack.checks += 1;
                 this.calls.stack.results.append(result);
             }
             if (reports.stopped()) return null;
@@ -369,26 +365,22 @@ class Spine {
     }
 }
 
-export function checkExpression(context: mut<Context>, rows: mut<TypedRows>, request: Request,
+// Whether the operation fails if its result does not fit.
+function checks(meaning: Meaning): boolean {
+    if (is<Calculation>(meaning)) return meaning.operation.policy.same(modeChecked);
+    if (is<UnaryCalculation>(meaning)) return meaning.operation.policy.same(modeChecked);
+    return is<Conversion>(meaning) && meaning.operation.policy.same(modeChecked);
+}
+
+// The operands of an operator, and what a default stands for, were checked before, except for a written number.
+export function checkExpression(context: mut<Context>, rows: mut<TypedRows>, start: Request | OperatorUse | Fallback,
     reports: mut<Reports>): ExpressionId | null {
     let spine = new Spine(null);
-    return spine.run(context, rows, request, reports);
+    return spine.run(context, rows, start, reports);
 }
 
 // The initializer of `using` is the one place where a lock can be taken.
 export function checkLock(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, reports: mut<Reports>): ExpressionId | null {
     let spine = new Spine(ungroup(context.bindings.syntax(), source));
     return spine.run(context, rows, new Request(source, null, false,false), reports);
-}
-
-// The operands were checked before, except for a written number.
-export function checkOperator(context: mut<Context>, rows: mut<TypedRows>, use: OperatorUse, reports: mut<Reports>): ExpressionId | null {
-    let spine = new Spine(null);
-    return spine.run(context, rows, use, reports);
-}
-
-// The default of a pattern. What it stands for was checked before.
-export function checkFallback(context: mut<Context>, rows: mut<TypedRows>, use: Fallback, reports: mut<Reports>): ExpressionId | null {
-    let spine = new Spine(null);
-    return spine.run(context, rows, use, reports);
 }

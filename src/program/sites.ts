@@ -1,4 +1,5 @@
 import type { Arena } from "../base/arena.js";
+import { ungroup } from "../names/resolution.js";
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
@@ -33,7 +34,6 @@ import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statemen
 import type { Node, NodeId } from "../syntax/node.js";
 import { GapPart, Part } from "../syntax/parts.js";
 import type { Syntax } from "../syntax/tree.js";
-import { ungroup } from "../typing/calls.js";
 import { kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt } from "../types/domains.js";
 import { type Input, noArguments, readPassing, type TypeId } from "../types/type-rows.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise } from "../verify/evidence.js";

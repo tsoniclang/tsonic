@@ -1,4 +1,5 @@
 import { issueLOCK01 } from "../diagnostics/codes.js";
+import { ungroup } from "../names/resolution.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { spelling } from "../names/declaration.js";
@@ -9,7 +10,6 @@ import { kindGuard } from "../types/domains.js";
 import { ownedPassing } from "../types/type-rows.js";
 import { builtLock } from "../types/operations.js";
 import type { TypedRows } from "./body.js";
-import { ungroup } from "./calls.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, Read, ResourceCall, type TypedExpression } from "./expressions.js";
 import { faulty } from "./findings.js";
