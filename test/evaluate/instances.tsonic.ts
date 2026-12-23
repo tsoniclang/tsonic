@@ -175,7 +175,7 @@ export function applied(builder: mut<Builder>, draft: owned<Draft>, projection: 
     const run = builder.rows.pool.run(inputs);
     const signature = new CallSignature(run, false, given.type, given.content, builder.types.ownedBinding());
     const position = builder.rows.instances.count();
-    const code = checked(move(body), builder.rows);
+    const code = checked(move(body), builder.rows, null);
     const application = new Application(null, new Run<TypeRow>(0, 0));
     const named = definition(builder, name);
     builder.rows.instances.append(new Instance(named, application, ordinaryForm, signature, move(code)));

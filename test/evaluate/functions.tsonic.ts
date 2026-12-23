@@ -49,7 +49,7 @@ function finish(draft: owned<Draft>, result: uint32, rows: ProgramRows): Verifie
     const code = move(draft.code);
     draft.code = move(empty);
     const body = written(move(code), draft, result);
-    if (!draft.byHand) return checked(move(body), rows);
+    if (!draft.byHand) return checked(move(body), rows, null);
     const none = new Facts();
     let facts = move(draft.facts);
     draft.facts = move(none);

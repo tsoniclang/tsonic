@@ -7,6 +7,7 @@ import type { OperationRow } from "../../src/core/operation.js";
 import type { Slot } from "../../src/core/slot.js";
 import { Copy } from "../../src/core/transfer.js";
 import { allOf } from "../../src/instances/kept.js";
+import { tidy } from "../../src/instances/tidy.js";
 import { Uses } from "../../src/instances/uses.js";
 import { kindVoid } from "../../src/types/domains.js";
 import { type borrow, is, move, type uint32 } from "../../src/platform/core.js";
@@ -21,6 +22,7 @@ import { TypeContents } from "../../src/program/type-contents.js";
 import { textOfInstance, textOfType } from "../../src/program/type-text.js";
 import type { ModuleKey } from "../../src/source/project.js";
 import type { TypeRow } from "../../src/types/type-rows.js";
+import { checked } from "../evaluate/checked.tsonic.js";
 
 export function instanceCount(program: Program): uint32 { return program.rows.instances.count(); }
 export function instanceText(program: Program, position: uint32): string { return textOfInstance(program, new Id<InstanceKey>(position)); }
@@ -64,6 +66,18 @@ export function idleRows(program: Program): List<uint32> {
         appendRow(result, zerosIn(uses.loops));
     }
     return move(result);
+}
+
+// The rules of the verifier hold again for every body: nothing is used before it has a value, and every way gives a result.
+// The evidence of these tests knows the closed types and no loans. It throws if a rule is broken or a row is missing.
+export function verifyAgain(program: Program): uint32 {
+    const bodies = new BodyList(program);
+    for (let number: uint32 = 0; number < bodies.count; number += 1) {
+        const body: borrow<Body> = bodies.code(program, number).body;
+        const all = allOf(body);
+        checked(tidy(body, all, new Uses(body, all)), program.rows, program.types);
+    }
+    return bodies.count;
 }
 
 function zerosIn(marks: Uint32Vector): uint32 {

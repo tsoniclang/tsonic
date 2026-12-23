@@ -26,6 +26,7 @@ function agrees(program) {
     assert.deepEqual([...without], []);
     assert.equal(api.consistent(program), true);
     assert.deepEqual([...new Set(api.idleRows(program))], [0]);
+    assert.ok(api.verifyAgain(program) > 0);
 }
 const names = program => range(api.instanceCount(program)).map(i => api.instanceText(program, i)).sort();
 // The closed types by their text.

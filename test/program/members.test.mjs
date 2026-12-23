@@ -33,6 +33,7 @@ function generic(body, type, use) {
     assert.deepEqual(found(result, text), []);
     assert.equal(api.consistent(result.program), true);
     assert.deepEqual([...new Set(api.idleRows(result.program))], [0]);
+    assert.ok(api.verifyAgain(result.program) > 0);
     const live = new Set();
     for (let i = 0; i < api.instanceCount(result.program); i += 1) live.add(api.instanceText(result.program, i));
     return numbers(body).map(n => live.has(`yes<${n}>`) ? live.has(`no<${n}>`) ? "open" : "yes" : live.has(`no<${n}>`) ? "no" : "dead");
