@@ -53,7 +53,7 @@ Every form is valid syntax of TypeScript. A **shape** `{ name: string }` has two
 
 `is` and `=== null` with a known answer stay accepted. **Reason:** more than 30 accepted cases of today use one, for example `x === null` after a check, `is<int32>(x)` with `x: int32`, and tests in constants. A known answer is a fact there and no mistake. These two compare with a whole type, whose name the compiler has already found.
 
-**In generic code** the test of a `T` is answered for each instance. In the branch where it holds, the fields of the shape can be read from `x`. `x` keeps the type `T`: it does not become the smaller record, because then its other fields, its duties and the way back to `T` would be lost.
+**In generic code** the test of a `T` is answered for each instance, with the members that are left at this place, as if its types were written there ([part 5](05-generics.md)). In the branch where it holds, the fields of the shape can be read from `x`. `x` keeps the type `T`: it does not become the smaller record, because then its other fields, its duties and the way back to `T` would be lost.
 
 ## 5. `switch`
 
