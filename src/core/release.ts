@@ -1,5 +1,5 @@
 import type { Id } from "../base/id.js";
-import type { TypeRow, TypeId } from "../types/type-rows.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { Edge } from "./edge.js";
 import type { ScopeId } from "./marks.js";
@@ -46,17 +46,6 @@ export type { Always };
 
 export const always = new Always();
 
-// The owner is there if one of these arms is active.
-export class ByArm implements ImplicitlyCopyable {
-    readonly place: PlaceId;
-    readonly arms: Run<TypeRow>;
-
-    constructor(place: PlaceId, arms: Run<TypeRow>) {
-        this.place = place;
-        this.arms = arms;
-    }
-}
-
 export class ByFlag implements ImplicitlyCopyable {
     readonly flag: FlagId;
 
@@ -67,10 +56,10 @@ export class ByFlag implements ImplicitlyCopyable {
 export class Release implements ImplicitlyCopyable {
     readonly place: PlaceId;
     readonly type: TypeId;
-    readonly when: Always | ByArm | ByFlag;
+    readonly when: Always | ByFlag;
     readonly plain: boolean;
 
-    constructor(place: PlaceId, type: TypeId, when: Always | ByArm | ByFlag, plain: boolean) {
+    constructor(place: PlaceId, type: TypeId, when: Always | ByFlag, plain: boolean) {
         this.place = place;
         this.type = type;
         this.when = when;

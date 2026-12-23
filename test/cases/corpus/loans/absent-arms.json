@@ -223,6 +223,28 @@
           "refused": [
             { "code": "LOAN02", "at": "g.v.n", "start": 311, "end": 316, "related": [{ "at": "let g = new V(k);", "start": 190, "end": 207 }] }
           ]
+        },
+        {
+          "name": "place-without-the-payload-22",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class P { a: A; n: int32; constructor(a: owned<A>, n: int32) { this.a = move(a); this.n = n; } }",
+            "export function f(flag: boolean, x: P | null, k: mut<P>): int32 { if (x !== null) return -1; const c: borrow<P | null> = flag ? x : k; if (c === null) return 0; const a: borrow<A> = c.a; k.n = 3; return a.n; }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "place-without-the-payload-23",
+          "source": [
+            "class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class P { a: A; n: int32; constructor(a: owned<A>, n: int32) { this.a = move(a); this.n = n; } }",
+            "export function f(flag: boolean, x: P | null, k: mut<P>): int32 { const c: borrow<P | null> = flag ? x : k; if (c === null) return 0; const a: borrow<A> = c.a; k.n = 3; return a.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "a.n", "start": 333, "end": 336, "related": [{ "at": "const c: borrow<P | null> = flag ? x : k…", "start": 223, "end": 264 }] }
+          ]
         }
       ]
     }
