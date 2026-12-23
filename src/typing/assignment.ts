@@ -14,6 +14,7 @@ import { type Context, unwritten } from "./context.js";
 import { Building, DirectCall, Faulty, Projection, ValueCall, View, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { GuardSite } from "./guards.js";
+import { shown } from "./interfaces.js";
 import { Local } from "./locals.js";
 import { Request } from "./operands.js";
 import { rights, writable } from "./places.js";
@@ -53,8 +54,10 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     const annotation = data.annotation === null ? null : data.annotation.of(node);
     if (annotation !== null && !resolve(context, annotation, reports)) return null;
     const required = annotation === null ? null : declaredType(context, annotation);
-    const expression = checkExpression(context, rows, new Request(source, required, false), reports);
-    if (expression === null) return null;
+    const checked = checkExpression(context, rows, new Request(source, required, false, null), reports);
+    if (checked === null) return null;
+    const changing = annotation !== null && context.headers.loanAccess(annotation).mutable();
+    const expression = required === null || changing ? checked : shown(context, rows, required, checked, reports);
     const value: TypedExpression = rows.expressions.at(expression);
     if (is<Faulty>(value.meaning)) return null;
     const syntax = context.bindings.syntax();
@@ -87,7 +90,7 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
 export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Assignment,
     reports: mut<Reports>): Store | Update | Combine | null {
     const target = data.target.of(node);
-    const checked = checkExpression(context, rows, new Request(target, null, false), reports);
+    const checked = checkExpression(context, rows, new Request(target, null, false, null), reports);
     if (checked === null) return null;
     const view = rows.expressions.at(checked).meaning;
     const id = is<View>(view) && data.operator.same(simpleAssignment) ? view.base : checked;
@@ -104,8 +107,9 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
         const write = new CompoundWrite(node, target, data.value.of(node), id, compound(data.operator)).check(context, rows, reports);
         return allowed ? write : null;
     }
-    const expression = checkExpression(context, rows, new Request(data.value.of(node), left.type, false), reports);
-    if (expression === null) return null;
+    const source = checkExpression(context, rows, new Request(data.value.of(node), left.type, false, null), reports);
+    if (source === null) return null;
+    const expression = initial && access.content.mutable() ? source : shown(context, rows, left.type, source, reports);
     const value: TypedExpression = rows.expressions.at(expression);
     if (is<Faulty>(value.meaning)) return null;
     if (!initial && !Grant.binding(ownedPassing, left.type).accepts(context, rows, value, reports)) return null;

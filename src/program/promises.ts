@@ -78,6 +78,8 @@ export class Promises {
     private callables: List<List<OriginPromise>>;
     private positions: PairIndex;
     private methods: PairIndex;
+    // The same for each position of an interface.
+    private slots: PairIndex;
 
     constructor() {
         this.loans = new Loans();
@@ -86,6 +88,7 @@ export class Promises {
         this.callables = createList<List<OriginPromise>>();
         this.positions = new PairIndex();
         this.methods = new PairIndex();
+        this.slots = new PairIndex();
     }
 
     private project(this: mut<Promises>, bindings: Bindings, headers: Headers, contract: Contract, site: Span,
@@ -135,6 +138,23 @@ export class Promises {
         this.methods.insert(receiver.position, signature.position, rowCount(this.callables));
         appendRow(this.callables, move(selected));
         return true;
+    }
+
+    slot(this: mut<Promises>, bindings: Bindings, headers: Headers, target: Selected, position: uint32, reports: mut<Reports>): boolean {
+        const receiver = target.owner;
+        if (receiver === null) throw new Error("A requirement needs a receiver");
+        const site = bindings.syntax().span(bindings.nameNode(target.declaration));
+        const selected = this.project(bindings, headers, contractOf(bindings, headers, target), site, reports);
+        if (selected === null) return false;
+        this.slots.insert(receiver.position, position, rowCount(this.callables));
+        appendRow(this.callables, move(selected));
+        return true;
+    }
+
+    ofSlot(seen: TypeId, position: uint32): borrow<List<OriginPromise>, this> {
+        const row = this.slots.lookup(seen.position, position);
+        if (row === null) throw new Error("Missing contract of an interface");
+        return rowAt(this.callables, row);
     }
 
     ofMethod(receiver: TypeId, signature: TypeId): borrow<List<OriginPromise>, this> {

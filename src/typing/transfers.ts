@@ -12,7 +12,7 @@ import { typeName } from "../types/type-names.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Payload, Present, Projection, Read, ModuleRead, Transfer, ValueCall, View, type TypedExpression } from "./expressions.js";
+import { ArrowValue, Building, Choice, DirectCall, Element, type ExpressionId, Faulty, Payload, Present, Projection, Read, ModuleRead, Shown, Transfer, ValueCall, View, type TypedExpression } from "./expressions.js";
 import { calledSignature, rights } from "./places.js";
 
 export class Explicit implements ImplicitlyCopyable {
@@ -96,6 +96,10 @@ export function lasting(context: Context, rows: TypedRows, source: ExpressionId,
             pending.append(form.source);
             continue;
         }
+        if (is<Shown>(form)) {
+            pending.append(form.source);
+            continue;
+        }
         if (is<Element>(form)) {
             pending.append(form.base);
             continue;
@@ -140,6 +144,12 @@ export function lasting(context: Context, rows: TypedRows, source: ExpressionId,
     return true;
 }
 
+// What a conversion to an interface gets.
+function bare(rows: TypedRows, value: TypedExpression): TypedExpression {
+    const form = value.meaning;
+    return is<Shown>(form) ? rows.expressions.at(form.source) : value;
+}
+
 export class Grant implements ImplicitlyCopyable {
     readonly mode: PassingMode;
     readonly type: TypeId;
@@ -168,7 +178,8 @@ export class Grant implements ImplicitlyCopyable {
         return id;
     }
 
-    accepts(context: Context, rows: TypedRows, value: TypedExpression, reports: mut<Reports>): boolean {
+    accepts(context: Context, rows: TypedRows, given: TypedExpression, reports: mut<Reports>): boolean {
+        const value = bare(rows, given);
         const choice = value.meaning;
         if (!is<Choice>(choice) || (this.argument && !this.mode.owned())) {
             return this.direct(context, rows, value, value.node, reports);
@@ -178,7 +189,7 @@ export class Grant implements ImplicitlyCopyable {
         alternatives.append(choice.yes);
         let valid = true;
         while (alternatives.count() !== 0) {
-            const arm = rows.expressions.at(alternatives.pop());
+            const arm = bare(rows, rows.expressions.at(alternatives.pop()));
             const next = arm.meaning;
             if (is<Choice>(next)) {
                 alternatives.append(next.no);

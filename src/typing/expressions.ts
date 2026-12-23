@@ -239,6 +239,17 @@ export class ValueCall implements ImplicitlyCopyable {
     }
 }
 
+// A value whose class or type parameter is hidden behind an interface, which is the type of the row. `head` proves it.
+export class Shown implements ImplicitlyCopyable {
+    readonly source: ExpressionId;
+    readonly head: NodeId;
+
+    constructor(source: ExpressionId, head: NodeId) {
+        this.source = source;
+        this.head = head;
+    }
+}
+
 export class DefaultObject implements ImplicitlyCopyable {
     readonly type: TypeId;
 
@@ -404,7 +415,7 @@ export class Faulty implements ImplicitlyCopyable {
 
 export type Meaning = Scalar | string | StaticRead | Required | ModuleRead | Read | Building | Projection | DefaultObject | Transfer
     | Element | ArrayValue | FinFrom | DirectCall | ArrowValue | FunctionReference | ValueCall | Conversion | UnaryCalculation | Calculation
-    | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Faulty;
+    | Comparison | Negation | ShortCircuit | Choice | Tested | Present | View | Payload | ResourceCall | Awaiting | ErrorValue | Shown | Faulty;
 
 export class TypedExpression implements ImplicitlyCopyable {
     readonly node: NodeId;

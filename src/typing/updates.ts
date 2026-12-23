@@ -70,7 +70,7 @@ export class CompoundWrite implements ImplicitlyCopyable {
         if (known !== null && writtenNumber(context.bindings.syntax(), this.source) !== null) {
             return this.declared(context, rows, known, null, reports);
         }
-        const request = new Request(this.source, this.expected(context, left.type, known, reports), false);
+        const request = new Request(this.source, this.expected(context, left.type, known, reports), false, null);
         const expression = checkExpression(context, rows, request, reports);
         if (expression === null) return null;
         const value: TypedExpression = rows.expressions.at(expression);

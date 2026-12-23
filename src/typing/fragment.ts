@@ -12,6 +12,7 @@ import { settled } from "./callables.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty } from "./expressions.js";
 import { Destination } from "./findings.js";
+import { shown } from "./interfaces.js";
 import { Request } from "./operands.js";
 import { checkExpression } from "./spine.js";
 import { Return, type TypedStatement, type StatementId } from "./statements.js";
@@ -29,7 +30,8 @@ export class Result {
 
     take(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, id: ExpressionId, reports: mut<Reports>): Return {
         const grant = Grant.binding(this.output.access, this.output.type);
-        const input = grant.source(rows, id);
+        const place = grant.source(rows, id);
+        const input = grant.mode.mutable() ? place : shown(context, rows, this.output.type, place, reports);
         const value = rows.expressions.at(input);
         if (grant.accepts(context, rows, value, reports)) {
             const fits = Destination.value(this.output.type, this.annotation).fits(context, source, value.type, reports);
@@ -52,7 +54,7 @@ export function initializer(context: mut<Context>, node: NodeId, data: ModuleCon
     const annotation = data.annotation === null ? null : data.annotation.of(node);
     const expected = annotation === null ? null : context.headers.typeAt(annotation);
     let rows = new TypedRows();
-    const id = checkExpression(context, rows, new Request(source, expected, false), reports);
+    const id = checkExpression(context, rows, new Request(source, expected, false, null), reports);
     if (id === null || is<Faulty>(rows.expressions.at(id).meaning)) return null;
     const type = expected ?? rows.expressions.at(id).type;
     if (context.headers.types().kind(type).same(kindVoid)) {

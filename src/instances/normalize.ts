@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import type { BodyRows } from "../core/body.js";
-import { Widen } from "../core/build.js";
+import { InterfaceBuild, Widen } from "../core/build.js";
 import { Test } from "../core/compute.js";
 import { ArmStep, Place, type Step, stepType } from "../core/place.js";
 import type { Pool } from "../core/pool.js";
@@ -48,4 +48,13 @@ export function widen(map: Relocation, row: Widen, rows: mut<BodyRows>): Widen |
     if (!from.same(to)) return new Widen(row.result, from, to, value);
     const target = rows.places.add(new Place(row.result, new Run<Step>(0, 0), to));
     return new Write(target, value);
+}
+
+// A type parameter can become the interface itself.
+export function build(map: Relocation, row: InterfaceBuild, rows: mut<BodyRows>): InterfaceBuild | Write {
+    const delivery = map.delivery(row.delivery);
+    const value = map.taken(row.value);
+    if (delivery !== null) return new InterfaceBuild(row.result, delivery, value, row.access);
+    const type = rows.slots.at(row.result).type;
+    return new Write(rows.places.add(new Place(row.result, new Run<Step>(0, 0), type)), value);
 }

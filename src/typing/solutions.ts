@@ -18,6 +18,7 @@ import { DeclaredCall, type Invocation, LiteralInput } from "./calls.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
 import { Inference } from "./inference.js";
+import { silent } from "./interfaces.js";
 import { WrittenNumber } from "./literals.js";
 import type { Overloads } from "./overloads.js";
 import { type Waiting, waiting } from "./waiting.js";
@@ -72,15 +73,14 @@ export class Solution {
     }
 
     // What the types of the values say, or what the written parts of the arrows say.
-    private evidence(context: Context, rows: TypedRows, solution: mut<Inference>, arrows: boolean, reports: mut<Reports>): boolean {
+    private evidence(context: mut<Context>, rows: TypedRows, solution: mut<Inference>, arrows: boolean, reports: mut<Reports>): boolean {
         const call = solution.call;
-        const syntax = context.bindings.syntax();
         const count = this.invocation.count();
-        if (!reports.admitWork(chargeCandidate, count, syntax.span(this.invocation.call))) return false;
+        if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(this.invocation.call))) return false;
         for (let i: uint32 = 0; i < count; i += 1) {
             const operand = this.operand(i);
             if (is<WrittenNumber>(operand) || is<ArrowSite>(operand) !== arrows) continue;
-            const node = this.invocation.argument(syntax, i);
+            const node = this.invocation.argument(context.bindings.syntax(), i);
             let given: TypeId | NodeId = node;
             if (is<ArrowSite>(operand)) given = operand.arrow;
             else {
@@ -88,6 +88,7 @@ export class Solution {
                 if (is<Faulty>(value.meaning)) return false;
                 // A value that never arrives says nothing about its type.
                 if (context.headers.types().kind(value.type).same(kindNever)) continue;
+                if (silent(context, call.input(context, i), value.type, context.bindings.syntax().span(node), reports)) continue;
                 given = value.type;
             }
             if (solution.match(context, call.input(context, i), given, node, reports)) continue;

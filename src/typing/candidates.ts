@@ -15,6 +15,7 @@ import type { DeclaredCall } from "./calls.js";
 import type { PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
 import { note } from "./effects.js";
+import { converts } from "./interfaces.js";
 import type { Candidate, Overloads } from "./overloads.js";
 import type { Solution } from "./solutions.js";
 
@@ -37,17 +38,17 @@ class Grades {
 
     type(position: uint32): TypeId { return this.offered.at(position); }
 
-    record(this: mut<Grades>, context: Context, inputs: Solution, reports: mut<Reports>): boolean {
-        const types = context.headers.types();
-        const syntax = context.bindings.syntax();
+    record(this: mut<Grades>, context: mut<Context>, inputs: Solution, reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < this.offered.count(); i += 1) {
             const type = this.type(i);
             const parameter = this.call.input(context, i).type;
-            if (!accepts(types, parameter, type, reports, syntax.span(inputs.invocation.argument(syntax, i)))) return false;
+            const site = context.bindings.syntax().span(inputs.invocation.argument(context.bindings.syntax(), i));
+            if (!accepts(context.headers.types(), parameter, type, reports, site)
+                && !converts(context, parameter, type, site, reports)) return false;
             let grade: uint32 = type.same(parameter) ? 0 : 1;
             const literal = inputs.number(i);
             if (literal !== null) {
-                const chosen = numeric(types.kind(type));
+                const chosen = numeric(context.headers.types().kind(type));
                 if (chosen === null || !chosen.same(literal.preferred())) grade += 2;
             }
             this.values.append(grade);

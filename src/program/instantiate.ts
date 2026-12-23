@@ -2,10 +2,10 @@ import type { IdList } from "../base/id-list.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
-import type { EvaluationTarget, RequirementTarget } from "../core/call.js";
+import { type EvaluationTarget, type RequirementTarget, SlotTarget } from "../core/call.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
-import { ClosureKey, type ExternalKey, type InstanceKey, ModuleConstantKey } from "../core/key.js";
+import { ClosureKey, DeliveryKey, type ExternalKey, type InstanceKey, ModuleConstantKey } from "../core/key.js";
 import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { checks, Dimensions } from "../instances/checks.js";
@@ -23,6 +23,7 @@ import type { Types } from "../types/formation.js";
 import { bind, Methods, project } from "./applications.js";
 import type { Demand } from "./demand.js";
 import { Externals } from "./externals.js";
+import { Deliveries } from "./deliveries.js";
 import { DimensionSites } from "./sites.js";
 
 // What the templates of one graph share. An application here can be open.
@@ -32,6 +33,7 @@ export class Shared {
     arrows: Arrows;
     conversions: List<Conversion>;
     externals: Externals;
+    deliveries: Deliveries;
 
     constructor() {
         this.applications = new Table<InstanceKey, InstanceKey>();
@@ -39,6 +41,7 @@ export class Shared {
         this.arrows = new Arrows(0);
         this.conversions = createList<Conversion>();
         this.externals = new Externals();
+        this.deliveries = new Deliveries();
     }
 }
 
@@ -114,16 +117,35 @@ export class Expansion {
 
     private requirements(headers: mut<Headers>, context: Specialization, demand: mut<Demand>,
         map: mut<Relocation>, reports: mut<Reports>): boolean {
-        let projection = new Methods(headers, context, this.site);
+        let projection = new Methods(demand.bindings, headers, context, this.site);
         const selected: borrow<List<RequirementTarget>> = this.template.references.requirements;
         for (let i: uint32 = 0; i < rowCount(selected); i += 1) {
             const target = rowAt(selected, i);
             if (map.witnesses.lookup(target) !== null) continue;
             const key = witness(projection, target, reports);
             if (key === null) return false;
-            const instance = demand.request(key, this.site, reports);
-            if (instance === null) return false;
-            map.witnesses.remember(target, instance);
+            const answer = is<SlotTarget>(key) ? key : demand.request(key, this.site, reports);
+            if (answer === null) return false;
+            map.witnesses.remember(target, answer);
+        }
+        return true;
+    }
+
+    // The slots of the bodies have all these types.
+    private deliveries(headers: mut<Headers>, demand: mut<Demand>, map: mut<Relocation>, reports: mut<Reports>): boolean {
+        const used: borrow<IdList<DeliveryKey>> = this.template.references.deliveries;
+        for (let i: uint32 = 0; i < used.count(); i += 1) {
+            const id = used.at(i);
+            if (map.deliveries.lookup(id.position, 0) !== null) continue;
+            const open = this.shared.deliveries.at(id);
+            const key = new DeliveryKey(map.type(open.concrete), map.type(open.seen));
+            if (key.concrete.same(key.seen)) continue;
+            const claim = headers.shows(key.concrete, key.seen, this.site, reports);
+            if (reports.stopped()) return false;
+            if (claim === null) throw new Error("Missing claim for an applied interface");
+            const closed = demand.deliver(headers, key, claim, this.site, reports);
+            if (closed === null) return false;
+            map.deliveries.insert(id.position, 0, closed.position);
         }
         return true;
     }
@@ -149,6 +171,7 @@ export class Expansion {
         if (!this.types(headers, context, demand, map, reports)) return null;
         if (!this.calls(headers, context, demand, map, reports)) return null;
         if (!this.requirements(headers, context, demand, map, reports)) return null;
+        if (!this.deliveries(headers, demand, map, reports)) return null;
         if (!demand.expand(headers, key.declaration, start, reports)) return null;
         this.share(headers.types(), demand, map, output);
         this.answers(key, demand, map, output);

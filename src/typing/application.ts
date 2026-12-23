@@ -1,5 +1,5 @@
 import { IdList } from "../base/id-list.js";
-import { issueNUM03 } from "../diagnostics/codes.js";
+import { issueACCESS02, issueNUM03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
@@ -15,7 +15,8 @@ import { ScalarCall } from "./conversions.js";
 import { NewError } from "./errors.js";
 import { bound } from "./effects.js";
 import { ExternalUse } from "./externals.js";
-import { DirectCall, type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
+import { DirectCall, type ExpressionId, Faulty, Shown, type TypedExpression } from "./expressions.js";
+import { shown } from "./interfaces.js";
 import { Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { ResourceUse } from "./resources.js";
@@ -163,10 +164,14 @@ export class Apply implements ImplicitlyCopyable {
     private argument(context: mut<Context>, rows: mut<TypedRows>, given: Given,
         position: uint32, reports: mut<Reports>): ExpressionId | null {
         const grant = given.grant;
-        const id = grant.source(rows, given.value);
+        const id = shown(context, rows, grant.type, grant.source(rows, given.value), reports);
         const value = rows.expressions.at(id);
         const syntax = context.bindings.syntax();
         const source = this.invocation.argument(syntax, position);
+        if (grant.mode.mutable() && is<Shown>(value.meaning)) {
+            reports.report(Finding.plain(issueACCESS02, syntax.span(source), syntax.span(this.invocation.call)));
+            return null;
+        }
         const valid = grant.mode.mutable()
             ? !is<Faulty>(value.meaning) && given.input.fits(context, source, value.type, reports)
                 && grant.direct(context, rows, value, source, reports)

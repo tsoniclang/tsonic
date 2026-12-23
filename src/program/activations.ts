@@ -1,18 +1,24 @@
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
-import type { InstanceKey } from "../core/key.js";
+import { RequirementTarget, SlotTarget } from "../core/call.js";
+import { DeliveryKey, type InstanceKey } from "../core/key.js";
 import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Keys } from "../instances/keys.js";
+import { witness } from "../instances/witnesses.js";
 import type { Bindings } from "../names/scopes.js";
-import { type borrow, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
 import { rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
+import type { NodeId } from "../syntax/node.js";
+import { kindNominal } from "../types/domains.js";
 import type { TypedRows } from "../typing/body.js";
-import { DirectCall, FunctionReference, Required } from "../typing/expressions.js";
-import { bind, project } from "./applications.js";
+import { DirectCall, FunctionReference, Required, Shown } from "../typing/expressions.js";
+import type { Selected } from "../typing/targets.js";
+import { bind, Methods, project } from "./applications.js";
+import { implementations } from "./deliveries.js";
 import { type Demand, selectedKey } from "./demand.js";
 import { Applied, type Requests } from "./requests.js";
 import type { Templates } from "./templates.js";
@@ -53,21 +59,66 @@ export class Activations {
         this.sites = new Table<InstanceKey, Span>();
     }
 
+    private note(this: mut<Activations>, headers: Headers, bindings: Bindings, key: InstanceKey, site: Span): void {
+        if (!generic(bindings, headers, key.declaration) || !written(bindings, headers, key.declaration)) return;
+        const id = this.keys.intern(key);
+        if (id.position === this.sites.count()) this.sites.append(site);
+    }
+
+    // Only a class that is seen through an interface in this application has functions that can be called there.
+    private delivered(this: mut<Activations>, headers: mut<Headers>, bindings: Bindings, shown: DeliveryKey, projection: Projection | null,
+        head: NodeId, site: Span, reports: mut<Reports>): boolean {
+        const concrete = projection === null ? shown.concrete : projection.context.project(headers, shown.concrete, site, reports);
+        const seen = projection === null ? shown.seen : projection.context.project(headers, shown.seen, site, reports);
+        if (concrete === null || seen === null) return false;
+        if (!headers.types().kind(concrete).same(kindNominal) || headers.types().open(concrete)) return true;
+        const claim = projection === null ? head : headers.shows(concrete, seen, site, reports);
+        if (reports.stopped()) return false;
+        if (claim === null) throw new Error("Missing claim for an applied interface");
+        const methods = implementations(bindings, headers, new DeliveryKey(concrete, seen), claim);
+        for (let i: uint32 = 0; i < rowCount(methods); i += 1) this.note(headers, bindings, rowAt(methods, i), site);
+        return true;
+    }
+
+    // An ordinary body has no requirement.
+    private required(this: mut<Activations>, headers: mut<Headers>, bindings: Bindings, target: Selected, projection: Projection | null,
+        site: Span, reports: mut<Reports>): boolean {
+        const head = target.bound;
+        const owner = target.owner;
+        if (projection === null || head === null || owner === null) return true;
+        const wanted = new RequirementTarget(owner, target.declaration, target.actuals, head, target.header.signature);
+        let methods = new Methods(bindings, headers, projection.context, site);
+        const key = witness(methods, wanted, reports);
+        if (key === null) return false;
+        if (!is<SlotTarget>(key)) this.note(headers, bindings, key, site);
+        return true;
+    }
+
     read(this: mut<Activations>, headers: mut<Headers>, rows: TypedRows, projection: Projection | null,
         bindings: Bindings, reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
             const row = rows.expressions.at(rows.expressionAt(i));
             const form = row.meaning;
-            const target = is<DirectCall>(form) ? selectedKey(form.target)
-                : is<FunctionReference>(form) ? selectedKey(form.target) : null;
-            if (target === null) continue;
-            if (!generic(bindings, headers, target.declaration) || !written(bindings, headers, target.declaration)) continue;
+            if (!is<DirectCall | FunctionReference | Shown>(form)) continue;
             const site = projection === null ? bindings.syntax().span(row.node) : projection.application.site;
+            if (is<Shown>(form)) {
+                const pair = new DeliveryKey(rows.expressions.at(form.source).type, row.type);
+                if (!reports.admitWork(chargeSpecialization, 1, site)
+                    || !this.delivered(headers, bindings, pair, projection, form.head, site, reports)) return false;
+                continue;
+            }
+            const target = form.target;
+            if (target.bound !== null) {
+                if (!reports.admitWork(chargeSpecialization, 1, site)
+                    || !this.required(headers, bindings, target, projection, site, reports)) return false;
+                continue;
+            }
+            const key = selectedKey(target);
+            if (!generic(bindings, headers, key.declaration) || !written(bindings, headers, key.declaration)) continue;
             if (!reports.admitWork(chargeSpecialization, 1, site)) return false;
-            const key = projection === null ? target : project(headers, projection.context, target, site, reports);
-            if (key === null) return false;
-            const id = this.keys.intern(key);
-            if (id.position === this.sites.count()) this.sites.append(site);
+            const closed = projection === null ? key : project(headers, projection.context, key, site, reports);
+            if (closed === null) return false;
+            this.note(headers, bindings, closed, site);
         }
         for (let i: uint32 = 0; i < rowCount(rows.arrows); i += 1) {
             if (!this.read(headers, rowAt(rows.arrows, i).rows, projection, bindings, reports)) return false;

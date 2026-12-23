@@ -20,7 +20,7 @@ export function thrown(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     reports: mut<Reports>): Throw | null {
     const type = errorType(context);
     const source = data.expression.of(node);
-    const id = checkExpression(context, rows, new Request(source, type, false), reports);
+    const id = checkExpression(context, rows, new Request(source, type, false, null), reports);
     if (id === null) return null;
     const value: TypedExpression = rows.expressions.at(id);
     if (Grant.binding(ownedPassing, type).accepts(context, rows, value, reports)) {

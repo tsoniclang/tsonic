@@ -18,6 +18,7 @@ import { createAtomic, createMutex, createShared, type ExpressionId, Faulty, loa
 import { Destination } from "./findings.js";
 import { resolve } from "./static.js";
 import { Grant } from "./transfers.js";
+import { shown } from "./interfaces.js";
 
 // The operation behind this member of a library type.
 export function operationOf(types: Types, type: TypeId, name: string): ResourceOperation | null {
@@ -136,8 +137,9 @@ export class ResourceUse implements ImplicitlyCopyable {
     }
 
     // Null if the operation does not take the value.
-    apply(context: Context, rows: mut<TypedRows>, node: NodeId, given: ExpressionId | null, reports: mut<Reports>): ExpressionId | null {
+    apply(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, argument: ExpressionId | null, reports: mut<Reports>): ExpressionId | null {
         const input = this.input;
+        const given = input === null || argument === null ? null : shown(context, rows, input.type, argument, reports);
         if (input !== null && given !== null) {
             const value: TypedExpression = rows.expressions.at(given);
             if (is<Faulty>(value.meaning) || !input.fits(context, value.node, value.type, reports)

@@ -1,11 +1,12 @@
+import { IdList } from "../base/id-list.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
 import type { Family } from "../names/symbol.js";
-import { Error, type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
+import { Error, type ImplicitlyCopyable, is, move, type uint32 } from "../platform/core.js";
 import { CallableHeader } from "../signatures/publication.js";
 import { type NumericOperator, operatorSlot, type SlotOperator } from "../syntax/operators.js";
-import { ClassType, type TypeId } from "../types/type-rows.js";
+import { ClassType, type TypeId, type TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import { BoundFamily, type Receiver } from "./interfaces.js";
 import type { Context } from "./context.js";
@@ -61,6 +62,38 @@ export class Overloads implements ImplicitlyCopyable {
         const second = this.second;
         if (second === null) throw new Error("Missing candidate");
         return bindings.overload(second, position - count);
+    }
+}
+
+// An argument of an overloaded call.
+export class Offer implements ImplicitlyCopyable {
+    private readonly overloads: Overloads;
+    private readonly position: uint32;
+    private readonly count: uint32;
+
+    constructor(overloads: Overloads, position: uint32, count: uint32) {
+        this.overloads = overloads;
+        this.position = position;
+        this.count = count;
+    }
+
+    // The types that the candidates want for it, each once. A type that still has to be inferred is not among them.
+    types(context: Context, rows: TypedRows): IdList<TypeRow> {
+        const types = context.headers.types();
+        let found = new IdList<TypeRow>();
+        for (let i: uint32 = 0; i < this.overloads.count(); i += 1) {
+            const candidate = this.overloads.choice(context.bindings, rows, i);
+            const header = context.headers.at(candidate.declaration);
+            if (!is<CallableHeader>(header)) continue;
+            const requirement = candidate.receiver === null ? null : candidate.receiver.requirement;
+            const signature = requirement === null ? header.signature : requirement.signature;
+            if (types.parameterCount(signature) !== this.count) continue;
+            const type = types.parameterType(signature, this.position);
+            let known = types.open(type);
+            for (let j: uint32 = 0; j < found.count(); j += 1) if (found.at(j).same(type)) known = true;
+            if (!known) found.append(type);
+        }
+        return move(found);
     }
 }
 

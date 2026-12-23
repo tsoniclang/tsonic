@@ -17,12 +17,13 @@ import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "./body.js";
 import { receiver } from "./construction.js";
 import { absenceTest } from "./patterns.js";
-import { ChoiceSite, choiceType, condition, equality } from "./conditions.js";
+import { ChoiceSite, condition, equality } from "./conditions.js";
 import { type Context, type Expectation, unwritten } from "./context.js";
 import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, ModuleRead, Negation, Present, Read, ShortCircuit, StaticRead,
     type TypedExpression, UnaryCalculation } from "./expressions.js";
 import { invalidOperand } from "./findings.js";
 import { fitNumber } from "./literals.js";
+import type { Offer } from "./overloads.js";
 import { conditional } from "./externals.js";
 import { AwaitSite } from "./suspension.js";
 import { Selected } from "./targets.js";
@@ -39,14 +40,20 @@ export class Request implements ImplicitlyCopyable {
     readonly node: NodeId;
     readonly expected: Expectation;
     readonly checked: boolean;
+    // An argument whose parameter is not known yet.
+    readonly offer: Offer | null;
 
-    constructor(node: NodeId, expected: Expectation, checked: boolean) {
+    constructor(node: NodeId, expected: Expectation, checked: boolean, offer: Offer | null) {
         this.node = node;
         this.expected = expected;
         this.checked = checked;
+        this.offer = offer;
     }
 
-    child(node: NodeId, expected: Expectation): Request { return new Request(node, expected, this.checked); }
+    child(node: NodeId, expected: Expectation): Request { return new Request(node, expected, this.checked, null); }
+
+    // Something whose value becomes the value of this expression.
+    arm(node: NodeId, expected: Expectation): Request { return new Request(node, expected, this.checked, this.offer); }
 
     number(context: Context, rows: mut<TypedRows>, reports: mut<Reports>): ExpressionId {
         const types = context.headers.types();
@@ -230,10 +237,9 @@ export class Operands implements ImplicitlyCopyable {
             invalidOperand(context, second, "Value", null, reports);
             return faulty(context, rows, node);
         }
-        const site = new ChoiceSite(node, request.expected);
-        const type = choiceType(context, site, first, second, reports);
-        if (!valid || type === null) return faulty(context, rows, node);
-        const result = rows.expression(node, type, new Choice(test, this.left, this.right));
+        const joined = new ChoiceSite(node, request.expected, request.offer).join(context, rows, this.left, this.right, reports);
+        if (!valid || joined === null) return faulty(context, rows, node);
+        const result = rows.expression(node, joined.type, new Choice(test, joined.yes, joined.no));
         if (rows.changes(this.left) || rows.changes(this.right)) rows.change(result);
         return result;
     }

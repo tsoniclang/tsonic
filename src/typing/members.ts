@@ -8,7 +8,7 @@ import { is, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from 
 import { FieldHeader } from "../signatures/publication.js";
 import { Constructor, Field, Routine } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindNominal, kindVariable } from "../types/domains.js";
+import { kindInterface, kindNominal, kindVariable } from "../types/domains.js";
 import { PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
@@ -58,7 +58,8 @@ export function instanceMember(context: Context, type: TypeId, name: NodeId, rep
             if (required !== null) return required;
         }
     }
-    const owner = types.kind(type).same(kindNominal) ? types.nominalOwner(type) : null;
+    const kind = types.kind(type);
+    const owner = kind.same(kindNominal) || kind.same(kindInterface) ? types.nominalOwner(type) : null;
     return member(context, owner, name, false, reports);
 }
 
