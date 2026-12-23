@@ -5,6 +5,7 @@ import { test } from "node:test";
 import * as host from "@tsonic/host";
 import { build } from "../cases/current.mjs";
 import { cases } from "./cases.mjs";
+import { closureText } from "./closures.mjs";
 import { chosen } from "./catalog.mjs";
 import { projectOfCommand } from "./command.mjs";
 import { reasonFor } from "./intended.mjs";
@@ -28,6 +29,7 @@ test("a result is one of four, and the first difference is named", () => {
     assert.match(judge(made, made, "known").text, /still listed/);
     const one = { outcome: { refused: [finding("BODY02", 1), finding("BODY02", 4)] } }, two = { outcome: { refused: [finding("BODY02", 1), finding("BODY02", 5)] } };
     assert.match(judge(one, two, null).text, /^finding 2: /);
+    assert.deepEqual([judge(one, two, null, false).result, judge(made, two, null, false).result], ["agree", "differ"]);
     assert.match(judge(made, one, null).text, /^accepted was, refused with .*BODY02/);
     assert.equal(judge(one, { outcome: { refused: one.outcome.refused.map(row => ({ ...row, expected: "Int32" })) } }, null).result, "agree");
 });
@@ -90,4 +92,10 @@ test("an output runs with the files beside it, and the name of the first module 
     const files = { "a.mjs": 'import { f } from "./out/@entry"; console.log(f());', "b.mjs": 'throw new RangeError("no");' };
     const runs = await runAll(folder, { files, runs: [{ arguments: ["a.mjs"] }, { arguments: ["b.mjs"] }] });
     assert.deepEqual(runs, [{ status: 0, output: "42\n", error: null }, { status: 1, output: "", error: "RangeError: no" }]);
+});
+
+test("a number always selects the same program with closures", () => {
+    const texts = Array.from({ length: 200 }, (_, seed) => closureText(seed + 1));
+    assert.deepEqual(texts, texts.map((_, seed) => closureText(seed + 1)));
+    for (const part of ["move((): void", "twice(", "with2(", "for (let", "s += eat(move("]) assert.ok(texts.filter(text => text.split("\n").at(-2).includes(part)).length > 20, part);
 });

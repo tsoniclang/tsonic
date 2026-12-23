@@ -1,8 +1,8 @@
 import { Id } from "../base/id.js";
 import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
-import { Begin, Complete } from "../core/build.js";
-import { BuiltInTarget, builtAtomic, builtMutex, builtShared, Call } from "../core/call.js";
+import { Begin, ClosureBuild, Complete } from "../core/build.js";
+import { Call } from "../core/call.js";
 import { Test } from "../core/compute.js";
 import { Leave } from "../core/control.js";
 import { type Edge, wayCompleted, wayLeft, wayReleased } from "../core/edge.js";
@@ -13,7 +13,7 @@ import { FieldStep, type PlaceId } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import { isResult, type Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
-import { issueARROW02, issueFIELD01, issueFIELD03, issueFIELD05, issueFINISH02, issueLOCAL01, issueMOVE02 } from "../diagnostics/codes.js";
+import { issueARROW02, issueFIELD01, issueFIELD03, issueFIELD05, issueLOCAL01, issueMOVE02 } from "../diagnostics/codes.js";
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -21,7 +21,7 @@ import type { Merge } from "../flow/paths.js";
 import { type borrow, Error, is, type mut, type origins, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { Course } from "./course.js";
-import { dutyFinish, dutyNothing, dutyRelease } from "./evidence.js";
+import { dutyNothing, dutyRelease } from "./evidence.js";
 import { Fallible } from "./fallible.js";
 import { hole, setState, settle, stateOf, usual } from "./holdings.js";
 import { Departure, Drain, Fill, Misuse, Pause, Replacement } from "./journal.js";
@@ -35,6 +35,7 @@ import { Standing } from "./standing.js";
 import { empty, full, joined, maybe, possible, present, type State, unfinished } from "./state.js";
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId, type Target } from "./subjects.js";
 import type { Suppliers } from "./suppliers.js";
+import { enclosed, refused, stored } from "./unfinished.js";
 import type { Departing } from "./waiting.js";
 
 // The place that an operation reads because the source names it.
@@ -134,7 +135,8 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         }
         this.drain(held, operation);
         if (is<Move>(row)) this.moveOut(held, row, operation);
-        if (is<Call>(row)) this.share(row, operation);
+        if (is<Call>(row)) stored(this.records, this.body, row, operation);
+        else if (is<ClosureBuild>(row)) enclosed(this.records, this.body, row);
         return true;
     }
 
@@ -144,21 +146,6 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
         const place = is<Write>(row) ? row.place : read;
         const target = place === null ? null : this.records.subjects.target(place);
         return target === null ? 0 : this.records.subjects.parts(target.subject);
-    }
-
-    // Nobody can finish a value in shared storage.
-    private share(this: mut<Ownership>, row: Call, operation: OperationId): void {
-        const target = row.target;
-        if (!is<BuiltInTarget>(target)) return;
-        const built = target.operation;
-        if (!built.same(builtShared) && !built.same(builtMutex) && !built.same(builtAtomic)) return;
-        const value = this.body.rows.taken.at(this.body.rows.pool.at(row.inputs, 0));
-        if (!is<Id<Slot>>(value)) return;
-        const type = this.body.rows.slots.at(value).type;
-        const definition = this.records.evidence.duty(type).same(dutyFinish) ? this.records.evidence.obliged(type) : null;
-        if (definition === null) return;
-        const site = this.records.span(operation);
-        this.records.blame(new Misuse(issueFINISH02, site, definition));
     }
 
     private miss(this: mut<Ownership>, slot: SlotId, operation: OperationId): void {
@@ -370,7 +357,10 @@ export class Ownership implements Rule<Subject, State>, Merge<Subject, State> {
     private keepCaptures(this: mut<Ownership>, held: Holdings, edge: Edge): void {
         if (this.records.evidence.singleUseRoot()) return;
         for (let position: uint32 = 0; position < this.body.captures.count; position += 1) {
-            const subject = this.records.subjects.slot(this.body.rows.pool.at(this.body.captures, position));
+            const slot = this.body.rows.pool.at(this.body.captures, position);
+            // The arrow was refused for this value.
+            if (refused(this.records, this.body, slot)) continue;
+            const subject = this.records.subjects.slot(slot);
             const whole = stateOf(this.records.subjects, held, subject).same(full());
             if (whole && hole(this.records.subjects, held, subject) === null) continue;
             const site = this.records.span(edge.operation);

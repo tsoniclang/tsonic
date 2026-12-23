@@ -91,7 +91,7 @@ export function substitute(types: Types, body: Body, map: Relocation): Body {
     for (let i: uint32 = 0; i < rows.taken.count(); i += 1) result.taken.add(map.taken(rows.taken.at(new Id<Taken>(i))));
     for (let i: uint32 = 0; i < rows.captures.count(); i += 1) {
         const capture = rows.captures.at(new Id<Capture>(i));
-        result.captures.add(new Capture(map.taken(capture.value), capture.source));
+        result.captures.add(new Capture(map.taken(capture.value), capture.source, capture.use));
     }
     for (let i: uint32 = 0; i < rows.operations.count(); i += 1) {
         const row = rows.operations.at(new Id<OperationRow>(i));

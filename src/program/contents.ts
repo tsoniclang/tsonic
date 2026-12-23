@@ -32,18 +32,20 @@ export function inside(headers: Headers, layouts: Layouts, type: TypeId, weak: b
 }
 
 // The types of everything that a value of a type owns, each once, and the type itself first. A weak reference does not own
-// what it refers to.
+// what it refers to. With `owing` only the parts that somebody has to finish follow the type.
 export class Contents {
     private seen: PairIndex;
     private types: IdList<TypeRow>;
 
-    constructor(headers: Headers, layouts: Layouts, type: TypeId) {
+    constructor(headers: Headers, layouts: Layouts, type: TypeId, owing: boolean) {
         this.seen = new PairIndex();
         this.types = new IdList<TypeRow>();
         this.add(type);
         for (let next: uint32 = 0; next < this.types.count(); next += 1) {
             const found = inside(headers, layouts, this.types.at(next), false);
-            for (let position: uint32 = 0; position < found.count(); position += 1) this.add(found.at(position));
+            for (let position: uint32 = 0; position < found.count(); position += 1) {
+                if (!owing || layouts.owes(headers, found.at(position))) this.add(found.at(position));
+            }
         }
     }
 

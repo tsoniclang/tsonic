@@ -27,22 +27,28 @@ export class ValueTarget implements ImplicitlyCopyable {
 
 class BuiltIn implements ImplicitlyCopyable {
     readonly label: string;
+    // Whether the inputs go into new shared storage.
+    readonly stores: boolean;
 
-    constructor(label: string) { this.label = label; }
+    constructor(label: string, stores: boolean) {
+        this.label = label;
+        this.stores = stores;
+    }
+
     same(other: BuiltIn): boolean { return this.label === other.label; }
 }
 
 export type { BuiltIn };
 
-export const builtShared = new BuiltIn("create Shared");
-export const builtAtomic = new BuiltIn("create Atomic");
-export const builtMutex = new BuiltIn("create Mutex");
-export const builtError = new BuiltIn("create Error");
-export const builtWeaken = new BuiltIn("weaken");
-export const builtUpgrade = new BuiltIn("upgrade");
-export const builtLoad = new BuiltIn("load");
-export const builtStore = new BuiltIn("store");
-export const builtLock = new BuiltIn("lock");
+export const builtShared = new BuiltIn("create Shared", true);
+export const builtAtomic = new BuiltIn("create Atomic", true);
+export const builtMutex = new BuiltIn("create Mutex", true);
+export const builtError = new BuiltIn("create Error", false);
+export const builtWeaken = new BuiltIn("weaken", false);
+export const builtUpgrade = new BuiltIn("upgrade", false);
+export const builtLoad = new BuiltIn("load", false);
+export const builtStore = new BuiltIn("store", false);
+export const builtLock = new BuiltIn("lock", false);
 
 // `type` is the resource, for example `Shared<Item>`.
 export class BuiltInTarget implements ImplicitlyCopyable {

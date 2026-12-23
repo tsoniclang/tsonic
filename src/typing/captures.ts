@@ -12,7 +12,6 @@ import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "
 import { Literal } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Id } from "../base/id.js";
-import { kindNominal, kindUnion } from "../types/domains.js";
 import { mutablePassing, ownedPassing, PassingMode, readPassing, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import { signature } from "./arrows.js";
@@ -224,19 +223,6 @@ function declaration(context: Context, rows: TypedRows, place: ExpressionId): No
     }
 }
 
-// Nobody can finish a value inside a closure.
-function mustFinish(context: Context, type: TypeId): boolean {
-    const types = context.headers.types();
-    const kind = types.kind(type);
-    if (kind.same(kindNominal)) return context.headers.requiresFinish(types.nominalOwner(type));
-    if (!kind.same(kindUnion)) return false;
-    for (let arm: uint32 = 0; arm < types.alternativeCount(type); arm += 1) {
-        const option = types.alternative(type, arm);
-        if (types.kind(option).same(kindNominal) && context.headers.requiresFinish(types.nominalOwner(option))) return true;
-    }
-    return false;
-}
-
 export class ArrowSite implements ImplicitlyCopyable {
     // The arrow, and the expression `move(…)` around it or the arrow again.
     readonly arrow: NodeId;
@@ -254,7 +240,7 @@ export class ArrowSite implements ImplicitlyCopyable {
         const syntax = context.bindings.syntax();
         const place = rebuilt(outer, inner, use.place);
         const value: TypedExpression = outer.expressions.at(place);
-        const allowed = this.moving ? rights(context, outer, value).movable && !mustFinish(context, value.type) : !use.access.owned();
+        const allowed = this.moving ? rights(context, outer, value).movable : !use.access.owned();
         if (!allowed) {
             const related = syntax.span(declaration(context, outer, place));
             reports.report(Finding.plain(issueARROW02, syntax.span(use.site), related));
@@ -263,11 +249,11 @@ export class ArrowSite implements ImplicitlyCopyable {
         const site = syntax.span(this.arrow);
         if (!this.moving) {
             if (use.access.mutable()) context.flow.exclusive(outer, place, site, reports);
-            return new CapturedPlace(place, use.access, use.region);
+            return new CapturedPlace(place, use.access, use.region, use.site);
         }
         emptied(context, outer, place, site, reports);
         const taken = outer.expression(value.node, value.type, new Transfer(place, true));
-        return new CapturedPlace(taken, ownedPassing, use.region);
+        return new CapturedPlace(taken, ownedPassing, use.region, use.site);
     }
 
     private body(context: mut<Context>, rows: TypedRows, type: TypeId, tried: boolean, reports: mut<Reports>): TypedBody | null {

@@ -552,6 +552,182 @@
           "accepted": true
         }
       ]
+    },
+    {
+      "rule": "a method with type parameters of its own answers for all of them",
+      "cases": [
+        {
+          "name": "own-type-parameter-1",
+          "source": [
+            "interface Run { run(k: () => void): void; }",
+            "class B { constructor() {} m<U extends Run & Sendable>(u: U): void { u.run((): void => {}); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "export function f(own: B): void { send(own); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SEND01", "at": "own", "start": 228, "end": 231, "related": [{ "at": "u.run((): void => {})", "start": 113, "end": 134 }] }
+          ]
+        },
+        {
+          "name": "own-type-parameter-2",
+          "source": [
+            "interface Run { run(k: () => void): void; }",
+            "class H implements Run { constructor() {} run(k: () => void): void { k(); } }",
+            "class B { constructor() {} m<U extends Run>(u: U): void { const k = (): void => {}; u.run(k); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "export function f(own: B, h: H): void { own.m(h); send(own); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SEND01", "at": "own", "start": 324, "end": 327, "related": [{ "at": "u.run(k)", "start": 206, "end": 214 }] }
+          ]
+        },
+        {
+          "name": "own-type-parameter-3",
+          "source": [
+            "interface Run { run(k: () => void): void; }",
+            "class G implements Run { constructor() {} run(k: () => void): void { } }",
+            "class B { constructor() {} m<U extends Run>(u: U, k: () => void): void { u.run(k); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "export function f(own: B, g: G): void { own.m(g, (): void => {}); send(own); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SEND01", "at": "own", "start": 324, "end": 327, "related": [{ "at": "u.run(k)", "start": 190, "end": 198 }] }
+          ]
+        },
+        {
+          "name": "own-type-parameter-4",
+          "source": [
+            "class B { constructor() {} m<U extends Sendable>(u: U): void { send(u); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "export function f(b: B): void { send(b); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "own-type-parameter-5",
+          "source": [
+            "class H { constructor() {} run(k: () => void): void { k(); } }",
+            "class B { constructor() {} m<U extends Sendable>(u: U): void { send(u); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "export function f(b: B, own: H): void { b.m(own); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SEND01", "at": "own", "start": 232, "end": 235, "related": [{ "at": "k()", "start": 54, "end": 57 }] }]
+        },
+        {
+          "name": "own-type-parameter-6",
+          "source": [
+            "class Box<X> { constructor() {} go(): void {} }",
+            "class B { constructor() {} m<U extends Sendable>(u: U): void { const x = new Box<U>(); send(x); x.go(); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "export function f(b: B): void { send(b); b.m(1); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "own-type-parameter-7",
+          "source": [
+            "class Box<X> { constructor() {} go(k: () => void): void { k(); } }",
+            "class B { constructor() {} m<U extends Sendable>(u: U): void { const own = new Box<U>(); send(own); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "export function f(b: B): void { b.m(1); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SEND01", "at": "own", "start": 161, "end": 164, "related": [{ "at": "k()", "start": 58, "end": 61 }] }]
+        },
+        {
+          "name": "own-type-parameter-8",
+          "source": [
+            "class B { constructor() {} m<U>(u: U, k: (u: U) => void): void { this.n<U>(u); } n<V>(v: V): void { this.m<V>(v, (x: V): void => {}); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "export function f(b: B): void { send(b); }"
+          ],
+          "library": true,
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "a call ties its caller in any order of the declarations",
+      "cases": [
+        {
+          "name": "tied-through-calls-1",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "export function f(own: A): void { send(own); }",
+            "class A { constructor() {} m(k: () => void): void { one(k); } }",
+            "function one(k: () => void): void { two(k); }",
+            "function two(k: () => void): void { k(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{ "at": "k()", "start": 242, "end": 245 }] }]
+        },
+        {
+          "name": "tied-through-calls-2",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "function two(k: () => void): void { k(); }",
+            "function one(k: () => void): void { two(k); }",
+            "class A { constructor() {} m(k: () => void): void { one(k); } }",
+            "export function f(own: A): void { send(own); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SEND01", "at": "own", "start": 241, "end": 244, "related": [{ "at": "k()", "start": 85, "end": 88 }] }]
+        },
+        {
+          "name": "tied-through-calls-3",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "export function f(own: A): void { send(own); }",
+            "class A { constructor() {} m(k: () => void): void { one(k, 9); } }",
+            "function one(k: () => void, n: int32): void { if (n > 0) two(k, n - 1); }",
+            "function two(k: () => void, n: int32): void { if (n > 0) one(k, n - 1); k(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SEND01", "at": "own", "start": 88, "end": 91, "related": [{ "at": "k()", "start": 309, "end": 312 }] }]
+        },
+        {
+          "name": "tied-through-calls-4",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "function two(k: () => void, n: int32): void { if (n > 0) one(k, n - 1); k(); }",
+            "function one(k: () => void, n: int32): void { if (n > 0) two(k, n - 1); }",
+            "class A { constructor() {} m(k: () => void): void { one(k, 9); } }",
+            "export function f(own: A): void { send(own); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SEND01", "at": "own", "start": 308, "end": 311, "related": [{ "at": "k()", "start": 121, "end": 124 }] }]
+        },
+        {
+          "name": "tied-through-calls-5",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "export function f(own: A): void { send(own); }",
+            "class A { constructor() {} m(k: () => void): void { one(k, 9); } }",
+            "function one(k: () => void, n: int32): void { if (n > 0) two(k, n - 1); }",
+            "function two(k: () => void, n: int32): void { if (n > 0) one(k, n - 1); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "tied-through-calls-6",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "function two(k: () => void, n: int32): void { if (n > 0) one(k, n - 1); }",
+            "function one(k: () => void, n: int32): void { if (n > 0) two(k, n - 1); }",
+            "class A { constructor() {} m(k: () => void): void { one(k, 9); } }",
+            "export function f(own: A): void { send(own); }"
+          ],
+          "library": true,
+          "accepted": true
+        }
+      ]
     }
   ]
 }

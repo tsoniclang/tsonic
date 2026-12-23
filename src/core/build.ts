@@ -1,6 +1,7 @@
 import { type TypeId, type PassingMode } from "../types/type-rows.js";
 import type { ImplicitlyCopyable } from "../platform/core.js";
 import type { ClosureId, DeliveryId } from "./key.js";
+import type { Origin } from "./origin.js";
 import type { PlaceId, Taken } from "./place.js";
 import type { Run } from "./run.js";
 import type { SlotId } from "./slot.js";
@@ -50,10 +51,13 @@ export class ArrayFill implements ImplicitlyCopyable {
 export class Capture implements ImplicitlyCopyable {
     readonly value: Taken;
     readonly source: PlaceId;
+    // A use of the value in the arrow.
+    readonly use: Origin;
 
-    constructor(value: Taken, source: PlaceId) {
+    constructor(value: Taken, source: PlaceId, use: Origin) {
         this.value = value;
         this.source = source;
+        this.use = use;
     }
 }
 

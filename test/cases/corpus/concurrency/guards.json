@@ -231,7 +231,7 @@
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "new Shared<T>(move(x))", "start": 139, "end": 161, "related": [{ "at": "K", "start": 49, "end": 50 }] }
+            { "code": "FINISH02", "at": "new Shared<T>(move(x))", "start": 139, "end": 161, "related": [{ "at": "K", "start": 49, "end": 50 }, { "at": "f<K>(new K())", "start": 186, "end": 199 }] }
           ]
         },
         {

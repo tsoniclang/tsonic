@@ -23,7 +23,7 @@ This part covers arrows with their captured places, calls of function values, an
 | Type | Fields | Meaning |
 | --- | --- | --- |
 | `ArrowValue` in typing/expressions | arrow, body, first, count, moving | The node of the arrow, also if the expression is `move(…)` around it, the position of the body in `TypedRows.arrows`, and the run of its captures |
-| `CapturedPlace` in typing/expressions | source, access, region | The place as an expression of the outer body, what the arrow needs, and the same place in the body of the arrow |
+| `CapturedPlace` in typing/expressions | source, access, region, use | The place as an expression of the outer body, what the arrow needs, the same place in the body of the arrow, and the use that decided the access |
 | `ValueCall` in typing/expressions | callee, first, count, exclusive, known | A call of a function value, and the arrow or declared function that it is known to be, or null |
 | `FunctionReference` in typing/expressions | target | A declared function used as a value |
 | `Arrows` in lowering/closures | first, nodes, types | Arrows with their function types, by the number of the closure. `first` is the number of the first one. |
@@ -82,9 +82,11 @@ After the body, `typing/captures` makes one expression in the outer body for eac
 
 **A plain arrow** borrows each place. A loan for change follows the rules of `mut` arguments in the outer body. Taking is ARROW02 at the `move`, with the declaration of the name.
 
-**`move(arrow)`** takes every place by a `Move`, also a number. It needs an owner that may be moved: MOVE01's condition, but with ARROW02 at the place and the declaration of the name. A place below a name must not go through a loan, a readonly field or an element. A value that has to be finished cannot be taken (ARROW02), because a closure has no point where somebody finishes it. If a field is taken, the object has a hole like after any move of a field.
+**`move(arrow)`** takes every place by a `Move`, also a number. It needs an owner that may be moved: MOVE01's condition, but with ARROW02 at the place and the declaration of the name. A place below a name must not go through a loan, a readonly field or an element. If a field is taken, the object has a hole like after any move of a field.
 
-**After each call the captures are whole again.** On every edge out of the root scope of an arrow, a captured value that was moved out must have been replaced, also if an error leaves. Otherwise it is ARROW02 at the exit or at the failing operation, with the declaration. At the end of the body the exit is the closing brace. This is a rule of `verify/ownership`, for the captured slots with an owned content. The slot of such a capture outlives the body: nothing releases it at the end of a call. It has its duty as any slot, so a write in the arrow releases the value that was there.
+**A value that has to be finished cannot be taken**, because a closure has no point where somebody finishes it. Only the instance knows this for every type, for example for `W<T>` with a field `T`. So it is a rule of `verify/unfinished` at the `ClosureBuild`: each owned capture whose type names a class that has to be finished is ARROW02 at the use that decided its access, with the declaration of the name. `Capture` has the origin of this use. If the place is itself a capture of the arrow around it, that arrow has the finding and this one has none.
+
+**After each call the captures are whole again.** On every edge out of the root scope of an arrow, a captured value that was moved out must have been replaced, also if an error leaves. Otherwise it is ARROW02 at the exit or at the failing operation, with the declaration. At the end of the body the exit is the closing brace. This is a rule of `verify/ownership`, for the captured slots with an owned content that did not already make the arrow wrong. The slot of such a capture outlives the body: nothing releases it at the end of a call. It has its duty as any slot, so a write in the arrow releases the value that was there.
 
 LOCAL01, MOVE02, LOAN02 and ACCESS03 at the arrow need nothing new: a capture is a `Borrow` or a `Move` in the outer body, with the arrow as origin. The related positions are those of any other use: the name of a local that has no value, and the field of a hole.
 
@@ -165,7 +167,7 @@ The conversion of an arrow is its `ClosureBuild`. The conversion of a declared f
 
 ## 9. Core, facts and evaluation
 
-`ClosureBuild` and its `Capture` stay as they are. For each capture the operation before is a `Borrow` or a `Move`. `Builder` gets `capture(type, content, name)`. The slot of a borrowed capture holds the loan.
+For each capture the operation before is a `Borrow` or a `Move`. `Builder` gets `capture(type, content, name)`. The slot of a borrowed capture holds the loan.
 
 The slot of a capture and its `Capture` say what the closure does with the place: a `Borrow` that reads, a `Borrow` that changes, or a `Move`. Whether the environment can outlive the frame that made it is no fact in core. No target asks yet, because JavaScript has no choice. The design of the first target that can keep an environment in a frame defines the question.
 
@@ -196,4 +198,4 @@ Differences from 0.2.0: a function keeps inputs of every mode (section 8). Takin
 - `test/cases/corpus/closures/retention.json`: each kind of persistent place, directly, through two functions, through recursion and through a function value.
 - `test/verify`: hand-written core bodies for holes in a capture on each kind of exit, for entries with `cleans`, and for the graph with bodies in both orders.
 - `test/program`: closures of a function with two instances, and an arrow inside an arrow.
-- Random functions with closures, compared with 0.2.0 like those of part 8. Changing a rule on purpose has to fail a test.
+- `test/projects`: random programs with closures, compared with 0.2.0 ([group `closures`](12-cases.md#6-whole-projects)). Changing a rule on purpose has to fail a test.

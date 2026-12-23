@@ -118,7 +118,7 @@ export function close(frame: mut<Frame>, rows: TypedRows, row: TypedExpression, 
         const stored = frame.builder.rows.places.at(place).type;
         if (arrow.moving) frame.emit(origin, new Move(value, place));
         else frame.emit(origin, new Borrow(value, place, capture.access, stored));
-        captures.append(frame.builder.rows.captures.add(new Capture(value, place)));
+        captures.append(frame.builder.rows.captures.add(new Capture(value, place, new Origin(capture.use, roleWritten))));
     }
     const run = frame.builder.rows.pool.run(captures);
     const result = frame.temporary(row.type);
