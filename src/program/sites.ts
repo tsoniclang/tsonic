@@ -9,7 +9,7 @@ import type { Bound } from "../core/compute.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant } from "../core/constant.js";
 import { type BodyForm, ordinaryForm } from "../core/function.js";
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
-import type { Field } from "../core/layout.js";
+import { type Field, laidOut } from "../core/layout.js";
 import { type Origin, roleOmitted, roleReceiver, roleSuspension, roleTransfer } from "../core/origin.js";
 import { issueLINK10 } from "../diagnostics/codes.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
@@ -301,7 +301,11 @@ export class BodyEvidence implements Evidence {
     }
 
     // A guard has one loan, of its mutex.
-    loanCount(type: TypeId): uint32 { return this.guard(type) ? 1 : this.demand.promises.loans.count(type); }
+    loanCount(type: TypeId): uint32 {
+        // A number, a text or no value has no part that could be a loan.
+        if (!laidOut(this.headers.types().kind(type))) return 0;
+        return this.guard(type) ? 1 : this.demand.promises.loans.count(type);
+    }
 
     loan(type: TypeId, position: uint32): LoanPosition {
         if (this.guard(type)) return new LoanPosition(readPassing, true, 0);
