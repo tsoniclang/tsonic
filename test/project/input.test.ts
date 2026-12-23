@@ -1,7 +1,8 @@
 import {
     Admitted, Check, Counter, ModuleId, ModuleKey, Problems, Reports, type SourceProject, addModule, addRoot, admitLimits, budgetWork,
     createProject, limitAnalysis, limitEvaluation, limitSource, mapModule, nameModule,
-    declareItem, describeModule, nameItem, nameItems, omitItem, omittedInput, omittedKind, referTo, stateCalls, stateFact, stateNumber,
+    declareItem, declareMember, declareType, describeModule, nameItem, nameItems, omitItem, omittedInput, omittedKind, referTo, stateCalls,
+    stateContains, stateFact, stateNumber,
     stateRequires, stateText, stateThread, stateTruth, stateWrites,
 } from "../owners/client.mjs";
 import { type Limits, type ModuleText, limit, projectOf, root } from "../fixtures/project.ts";
@@ -301,6 +302,49 @@ test("a described module is a source of the project and its text counts", () => 
     assert.equal(limitOf(refused(project({}, { bytes: String(main.bytes).length + twice.length - 1 }))).dimension, "bytes");
 });
 
+// Describes a class with its category.
+function library(state: (project: SourceProject) => void): SourceProject {
+    const project = projectOf(root(), [main], {});
+    describeModule(project, "sys", "files", "Files", "1");
+    declareType(project, "S", "S", "S", "export declare class S implements ImplicitlyCopyable");
+    stateFact(project, "S", "whole", 0, "category", "handle");
+    state(project);
+    return project;
+}
+
+test("a member follows its class, and a class has facts of its own", () => {
+    const files = new ModuleKey("sys", "files"), more = new ModuleKey("sys", "more");
+    const member = (project: SourceProject) => { declareMember(project, "S.m", "m", "m(): void;"); };
+    const another = (project: SourceProject) => { describeModule(project, "sys", "more", "More", "1"); };
+    const use = (project: SourceProject) => { declareItem(project, "use", "use", "use", twice.trim()); };
+    assert.equal(accept(library(member)).count(), 2);
+    assert.equal(accept(library(project => { stateContains(project, "S", "nothing", null, null); })).count(), 2);
+    assert.equal(accept(library(project => { stateContains(project, "S", "loan", "a", "read"); stateContains(project, "S", "loan", "b", "mut"); })).count(), 2);
+    const bad: [string, string, (project: SourceProject) => void, ModuleKey?][] = [
+        ["member", "S.m", project => { another(project); member(project); }, more],
+        ["member", "S.m", project => { use(project); member(project); }],
+        ["id", "S", project => { declareType(project, "S", "T", "T", "export declare class T"); }],
+        ["id", "S", project => { another(project); declareType(project, "S", "S", "S", "export declare class S"); }, more],
+        ["category", "S", project => { stateFact(project, "S", "whole", 0, "category", "thing"); }],
+        ["category", "S", project => { stateFact(project, "S", "whole", 0, "category", "value"); }],
+        ["category", "S", project => { stateFact(project, "S", "input", 0, "category", "handle"); }],
+        ["identity", "S", project => { stateFact(project, "S", "whole", 0, "identity", "maybe"); }],
+        ["contains", "S", project => { stateContains(project, "S", "nothing", null, null); stateContains(project, "S", "nothing", null, null); }],
+        ["contains", "S", project => { stateContains(project, "S", "nothing", null, null); stateContains(project, "S", "loan", "a", "read"); }],
+        ["contains", "S", project => { stateContains(project, "S", "loan", "a", "read"); stateContains(project, "S", "loan", "a", "read"); }],
+        ["contains", "S", project => { stateContains(project, "S", "nothing", "a", null); }],
+        ["contains", "S", project => { stateContains(project, "S", "loan", "a", "write"); }],
+        ["contains", "S", project => { stateContains(project, "S", "loan", null, "read"); }],
+        ["contains", "S", project => { stateContains(project, "S", "part", null, null); }],
+        ["owner", "o", project => { omitItem(project, "o", "T", "m", 1, "no form"); }],
+    ];
+    for (const [field, id, state, key] of bad) wrongItem(library(state), field, id, key ?? files);
+    const first = projectOf(root(), [main], {});
+    describeModule(first, "sys", "files", "Files", "1");
+    member(first);
+    wrongItem(first, "member", "S.m", files);
+});
+
 test("every row of an answer is paid before it is read", () => {
     const state = (project: SourceProject) => { stateFact(project, "a", "whole", 0, "fails", "maybe"); };
     const enough = [0, 1, 2, 3, 4, 5, 6, 7, 8].find(work => refused(named(state, { work })).issue().limit === null);
@@ -313,6 +357,8 @@ test("what adds to the last row throws without one", () => {
     const project = createProject(true, true);
     assert.throws(() => nameModule(project, "a", "b"), /Nothing was added/);
     assert.throws(() => declareItem(project, "a", "a", "a", ""), /Nothing was added/);
+    assert.throws(() => declareType(project, "a", "a", "a", ""), /Nothing was added/);
+    assert.throws(() => declareMember(project, "a", "a", ""), /Nothing was added/);
     assert.throws(() => nameItem(project, "a", "a"), /Nothing was added/);
     assert.throws(() => omitItem(project, "a", null, "a", 1, "b"), /Nothing was added/);
 });

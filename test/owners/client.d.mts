@@ -527,6 +527,8 @@ export function addRoot(project: mut<SourceProject>, instance: string, module: s
 export function mapModule(project: mut<SourceProject>, owner: string, specifier: string, instance: string, module: string): void;
 export function describeModule(project: mut<SourceProject>, instance: string, module: string, native: string, content: string): void;
 export function declareItem(project: mut<SourceProject>, id: string, name: string, native: string, text: string): void;
+export function declareType(project: mut<SourceProject>, id: string, name: string, native: string, head: string): void;
+export function declareMember(project: mut<SourceProject>, id: string, native: string, text: string): void;
 export function referTo(project: mut<SourceProject>, name: string, id: string): void;
 export function passOn(project: mut<SourceProject>, name: string, id: string): void;
 export function omitItem(project: mut<SourceProject>, id: string, owner: string | null, name: string, count: uint32 | null, reason: string): void;
@@ -535,6 +537,7 @@ export function omittedKind(project: mut<SourceProject>, id: string, position: u
 export function nameItems(project: mut<SourceProject>, instance: string, module: string, text: string): void;
 export function nameItem(project: mut<SourceProject>, name: string, id: string): void;
 export function stateFact(project: mut<SourceProject>, id: string, subject: string, position: uint32, fact: string, value: string): void;
+export function stateContains(project: mut<SourceProject>, id: string, part: string, name: string | null, access: string | null): void;
 export function stateWrites(project: mut<SourceProject>, id: string, subject: string, position: uint32, success: string, error: string): void;
 export function stateCalls(project: mut<SourceProject>, id: string, position: uint32, during: boolean, later: boolean, repeated: boolean, foreign: boolean, overlapping: boolean): void;
 export function stateRequires(project: mut<SourceProject>, id: string, subject: string, position: uint32, condition: string, text: string | null): void;
