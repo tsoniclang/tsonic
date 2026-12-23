@@ -49,16 +49,14 @@ class Slot implements ImplicitlyCopyable {
 // What the parameters of one declaration stand for in a call.
 class Slots {
     private readonly declaration: DeclarationId;
-    private readonly written: uint32;
     private rows: List<Slot>;
     filled: uint32;
     // The evidence that the last equation contradicts.
     clash: NodeId | null;
 
-    constructor(declaration: DeclarationId, written: uint32) {
+    constructor(declaration: DeclarationId) {
         this.clash = null;
         this.declaration = declaration;
-        this.written = written;
         this.rows = createList<Slot>();
         this.filled = 0;
     }
@@ -72,15 +70,15 @@ class Slots {
     at(position: uint32): Slot { return rowAt(this.rows, position); }
 
     copy(): Slots {
-        let result = new Slots(this.declaration, this.written);
+        let result = new Slots(this.declaration);
         for (let i: uint32 = 0; i < this.count(); i += 1) result.append(this.at(i));
         return move(result);
     }
 
     variable(types: Types, pattern: TypeId): uint32 | null {
         const shape = types.at(pattern).shape;
-        if (!is<Variable>(shape) || !shape.declaration.same(this.declaration)) return null;
-        return shape.position < this.written ? null : shape.position;
+        if (!is<Variable>(shape) || !shape.asked || !shape.declaration.same(this.declaration)) return null;
+        return shape.position;
     }
 
     // Whether the type mentions a parameter that has no type yet.
@@ -107,11 +105,11 @@ class Slots {
         return false;
     }
 
-    // The types so far. A parameter without one stands for itself, and so does one that is written, because no pattern has it.
-    actuals(types: mut<Types>): TypeList {
+    // The types so far. A parameter without one stands for itself.
+    actuals(): TypeList {
         let result = new IdList<TypeRow>();
         for (let i: uint32 = 0; i < this.count(); i += 1) {
-            result.append(i < this.written ? types.parameter(this.declaration, i) : this.at(i).type);
+            result.append(this.at(i).type);
         }
         return move(result);
     }
@@ -288,7 +286,7 @@ export class Inference {
 
     constructor(types: Types, call: PartialCall) {
         this.call = call;
-        this.slots = new Slots(call.callee.declaration, call.written);
+        this.slots = new Slots(call.callee.declaration);
         this.sites = createList<Site>();
         const pattern = call.pattern.actuals;
         for (let i: uint32 = 0; i < pattern.count; i += 1) this.slots.append(new Slot(types.argument(pattern, i), null, false));
@@ -347,8 +345,8 @@ export class Inference {
     // The type with what is known so far.
     private known(context: mut<Context>, type: TypeId, site: Span, reports: mut<Reports>): TypeId | null {
         if (!context.headers.types().open(type)) return type;
-        const actuals = this.slots.actuals(context.headers.editTypes());
-        const environment = context.headers.bind(this.call.callee.declaration, actuals, reports, site);
+        const actuals = this.slots.actuals();
+        const environment = context.headers.answers(this.call.callee.declaration, actuals, reports, site);
         return environment === null ? null : context.headers.project(environment, type, reports, site);
     }
 

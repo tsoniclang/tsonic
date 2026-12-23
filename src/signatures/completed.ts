@@ -99,6 +99,10 @@ export class Headers {
         return this.formation.substitutions.bind(this.table, declaration, argumentsList, reports, site);
     }
 
+    answers(this: mut<Headers>, declaration: DeclarationId, argumentsList: TypeList, reports: mut<Reports>, site: Span): Environment | null {
+        return this.formation.substitutions.answers(this.table, declaration, argumentsList, reports, site);
+    }
+
     receiver(this: mut<Headers>, type: TypeId, reports: mut<Reports>, site: Span): Environment | null {
         return this.formation.substitutions.receiver(this.table, type, reports, site);
     }

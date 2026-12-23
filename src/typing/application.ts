@@ -215,11 +215,11 @@ export class Apply implements ImplicitlyCopyable {
             return null;
         }
         const valid = grant.mode.mutable()
-            ? !is<Faulty>(value.meaning) && given.input.fits(context, source, value.type, reports)
+            ? !is<Faulty>(value.meaning) && given.input.fits(context, rows, source, value, reports)
                 && grant.direct(context, rows, value, source, reports)
-            : grant.accepts(context, rows, value, reports) && given.input.fits(context, source, value.type, reports)
+            : grant.accepts(context, rows, value, reports) && given.input.fits(context, rows, source, value, reports)
                 && settled(context, rows, id, reports);
-        const site = syntax.span(this.invocation.call);
+        const site = context.bindings.syntax().span(this.invocation.call);
         if (grant.mode.mutable()) {
             if (given.exclusive) context.flow.exclusive(rows, id, site, reports);
             else rows.write(id);

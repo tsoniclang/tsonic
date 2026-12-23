@@ -178,7 +178,7 @@ export class Substitutions {
         reports: mut<Reports>, site: Span): boolean {
         if (!reports.admitWork(chargeSubstitution, actuals.count(), site)) return false;
         for (let slot: uint32 = 0; slot < actuals.count(); slot += 1) {
-            if (!this.accepts(types, new Variable(owner, slot), actuals.at(slot), reports, site)) return false;
+            if (!this.accepts(types, new Variable(owner, slot, false), actuals.at(slot), reports, site)) return false;
         }
         return true;
     }
@@ -188,6 +188,13 @@ export class Substitutions {
         const owner = types.selfOwner(match.contract);
         if (!this.validate(types, owner, argumentsList, reports, site)) return null;
         return types.environment(owner, argumentsList, match.receiver);
+    }
+
+    // For the types of a call that it has found so far.
+    answers(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, actuals: TypeList,
+        reports: mut<Reports>, site: Span): Environment | null {
+        if (!this.validate(types, owner, actuals, reports, site)) return null;
+        return types.answers(owner, actuals);
     }
 
     bind(this: mut<Substitutions>, types: mut<Types>, owner: DeclarationId, actuals: TypeList,
@@ -279,7 +286,7 @@ export class Substitutions {
         let image = type;
         if (is<SelfType>(shape) && context.self !== null && shape.owner.same(context.owner)) {
             image = context.self;
-        } else if (is<Variable>(shape) && shape.declaration.same(context.owner)) {
+        } else if (is<Variable>(shape) && shape.declaration.same(context.owner) && shape.asked === context.asked) {
             image = types.substitutionArgument(context, shape.position);
         }
         this.cache.insert(context.scope, type.position, image.position);

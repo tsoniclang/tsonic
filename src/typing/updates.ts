@@ -116,7 +116,7 @@ export class CompoundWrite implements ImplicitlyCopyable {
         if (is<Faulty>(result.meaning)) return null;
         const type = rows.expressions.at(this.place).type;
         if (!Grant.binding(ownedPassing, type).accepts(context, rows, result, reports)) return null;
-        if (!Destination.value(type, this.target).fits(context, this.node, result.type, reports)) return null;
+        if (!Destination.value(type, this.target).fits(context, rows, this.node, result, reports)) return null;
         context.flow.exclusive(rows, this.place, context.bindings.syntax().span(this.target), reports);
         if (uncertain(context, type)) rows.replace(this.place);
         return new Combine(this.place, call);

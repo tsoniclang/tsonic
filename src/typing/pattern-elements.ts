@@ -8,7 +8,7 @@ import { NumericBits } from "../platform/bits.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { GapPart, Part, Parts, RestPart } from "../syntax/parts.js";
-import { kindAbsence, kindBoolean, kindList, kindUInt32, kindUnion, lengthVaries } from "../types/domains.js";
+import { kindAbsence, kindArray, kindBoolean, kindList, kindUInt32, kindUnion, lengthVaries } from "../types/domains.js";
 import { relationLess } from "../types/operators.js";
 import { implicitCopy, supportsCopy } from "../types/relations.js";
 import { ownedPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
@@ -24,10 +24,9 @@ import { Comparison, Element, type ExpressionId, Read, Rights, Transfer, View } 
 import { Local, type LocalId } from "./locals.js";
 import { offered } from "./offers.js";
 import { Request } from "./operands.js";
-import { refuseParts } from "./pattern-sources.js";
 import { refine, rights } from "./places.js";
 import { property, ResourceMember } from "./resources.js";
-import { ListParts, UnpackingList } from "./statements.js";
+import { Expecting, ListParts, UnpackingList } from "./statements.js";
 
 function written(context: Context, rows: mut<TypedRows>, node: NodeId, position: uint32): ExpressionId {
     const type = context.headers.types().existingPrimitive(kindUInt32);
@@ -55,6 +54,20 @@ export class PlacePart implements ImplicitlyCopyable {
     constructor(node: NodeId, position: uint32) {
         this.node = node;
         this.position = position;
+    }
+
+    // What a position without a name asks of an array. An element that a list does not have is not missed there. False after a finding.
+    reach(context: Context, rows: TypedRows, base: ExpressionId, reports: mut<Reports>): Expecting | boolean {
+        const types = context.headers.types();
+        const source = rows.expressions.at(base);
+        if (!types.kind(source.type).same(kindArray)) return true;
+        const extent = types.extent(source.type);
+        const size = types.size(extent);
+        if (size === null) return new Expecting(extent, this.position, source.node);
+        const finding = indexLimit(context.bindings.syntax(), source.node, this.node, size, this.position);
+        if (finding === null) return true;
+        reports.report(move(finding));
+        return false;
     }
 
     // The element, or the choice between it and its default. Null after a finding.
@@ -98,9 +111,12 @@ export class PlacePart implements ImplicitlyCopyable {
 export class Elements implements ImplicitlyCopyable {
     readonly action: UnpackingList;
     private readonly type: TypeId;
+    // The length of an array that only an instance knows.
+    private readonly extent: TypeId | null;
 
-    private constructor(action: UnpackingList, type: TypeId) {
+    private constructor(action: UnpackingList, type: TypeId, extent: TypeId | null) {
         this.action = action;
+        this.extent = extent;
         this.type = type;
     }
 
@@ -111,11 +127,8 @@ export class Elements implements ImplicitlyCopyable {
         const row = rows.expressions.at(id);
         const types = context.headers.types();
         const counted = lengthVaries(types.kind(row.type));
-        const size = counted ? null : types.size(types.extent(row.type));
-        if (!counted && size === null) {
-            refuseParts(context, pattern, false, row, reports);
-            return null;
-        }
+        const extent = counted ? null : types.extent(row.type);
+        const size = extent === null ? null : types.size(extent);
         const first = rows.positions.count();
         let width: uint32 = 0;
         let rest = false;
@@ -143,7 +156,7 @@ export class Elements implements ImplicitlyCopyable {
         // Without a rest a list can have more elements than the pattern has positions.
         const left = count !== width || (!rest && (size === null || size > width));
         const shape = new ListParts(width, first, count, owes && left, rest);
-        const elements = new Elements(new UnpackingList(id, rows.locals.count(), counted, shape), element);
+        const elements = new Elements(new UnpackingList(id, rows.locals.count(), counted, shape), element, size === null ? extent : null);
         return elements.hide(context, rows, pattern, reports) ? elements : null;
     }
 
@@ -170,6 +183,14 @@ export class Elements implements ImplicitlyCopyable {
         if (parts.skips) rows.locals.hide(new Local(pattern, null, list, ownedPassing, false));
         if (parts.rest) rows.locals.hide(new Local(pattern, null, list, ownedPassing, false));
         return true;
+    }
+
+    // What the position needs, if that is not known.
+    expected(rows: TypedRows, position: uint32, gap: boolean): Expecting | null {
+        const extent = this.extent;
+        const source = rows.expressions.at(this.action.source).node;
+        if (extent !== null) return new Expecting(extent, position, source);
+        return gap || !this.action.counted ? null : new Expecting(this.count(), position, source);
     }
 
     count(): LocalId { return new Id<Local>(this.action.first); }

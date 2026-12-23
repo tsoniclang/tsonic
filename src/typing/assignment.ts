@@ -64,7 +64,7 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     const expression = required === null ? checked : held(context, rows, Grant.binding(written, required), checked, reports);
     const value: TypedExpression = rows.expressions.at(expression);
     if (!present(context, rows, expression, name, reports)) return null;
-    if (required !== null && !Destination.value(required, annotation).fits(context, source, value.type, reports)) return null;
+    if (required !== null && !Destination.value(required, annotation).fits(context, rows, source, value, reports)) return null;
     const mode = annotation === null && mayLend(value.meaning) ? rights(context, rows, value).content : written;
     const mutable = data.role.same(localLet) && !mode.read();
     return new NewName(node, name, required ?? value.type, mode, mutable).bind(context, rows, expression, reports);
@@ -97,7 +97,7 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     const value: TypedExpression = rows.expressions.at(expression);
     if (is<Faulty>(value.meaning)) return null;
     if (!initial && !grant.accepts(context, rows, value, reports)) return null;
-    if (!Destination.value(left.type, access.site).fits(context, data.value.of(node), value.type, reports)) return null;
+    if (!Destination.value(left.type, access.site).fits(context, rows, data.value.of(node), value, reports)) return null;
     // The value was checked in any case, so that both errors are known.
     if (!allowed || !stored(context, rows, id, expression, reports)) return null;
     if (!initial && uncertain(context, left.type)) rows.replace(id);
