@@ -48,6 +48,17 @@ test("names that are gone stand only in the list of differences", () => {
     assert.deepEqual(found, []);
 });
 
+// The pages say what holds and what is built. Who decided it, when, and in which piece of work is in the history of the repository.
+// The policy of the workspace is about work.
+test("no page tells how the work on it was done", () => {
+    const work = /\b(Codex|Jeswin|[AB]-\d{2,4}|[Ll]anes?|[Dd]rafts?|[Ee]stimates? of|estimated by|([Tt]his|next) PR|([Pp]roposed|[Aa]pproved|[Aa]greed|[Dd]ecided) (by [A-Z]|with [A-Z]|on \d)|before the clean-up)\b/;
+    for (const note of ["agreed with X on 2026-12-23", "(A-478)", "Estimate of X", "not part of this PR", "the draft"]) assert.match(note, work);
+    const found = pages.filter(page => page !== join("docs", "architecture", "workspace-agent-policy.md"))
+        .flatMap(page => readFileSync(join(root, page), "utf8").split("\n").filter(line => work.test(line.replace(/`[^`]*`/g, "")))
+            .map(line => `${page}: ${line.slice(0, 120)}`));
+    assert.deepEqual(found, []);
+});
+
 test("the command has a sentence for every code in the handbook, and no other", () => {
     const codes = [...readFileSync("docs/handbook/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \| /gm)].map(row => row[1]);
     const sentences = [...readFileSync("command/output/messages.ts", "utf8").matchAll(/^    "([A-Z]+\d+)", "[^"]/gm)].map(row => row[1]);

@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Compiler stages](../HLD.md) · [Language](../LANGUAGE.md) · [External declarations](../BOUNDARIES.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built for JavaScript. A name or an operation that the text calls proposed can still change, in the design first.
+State: built for JavaScript.
 
 How an import finds its module, and how one program has different files for different targets. What a target tells the checker about a library is in [part 14](14-descriptions.md). The rules hold for every target and every library. No library and no target has a rule of its own.
 
@@ -318,7 +318,7 @@ These files that exist change: `names/relative` takes paths with both endings an
 
 `ExternalSite` and every key of an external declaration contain the package. Today they contain only the module, and two packages with a module of the same name get each other's functions.
 
-**tsonic/command**, new. The command line of every backend, written in Tsonic. It uses our libraries `node:` and `js:` and nothing else, so it can be compiled for every platform that has them. Nothing in `src` imports it.
+**tsonic/command.** The command line of every backend, written in Tsonic. It uses our libraries `node:` and `js:` and nothing else, so it can be compiled for every platform that has them. Nothing in `src` imports it.
 
 The files stand in the folder `command`, beside `src` and not in it. [Part 21](21-command.md) has their list, the commands `new`, `check` and `build`, the interface of a target, exit codes and messages.
 
@@ -334,7 +334,7 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 3. A project with only `tsonic.json` and an invented target is built, with a computer that records every file and program that is asked for: two versions of a library, two names for one, and a message with characters outside ASCII. Nothing of Node is asked for. When a native version exists, the same test runs without Node on the computer.
 4. Two invented libraries for two targets with the same name `x:` are used by one program, and each can be replaced by a third one without a change in the program.
 
-## 10. Codes, and what is open
+## 10. Codes and choices
 
 | Code | Rule |
 | --- | --- |
@@ -342,15 +342,15 @@ What stays in a backend: its settings, reading its libraries, the runtime, what 
 | LINK08 | the file of the target does not have the form of the module for all targets |
 | LINK09 | a module for one target is imported by a module for all targets |
 
-**Tried with the compiler of today** (prototypes outside the repository): a project and a library with files for two targets; the layout of section 3 with five tools; library names of npm, .NET, Rust and Mojo as texts; described modules in memory with classes, methods and constructors; a handle held by two library objects and one object of the program; C# and CIL in one NativeAOT program. The second target was a stand-in that ran on JavaScript.
+**Tried with prototypes:** a project and a library with files for two targets; the layout of section 3 with five tools; library names of npm, .NET, Rust and Mojo as texts; described modules in memory with classes, methods and constructors; a handle held by two library objects and one object of the program; C# and CIL in one NativeAOT program. The second target was a stand-in that ran on JavaScript.
 
-**Decided on 2026-12-23:** no target needs Node or npm except JavaScript, and the compiler exists as a native program on the other platforms; each version of the compiler builds only for its own target and is called `tsonic-<target>`; `tsonic` on npm only passes a command on; files of a target beside each other is the default and can be changed; a build has two compiles, and Tsonic does only the first.
+**Choices:** no target needs Node or npm except JavaScript, and the compiler exists as a native program on the other platforms; each version of the compiler builds only for its own target and is called `tsonic-<target>`; `tsonic` on npm only passes a command on; files of a target beside each other is the default and can be changed; a build has two compiles, and Tsonic does only the first.
 
-Also decided on 2026-12-23: the settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; an npm package can be imported directly, and what it does while it is loaded is outside the promises of the language ([part 14](14-descriptions.md), section 12); the names of the language are always there and have no module; there is no standard library, only `node:` and `js:` as ordinary libraries; a project can make any module ambient; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
+The settings are in `tsonic.json`; Tsonic packages come from the package manager of each platform; an npm package can be imported directly, and what it does while it is loaded is outside the promises of the language ([part 14](14-descriptions.md), section 12); the names of the language are always there and have no module; there is no standard library, only `node:` and `js:` as ordinary libraries; a project can make any module ambient; a closed type for unknown values ([part 15](15-iteration-and-async.md), section 6).
 
 A target accepts every form of name that is natural on its platform (N4), so `"fs"` on JavaScript is Node's own module.
 
-Also decided on 2026-12-23: the three steps of section 6 are the common mechanism, and every target accepts names such as `x:y` beside its own forms; no library mixes languages of several platforms; our libraries are ordinary ones that anybody can replace; `./a/b` without an ending.
+The three steps of section 6 are the common mechanism, and every target accepts names such as `x:y` beside its own forms; no library mixes languages of several platforms; our libraries are ordinary ones that anybody can replace; `./a/b` without an ending.
 
 Applications can have files for one target, libraries cannot (P6).
 

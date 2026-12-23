@@ -176,7 +176,7 @@ A handler does not help, because the operation has run. A release runs the hooks
 
 ### A task stays on its thread
 
-*(Approved by Jeswin on 2026-12-23 and agreed with Codex. The frontend is built. What a target guarantees is not.)*
+Built: the frontend and the JavaScript target. Not built: what a native target has to guarantee.
 
 **The rule.** A task runs on the thread that started it, from its first statement to its release. The same holds for the body of a `Sequence` and of an `AsyncSequence`: every step runs on the thread that made it. Whoever awaits, asks for an item or closes is on this thread too, because these three types are never `Sendable` or `Shareable`.
 
@@ -220,7 +220,7 @@ To do work on another thread, a program sends the inputs and starts the task the
 
 - `main(): Task<void>`: the start file has the loop of the first thread and runs it until the task has ended.
 - `main(): void`: every task that it starts is awaited by another one or closed before `main` ends. The loop runs only if a library has registered something, as on Node.
-- A function of the program that a library calls on a thread without a loop: such calls are LINK10 today. When they are supported, the library has to give the thread a loop, or its contract has to say that the function must not start a task.
+- A function of the program that a library calls on a thread without a loop: such calls are LINK10. When they are supported, the library has to give the thread a loop, or its contract has to say that the function must not start a task.
 - An exported async function that code of the platform calls needs a loop of a supported kind on the calling thread. If there is none, the call ends with an error that says so, before anything of the body runs. It never goes on on a thread of a pool. An explicit blocking entry for a host, or a thread with a long life whose inputs and results are `Sendable`, can be added later.
 
 **Cost.** On JavaScript there is none, because there is one thread. For a native target it is not measured yet, and a prototype has to do that before its async part is built. To be measured are: an `await` of something that has ended already, which still has the test and the frame; one that ends outside, with its entry, a wake-up and a change of thread; and the allocations for each. An entry can be a field of the record of the operation, so an allocation for each one is not a consequence of the rule. In return the frame needs no atomic counters for what only one thread sees, and a later Rust target needs no `Send` on its futures.

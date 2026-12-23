@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [Descriptions](14-descriptions.md) · [Interface](11-interface.md) · [Our libraries](16-our-libraries.md)
 
-State: proposed on 2026-12-23 and reviewed by Codex. Built for `tsonic-js`. Section 11 lists what this part decides anew.
+State: built for `tsonic-js`. [Section 11](#11-choices) lists the choices and what they were made against.
 
 The command line of every backend: `tsonic-js`, `tsonic-cil`, `tsonic-mojo`, `tsonic-rust`. It is one Tsonic program part in the folder `command` of the repository `tsonic`. A backend adds a `Target` and a `main` of a few lines. The rules for packages, files and names are in part 13, and this part says how the command follows them.
 
@@ -297,7 +297,7 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
     }
 
 - The backend's build puts the frontend, `command` and its own sources together and answers `@folder/name` (part 13, section 9). The libraries `node:` for its platform are ordinary dependencies of the backend.
-- Compiler 0.2.0 does not compile `command`. It builds the frontend and the backend, and the result builds the whole program (part 13, section 12). The script for this step gives the compiler a fixed list of files. It has no settings, no patterns and no search. From the next release on, the released command does this step and the script is removed.
+- Compiler 0.2.0 does not compile `command`. It builds the frontend and the backend, and the result builds the whole program (part 13, section 11). The script for this step gives the compiler a fixed list of files. It has no settings, no patterns and no search. From the next release on, the released command does this step and the script is removed.
 - This first build is a part of the build of the package, and its result is the command that is installed: for JavaScript `dist/command/start.mjs`. It finds its own native files by their paths in the package and those of `@tsonic/node-js` by the name of that package (B9). There is no other command line, also not for the tests.
 - The whole program then builds itself again, and the last two results must be equal. For this a script of the backend writes the program as one ordinary package: the sources in `src/frontend`, `src/command` and `src/backend`, a path in place of each name `@folder/name`, and beside each module with functions without a body its rules and a native file. The first result builds this package with `build`, and so does the program that it writes. The two folders have the same bytes in the same files.
 
@@ -312,9 +312,9 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 | the package of the command and a program with a library, both packed, installed without network in an empty folder, and started there | the backend |
 | packages of the platform, native files, `new` followed by the tools of the platform, and the program that builds itself | the backend, as cases in the form of `command/contract` and with its own target |
 
-## 11. Decided here, and open
+## 11. Choices
 
-| Decision | Instead of |
+| Choice | Instead of |
 | --- | --- |
 | A target has settings and no options. `--worker` of `tsonic-js` becomes `"js": { "worker": true }`, and exports for callers in JavaScript a field of `js` too. | the form `tsonic-js --out DIR --app FILE`, `--library FILE --export NAME`, which is removed. There is one way to build. |
 | `check` makes the output and drops it | a `check` that finds less than `build` |

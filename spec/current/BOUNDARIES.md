@@ -2,7 +2,7 @@
 
 A binding is a typed agreement, not a proof that another program is
 correct. The frontend validates the calling program. The provider connects
-an exact approved declaration to an implementation. A backend must still
+an exact declaration to an implementation. A backend must still
 meet its own calling convention, lifetime and cost requirements.
 
 ## Input

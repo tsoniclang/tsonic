@@ -143,7 +143,7 @@ An immutable scalar initializer supplies its known value on paths where the loca
 
 ### Arrows that leave out inputs
 
-*(Approved by Jeswin on 2026-12-23 and agreed with Codex. Built.)* An arrow in the place of a function type may write fewer inputs than the type has. The inputs that it leaves out are the last ones.
+An arrow in the place of a function type may write fewer inputs than the type has. The inputs that it leaves out are the last ones.
 
 ```ts
 // map<U>(call: (item: T, index: uint32, list: T[]) => U): U[]
@@ -165,16 +165,16 @@ const f: (a: int32, b: int32) => int32 = a => a;
 
 A release at the start of the call would be earlier, but then giving the input a name would change when a hook runs.
 
-**Only an arrow that stands there.** That is an arrow at the place of the expected type, also in parentheses, in `move(…)` and in the branches of a conditional. A name of a function, a method or a value of a function type needs a type with the same inputs, as today. A function pointer with fewer inputs has another call on .NET and Mojo, so a value would need a wrapper that owns the first one, and nobody would see that. It would also make `texts.map(parse)` change its meaning when `parse` gets a second input. `texts.map(x => parse(x))` says it.
+**Only an arrow that stands there.** That is an arrow at the place of the expected type, also in parentheses, in `move(…)` and in the branches of a conditional. A name of a function, a method or a value of a function type needs a type with the same inputs. A function pointer with fewer inputs has another call on .NET and Mojo, so a value would need a wrapper that owns the first one, and nobody would see that. It would also make `texts.map(parse)` change its meaning when `parse` gets a second input. `texts.map(x => parse(x))` says it.
 
-An arrow without an expected type has the inputs that it writes. An arrow with more inputs than the type is an error, as today. Only the last inputs can be left out; for one in the middle a name is written.
+An arrow without an expected type has the inputs that it writes. An arrow with more inputs than the type is an error. Only the last inputs can be left out; for one in the middle a name is written.
 
 **Selection.**
 
 - The equations of an arrow come from the inputs that it writes and from its result. An input that is left out gives none, and its type has to be found elsewhere, else CALL06.
-- In a union with several function types, an arm with exactly the inputs of the arrow comes first. Only if there is none that fits, the arms with more inputs are asked. An arm with the exact number whose trial of the body fails does not count as one that fits, so it does not hide a longer one. If more than one longer arm fits, the site stays undecided as today.
-- **Overloads.** Every candidate that can take the arrow takes part. The grade of an argument gets a third step: exact, inclusion, then inputs left out. Between two that leave out inputs, the one that leaves out fewer is better. One candidate wins if it is no worse everywhere and better somewhere, as today. So `on(call: () => void)` wins against `on(call: (event: Event) => void)` for `on(() => { })`. For `on(x => { })` with `(a: int32) => void` and `(a: int32, b: int32) => void` the first one wins. If two candidates differ only in the types of inputs that are left out, they are ambiguous (the finding of today), and the arrow has to name the input.
-- A candidate with all inputs that does not fit by its body loses to one that does, because the trial of the body comes before the grades, as today.
+- In a union with several function types, an arm with exactly the inputs of the arrow comes first. Only if there is none that fits, the arms with more inputs are asked. An arm with the exact number whose trial of the body fails does not count as one that fits, so it does not hide a longer one. If more than one longer arm fits, the site stays undecided.
+- **Overloads.** Every candidate that can take the arrow takes part. The grade of an argument gets a third step: exact, inclusion, then inputs left out. Between two that leave out inputs, the one that leaves out fewer is better. One candidate wins if it is no worse everywhere and better somewhere. So `on(call: () => void)` wins against `on(call: (event: Event) => void)` for `on(() => { })`. For `on(x => { })` with `(a: int32) => void` and `(a: int32, b: int32) => void` the first one wins. If two candidates differ only in the types of inputs that are left out, they are ambiguous (CALL04), and the arrow has to name the input.
+- A candidate with all inputs that does not fit by its body loses to one that does, because the trial of the body comes before the grades.
 - **Rounds** (part 20, step 4 of a call): an arrow is ready if the types of the inputs that it writes are found. The types of the others can come from a later round.
 - What a trial has found about the body is kept by what it depends on: the types and the access of the inputs that are written, and the expected result. Two candidates that differ only behind them need one check of the body. Everything else is checked for each candidate: the whole signature with all inputs, the result, access, origins and what has to be finished.
 
@@ -186,7 +186,7 @@ An arrow without an expected type has the inputs that it writes. An arrow with m
 | .NET | a method with all parameters. The ones without a name get a generated name. No cost beyond passing them, which the caller does anyway. |
 | Mojo, later Rust | a function with all parameters, the same |
 
-**What changes in the files:**
+**Files:**
 
 - `typing/arrows`: forms the signature from the written inputs and the rest of the expected type
 - `typing/inference`, `typing/solutions`: equations of a prefix, arms with more inputs

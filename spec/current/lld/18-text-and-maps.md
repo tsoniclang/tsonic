@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Arrays](17-arrays.md) · [Libraries](16-our-libraries.md) · [Values](../VALUES.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Built, except for what section 5 calls open. A name or an operation that the text calls proposed can still change, in the design first.
+State: built for JavaScript.
 
 **Goal.** The full speed of the platform and the same result on every platform. If the two are in conflict, the result comes first, and the cost is written here.
 
@@ -67,7 +67,7 @@ In `"a😀b"` the `b` is at 3 in UTF-16, at 5 in UTF-8, and it is the third char
 - **Without the check.** The compiler can know that a position belongs to a text: from `start`, `end`, `find`, `at16` and a check that succeeded, on through copies, `next`, `previous`, `after` and joins of ways. A new value for the text or a call that may change it ends this. It is kept in the checked program, and only from there may a backend leave the check out or store the number alone. Between two inputs, or for two fields that others can change, it is not known, and the check stays.
 - The check compares references and lengths first and the contents last. A class that keeps text and position should read through the position. Tsumo is changed to this.
 
-`Position` is the one name that is new compared with the list agreed with Jeswin. Without it a function could not take or return a place.
+Without `Position` a function could not take or return a place.
 
 The compiler does not use this type for its own source positions. They stay in UTF-16 on every platform (part 1).
 
@@ -115,7 +115,7 @@ The compiler does not use this type for its own source positions. They stay in U
 
 - how the receiver and up to two more inputs are passed. A text, a position and a map are lent for reading, a number is given.
 - whether the operation can fail,
-- whether it stores its inputs in shared storage, and what it does with elements ([part 17](17-arrays.md#8-the-frontend)),
+- whether it stores its inputs in shared storage, and what it does with elements ([part 17](17-arrays.md#7-the-frontend)),
 - whether `null` as the result says that there was no element: `pop`, `get`, `replace` and `take`,
 - its family: resource, list or text. The evaluator uses it to find the code.
 
