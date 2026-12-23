@@ -135,7 +135,7 @@ Whole programs with their outcome are [cases](12-cases.md).
 
 ## With parts 13 and 14
 
-Not built yet: `target` of `createProject`, `addForm`, `useAmbient`, `declareMember`, `stateCondition`, `stateContains`, `stateRelease`, `stateUses`, `stateSupplies` and `stateNote`.
+Not built yet: `target` of `createProject`, `addForm`, `useAmbient`, `stateCondition`, `stateRelease`, `stateUses`, `stateSupplies` and `stateNote`.
 
 The functions with which a caller answers the collecting stage and describes a library. There is no second way to give a contract: a function of the platform list, one in a native file and one of a library all state facts about an id.
 
@@ -195,8 +195,9 @@ A description brings no source, so it opens no row. A name of a described module
 | Function | Meaning |
 | --- | --- |
 | `describeModule(project, instance, module, native, content)` | begins a module without a file. `native` is its name for messages, `content` the state of the library. |
-| `declareItem(project, id, name, native, text)` | one function, constant, interface or alias, or the head of a class. `name` is the name that `text` declares, `native` the one in the library. |
-| `declareMember(project, id, native, text)` | a member of the class that was declared last |
+| `declareItem(project, id, name, native, text)` | one function, constant or alias. `name` is the name that `text` declares, `native` the one in the library. |
+| `declareType(project, id, name, native, head)` | a class or an interface. `head` is its text without the braces. It is a function of its own, so that a class without a described member is known as one and nobody has to read the text. |
+| `declareMember(project, id, native, text)` | a member of the type that was declared last |
 | `referTo(project, name, id)` | in this module, `name` is the type with this id, which can be in another module |
 | `passOn(project, name, id)` | this module exports the declaration with this id under `name` |
 | `omitItem(project, id, owner, name, count, reason)` | what was left out. `owner` is the id of the class or `null`. `count` is the number of inputs, or `null` for something that is no function or whose number is not known. |
@@ -217,7 +218,7 @@ A description brings no source, so it opens no row. A name of a described module
 
 | Function | Facts of part 14, section 4 |
 | --- | --- |
-| `stateFact(project, id, subject, position, fact, value)` | those with one closed value: `fails`, `ends`, `keeps`, `accepts`, `reenters`, `category`, `escapes`, `provided`, `open`, and `sendable` and `shareable` with `no`, `yes` or `if` |
+| `stateFact(project, id, subject, position, fact, value)` | those with one closed value: `fails`, `ends`, `keeps`, `accepts`, `reenters`, `category`, `identity`, `escapes`, `provided`, `open`, and `sendable` and `shareable` with `no`, `yes` or `if` |
 | `stateCondition(project, id, fact, parameter)` | one type parameter on which `sendable` or `shareable` with `if` depends |
 | `stateWrites(project, id, subject, position, success, error)` | `writes` |
 | `stateCalls(project, id, position, during, later, repeated, foreign, overlapping)` | `calls` |
@@ -248,7 +249,7 @@ Before it writes anything, the backend compares these ids with its own table: ev
     declareItem(p, "fs.statSync(string)", "statSync", "statSync", "export declare function statSync(path: string): Stats;")
     stateRequires(p, "fs.statSync(string)", "whole", 0, "nothing", null)
     stateThread(p, "fs.statSync(string)", "program", 0)
-    declareItem(p, "fs.Stats", "Stats", "Stats", "export declare class Stats implements ImplicitlyCopyable")
+    declareType(p, "fs.Stats", "Stats", "Stats", "export declare class Stats implements ImplicitlyCopyable")
     stateFact(p, "fs.Stats", "whole", 0, "category", "handle")
     stateContains(p, "fs.Stats", "nothing", null, null)
     declareMember(p, "fs.Stats.size", "size", "size(): float64;")
