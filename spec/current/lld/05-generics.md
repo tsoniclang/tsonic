@@ -163,6 +163,31 @@ An implementation is the one proved for a particular claim and requirement by pa
 
 For conversion to an interface, record the concrete type, applied interface and chosen access. A `DeliveryKey` is the pair of types. Its delivery contains implementations in interface slot order. Reserve each implementation with the concrete receiver. Lower to `InterfaceBuild` with the granted value or loan. A call through the interface has a `SlotTarget` and the interface value at input zero. A call on a constrained binder retains the requirement and its arguments until substitution supplies the witness. An owned receiver consumes the object. A read or mutable receiver keeps the same backing and restrictions through the conversion.
 
+### Interface values
+
+A value reaches an interface at a destination: an argument, a return, an initialization or a replacement. It fits in this order.
+
+1. The types are equal, or the value is included in the union of the destination. Nothing is converted.
+2. The destination is an interface, or a union with interfaces, and the value has a class or a binder as its type. Each interface arm fits if the class has a claim, or the binder has a bound, for exactly this applied interface. Several proofs of one arm count once, and the first is kept. Exactly one arm must fit. The result enters the union afterwards by the ordinary widening.
+
+A conversion is no equation for inference and gives an overload no exact position. It has the same grade as an inclusion. A stored union such as `Tile | null` does not fit `Shape | null`, because no expression of an arm can be converted. In `flag ? new Tile() : new UnitSquare()` with an expected `Shape`, each arm converts by itself. The conversion belongs to the arm that supplies the value, so only the arm that runs is converted.
+
+| Access of the destination | What the interface value holds |
+| --- | --- |
+| owned | The object. It is moved or copied by the rule for the class. |
+| read | A loan of the object. |
+| mutable | Not possible: ACCESS02. A callee could replace a `Shape` by an object of another class. The storage has to be an interface value already. |
+
+An owned conversion hides the class, so nobody could finish the object any more. A class with an open duty to finish is FINISH02 at the value, related to the written interface. Loans in the object stay: the interface value has one loan position, and `verify/supply` puts all loans of the object there.
+
+`typing/interfaces` records a `Shown` row with the source, the access and the head of the proof. The type of the row is the applied interface. `lowering/interfaces` evaluates the source with that access and installs it with `InterfaceBuild`.
+
+**Deliveries.** `program/deliveries` interns the pair of the class and the applied interface. For each member of the interface in the order of its declaration it takes the implementation from the evidence of the claim and reserves it with the class as its owner. The position of a member is therefore the same in every delivery of that interface. In a template with a binder as the source, the pair is open and has no functions. The template lists it like an open requirement. The instance projects both types. If they have become equal, as in `measure<Shape>(…)`, the interface value is there already and the operation becomes a plain transfer of its input. Otherwise the instance interns the closed pair.
+
+**Calls.** A call on a value with an interface type selects the member in its declaration and gets a `SlotTarget` with the position of the member. Its receiver is input zero. The call can fail and promises only what the signature of the interface says. If a requirement of a binder closes over an interface, its witness is that position and not a function. A closed body therefore has a function or a position for each requirement.
+
+Example: `function pick(large: boolean): Shape { if (large) return new Tile(); return new UnitSquare(); }` builds two interface values with the deliveries (`Tile`, `Shape`) and (`UnitSquare`, `Shape`). `read(pick(true))` calls position 0 of `Shape`, which is `Tile.area`.
+
 ### Bound receivers
 
 | Row | Contents |
