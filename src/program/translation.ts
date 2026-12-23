@@ -7,12 +7,14 @@ import { arrowsOf, lower } from "../lowering/lower.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { typeParameterCount } from "../names/inputs.js";
 import type { Bindings } from "../names/scopes.js";
-import { is, move, type mut, type owned } from "../platform/core.js";
+import { type borrow, Error, is, move, type mut, type owned } from "../platform/core.js";
 import type { List } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
-import { Constructor, Routine } from "../syntax/declaration.js";
+import { Constructor, ModuleConstant, Routine } from "../syntax/declaration.js";
 import { routineFunction, routineMethod, routineStaticMethod } from "../syntax/declaration-roles.js";
-import type { TypedBody } from "../typing/body.js";
+import { kindVoid } from "../types/domains.js";
+import { initializer } from "../typing/fragment.js";
+import type { TypedBody, TypedRows } from "../typing/body.js";
 import { ArrowBodies, checkBody } from "../typing/check.js";
 import { Context, Unit, unwritten } from "../typing/context.js";
 import { declaredOwner } from "../typing/targets.js";
@@ -35,6 +37,8 @@ export class Source {
         this.body = move(body);
     }
 
+    rows(): borrow<TypedRows, this> { return this.body.rows; }
+
     result(): TypeId { return this.body.result.type; }
 
     translate(headers: mut<Headers>, demand: mut<Demand>, constants: mut<Arena<Constant>>,
@@ -45,6 +49,19 @@ export class Source {
         demand.arrows.append(arrows);
         return move(lowered);
     }
+}
+
+// First check the exact initializer expression. No return statement in the surrounding source can supply evidence.
+export function request(bindings: Bindings, headers: mut<Headers>, id: DeclarationId, reports: mut<Reports>): Source | null {
+    const node = bindings.definition(id);
+    const data = bindings.syntax().production(node);
+    if (!is<ModuleConstant>(data)) throw new Error("Expected a module initializer");
+    const unit = new Unit(id, null, headers.types().existingPrimitive(kindVoid));
+    const bodies = new ArrowBodies();
+    let context = new Context(bindings, headers, bodies, unit);
+    const body = initializer(context, node, data, reports);
+    if (body === null) return null;
+    return new Source(id, move(body));
 }
 
 export function check(bindings: Bindings, headers: mut<Headers>, id: DeclarationId, reports: mut<Reports>): Source | null {

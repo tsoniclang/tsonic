@@ -11,7 +11,7 @@ import { mutablePassing, ownedPassing, readPassing, type PassingMode } from "../
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
 import { ArrayValue, ArrowValue, Building, Element, FinFrom, Present, Projection, Tested, View, Transfer, Calculation,
-    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Negation, Read, StaticRead,
+    Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, Read, StaticRead,
     ShortCircuit, type TypedExpression, UnaryCalculation, ValueCall } from "../typing/expressions.js";
 import { buildArray, finite, Snapshot } from "./arrays.js";
 import { close } from "./closures.js";
@@ -49,8 +49,9 @@ class Expressions {
             this.put(constant(frame, row.type, op));
             return true;
         }
-        if (is<ModuleRead>(op)) {
-            const key = new Id<ModuleConstantKey>(op.position);
+        if (is<ModuleRead | Required>(op)) {
+            const position = is<ModuleRead>(op) ? op.position : frame.targets.required(row.node);
+            const key = new Id<ModuleConstantKey>(position);
             const place = frame.builder.rows.places.add(new Place(key, new Run<Step>(0, 0), row.type));
             this.put(read(frame, row.node, place, visit.mode ?? readPassing));
             return true;

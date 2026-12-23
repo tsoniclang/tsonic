@@ -93,4 +93,32 @@ export function checkConstants(client, check, accepted) {
         assert.equal(client().moduleConstantCount(program), 4);
         assert.equal(client().instanceCount(program), 3);
     });
+
+    test("an explicit operand skipped by its parent still runs, but skips its own disabled branch", () => {
+        const text = "const ok = true || comptime(1/0===0); export function run(): void {}";
+        const result = check({ "entry.ts": text });
+        const where = s => text.slice(s.start, s.end);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, where(d.site), d.related.map(where)]),
+            [["CONST04", "comptime(1/0===0)", ["1/0"]]]);
+        const program = accepted(check({ "entry.ts": `
+            const ok = comptime(true || 1/0===0);
+            const count = comptime(comptime(half(12)) + 1);
+            function half(n: int32): int32 { return n / 2; }
+            export function run(): int32 { return count; }
+        ` }));
+        assert.equal(client().instanceCount(program), 1);
+        assert.equal(client().moduleConstantCount(program), 2);
+        assert.equal(client().constantCount(program), 2);
+    });
+
+    test("a skipped explicit operand in a prerequisite is an independent request", () => {
+        const text = `
+            import { FixedArray } from "tsonic/collections";
+            const n = true ? uint32(2) : comptime(uint32(1)/0);
+            export function run(a: FixedArray<int32, n>): void {}
+        `;
+        const result = check({ "entry.ts": text });
+        assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),
+            [["CONST04", "comptime(uint32(1)/0)"]]);
+    });
 }

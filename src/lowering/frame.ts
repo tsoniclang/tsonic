@@ -15,14 +15,14 @@ import type { Step } from "../core/place.js";
 import { Slot, type SlotId, SlotName } from "../core/slot.js";
 import { chargeBodies } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, type ImplicitlyCopyable, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, is, type ImplicitlyCopyable, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { RegionId } from "../flow/regions.js";
 import type { Span } from "../source/span.js";
 import type { NodeId } from "../syntax/node.js";
 import { type Kind, kindNever, kindVoid } from "../types/domains.js";
 import { type PassingMode, type TypeId, type Input } from "../types/type-rows.js";
-import type { BodyResult, TypedBody } from "../typing/body.js";
+import { BodyResult, TypedBody } from "../typing/body.js";
 import type { ExpressionId } from "../typing/expressions.js";
 import type { Local, LocalId } from "../typing/locals.js";
 import type { Selected } from "../typing/targets.js";
@@ -68,6 +68,7 @@ export class Surroundings {
 }
 
 export interface Targets {
+    required(node: NodeId): uint32;
     instance(target: Selected): InstanceId;
     resultAccess(target: Selected): PassingMode;
     parameter(target: Selected, position: uint32): TypeId | null;
@@ -117,19 +118,22 @@ export class Frame {
     readonly output: BodyResult;
     private blocks: List<PendingBlock>;
 
-    constructor(body: TypedBody, around: Surroundings, targets: Targets, constants: mut<Arena<Constant>>, reports: mut<Reports>) {
+    constructor(body: TypedBody | BodyResult, around: Surroundings, targets: Targets, constants: mut<Arena<Constant>>, reports: mut<Reports>) {
         this.around = around;
         this.indices = new PairIndex();
         this.steps = new IdList<Step>();
         let builder = new Builder();
         let locals = new IdList<Slot>();
-        for (let i: uint32 = 0; i < body.rows.locals.parameterCount(); i += 1) {
-            const input = body.rows.locals.at(new Id<Local>(i));
-            locals.append(builder.input(input.type, input.content, slotName(input)));
+        if (is<TypedBody>(body)) {
+            for (let i: uint32 = 0; i < body.rows.locals.parameterCount(); i += 1) {
+                const input = body.rows.locals.at(new Id<Local>(i));
+                locals.append(builder.input(input.type, input.content, slotName(input)));
+            }
         }
-        this.output = body.result;
-        const kind = targets.kind(body.result.type);
-        this.result = kind.same(kindVoid) || kind.same(kindNever) ? null : builder.result(body.result.type, body.result.access);
+        const output = is<BodyResult>(body) ? body : body.result;
+        this.output = output;
+        const kind = targets.kind(output.type);
+        this.result = kind.same(kindVoid) || kind.same(kindNever) ? null : builder.result(output.type, output.access);
         let captures = new PairIndex();
         for (let i: uint32 = 0; i < rowCount(around.inputs); i += 1) {
             const input = rowAt(around.inputs, i);
@@ -137,7 +141,7 @@ export class Frame {
             captures.insert(input.region.position, 0, slot.position);
         }
         this.captures = move(captures);
-        this.outer = body.rows.locals.outerCount();
+        this.outer = is<TypedBody>(body) ? body.rows.locals.outerCount() : 0;
         let blocks = createList<PendingBlock>();
         appendRow(blocks, new PendingBlock(builder.root, null));
         this.blocks = move(blocks);

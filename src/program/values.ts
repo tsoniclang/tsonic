@@ -41,15 +41,24 @@ export class Writer implements ConstantRows {
 export class Values {
     private readonly first: uint32;
     ready: PairIndex;
+    private hidden: PairIndex;
+    private published: PairIndex;
 
     constructor(first: uint32) {
         this.first = first;
         this.ready = new PairIndex();
+        this.hidden = new PairIndex();
+        this.published = new PairIndex();
+    }
+
+    hide(this: mut<Values>, first: uint32, end: uint32): void {
+        this.hidden.insert(first, 0, end);
     }
 
     private relocate(id: ConstantId): ConstantId {
-        if (id.position < this.first) throw new Error("Private operand in a module value");
-        return new Id<Constant>(id.position - this.first);
+        const position = this.published.lookup(id.position, 0);
+        if (position === null) throw new Error("Private operand in a module value");
+        return new Id<Constant>(position);
     }
 
     private copy(row: Constant, source: ProgramRows, target: mut<ProgramRows>): Constant {
@@ -71,9 +80,15 @@ export class Values {
         return row;
     }
 
-    publish(bindings: Bindings, headers: Headers, requests: Initializers, source: ProgramRows, target: mut<ProgramRows>): void {
+    publish(this: mut<Values>, bindings: Bindings, headers: Headers, requests: Initializers, source: ProgramRows, target: mut<ProgramRows>): void {
         if (target.constants.count() !== 0) throw new Error("Expected module values before executable operands");
         for (let i = this.first; i < source.constants.count(); i += 1) {
+            const end = this.hidden.lookup(i, 0);
+            if (end !== null) {
+                i = end - 1;
+                continue;
+            }
+            this.published.insert(i, 0, target.constants.count());
             const row = source.constants.at(new Id<Constant>(i));
             const result = this.copy(row, source, target);
             target.constants.add(result);

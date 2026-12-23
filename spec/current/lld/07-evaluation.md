@@ -289,3 +289,13 @@ A named static argument in the initializer, like one in a signature, needs the v
 For a direct call with one declaration, names already knows which binder each explicit argument occupies. Retain that association when collecting a static dependency, even if a type of the same name is in scope. An overload retains the choice until the candidate is tried. A cycle requested through a helper is diagnosed on the requesting declaration, with every call and read on the cycle in execution order.
 
 A header input can be the first use of a generic function. Build a proof group starting with that declaration, following newly selected generic declarations through their ordinary helpers as well. Reserve a representative for each declaration, including a recursive call whose arguments differ from the first use. The group's application ids, closure ids and constants travel with its proof. Keep a project index from declarations to these groups. A later request uses the existing proof with its own closed arguments. Once headers are published, seed the remaining group with all as yet unchecked generic definitions. Every group uses the same cache of typed sources.
+
+### Explicit operands inside a module
+
+| Owner | Responsibility |
+| --- | --- |
+| program/requests | Keep the selected operands in order, assign positions following the module declarations and associate each position with a private root |
+
+A checked operand retains its core binding, expression id, first row and written call. Its enclosing expression reads the answer. Number the selected requests after all module declarations. Reserve their zero-input roots before the first callee. The instance table assigns a private id without interning the declaration as a function. Only the declaration prefix can be published.
+
+A read suspends the containing machine and starts the operand through the same driver as a module read. Resume with the completed constant. After processing the declarations, drain any unvisited requests in selection order. Keep a reached fault on the original request with the ordinary operation trail. Omit the synthetic read from that trail. An independently forced operand owns its own site. The same rule applies to a module serving a header input.

@@ -8,12 +8,12 @@ import type { ClosureKey } from "../core/key.js";
 import { Origin, roleClosing, roleCondition, roleResult, roleWritten } from "../core/origin.js";
 import type { Operand } from "../core/place.js";
 import type { SlotId } from "../core/slot.js";
-import type { TypeId } from "../types/type-rows.js";
+import { ownedPassing, type TypeId } from "../types/type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
-import type { TypedBody, TypedRows } from "../typing/body.js";
+import { BodyResult, type TypedBody, type TypedRows } from "../typing/body.js";
 import { ArrowValue, type ExpressionId, type TypedExpression } from "../typing/expressions.js";
 import { Branch, Break, Continue, Declaration, Evaluation, type Handler, Loop, Protect, Return, Sequence, type StatementId,
     Store, Throw, Update } from "../typing/statements.js";
@@ -182,6 +182,20 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
     else if (is<Break>(action)) jump(frame, row.node, true);
     else if (is<Continue>(action)) jump(frame, row.node, false);
     else throw new Error("Unknown typed statement");
+}
+
+// The operand keeps its original types and sites. It receives no runtime inputs from the enclosing body.
+export function operand(rows: TypedRows, id: ExpressionId, targets: Targets, constants: mut<Arena<Constant>>,
+    reports: mut<Reports>): Body | null {
+    const row = rows.expressions.at(id);
+    const output = new BodyResult(row.type, ownedPassing, false);
+    const numbers = new Numbers();
+    const around = new Surroundings(numbers, createList<Enclosed>());
+    let frame = new Frame(output, around, targets, constants, reports);
+    if (!frame.admit(row.node)) return null;
+    returned(frame, rows, row.node, new Return(id));
+    if (frame.stopped()) return null;
+    return move(frame).finish();
 }
 
 function lowerBody(body: TypedBody, around: Surroundings, targets: Targets, constants: mut<Arena<Constant>>,

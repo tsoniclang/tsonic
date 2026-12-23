@@ -16,6 +16,7 @@ import type { Headers } from "../signatures/completed.js";
 import type { Span } from "../source/span.js";
 import { ModuleConstant } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
+import type { TypeId } from "../types/type-rows.js";
 import { kindBoolean } from "../types/domains.js";
 import type { Bodies } from "./bodies.js";
 import { Demand } from "./demand.js";
@@ -43,7 +44,8 @@ function current(machine: Machine, source: Evaluation): NodeId {
 }
 
 // A suspended machine owns its frames. No borrow of code, a type or a value survives a call of run.
-class Execution {
+export class Execution {
+    early: TypeId | null;
     private readonly bindings: borrow<Bindings, bindings>;
     private readonly requests: borrow<Initializers, requests>;
     private rows: ProgramRows;
@@ -53,6 +55,7 @@ class Execution {
     private work: List<Running>;
 
     constructor(bindings: Bindings, requests: Initializers, rows: owned<ProgramRows>) {
+        this.early = null;
         this.bindings = bindings;
         this.requests = requests;
         this.results = new Values(rows.constants.count());
@@ -76,7 +79,7 @@ class Execution {
     }
 
     private name(position: uint32): Span {
-        const site = this.bindings.nameNode(this.requests.at(position));
+        const site = this.requests.site(this.bindings, position);
         return this.bindings.syntax().span(site);
     }
 
@@ -84,13 +87,16 @@ class Execution {
     private trace(this: mut<Execution>, headers: Headers, from: uint32, trail: mut<Trail>, reports: mut<Reports>): boolean {
         for (let i = rowCount(this.work); i > from; i -= 1) {
             let parent = editRow(this.work, i - 1);
-            const owner = this.requests.at(parent.position);
-            const site = this.bindings.syntax().span(this.bindings.nameNode(owner));
+            const site = this.bindings.syntax().span(this.requests.site(this.bindings, parent.position));
             if (!reports.admitWork(chargeDependency, parent.machine.depth(), site)) return false;
-            const input = new Evaluation(this.rows, headers.types(), this.requests.root(owner), this.results.ready);
+            const input = new Evaluation(this.rows, headers.types(), this.requests.root(parent.position), this.results.ready);
             const id = parent.machine.keepTrail(input);
             const path = parent.machine.trail(id);
-            for (let j: uint32 = 0; j < path.count(); j += 1) trail.add(path.at(j));
+            for (let j: uint32 = 0; j < path.count(); j += 1) {
+                const origin = path.at(j);
+                if (j === 0 && this.requests.explicit(origin.node)) continue;
+                trail.add(origin);
+            }
         }
         return true;
     }
@@ -125,8 +131,8 @@ class Execution {
         let active = editRow(this.work, last);
         const position = active.position;
         const id = this.requests.at(position);
-        const site = syntax.span(this.bindings.nameNode(id));
-        const input = new Evaluation(this.rows, headers.types(), this.requests.root(id), this.results.ready);
+        const site = syntax.span(this.requests.site(this.bindings, position));
+        const input = new Evaluation(this.rows, headers.types(), this.requests.root(position), this.results.ready);
         const result = run(active.machine, input, evaluations.account);
         if (is<NeededInstance>(result)) throw new Error("Missing instance after closing initializer calls");
         if (is<NeededConstant>(result)) {
@@ -152,6 +158,7 @@ class Execution {
             this.failed.insert(position, 0, 0);
             return false;
         }
+        const first = this.rows.constants.count();
         let output = new Writer(this.rows, headers.types());
         const value = constantOf(done.machine.memory, output, evaluations.account, result);
         if (is<Prohibited | Refused>(value)) {
@@ -164,29 +171,35 @@ class Execution {
             return false;
         }
         this.results.ready.insert(position, 0, value.position);
+        if (position >= this.requests.count()) {
+            this.results.hide(first, this.rows.constants.count());
+            return true;
+        }
         const row = this.rows.constants.at(value);
         if (is<ScalarConstant>(row) && (row.value.kind.numeric() || row.value.kind.same(kindBoolean))) {
             const term = headers.editTypes().constant(row.value);
-            headers.answer(id, term);
+            if (headers.module(id) === null) this.early = term;
+            else headers.answer(id, term);
         }
         return true;
     }
 
-    finish(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, rows: mut<ProgramRows>,
-        reports: mut<Reports>): boolean {
+    evaluate(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, reports: mut<Reports>): boolean {
         this.previous(headers);
-        for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
+        for (let i: uint32 = 0; i < this.requests.end(); i += 1) {
             if (this.results.ready.lookup(i, 0) !== null || this.failed.lookup(i, 0) !== null) continue;
-            const name = this.bindings.nameNode(this.requests.at(i));
+            const name = this.requests.site(this.bindings, i);
             if (!this.start(headers, i, name, reports)) return false;
             while (rowCount(this.work) !== 0) {
                 if (!this.step(headers, evaluations, reports)) this.discard(evaluations);
                 if (reports.stopped()) return false;
             }
         }
-        if (reports.hasErrors()) return false;
+        return !reports.hasErrors();
+    }
+
+    publish(this: mut<Execution>, headers: Headers, rows: mut<ProgramRows>): void {
         this.results.publish(this.bindings, headers, this.requests, this.rows, rows);
-        return true;
     }
 }
 
@@ -206,6 +219,8 @@ export class Constants {
         let code = new ProgramRows();
         if (!this.requests.verify(headers, bodies, group, code, reports)) return false;
         let execution = new Execution(bindings, this.requests, move(code));
-        return execution.finish(headers, this.evaluations, rows, reports);
+        if (!execution.evaluate(headers, this.evaluations, reports)) return false;
+        execution.publish(headers, rows);
+        return true;
     }
 }
