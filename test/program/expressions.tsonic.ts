@@ -65,7 +65,7 @@ function check(bindings: Bindings, reports: mut<Reports>): string {
     if (tasks === null || reports.stopped()) throw new Error("Stopped at signatures");
     if (reports.hasErrors()) return reports.latestCode().name;
     preparePrimitives(tasks.editTypes());
-    if (!tasks.finishDomains(syntax, reports) || !tasks.finishStorage(bindings, reports)) {
+    if (!tasks.finishDomains(bindings, reports) || !tasks.finishStorage(bindings, reports)) {
         throw new Error("Header publication failed");
     }
     let headers = tasks.publish(reports);

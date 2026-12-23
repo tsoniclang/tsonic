@@ -17,7 +17,8 @@ import { atomicDomain, kindInterface, kindNominal } from "../types/domains.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
-import { issueKIND01, issueKIND03, issueORIGIN01, issueSIG07 } from "../diagnostics/codes.js";
+import { issueKIND01, issueKIND03, issueORIGIN01, issueSIG07, issueSIG03 } from "../diagnostics/codes.js";
+import { Identifier } from "../syntax/production.js";
 import type { CoreDeclaration } from "../names/core.js";
 import { conventionRoot } from "./origins.js";
 import type { Bindings } from "../names/scopes.js";
@@ -49,7 +50,7 @@ function writtenType(syntax: Syntax, node: NodeId, self: TypeId | null): Written
     if (is<ArrayType>(form)) return WrittenRange.argument(syntax, node, self, false, true);
     const annotation = is<Uninitialized>(form) ? form.annotation.of(node)
         : is<Local>(form) && form.annotation !== null ? form.annotation.of(node)
-        : is<CaseTest>(form) && !form.shape ? form.type.of(node) : null;
+        : is<CaseTest>(form) ? form.type.of(node) : null;
     return annotation === null ? null : new WrittenRange(annotation.position, syntax.subtreeEnd(annotation), self, null, localRole);
 }
 
@@ -234,6 +235,24 @@ export class SignatureFormation {
         return reader.form(bindings, types, written, reports);
     }
 
+    // The type of a bound that is written as a type. Null if it has a finding. A name without arguments is a head and no type
+    // of its own, so it gets the type of its alias here.
+    boundType(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>, bound: NodeId, self: TypeId | null,
+        reports: mut<Reports>): TypeId | null {
+        const syntax = bindings.syntax();
+        const alias = is<Identifier>(syntax.production(bound)) ? bindings.sourceType(bound) : null;
+        if (alias !== null) {
+            const site = typeSource(alias).site;
+            const arity = typeParameterCount(syntax, site);
+            if (arity === 0) return this.annotations.get(site);
+            const declared = syntax.span(bindings.nameNode(typeSource(alias).owner));
+            reports.report(Finding.difference(issueSIG03, syntax.span(bound), declared, arity, 0));
+            return null;
+        }
+        const written = new WrittenRange(bound.position, syntax.subtreeEnd(bound), self, null, null);
+        return this.resolveRange(bindings, types, written, reports) ? this.annotations.get(bound) : null;
+    }
+
     constraintArguments(this: mut<SignatureFormation>, bindings: Bindings, types: mut<Types>,
         claim: NodeId, self: TypeId | null, reports: mut<Reports>): TypeList | null {
         if (this.pending === null) throw new Error("Signature formation already closed");
@@ -267,7 +286,7 @@ export class SignatureFormation {
             const form = syntax.production(target);
             if (is<Call>(form) && form.typeArguments !== null) {
                 const value = bindings.callTarget(target);
-                if (is<CoreDeclaration>(value) && value.isPatternOperation()) pattern = form.typeArguments.of(target);
+                if (is<CoreDeclaration>(value) && (value.isPatternOperation() || value.isShapeOperation())) pattern = form.typeArguments.of(target);
             }
             if (is<Arrow>(form)) {
                 for (let slot: uint32 = 0; slot < form.parameters.count; slot += 1) {

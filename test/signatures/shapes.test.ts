@@ -9,7 +9,7 @@ function inputs(source: string) {
     const found = reports.hasErrors() ? reports.rejection(syntax).diagnostics.map(row => row.code) : [];
     assert.deepEqual(found, [], source);
     const callable = tasks.callableType(syntax, bindings.declarationAt(bindings.count() - 1));
-    assert.ok(tasks.finishDomains(syntax, reports) && tasks.finishStorage(bindings, reports));
+    assert.ok(tasks.finishDomains(bindings, reports) && tasks.finishStorage(bindings, reports));
     const headers: Headers = tasks.publish(reports), types = headers.types();
     const list = Array.from({ length: types.parameterCount(callable) }, (_, slot) => types.parameterType(callable, slot));
     const site = syntax.span(syntax.file(0).root());

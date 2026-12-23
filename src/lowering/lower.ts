@@ -14,7 +14,7 @@ import { kindVoid } from "../types/domains.js";
 import { ownedPassing, type TypeId } from "../types/type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, exchangeRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
 import { BodyResult, type TypedBody, type TypedRows } from "../typing/body.js";
 import { ArrowValue, type ExpressionId, type TypedExpression } from "../typing/expressions.js";
@@ -58,20 +58,50 @@ function condition(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Operan
     return test;
 }
 
-function branch(frame: mut<Frame>, rows: TypedRows, action: Branch): void {
-    const test = condition(frame, rows, action.test);
-    if (frame.stopped()) return;
-    frame.arm();
-    statement(frame, rows, action.yes);
-    if (frame.stopped()) return;
-    const yes = frame.end();
-    frame.arm();
-    if (action.no !== null) statement(frame, rows, action.no);
-    if (frame.stopped()) return;
-    const no = frame.end();
-    if (test === null) return;
-    const origin = new Origin(rows.expressions.at(action.test).node, roleCondition);
-    frame.emit(origin, new Choose(test, yes, no));
+// One test of a chain, with the block for the answer yes.
+class Decision {
+    readonly node: NodeId;
+    // Null if control does not get past the test.
+    readonly test: Operand | null;
+    readonly yes: Block;
+
+    constructor(node: NodeId, test: Operand | null, yes: Block) {
+        this.node = node;
+        this.test = test;
+        this.yes = yes;
+    }
+}
+
+// A chain of branches can have as many as a union has members, so it is followed in a loop.
+function branch(frame: mut<Frame>, rows: TypedRows, first: Branch): void {
+    let chain = createList<Decision>();
+    let current = first;
+    while (true) {
+        const test = condition(frame, rows, current.test);
+        if (frame.stopped()) return;
+        frame.arm();
+        statement(frame, rows, current.yes);
+        if (frame.stopped()) return;
+        const yes = frame.end();
+        appendRow(chain, new Decision(rows.expressions.at(current.test).node, test, yes));
+        frame.arm();
+        const no = current.no;
+        if (no === null) break;
+        const row = rows.statements.at(no);
+        const next = row.action;
+        if (!is<Branch>(next)) {
+            statement(frame, rows, no);
+            if (frame.stopped()) return;
+            break;
+        }
+        if (!frame.admit(row.node)) return;
+        current = next;
+    }
+    while (rowCount(chain) !== 0) {
+        const decision = popRow(chain);
+        const no = frame.end();
+        if (decision.test !== null) frame.emit(new Origin(decision.node, roleCondition), new Choose(decision.test, decision.yes, no));
+    }
 }
 
 function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loop): void {

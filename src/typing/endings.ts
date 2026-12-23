@@ -1,4 +1,5 @@
 import { type borrow, is, type uint32 } from "../platform/core.js";
+import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import { kindNever } from "../types/domains.js";
 import type { TypedRows } from "./body.js";
@@ -65,10 +66,27 @@ class Endings {
 
     private written(target: ExpressionId, value: ExpressionId): uint32 { return then(this.value(target), next, this.value(value)); }
 
-    private branch(form: Branch): uint32 {
+    // The last branch of the chain comes first, because the ones before it need its ways.
+    private branch(first: Branch): uint32 {
+        let chain = createList<Branch>();
+        let current = first;
+        while (true) {
+            appendRow(chain, current);
+            const other = current.no === null ? null : this.rows.statements.at(current.no).action;
+            if (other === null || !is<Branch>(other)) break;
+            current = other;
+        }
+        let ways = current.no === null ? only(next) : this.statement(current.no);
+        while (rowCount(chain) !== 0) {
+            const form = popRow(chain);
+            ways = this.decision(form, ways);
+        }
+        return ways;
+    }
+
+    private decision(form: Branch, no: uint32): uint32 {
         const test = this.value(form.test);
         const yes = this.statement(form.yes);
-        const no = form.no === null ? only(next) : this.statement(form.no);
         const known = this.rows.known.test(this.rows.expressions, form.test);
         if (known !== null) return then(test, next, known ? yes : no);
         if (this.rows.known.open(this.rows.expressions, form.test)) return then(test, next, yes | no);

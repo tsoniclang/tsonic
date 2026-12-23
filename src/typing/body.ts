@@ -9,7 +9,7 @@ import type { NodeId } from "../syntax/node.js";
 import type { BuiltIn } from "../types/operations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import { ArrayValue, ArrowValue, Calculation, type CapturedPlace, DirectCall, Element, type ExpressionId, type Meaning, Required,
-    Joining, type RecordPart, RecordValue, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
+    Joining, type Lesson, Projection, type RecordPart, RecordValue, type SharedMember, SharedName, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
@@ -28,6 +28,8 @@ export class Boundary implements ImplicitlyCopyable {
     readonly captures: uint32;
     readonly requirements: uint32;
     readonly parts: uint32;
+    readonly members: uint32;
+    readonly lessons: uint32;
 
     constructor(rows: TypedRows, inputs: uint32, actions: uint32, captures: uint32) {
         this.locals = rows.locals.count();
@@ -41,6 +43,8 @@ export class Boundary implements ImplicitlyCopyable {
         this.captures = captures;
         this.requirements = rowCount(rows.requirements);
         this.parts = rowCount(rows.parts);
+        this.members = rowCount(rows.members);
+        this.lessons = rowCount(rows.lessons);
     }
 }
 
@@ -81,6 +85,10 @@ export class TypedRows {
     private actions: IdList<TypedStatement>;
     // Of all record literals.
     parts: List<RecordPart>;
+    // Of all shared fields.
+    members: List<SharedMember>;
+    // Of all tests for a shape.
+    lessons: List<Lesson>;
 
     constructor() {
         this.places = new Places();
@@ -104,6 +112,8 @@ export class TypedRows {
         this.arguments = new IdList<TypedExpression>();
         this.actions = new IdList<TypedStatement>();
         this.parts = createList<RecordPart>();
+        this.members = createList<SharedMember>();
+        this.lessons = createList<Lesson>();
     }
 
     boundary(): Boundary { return new Boundary(this, this.arguments.count(), this.actions.count(), rowCount(this.captures)); }
@@ -113,6 +123,8 @@ export class TypedRows {
         this.arguments.truncate(mark.arguments);
         this.actions.truncate(mark.actions);
         while (rowCount(this.parts) > mark.parts) popRow(this.parts);
+        while (rowCount(this.members) > mark.members) popRow(this.members);
+        while (rowCount(this.lessons) > mark.lessons) popRow(this.lessons);
         this.places.discardFrom(mark.expressions);
         discard(this.failing, mark.expressions);
         discard(this.replacing, mark.expressions);
@@ -135,7 +147,34 @@ export class TypedRows {
         this.known.record(this.expressions, this.locals, meaning);
         const id = this.expressions.add(new TypedExpression(node, type, meaning));
         this.places.record(id, meaning);
+        if (is<Projection>(meaning) && meaning.shared !== null) this.cover(id, meaning.shared);
         return id;
+    }
+
+    // The positions where the shared field is the same storage as a field of a member.
+    private cover(this: mut<TypedRows>, id: ExpressionId, shared: SharedName): void {
+        const place = this.places.at(id);
+        if (place === null) return;
+        for (let position: uint32 = 0; position < shared.count; position += 1) {
+            this.places.regions.cover(place, rowAt(this.members, shared.first + position).position);
+        }
+    }
+
+    share(this: mut<TypedRows>, text: string, members: List<SharedMember>): SharedName {
+        const first = rowCount(this.members);
+        const count = rowCount(members);
+        for (let position: uint32 = 0; position < count; position += 1) appendRow(this.members, rowAt(members, position));
+        const number = this.places.field(text);
+        return new SharedName(text, number, first, count);
+    }
+
+    // The same name with the rows of another body.
+    adopt(this: mut<TypedRows>, other: TypedRows, shared: SharedName): SharedName {
+        let members = createList<SharedMember>();
+        for (let position: uint32 = 0; position < shared.count; position += 1) {
+            appendRow(members, rowAt(other.members, shared.first + position));
+        }
+        return this.share(shared.text, members);
     }
 
     // A statement can use the place under the last view.

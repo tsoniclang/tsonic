@@ -174,7 +174,9 @@ function count(value: uint32 | null): uint32 {
   exclusive payload grant depends on the protected case, not on reusing
   a stale read fact; see [Ownership](OWNERSHIP.md).
 - A singleton subset supports its exact operations. For several matching
-  arms do not invent a common field or implicit dynamic dispatch. Require
+  arms a public field that all of them have with the same type can be read,
+  copied and lent for reading, and a function in it can be called. It cannot
+  be changed or moved. No method is called through several arms: require
   further narrowing or a declared operation accepting that subset. A branch
   moving an active payload consumes the union, not a copy of the arm.
 - `x ?? fallback` evaluates the fallback only for absence; false, ±0 and empty

@@ -1,10 +1,10 @@
 import type { TypeId } from "../types/type-rows.js";
-import { is, Error, type mut, type uint32 } from "../platform/core.js";
-import { GroupedType } from "../syntax/type-syntax.js";
+import { is, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { GroupedType, TypeSequence } from "../syntax/type-syntax.js";
 import { type StaticAtom, staticIntegerArgument, typeNameRole } from "../syntax/leaves.js";
 import { Identifier } from "../syntax/production.js";
-import { contractInterface } from "../syntax/declaration-roles.js";
-import { Contract as Aggregate } from "../syntax/declaration.js";
+import { contractInterface, sequenceRecord } from "../syntax/declaration-roles.js";
+import { Contract as Aggregate, TypeAlias } from "../syntax/declaration.js";
 import { typeParameters, headOf } from "../names/inputs.js";
 import { typeSource, StaticInput } from "../names/symbol.js";
 import { issueBIND01, issueKIND01, issueKIND02 } from "../diagnostics/codes.js";
@@ -45,7 +45,7 @@ function readArity(bindings: Bindings, bound: NodeId, reports: mut<Reports>): ui
     return 0;
 }
 
-export class Application {
+export class Application implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly target: NodeId;
 
@@ -85,6 +85,20 @@ export class Kinds {
         return this.shapes.insert(shape, input, step) ?? step;
     }
 
+    // A bound that is no name of the language: a record type, the name of an alias or that of an interface. False if no finding is
+    // taken any more.
+    private declared(this: mut<Kinds>, bindings: Bindings, owner: DeclarationId, bound: NodeId, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const form = syntax.production(bound);
+        const source = bindings.sourceType(headOf(syntax, bound));
+        const declaration = source === null ? null : syntax.production(typeSource(source).site);
+        // Only the formed type says whether an alias is a record.
+        if ((is<TypeSequence>(form) && form.role.same(sequenceRecord)) || is<TypeAlias>(declaration)
+            || (is<Aggregate>(declaration) && declaration.role.same(contractInterface))) this.constrained.insert(owner.position, 0, 0);
+        else if (declaration !== null) return reports.report(Finding.plain(issueKIND01, syntax.span(bound), null));
+        return true;
+    }
+
     declare(this: mut<Kinds>, bindings: Bindings, types: mut<Types>, owner: DeclarationId,
         reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
@@ -102,14 +116,8 @@ export class Kinds {
                     const head = headOf(syntax, bound);
                     const role = bindings.coreType(head);
                     if (role === null) {
-                        const source = bindings.sourceType(head);
-                        if (source === null) continue;
-                        const declaration = syntax.production(typeSource(source).site);
-                        if (is<Aggregate>(declaration) && declaration.role.same(contractInterface)) {
-                            this.constrained.insert(owner.position, 0, 0);
-                        }
-                        else if (!reports.report(Finding.plain(issueKIND01, syntax.span(bound), null))) return false;
-                        continue;
+                        if (this.declared(bindings, owner, bound, reports)) continue;
+                        return false;
                     }
                     if (role.isComptimeOperation() && syntax.childCount(binder) === 2) continue;
                     if (role.isConstructorBound() && syntax.childCount(binder) === 2) {

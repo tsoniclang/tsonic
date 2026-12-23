@@ -16,6 +16,8 @@ import { checkCallbacks } from "./callbacks.js";
 import { checkClass, checkValues, ruleOf } from "./categories.js";
 import { contractOf, ExternalHead } from "./external.js";
 import { endingTypes } from "./growth.js";
+import type { Application } from "./kinds.js";
+import { checkShapes } from "./shape-bounds.js";
 import { declareLayouts } from "./origin-paths.js";
 import { typeOrder } from "../names/type-order.js";
 import type { Bindings } from "../names/scopes.js";
@@ -25,7 +27,7 @@ import { type NodeId } from "../syntax/node.js";
 import { Finding } from "../diagnostics/finding.js";
 import { type Reports } from "../diagnostics/reports.js";
 import type { RulesId } from "../source/external.js";
-import { createList, popRow, rowCount, type List } from "../platform/list.js";
+import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Syntax } from "../syntax/tree.js";
 import { Types } from "../types/formation.js";
 import { type SubstitutionMark } from "../types/requirements.js";
@@ -292,11 +294,21 @@ export class HeaderTasks {
         return checkCallbacks(bindings, headers, reports);
     }
 
-    finishDomains(this: mut<HeaderTasks>, syntax: Syntax, reports: mut<Reports>): boolean {
+    // The type arguments that are written for a parameter with a bound by shape.
+    private shapes(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
+        let written = createList<Application>();
+        const applications: borrow<List<Application>> = this.signatures.work().kinds.applications;
+        for (let index: uint32 = 0; index < rowCount(applications); index += 1) appendRow(written, rowAt(applications, index));
+        let headers = this.view();
+        return checkShapes(bindings, headers, written, reports);
+    }
+
+    finishDomains(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
         this.inputs.assertComplete();
         if (this.claims !== null) throw new Error("Unchecked header set");
         let applications = new Applications(syntax, this.members.contracts, this.claimed);
-        if (!applications.check(this.table, this.signatures, reports)) return false;
+        if (!applications.check(this.table, this.signatures, reports) || !this.shapes(bindings, reports)) return false;
         let values = this.signatures.substitutions.requirements();
         if (!values.finishRequirements(this.table, reports)
             || !this.members.conformance.checkDomains(syntax, this.table, values, this.members.contracts, reports)) return false;

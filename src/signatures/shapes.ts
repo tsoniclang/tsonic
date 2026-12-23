@@ -6,18 +6,18 @@ import type { Bindings } from "../names/scopes.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import { Field } from "../syntax/declaration.js";
-import { kindNominal, kindRecord, kindUnion } from "../types/domains.js";
+import { kindNominal, kindRecord, kindUnion, kindVariable } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 import type { Headers } from "./completed.js";
 import { FieldHeader } from "./publication.js";
 
 export class ShapeField implements ImplicitlyCopyable {
-    // Among the fields of the class or the record.
-    readonly position: uint32;
+    // Among the fields of the class or the record. Null for a type parameter, where only an instance knows it.
+    readonly position: uint32 | null;
     readonly type: TypeId;
 
-    constructor(position: uint32, type: TypeId) {
+    constructor(position: uint32 | null, type: TypeId) {
         this.position = position;
         this.type = type;
     }
@@ -64,6 +64,12 @@ export function shapeField(bindings: Bindings, headers: Headers, type: TypeId, n
         const position = types.fieldPosition(type, name);
         return position === null ? null : new ShapeField(position, types.argument(type, position));
     }
+    if (types.kind(type).same(kindVariable)) {
+        const variable = types.variable(type);
+        const bound = types.bounds.shape(variable.declaration, variable.position);
+        const position = bound === null ? null : types.fieldPosition(bound, name);
+        return bound === null || position === null ? null : new ShapeField(null, types.argument(bound, position));
+    }
     if (!types.kind(type).same(kindNominal)) return null;
     const owner = types.nominalOwner(type);
     for (let position: uint32 = 0; position < bindings.fieldCount(owner); position += 1) {
@@ -84,6 +90,16 @@ export function hasShape(bindings: Bindings, headers: Headers, type: TypeId, sha
     for (let position: uint32 = 0; position < types.recordNames(shape).count; position += 1) {
         const field = shapeField(bindings, headers, type, types.fieldName(shape, position));
         if (field === null || !field.type.same(types.argument(shape, position))) return false;
+    }
+    return true;
+}
+
+// Whether a value of the type has the fields in any case: each member of a union has the shape.
+export function membersHaveShape(bindings: Bindings, headers: Headers, type: TypeId, shape: TypeId): boolean {
+    const count = memberCount(headers.types(), type);
+    for (let position: uint32 = 0; position < count; position += 1) {
+        const member = memberAt(headers.types(), type, position);
+        if (!hasShape(bindings, headers, member, shape)) return false;
     }
     return true;
 }

@@ -28,7 +28,7 @@ function operation(text: string, ...statements: Statement[]) {
     const headers = resolveHeaders(bindings, reports);
     assert.ok(headers, text);
     if (reports.hasErrors()) return reports.rejection(bindings.syntax()).diagnostics.map(row => row.code);
-    assert.ok(headers.finishDomains(bindings.syntax(), reports) && headers.finishStorage(bindings, reports));
+    assert.ok(headers.finishDomains(bindings, reports) && headers.finishStorage(bindings, reports));
     return headers.publish(reports).refusal(bindings.declarationAt(bindings.count() - 1));
 }
 
