@@ -4,8 +4,7 @@ import type { Edge } from "../core/edge.js";
 import type { ClosureId } from "../core/key.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
-import type { ReleaseStep } from "../core/release.js";
-import type { Run } from "../core/run.js";
+import type { ReleaseListId } from "../core/release.js";
 import type { SlotId } from "../core/slot.js";
 import type { Write } from "../core/transfer.js";
 import type { Cursor, LoopPart } from "../core/walk.js";
@@ -119,15 +118,14 @@ export class Selected implements ImplicitlyCopyable {
 export type Continuing = Departure | Replacing | Selected;
 
 export class Draining implements ImplicitlyCopyable {
-    readonly list: Run<ReleaseStep>;
-    readonly position: uint32;
+    // What is still to be released.
+    readonly list: ReleaseListId | null;
     readonly then: Continuing;
-    // The last error of a release in this list.
+    // The last error of a release of the whole list.
     readonly error: ErrorValue | null;
 
-    constructor(list: Run<ReleaseStep>, position: uint32, then: Continuing, error: ErrorValue | null) {
+    constructor(list: ReleaseListId | null, then: Continuing, error: ErrorValue | null) {
         this.list = list;
-        this.position = position;
         this.then = then;
         this.error = error;
     }

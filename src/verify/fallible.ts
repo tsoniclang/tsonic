@@ -1,7 +1,7 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
-import { Uint32Vector } from "../base/uint32-vector.js";
+import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { BodyRows } from "../core/body.js";
 import { ClosureBuild } from "../core/build.js";
 import type { ScopeId } from "../core/marks.js";
@@ -23,6 +23,8 @@ export class Fallible {
     private types: PairIndex;
     // One for a slot whose release cannot fail, two for one whose release can. Zero if nobody has asked.
     private slots: Uint32Vector;
+    // The same for a list.
+    private lists: Uint32Vector;
     // One more than the scope that is left, or zero for what a write releases, and the operation.
     private places: PairIndex;
     // Whether a slot of the body has such a release, or leads to a value that has one.
@@ -35,8 +37,8 @@ export class Fallible {
         this.places = new PairIndex();
         this.any = false;
         const count = course.body.rows.slots.count();
-        this.slots = new Uint32Vector(count);
-        for (let position: uint32 = 0; position < count; position += 1) this.slots.append(0);
+        this.slots = zeros(count);
+        this.lists = new Uint32Vector(0xffff_ffff);
         for (let position: uint32 = 0; position < count; position += 1) {
             const id = new Id<Slot>(position);
             const slot: Slot = course.body.rows.slots.at(id);
@@ -84,28 +86,36 @@ export class Fallible {
         return false;
     }
 
-    private step(this: mut<Fallible>, records: Records, step: OwnerStep): boolean {
+    private owner(this: mut<Fallible>, records: Records, step: OwnerStep): boolean {
         const root = records.subjects.root(step.subject);
         return records.subjects.slot(root).same(step.subject) ? this.slot(root) : this.type(records.subjects.type(step.subject));
     }
 
     // Whether one of these releases can fail.
     list(this: mut<Fallible>, records: Records, list: ListId): boolean {
-        let pending = new IdList<ListRow>();
-        pending.append(list);
-        while (pending.count() !== 0) {
-            const steps = records.lists.read(pending.pop());
-            for (let position: uint32 = 0; position < steps.count(); position += 1) {
-                const step: ListStep = records.lists.step(steps.at(position));
-                if (is<ForkStep>(step)) {
-                    pending.append(step.first);
-                    pending.append(step.second);
-                } else if (is<OwnerStep>(step)) {
-                    if (this.step(records, step)) return true;
-                } else if (this.type(records.body.rows.places.at(step.place).type)) return true;
-            }
+        this.lists.extend(records.lists.count());
+        let open = new IdList<ListRow>();
+        let at = list;
+        while (this.lists.at(at.position) === 0) {
+            const row: ListRow = records.lists.at(at);
+            if (row.rest === null) break;
+            open.append(at);
+            at = row.rest;
         }
-        return false;
+        let result = this.lists.at(at.position) === 2;
+        while (open.count() !== 0) {
+            const id = open.pop();
+            const step = records.lists.at(id).step;
+            if (!result && step !== null && this.step(records, records.lists.step(step))) result = true;
+            this.lists.replace(id.position, result ? 2 : 1);
+        }
+        return result;
+    }
+
+    private step(this: mut<Fallible>, records: Records, step: ListStep): boolean {
+        if (is<ForkStep>(step)) return this.list(records, step.first) || this.list(records, step.second);
+        if (is<OwnerStep>(step)) return this.owner(records, step);
+        return this.type(records.body.rows.places.at(step.place).type);
     }
 
     note(this: mut<Fallible>, scope: ScopeId | null, operation: OperationId): void {

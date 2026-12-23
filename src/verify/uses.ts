@@ -2,8 +2,9 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { noMembers } from "../base/id-sets.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
+import type { Edge } from "../core/edge.js";
+import type { ScopeId } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
-import type { SlotId } from "../core/slot.js";
 import type { Region, RegionId } from "../flow/regions.js";
 import { type ImplicitlyCopyable, move, type mut, type uint32 } from "../platform/core.js";
 import type { Ledger, Lending } from "./access.js";
@@ -25,28 +26,54 @@ export class Window implements ImplicitlyCopyable {
     }
 }
 
-// The slots that have ended on the edge that the walk looks at.
+// The slots that have ended on the edge that the walk looks at. They end one after the other.
 export class Endings {
-    private rounds: Uint32Vector;
+    private edge: Edge | null;
     private round: uint32;
+    // The round in which each scope was left.
+    private rounds: Uint32Vector;
+    // The scope that is left now, and the position of the first slot in it that is still there.
+    private scope: ScopeId | null;
+    private rank: uint32;
     active: boolean;
 
     constructor() {
-        this.rounds = new Uint32Vector(0xffff_ffff);
+        this.edge = null;
         this.round = 0;
+        this.rounds = new Uint32Vector(0xffff_ffff);
+        this.scope = null;
+        this.rank = 0;
         this.active = false;
     }
 
-    start(this: mut<Endings>): void { this.round += 1; }
+    leave(this: mut<Endings>, scope: ScopeId, edge: Edge): void {
+        const last = this.edge;
+        while (this.rounds.count() <= scope.position) this.rounds.append(0);
+        if (last === null || !last.same(edge) || this.rounds.at(scope.position) === this.round) {
+            this.edge = edge;
+            this.round += 1;
+        }
+        this.rounds.replace(scope.position, this.round);
+        this.scope = scope;
+        this.rank = 0;
+        this.active = true;
+    }
 
-    add(this: mut<Endings>, slot: SlotId): void {
-        while (this.rounds.count() <= slot.position) this.rounds.append(0);
-        this.rounds.replace(slot.position, this.round);
+    until(this: mut<Endings>, rank: uint32): void { this.rank = rank; }
+
+    // All slots of the scope have ended.
+    done(this: mut<Endings>): void {
+        this.scope = null;
+        this.active = false;
     }
 
     private ended(ledger: Ledger, region: RegionId): boolean {
-        const slot = ledger.rootOf(region).position;
-        return slot < this.rounds.count() && this.rounds.at(slot) === this.round && !ledger.storage.behind(region);
+        const slot = ledger.rootOf(region);
+        const scope = ledger.body.rows.slots.at(slot).scope;
+        if (scope.position >= this.rounds.count() || this.rounds.at(scope.position) !== this.round) return false;
+        const open = this.scope;
+        if (open !== null && open.same(scope) && ledger.scopes.rank(slot) >= this.rank) return false;
+        return !ledger.storage.behind(region);
     }
 
     // Whether the loan needs one of them.
@@ -195,14 +222,15 @@ function inside(ledger: mut<Ledger>, held: Lending, support: SupportId, pending:
 // The loans that a region contains and that an operation has changed. All others can be used.
 export function loansIn(ledger: mut<Ledger>, held: Lending, region: RegionId, found: mut<IdList<Region>>): void {
     const root = ledger.storage.regions.at(region).root;
-    const count = ledger.storage.cellCount(root);
     const holder = ledger.storage.holder(region);
-    for (let position: uint32 = 0; position < count; position += 1) {
-        const cell = ledger.storage.cellAt(root, position);
+    let next = ledger.storage.first(root);
+    while (next !== null) {
+        const cell: RegionId = next;
+        next = ledger.storage.after(cell);
+        ledger.work += 1;
         if (held.get(cell) === null) continue;
         const part = holder !== null && holder.same(cell);
         const below = ledger.storage.regions.at(cell).depth >= ledger.storage.regions.at(region).depth;
         if (part || (below && ledger.storage.regions.overlaps(cell, region))) found.append(cell);
     }
-    ledger.work += count;
 }

@@ -48,28 +48,46 @@ export class IdSets<Row> {
         return false;
     }
 
-    // The members have to be in ascending order.
-    intern(this: mut<IdSets<Row>>, members: IdList<Row>): SetId<Row> {
-        let node: uint32 = 0;
-        for (let position: uint32 = 0; position < members.count(); position += 1) {
-            const next = this.ends.count();
-            const known = this.steps.insert(node, members.at(position).position, next);
-            if (known === null) this.ends.append(0);
-            node = known ?? next;
+    // Whether every member of the first set is in the second one.
+    within(inner: SetId<Row>, outer: SetId<Row>): boolean {
+        if (inner.same(outer)) return true;
+        for (let position: uint32 = 0; position < this.count(inner); position += 1) {
+            if (!this.contains(outer, this.at(inner, position))) return false;
         }
-        const end = this.ends.at(node);
-        if (end !== 0) return new Id<IdSet<Row>>(end - 1);
+        return true;
+    }
+
+    private step(this: mut<IdSets<Row>>, node: uint32, member: Id<Row>): uint32 {
+        const next = this.ends.count();
+        const known = this.steps.insert(node, member.position, next);
+        if (known === null) this.ends.append(0);
+        return known ?? next;
+    }
+
+    // Makes a set of the members after the last start.
+    private close(this: mut<IdSets<Row>>, node: uint32): SetId<Row> {
         const set = this.starts.count() - 1;
-        for (let position: uint32 = 0; position < members.count(); position += 1) this.members.append(members.at(position));
         this.starts.append(this.members.count());
         this.ends.replace(node, set + 1);
         return new Id<IdSet<Row>>(set);
     }
 
+    // The members have to be in ascending order.
+    intern(this: mut<IdSets<Row>>, members: IdList<Row>): SetId<Row> {
+        let node: uint32 = 0;
+        for (let position: uint32 = 0; position < members.count(); position += 1) node = this.step(node, members.at(position));
+        const end = this.ends.at(node);
+        if (end !== 0) return new Id<IdSet<Row>>(end - 1);
+        for (let position: uint32 = 0; position < members.count(); position += 1) this.members.append(members.at(position));
+        return this.close(node);
+    }
+
     single(this: mut<IdSets<Row>>, member: Id<Row>): SetId<Row> {
-        let members = new IdList<Row>();
-        members.append(member);
-        return this.intern(members);
+        const node = this.step(0, member);
+        const end = this.ends.at(node);
+        if (end !== 0) return new Id<IdSet<Row>>(end - 1);
+        this.members.append(member);
+        return this.close(node);
     }
 
     add(this: mut<IdSets<Row>>, set: SetId<Row>, member: Id<Row>): SetId<Row> {

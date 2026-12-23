@@ -4,9 +4,9 @@ import { compileClient } from "../../bootstrap/client.mjs";
 import { build } from "./bodies.mjs";
 
 const most = 0xffff_ffff, text = " ".repeat(20000);
-const int = 0, task = 1, handle = 2, resource = 3, ticket = 4, mutex = 5, guard = 6, callable = 7, view = 8, holder = 9;
+const int = 0, task = 1, handle = 2, resource = 3, ticket = 4, mutex = 5, guard = 6, callable = 7, view = 8, holder = 9, borrower = 10;
 const kinds = [["nothing"], ["release", "unreliable"], ["nothing", "tied"], ["release"], ["finish"], ["plain"], ["release", "guard"],
-    ["release", "conceals"], ["plain", "tied", [int, "read"]], ["plain", "", [resource, "owned"], [resource, "owned"]]];
+    ["release", "conceals"], ["plain", "tied", [int, "read"]], ["plain", "", [resource, "owned"], [resource, "owned"]], ["release", "conceals", [int, "read"]]];
 let client, types, effects;
 before(async () => {
     client = await compileClient("test/verify/client.tsonic.ts");
@@ -97,6 +97,26 @@ test("a suspension breaks a loan of the caller, and a loan in the frame", () => 
     // The loan came inside of an owned input. So it is still there, but no other thread can have it.
     const inside = { slots: [input(view), temporary(task), temporary(int)], operations: [call([], 1), wait(1), copy(2, [0, 0, "*"]), call([2])] };
     assert.deepEqual(check(inside), ["SEND01 2 s0"]);
+});
+
+test("a loan of a temporary that is prepared for a call can wait, if nothing is lent in the temporary", () => {
+    const lend = (to, from) => ({ kind: "lend", to, from, access: "read" });
+    // use(made(), await step());
+    const made = type => ({ slots: [temporary(type), loan(type), temporary(task)], operations: [call([], 0), lend(1, 0), call([], 2), wait(2), call([1])] });
+    assert.deepEqual(live(accepted(made(int)), 3), ["0", "1"]);
+    assert.deepEqual(check(made(handle)), ["SEND01 3 0"]);
+    // A field of the temporary, and a loan that is passed on.
+    const field = { slots: [temporary(holder), loan(resource), loan(resource), temporary(task)],
+        operations: [call([], 0), lend(1, [0, 0]), lend(2, [1, "*"]), call([], 3), wait(3), call([2])] };
+    accepted(field);
+    // A name, by itself and through a loan that is passed on.
+    const named = { slots: [local(int), loan(int), loan(int), temporary(task)], operations: [set(0), lend(1, 0), lend(2, [1, "*"]), call([], 3), wait(3), call([2])] };
+    assert.deepEqual(check(named), ["SUSPEND03 4 2"]);
+    // use((): int32 => 1, await step()); and with a function that borrows a name.
+    const arrow = captures => ({ slots: [local(int), loan(int), temporary(borrower), loan(borrower), temporary(task)],
+        operations: [set(0), ...captures.length ? [lend(1, 0)] : [], { kind: "close", to: 2, captures, closure: 0 }, lend(3, 2), call([], 4), wait(4), call([3])] });
+    accepted(arrow([]));
+    assert.deepEqual(check(arrow([[1, 0]])), ["SUSPEND03 5 2", "SUSPEND03 5 3"]);
 });
 
 // using g = m.lock(); and what comes then.

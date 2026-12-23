@@ -756,6 +756,17 @@
           "source": [
             "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
+            "async function f(q: boolean): Task<int32> { return use2((): int32 => 1, await pau()); }",
+            "function use2(k: () => int32, n: int32): int32 { return k() + n; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "owners-live-across-suspension-12",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
             "@reference class N { n: N | null; constructor() { this.n = null; } }",
             "async function f(): Task<int32> { const n = new N(); await pau(); return n.n === null ? 1 : 2; }",
             "export function main(): void {}"
@@ -763,7 +774,7 @@
           "accepted": true
         },
         {
-          "name": "owners-live-across-suspension-12",
+          "name": "owners-live-across-suspension-13",
           "source": [
             "import { Shared, Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
@@ -775,7 +786,7 @@
           "accepted": true
         },
         {
-          "name": "owners-live-across-suspension-13",
+          "name": "owners-live-across-suspension-14",
           "source": [
             "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
@@ -1078,6 +1089,20 @@
           "source": [
             "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
+            "class V { a: borrow<int32, a>; b: borrow<int32, b>; constructor(a: int32, b: int32) { this.a = a; this.b = b; } }",
+            "async function f(): Task<int32> { let v = new V(1, 2); await pau(); v = new V(3, 4); return 1; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOAN01", "at": "1", "start": 251, "end": 252, "related": [] },
+            { "code": "LOAN01", "at": "3", "start": 281, "end": 282, "related": [] }
+          ]
+        },
+        {
+          "name": "stores-around-suspension-3",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "async function pau(): Task<int32> { return 1; }",
             "async function f(x: mut<int32>): Task<int32> { x = 1; await pau(); x = 2; return 1; }",
             "export function main(): void {}"
           ],
@@ -1086,7 +1111,7 @@
           ]
         },
         {
-          "name": "stores-around-suspension-3",
+          "name": "stores-around-suspension-4",
           "source": [
             "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
@@ -1096,7 +1121,7 @@
           "accepted": true
         },
         {
-          "name": "stores-around-suspension-4",
+          "name": "stores-around-suspension-5",
           "source": [
             "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
@@ -1109,7 +1134,7 @@
           ]
         },
         {
-          "name": "stores-around-suspension-5",
+          "name": "stores-around-suspension-6",
           "source": [
             "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
@@ -1122,7 +1147,7 @@
           ]
         },
         {
-          "name": "stores-around-suspension-6",
+          "name": "stores-around-suspension-7",
           "source": [
             "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
@@ -1132,7 +1157,7 @@
           "accepted": true
         },
         {
-          "name": "stores-around-suspension-7",
+          "name": "stores-around-suspension-8",
           "source": [
             "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
@@ -1142,7 +1167,7 @@
           "accepted": true
         },
         {
-          "name": "stores-around-suspension-8",
+          "name": "stores-around-suspension-9",
           "source": [
             "import { Task } from \"tsonic/resources\";",
             "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
@@ -1155,7 +1180,20 @@
           ]
         },
         {
-          "name": "stores-around-suspension-9",
+          "name": "stores-around-suspension-10",
+          "source": [
+            "import { Task } from \"tsonic/resources\";",
+            "@reference class N { v: int32; constructor() { this.v = 1; } }",
+            "async function f(): Task<int32> { const n = new N(); return n === await gp() ? 1 : 2; }",
+            "async function gp(): Task<N> { return new N(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SUSPEND03", "at": "await gp()", "start": 170, "end": 180, "related": [{ "at": "n", "start": 164, "end": 165 }] }
+          ]
+        },
+        {
+          "name": "stores-around-suspension-11",
           "source": [
             "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
@@ -1169,7 +1207,7 @@
           ]
         },
         {
-          "name": "stores-around-suspension-10",
+          "name": "stores-around-suspension-12",
           "source": [
             "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",
@@ -1182,7 +1220,7 @@
           ]
         },
         {
-          "name": "stores-around-suspension-11",
+          "name": "stores-around-suspension-13",
           "source": [
             "import { Task } from \"tsonic/resources\";",
             "async function pau(): Task<int32> { return 1; }",

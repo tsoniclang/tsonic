@@ -1,0 +1,451 @@
+{
+  "rules": [
+    {
+      "rule": "a closure reads and changes the places that it captured",
+      "cases": [
+        {
+          "name": "captured-places-1",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class P { n: int32; m: int32; constructor(n: int32, m: int32) { this.n = n; this.m = m; } }",
+            "export function f(a: int32): int32 { let p = new P(a, 1); let k = (): void => { p.n += 2; }; p.m = 7; k(); k(); return p.n * 10 + p.m; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 77 }
+          ]
+        },
+        {
+          "name": "captured-places-2",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class P { n: int32; m: int32; constructor(n: int32, m: int32) { this.n = n; this.m = m; } }",
+            "export function f(a: int32): int32 { let p = new P(a, 1); let k = (b: int32): int32 => { p = new P(b, p.n); return p.m; }; const x = k(8); return x * 100 + p.n * 10 + p.m; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 383 }
+          ]
+        },
+        {
+          "name": "captured-places-3",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class P { n: int32; m: int32; constructor(n: int32, m: int32) { this.n = n; this.m = m; } }",
+            "class Q { p: P; constructor(p: owned<P>) { this.p = move(p); } }",
+            "export function f(a: int32): int32 { let q = new Q(new P(a, 1)); let k = (): int32 => { q.p.m += a; return q.p.n; }; k(); k(); return k() * 100 + q.p.m; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 310 }
+          ]
+        },
+        {
+          "name": "captured-places-4",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "export function f(a: int32): int32 { let n = a; let m = 1; let k = (): void => { n += m; m += 1; }; for (let i = 0; i < 3; i += 1) k(); return n * 10 + m; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 94 }
+          ]
+        },
+        {
+          "name": "captured-places-5",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "export function f(a: int32): int32 { let n = a; let outer = (): void => { let inner = (): void => { n = n * 2; }; inner(); inner(); n += 1; }; outer(); outer(); return n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 53 }
+          ]
+        },
+        {
+          "name": "captured-places-6",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "export function f(a: int32): int32 { let sum = 0; for (let i = 0; i < a; i += 1) { const k = (x: int32): int32 => x * i; sum = sum * 10 + k(i + 1); } return sum; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 26 }
+          ]
+        },
+        {
+          "name": "captured-places-7",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class P { n: int32; m: int32; constructor(n: int32, m: int32) { this.n = n; this.m = m; } }",
+            "function change(p: mut<P>): int32 { let k = (x: int32): void => { p.n = p.n * 10 + x; }; k(1); k(2); return p.n; }",
+            "export function f(a: int32): int32 { let p = new P(a, 0); return change(p) + p.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 624 }
+          ]
+        },
+        {
+          "name": "captured-places-8",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class P { n: int32; m: int32; constructor(n: int32, m: int32) { this.n = n; this.m = m; } }",
+            "function add(n: mut<int32>, x: int32): void { n += x; }",
+            "export function f(a: int32): int32 { let p = new P(a, 1); let k = (): void => { add(p.n, 5); add(p.m, a); }; k(); return p.n * 10 + p.m; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 84 }
+          ]
+        },
+        {
+          "name": "captured-places-9",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class P { n: int32; m: int32; constructor(n: int32, m: int32) { this.n = n; this.m = m; } }",
+            "class Box { p: P; constructor(p: owned<P>) { this.p = move(p); } sum(this: mut<Box>, a: int32): int32 { let k = (x: int32): void => { this.p.n += x; }; k(a); k(a); return this.p.n; } }",
+            "export function f(a: int32): int32 { let b = new Box(new P(1, 2)); return b.sum(a) * 10 + b.p.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 77 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a moving arrow owns what it uses",
+      "cases": [
+        {
+          "name": "owned-captures-1",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class P { n: int32; m: int32; constructor(n: int32, m: int32) { this.n = n; this.m = m; } }",
+            "function line(p: P, x: int32): int32 { return p.n * x + p.m; }",
+            "function make(p: owned<P>): (x: int32) => int32 { return move((x) => line(p, x)); }",
+            "export function f(a: int32): int32 { const k = make(new P(a, 1)); const j = make(new P(2, 5)); return k(10) * 100 + j(3); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 3111 }
+          ]
+        },
+        {
+          "name": "owned-captures-2",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "export function f(a: int32): int32 { let n = a; let k = move((): int32 => { n += 1; return n; }); k(); n = 50; return k() * 100 + n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 550 }
+          ]
+        },
+        {
+          "name": "owned-captures-3",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class P { n: int32; m: int32; constructor(n: int32, m: int32) { this.n = n; this.m = m; } }",
+            "export function f(a: int32): int32 { let p = new P(a, 1); let k = move((): int32 => { const old = move(p); p = new P(old.n + 1, old.m * 2); return p.n * 10 + p.m; }); k(); return k(); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 54 }
+          ]
+        },
+        {
+          "name": "owned-captures-4",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class P { n: int32; m: int32; constructor(n: int32, m: int32) { this.n = n; this.m = m; } }",
+            "function first(p: P): int32 { return p.n; }",
+            "export function f(a: int32): int32 { const p = new P(a, 1); const k = move((): (() => int32) => { const q = first(p); return move(() => q + 1); }); return k()() * 10 + k()(); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 44 }
+          ]
+        },
+        {
+          "name": "owned-captures-5",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class P { n: int32; m: int32; constructor(n: int32, m: int32) { this.n = n; this.m = m; } }",
+            "function add(n: mut<int32>, x: int32): void { n += x; }",
+            "export function f(a: int32): int32 { let n = a; let k = move((): int32 => { add(n, 4); return n; }); k(); return k(); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 11 }
+          ]
+        },
+        {
+          "name": "owned-captures-6",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class P { n: int32; m: int32; constructor(n: int32, m: int32) { this.n = n; this.m = m; } }",
+            "function sum(p: P): int32 { return p.n + p.m; }",
+            "export function f(a: int32): int32 { const p = new P(a, 1); const outer = move((): int32 => { const inner = (): int32 => sum(p); return inner() * 2; }); return outer() + outer(); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 16 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a call of a function value runs the body that the value has",
+      "cases": [
+        {
+          "name": "calls-through-values-1",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "function one(x: int32): int32 { return x + 1; }",
+            "function pick(b: boolean): (x: int32) => int32 { return b ? one : (x: int32): int32 => x * 2; }",
+            "export function f(a: int32): int32 { return pick(a > 2)(a) * 10 + pick(a <= 2)(a); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 46 },
+            { "call": "f", "with": [1], "gives": 22 }
+          ]
+        },
+        {
+          "name": "calls-through-values-2",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class H { k: (x: int32) => int32; constructor(k: owned<(x: int32) => int32>) { this.k = move(k); } }",
+            "export function f(a: int32): int32 { const b = a + 0; const h = new H(move((x: int32): int32 => x * b)); const k: borrow<(x: int32) => int32> = h.k; return h.k(2) * 10 + k(1); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 63 }
+          ]
+        },
+        {
+          "name": "calls-through-values-3",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "type F = (x: int32) => int32;",
+            "function run(k: F | null, x: int32): int32 { return k === null ? -1 : k(x); }",
+            "export function f(a: int32): int32 { return run(x => x + a, 4) * 10 + run(null, 1); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 69 }
+          ]
+        },
+        {
+          "name": "calls-through-values-4",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "interface Has { get(): int32; }",
+            "class G implements Has { n: int32; constructor(n: int32) { this.n = n; } get(): int32 { return this.n; } }",
+            "export function f(a: int32): int32 { const h: Has = new G(a); const k = (): int32 => h.get() + 1; return k() * k(); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 16 }
+          ]
+        },
+        {
+          "name": "calls-through-values-5",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "function fold<T>(n: int32, start: owned<T>, k: (x: owned<T>, i: int32) => origins<T, x>): origins<T, start> { let r = move(start); for (let i = 0; i < n; i += 1) r = k(move(r), i); return move(r); }",
+            "export function f(a: int32): int32 { return fold<int32>(a, 1, (x: owned<int32>, i: int32): int32 => x * 3 + i); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 32 }
+          ]
+        },
+        {
+          "name": "calls-through-values-6",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "function run(k: () => int32): int32 { try { return k(); } catch { return -5; } }",
+            "export function f(a: int32): int32 { let n = 0; try { const k = (): int32 => 12 / a; n = k() * 100; } catch { n = 7; } return n + run((): int32 => 6 / a); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 402 },
+            { "call": "f", "with": [0], "gives": 2 }
+          ]
+        },
+        {
+          "name": "calls-through-values-7",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "export function f(a: int32): int32 { let n = 0; let k = (x: int32): int32 => { n += x; if (x === 0) return n; return 10 / x; }; const r = k(a) * k(5); return r * 100 + n * 10 + (n > 5 ? 1 : 0); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [2], "gives": 1071 }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a closure releases what it owns, the last capture first",
+      "cases": [
+        {
+          "name": "closure-release-1",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "function see(m: Mark): int32 { return m.n; }",
+            "function work(log: mut<Log>, a: int32): int32 { const m = new Mark(log, a); const k = move((): int32 => see(m) + 1); return k() + k(); }",
+            "export function f(a: int32): int32 { let log = new Log(); const v = work(log, a); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 8003 }
+          ]
+        },
+        {
+          "name": "closure-release-2",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "function see(m: Mark): int32 { return m.n; }",
+            "function work(log: mut<Log>, a: int32): int32 { let v = 0; { const m = new Mark(log, a); const k = move((): int32 => see(m)); v = k(); } log.n = log.n * 10 + 1; return v; }",
+            "export function f(a: int32): int32 { let log = new Log(); const v = work(log, a); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 3031 }
+          ]
+        },
+        {
+          "name": "closure-release-3",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "function see(m: Mark): int32 { return m.n; }",
+            "function work(log: mut<Log>, a: int32): int32 { let v = 0; for (let i = 0; i < a; i += 1) { const m = new Mark(log, i + 1); const k = move((): int32 => see(m)); v += k(); } return v; }",
+            "export function f(a: int32): int32 { let log = new Log(); const v = work(log, a); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 6123 }
+          ]
+        },
+        {
+          "name": "closure-release-4",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "function see(m: Mark): int32 { return m.n; }",
+            "function work(log: mut<Log>, a: int32): int32 { const m = new Mark(log, a); const outer = move((): int32 => { const inner = (): int32 => see(m); return inner() * 2; }); return outer(); }",
+            "export function f(a: int32): int32 { let log = new Log(); const v = work(log, a); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 6003 }
+          ]
+        },
+        {
+          "name": "closure-release-5",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "function see(m: Mark): int32 { return m.n; }",
+            "function take(k: owned<() => int32>, x: int32): int32 { return k() / x; }",
+            "function work(log: mut<Log>, a: int32): int32 { const m = new Mark(log, 4); const k = move((): int32 => see(m)); try { return take(move(k), a); } catch { return 9; } }",
+            "export function f(a: int32): int32 { let log = new Log(); const v = work(log, a); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [2], "gives": 2004 },
+            { "call": "f", "with": [0], "gives": 9004 }
+          ]
+        },
+        {
+          "name": "closure-release-6",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "function see(m: Mark): int32 { return m.n; }",
+            "function work(log: mut<Log>, a: int32): int32 { const m = new Mark(log, 4); let k: (() => int32) | null = move((): int32 => see(m)); const v = k === null ? 0 : 6; if (a > 2) { k = null; log.n = log.n * 10 + 1; } return v; }",
+            "export function f(a: int32): int32 { let log = new Log(); const v = work(log, a); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 6041 },
+            { "call": "f", "with": [1], "gives": 6004 }
+          ]
+        },
+        {
+          "name": "closure-release-7",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
+            "function see(m: Mark): int32 { return m.n; }",
+            "class H { k: () => int32; constructor(k: owned<() => int32>) { this.k = move(k); } }",
+            "function work(log: mut<Log>, a: int32): int32 { const m = new Mark(log, a); const h = new H(move((): int32 => see(m))); return h.k() * 2; }",
+            "export function f(a: int32): int32 { let log = new Log(); const v = work(log, a); return v * 1000 + log.n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 6003 }
+          ]
+        },
+        {
+          "name": "closure-release-8",
+          "source": [
+            "import { type int32, type mut, type borrow, type owned, type origins, is, move, copy } from \"tsonic/core\";",
+            "class Cell { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Own { p: Cell; q: Cell; constructor(p: owned<Cell>, q: owned<Cell>) { this.p = move(p); this.q = move(q); } }",
+            "function both(o: Own): int32 { return o.p.n * 10 + o.q.n; }",
+            "function make(o: owned<Own>): () => int32 { const left = move((): int32 => both(o)); return move(left); }",
+            "export function f(a: int32): int32 { const k = make(new Own(new Cell(a), new Cell(4))); return k() + k(); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            { "call": "f", "with": [3], "gives": 68 }
+          ]
+        }
+      ]
+    }
+  ]
+}

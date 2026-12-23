@@ -81,6 +81,12 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
         return true;
     }
 
+    end(key: SlotId): OperationId | null { return null; }
+
+    quit(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean {
+        return true;
+    }
+
     forget(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, scope: ScopeId, operation: OperationId, reports: mut<Reports>): boolean {
         return true;
     }

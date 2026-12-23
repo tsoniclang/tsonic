@@ -78,9 +78,9 @@ function clean(journal: Journal, reports: mut<Reports>): boolean {
 }
 
 // False if there is a finding or if the work is refused.
-function checkLoans(course: Course, owners: Ownership, handover: mut<Handover>, reports: mut<Reports>): boolean {
+function checkLoans(course: Course, owners: Ownership, suppliers: Suppliers, handover: mut<Handover>, reports: mut<Reports>): boolean {
     if (!lends(course.body, course.evidence)) return true;
-    let rule = new Loans(course, owners.records.scopes, handover, owners.fallible);
+    let rule = new Loans(course, owners.records.scopes, handover, owners.fallible, suppliers);
     let walk = new Forward<Region, Support>(course.body);
     return walk.run(course, rule, reports) && clean(rule.blame.journal, reports);
 }
@@ -108,7 +108,7 @@ function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, rep
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
     const owned = clean(rule.records.journal, reports);
-    if (!checkLoans(course, rule, handover, reports) || !owned) return null;
+    if (!checkLoans(course, rule, suppliers, handover, reports) || !owned) return null;
     let transport = new Transport(course, rule.records, suppliers, handover.threads);
     const survivors = checkSuspensions(course, rule, transport, reports);
     if (survivors === null) return null;

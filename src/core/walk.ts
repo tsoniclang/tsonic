@@ -9,8 +9,7 @@ import { type Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Pr
 import { Edge, wayReleased } from "./edge.js";
 import type { ScopeId } from "./marks.js";
 import type { Operation, OperationId } from "./operation.js";
-import type { ReleaseStep } from "./release.js";
-import type { Run } from "./run.js";
+import type { ScopeExit } from "./release.js";
 import type { Transfer } from "./transfer.js";
 import type { Facts, Verified } from "./verified.js";
 
@@ -88,18 +87,18 @@ export function afterLoop(loop: Loop, part: LoopPart, exit: Exit | null): LoopNe
     return part.same(loopBody) ? enterStep : enterBody;
 }
 
-export function exitOf(verified: Verified, scope: ScopeId, edge: Edge): Run<ReleaseStep> | null {
+export function exitOf(verified: Verified, scope: ScopeId, edge: Edge): ScopeExit | null {
     const facts: borrow<Facts> = verified.facts;
     const exits = facts.scopes.at(scope);
     for (let position: uint32 = 0; position < exits.count; position += 1) {
         const exit = facts.exits.at(facts.pool.at(exits, position));
-        if (exit.edge.same(edge)) return exit.releases;
+        if (exit.edge.same(edge)) return exit;
     }
     return null;
 }
 
 // An error during release can reach scopes the original departure would not have crossed.
-export function afterRelease(verified: Verified, scope: ScopeId, edge: Edge): Run<ReleaseStep> | null {
+export function afterRelease(verified: Verified, scope: ScopeId, edge: Edge): ScopeExit | null {
     const original = exitOf(verified, scope, edge);
     if (original !== null) return original;
     return exitOf(verified, scope, new Edge(edge.operation, wayReleased));

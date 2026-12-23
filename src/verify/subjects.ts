@@ -78,21 +78,21 @@ export class Subjects {
     // One more than the first subject below each one, and than the next one below the same subject. Zero ends the list.
     private below: Uint32Vector;
     private rest: Uint32Vector;
-    // How many parts of each slot are known. A question about a slot costs at most this much.
+    // How many parts below each subject are known. A question about all of them costs this much.
     private sizes: Uint32Vector;
 
     constructor(body: Body, evidence: Evidence) {
         let rows = new Arena<Subject>();
         let below = new Uint32Vector(0xffff_ffff);
         let rest = new Uint32Vector(0xffff_ffff);
-        let sizes = new Uint32Vector(body.rows.slots.count());
+        let sizes = new Uint32Vector(0xffff_ffff);
+        below.extend(body.rows.slots.count());
+        rest.extend(body.rows.slots.count());
+        sizes.extend(body.rows.slots.count());
         for (let position: uint32 = 0; position < body.rows.slots.count(); position += 1) {
             const id = new Id<Slot>(position);
             const slot: Slot = body.rows.slots.at(id);
             rows.add(new SlotSubject(id, slot.type, slotDuty(slot, evidence)));
-            below.append(0);
-            rest.append(0);
-            sizes.append(0);
         }
         this.body = body;
         this.evidence = evidence;
@@ -107,7 +107,7 @@ export class Subjects {
     at(id: SubjectId): Subject { return this.rows.at(id); }
     count(): uint32 { return this.rows.count(); }
 
-    parts(slot: SlotId): uint32 { return this.sizes.at(slot.position); }
+    parts(id: SubjectId): uint32 { return this.sizes.at(id.position); }
 
     slot(id: SlotId): SubjectId { return new Id<Subject>(id.position); }
 
@@ -120,10 +120,21 @@ export class Subjects {
         this.below.append(0);
         this.rest.append(first);
         this.below.replace(over.position, id.position + 1);
-        const root = this.root(over).position;
-        const size = this.sizes.at(root);
-        this.sizes.replace(root, size + 1);
+        this.sizes.append(0);
+        this.grow(over);
         return id;
+    }
+
+    // One part more, also for everything around the subject.
+    private grow(this: mut<Subjects>, over: SubjectId): void {
+        let at = over;
+        while (true) {
+            const size = this.sizes.at(at.position);
+            this.sizes.replace(at.position, size + 1);
+            const object = this.object(at);
+            if (object.same(at)) return;
+            at = object;
+        }
     }
 
     field(this: mut<Subjects>, object: SubjectId, position: uint32): SubjectId {

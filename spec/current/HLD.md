@@ -257,6 +257,7 @@ Example of the intended style (lowering/coalesce.ts):
 - A moving arrow that uses the payload of an owned `Shared` takes the `Shared`. The previous compiler tried to move the payload and reported ARROW02.
 - A yielded value gets the element type as its expected type, like a returned one: `yield 1` is a `uint8` in a `Sequence<uint8>`. The previous compiler did that only for arrows.
 - If the result of an async function depends on a loan in one of its inputs, the finding is at the call that passes a loan of something that ends (ORIGIN02), as for any function that keeps an input. The previous compiler refused the function.
+- An object with loans that is made from a temporary, as in `const v = new View(n + 1);`, is LOAN02 where `v` uses the loan. Typing reports LOAN01 only for a loan that is itself the value of a local. The previous compiler reported LOAN01 also for the object, used or not.
 - A loan that a suspension has ended is SUSPEND03 at the use that needs it, with the whole place, for example `v.n`. If there is no such use, there is no finding. The previous compiler named only `v`, and for a closure also the `await`.
 - An owner of an open type that lives across an `await` is FINISH02 at the `await`. That it may not be sendable either follows only when that is fixed. An assignment `p.n = await load()` uses `p` after the `await`, so SUSPEND03 is at the assignment.
 - `await` of something that is not a task is SUSPEND02, also if the operand could not be moved. Each lock call at a wrong place has its own LOCK01.

@@ -7,8 +7,8 @@ import { Edge, wayCompleted, wayLeft, wayReleased } from "../../src/core/edge.js
 import { LoopMark } from "../../src/core/marks.js";
 import { OperationRow } from "../../src/core/operation.js";
 import { Origin, roleWritten } from "../../src/core/origin.js";
-import { type ReleaseStep, ScopeExit } from "../../src/core/release.js";
-import { Run } from "../../src/core/run.js";
+import { Release, ReleaseList, ScopeExit, always } from "../../src/core/release.js";
+import type { Place } from "../../src/core/place.js";
 import { SlotName } from "../../src/core/slot.js";
 import { Facts, Verified } from "../../src/core/verified.js";
 import { after, afterLoop, afterRelease, control, Cursor, enterBody, enterStep, exitOf, last, loopBody,
@@ -73,8 +73,10 @@ export function releases(): boolean {
     const fallback = new Edge(operation, wayReleased);
     let facts = new Facts();
     let exits = new IdList<ScopeExit>();
-    const first = facts.exits.add(new ScopeExit(scope, fallback, new Run<ReleaseStep>(1, 0)));
-    const second = facts.exits.add(new ScopeExit(scope, exact, new Run<ReleaseStep>(0, 0)));
+    const step = facts.releases.add(new Release(new Id<Place>(0), new Id<TypeRow>(0), always, true));
+    const list = facts.lists.add(new ReleaseList(step, null));
+    const first = facts.exits.add(new ScopeExit(scope, fallback, list));
+    const second = facts.exits.add(new ScopeExit(scope, exact, null));
     exits.append(first);
     exits.append(second);
     const rows = facts.pool.run(exits);
@@ -82,6 +84,6 @@ export function releases(): boolean {
     const verified = new Verified(move(body), move(facts));
     const original = afterRelease(verified, scope, exact);
     const replaced = afterRelease(verified, scope, missing);
-    return original !== null && original.first === 0 && replaced !== null && replaced.first === 1
+    return original !== null && original.releases === null && replaced !== null && replaced.releases !== null
         && exitOf(verified, scope, missing) === null;
 }

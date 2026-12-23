@@ -30,7 +30,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/inputs | the slots that an operation reads, in order | what the blocks inside it read |
 | core/walk | execution order | |
 | core/edge | `Edge { operation, way }` | |
-| core/release | `Release`, `ReleaseStep`, `ScopeExit`, `Flag` | computing them |
+| core/release | `Release`, `ReleaseStep`, `ReleaseList`, `ScopeExit`, `Flag` | computing them |
 | core/verified | `Facts`, and `Verified`: a body with the facts of section 6 | computing them |
 | core/signature | `CallSignature`, `Input`, `Definition` | |
 | core/function | `Instance`, `Closure`, `BodyForm` | templates |
@@ -180,7 +180,15 @@ A full expression that owns temporaries has a `Scope` of its own.
 
 `ReleaseStep` is a `Release`, or `Either(flag, first, second)` if two paths acquired owners in a different order. The edges of the flag tell the two apart.
 
-`ScopeExit { scope, edge, releases }`. There is one for each scope and each edge that goes out of it. An operation that can fail before `tx` is acquired and one that can fail after it have different exits. Equal lists of releases are stored once, so a target can compare them by identity and print one cleanup for many edges.
+`ScopeExit { scope, edge, releases }`. There is one for each scope and each edge that goes out of it. An operation that can fail before `tx` is acquired and one that can fail after it have different exits. `releases` is a list of releases.
+
+**Lists.** `ReleaseList { step, rest }` is a row of `Facts.lists`: the first release and the list after it. A list is the id of such a row, and null is the empty list. The order is the order in which the releases run. Equal lists have one id, so a target can compare them by identity and print one cleanup for many edges. Lists with the same end share it. The exits of a scope, both sides of an `Either` and the previous value of a `Write` are such lists.
+
+In a function that acquires `n` owners and can leave after each one, the list of each exit is one release in front of the list of the exit before it. So there are `n` rows and not `n * n / 2`:
+
+    const a = open(1);      // an error releases nothing
+    const b = open(2);      // a
+    const c = open(3);      // b, then the list of the line above
 
 An edge that goes out of several scopes has one exit for each, inside out. A finalizer between two of them runs between their releases. `closed` does not enter a handler. So the `closed` edge of an operation can leave scopes that its `failed` edge does not leave. A target with `finally` and a target with jumps read the same table.
 
@@ -238,7 +246,7 @@ A target can use an unusual value of the place itself as the flag, if it has one
 | --- | --- |
 | `exits(scope)` | its `ScopeExit` rows |
 | `continuations(protect)` | the edges that wait for its finalizer |
-| `replaced(write)` | first store, or the release steps for the previous value |
+| `replaced(write)` | first store, or the list of releases for the previous value |
 | `flags()` | all flags with the edges that set and clear them |
 | `fails(operation)` | can this operation leave through the error edge, with the effects of the called function included: not at all, only from a release, or from a written operation too. An operation that cannot fail can still be followed by a cleanup: on normal ends, on every `Leave` and on close. |
 | `completes(operation)` | can control reach what follows it |

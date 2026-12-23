@@ -17,6 +17,7 @@ export const shapes = new Map(Object.entries({
     loops: [500, n => body("a: int32", "let s = a;\n" + rows(n, () => "for (let i = 0; i < 9; i += 1) { if (i === s) continue; s += i; }"))],
     narrowing: [800, n => "function read(a: int32): int32 | null { return a > 0 ? a : null; }\n" + body("a: int32", "let s = a;\n" + rows(n, i => `const v${i} = read(s); if (v${i} !== null) s += v${i};`))],
     fields: [2000, n => "class Big {\n" + rows(n, i => `f${i}: int32;`) + "\nconstructor(a: int32) {\n" + rows(n, i => `this.f${i} = a;`) + "\n}\n}\nexport function f(a: int32): int32 { const b = new Big(a); return b.f0; }"],
+    parts: [100, n => point + "class Big {\n" + rows(n, i => `f${i}: Point;`) + "\nconstructor(a: int32) {\n" + rows(n, i => `this.f${i} = new Point(a, ${i});`) + "\n}\n}\nexport function f(a: int32): int32 { const b = new Big(a); return b.f0.x; }"],
     classes: [300, n => rows(n, i => `class C${i} { a: int32; constructor(a: int32) { this.a = a; } twice(): int32 { return this.a * 2; } }\nexport function f${i}(a: int32): int32 { return new C${i}(a).twice(); }`)],
     instances: [500, n => "function pick<T>(a: T, b: T): borrow<T, b> { return b; }\n" + rows(n, i => `class C${i} { a: int32; constructor(a: int32) { this.a = a; } }\nexport function f${i}(a: int32): int32 { const one = new C${i}(a); const two = new C${i}(2); return pick(one, two).a; }`)],
     claims: [200, n => "interface Named { name(): string; }\nfunction show<T extends Named>(value: T): string { return value.name(); }\n" + rows(n, i => `class C${i} implements Named { a: int32; constructor(a: int32) { this.a = a; } name(): string { return "C${i}"; } }\nexport function f${i}(a: int32): string { const c = new C${i}(a); return show(c); }`)],
@@ -27,6 +28,14 @@ export const shapes = new Map(Object.entries({
     owners: [800, n => point + "function take(p: owned<Point>): int32 { return p.x; }\n" + body("a: int32", "let s = a;\n" + rows(n, i => `const p${i} = new Point(a, ${i}); s += take(move(p${i}));`))],
     releases: [400, n => owner + "function work(log: mut<Log>, a: int32): int32 {\n" + rows(n, i => `{ const m = new Mark(log); if (a === ${i}) return ${i}; }`) + "\nreturn 0;\n}\nexport function f(a: int32): int32 { let log = new Log(); return work(log, a) + log.n; }"],
     open: [60, n => "class Hold { a: int32; constructor(a: int32) { this.a = a; } @drop end(this: mut<Hold>): void { this.a = 0; } }\n" + body("a: int32", rows(n, i => `const h${i} = new Hold(a);\nif (a === ${i}) return h${i}.a;`))],
+    live: [300, n => body("a: int32", rows(n, i => `let v${i} = a + ${i};`) + "\nlet s = a;\n" + rows(n, i => `if (s > ${i}) s += 1;`) + "\n" + rows(n, i => `s += v${i};`))],
+    facts: [200, n => "function read(a: int32): int32 | null { return a > 0 ? a : null; }\n" + body("a: int32", "let s = a;\n"
+        + rows(n, i => `let v${i} = read(a);\nif (v${i} === null) return ${i};`) + "\n" + rows(n, i => `if (s > ${i}) s += v${i};`))],
+    borrowed: [200, n => point + body("a: int32", "let s = a;\n" + rows(n, i => `let p${i} = new Point(a, ${i});\nlet m${i}: mut<int32> = p${i}.x;`) + "\n" + rows(n, i => `if (s > ${i}) m${i} = s;`))],
+    flags: [200, n => point + "function take(p: owned<Point>): int32 { return p.x; }\n" + body("a: int32", "let s = a;\n" + rows(n, i => `const p${i} = new Point(a, ${i});`) + "\n" + rows(n, i => `if (s > ${i}) s += take(move(p${i}));`))],
+    returns: [500, n => body("a: int32", "let s = a;\n" + rows(n, i => `if (s === ${i}) return ${i};\ns += 1;`))],
+    methods: [500, n => "class Big {\nn: int32;\nconstructor() { this.n = 0; }\n" + rows(n, i => `m${i}(this: mut<Big>, a: int32): int32 { this.n += a; return ${i === 0 ? "a" : `this.m${i - 1}(a)`}; }`)
+        + `\n}\nexport function f(a: int32): int32 { let b = new Big(); return b.m${n - 1}(a); }`],
     handlers: [500, n => body("a: int32", "let s = a;\n" + rows(n, i => `try { s = ${i} / s; } catch { s = ${i}; } finally { s += 1; }`))],
     constants: [500, n => "function twice(n: int32): int32 { return n * 2; }\n" + rows(n, i => `const c${i}: int32 = comptime(() => twice(${i}));`) + "\nexport function f(): int32 { return c0" + rows(n - 1, i => ` + c${i + 1}`) + "; }"],
     evaluation: [2000, n => `function count(n: int32): int32 { let s = 0; for (let i = 0; i < n; i += 1) s += i % 7; return s; }\nconst c: int32 = comptime(() => count(${n}));\nexport function f(): int32 { return c; }`],
