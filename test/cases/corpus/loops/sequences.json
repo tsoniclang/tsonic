@@ -1,0 +1,271 @@
+{
+  "rules": [
+    {
+      "rule": "A sequence belongs to its loop",
+      "cases": [
+        {
+          "name": "the-result-of-a-call",
+          "source": [
+            "function* numbers(): Sequence<int32> { yield 1; yield 2; yield 3; }",
+            "export function run(): int32 { let sum: int32 = 0; for (const item of numbers()) sum = sum + item; return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-named-sequence-is-moved",
+          "source": [
+            "function* numbers(): Sequence<int32> { yield 1; }",
+            "export function run(): int32 { let sum: int32 = 0; const all = numbers(); for (const item of move(all)) sum = sum + item; return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-named-sequence-is-not-lent",
+          "source": [
+            "function* numbers(): Sequence<int32> { yield 1; }",
+            "export function run(): void { const all = numbers(); for (const item of all) {} }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "all", "start": 122, "end": 125, "related": [{ "at": "all", "start": 86, "end": 89 }], "expected": "ImplicitlyCopyable", "actual": "Sequence" }
+          ]
+        },
+        {
+          "name": "a-moved-sequence-is-gone",
+          "source": [
+            "function* numbers(): Sequence<int32> { yield 1; }",
+            "export function run(): void { const all = numbers(); for (const item of move(all)) {} for (const item of move(all)) {} }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "all", "start": 160, "end": 163, "related": [{ "at": "all", "start": 86, "end": 89 }] }
+          ]
+        },
+        {
+          "name": "a-sequence-of-a-parameter",
+          "source": "export function run(all: owned<Sequence<string>>): uint32 { let count: uint32 = 0; for (const item of move(all)) count = count + 1; return count; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-item-is-owned",
+          "source": [
+            "class Name { text: string; constructor(text: string) { this.text = text; } }",
+            "function* names(): Sequence<Name> { yield new Name(\"a\"); yield new Name(\"b\"); }",
+            "export function run(): uint32 { let all: Name[] = []; for (const name of names()) all.add(move(name)); return all.count; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-item-is-a-constant",
+          "source": [
+            "function* numbers(): Sequence<int32> { yield 1; }",
+            "export function run(): void { for (const item of numbers()) item = 2; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL02", "at": "item", "start": 110, "end": 114, "related": [{ "at": "item", "start": 91, "end": 95 }] }
+          ]
+        },
+        {
+          "name": "an-item-can-be-absent",
+          "source": [
+            "function* some(): Sequence<int32 | null> { yield 1; yield null; yield 2; }",
+            "export function run(): uint32 { let count: uint32 = 0; for (const item of some()) count = count + 1; return count; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "leaving-early-in-every-way",
+          "source": [
+            "function* numbers(): Sequence<int32> { yield 1; yield 2; }",
+            "export function run(kind: int32): int32 { for (const item of numbers()) { if (kind === 0) continue; if (kind === 1) break; if (kind === 2) return item; throw new Error(\"x\"); } return 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-loop-in-a-loop",
+          "source": [
+            "function* numbers(): Sequence<int32> { yield 1; yield 2; }",
+            "export function run(): int32 { let sum: int32 = 0; for (const left of numbers()) for (const right of numbers()) { if (right === 2) break; sum = sum + left; } return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "inside-try",
+          "source": [
+            "function* numbers(): Sequence<int32> { yield 1; throw new Error(\"late\"); }",
+            "export function run(): int32 { let sum: int32 = 0; try { for (const item of numbers()) sum = sum + item; } catch (error) { sum = sum + 10; } finally { sum = sum + 100; } return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "every-item-is-returned",
+          "source": [
+            "function* numbers(): Sequence<int32> { yield 1; }",
+            "export function run(): int32 { for (const item of numbers()) return item; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 124, "end": 125, "related": [{ "at": "int32", "start": 73, "end": 78 }], "expected": "Int32", "actual": "Fallthrough" }
+          ]
+        },
+        {
+          "name": "a-wait-between-the-items",
+          "source": [
+            "function* numbers(): Sequence<int32> { yield 1; }",
+            "async function pause(): Task<void> {}",
+            "export async function run(): Task<int32> { let sum: int32 = 0; for (const item of numbers()) { await pause(); sum = sum + item; } return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-item-with-cleanup",
+          "source": [
+            "class File { name: string; constructor(name: string) { this.name = name; } @drop close(this: mut<File>): void {} }",
+            "function* files(): Sequence<File> { yield new File(\"a\"); yield new File(\"b\"); }",
+            "export function run(): uint32 { let count: uint32 = 0; for (const file of files()) { if (file.name === \"b\") break; count = count + 1; } return count; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-conditional-sequence",
+          "source": [
+            "function* one(): Sequence<int32> { yield 1; }",
+            "function* two(): Sequence<int32> { yield 2; }",
+            "export function run(first: boolean): int32 { let sum: int32 = 0; for (const item of first ? one() : two()) sum = sum + item; return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "generic-items",
+          "source": [
+            "function* once<T extends Copyable & Sendable>(value: owned<T>): Sequence<T> { yield move(value); }",
+            "function count<T extends Copyable & Sendable>(items: owned<Sequence<T>>): uint32 { let n: uint32 = 0; for (const item of move(items)) n = n + 1; return n; }",
+            "export function run(): uint32 { return count(once(\"a\")); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-sequence-in-a-constructor",
+          "source": [
+            "function* numbers(): Sequence<int32> { yield 1; }",
+            "class Sum { total: int32; constructor() { let sum: int32 = 0; for (const item of numbers()) sum = sum + item; this.total = sum; } }",
+            "export function run(): int32 { return new Sum().total; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-field-is-set-in-the-loop-only",
+          "source": [
+            "function* numbers(): Sequence<int32> { yield 1; }",
+            "class Last { value: int32; constructor() { for (const item of numbers()) this.value = item; } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD01", "at": "}", "start": 142, "end": 143, "related": [{ "at": "value", "start": 63, "end": 68 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "`yield*` passes on all items of another sequence",
+      "cases": [
+        {
+          "name": "a-call-and-a-name",
+          "source": [
+            "function* inner(): Sequence<int32> { yield 1; yield 2; }",
+            "function* outer(): Sequence<int32> { yield 0; yield* inner(); const rest = inner(); yield* move(rest); }",
+            "export function run(): int32 { let sum: int32 = 0; for (const item of outer()) sum = sum * 10 + item; return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "itself",
+          "source": [
+            "function* down(from: owned<int32>): Sequence<int32> { if (from === 0) return; yield from; yield* down(from - 1); }",
+            "export function run(): int32 { let sum: int32 = 0; for (const item of down(3)) sum = sum * 10 + item; return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-name-is-not-moved",
+          "source": [
+            "function* inner(): Sequence<int32> { yield 1; }",
+            "export function* run(): Sequence<int32> { const all = inner(); yield* all; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "all", "start": 118, "end": 121, "related": [{ "at": "all", "start": 96, "end": 99 }], "expected": "ImplicitlyCopyable", "actual": "Sequence" }
+          ]
+        },
+        {
+          "name": "other-items",
+          "source": [
+            "function* inner(): Sequence<string> { yield \"a\"; }",
+            "export function* run(): Sequence<int32> { yield* inner(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "inner()", "start": 100, "end": 107, "related": [{ "at": "Sequence<int32>", "start": 75, "end": 90 }], "expected": "Sequence", "actual": "Sequence" }
+          ]
+        },
+        {
+          "name": "a-list-is-no-sequence",
+          "source": "export function* run(items: owned<int32[]>): Sequence<int32> { yield* move(items); }",
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "move(items)", "start": 70, "end": 81, "related": [{ "at": "Sequence<int32>", "start": 45, "end": 60 }], "expected": "Sequence", "actual": "List" }
+          ]
+        },
+        {
+          "name": "outside-of-a-generator",
+          "source": [
+            "function* inner(): Sequence<int32> { yield 1; }",
+            "export function run(): void { yield* inner(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SUSPEND02", "at": "yield* inner();", "start": 78, "end": 93, "related": [{ "at": "export function run(): void { yield* inn…", "start": 48, "end": 95 }] }
+          ]
+        },
+        {
+          "name": "in-an-async-function",
+          "source": [
+            "function* inner(): Sequence<int32> { yield 1; }",
+            "export async function run(): Task<void> { yield* inner(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SUSPEND02", "at": "yield* inner();", "start": 90, "end": 105, "related": [{ "at": "export async function run(): Task<void> …", "start": 48, "end": 107 }] }
+          ]
+        },
+        {
+          "name": "a-lock-is-held",
+          "source": [
+            "function* inner(): Sequence<int32> { yield 1; }",
+            "export function* run(lock: owned<Mutex<int32>>): Sequence<int32> { using held = lock.lock(); yield* inner(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SUSPEND03", "at": "yield* inner();", "start": 141, "end": 156, "related": [{ "at": "using held = lock.lock();", "start": 115, "end": 140 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -16,7 +16,7 @@ before(async () => {
 });
 
 function check(files, { application = false, roots = ["entry.ts"], instances = 100, diagnostics = 100, steps = 10000 } = {}) {
-    const project = api.createProject(application, true);
+    const project = api.createProject(application);
     api.limitSource(project, 10, 1000000, 100000, diagnostics);
     api.limitAnalysis(project, 128, 100000000, instances);
     api.limitEvaluation(project, steps, 128, 100000);

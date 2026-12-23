@@ -1,7 +1,7 @@
 import { IdList } from "../base/id-list.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import type { Holdings } from "./records.js";
-import { empty, full, type StateId } from "./state.js";
+import { empty, full, type StateId, whole } from "./state.js";
 import { FieldSubject, type Subject, type SubjectId, type Subjects } from "./subjects.js";
 
 // Without a row a slot is empty and a field is full. A row never says the same.
@@ -41,7 +41,7 @@ export function hole(subjects: Subjects, held: Holdings, subject: SubjectId): Su
     while (part !== null) {
         const row = subjects.at(part);
         if (is<FieldSubject>(row) && (found === null || row.position < least)) {
-            const missing = stateOf(subjects, held, part).same(full()) ? hole(subjects, held, part) : part;
+            const missing = whole(stateOf(subjects, held, part)) ? hole(subjects, held, part) : part;
             if (missing !== null) {
                 found = missing;
                 least = row.position;

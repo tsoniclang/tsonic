@@ -19,19 +19,18 @@ export function entry(text: string) {
 }
 
 export function discovered(project: SourceProject) {
-    const { prelude } = project.input;
     const progress = project.finish();
     if (progress === null || progress.reports === null) assert.fail("The input is not valid");
     const { collection: { admitted, discovery }, reports } = progress;
     const closure = new Closure();
     const syntax = discovery.close(admitted.catalog, admitted.paths, closure, admitted.take(), reports);
     assert.ok(syntax);
-    return { closure, syntax, prelude, reports };
+    return { closure, syntax, reports };
 }
 
 export function bound(text: string, diagnostics = 0xffff_ffff) {
     const discovery = discovered(projectOf(root(), [entry(text)], { modules: 1, diagnostics }));
-    const bindings = bindProject(discovery.syntax, discovery.closure, discovery.prelude, discovery.reports);
+    const bindings = bindProject(discovery.syntax, discovery.closure, discovery.reports);
     if (bindings === null) assert.fail("Unexpected stop during binding");
     return { ...discovery, syntax: bindings.syntax(), bindings };
 }

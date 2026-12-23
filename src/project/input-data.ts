@@ -150,7 +150,6 @@ export class Refusal {
 
 export class ProjectInput {
     readonly application: boolean;
-    readonly prelude: boolean;
     limits: InputLimits;
     inputs: List<SourceInput>;
     roots: List<ModuleKey>;
@@ -167,9 +166,8 @@ export class ProjectInput {
     // The first thing that was changed after its time.
     late: string | null;
 
-    constructor(application: boolean, prelude: boolean) {
+    constructor(application: boolean) {
         this.application = application;
-        this.prelude = prelude;
         this.limits = new InputLimits();
         this.inputs = createList<SourceInput>();
         this.roots = createList<ModuleKey>();

@@ -36,25 +36,23 @@
         {
           "name": "function-changes-capture-stays-where-4",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class K { k: () => int32; constructor(k: owned<() => int32>) { this.k = move(k); } }",
             "function f(): void { let n = 1; const h = new K((): int32 => { n = 2; return 1; }); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ARROW02","at":"(): int32 => { n = 2; return 1; }","start":169,"end":202,"related":[{"at":"(): int32 => { n = 2; return 1; }","start":169,"end":202}]}
+            { "code": "ARROW02", "at": "(): int32 => { n = 2; return 1; }", "start": 133, "end": 166, "related": [{ "at": "(): int32 => { n = 2; return 1; }", "start": 133, "end": 166 }] }
           ]
         },
         {
           "name": "function-changes-capture-stays-where-5",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class K { k: () => int32; constructor(k: owned<() => int32>) { this.k = move(k); } }",
             "function f(h: mut<K>): void { let n = 1; h.k = (): int32 => { n = 2; return 1; }; }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ARROW02","at":"(): int32 => { n = 2; return 1; }","start":168,"end":201,"related":[{"at":"(): int32 => { n = 2; return 1; }","start":168,"end":201}]}
+            { "code": "ARROW02", "at": "(): int32 => { n = 2; return 1; }", "start": 132, "end": 165, "related": [{ "at": "(): int32 => { n = 2; return 1; }", "start": 132, "end": 165 }] }
           ]
         },
         {
@@ -80,13 +78,12 @@
         {
           "name": "function-changes-capture-stays-where-8",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
             "function f(k: mut<() => void>): void { let r = new R(1); k = move((): void => { r = new R(2); }); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ARROW02","at":"move((): void => { r = new R(2); })","start":191,"end":226,"related":[{"at":"(): void => { r = new R(2); }","start":196,"end":225}]}
+            { "code": "ARROW02", "at": "move((): void => { r = new R(2); })", "start": 155, "end": 190, "related": [{ "at": "(): void => { r = new R(2); }", "start": 160, "end": 189 }] }
           ]
         },
         {
@@ -197,7 +194,6 @@
         {
           "name": "current-value-local-decides-6",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "function f(): void { let n = 1; let k = (): void => { n = 2; }; k = move(k); k(); }",
             "export function main(): void {}"
           ],
@@ -206,7 +202,6 @@
         {
           "name": "current-value-local-decides-7",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "function f(): void { let n = 1; let j = (): void => { n = 2; }; let k = move(j); k(); }",
             "export function main(): void {}"
           ],
@@ -215,12 +210,11 @@
         {
           "name": "current-value-local-decides-8",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "function f(): void { let n = 1; let j = (): void => { n = 2; }; const k = move(j); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "ARROW02", "at": "move(j)", "start": 110, "end": 117, "related": [{ "at": "let j = (): void => { n = 2; };", "start": 68, "end": 99 }] }
+            { "code": "ARROW02", "at": "move(j)", "start": 74, "end": 81, "related": [{ "at": "let j = (): void => { n = 2; };", "start": 32, "end": 63 }] }
           ]
         }
       ]
@@ -255,7 +249,6 @@
         {
           "name": "value-local-on-each-path-3",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function run(k: () => void): void { k(); }",
             "function make(): () => void { throw new Error(\"a\"); }",
             "function f(): void { let k = (): void => {}; try { k = make(); } finally { run(k); } }",
@@ -364,19 +357,17 @@
         {
           "name": "function-calls-changing-function-changes-7",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
             "function f(): void { let r = new R(1); let k = move((): void => { r = new R(2); }); const j = move((): void => { k(); }); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"ARROW02","at":"move((): void => { k(); })","start":224,"end":250,"related":[{"at":"(): void => { k(); }","start":229,"end":249}]}
+            { "code": "ARROW02", "at": "move((): void => { k(); })", "start": 188, "end": 214, "related": [{ "at": "(): void => { k(); }", "start": 193, "end": 213 }] }
           ]
         },
         {
           "name": "function-calls-changing-function-changes-8",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class R { n: int32; constructor(n: int32) { this.n = n; } @drop end(this: mut<R>): void { } }",
             "function f(): void { let r = new R(1); let k = move((): void => { r = new R(2); }); let j = move((): void => { k(); }); j(); }",
             "export function main(): void {}"
@@ -475,7 +466,6 @@
         {
           "name": "function-not-copied-or-compared-2",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "function f(k: owned<() => int32>): () => int32 { return move(k); }",
             "export function main(): void {}"
           ],
@@ -494,12 +484,11 @@
         {
           "name": "function-not-copied-or-compared-4",
           "source": [
-            "import { copy } from \"tsonic/core\";",
             "function f(): void { const k = (): int32 => 1; const j = copy(k); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"CAP04","at":"k","start":98,"end":99,"related":[{"at":"copy","start":93,"end":97}]}
+            { "code": "CAP04", "at": "k", "start": 62, "end": 63, "related": [{ "at": "copy", "start": 57, "end": 61 }] }
           ]
         },
         {
@@ -530,14 +519,13 @@
         {
           "name": "declared-function-value-2",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void { } }",
             "function h<T>(n: owned<T>): T { return move(n); }",
             "function f(): void { const j = h; }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"BODY05","at":"h","start":215,"end":216,"related":[{"at":"h","start":143,"end":144}]}
+            { "code": "BODY05", "at": "h", "start": 179, "end": 180, "related": [{ "at": "h", "start": 107, "end": 108 }] }
           ]
         },
         {
@@ -591,7 +579,6 @@
         {
           "name": "call-through-value-checked-like-4",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class K { k: () => int32; constructor(k: owned<() => int32>) { this.k = move(k); } }",
             "function f(h: K): int32 { return h.k(); }",
             "export function main(): void {}"
@@ -624,19 +611,17 @@
         {
           "name": "call-through-value-can-fail-1",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void { } }",
             "function f(k: () => void): void { const t = new T(1); k(); move(t).end(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"FINISH02","at":"k()","start":188,"end":191,"related":[{"at":"const t = new T(1);","start":168,"end":187}]}
+            { "code": "FINISH02", "at": "k()", "start": 152, "end": 155, "related": [{ "at": "const t = new T(1);", "start": 132, "end": 151 }] }
           ]
         },
         {
           "name": "call-through-value-can-fail-2",
           "source": [
-            "import { move } from \"tsonic/core\";",
             "class T { v: int32; constructor(v: int32) { this.v = v; } @finish end(this: owned<T>): void { } }",
             "function f(): void { const t = new T(1); const k = (): void => {}; k(); move(t).end(); }",
             "export function main(): void {}"

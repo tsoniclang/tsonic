@@ -4,7 +4,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { CoreDeclaration } from "../names/core.js";
 import { type DeclarationId, spelling } from "../names/declaration.js";
 import { parameters } from "../names/inputs.js";
-import { libraryError, libraryFixedArray } from "../names/standard.js";
+import { libraryError } from "../names/standard.js";
 import type { Bindings } from "../names/scopes.js";
 import { BinderValue, ClassValue, Family, firstSource, LocalValue, ParameterValue, type ValueBinding } from "../names/symbol.js";
 import { type borrow, Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -16,22 +16,23 @@ import { Call, Construct, Unary } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import { unaryGroupedExpression } from "../syntax/operation-roles.js";
 import type { Syntax } from "../syntax/tree.js";
+import { ArrayType } from "../syntax/type-syntax.js";
 import { scalarDomain } from "../types/domains.js";
 import { typeName } from "../types/type-names.js";
 import { type TypeId } from "../types/type-rows.js";
-import { array, type Collection, factory } from "./arrays.js";
+import { type Collection, factory, zeros } from "./arrays.js";
 import type { TypedRows } from "./body.js";
 import { FunctionValue, isFunction } from "./callables.js";
 import type { Context } from "./context.js";
 import { ScalarCall } from "./conversions.js";
-import { DefaultObject, type ExpressionId, Faulty, storeAtomic } from "./expressions.js";
+import { DefaultObject, type ExpressionId, Faulty } from "./expressions.js";
 import { NewError } from "./errors.js";
 import { Destination } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
 import { leftOutMember, leftOut, Overloads } from "./overloads.js";
 import { accessible } from "./members.js";
 import { Pattern } from "./patterns.js";
-import { creates, type ResourceMember, ResourceUse } from "./resources.js";
+import { creates, namedOffer, type ResourceMember, ResourceUse } from "./resources.js";
 import { type Receiver, requiredHeader } from "./interfaces.js";
 import { Callee, constructed, PartialCall } from "./callee.js";
 import { declaredOwner, type Selected } from "./targets.js";
@@ -247,11 +248,11 @@ export class Invocation implements ImplicitlyCopyable {
     construct(context: mut<Context>, rows: TypedRows, data: Construct, reports: mut<Reports>): Construction | null {
         const syntax = context.bindings.syntax();
         const target = data.target.of(this.call);
+        if (is<ArrayType>(syntax.production(target))) return zeros(context, this.call, target, this.count(), reports);
         const name = syntax.child(target, 0);
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
-        if (is<CoreDeclaration>(value) && value.isCollection()) {
-            if (value.denotes(libraryFixedArray)) return array(context, this.call, target, this.count(), reports);
+        if (is<CoreDeclaration>(value) && value.isIndex()) {
             reports.report(Finding.expectedName(issueCALL05, syntax.span(name), null, "Constructor", spelling(syntax, name)));
             return null;
         }
@@ -304,9 +305,17 @@ export class Invocation implements ImplicitlyCopyable {
     // A member of a library type. Its type arguments come first, because the member has none.
     member(context: mut<Context>, rows: TypedRows, callee: NodeId, target: ResourceMember, reports: mut<Reports>): ResourceUse | null {
         const syntax = context.bindings.syntax();
-        const count: uint32 = target.operation.same(storeAtomic) ? 1 : 0;
+        const count = target.offer.expects(this.count());
         if (!this.noTypeArguments(syntax, callee, reports) || !this.runtimeArity(syntax, callee, count, reports)) return null;
         return ResourceUse.member(context, rows, target, reports);
+    }
+
+    // A member of a type name, such as `int32.parse`.
+    named(context: mut<Context>, owner: CoreDeclaration, name: NodeId, reports: mut<Reports>): ResourceUse | null {
+        const syntax = context.bindings.syntax();
+        const offer = namedOffer(context, owner, name, reports);
+        if (offer === null || !this.arity(syntax, name, offer.expects(this.count()), reports)) return null;
+        return ResourceUse.named(context, owner, offer, name, reports);
     }
 
     select(context: mut<Context>, callee: NodeId, reports: mut<Reports>): Selection | null {

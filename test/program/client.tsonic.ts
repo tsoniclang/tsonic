@@ -7,13 +7,13 @@ import type { Declaration } from "../../src/names/declaration.js";
 import type { TypeRow, TypeId } from "../../src/types/type-rows.js";
 import { IdList } from "../../src/base/id-list.js";
 import { Arena } from "../../src/base/arena.js";
-import type { Block } from "../../src/core/block.js";
+import { Block } from "../../src/core/block.js";
 import { Body, BodyRows } from "../../src/core/body.js";
 import { Call } from "../../src/core/call.js";
 import type { InstanceKey } from "../../src/core/key.js";
 import { Bound, Compare } from "../../src/core/compute.js";
 import { compareText, relationEqual } from "../../src/types/operators.js";
-import { Await, Choose, Scope } from "../../src/core/control.js";
+import { Advance, Await, Choose, Scope } from "../../src/core/control.js";
 import { Edge, wayCompleted } from "../../src/core/edge.js";
 import { ScopeMark } from "../../src/core/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operation.js";
@@ -121,6 +121,11 @@ export function call(writer: mut<Writer>, result: uint32): uint32 {
 
 export function wait(writer: mut<Writer>, result: uint32, task: uint32): uint32 {
     return add(writer, new Await(slotAt(result), slotAt(task)), false);
+}
+
+// Its block has nothing to do.
+export function advance(writer: mut<Writer>, result: uint32, sequence: uint32): uint32 {
+    return add(writer, new Advance(slotAt(result), slotAt(sequence), new Block(0, 0)), false);
 }
 
 export function pin(writer: mut<Writer>, result: uint32, held: uint32): uint32 {

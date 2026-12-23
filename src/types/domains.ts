@@ -2,8 +2,8 @@ import { Error, is, type ImplicitlyCopyable, type uint32 } from "../platform/cor
 import type { ConversionRule as ConversionName, TypeKind } from "../platform/vocabulary.js";
 import type { CoreDeclaration } from "../names/core.js";
 import { domainInt8, domainInt16, domainInt32, domainInt64, domainUInt8, domainUInt16, domainUInt32,
-    domainUInt64, domainFloat32, domainFloat64, libraryFixedArray, libraryFin, libraryShared, libraryWeak,
-    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryError, NumericDomain,
+    domainUInt64, domainFloat32, domainFloat64, libraryArray, libraryIndex, libraryList, libraryShared, libraryWeak,
+    libraryAtomic, libraryMutex, libraryGuard, libraryTask, librarySequence, libraryError, libraryPosition, NumericDomain,
     Library } from "../names/standard.js";
 
 class Builtin implements ImplicitlyCopyable {
@@ -48,8 +48,9 @@ export const kindString = new Kind(new Builtin("String"));
 export const kindNever = new Kind(new Builtin("Never"));
 export const kindAbsence = new Kind(new Builtin("Absence"));
 export const kindVoid = new Kind(new Builtin("Void"));
-export const kindFixedArray = new Kind(libraryFixedArray);
-export const kindFin = new Kind(libraryFin);
+export const kindArray = new Kind(libraryArray);
+export const kindList = new Kind(libraryList);
+export const kindIndex = new Kind(libraryIndex);
 export const kindShared = new Kind(libraryShared);
 export const kindWeak = new Kind(libraryWeak);
 export const kindAtomic = new Kind(libraryAtomic);
@@ -58,6 +59,7 @@ export const kindGuard = new Kind(libraryGuard);
 export const kindTask = new Kind(libraryTask);
 export const kindSequence = new Kind(librarySequence);
 export const kindError = new Kind(libraryError);
+export const kindPosition = new Kind(libraryPosition);
 export const kindSelf = new Kind(new Builtin("Self"));
 export const kindTypeConstructor = new Kind(new Builtin("TypeConstructor"));
 export const kindStaticValue = new Kind(new Builtin("StaticValue"));

@@ -44,6 +44,7 @@ export const ordinaryParameter = new ParameterRole("Parameter");
 export const receiverParameterRole = new ParameterRole("ReceiverParameter");
 export const arrowParameterRole = new ParameterRole("ArrowParameter");
 export const catchParameterRole = new ParameterRole("CatchParameter");
+export const loopItemRole = new ParameterRole("LoopItem");
 export const signatureParameter = new ParameterRole("SignatureInput");
 
 class ModuleAction implements ImplicitlyCopyable {

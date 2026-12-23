@@ -3,7 +3,7 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Block } from "../core/block.js";
 import type { BodyRows } from "../core/body.js";
 import { Call } from "../core/call.js";
-import { Await, Choose, Loop, Protect, Scope, Yield } from "../core/control.js";
+import { Advance, Await, Choose, Loop, Protect, Scope, Yield } from "../core/control.js";
 import { Inputs, resultOf } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
 import type { Operation, OperationId } from "../core/operation.js";
@@ -168,7 +168,7 @@ class NestingWalk {
 
     // Remembers what the operation can change.
     private effect(this: mut<NestingWalk>, code: Verified, id: OperationId, operation: Operation): void {
-        if (is<Call | Await | Yield>(operation)) this.outside = this.time;
+        if (is<Call | Await | Yield | Advance>(operation)) this.outside = this.time;
         if (!is<Write>(operation)) return;
         const root = code.body.rows.places.at(operation.place).root;
         if (is<Id<Slot>>(root)) this.changed.set(root, this.time);
@@ -219,6 +219,9 @@ class NestingWalk {
         } else if (is<Scope>(operation)) {
             appendRow<Visit>(stack, new EndScope(start, operation.mark, whole));
             appendRow<Visit>(stack, operation.body);
+        } else if (is<Advance>(operation)) {
+            appendRow<Visit>(stack, new EndRegion());
+            appendRow<Visit>(stack, operation.end);
         } else if (is<Loop>(operation)) {
             appendRow<Visit>(stack, new EndRegion());
             appendRow<Visit>(stack, operation.step);
@@ -250,8 +253,11 @@ class NestingWalk {
         this.schedule(stack, operation, start, whole && next === cursor.block.count);
         const filled = this.result(rows, operation);
         const result = filled !== null && code.facts.operations.at(id).previous === null ? filled : resultOf(operation);
-        if (result !== null) this.rule.fill(rows, result, moment);
-        if (result !== null && this.access.writes.at(result) === 1) this.write(result, start);
+        // The step of a sequence is no expression.
+        if (result !== null && !is<Advance>(operation)) {
+            this.rule.fill(rows, result, moment);
+            if (this.access.writes.at(result) === 1) this.write(result, start);
+        }
         return whole ? filled : null;
     }
 

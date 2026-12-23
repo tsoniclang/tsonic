@@ -128,4 +128,18 @@ export class Yield implements ImplicitlyCopyable {
     constructor(value: Taken) { this.value = value; }
 }
 
-export type Control = Scope | Choose | Loop | Protect | Leave | Start | Await | Yield;
+// Takes the sequence and asks for the next item. With an item it gives the sequence back. At its end, `end` runs without it
+// and leaves. On the error edge the sequence is gone too.
+export class Advance implements ImplicitlyCopyable {
+    readonly result: SlotId;
+    readonly sequence: SlotId;
+    readonly end: Block;
+
+    constructor(result: SlotId, sequence: SlotId, end: Block) {
+        this.result = result;
+        this.sequence = sequence;
+        this.end = end;
+    }
+}
+
+export type Control = Scope | Choose | Loop | Protect | Leave | Start | Await | Yield | Advance;

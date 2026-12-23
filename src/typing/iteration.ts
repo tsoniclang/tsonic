@@ -1,0 +1,91 @@
+import { issueLOOP03 } from "../diagnostics/codes.js";
+import { Finding } from "../diagnostics/finding.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { spelling } from "../names/declaration.js";
+import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { CallableHeader } from "../signatures/publication.js";
+import { Parameter } from "../syntax/declaration.js";
+import type { NodeId } from "../syntax/node.js";
+import { ForEach } from "../syntax/statement.js";
+import { kindArray, kindList, kindSequence, kindString, kindUInt32 } from "../types/domains.js";
+import { typeName } from "../types/type-names.js";
+import { ownedPassing, readPassing, type TypeId } from "../types/type-rows.js";
+import type { TypedRows } from "./body.js";
+import { settled } from "./callables.js";
+import type { Context } from "./context.js";
+import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
+import { Destination } from "./findings.js";
+import { Local, type LocalId } from "./locals.js";
+import { Request } from "./operands.js";
+import { checkExpression } from "./spine.js";
+import { Relaying } from "./statements.js";
+import { suspension } from "./suspension.js";
+import { Grant } from "./transfers.js";
+
+// What a loop goes through, and the name of its item.
+export class Visited implements ImplicitlyCopyable {
+    readonly source: ExpressionId;
+    readonly element: TypeId;
+    // The extent of an array, or the type of a list or a text. Null for a sequence: the loop asks for each item.
+    readonly bound: TypeId | null;
+    private readonly item: NodeId;
+
+    private constructor(source: ExpressionId, element: TypeId, bound: TypeId | null, item: NodeId) {
+        this.source = source;
+        this.element = element;
+        this.bound = bound;
+        this.item = item;
+    }
+
+    static check(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: ForEach,
+        reports: mut<Reports>): Visited | null {
+        const id = checkExpression(context, rows, new Request(data.source.of(node), null, false,false), reports);
+        if (id === null) return null;
+        const value: TypedExpression = rows.expressions.at(id);
+        if (is<Faulty>(value.meaning)) return null;
+        const types = context.headers.types();
+        const kind = types.kind(value.type);
+        const stepped = kind.same(kindSequence);
+        const text = kind.same(kindString);
+        if (!stepped && !text && !kind.same(kindArray) && !kind.same(kindList)) {
+            const site = context.bindings.syntax().span(value.node);
+            reports.report(Finding.difference(issueLOOP03, site, null, "Iterable", typeName(kind)));
+            return null;
+        }
+        // The storage of a temporary lives as long as the loop.
+        const grant = stepped ? Grant.binding(ownedPassing, value.type) : Grant.argument(readPassing, value.type, null);
+        if (!grant.accepts(context, rows, value, reports)) return null;
+        const bound = stepped ? null : text || kind.same(kindList) ? value.type : types.argument(value.type, 1);
+        const element = text ? types.existingPrimitive(kindUInt32) : types.argument(value.type, 0);
+        return new Visited(id, element, bound, data.item.of(node));
+    }
+
+    // Each round has a new name.
+    declare(context: Context, rows: mut<TypedRows>): LocalId {
+        const syntax = context.bindings.syntax();
+        const data = syntax.production(this.item);
+        if (!is<Parameter>(data)) throw new Error("Expected the name of an item");
+        const name = data.name.of(this.item);
+        const bound = this.bound;
+        // A character is a value of its own.
+        const lent = bound !== null && !context.headers.types().kind(bound).same(kindString);
+        const content = lent ? readPassing : ownedPassing;
+        return rows.locals.declare(this.item, new Local(name, spelling(syntax, name), this.element, content, false));
+    }
+}
+
+// The operand of `yield*` has the type of the sequence of the body. `annotation` is the written one.
+export function relayed(context: mut<Context>, rows: mut<TypedRows>, source: NodeId, annotation: NodeId,
+    reports: mut<Reports>): Relaying | null {
+    const modifier = suspension(context);
+    const header = context.headers.at(context.declaration);
+    if (modifier === null || !modifier.generator || !is<CallableHeader>(header)) throw new Error("Expected a generator");
+    const type = context.headers.types().resultType(header.signature);
+    const id = checkExpression(context, rows, new Request(source, type, false,false), reports);
+    if (id === null) return null;
+    const value: TypedExpression = rows.expressions.at(id);
+    if (is<Faulty>(value.meaning) || !Grant.binding(ownedPassing, type).accepts(context, rows, value, reports)
+        || !Destination.value(type, annotation).fits(context, value.node, value.type, reports)
+        || !settled(context, rows, id, reports)) return null;
+    return new Relaying(id, context.headers.types().argument(type, 0));
+}

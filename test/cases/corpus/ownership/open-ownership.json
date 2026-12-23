@@ -6,51 +6,42 @@
         {
           "name": "value-open-type-may-need-1",
           "source": [
-            "import { type int32, type mut, type owned, type typefn, type ImplicitlyCopyable } from \"tsonic/core\";",
             "function f<T>(x: owned<T>): void {}",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "}", "start": 136, "end": 137, "related": [{ "at": "x: owned<T>", "start": 116, "end": 127 }] }
+            { "code": "FINISH02", "at": "}", "start": 34, "end": 35, "related": [{ "at": "x: owned<T>", "start": 14, "end": 25 }] }
           ]
         },
         {
           "name": "value-open-type-may-need-2",
           "source": [
-            "import { type int32, type mut, type owned, type typefn, type ImplicitlyCopyable } from \"tsonic/core\";",
             "function f<T extends ImplicitlyCopyable>(x: owned<T>): void {}",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "FINISH02", "at": "}", "start": 163, "end": 164, "related": [{ "at": "x: owned<T>", "start": 143, "end": 154 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "value-open-type-may-need-3",
           "source": [
-            "import { type int32, type mut, type owned, type typefn, type ImplicitlyCopyable } from \"tsonic/core\";",
             "function f<F extends typefn<1>, T extends ImplicitlyCopyable>(x: owned<F<T>>): void {}",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "}", "start": 187, "end": 188, "related": [{ "at": "x: owned<F<T>>", "start": 164, "end": 178 }] }
+            { "code": "FINISH02", "at": "}", "start": 85, "end": 86, "related": [{ "at": "x: owned<F<T>>", "start": 62, "end": 76 }] }
           ]
         },
         {
           "name": "value-open-type-may-need-4",
           "source": [
-            "import { type int32, type mut, type owned, type typefn, type ImplicitlyCopyable } from \"tsonic/core\";",
             "function f<T extends ImplicitlyCopyable>(a: mut<T>, b: T): void { a = b; }",
             "export function main(): void {}"
           ],
-          "refused": [
-            { "code": "FINISH02", "at": "a = b", "start": 168, "end": 173, "related": [{ "at": "a: mut<T>", "start": 143, "end": 152 }] }
-          ]
+          "accepted": true
         },
         {
           "name": "value-open-type-may-need-5",
           "source": [
-            "import { type int32, type mut, type owned, type typefn, type ImplicitlyCopyable } from \"tsonic/core\";",
             "function f(a: mut<int32>, b: int32): void { a = b; }",
             "export function main(): void {}"
           ],
@@ -64,16 +55,13 @@
         {
           "name": "value-open-type-can-be-handed-on-1",
           "source": [
-            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
             "class P { v: int32; constructor(v: int32) { this.v = v; } }",
             "function pass<T>(x: owned<T>): T { return move(x); }",
             "export function f(n: int32): int32 { const p = pass(new P(n)); return p.v + pass(n); }"
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [4], "gives": 8 }
-          ]
+          "calls": [{ "call": "f", "with": [4], "gives": 8 }]
         }
       ]
     },
@@ -83,7 +71,6 @@
         {
           "name": "release-of-unknown-type-1",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
             "function f<T>(m: owned<Shared<T>>, t: owned<Tx>): void { { const k = move(m); } move(t).commit(); }",
             "export function g(own: owned<Tx>): void { f<int32>(new Shared<int32>(1), move(own)); }"
@@ -94,14 +81,13 @@
         {
           "name": "release-of-unknown-type-2",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
             "function f<T>(m: owned<Shared<T>>, t: owned<Tx>): void { { const k = move(m); } move(t).commit(); }",
             "export function g(own: owned<Tx>, k: owned<() => void>): void { f<() => void>(new Shared<() => void>(move(k)), move(own)); }"
           ],
           "library": true,
           "refused": [
-            { "code": "FINISH02", "at": "}", "start": 253, "end": 254, "related": [{ "at": "t: owned<Tx>", "start": 210, "end": 222 }, { "at": "f<() => void>(new Shared<() => void>(mov…", "start": 339, "end": 396 }] }
+            { "code": "FINISH02", "at": "}", "start": 181, "end": 182, "related": [{ "at": "t: owned<Tx>", "start": 138, "end": 150 }, { "at": "f<() => void>(new Shared<() => void>(mov…", "start": 267, "end": 324 }] }
           ]
         }
       ]
@@ -112,33 +98,30 @@
         {
           "name": "finish-in-shared-storage-1",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
             "class X { t: Tx; constructor(t: owned<Tx>) { this.t = move(t); } }",
             "export function f(t: owned<X>): void { const s = new Mutex<X>(move(t)); }"
           ],
           "library": true,
           "refused": [
-            { "code": "FINISH02", "at": "new Mutex<X>(move(t))", "start": 291, "end": 312, "related": [{ "at": "Tx", "start": 78, "end": 80 }] }
+            { "code": "FINISH02", "at": "new Mutex<X>(move(t))", "start": 219, "end": 240, "related": [{ "at": "Tx", "start": 6, "end": 8 }] }
           ]
         },
         {
           "name": "finish-in-shared-storage-2",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
             "@reference class N { t: Tx; constructor(t: owned<Tx>) { this.t = move(t); } }",
             "export function f(t: owned<Tx>): N { return new N(move(t)); }"
           ],
           "library": true,
           "refused": [
-            { "code": "FINISH02", "at": "new N(move(t))", "start": 297, "end": 311, "related": [{ "at": "Tx", "start": 78, "end": 80 }] }
+            { "code": "FINISH02", "at": "new N(move(t))", "start": 225, "end": 239, "related": [{ "at": "Tx", "start": 6, "end": 8 }] }
           ]
         },
         {
           "name": "finish-in-shared-storage-3",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
             "@reference class M<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
             "class W<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
@@ -146,13 +129,12 @@
           ],
           "library": true,
           "refused": [
-            { "code": "FINISH02", "at": "new M<W<Tx>>(move(t))", "start": 376, "end": 397, "related": [{ "at": "Tx", "start": 78, "end": 80 }] }
+            { "code": "FINISH02", "at": "new M<W<Tx>>(move(t))", "start": 304, "end": 325, "related": [{ "at": "Tx", "start": 6, "end": 8 }] }
           ]
         },
         {
           "name": "finish-in-shared-storage-4",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
             "@reference class M<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
             "function f<T>(t: owned<T>): M<T> { return new M<T>(move(t)); }",
@@ -160,13 +142,12 @@
           ],
           "library": true,
           "refused": [
-            { "code": "FINISH02", "at": "new M<T>(move(t))", "start": 296, "end": 313, "related": [{ "at": "Tx", "start": 78, "end": 80 }, { "at": "f<Tx>(move(own))", "start": 369, "end": 385 }] }
+            { "code": "FINISH02", "at": "new M<T>(move(t))", "start": 224, "end": 241, "related": [{ "at": "Tx", "start": 6, "end": 8 }, { "at": "f<Tx>(move(own))", "start": 297, "end": 313 }] }
           ]
         },
         {
           "name": "finish-in-shared-storage-5",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "@reference class M<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
             "function f<T>(t: owned<T>): int32 { const m = new M<T>(move(t)); return 1; }",
             "export function g(n: int32): int32 { return f(n); }"
@@ -178,7 +159,6 @@
         {
           "name": "finish-in-shared-storage-6",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "@reference class M<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
             "class Box<T> { inner: M<T> | null; constructor(inner: owned<M<T> | null>) { this.inner = move(inner); } clear(this: mut<Box<T>>): void { this.inner = null; } }",
             "export function g(n: int32): boolean { let b = new Box<int32>(new M<int32>(n)); b.clear(); return b.inner === null; }"
@@ -190,7 +170,6 @@
         {
           "name": "finish-in-shared-storage-7",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "export function f<T>(a: owned<Shared<T>>, b: owned<Weak<T>>, c: owned<Mutex<T>>): void { }"
           ],
           "library": true,
@@ -199,7 +178,6 @@
         {
           "name": "finish-in-shared-storage-8",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
             "export function f(b: owned<Weak<Tx>>): void { }"
           ],
@@ -209,7 +187,6 @@
         {
           "name": "finish-in-shared-storage-9",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "export function f<T>(t: owned<T>): Shared<T> { return new Shared<T>(move(t)); }"
           ],
           "library": true,
@@ -223,7 +200,6 @@
         {
           "name": "unfinished-result-1",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "export function f<T>(n: owned<Task<T>>): void { }"
           ],
           "library": true,
@@ -232,7 +208,6 @@
         {
           "name": "unfinished-result-2",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "export function f<T>(n: owned<Sequence<T>>): void { }"
           ],
           "library": true,
@@ -241,7 +216,6 @@
         {
           "name": "unfinished-result-3",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "function f<T>(n: owned<Task<T>>): void { }",
             "async function one(): Task<int32> { return 1; }",
             "export function g(): void { f<int32>(one()); }"
@@ -252,20 +226,18 @@
         {
           "name": "unfinished-result-4",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
             "function f<T>(n: owned<Task<T>>): void { }",
             "export function g(own: owned<Task<Tx>>): void { f<Tx>(move(own)); }"
           ],
           "library": true,
           "refused": [
-            { "code": "FINISH02", "at": "}", "start": 216, "end": 217, "related": [{ "at": "n: owned<Task<T>>", "start": 189, "end": 206 }, { "at": "f<Tx>(move(own))", "start": 266, "end": 282 }] }
+            { "code": "FINISH02", "at": "}", "start": 144, "end": 145, "related": [{ "at": "n: owned<Task<T>>", "start": 117, "end": 134 }, { "at": "f<Tx>(move(own))", "start": 194, "end": 210 }] }
           ]
         },
         {
           "name": "unfinished-result-5",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "class W<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
             "export function f<T>(n: owned<W<Task<T>>>): void { }"
           ],
@@ -275,13 +247,12 @@
         {
           "name": "unfinished-result-6",
           "source": [
-            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
             "class W<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
             "export function f<T>(n: owned<W<T>>): void { }"
           ],
           "library": true,
           "refused": [
-            { "code": "FINISH02", "at": "}", "start": 185, "end": 186, "related": [{ "at": "n: owned<W<T>>", "start": 161, "end": 175 }] }
+            { "code": "FINISH02", "at": "}", "start": 113, "end": 114, "related": [{ "at": "n: owned<W<T>>", "start": 89, "end": 103 }] }
           ]
         }
       ]

@@ -218,6 +218,7 @@ class Parser {
 
     private recover(this: mut<Parser>, reports: mut<Reports>): boolean {
         let depth = this.depth;
+        this.scanner.leaveTemplates();
         while (true) {
             const kind = this.scanner.kind();
             if (kind.same(tokenEnd) || kind.same(tokenOther)) return false;

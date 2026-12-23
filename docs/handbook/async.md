@@ -3,8 +3,6 @@
 An `async` function returns a `Task`. `await` waits for its result.
 
 ```ts run finished(example) = 22
-import { Task } from "tsonic/resources";
-
 async function half(n: owned<int32>): Task<int32> {
     return n / 2;
 }
@@ -15,7 +13,7 @@ export async function example(): Task<int32> {
 }
 ```
 
-`Task<T>` comes from `tsonic/resources`. It is not a JavaScript promise.
+`Task<T>` is not a JavaScript promise.
 
 - A call runs the function up to the first `await`. The rest runs later.
 - A task has one owner, and its result is taken once. `await` uses the task up.
@@ -25,8 +23,6 @@ export async function example(): Task<int32> {
 To wait for a task that has a name, move it.
 
 ```ts run finished(example) = 3
-import { Task } from "tsonic/resources";
-
 async function get(n: owned<int32>): Task<int32> { return n; }
 
 export async function example(): Task<int32> {
@@ -41,8 +37,6 @@ export async function example(): Task<int32> {
 While a function waits, other code runs. The caller of the function has gone on, and the value it lent may no longer exist. So nothing borrowed can be used after an `await`.
 
 ```ts fails SUSPEND03
-import { Task } from "tsonic/resources";
-
 class Pixel {
     red: int32;
     constructor(red: int32) { this.red = red; }
@@ -64,8 +58,6 @@ return n + pixel.red;
 There are two ways out. Read what you need before the `await`:
 
 ```ts compiles
-import { Task } from "tsonic/resources";
-
 class Pixel {
     red: int32;
     constructor(red: int32) { this.red = red; }
@@ -86,8 +78,6 @@ Or let the function own the value, with `owned<Pixel>`.
 The same is true of a lock. A `Mutex` that is locked during an `await` would stop everyone else for an unknown time.
 
 ```ts fails SUSPEND03
-import { Mutex, Task } from "tsonic/resources";
-
 async function wait(): Task<int32> { return 1; }
 
 export async function update(total: owned<Mutex<int32>>): Task<int32> {

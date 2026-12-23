@@ -3,7 +3,7 @@ import { test } from "node:test";
 import * as api from "@tsonic/host";
 
 function start(text, limits = {}) {
-    const project = api.createProject(false, true);
+    const project = api.createProject(false);
     api.limitSource(project, 100, 100000, limits.nodes ?? 100000, 100);
     api.limitAnalysis(project, 128, limits.work ?? 1000000, 100);
     api.limitEvaluation(project, 1000, 64, 10000);
@@ -99,7 +99,7 @@ test("a finding in a source stops the questions, and the open ones are not findi
     api.answerMissing(answered, "app", "a.ts");
     assert.ok(api.checkSource(answered).diagnostics.some(row => row.code === "LINK01"));
     assert.equal(stateOf(start("", { nodes: 0 })), "stopped");
-    assert.equal(stateOf(api.createProject(false, true)), "stopped");
+    assert.equal(stateOf(api.createProject(false)), "stopped");
 });
 
 test("an answer is final, and what the first question fixed cannot change", () => {

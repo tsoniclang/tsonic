@@ -19,8 +19,8 @@ import { AllowedNumber, AllowedText, AllowedTruth, Calls, type Fact, factNamed, 
 import { AnalysisLimits, EvaluationLimits, SourceLimits } from "./source/limits.js";
 import { ModuleKey, SourcePaths } from "./source/project.js";
 
-export function createProject(application: boolean, prelude: boolean): SourceProject {
-    return new SourceProject(application, prelude);
+export function createProject(application: boolean): SourceProject {
+    return new SourceProject(application);
 }
 
 export function limitSource(project: mut<SourceProject>, modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32): void {

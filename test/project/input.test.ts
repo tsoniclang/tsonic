@@ -59,36 +59,31 @@ function limitOf(problems: Problems) {
 // A JavaScript caller can pass anything.
 function wrong<Value>(value: unknown): Value { return value as Value; }
 
-test("an application has one root, a library at least one, and both flags are truth values", () => {
-    invalid(createProject(true, true), "IN01", "root");
-    invalid(createProject(false, true), "IN01", "root");
+test("an application has one root, a library at least one, and the flag is a truth value", () => {
+    invalid(createProject(true), "IN01", "root");
+    invalid(createProject(false), "IN01", "root");
     const two = projectOf([root(), root()], [main]);
     invalid(two, "IN01", "root");
-    const application = createProject(true, true);
+    const application = createProject(true);
     for (const _ of [0, 1]) addRoot(application, "app", "entry");
     invalid(application, "IN01", "root");
     invalid(projectOf(new ModuleKey("", "entry"), [main]), "IN01", "root");
     invalid(projectOf([root(), new ModuleKey("app", "\ud800")], [main, main]), "IN01", "root");
     for (const flag of [0, 1, "", "false", null, {}]) {
-        const prelude = createProject(true, wrong(flag));
-        addRoot(prelude, "app", "entry");
-        invalid(prelude, "IN01", "prelude");
-        invalid(createProject(wrong(flag), true), "IN01", "root");
+        invalid(createProject(wrong(flag)), "IN01", "root");
     }
 });
 
-test("a single root comes before the prelude and the limits, several roots after them and after the number of modules", () => {
-    const make = (keys: readonly ModuleKey[], prelude: unknown) => {
-        const project = createProject(false, wrong(prelude));
+test("a single root comes before the limits, several roots after them and after the number of modules", () => {
+    const make = (keys: readonly ModuleKey[]) => {
+        const project = createProject(false);
         for (const key of keys) addRoot(project, key.instance, key.module);
         addModule(project, "app", "entry", encoder.encode(""));
         return project;
     };
     const bad = new ModuleKey("", "entry");
-    invalid(make([bad], 1), "IN01", "root");
-    invalid(make([bad], true), "IN01", "root");
-    invalid(make([root(), bad], 1), "IN01", "prelude");
-    const several = make([root(), bad], true);
+    invalid(make([bad]), "IN01", "root");
+    const several = make([root(), bad]);
     invalid(several, "IN01", "limits");
     limit(several, { modules: wrong<number>("1") });
     invalid(several, "IN02", "modules");
@@ -103,7 +98,7 @@ test("a single root comes before the prelude and the limits, several roots after
 });
 
 test("each group of limits is required and each limit is an unsigned number of 32 bits", () => {
-    const make = () => { const project = createProject(true, true); addRoot(project, "app", "entry"); return project; };
+    const make = () => { const project = createProject(true); addRoot(project, "app", "entry"); return project; };
     const none = make();
     invalid(none, "IN01", "limits");
     limitSource(none, 1, 1, 1, 1);
@@ -354,7 +349,7 @@ test("every row of an answer is paid before it is read", () => {
 });
 
 test("what adds to the last row throws without one", () => {
-    const project = createProject(true, true);
+    const project = createProject(true);
     assert.throws(() => nameModule(project, "a", "b"), /Nothing was added/);
     assert.throws(() => declareItem(project, "a", "a", "a", ""), /Nothing was added/);
     assert.throws(() => declareType(project, "a", "a", "a", ""), /Nothing was added/);

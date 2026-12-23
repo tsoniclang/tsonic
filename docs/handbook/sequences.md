@@ -3,8 +3,6 @@
 A function with `function*` produces values one at a time. Its result is a `Sequence`.
 
 ```ts run [...count(3)] = [0, 1, 2]
-import { Sequence } from "tsonic/resources";
-
 export function* count(limit: owned<uint32>): Sequence<uint32> {
     for (let i: uint32 = 0; i < limit; i += 1) yield i;
 }
@@ -14,21 +12,43 @@ The function runs up to a `yield`, hands over the value and stops there until th
 
 ## Reading one
 
-At the moment, a sequence can be read only from outside, by the platform. In JavaScript it is an iterator.
+`for...of` asks for one value after the other.
 
-```js
-for (const n of library.count(3)) console.log(n);
+```ts run example() = 3
+function* count(limit: owned<uint32>): Sequence<uint32> {
+    for (let i: uint32 = 0; i < limit; i += 1) yield i;
+}
+
+export function example(): uint32 {
+    let sum: uint32 = 0;
+    for (const n of count(3)) sum += n;
+    return sum;
+}
 ```
 
-A loop with `for...of` in Tsonic is planned. Until then, code in Tsonic that needs to step through something uses a class with a method such as `next`.
+The loop owns the sequence and each item. A sequence with a name has to be moved into the loop: `for (const n of move(numbers))`. After a `break`, a `return` or a `throw` in the loop, the sequence is closed.
+
+`yield*` passes on all values of another sequence.
+
+```ts run [...both()] = [1, 2, 2]
+function* pair(first: owned<int32>): Sequence<int32> {
+    yield first;
+    yield 2;
+}
+
+export function* both(): Sequence<int32> {
+    yield* pair(1);
+    yield 2;
+}
+```
+
+Outside of Tsonic, a sequence is what the platform has for this. In JavaScript it is an iterator.
 
 ## Parameters are owned
 
 The function runs after the call has returned. So it cannot borrow from its caller.
 
 ```ts fails SUSPEND01
-import { Sequence } from "tsonic/resources";
-
 class Range {
     readonly end: uint32;
     constructor(end: uint32) { this.end = end; }
@@ -51,8 +71,6 @@ With `range: owned<Range>` it is correct. The values are owned too: a sequence c
 If the reader stops, the function ends at the `yield` where it waits. Its objects are cleaned up and its `finally` blocks run. These blocks cannot `yield` again.
 
 ```ts fails CLOSE01
-import { Sequence } from "tsonic/resources";
-
 export function* broken(): Sequence<int32> {
     try {
         yield 1;
@@ -71,6 +89,5 @@ yield 2;
 
 - Nothing borrowed and no lock can be used after a `yield` if it was made before.
 - `yield` has no result. The reader cannot send values in.
-- `yield*` does not exist.
 - Methods and arrow functions cannot be sequences.
 - A value that [must be finished](finish.md) cannot be alive at a `yield`.

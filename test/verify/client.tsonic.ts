@@ -5,10 +5,11 @@ import type { Block } from "../../src/core/block.js";
 import { type Body, Result } from "../../src/core/body.js";
 import { Builder } from "../../src/core/builder.js";
 import { ArrayBuild, Begin, Capture, ClosureBuild, Complete } from "../../src/core/build.js";
-import { BuiltInTarget, builtLock, builtShared, Call, type Target, ValueTarget } from "../../src/core/call.js";
+import { BuiltInTarget, Call, type Target, ValueTarget } from "../../src/core/call.js";
+import { builtLock, builtShared } from "../../src/types/operations.js";
 import { Arithmetic, Test } from "../../src/core/compute.js";
 import type { Constant, ConstantId } from "../../src/core/constant.js";
-import { Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit, Yield } from "../../src/core/control.js";
+import { Advance, Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit, Yield } from "../../src/core/control.js";
 import { type BodyId, ClosureKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../src/core/key.js";
 import { Field } from "../../src/core/layout.js";
 import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
@@ -220,7 +221,7 @@ class Answers implements Evidence, SourceIndex {
         const shape: borrow<Shape> = this.shape(type);
         return shape.duty.same(dutyFinish) || shape.trait === "kept" ? this.span(at(routines)) : null;
     }
-    stores(target: Target): boolean { return is<BuiltInTarget>(target) && target.operation.stores; }
+    stores(target: Target): boolean { return is<BuiltInTarget>(target) && target.operation.effect.stores; }
     unreliable(type: TypeId): boolean { return this.shape(type).trait === "unreliable" || this.conceals(type); }
     conceals(type: TypeId): boolean { return this.shape(type).trait === "conceals"; }
     hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
@@ -229,6 +230,7 @@ class Answers implements Evidence, SourceIndex {
     reliances(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
     duty(type: TypeId): Duty { return this.shape(type).duty; }
 
+    element(type: TypeId): TypeId | null { return null; }
     armCount(type: TypeId): uint32 { return 0; }
     arm(type: TypeId, position: uint32): TypeId { return type; }
     fieldCount(type: TypeId): uint32 {
@@ -347,6 +349,11 @@ export function local(draft: mut<Draft>, type: uint32, scope: uint32, content: s
 
 export function temporary(draft: mut<Draft>, type: uint32, scope: uint32): void {
     draft.builder.temporary(typeAt(type), new Id<ScopeMark>(scope));
+}
+
+// What a loop keeps from round to round.
+export function kept(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
+    draft.builder.kept(typeAt(type), modeOf(content), new Id<ScopeMark>(scope));
 }
 
 export function loan(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
@@ -549,6 +556,11 @@ export function repeat(draft: mut<Draft>, mark: uint32, body: uint32, step: uint
     const first = blockAt(draft, body);
     const second = blockAt(draft, step);
     draft.add(new Loop(new Id<LoopMark>(mark), first, second));
+}
+
+export function advance(draft: mut<Draft>, item: uint32, sequence: uint32, end: uint32): void {
+    const last = blockAt(draft, end);
+    draft.add(new Advance(slotAt(item), slotAt(sequence), last));
 }
 
 // Blocks and slots are one more than their number, or zero.

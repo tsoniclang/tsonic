@@ -57,8 +57,6 @@ export function save(amount: int32, accept: boolean): void {
 If something between the start and the end can throw, the transaction would be left open. The compiler reports that too.
 
 ```ts fails FINISH02
-import { Error } from "tsonic/resources";
-
 class Transaction {
     readonly amount: int32;
     constructor(amount: int32) { this.amount = amount; }
@@ -87,8 +85,6 @@ check(amount);            // can throw
 Check first and open the transaction afterwards, or catch the error and roll back.
 
 ```ts run [example(5), example(-5)] = ["saved", "rolled back"]
-import { Error } from "tsonic/resources";
-
 class Transaction {
     readonly amount: int32;
     constructor(amount: int32) { this.amount = amount; }

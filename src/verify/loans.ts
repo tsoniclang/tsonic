@@ -3,7 +3,7 @@ import { IdList } from "../base/id-list.js";
 import { noMembers, type SetId } from "../base/id-sets.js";
 import type { Body } from "../core/body.js";
 import { ClosureBuild } from "../core/build.js";
-import { Call } from "../core/call.js";
+import { type BuiltInTarget, Call, elementUse } from "../core/call.js";
 import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../core/compute.js";
 import { Protect, Start, Yield } from "../core/control.js";
 import type { Edge } from "../core/edge.js";
@@ -13,7 +13,8 @@ import type { OperationId, OperationRow } from "../core/operation.js";
 import type { Operand, Place, PlaceId } from "../core/place.js";
 import { isResult, Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
-import { issueLOAN02, issueLOCK02, issueORIGIN02 } from "../diagnostics/codes.js";
+import { issueLOAN02, issueLOCK02, issueORIGIN02, issueSUSPEND03 } from "../diagnostics/codes.js";
+import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { Merge } from "../flow/paths.js";
@@ -23,7 +24,7 @@ import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../pl
 import { Ledger, type Lending, type Reach } from "./access.js";
 import { Blame, declared, filledAt, spanOf } from "./blame.js";
 import type { TypeId } from "../types/type-rows.js";
-import type { Course } from "./course.js";
+import { type Course, inputOf } from "./course.js";
 import { Access, by, Entry, Reached } from "./entries.js";
 import type { Evidence } from "./evidence.js";
 import type { Fallible } from "./fallible.js";
@@ -165,7 +166,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         else if (is<Borrow>(row)) this.lend(held, row, operation);
         else if (is<Pin>(row)) this.pin(held, row);
         else if (is<Write>(row)) this.write(held, row, operation);
-        else if (is<Call>(row)) this.call(held, row);
+        else if (is<Call>(row)) this.call(held, row, operation);
         else if (is<Yield>(row)) this.hand(held, row, operation);
         else if (is<Start>(row)) started(this.handover, this.ledger, operation);
         else {
@@ -176,7 +177,10 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
             pooled(this.ledger, held, this.inputs, row, this.moved);
         }
         this.drain(held);
-        if (suspends(row)) this.ledger.suspend(held);
+        if (suspends(row)) {
+            this.ledger.suspend(held);
+            this.certain(issueSUSPEND03, operation);
+        }
         return this.charge(operation, reports);
     }
 
@@ -198,10 +202,42 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         }
     }
 
-    private call(this: mut<Loans>, held: Lending, row: Call): void {
+    private call(this: mut<Loans>, held: mut<Lending>, row: Call, operation: OperationId): void {
         this.handover.called(this.ledger, held, row);
         passed(this.handover, this.ledger, held, row);
         promised(this.ledger, held, row, this.moved);
+        const use = elementUse(row.target);
+        if (use !== null) this.elements(held, row, use, operation);
+    }
+
+    // The operation puts something into a list, takes something out of it or releases something in it.
+    private elements(this: mut<Loans>, held: mut<Lending>, row: Call, target: BuiltInTarget, operation: OperationId): void {
+        const list = inputOf(this.body, row, 0);
+        const type = this.evidence.element(target.type);
+        if (!is<Id<Slot>>(list) || type === null) throw new Error("Expected the loan of a list");
+        const reach = this.ledger.elements(held, list, type);
+        const use = target.operation.effect.elements;
+        if (use.releases) this.discard(held, reach, operation);
+        if (use.takes) this.gather(held, reach);
+        if (!use.adds) return;
+        const value = inputOf(this.body, row, row.inputs.count - 1);
+        if (is<Id<Slot>>(value)) {
+            const source = this.ledger.behind(held, value);
+            this.gather(held, source);
+            if (this.refused) return;
+            if (!reach.persists) this.admit(reach, value, operation);
+            else if (!persist(this.handover, this.ledger, this.moved, value, operation)) this.refused = true;
+        }
+        appendRow(this.targets, move(reach));
+    }
+
+    // The loans of the values there.
+    private gather(this: mut<Loans>, held: Lending, reach: Reach): void {
+        for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
+            const region = rowAt(reach.ends, position).region;
+            const cells = this.ledger.storage.all(region, reach.type, reach.content.owned());
+            this.collect(held, cells);
+        }
     }
 
     // The loans of the slots that the operation takes over are somewhere else now.
@@ -252,10 +288,14 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             this.ledger.strike(held, rowAt(reach.ends, position), changes, true);
         }
-        // The release of a guard is certain, so the change itself is wrong.
+        this.certain(issueLOAN02, operation);
+    }
+
+    // The release of a guard and the next round of a loop are certain, so the operation itself is wrong.
+    private certain(this: mut<Loans>, code: DiagnosticCode, operation: OperationId): void {
+        const site = spanOf(this.ledger, operation);
         for (let position: uint32 = 0; position < this.ledger.unlocked.count(); position += 1) {
-            const site = spanOf(this.ledger, operation);
-            this.blame.add(new Misuse(issueLOAN02, site, declared(this.ledger, this.ledger.unlocked.at(position), site)));
+            this.blame.add(new Misuse(code, site, declared(this.ledger, this.ledger.unlocked.at(position), site)));
         }
     }
 

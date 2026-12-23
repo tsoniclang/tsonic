@@ -1,0 +1,190 @@
+{
+  "rules": [
+    {
+      "rule": "The operations of a list",
+      "cases": [
+        {
+          "name": "all-of-them",
+          "source": [
+            "export function run(): uint32 { let a: int32[] = [1, 2, 3]; a.add(4); a.reserve(10); a.resize(6, 7); const b = a.remove(0); const c = a.pop(); a.clear(); return a.count; }",
+            "export function sum(): int32 { let a: int32[] = [1, 2, 3]; a.add(4); a.resize(6, 7); const b = a.remove(0); const c = a.pop() ?? 0; let s: int32 = 0; for (let i: uint32 = 0; i < a.count; i += 1) s = s * 10 + a[i]; return s * 100 + b * 10 + c; }",
+            "export function outside(i: uint32): int32 { let a: int32[] = [5]; return a[i]; }",
+            "export function removed(i: uint32): int32 { let a: int32[] = [5, 6]; const x = a.remove(i); return x * 10 + a[0]; }",
+            "export function empty(): boolean { let a: int32[] = []; return a.pop() === null; }"
+          ],
+          "library": true,
+          "accepted": ["run", "sum", "outside", "removed", "empty"],
+          "calls": [
+            { "call": "run", "gives": 0 },
+            { "call": "sum", "gives": 234717 },
+            { "call": "outside", "with": [0], "gives": 5 },
+            { "call": "outside", "with": [1], "throws": "The index is out of range" },
+            { "call": "removed", "with": [0], "gives": 56 },
+            { "call": "removed", "with": [2], "throws": "The index is out of range" },
+            { "call": "empty", "gives": true }
+          ]
+        },
+        {
+          "name": "the-list-has-to-be-writable",
+          "source": "export function run(a: int32[]): void { a.add(1); a.clear(); }",
+          "library": true,
+          "refused": [
+            { "code": "ACCESS01", "at": "a", "start": 40, "end": 41 },
+            { "code": "ACCESS01", "at": "a", "start": 50, "end": 51 }
+          ]
+        },
+        {
+          "name": "count-does-not-need-that",
+          "source": "export function run(a: int32[]): uint32 { return a.count; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "count-is-no-method",
+          "source": "export function run(a: int32[]): uint32 { return a.count(); }",
+          "library": true,
+          "refused": [{ "code": "CALL01", "at": "a.count", "start": 49, "end": 56, "expected": "Callable", "actual": "UInt32" }]
+        },
+        {
+          "name": "count-is-not-written",
+          "source": "export function run(a: mut<int32[]>): void { a.count = 0; }",
+          "library": true,
+          "refused": [{ "code": "FIELD06", "at": "a.count", "start": 45, "end": 52 }]
+        },
+        {
+          "name": "a-method-is-called",
+          "source": "export function run(a: mut<int32[]>): void { const f = a.add; }",
+          "library": true,
+          "refused": [{ "code": "BODY05", "at": "add", "start": 57, "end": 60, "expected": "Callable" }]
+        },
+        {
+          "name": "another-name",
+          "source": "export function run(a: mut<int32[]>): void { a.push(1); const n = a.length; }",
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "push", "start": 47, "end": 51 },
+            { "code": "FIELD04", "at": "length", "start": 68, "end": 74 }
+          ]
+        },
+        {
+          "name": "too-few-and-too-many-inputs",
+          "source": "export function run(a: mut<int32[]>): void { a.add(); a.clear(1); a.resize(1); a.remove(1, 2); }",
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "a.add()", "start": 45, "end": 52, "related": [{ "at": "a.add", "start": 45, "end": 50 }], "expected": 1, "actual": 0 },
+            { "code": "CALL02", "at": "a.clear(1)", "start": 54, "end": 64, "related": [{ "at": "a.clear", "start": 54, "end": 61 }], "expected": 0, "actual": 1 },
+            { "code": "CALL02", "at": "a.resize(1)", "start": 66, "end": 77, "related": [{ "at": "a.resize", "start": 66, "end": 74 }], "expected": 2, "actual": 1 },
+            { "code": "CALL02", "at": "a.remove(1, 2)", "start": 79, "end": 93, "related": [{ "at": "a.remove", "start": 79, "end": 87 }], "expected": 1, "actual": 2 }
+          ]
+        },
+        {
+          "name": "inputs-of-another-type",
+          "source": "export function run(a: mut<string[]>, i: int32): void { a.add(1); a.remove(i); a.reserve(\"x\"); a.resize(1, null); }",
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "1", "start": 62, "end": 63, "expected": "String", "actual": "Integer" },
+            { "code": "CALL03", "at": "i", "start": 75, "end": 76, "expected": "UInt32", "actual": "Int32" },
+            { "code": "CALL03", "at": "\"x\"", "start": 89, "end": 92, "expected": "UInt32", "actual": "String" },
+            { "code": "CALL03", "at": "null", "start": 107, "end": 111, "expected": "String", "actual": "Absence" }
+          ]
+        },
+        {
+          "name": "a-type-argument",
+          "source": "export function run(a: mut<int32[]>): void { a.add<int32>(1); }",
+          "library": true,
+          "refused": [
+            { "code": "SIG03", "at": "<int32>", "start": 50, "end": 57, "related": [{ "at": "a.add", "start": 45, "end": 50 }], "expected": 0, "actual": 1 }
+          ]
+        },
+        {
+          "name": "the-value-is-moved-in",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(all: mut<Item[]>, item: owned<Item>): int32 { all.add(item); all.add(move(item)); return item.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "item", "start": 137, "end": 141, "related": [{ "at": "item: owned<Item>", "start": 101, "end": 118 }], "expected": "ImplicitlyCopyable", "actual": "Nominal" }
+          ]
+        },
+        {
+          "name": "a-value-of-a-union",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(all: mut<(Item | string | int32)[]>): void { all.add(new Item(1)); all.add(\"x\"); all.add(int32(2)); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "pop-gives-null-at-the-end",
+          "source": "export function run(a: mut<string[]>): string { const last = a.pop(); return last === null ? \"none\" : move(last); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "pop-is-not-there-if-an-element-can-be-null",
+          "source": "export function run(a: mut<(string | null)[]>): (string | null) { a.pop(); return a.remove(0); }",
+          "library": true,
+          "refused": [{ "code": "FIELD04", "at": "pop", "start": 68, "end": 71 }]
+        },
+        {
+          "name": "resize-copies-the-value",
+          "source": [
+            "class Plain implements Copyable { n: int32; constructor(n: int32) { this.n = n; } }",
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(a: mut<Plain[]>, b: mut<Item[]>, plain: Plain, item: Item): void { a.resize(3, plain); b.resize(3, item); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CAP04", "at": "b", "start": 254, "end": 255 }]
+        },
+        {
+          "name": "a-list-is-not-copied",
+          "source": "export function run(a: int32[]): uint32 { const b = copy(a); let c: int32[][] = []; c.resize(2, a); return b.count; }",
+          "library": true,
+          "refused": [
+            { "code": "CAP04", "at": "a", "start": 57, "end": 58, "related": [{ "at": "copy", "start": 52, "end": 56 }] },
+            { "code": "CAP04", "at": "c", "start": 84, "end": 85 }
+          ]
+        },
+        {
+          "name": "it-is-moved",
+          "source": "export function run(a: owned<int32[]>): uint32 { let b = move(a); b.add(1); return a.count; }",
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "a", "start": 83, "end": 84, "related": [{ "at": "a: owned<int32[]>", "start": 20, "end": 37 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The list is lent before the inputs are read",
+      "cases": [
+        {
+          "name": "its-own-count-as-an-input",
+          "source": "export function run(a: mut<uint32[]>): void { const n = a.count; a.add(n); a.add(a.count); }",
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "a", "start": 81, "end": 82, "related": [{ "at": "a", "start": 75, "end": 76 }] }
+          ]
+        },
+        {
+          "name": "one-of-its-elements",
+          "source": "export function run(a: mut<int32[]>): void { const first = a[0]; a.add(first); a.add(a[0]); }",
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "a[0]", "start": 85, "end": 89, "related": [{ "at": "a", "start": 79, "end": 80 }] }
+          ]
+        },
+        {
+          "name": "what-another-list-gives",
+          "source": "export function run(a: mut<int32[]>, b: mut<int32[]>): void { a.add(b.remove(0)); a.add(a.remove(0)); }",
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "a", "start": 88, "end": 89, "related": [{ "at": "a", "start": 82, "end": 83 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

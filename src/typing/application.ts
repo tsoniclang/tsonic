@@ -84,14 +84,13 @@ export class Apply implements ImplicitlyCopyable {
             const converted = target.select(context, rows, operand, reports);
             return converted === null ? faulty(context, rows, node) : converted;
         }
-        if (is<ResourceUse>(target)) {
-            const input = this.invocation.count() === 0 ? null : results.pop();
-            const result = target.apply(context, rows, node, input, reports);
-            return result === null ? faulty(context, rows, node) : result;
-        }
         if (is<PartialCall | Overloads>(target)) return this.solved(context, rows, target, results, reports);
         let given = new IdList<TypedExpression>();
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) given.append(results.pop());
+        if (is<ResourceUse>(target)) {
+            const result = target.apply(context, rows, node, given, reports);
+            return result === null ? faulty(context, rows, node) : result;
+        }
         if (is<Collection>(target)) {
             const result = target.apply(context, rows, node, given, reports);
             return result === null ? faulty(context, rows, node) : result;

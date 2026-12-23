@@ -1,71 +1,15 @@
 {
   "rules": [
     {
-      "rule": "collection type identities survive aliases and a type-only re-export, not matching user spellings",
+      "rule": "the types of arrays and indices survive aliases and a type-only re-export, not matching user spellings",
       "cases": [
         {
           "name": "collection-type-identities-survive-aliases",
           "modules": [
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": "import {FixedArray as Buffer, Fin as Cursor} from \"tsonic/collections\";import type {Rows, Slot} from \"./bridge.js\";type Direct=Buffer<boolean,4>;type Index=Cursor<4>;type Forwarded=Rows<boolean,4>;type Next=Slot<4>;class FixedArray<T,N extends comptime<uint32>>{}class Fin<N extends comptime<uint32>>{}type Mine=FixedArray<boolean,4>;type Position=Fin<4>;export function main(): void {}"
-            },
-            {
-              "instance": "app",
-              "module": "bridge",
-              "logical": "bridge.ts",
-              "path": "src/bridge.ts",
-              "text": "export type {FixedArray as Rows, Fin as Slot} from \"tsonic/collections\";"
-            }
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import type {Slot} from \"./bridge.js\";type Direct=boolean[4];type Next=Slot<4>;type Other=Next[2];class Array<T,N extends comptime<uint32>>{}class Index<N extends comptime<uint32>>{}type Mine=Array<boolean,4>;type Position=Index<4>;function same(a:Mine,b:Position):boolean{return true;}export function main(): void {}" },
+            { "instance": "app", "module": "bridge", "logical": "bridge.ts", "path": "src/bridge.ts", "text": "export type {Index as Slot};" }
           ],
           "accepted": true
-        }
-      ]
-    },
-    {
-      "rule": "compiler vocabulary must come from its defining library, even with the prelude disabled",
-      "cases": [
-        {
-          "name": "compiler-vocabulary-must-come-from-1",
-          "source": "import {Fin} from \"tsonic/core\";export function main(): void {}",
-          "prelude": false,
-          "refused": [{ "code": "LINK03", "at": "Fin", "start": 8, "end": 11 }]
-        },
-        {
-          "name": "compiler-vocabulary-must-come-from-2",
-          "source": "import {FixedArray} from \"tsonic/core\";export function main(): void {}",
-          "prelude": false,
-          "refused": [{ "code": "LINK03", "at": "FixedArray", "start": 8, "end": 18 }]
-        },
-        {
-          "name": "compiler-vocabulary-must-come-from-3",
-          "source": "import {int32} from \"tsonic/collections\";export function main(): void {}",
-          "prelude": false,
-          "refused": [{ "code": "LINK03", "at": "int32", "start": 8, "end": 13 }]
-        }
-      ]
-    },
-    {
-      "rule": "the default prelude supplies neither collection",
-      "cases": [
-        {
-          "name": "default-prelude-supplies-neither-collection-1",
-          "source": "type Missing=FixedArray<boolean,4>;export function main(): void {}",
-          "refused": [
-            { "code": "BIND02", "at": "FixedArray", "start": 13, "end": 23 },
-            { "code": "KIND03", "at": "4", "start": 32, "end": 33 }
-          ]
-        },
-        {
-          "name": "default-prelude-supplies-neither-collection-2",
-          "source": "type Missing=Fin<4>;export function main(): void {}",
-          "refused": [
-            { "code": "BIND02", "at": "Fin", "start": 13, "end": 16 },
-            { "code": "KIND03", "at": "4", "start": 17, "end": 18 }
-          ]
         }
       ]
     }

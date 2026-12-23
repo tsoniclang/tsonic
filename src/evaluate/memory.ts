@@ -4,7 +4,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, type List, replaceRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, editRow, type List, replaceRow, rowAt, rowCount } from "../platform/list.js";
 import { type Cell, emptyCell, type ObjectId, type ObjectMark } from "./value.js";
 
 class Cells implements ImplicitlyCopyable {
@@ -31,6 +31,13 @@ class Filled implements ImplicitlyCopyable {
     }
 }
 
+// A list. Its cells are where this row of `lists` says.
+class Open implements ImplicitlyCopyable {
+    readonly list: uint32;
+
+    constructor(list: uint32) { this.list = list; }
+}
+
 class Element implements ImplicitlyCopyable {
     readonly position: uint32;
     readonly cell: uint32;
@@ -46,8 +53,10 @@ class Element implements ImplicitlyCopyable {
 
 // The objects of one evaluation. Nothing is given back before the evaluation ends.
 export class Memory {
-    private objects: Table<ObjectMark, Cells | Filled>;
+    private objects: Table<ObjectMark, Cells | Filled | Open>;
     private cells: List<Cell>;
+    // For each list where the cells of its elements are.
+    private lists: List<Uint32Vector>;
     // The written elements of filled arrays, and where each is, by object and position.
     private elements: List<Element>;
     private written: PairIndex;
@@ -55,8 +64,9 @@ export class Memory {
     private last: Uint32Vector;
 
     constructor() {
-        this.objects = new Table<ObjectMark, Cells | Filled>();
+        this.objects = new Table<ObjectMark, Cells | Filled | Open>();
         this.cells = createList<Cell>();
+        this.lists = createList<Uint32Vector>();
         this.elements = createList<Element>();
         this.written = new PairIndex();
         this.last = new Uint32Vector(0xffff_ffff);
@@ -71,6 +81,42 @@ export class Memory {
         return id;
     }
 
+    // The same for a list.
+    open(this: mut<Memory>, count: uint32): ObjectId {
+        const id = new Id<ObjectMark>(this.objects.count());
+        this.objects.append(new Open(rowCount(this.lists)));
+        appendRow(this.lists, new Uint32Vector(0xffff_ffff));
+        for (let position: uint32 = 0; position < count; position += 1) this.push(id, emptyCell);
+        return id;
+    }
+
+    private listOf(object: ObjectId): uint32 {
+        const row = this.objects.at(object);
+        if (!is<Open>(row)) throw new Error("Expected a list");
+        return row.list;
+    }
+
+    push(this: mut<Memory>, object: ObjectId, value: Cell): void {
+        const list = this.listOf(object);
+        const place = rowCount(this.cells);
+        let places: mut<Uint32Vector> = editRow(this.lists, list);
+        places.append(place);
+        appendRow(this.cells, value);
+    }
+
+    // Takes an element out. Those after it move down.
+    remove(this: mut<Memory>, object: ObjectId, position: uint32): Cell {
+        const list = this.listOf(object);
+        let places: mut<Uint32Vector> = editRow(this.lists, list);
+        const place = places.at(position);
+        for (let next = position + 1; next < places.count(); next += 1) {
+            const moved = places.at(next);
+            places.replace(next - 1, moved);
+        }
+        places.pop();
+        return rowAt(this.cells, place);
+    }
+
     fill(this: mut<Memory>, length: uint32, zero: Cell): ObjectId {
         const id = new Id<ObjectMark>(this.objects.count());
         this.objects.append(new Filled(length, zero, this.last.count()));
@@ -80,6 +126,7 @@ export class Memory {
 
     count(object: ObjectId): uint32 {
         const row = this.objects.at(object);
+        if (is<Open>(row)) return rowAt(this.lists, row.list).count();
         return is<Cells>(row) ? row.count : row.length;
     }
 
@@ -95,6 +142,7 @@ export class Memory {
             if (position >= row.length) throw new Error("No such element");
             return this.written.lookup(object.position, position);
         }
+        if (is<Open>(row)) return rowAt(this.lists, row.list).at(position);
         if (position >= row.count) throw new Error("No such cell");
         return row.first + position;
     }
@@ -129,8 +177,9 @@ export class Memory {
     positions(object: ObjectId): Uint32Vector {
         let result = new Uint32Vector(0xffff_ffff);
         const row = this.objects.at(object);
-        if (is<Cells>(row)) {
-            for (let position: uint32 = 0; position < row.count; position += 1) result.append(position);
+        if (!is<Filled>(row)) {
+            const count = this.count(object);
+            for (let position: uint32 = 0; position < count; position += 1) result.append(position);
             return move(result);
         }
         let next = this.last.at(row.elements);

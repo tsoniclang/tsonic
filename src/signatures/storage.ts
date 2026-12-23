@@ -6,7 +6,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { chargePublication, chargeStorage } from "../diagnostics/dimensions.js";
 import { issueSIG06 } from "../diagnostics/codes.js";
-import { kindFixedArray, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
+import { kindArray, kindList, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
 import type { Bindings } from "../names/scopes.js";
 import { type DeclarationId } from "../names/declaration.js";
 import { type TypeId, type TypeRow } from "../types/type-rows.js";
@@ -80,7 +80,7 @@ class Frame {
     }
 
     expand(this: mut<Frame>, types: Types, field: DeclarationId, type: TypeId, reports: mut<Reports>, site: Span): boolean {
-        if (types.kind(type).same(kindFixedArray)) {
+        if (types.kind(type).same(kindArray)) {
             appendRow(this.pending, new Projection(field, types.argument(type, 0), false));
             return true;
         }
@@ -197,9 +197,10 @@ export class Storage {
             const type = pending.pop();
             if (seen.insert(type.position, 0, 0) !== null) continue;
             const kind = types.kind(type);
-            if (kind.same(kindFixedArray)) {
+            if (kind.same(kindArray)) {
                 if (!types.emptyExtent(types.extent(type))) pending.append(types.argument(type, 0));
-            } else if (kind.same(kindUnion)) {
+            } else if (kind.same(kindList)) pending.append(types.argument(type, 0));
+            else if (kind.same(kindUnion)) {
                 const width = types.alternativeCount(type);
                 if (!reports.admitWork(chargePublication, width, origin)) return false;
                 for (let slot: uint32 = 0; slot < width; slot += 1) pending.append(types.alternative(type, slot));
@@ -301,8 +302,8 @@ export class Storage {
                 }
                 if (this.visited.insert(current.position, type.position, 0) !== null) continue;
                 if (!frame.follow(types, new Projection(item.field, type, false), target.stored, reports, origin)) return false;
-            } else if (kind.same(kindFixedArray) || kind.same(kindUnion)) {
-                if (kind.same(kindFixedArray) && types.emptyExtent(types.extent(type))) continue;
+            } else if (kind.same(kindArray) || kind.same(kindUnion)) {
+                if (kind.same(kindArray) && types.emptyExtent(types.extent(type))) continue;
                 if (this.visited.insert(current.position, type.position, 0) !== null) continue;
                 if (!frame.expand(types, item.field, type, reports, origin)) return false;
             } else if (kind.same(kindVariable)) {

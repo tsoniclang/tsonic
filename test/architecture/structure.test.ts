@@ -61,7 +61,7 @@ test("each syntax choice has a unique reader label", () => {
             labels.add(label);
         }
     }
-    assert.equal(labels.size, 104);
+    assert.equal(labels.size, 109);
 });
 
 test("standard spellings and their public domain labels are unique", () => {
@@ -71,12 +71,12 @@ test("standard spellings and their public domain labels are unique", () => {
     for (const second of ['"int8", "Int16"', '"int16", "Int8"']) {
         assert.throws(() => inspect(source, first + "const other = new NumericDomain(" + second + ");"), /Duplicate/);
     }
-    const module = 'const core = new StandardModule("tsonic/core");';
-    assert.throws(() => inspect(source, module + module), /Duplicate/);
-    assert.throws(() => inspect("names/core.ts", module), /belongs to/);
-    assert.throws(() => inspect("names/core.ts", 'import { StandardModule } from "./standard.js";' + module), /belongs to/);
-    inspect("names/core.ts", 'import { StandardModule } from "../source/project.js";' + module);
-    inspect("names/core.ts", "class StandardModule { constructor(readonly name: string) {} }" + module);
+    const type = 'const array = new Library("Index", true, 1);';
+    assert.throws(() => inspect(source, type + type), /Duplicate/);
+    assert.throws(() => inspect("names/core.ts", type), /belongs to/);
+    assert.throws(() => inspect("names/core.ts", 'import { Library } from "./standard.js";' + type), /belongs to/);
+    inspect("names/core.ts", 'import { Library } from "../source/project.js";' + type);
+    inspect("names/core.ts", "class Library { constructor(readonly name: string) {} }" + type);
 });
 
 test("signature dependencies run from validation through collection to formation", () => {

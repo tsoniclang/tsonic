@@ -1,9 +1,11 @@
 import { Siblings } from "./children.js";
 import type { SequenceRole } from "./declaration-roles.js";
 import type { Children } from "./events.js";
-import { FunctionType, GroupedType, NegativeArgument, TypeApplication, TypeParameter, TypeSequence, UnionType } from "./type-syntax.js";
+import { ArrayType, FunctionType, GroupedType, NegativeArgument, TypeApplication, TypeParameter, TypeSequence, UnionType } from "./type-syntax.js";
 
 export function application(parts: Children): TypeApplication { return new TypeApplication(parts.at(0), parts.from(1)); }
+
+export function arrayType(parts: Children): ArrayType { return new ArrayType(parts.at(0), parts.from(1)); }
 
 export function typeParameter(parts: Children): TypeParameter { return new TypeParameter(parts.at(0), parts.from(1)); }
 

@@ -14,7 +14,7 @@ import { mutablePassing, ownedPassing, readPassing, type PassingMode } from "../
 import { compareIdentity, PlainSubject } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
-import { ArrayValue, ArrowValue, Awaiting, Building, Element, FinFrom, Payload, Present, Projection, ResourceCall, Tested, View, Transfer, Calculation,
+import { ArrayValue, ArrowValue, Awaiting, Building, Element, IndexFrom, Joining, Payload, Present, Projection, ResourceCall, Tested, View, Transfer, Calculation,
     Choice, Comparison, Conversion, DefaultObject, DirectCall, ErrorValue, type ExpressionId, FunctionReference, ModuleRead, Required, Negation, Read, StaticRead,
     ShortCircuit, Shown, type TypedExpression, UnaryCalculation, ValueCall } from "../typing/expressions.js";
 import { buildArray, finite, Snapshot } from "./arrays.js";
@@ -27,6 +27,7 @@ import { invoke, invokeValue, required } from "./calls.js";
 import { createError } from "./errors.js";
 import { Fork, predicate } from "./conditions.js";
 import type { Frame } from "./frame.js";
+import { join, partsOf } from "./joining.js";
 import { show } from "./interfaces.js";
 import { binary, unary } from "./operators.js";
 import { operate } from "./resources.js";
@@ -143,7 +144,10 @@ class Expressions {
                 this.push(new ConvertInput(id, op.element, ownedPassing));
                 this.push(new Visit(id, ownedPassing));
             }
-        } else if (is<FinFrom>(op)) this.push(new Visit(op.conversion.operand, ownedPassing));
+        } else if (is<Joining>(op)) {
+            const parts = partsOf(rows, visit.id);
+            for (let i = parts.count(); i > 0; i -= 1) this.push(new Visit(parts.at(i - 1), ownedPassing));
+        } else if (is<IndexFrom>(op)) this.push(new Visit(op.conversion.operand, ownedPassing));
         else if (is<Choice>(op)) this.choose(rows, op, visit.mode ?? ownedPassing);
         else if (is<ShortCircuit>(op)) this.push(new Visit(op.left, ownedPassing));
         else if (is<Calculation>(op)) this.pair(op.left, op.right, ownedPassing);
@@ -169,14 +173,13 @@ class Expressions {
         }
     }
 
-    // The receiver is read, and a value that is given is owned.
     private operands(this: mut<Expressions>, frame: Frame, rows: TypedRows, call: ResourceCall): void {
         const to = call.input;
         for (let i: uint32 = call.count; i > 0; i -= 1) {
             const id = rows.argument(call.first, i - 1);
-            const given = to !== null && i === call.count;
-            if (given && to !== null && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to, ownedPassing));
-            this.push(new Visit(id, given ? ownedPassing : readPassing));
+            const mode = call.operation.inputs.at(i - 1);
+            if (to !== null && i === call.count && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to, mode));
+            this.push(new Visit(id, mode));
         }
     }
 
@@ -282,7 +285,9 @@ class Expressions {
             value = invokeValue(frame, row, rows.expressions.at(op.callee).type, op, this.values);
         } else if (is<ArrayValue>(op)) {
             value = buildArray(frame, row, op, this.values);
-        } else if (is<FinFrom>(op)) {
+        } else if (is<Joining>(op)) {
+            value = join(frame, rows, visit.id, this.values);
+        } else if (is<IndexFrom>(op)) {
             value = finite(frame, row, op, popRow(this.values));
         } else if (is<Awaiting>(op)) {
             value = wait(frame, row, popRow(this.values));

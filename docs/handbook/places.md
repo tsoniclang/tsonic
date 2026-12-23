@@ -125,6 +125,6 @@ export function example(): int32 {
 
 ## Restrictions
 
-- `borrow<T>` and `mut<T>` are not types of their own. They cannot be a type argument, as in `FixedArray<mut<int32>, 2>`. A class with a borrow in a field can be used instead; see [Storing a borrow](views.md).
+- `borrow<T>` and `mut<T>` are not types of their own. They cannot be a type argument, as in `Box<mut<int32>>`. A class with a borrow in a field can be used instead; see [Storing a borrow](views.md).
 - A place in a union exists only after a [test](unions.md#changing-the-inside).
 - There are no pointers and no address arithmetic.

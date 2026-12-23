@@ -82,6 +82,20 @@ export class Construct implements ImplicitlyCopyable {
     }
 }
 
+// `[a, b]`
+export class ArrayLiteral implements ImplicitlyCopyable {
+    readonly elements: Siblings;
+
+    constructor(elements: Siblings) { this.elements = elements; }
+}
+
+// The texts and the expressions between two backquotes, in their order.
+export class Template implements ImplicitlyCopyable {
+    readonly parts: Siblings;
+
+    constructor(parts: Siblings) { this.parts = parts; }
+}
+
 export class Arrow implements ImplicitlyCopyable {
     readonly parameters: Siblings;
     readonly annotation: Child | null;
@@ -94,4 +108,4 @@ export class Arrow implements ImplicitlyCopyable {
     }
 }
 
-export type Expression = Unary | Binary | Conditional | Member | Index | Call | Construct | Arrow;
+export type Expression = Unary | Binary | Conditional | Member | Index | Call | Construct | ArrayLiteral | Template | Arrow;

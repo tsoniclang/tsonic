@@ -26,6 +26,9 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | typing/assignment | Destination, compound operation and result check | Write order |
 | typing/exits | The ways out of a statement with the narrowed types of places | Which destination takes a way out |
 | typing/findings | Body diagnostic details and related sites | Sorting |
+| typing/iteration | The source and the item of a loop over values, and the operand of `yield*` | Rounds of a loop |
+| typing/joining | The parts of a text that is joined, by `+`, `+=` or a template | Opening one inside another |
+| lowering/joining | One `Join` from all parts of nested ones | Which values are parts |
 | typing/known | Closed scalar facts for tests, shifts and immutable locals | Executing a user function |
 | typing/operands | Complete a typed expression from its checked children | Traversal of syntax |
 | typing/spine | Iterative descent and return along expression chains | A second type decision |
@@ -38,6 +41,7 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | lowering/expressions | Explicit expression stack, ordered inputs and suspended arms | Statement nesting |
 | lowering/assignment | First store and compound read, compute and write | Deciding releases |
 | lowering/loops | Initializer, guarded body, step and targeted exits | Loop analysis |
+| lowering/iteration | The source, the count, the index and the item of a [loop over values](15-iteration-and-async.md#how-the-frontend-does-it), and `yield*` | Whether the source can be used |
 | lowering/lower | Typed body traversal, scopes, returns and body construction | Syntax |
 | verify/evidence | `Evidence`: what verify asks about the source and about constants | Reports |
 | verify/effects | The summary for each instance, and how a failure gets from callee to caller | Target code |

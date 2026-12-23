@@ -8,7 +8,6 @@ import { InputIssue } from "../diagnostics/input.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { Address, ModulePaths } from "../names/paths.js";
 import { validPackagePath } from "../names/relative.js";
-import { standardModule } from "../names/standard.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { byteWidth, holdBytes } from "../platform/input.js";
@@ -62,7 +61,6 @@ export function admitLimits(input: ProjectInput, problems: mut<Problems>): Proje
         || (size === 1 && !rowAt(input.roots, 0).valid())) {
         return problems.invalid(InputIssue.envelope("root"));
     }
-    if (!validFlag(input.prelude)) return problems.invalid(InputIssue.envelope("prelude"));
     const limits = checkedLimits(input.limits, problems);
     if (limits !== null) problems.begin(limits);
     return limits;
@@ -224,7 +222,7 @@ export class Admitted {
             const route = rowAt(routes, position);
             const key = route.destination;
             const destination = this.catalog.find(key);
-            if (standardModule(route.specifier) !== null || destination === null || !this.catalog.hasPackage(route.owner)
+            if (destination === null || !this.catalog.hasPackage(route.owner)
                 || !validPackagePath(route.specifier)) return this.refused(InputIssue.mapping(key), problems);
             const address = this.paths.address(new Address(route.owner, route.specifier, true));
             if (this.routes.insert(address.position, destination.position, position) !== null) {

@@ -1,8 +1,8 @@
 import { Id } from "../../src/base/id.js";
 import { IdList } from "../../src/base/id-list.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, Complete, InterfaceBuild, Widen } from "../../src/core/build.js";
-import { builtAtomic, builtError, type BuiltIn, BuiltInTarget, builtLoad, builtLock, builtMutex, builtShared, builtStore, builtUpgrade, builtWeaken,
-    Call, SlotTarget, type Target, ValueTarget } from "../../src/core/call.js";
+import { BuiltInTarget, Call, SlotTarget, type Target, ValueTarget } from "../../src/core/call.js";
+import { builtAtomic, builtError, type BuiltIn, builtLoad, builtLock, builtMutex, builtShared, builtStore, builtUpgrade, builtWeaken } from "../../src/types/operations.js";
 import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../../src/core/compute.js";
 import type { Constant } from "../../src/core/constant.js";
 import { Await, BreakExit, Choose, ContinueExit, Leave, Loop, ReturnExit, Start, Yield } from "../../src/core/control.js";

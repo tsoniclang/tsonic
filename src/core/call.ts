@@ -1,3 +1,4 @@
+import type { BuiltIn } from "../types/operations.js";
 import type { TypeRange, TypeId } from "../types/type-rows.js";
 import type { Id } from "../base/id.js";
 import { type ImplicitlyCopyable, is, type uint32 } from "../platform/core.js";
@@ -26,32 +27,7 @@ export class ValueTarget implements ImplicitlyCopyable {
     }
 }
 
-class BuiltIn implements ImplicitlyCopyable {
-    readonly label: string;
-    // Whether the inputs go into new shared storage.
-    readonly stores: boolean;
-
-    constructor(label: string, stores: boolean) {
-        this.label = label;
-        this.stores = stores;
-    }
-
-    same(other: BuiltIn): boolean { return this.label === other.label; }
-}
-
-export type { BuiltIn };
-
-export const builtShared = new BuiltIn("create Shared", true);
-export const builtAtomic = new BuiltIn("create Atomic", true);
-export const builtMutex = new BuiltIn("create Mutex", true);
-export const builtError = new BuiltIn("create Error", false);
-export const builtWeaken = new BuiltIn("weaken", false);
-export const builtUpgrade = new BuiltIn("upgrade", false);
-export const builtLoad = new BuiltIn("load", false);
-export const builtStore = new BuiltIn("store", false);
-export const builtLock = new BuiltIn("lock", false);
-
-// `type` is the resource, for example `Shared<Item>`.
+// `type` is the type that it works on, for example `Shared<Item>`, `int32[]` or `string`.
 export class BuiltInTarget implements ImplicitlyCopyable {
     readonly operation: BuiltIn;
     readonly type: TypeId;
@@ -117,4 +93,11 @@ export class Call implements ImplicitlyCopyable {
         this.target = target;
         this.inputs = inputs;
     }
+}
+
+// The operation, if it does something with the elements of a list. Its first input is the loan of the list.
+export function elementUse(target: Target): BuiltInTarget | null {
+    if (!is<BuiltInTarget>(target)) return null;
+    const use = target.operation.effect.elements;
+    return use.adds || use.takes || use.releases ? target : null;
 }

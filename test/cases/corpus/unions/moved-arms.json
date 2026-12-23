@@ -6,7 +6,6 @@
         {
           "name": "moved-arm-keeps-its-value-1",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -20,15 +19,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 3003 },
-            { "call": "f", "with": [false], "gives": 40000 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 3003 }, { "call": "f", "with": [false], "gives": 40000 }]
         },
         {
           "name": "moved-arm-keeps-its-value-2",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -42,15 +37,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 3003 },
-            { "call": "f", "with": [false], "gives": 40000 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 3003 }, { "call": "f", "with": [false], "gives": 40000 }]
         },
         {
           "name": "moved-arm-keeps-its-value-3",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -64,15 +55,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 3003 },
-            { "call": "f", "with": [false], "gives": 40000 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 3003 }, { "call": "f", "with": [false], "gives": 40000 }]
         },
         {
           "name": "moved-arm-keeps-its-value-4",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -86,15 +73,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 3003 },
-            { "call": "f", "with": [false], "gives": 40000 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 3003 }, { "call": "f", "with": [false], "gives": 40000 }]
         },
         {
           "name": "moved-arm-keeps-its-value-5",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -109,15 +92,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 3003 },
-            { "call": "f", "with": [false], "gives": 40000 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 3003 }, { "call": "f", "with": [false], "gives": 40000 }]
         },
         {
           "name": "moved-arm-keeps-its-value-6",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -132,15 +111,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 3003 },
-            { "call": "f", "with": [false], "gives": 40000 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 3003 }, { "call": "f", "with": [false], "gives": 40000 }]
         },
         {
           "name": "moved-arm-keeps-its-value-7",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -156,15 +131,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 513003 },
-            { "call": "f", "with": [false], "gives": 550000 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 513003 }, { "call": "f", "with": [false], "gives": 550000 }]
         },
         {
           "name": "moved-arm-keeps-its-value-8",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -179,15 +150,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 7003 },
-            { "call": "f", "with": [false], "gives": 7000 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 7003 }, { "call": "f", "with": [false], "gives": 7000 }]
         },
         {
           "name": "moved-arm-keeps-its-value-9",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -202,15 +169,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 3003 },
-            { "call": "f", "with": [false], "gives": 40000 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 3003 }, { "call": "f", "with": [false], "gives": 40000 }]
         },
         {
           "name": "moved-arm-keeps-its-value-10",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -225,15 +188,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 3003 },
-            { "call": "f", "with": [false], "gives": 40000 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 3003 }, { "call": "f", "with": [false], "gives": 40000 }]
         },
         {
           "name": "moved-arm-keeps-its-value-11",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -247,15 +206,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 3003 },
-            { "call": "f", "with": [false], "gives": 40000 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 3003 }, { "call": "f", "with": [false], "gives": 40000 }]
         },
         {
           "name": "moved-arm-keeps-its-value-12",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -269,15 +224,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 350003 },
-            { "call": "f", "with": [false], "gives": 40000 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 350003 }, { "call": "f", "with": [false], "gives": 40000 }]
         },
         {
           "name": "moved-arm-keeps-its-value-13",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -292,15 +243,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 3003 },
-            { "call": "f", "with": [false], "gives": 60000 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 3003 }, { "call": "f", "with": [false], "gives": 60000 }]
         },
         {
           "name": "moved-arm-keeps-its-value-14",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -315,15 +262,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 3003 },
-            { "call": "f", "with": [false], "gives": 6006 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 3003 }, { "call": "f", "with": [false], "gives": 6006 }]
         },
         {
           "name": "moved-arm-keeps-its-value-15",
           "source": [
-            "import { type int32, type owned, is, move } from \"tsonic/core\";",
             "class Plain { n: int32; constructor(n: int32) { this.n = n; } }",
             "class Other { n: int32; constructor(n: int32) { this.n = n; } }",
             "class Third { n: int32; constructor(n: int32) { this.n = n; } }",
@@ -334,10 +277,7 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 3 },
-            { "call": "f", "with": [false], "gives": 40 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 3 }, { "call": "f", "with": [false], "gives": 40 }]
         }
       ]
     },
@@ -347,7 +287,6 @@
         {
           "name": "excluded-arm-lends-nothing-1",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "function maybe(log: mut<Log>, some: boolean): Mark | null { return some ? new Mark(log, 3) : null; }",
@@ -356,15 +295,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 3003 },
-            { "call": "f", "with": [false], "gives": 6006 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 3003 }, { "call": "f", "with": [false], "gives": 6006 }]
         },
         {
           "name": "excluded-arm-lends-nothing-2",
           "source": [
-            "import { type int32, type mut, type owned, is, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "function maybe(log: mut<Log>, some: boolean): Mark | null { return some ? new Mark(log, 3) : null; }",
@@ -373,10 +308,7 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 3003 },
-            { "call": "f", "with": [false], "gives": 3003 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 3003 }, { "call": "f", "with": [false], "gives": 3003 }]
         }
       ]
     }

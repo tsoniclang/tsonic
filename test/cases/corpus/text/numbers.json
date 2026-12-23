@@ -1,0 +1,99 @@
+{
+  "rules": [
+    {
+      "rule": "A text is read as a number",
+      "cases": [
+        {
+          "name": "whole-numbers",
+          "source": "export function run(text: string): string { const a = int32.parse(text); const b = uint8.parse(text); const c = int64.parse(text); return `${a ?? 0} ${b ?? 0} ${c ?? 0}`; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["42"], "gives": "42 42 42" },
+            { "call": "run", "with": ["-2147483648"], "gives": "-2147483648 0 -2147483648" },
+            { "call": "run", "with": ["2147483648"], "gives": "0 0 2147483648" },
+            { "call": "run", "with": ["+0010"], "gives": "10 10 10" }
+          ]
+        },
+        {
+          "name": "texts-that-are-no-whole-number",
+          "source": "export function run(text: string): boolean { return int32.parse(text) === null; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [""], "gives": true },
+            { "call": "run", "with": ["-"], "gives": true },
+            { "call": "run", "with": [" 1"], "gives": true },
+            { "call": "run", "with": ["1.0"], "gives": true },
+            { "call": "run", "with": ["0x10"], "gives": true },
+            { "call": "run", "with": ["1_000"], "gives": true },
+            { "call": "run", "with": ["1e3"], "gives": true },
+            { "call": "run", "with": ["-0"], "gives": false }
+          ]
+        },
+        {
+          "name": "real-numbers",
+          "source": "export function run(text: string): string { return `${float64.parse(text) ?? -1.0} ${float32.parse(text) ?? -1.0}`; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["0.1"], "gives": "0.1 0.1" },
+            { "call": "run", "with": ["-1.5e-3"], "gives": "-0.0015 -0.0015" },
+            { "call": "run", "with": ["1e400"], "gives": "-1 -1" },
+            { "call": "run", "with": ["1e39"], "gives": "1e+39 -1" },
+            { "call": "run", "with": ["12"], "gives": "12 12" },
+            { "call": "run", "with": ["-0"], "gives": "-0 -0" },
+            { "call": "run", "with": ["1."], "gives": "-1 -1" },
+            { "call": "run", "with": [".5"], "gives": "-1 -1" },
+            { "call": "run", "with": ["NaN"], "gives": "-1 -1" }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "A number as text has the fewest digits",
+      "cases": [
+        {
+          "name": "the-notation",
+          "source": "export function run(x: float64): string { return `${x}`; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [0], "gives": "0" },
+            { "call": "run", "with": [1e+21], "gives": "1e+21" },
+            { "call": "run", "with": [123456789012345680000], "gives": "123456789012345680000" },
+            { "call": "run", "with": [1e-06], "gives": "0.000001" },
+            { "call": "run", "with": [1e-07], "gives": "1e-7" },
+            { "call": "run", "with": [5e-324], "gives": "5e-324" },
+            { "call": "run", "with": [1.7976931348623157e+308], "gives": "1.7976931348623157e+308" },
+            { "call": "run", "with": [-1234.5], "gives": "-1234.5" }
+          ]
+        },
+        {
+          "name": "values-that-are-no-number",
+          "source": "export function run(zero: float64): string { return `${zero / zero} ${1.0 / zero} ${-1.0 / zero} ${-zero}`; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": "NaN Infinity -Infinity -0" }]
+        },
+        {
+          "name": "in-a-constant",
+          "source": [
+            "const big: uint64 = 18446744073709551615;",
+            "const shown: string = `${0.1 + 0.2} ${big} ${true}`;",
+            "export function run(): string { return shown; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": "0.30000000000000004 18446744073709551615 true" }]
+        },
+        {
+          "name": "a-name-that-is-no-number-type",
+          "source": "export function run(): boolean { return boolean.parse(\"true\") ?? false; }",
+          "library": true,
+          "refused": [{ "code": "BIND04", "at": "boolean", "start": 40, "end": 47, "spelling": "boolean" }]
+        }
+      ]
+    }
+  ]
+}

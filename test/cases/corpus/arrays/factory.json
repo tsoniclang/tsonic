@@ -6,13 +6,12 @@
         {
           "name": "selected-factory-returns-exact-bounded",
           "source": [
-            "import {Fin as Bound} from \"tsonic/collections\";",
             "const width:uint32=4;",
-            "function forward<N extends comptime<uint32>>(value:uint32):Bound<N>|null{return Bound.from<N>(value);}",
+            "function forward<N extends comptime<uint32>>(value:uint32):Index<N>|null{return Index.from<N>(value);}",
             "function run(value:uint32):void{",
-            "    Bound.from<4>(4);",
-            "    Bound.from<0>(0);",
-            "    Bound.from<width>(value);",
+            "    Index.from<4>(4);",
+            "    Index.from<0>(0);",
+            "    Index.from<width>(value);",
             "    forward<4>(value);",
             "}export function main(): void {}"
           ],
@@ -26,19 +25,17 @@
         {
           "name": "actual-value-receiver-selects-factory",
           "source": [
-            "import {Fin as Bound} from \"tsonic/collections\";",
             "class Local{from<N extends comptime<uint32>>(input:uint32):boolean{return true;}}",
-            "function shadow(Bound:Local):boolean{return Bound.from<2>(0);}",
-            "function group():void{const size:uint32=2;((Bound).from)<size>(1);}export function main(): void {}"
+            "function shadow(Index:Local):boolean{return Index.from<2>(0);}",
+            "function group():void{const size:uint32=2;((Index).from)<size>(1);}export function main(): void {}"
           ],
           "accepted": true
         },
         {
           "name": "bound-of-the-factory",
           "source": [
-            "import{Fin}from \"tsonic/collections\";",
-            "export function inside(value:uint32):boolean{return Fin.from<4>(value)!==null;}",
-            "export function none(value:uint32):boolean{return Fin.from<0>(value)!==null;}"
+            "export function inside(value:uint32):boolean{return Index.from<4>(value)!==null;}",
+            "export function none(value:uint32):boolean{return Index.from<0>(value)!==null;}"
           ],
           "library": true,
           "accepted": ["inside", "none"],
@@ -55,88 +52,81 @@
       "cases": [
         {
           "name": "checked-factory-holds-only-actual-1",
-          "source": "import {Fin as Bound} from \"tsonic/collections\";function touch(first:mut<uint32>,second:Bound<2>|null):void{}function run(value:mut<uint32>):void{touch(value,Bound.from<2>(0));}export function main(): void {}",
+          "source": "function touch(first:mut<uint32>,second:Index<2>|null):void{}function run(value:mut<uint32>):void{touch(value,Index.from<2>(0));}export function main(): void {}",
           "accepted": true
         },
         {
           "name": "checked-factory-holds-only-actual-2",
-          "source": "import {Fin as Bound} from \"tsonic/collections\";function touch(first:mut<uint32>,second:Bound<2>|null):void{}function run(value:mut<uint32>):void{touch(value,Bound.from<2>(value));}export function main(): void {}",
+          "source": "function touch(first:mut<uint32>,second:Index<2>|null):void{}function run(value:mut<uint32>):void{touch(value,Index.from<2>(value));}export function main(): void {}",
           "refused": [
-            { "code": "ACCESS03", "at": "value", "start": 172, "end": 177, "related": [{ "at": "value", "start": 152, "end": 157 }] }
+            { "code": "ACCESS03", "at": "value", "start": 124, "end": 129, "related": [{ "at": "value", "start": 104, "end": 109 }] }
           ]
         }
       ]
     },
     {
-      "rule": "an ordinary integer, a different bound, or a missing value import cannot stand in for Fin.from",
+      "rule": "an ordinary integer, or a different bound cannot stand in for Index.from",
       "cases": [
         {
           "name": "ordinary-integer-different-bound-missing-1",
-          "source": "import {Fin as Bound} from \"tsonic/collections\";function run(input:uint32):Bound<4>|null{return Bound.from<3>(input);}export function main(): void {}",
+          "source": "function run(input:uint32):Index<4>|null{return Index.from<3>(input);}export function main(): void {}",
           "refused": [
-            { "code": "BODY02", "at": "Bound.from<3>(input)", "start": 96, "end": 116, "related": [{ "at": "Bound<4>|null", "start": 75, "end": 88 }] }
+            { "code": "BODY02", "at": "Index.from<3>(input)", "start": 48, "end": 68, "related": [{ "at": "Index<4>|null", "start": 27, "end": 40 }] }
           ]
         },
         {
           "name": "ordinary-integer-different-bound-missing-2",
-          "source": "import {Fin as Bound} from \"tsonic/collections\";function run(input:uint32):Bound<4>{return Bound.from<4>(input);}export function main(): void {}",
+          "source": "function run(input:uint32):Index<4>{return Index.from<4>(input);}export function main(): void {}",
           "refused": [
-            { "code": "BODY02", "at": "Bound.from<4>(input)", "start": 91, "end": 111, "related": [{ "at": "Bound<4>", "start": 75, "end": 83 }] }
+            { "code": "BODY02", "at": "Index.from<4>(input)", "start": 43, "end": 63, "related": [{ "at": "Index<4>", "start": 27, "end": 35 }] }
           ]
         },
         {
           "name": "ordinary-integer-different-bound-missing-3",
-          "source": "import {Fin as Bound} from \"tsonic/collections\";function run(input:int32):Bound<4>|null{return Bound.from<4>(input);}export function main(): void {}",
+          "source": "function run(input:int32):Index<4>|null{return Index.from<4>(input);}export function main(): void {}",
           "refused": [
-            { "code": "CALL03", "at": "input", "start": 109, "end": 114, "related": [{ "at": "Bound.from", "start": 95, "end": 105 }] }
+            { "code": "CALL03", "at": "input", "start": 61, "end": 66, "related": [{ "at": "Index.from", "start": 47, "end": 57 }] }
           ]
         },
         {
           "name": "ordinary-integer-different-bound-missing-4",
-          "source": "import {Fin as Bound} from \"tsonic/collections\";function run(input:uint32):Bound<4>|null{return Bound.from<4>(input,input);}export function main(): void {}",
+          "source": "function run(input:uint32):Index<4>|null{return Index.from<4>(input,input);}export function main(): void {}",
           "refused": [
-            { "code": "CALL02", "at": "Bound.from<4>(input,input)", "start": 96, "end": 122, "related": [{ "at": "Bound.from", "start": 96, "end": 106 }] }
+            { "code": "CALL02", "at": "Index.from<4>(input,input)", "start": 48, "end": 74, "related": [{ "at": "Index.from", "start": 48, "end": 58 }] }
           ]
         },
         {
           "name": "ordinary-integer-different-bound-missing-5",
-          "source": "import {Fin as Bound} from \"tsonic/collections\";function run(input:uint32):Bound<4>|null{return Bound.from<4>();}export function main(): void {}",
+          "source": "function run(input:uint32):Index<4>|null{return Index.from<4>();}export function main(): void {}",
           "refused": [
-            { "code": "CALL02", "at": "Bound.from<4>()", "start": 96, "end": 111, "related": [{ "at": "Bound.from", "start": 96, "end": 106 }] }
+            { "code": "CALL02", "at": "Index.from<4>()", "start": 48, "end": 63, "related": [{ "at": "Index.from", "start": 48, "end": 58 }] }
           ]
         },
         {
           "name": "ordinary-integer-different-bound-missing-6",
-          "source": "import {Fin as Bound} from \"tsonic/collections\";function run(input:uint32):Bound<4>|null{return Bound.from<4,5>(input);}export function main(): void {}",
-          "refused": [{ "code": "SIG03", "at": "<4,5>", "start": 106, "end": 111 }]
+          "source": "function run(input:uint32):Index<4>|null{return Index.from<4,5>(input);}export function main(): void {}",
+          "refused": [{ "code": "SIG03", "at": "<4,5>", "start": 58, "end": 63 }]
         },
         {
           "name": "ordinary-integer-different-bound-missing-7",
-          "source": "import {Fin as Bound} from \"tsonic/collections\";function run(input:uint32):Bound<4>|null{return Bound.from(input);}export function main(): void {}",
-          "refused": [{ "code": "SIG03", "at": "Bound.from", "start": 96, "end": 106 }]
+          "source": "function run(input:uint32):Index<4>|null{return Index.from(input);}export function main(): void {}",
+          "refused": [{ "code": "SIG03", "at": "Index.from", "start": 48, "end": 58 }]
         },
         {
           "name": "ordinary-integer-different-bound-missing-8",
-          "source": "import {Fin as Bound} from \"tsonic/collections\";function run(input:uint32):Bound<4>|null{return Bound.from<input>(input);}export function main(): void {}",
-          "refused": [{ "code": "KIND03", "at": "input", "start": 107, "end": 112 }]
+          "source": "function run(input:uint32):Index<4>|null{return Index.from<input>(input);}export function main(): void {}",
+          "refused": [{ "code": "KIND03", "at": "input", "start": 59, "end": 64 }]
         },
         {
           "name": "ordinary-integer-different-bound-missing-9",
-          "source": "import {Fin as Bound} from \"tsonic/collections\";function run(input:uint32):Bound<4>|null{return new Bound<4>();}export function main(): void {}",
-          "refused": [{ "code": "CALL05", "at": "Bound", "start": 100, "end": 105 }]
+          "source": "function run(input:uint32):Index<4>|null{return new Index<4>();}export function main(): void {}",
+          "refused": [{ "code": "CALL05", "at": "Index", "start": 52, "end": 57 }]
         },
         {
           "name": "ordinary-integer-different-bound-missing-10",
-          "source": "import {Fin as Bound} from \"tsonic/collections\";function run(input:uint32):Bound<4>{return input;}export function main(): void {}",
+          "source": "function run(input:uint32):Index<4>{return input;}export function main(): void {}",
           "refused": [
-            { "code": "BODY02", "at": "input", "start": 91, "end": 96, "related": [{ "at": "Bound<4>", "start": 75, "end": 83 }] }
-          ]
-        },
-        {
-          "name": "ordinary-integer-different-bound-missing-11",
-          "source": "import type {Fin as Bound} from \"tsonic/collections\";function run(input:uint32):Bound<4>|null{return Bound.from<4>(input);}export function main(): void {}",
-          "refused": [
-            { "code": "LINK06", "at": "Bound", "start": 101, "end": 106, "related": [{ "at": "Bound", "start": 20, "end": 25 }] }
+            { "code": "BODY02", "at": "input", "start": 43, "end": 48, "related": [{ "at": "Index<4>", "start": 27, "end": 35 }] }
           ]
         }
       ]

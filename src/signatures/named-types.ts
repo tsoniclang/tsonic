@@ -93,7 +93,7 @@ export class NamedTypes {
             reports.report(Finding.difference(issueSIG04, syntax.span(head), null, "TypeConstructor", "Type"));
             return null;
         }
-        if (target.isCollection() || target.isResource()) {
+        if (target.isLibrary()) {
             const count: uint32 = application ? syntax.childCount(node) - 1 : 0;
             if (count !== target.arity()) {
                 reports.report(Finding.difference(issueSIG03, syntax.span(node), null, target.arity(), count));
@@ -108,7 +108,7 @@ export class NamedTypes {
                     reports.report(Finding.plain(issueRESOURCE01, syntax.span(argument), syntax.span(head)));
                     return null;
                 }
-                if ((target.isCollection() ? index !== count : !target.denotes(libraryTask)) && !this.substitutions.requirements().value(types, actual, inputPosition, reports, syntax.span(argument))) return null;
+                if (!target.isIndex() && !target.denotes(libraryTask) && !this.substitutions.requirements().value(types, actual, inputPosition, reports, syntax.span(argument))) return null;
                 this.items.append(actual);
             }
             return types.library(libraryKind(target), this.items);

@@ -1,0 +1,159 @@
+{
+  "rules": [
+    {
+      "rule": "An element is a place",
+      "cases": [
+        {
+          "name": "it-is-read-lent-changed-and-assigned",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } raise(this: mut<Item>): void { this.n += 1; } }",
+            "export function run(all: mut<Item[]>, i: uint32): int32 { all[i].n = 3; all[i].raise(); all[0] = new Item(1); const item: borrow<Item> = all[i]; return item.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-index-is-a-number",
+          "source": "export function run(a: int32[], i: int32, j: int64): int32 { return a[i] + a[j]; }",
+          "library": true,
+          "refused": [
+            { "code": "INDEX02", "at": "i", "start": 70, "end": 71, "related": [{ "at": "a", "start": 68, "end": 69 }], "expected": "UInt32", "actual": "Int32" },
+            { "code": "INDEX02", "at": "j", "start": 77, "end": 78, "related": [{ "at": "a", "start": 75, "end": 76 }], "expected": "UInt32", "actual": "Int64" }
+          ]
+        },
+        {
+          "name": "an-index-type-says-nothing-about-a-list",
+          "source": "export function run(a: int32[], i: Index<4>): int32 { return a[i]; }",
+          "library": true,
+          "refused": [
+            { "code": "INDEX02", "at": "i", "start": 63, "end": 64, "related": [{ "at": "a", "start": 61, "end": 62 }], "expected": "UInt32", "actual": "Index" }
+          ]
+        },
+        {
+          "name": "a-large-number-is-not-known-to-be-wrong",
+          "source": "export function run(a: int32[]): int32 { return a[4294967295]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "it-is-not-moved-out",
+          "source": "export function run(a: mut<string[]>): string { return move(a[0]); }",
+          "library": true,
+          "refused": [
+            { "code": "MOVE01", "at": "a[0]", "start": 60, "end": 64, "related": [{ "at": "move", "start": 55, "end": 59 }] }
+          ]
+        },
+        {
+          "name": "an-owner-is-not-copied-by-itself",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(a: Item[]): Item { return a[0]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "a[0]", "start": 109, "end": 113, "related": [{ "at": "a", "start": 109, "end": 110 }], "expected": "ImplicitlyCopyable", "actual": "Nominal" }
+          ]
+        },
+        {
+          "name": "a-parameter-for-reading-is-not-changed",
+          "source": "export function run(a: int32[]): void { a[0] = 1; }",
+          "library": true,
+          "refused": [
+            { "code": "FIELD06", "at": "a[0]", "start": 40, "end": 44, "related": [{ "at": "a", "start": 40, "end": 41 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The place stays while something uses it",
+      "cases": [
+        {
+          "name": "the-index-changes-the-list",
+          "source": [
+            "function next(a: mut<int32[]>): uint32 { a.clear(); return 0; }",
+            "export function run(a: mut<int32[]>): int32 { return a[next(a)]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "a", "start": 124, "end": 125, "related": [{ "at": "a[next(a)]", "start": 117, "end": 127 }] }
+          ]
+        },
+        {
+          "name": "the-new-value-changes-the-list",
+          "source": "export function run(a: mut<int32[]>): void { a[0] = a.pop() ?? 0; }",
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "a", "start": 52, "end": 53, "related": [{ "at": "a[0]", "start": 45, "end": 49 }] }
+          ]
+        },
+        {
+          "name": "the-new-value-reads-the-list",
+          "source": "export function run(a: mut<int32[]>): void { a[0] = a[1] + a[2]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-update-reads-the-list",
+          "source": "export function run(a: mut<int32[]>): void { a[0] += a[1]; }",
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "a[1]", "start": 53, "end": 57, "related": [{ "at": "a[0]", "start": 45, "end": 49 }] }
+          ]
+        },
+        {
+          "name": "an-index-from-the-same-list",
+          "source": "export function run(a: uint32[], i: uint32): uint32 { return a[a[a[i]]]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-choice-of-two-lists",
+          "source": "export function run(a: int32[], b: int32[], first: boolean, i: uint32): int32 { return (first ? a : b)[i]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-element-while-the-list-grows",
+          "source": "export function run(a: mut<string[]>): boolean { const first: borrow<string> = a[0]; a.add(\"x\"); return first === \"y\"; }",
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "first", "start": 104, "end": 109, "related": [{ "at": "const first: borrow<string> = a[0];", "start": 49, "end": 84 }] }
+          ]
+        },
+        {
+          "name": "an-element-while-the-list-is-only-read",
+          "source": "export function run(a: mut<string[]>): boolean { const first: borrow<string> = a[0]; const n = a.count; return first === a[n - 1]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "each-operation-ends-the-loan-of-an-element",
+          "source": [
+            "function use(s: string): void {}",
+            "export function pop(a: mut<string[]>): void { const s: borrow<string> = a[0]; a.pop(); use(s); }",
+            "export function remove(a: mut<string[]>): void { const s: borrow<string> = a[0]; a.remove(1); use(s); }",
+            "export function clear(a: mut<string[]>): void { const s: borrow<string> = a[0]; a.clear(); use(s); }",
+            "export function reserve(a: mut<string[]>): void { const s: borrow<string> = a[0]; a.reserve(9); use(s); }",
+            "export function resize(a: mut<string[]>): void { const s: borrow<string> = a[0]; a.resize(9, \"x\"); use(s); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "s", "start": 124, "end": 125, "related": [{ "at": "const s: borrow<string> = a[0];", "start": 79, "end": 110 }] },
+            { "code": "LOAN02", "at": "s", "start": 228, "end": 229, "related": [{ "at": "const s: borrow<string> = a[0];", "start": 179, "end": 210 }] },
+            { "code": "LOAN02", "at": "s", "start": 329, "end": 330, "related": [{ "at": "const s: borrow<string> = a[0];", "start": 282, "end": 313 }] },
+            { "code": "LOAN02", "at": "s", "start": 435, "end": 436, "related": [{ "at": "const s: borrow<string> = a[0];", "start": 385, "end": 416 }] },
+            { "code": "LOAN02", "at": "s", "start": 544, "end": 545, "related": [{ "at": "const s: borrow<string> = a[0];", "start": 490, "end": 521 }] }
+          ]
+        },
+        {
+          "name": "a-fact-about-an-element-ends",
+          "source": "export function run(a: mut<(int32 | null)[]>): int32 { if (a[0] !== null) { a.add(1); return a[0]; } return 0; }",
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "a[0]", "start": 93, "end": 97, "related": [{ "at": "int32", "start": 47, "end": 52 }], "expected": "Int32", "actual": "Union" }
+          ]
+        }
+      ]
+    }
+  ]
+}

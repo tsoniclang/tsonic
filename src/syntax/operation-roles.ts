@@ -47,6 +47,7 @@ export type { EvaluationRole };
 export const evaluateStatement = new EvaluationRole("ExpressionStatement");
 export const evaluateThrow = new EvaluationRole("Throw");
 export const evaluateYield = new EvaluationRole("Yield");
+export const evaluateRelay = new EvaluationRole("Relay");
 export const evaluateForUpdate = new EvaluationRole("ForUpdate");
 
 class UnaryOperator implements ImplicitlyCopyable {

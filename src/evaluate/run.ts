@@ -1,9 +1,9 @@
 import { CaptureSlot } from "../core/slot.js";
 import type { Id } from "../base/id.js";
-import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Widen } from "../core/build.js";
+import { ArrayBuild, ArrayFill, Begin, ClosureBuild, Complete, InterfaceBuild, Join, Widen } from "../core/build.js";
 import { Call } from "../core/call.js";
 import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../core/compute.js";
-import { Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../core/control.js";
+import { Advance, Await, Choose, Leave, Loop, Protect, Scope, Start, Yield } from "../core/control.js";
 import type { ModuleConstantKey } from "../core/key.js";
 import type { Operation, OperationId } from "../core/operation.js";
 import type { Operand, Place } from "../core/place.js";
@@ -18,6 +18,8 @@ import { call, neededByCall, request } from "./call.js";
 import { compute } from "./compute.js";
 import { control, ended, fail, through } from "./control.js";
 import { codeOf } from "./frame.js";
+import { change, ofList } from "./lists.js";
+import { answer, ofText } from "./texts.js";
 import type { Machine } from "./machine.js";
 import { NeededConstant, type NeededInstance, type Outcome, Prohibited, Refused } from "./outcome.js";
 import { capture, discard, element, release } from "./release.js";
@@ -78,7 +80,8 @@ function simple(machine: mut<Machine>, source: Source, account: mut<Account>, co
         return null;
     }
     if (is<Begin>(operation) || is<Complete>(operation) || is<ArrayBuild>(operation) || is<ArrayFill>(operation)
-        || is<ClosureBuild>(operation) || is<InterfaceBuild>(operation) || is<Widen>(operation)) {
+        || is<ClosureBuild>(operation) || is<InterfaceBuild>(operation) || is<Widen>(operation)
+        || is<Join>(operation)) {
         build(machine, source, account, code, operation);
         return null;
     }
@@ -97,12 +100,23 @@ function operate(machine: mut<Machine>, source: Source, account: mut<Account>, i
     const missing = needed(machine, source, code, operation);
     if (missing !== null) return missing;
     if (!account.takeSteps(1)) return null;
-    if (is<Call>(operation)) return call(machine, source, account, code, operation);
+    if (is<Call>(operation)) {
+        if (ofText(operation)) {
+            const fault = answer(machine, source, account, code, operation);
+            if (fault === null) machine.advance(source);
+            else fail(machine, source, account, id, fault);
+            return null;
+        }
+        if (!ofList(operation)) return call(machine, source, account, code, operation);
+        const fault = change(machine, source, account, code, operation);
+        if (fault !== null) fail(machine, source, account, id, fault);
+        return null;
+    }
     if (is<Scope>(operation) || is<Choose>(operation) || is<Loop>(operation) || is<Protect>(operation)
         || is<Leave>(operation)) {
         control(machine, source, account, id, operation);
     } else if (is<Write>(operation)) write(machine, source, account, id, operation);
-    else if (is<Start>(operation) || is<Await>(operation) || is<Yield>(operation)) {
+    else if (is<Start>(operation) || is<Await>(operation) || is<Yield>(operation) || is<Advance>(operation)) {
         return new Prohibited(machine.keepTrail(source));
     } else {
         const fault = simple(machine, source, account, code, operation);

@@ -3,10 +3,11 @@ import type { InstanceId } from "../core/key.js";
 import type { ClassLayout, InterfaceLayout } from "../core/layout.js";
 import type { Run } from "../core/run.js";
 import { NumericDomain, Library } from "../names/standard.js";
-import { Error, is, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendText, createText, finishText, type TextPieces } from "../platform/unicode.js";
-import { kindAbsence, kindBoolean, kindCallable, kindInterface, kindNever, kindNominal, kindStaticValue, kindString, kindUnion,
+import { kindAbsence, kindArray, kindBoolean, kindCallable, kindInterface, kindList, kindNever, kindNominal, kindStaticValue, kindString, kindUnion,
     kindVoid } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
 import { signedInteger, widthOf } from "../types/numbers.js";
 import type { PassingMode, TypeId, TypeRow } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
@@ -86,6 +87,25 @@ class TypeWriter {
         if (count !== 0) this.text(">");
     }
 
+    // `int32[2][]` is an array of two lists. The outer brackets come first.
+    private array(this: mut<TypeWriter>, program: Program, type: TypeId): void {
+        const types: borrow<Types> = program.types;
+        let element = type;
+        while (types.kind(element).same(kindArray) || types.kind(element).same(kindList)) element = types.argument(element, 0);
+        const kind = types.kind(element);
+        const grouped = kind.same(kindCallable) || kind.same(kindUnion);
+        if (grouped) this.text("(");
+        this.type(program, element);
+        if (grouped) this.text(")");
+        let around = type;
+        while (!around.same(element)) {
+            this.text("[");
+            if (types.kind(around).same(kindArray)) this.type(program, types.argument(around, 1));
+            this.text("]");
+            around = types.argument(around, 0);
+        }
+    }
+
     type(this: mut<TypeWriter>, program: Program, type: TypeId): void {
         if (this.left === 0) {
             this.text("…");
@@ -95,6 +115,7 @@ class TypeWriter {
         const kind = program.types.kind(type);
         const subject = kind.subject;
         if (is<NumericDomain>(subject)) this.text(subject.name);
+        else if (kind.same(kindArray) || kind.same(kindList)) this.array(program, type);
         else if (is<Library>(subject)) this.applied(program, subject.name, type);
         else if (kind.same(kindNominal) || kind.same(kindInterface)) this.applied(program, declared(program, type), type);
         else if (kind.same(kindUnion)) this.union(program, type);

@@ -11,7 +11,7 @@ Each row names what must be observed for one or more decisions of the [index](RE
 | ID | Required observation | Opposite or edge | Cases |
 | --- | --- | --- | --- |
 | A01 | Parse signed minima, separators, escaped identifiers, nested `>>` generic closers, shift and comparison, decorated class, `this` parameter and `using`; source text and exact ranges survive. | Check `SYN11` on exactly `\q`, `\z` or `\/`, including in module paths. Keep `SYN09` and `SYN10` for unterminated and malformed strings. Bad separators and excessive depth stop at a real location. CRLF plus a non-BMP character before the error locates it correctly. | [syntax/source-surfaces](../../test/cases/corpus/syntax/source-surfaces.json) |
-| A02 | Default prelude, explicit canonical import with prelude disabled and renamed re-export select one definition. | Same-shaped local `int32`, foreign `unsafe` and noncanonical operator keys do not gain intrinsic behavior. Missing import with prelude off is diagnosed. | [numbers/core](../../test/cases/corpus/numbers/core.json) |
+| A02 | A name of the language without an import, and a renamed re-export of it, select one definition. | Same-shaped local `int32`, foreign `unsafe` and noncanonical operator keys do not gain intrinsic behavior. An own declaration comes first. An import of a module `tsonic/…` is diagnosed. | [numbers/core](../../test/cases/corpus/numbers/core.json), [modules/language-names](../../test/cases/corpus/modules/language-names.json) |
 | A03 | Two resolved paths to one module agree. A declaration cycle can call in both directions. A library import causes no startup action. | Two package instances stay distinct. Missing export, type-only value use, runtime top-level call/initializer, unresolved forward cycle and cyclic constants have different causes. | [modules/modules](../../test/cases/corpus/modules/modules.json) |
 | A04 | Application entry is the selected exported `main`; library roots have no implicit execution. Diagnose an invalid unused function in the source closure. | Missing or ambiguous roots, forged manifest mapping, duplicate module ID and invalid UTF-8 fail before publication. Side-effect import, ambient global and mutable module state fail. | [modules/libraries](../../test/cases/corpus/modules/libraries.json) |
 | A05 | Run pure checker from a clean client on an input without a compiler SDK, target, file service or process globals being read. | Injecting a same-ordinal foreign reference or a fabricated use into a reader cannot yield a successful answer. Reordered queries and input enumeration preserve meanings and diagnostics. | [public/isolated](../../test/public/isolated.test.mjs) |
@@ -70,7 +70,10 @@ must not itself cause a cycle.
 | C01 | `Twice<Box,int32>` and a unary alias over a two-argument family expand correctly without constructor objects. | Wrong arity/kind, restricted constructor in an unrestricted slot, implicit partial application, circular synonym and invented inverse of a non-injective alias fail. | [generics/type-constructors](../../test/cases/corpus/generics/type-constructors.json) |
 | C02 | One generic use has separate semantic answers in two closed instances and a symbolic answer in its template. Query in both orders. | Same node plus wrong enclosing substitution cannot resolve. No cross-session leakage or key collision across type, kind and static arguments. | [generics/instances](../../test/cases/corpus/generics/instances.json) |
 | C03 | Matrix multiplication with rows [1,2,3], [4,5,6] and right rows [1,2,3,4], [5,6,7,8], [9,10,11,12] yields [38,44,50,56], [83,98,113,128]. | Reject mismatched inner dimensions even when outer shape fits. Distinct unconstrained N and M cannot be unified by assuming a future caller. | [generics/matrix-selection](../../test/cases/corpus/generics/matrix-selection.json), [functions/resolution](../../test/cases/corpus/functions/resolution.json) |
-| C04 | Empty fixed array is legal, `Fin<0>` has no occupant. Length 4: 0 and 3 valid, 4 rejected, `Fin.from<4>(4)` absent. | Invalid static index, dynamic out-of-range fault and wrong Fin extent have distinct behavior. Two bounded indices can still alias. No default-created handle. | [arrays/index-reads](../../test/cases/corpus/arrays/index-reads.json) |
+| C04 | Empty fixed array is legal, `Index<0>` has no occupant. Length 4: 0 and 3 valid, 4 rejected, `Index.from<4>(4)` absent. | Invalid static index, dynamic out-of-range fault and wrong `Index` extent have distinct behavior. Two bounded indices can still alias. No default-created handle. | [arrays/index-reads](../../test/cases/corpus/arrays/index-reads.json) |
+| C04a | A list grows, shrinks and is empty again. An element that leaves is released once, the others from the last to the first, in the program and in the compiler alike. | An index outside, a loan of an element while the list changes, an element that must be finished, a loan in an element that ends before the list, and an input that reads the list which is lent for change. | [lists](../../test/cases/corpus/lists/) |
+| C04b | A loop over an array or a list reads every element once, also in a loop inside of a loop. A sequence is closed once after `break`, `return` and `throw`, and not again after its end or its own error. `null` is an item. | Any change of the source inside of the loop, an `await` or a `yield` while it is lent, an item that is moved out or that leaves with a temporary source, a sequence that is only named, and a source without items. | [loops](../../test/cases/corpus/loops/) |
+| C04c | Texts are joined, searched, split, read as numbers and written from them, with characters outside of the first 65,536. A position is found and used. The compiler and a program give the same results. | Another type beside `+`, a value in a template that has no text, a position of another text, an empty separator, a member that a text does not have, and `code` of a text that is not one known character. | [text](../../test/cases/corpus/text/) |
 | C05 | Calls at widths 4,4,8 return initial samples 1,5,9, count 16. Width 1024 twice reads 2048. Ordinary input remains runtime. | No specialization on an ordinary literal, no static microphone read, no skipped second execution. Repeated exact demand shares definition, not runtime result. | [generics/static-signatures](../../test/cases/corpus/generics/static-signatures.json) |
 | C06 | Required evaluation of a loop, local mutation, recursion and a checked scalar operation produces the same exact typed result as ordinary execution. | File/time/random/native/unsafe/suspension effects reached directly or indirectly fail. No escaping evaluator storage, silently materialized reference or runtime fallback. | [constants/calls](../../test/cases/corpus/constants/calls.json) |
 | C07 | Same-key runtime recursion closes. A constant cycle is diagnosed with the chain; changing-key infinite expansion and excessive evaluation exhaust the appropriate limits. | For each budget use exact measured demand, one below and earlier cuts. No later demand, allocation or public partial value after refusal. Repeat with different diagnostic read order. | [limits/budgets](../../test/cases/corpus/limits/budgets.json) |
@@ -205,8 +208,7 @@ unrelated call, one event at the authored initialization call.
 
 ## Integrated witness F03
 
-These source units form the minimal complete application. Use the canonical
-prelude. Resolve the `.js` specifiers to the corresponding source units.
+These source units form the minimal complete application. Resolve the `.js` specifiers to the corresponding source units.
 The only extra input is the example library's two source contracts and the
 selected JS observation provider. The final observation is the **count**
 of close events, not a constant printed by the program.
@@ -252,12 +254,10 @@ events to a separate test observer. In the failure mode record and then
 raise a declared language error. Neither host nor compiler observes the
 sink while compiling.
 
-**samples.ts** imports `Microphone` from `"./fixtures.js"` and `FixedArray`
-from the selected collections library. Define and export precisely the
-`readSamples` function in [Generics](GENERICS.md), with that function's
-`N extends comptime<uint32>` parameter. The project's canonical collections
-library supplies the fixed-storage operations, not an additional observation
-provider.
+**samples.ts** imports `Microphone` from `"./fixtures.js"`. Define and export
+precisely the `readSamples` function in [Generics](GENERICS.md), with that
+function's `N extends comptime<uint32>` parameter. The array is a part of the
+language, not of an additional observation provider.
 
 **main.ts**
 

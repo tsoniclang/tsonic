@@ -4,7 +4,7 @@ import type { Body } from "./body.js";
 import type { Build } from "./build.js";
 import type { Call } from "./call.js";
 import type { Compute } from "./compute.js";
-import { type Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, type Start,
+import { Advance, type Await, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope, type Start,
     type Yield } from "./control.js";
 import { Edge, wayReleased } from "./edge.js";
 import type { ScopeId } from "./marks.js";
@@ -47,12 +47,13 @@ function ordinary(_operation: Transfer | Compute | Build | Call | Start | Await 
     return sequential;
 }
 
-export function control(operation: Operation): Scope | Choose | Loop | Protect | Leave | Sequential {
+export function control(operation: Operation): Scope | Choose | Loop | Protect | Leave | Advance | Sequential {
     if (is<Scope>(operation)) return operation;
     if (is<Choose>(operation)) return operation;
     if (is<Loop>(operation)) return operation;
     if (is<Protect>(operation)) return operation;
     if (is<Leave>(operation)) return operation;
+    if (is<Advance>(operation)) return operation;
     return ordinary(operation);
 }
 

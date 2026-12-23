@@ -16,8 +16,8 @@ import { ownedPassing } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { Building, type ExpressionId, Projection } from "./expressions.js";
-import { Branch, Break, Continue, Declaration as Local, Evaluation, Loop, Protect, Return, Sequence, type StatementId,
-    Combine, Store, Throw, type Update, Yielding } from "./statements.js";
+import { Branch, Break, Continue, Declaration as Local, Evaluation, Iteration, Loop, Protect, Relaying, Return, Sequence,
+    type StatementId, Combine, Store, Throw, Extend, type Update, Yielding } from "./statements.js";
 import { Grant } from "./transfers.js";
 
 // Absence means that no path installed the field. Paths calls merge only on unequal facts.
@@ -150,6 +150,24 @@ class Installation {
         }
     }
 
+    private iteration(this: mut<Installation>, action: Iteration, reports: mut<Reports>): void {
+        this.evaluate(action.source);
+        const mark = this.facts.mark();
+        let start = new Paths<Declaration, Fill>(mark);
+        if (this.exits.active) start.collect(this.facts, this.join);
+        while (this.exits.active) {
+            this.exits.openLoop(mark);
+            this.exits.go(routeBreak, this.facts, this.join);
+            if (action.bound === null) this.exits.go(routeError, this.facts, this.join);
+            this.walk(action.body, reports);
+            this.exits.step(this.facts, this.join);
+            const again = this.exits.active && start.collect(this.facts, this.join);
+            this.exits.closeLoop(this.facts, again);
+            if (!again) return;
+            start.resume(this.facts);
+        }
+    }
+
     private guarded(this: mut<Installation>, action: Protect, reports: mut<Reports>): void {
         const handler = action.handler;
         const finalizer = action.finalizer;
@@ -167,12 +185,16 @@ class Installation {
         this.exits.closeGuard(this.facts, this.join, none, 0);
     }
 
-    private simple(this: mut<Installation>, action: Local | Store | Update | Combine | Evaluation | Return | Throw | Yielding,
-        reports: mut<Reports>): void {
+    private simple(this: mut<Installation>, action: Local | Store | Update | Extend | Combine | Evaluation | Return | Throw | Yielding
+        | Relaying, reports: mut<Reports>): void {
         if (is<Local>(action)) {
             if (action.initializer !== null) this.evaluate(action.initializer);
         } else if (is<Evaluation>(action)) this.evaluate(action.expression);
         else if (is<Yielding>(action)) this.evaluate(action.value);
+        else if (is<Relaying>(action)) {
+            this.evaluate(action.source);
+            this.exits.go(routeError, this.facts, this.join);
+        }
         else if (is<Throw>(action)) {
             this.evaluate(action.value);
             this.exits.leave(routeError, this.facts, this.join);
@@ -184,7 +206,10 @@ class Installation {
             this.evaluate(action.value);
             if (this.exits.active) this.store(action, reports);
         } else if (is<Combine>(action)) this.evaluate(action.call);
-        else {
+        else if (is<Extend>(action)) {
+            this.evaluate(action.target);
+            this.evaluate(action.value);
+        } else {
             this.evaluate(action.target);
             this.evaluate(action.value);
         }
@@ -200,6 +225,7 @@ class Installation {
             this.exits.active = false;
         } else if (is<Branch>(action)) this.branch(action, reports);
         else if (is<Loop>(action)) this.loop(action, reports);
+        else if (is<Iteration>(action)) this.iteration(action, reports);
         else if (is<Protect>(action)) this.guarded(action, reports);
         else if (is<Sequence>(action)) {
             for (let i: uint32 = 0; i < action.count && this.exits.active; i += 1) {

@@ -34,7 +34,7 @@ See [everything Tsonic leaves out](restrictions.md).
 | `SYN06` | This syntax is unsupported in this position. |
 | `SYN07` | Check the Unicode escape and its position in the identifier. |
 | `SYN08` | Check the digits and separators in this numeric literal. |
-| `SYN09` | Close the string literal before the end of the line. |
+| `SYN09` | Close the string literal. Only a template can go over the end of a line. |
 | `SYN10` | Use a valid escape sequence in this string. |
 | `SYN11` | Unknown string escape. Use the character directly or double the backslash. |
 | `SYN12` | Start the return value on the same line as return, or write return; for a bare return. |
@@ -105,7 +105,7 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `BODY04` | This use requires an implicit copy that the value does not support. |
 | `BODY05` | Select a concrete callable before using it as a value. |
 | `CALL01` | This expression cannot be called. |
-| `CALL02` | No signature accepts this number of arguments. |
+| `CALL02` | No signature accepts this number of arguments, or an array has another number of elements. |
 | `CALL03` | The argument does not match its parameter. |
 | `CALL04` | No single overload is a better match than all the others. |
 | `CALL05` | This value cannot be used as a constructor. |
@@ -118,6 +118,7 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `INDEX02` | Use an index type valid for this collection and length. |
 | `LOOP01` | This jump has no enclosing loop in the current function. |
 | `LOOP02` | Loop-dependent choices do not converge on a consistent operation. |
+| `LOOP03` | Only an array, a list, a text or a sequence can stand after `of`. |
 
 ## Compile time
 

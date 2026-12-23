@@ -11,11 +11,10 @@ import { moduleExportList, moduleTypeExport, moduleTypeImport, namespaceLink, ty
 import type { SyntaxFile } from "../syntax/file.js";
 import type { NameId, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
-import type { Closure, Destination, ModuleTarget } from "./closure.js";
+import type { Closure, ModuleTarget } from "./closure.js";
 import { Components } from "./components.js";
 import { definitionName, nameId, spelling } from "./declaration.js";
 import type { Heads } from "./heads.js";
-import type { StandardModule } from "./standard.js";
 import { DeclaredType, firstSource, NamedLink, NamespaceValue, Targets, type TypeTarget, type ValueBinding } from "./symbol.js";
 
 class Edge implements ImplicitlyCopyable {
@@ -40,13 +39,13 @@ class Edge implements ImplicitlyCopyable {
         this.external = external;
         this.typeOnly = typeOnly || link.role.same(typeOnlyLink);
         this.whole = link.role.same(namespaceLink);
-        this.key = this.whole || source === null || is<StandardModule>(source) ? null
+        this.key = this.whole || source === null ? null
             : syntax.file(source.position).findName(spelling(syntax, requested));
     }
 }
 
 // Keep the first failed site even while the remaining edges are being
-// resolved. A later import cannot turn a broken group into a prelude lookup.
+// resolved. A later import cannot turn a broken group into a name of the language.
 class Waiting implements ImplicitlyCopyable {}
 class Resolved implements ImplicitlyCopyable {}
 
@@ -132,10 +131,10 @@ class Group {
     }
 }
 
-function missing(syntax: Syntax, heads: Heads, edge: Edge, source: Destination, reports: mut<Reports>): void {
-    if (!is<StandardModule>(source) && !syntax.file(source.position).parsed.complete()) return;
+function missing(syntax: Syntax, heads: Heads, edge: Edge, source: Id<SyntaxFile>, reports: mut<Reports>): void {
+    if (!syntax.file(source.position).parsed.complete()) return;
     const name = spelling(syntax, edge.requested);
-    const left = is<StandardModule>(source) ? null : syntax.items.left(syntax.file(source.position).parsed.unit().key(), name);
+    const left = syntax.items.left(syntax.file(source.position).parsed.unit().key(), name);
     if (left !== null) {
         reports.report(Finding.unavailable(issueLINK10, syntax.span(edge.requested), name, syntax.items.omission(left).reason));
         return;
@@ -287,8 +286,10 @@ export class Links {
             }
             return select(syntax, heads, edge, group.answer, reports);
         }
-        const direct = is<StandardModule>(source) ? heads.intrinsic(source, spelling(syntax, edge.requested))
-            : edge.key === null ? null : heads.direct(syntax, edge.key, edge.external);
+        const declared = edge.key === null ? null : heads.direct(syntax, edge.key, edge.external);
+        const absent = declared === null || (declared.type === null && declared.value === null);
+        // A list without a path can pass a name of the language on.
+        const direct = absent && !edge.external ? heads.language(spelling(syntax, edge.requested)) : declared;
         return select(syntax, heads, edge, direct, reports);
     }
 
@@ -305,7 +306,6 @@ export class Links {
     // The export behind `n.`. The answer is null if another place has the finding.
     member(syntax: Syntax, heads: Heads, space: NamespaceValue, name: string): Targets | MissingMember | null {
         const source = space.module;
-        if (is<StandardModule>(source)) return heads.intrinsic(source, name) ?? new MissingMember(null);
         const file = syntax.file(source.position);
         const key = file.findName(name);
         const position = key === null ? null : this.group(key, true);

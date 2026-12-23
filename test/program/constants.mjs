@@ -113,9 +113,8 @@ export function checkConstants(client, check, accepted) {
 
     test("a skipped explicit operand in a prerequisite is an independent request", () => {
         const text = `
-            import { FixedArray } from "tsonic/collections";
             const n = true ? uint32(2) : comptime(uint32(1)/0);
-            export function run(a: FixedArray<int32, n>): void {}
+            export function run(a: int32[n]): void {}
         `;
         const result = check({ "entry.ts": text });
         assert.deepEqual(result.diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]),

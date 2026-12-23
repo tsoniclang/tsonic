@@ -6,8 +6,6 @@
         {
           "name": "balanced-range",
           "source": [
-            "import { FixedArray } from \"tsonic/collections\";",
-            "",
             "function tokenAt(code: int32, position: int32): int32 {",
             "    let value = code;",
             "    let index = 0;",
@@ -30,7 +28,7 @@
             "}",
             "",
             "export function range(code: int32, length: int32): int32 {",
-            "    let stack = new FixedArray<int32, 8>(0, 0, 0, 0, 0, 0, 0, 0);",
+            "    let stack = new int32[8]();",
             "    let openSearch = findToken(code, length, 0, 1);",
             "    if (openSearch < 0) {",
             "        return -1;",

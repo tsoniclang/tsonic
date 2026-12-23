@@ -4,7 +4,7 @@ import { Id } from "../base/id.js";
 import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { ClassLayout, Field } from "../core/layout.js";
 import { type borrow, move, type mut, type uint32 } from "../platform/core.js";
-import { kindAtomic, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindSequence, kindShared, kindTask, kindUnion,
+import { kindArray, kindAtomic, kindCallable, kindGuard, kindInterface, kindList, kindMutex, kindSequence, kindShared, kindTask, kindUnion,
     kindWeak } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
@@ -56,7 +56,7 @@ class Containers {
         else if (kind.same(kindInterface)) this.interfaces.replace(at, 1);
         else if (kind.same(kindUnion)) {
             for (let arm: uint32 = 0; arm < types.alternativeCount(type); arm += 1) this.own(at, types.alternative(type, arm));
-        } else if (kind.same(kindFixedArray) || kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic) || kind.same(kindTask)
+        } else if (kind.same(kindArray) || kind.same(kindList) || kind.same(kindShared) || kind.same(kindMutex) || kind.same(kindAtomic) || kind.same(kindTask)
             || kind.same(kindSequence)) this.own(at, types.argument(type, 0));
         else if (kind.same(kindWeak)) this.named.connect(types.argument(type, 0).position, at);
         // It has a loan of its mutex.

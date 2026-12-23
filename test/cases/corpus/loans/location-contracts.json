@@ -202,7 +202,9 @@
         {
           "name": "string-coercion-not-implicit",
           "source": "function bad(n: int32): string { return \"x\" + n; }export function main(): void {}",
-          "refused": [{ "code": "BODY03", "at": "\"x\"", "start": 40, "end": 43 }]
+          "refused": [
+            { "code": "BODY03", "at": "n", "start": 46, "end": 47, "expected": "String", "actual": "Int32", "related": [{ "at": "\"x\"", "start": 40, "end": 43 }] }
+          ]
         }
       ]
     },

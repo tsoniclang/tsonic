@@ -7,11 +7,12 @@ import { declarations } from "./declarations.mjs";
 // paths, bytes, bindings and the caller's limits, in stable root order.
 function inventory(modules) {
     const paths = [...sources, ...modules.map(m => m.source)];
-    return { packageInstance: "@tsonic/host", prelude: false, sources: paths, roots: paths, modules };
+    return { packageInstance: "@tsonic/host", sources: paths, roots: paths, modules };
 }
 
-export async function frontend(read = path => readFile(new URL("../src/" + path, import.meta.url)), platform) {
-    const spec = inventory(declarations(platform ?? await catalog()));
+// `seed` is false for the compiler of this repository, which knows the names of the language.
+export async function frontend(read = path => readFile(new URL("../src/" + path, import.meta.url)), platform, seed = true) {
+    const spec = inventory(declarations(platform ?? await catalog(), seed));
     const contracts = new Map(spec.modules.map(m => [m.source, m]));
     const files = [];
     for (const path of spec.sources) {

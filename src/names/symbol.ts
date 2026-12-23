@@ -2,10 +2,10 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Error, invalidRange, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
+import type { SyntaxFile } from "../syntax/file.js";
 import type { NodeId } from "../syntax/node.js";
 import type { DeclarationId, DeclarationList, Declaration } from "./declaration.js";
 import type { CoreDeclaration } from "./core.js";
-import type { Destination } from "./closure.js";
 
 export class DeclaredType implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
@@ -108,10 +108,10 @@ export class Absence implements ImplicitlyCopyable {}
 // `import * as n`: a name for a module, not a value.
 export class NamespaceValue implements ImplicitlyCopyable {
     readonly site: NodeId;
-    readonly module: Destination;
+    readonly module: Id<SyntaxFile>;
     readonly typeOnly: boolean;
 
-    constructor(site: NodeId, module: Destination, typeOnly: boolean) {
+    constructor(site: NodeId, module: Id<SyntaxFile>, typeOnly: boolean) {
         this.site = site;
         this.module = module;
         this.typeOnly = typeOnly;
@@ -140,11 +140,11 @@ export class Targets implements ImplicitlyCopyable {
 }
 
 export class NamedLink implements ImplicitlyCopyable {
-    readonly module: Destination;
+    readonly module: Id<SyntaxFile>;
     readonly type: TypeTarget | null;
     readonly value: ValueBinding | null;
 
-    constructor(module: Destination, type: TypeTarget | null, value: ValueBinding | null) {
+    constructor(module: Id<SyntaxFile>, type: TypeTarget | null, value: ValueBinding | null) {
         if (type === null && value === null) throw new Error("Empty named binding");
         this.module = module;
         this.type = type;

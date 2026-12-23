@@ -50,7 +50,7 @@ test("every storage work cut is sticky and separate from alias or signature admi
     const run = (work: number) => {
         const limits = { modules: 1, bytes: text.length, nodes: size, diagnostics: 0, depth: 20, work };
         const { closure, syntax, reports } = discovered(projectOf(root(), [entry(text)], limits));
-        const bindings = bindProject(syntax, closure, true, reports);
+        const bindings = bindProject(syntax, closure, reports);
         assert.ok(bindings);
         const headers = resolveHeaders(bindings, reports);
         return { headers, reports, syntax, bindings };

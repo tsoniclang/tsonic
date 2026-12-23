@@ -1,5 +1,5 @@
 import { type borrow, is, move, Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
-import { TypeApplication, GroupedType, UnionType, FunctionType } from "../syntax/type-syntax.js";
+import { ArrayType, TypeApplication, GroupedType, UnionType, FunctionType } from "../syntax/type-syntax.js";
 import { typeNameRole } from "../syntax/leaves.js";
 import { Identifier } from "../syntax/production.js";
 import { classRole, contractInterface } from "../syntax/declaration-roles.js";
@@ -7,7 +7,6 @@ import { Contract as Aggregate, TypeAlias, Field } from "../syntax/declaration.j
 import { LoanPath, type OriginLayouts, mutableMode, readMode, valueMode, commonOrigin, leafOrigin,
     subtreeOrigin, type OriginExtent, type ResultMode } from "../types/origins.js";
 import { type TypeBinder, typeSource } from "../names/symbol.js";
-import { libraryFixedArray } from "../names/standard.js";
 import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
 import { IdList } from "../base/id-list.js";
 import { chargeHeaders } from "../diagnostics/dimensions.js";
@@ -234,11 +233,8 @@ class PathRequest {
         }
         if (role !== null && (role.isBorrowAccess() || role.isMutableAccess())) {
             return new Leaf(role.isMutableAccess() ? mutableMode : readMode, leafOrigin, null);
-        } else if (role !== null && (role.isOriginContract() || role.isOwnedAccess())
-            || (role !== null && role.isCollection() && role.denotes(libraryFixedArray))) {
-            if (syntax.childCount(node) > 1) {
-                walk.visit(syntax.child(node, 1), null, actuals, cursor.opaque || role.isCollection());
-            }
+        } else if (role !== null && (role.isOriginContract() || role.isOwnedAccess()) && syntax.childCount(node) > 1) {
+            walk.visit(syntax.child(node, 1), null, actuals, cursor.opaque);
         }
         return null;
     }
@@ -270,6 +266,10 @@ function collectPaths(request: PathRequest, empty: mut<PairIndex | null>, report
         const actuals = cursor.actuals;
         if (is<GroupedType>(kind)) {
             walk.visit(syntax.child(node, 0), null, actuals, cursor.opaque);
+            continue;
+        }
+        if (is<ArrayType>(kind)) {
+            walk.visit(kind.element.of(node), null, actuals, true);
             continue;
         }
         if (is<UnionType>(kind)) {

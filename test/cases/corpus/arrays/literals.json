@@ -1,0 +1,377 @@
+{
+  "rules": [
+    {
+      "rule": "a place that asks for an array gives the type of the elements",
+      "cases": [
+        {
+          "name": "a-local-a-field-and-a-return",
+          "source": [
+            "class Row { cells: float64[2]; constructor() { this.cells = [1, 2]; } }",
+            "export function run(): uint8[3] { const a: int64[2] = [1, 9007199254740993]; return [1, 2, uint8(a[0])]; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-argument",
+          "source": [
+            "function sum(a: float32[3]): float32 { return a[0] + a[1] + a[2]; }",
+            "export function run(): float32 { return sum([1, 2.5, 3]); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-part-of-a-union",
+          "source": "export function run(b: boolean): int32[2] | null { const a: int32[2] | null = b ? [1, 2] : null; return b ? null : [3, 4]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-union-with-two-arrays",
+          "source": "export function run(): void { const a: int32[2] | boolean[2] = [1, 2]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-element-that-is-a-union",
+          "source": "export function run(n: int32): int32 { const a: (int32 | null)[3] = [n, null, 3]; return a[0] ?? 0; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "another-place-asks-for-something-else",
+          "source": "export function run(): void { const a: int32 = [1]; }",
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "[1]", "start": 47, "end": 50, "related": [{ "at": "int32", "start": 39, "end": 44 }], "expected": "Int32", "actual": "Array" }
+          ]
+        },
+        {
+          "name": "parentheses",
+          "source": "export function run(): int32[2] { return ([1, (2)]); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-arms-of-a-choice",
+          "source": "export function run(b: boolean): uint64[1] { return b ? [1] : [2]; }",
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "without a type the elements decide",
+      "cases": [
+        {
+          "name": "numbers",
+          "source": "export function run(): int32 { const a = [1, 2, 3]; const b: int32 = a[1]; return b; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "numbers-with-a-fraction",
+          "source": "export function run(): float64 { const a = [1, 2.5]; const b: float64 = a[0]; return b; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-first-element-with-a-type",
+          "source": "export function run(n: uint8): uint8 { const a = [1, n, 3]; return a[0]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-number-that-does-not-fit-the-first-type",
+          "source": "export function run(n: uint8): void { const a = [300, n]; }",
+          "library": true,
+          "refused": [{ "code": "NUM01", "at": "300", "start": 49, "end": 52, "expected": "UInt8", "actual": "Integer" }]
+        },
+        {
+          "name": "another-type-than-the-first-one",
+          "source": "export function run(n: uint8, m: int32): void { const a = [n, m]; }",
+          "library": true,
+          "refused": [{ "code": "BODY02", "at": "m", "start": 62, "end": 63, "expected": "UInt8", "actual": "Int32" }]
+        },
+        {
+          "name": "a-first-element-is-not-widened",
+          "source": "export function run(n: int32): void { const a = [n, null]; }",
+          "library": true,
+          "refused": [{ "code": "BODY02", "at": "null", "start": 52, "end": 56, "expected": "Int32", "actual": "Absence" }]
+        },
+        {
+          "name": "arrays-of-arrays",
+          "source": "export function run(): int32 { const a = [[1, 2], [3, 4], [5, 6]]; const b: int32[3][2] = move(a); return b[2][1]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "arrays-of-different-lengths",
+          "source": "export function run(): void { const a = [[1, 2], [3]]; }",
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "[3]", "start": 49, "end": 52, "expected": 2, "actual": 1 }]
+        },
+        {
+          "name": "the-type-of-a-parameter-of-a-template",
+          "source": [
+            "function size<T, N extends comptime<uint32>>(a: T[N], i: Index<N>): uint32 { return N; }",
+            "export function run(i: Index<3>): uint32 { return size([4, 5, 6], i); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "nothing-inside",
+          "source": "export function run(): void { const a = []; }",
+          "library": true,
+          "refused": [{ "code": "CALL06", "at": "[]", "start": 40, "end": 42 }]
+        },
+        {
+          "name": "nothing-inside-with-a-type",
+          "source": "export function run(): int32[0] { const a: int32[0] = []; return move(a); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-element-without-a-value",
+          "source": [
+            "function log(): void {}",
+            "export function run(): void { const a = [log()]; }"
+          ],
+          "library": true,
+          "refused": [{ "code": "SIG01", "at": "log()", "start": 65, "end": 70 }]
+        }
+      ]
+    },
+    {
+      "rule": "the number of elements",
+      "cases": [
+        {
+          "name": "too-few-and-too-many",
+          "source": "export function run(): void { const a: int32[3] = [1, 2]; const b: int32[1] = [1, 2]; }",
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "[1, 2]", "start": 50, "end": 56, "expected": 3, "actual": 2 },
+            { "code": "CALL02", "at": "[1, 2]", "start": 78, "end": 84, "expected": 1, "actual": 2 }
+          ]
+        },
+        {
+          "name": "a-number-of-elements-that-a-call-decides",
+          "source": [
+            "function make<N extends comptime<uint32>>(): int32[N] { return [1, 2]; }",
+            "export function run(): void { make<2>(); make<3>(); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "[1, 2]", "start": 63, "end": 69, "related": [{ "at": "make<3>()", "start": 114, "end": 123 }], "expected": 3, "actual": 2 }
+          ]
+        },
+        {
+          "name": "one-that-every-call-gives-right",
+          "source": [
+            "function make<N extends comptime<uint32>>(): int32[N] { return [1, 2]; }",
+            "export function run(): int32[2] { return make<2>(); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    },
+    {
+      "rule": "the order and what an element owns",
+      "cases": [
+        {
+          "name": "an-element-is-moved-in",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(a: owned<Item>, b: owned<Item>): int32 { const all = [move(a), move(b)]; return all[1].n; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-owner-without-a-move",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(a: owned<Item>): void { const all = [a]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "a", "start": 120, "end": 121, "related": [{ "at": "a: owned<Item>", "start": 83, "end": 97 }], "expected": "ImplicitlyCopyable", "actual": "Nominal" }
+          ]
+        },
+        {
+          "name": "the-same-owner-twice",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(a: owned<Item>): void { const all = [move(a), move(a)]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "a", "start": 134, "end": 135, "related": [{ "at": "a: owned<Item>", "start": 83, "end": 97 }] }
+          ]
+        },
+        {
+          "name": "an-element-out-of-an-array",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(all: owned<Item[2]>): Item { return move(all[0]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "MOVE01", "at": "all[0]", "start": 124, "end": 130, "related": [{ "at": "move", "start": 119, "end": 123 }] }
+          ]
+        },
+        {
+          "name": "elements-that-have-to-be-finished",
+          "source": [
+            "class Work { n: int32; constructor() { this.n = 0; } @finish end(this: owned<Work>): void {} }",
+            "export function run(): void { const all = [new Work(), new Work()]; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "}", "start": 163, "end": 164, "related": [{ "at": "const all = [new Work(), new Work()];", "start": 125, "end": 162 }] }
+          ]
+        },
+        {
+          "name": "changed-while-the-elements-are-read",
+          "source": [
+            "function next(n: mut<int32>): int32 { n += 1; return n; }",
+            "export function run(): int32 { let n = 0; const a = [next(n), next(n), next(n)]; return a[0] * 100 + a[1] * 10 + a[2]; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-loan-as-an-element",
+          "source": [
+            "class View { n: borrow<int32, n>; constructor(n: int32) { this.n = n; } }",
+            "export function run(): int32 { let a = 1; const all = [new View(a)]; a = 2; return all[0].n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "all[0].n", "start": 157, "end": 165, "related": [{ "at": "const all = [new View(a)];", "start": 116, "end": 142 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "`new T[N]()` gives every element the start of its type",
+      "cases": [
+        {
+          "name": "numbers-truth-values-and-null",
+          "source": "export function run(): int32 { let a = new int32[4](); let b = new boolean[2](); let c = new (string | null)[3](); a[1] = 7; return b[0] || c[2] !== null ? 0 : a[1]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "rows-are-apart",
+          "source": "export function run(): int32 { let a = new int32[2][3](); a[0][1] = 5; return a[1][1] * 10 + a[0][1]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-size-is-a-parameter",
+          "source": [
+            "function make<N extends comptime<uint32>>(): int32[N] { return new int32[N](); }",
+            "export function run(): int32 { return make<4>()[3]; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "no-start",
+          "source": [
+            "class Item { constructor() {} }",
+            "export function run(): void { new Item[2](); new string[1](); new string[2][3](); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "new Item[2]()", "start": 62, "end": 75, "expected": 2, "actual": 0 },
+            { "code": "CALL02", "at": "new string[1]()", "start": 77, "end": 92, "expected": 1, "actual": 0 },
+            { "code": "CALL02", "at": "new string[2][3]()", "start": 94, "end": 112, "expected": 2, "actual": 0 }
+          ]
+        },
+        {
+          "name": "no-elements",
+          "source": [
+            "class Item { constructor() {} }",
+            "export function run(): Item[0] { return new Item[0](); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "with-arguments",
+          "source": "export function run(): void { new int32[2](1, 2); }",
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "new int32[2](1, 2)", "start": 30, "end": 48, "related": [{ "at": "int32[2]", "start": 34, "end": 42 }], "expected": 0, "actual": 2 }
+          ]
+        },
+        {
+          "name": "a-parameter-without-a-start",
+          "source": [
+            "function make<T>(): T[2] { return new T[2](); }",
+            "export function run(): void { make<int32>(); }"
+          ],
+          "library": true,
+          "refused": [{ "code": "CALL02", "at": "new T[2]()", "start": 34, "end": 44, "expected": 2, "actual": 0 }]
+        },
+        {
+          "name": "on-a-line-of-its-own",
+          "source": [
+            "export function run(): void {",
+            "    let a = new int32[2]();",
+            "    a = new int32",
+            "        [2]();",
+            "}"
+          ],
+          "library": true,
+          "refused": [{ "code": "SYN03", "at": "[", "start": 84, "end": 85, "expected": "LParen", "actual": "LBracket" }]
+        }
+      ]
+    },
+    {
+      "rule": "a constant",
+      "cases": [
+        {
+          "name": "a-table",
+          "source": [
+            "const squares = [0, 1, 4, 9, 16];",
+            "const table: uint8[2][3] = [[1, 2, 3], [4, 5, 6]];",
+            "export function run(i: Index<5>): int32 { return squares[i] + int32(table[1][2]); }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "from-an-evaluation",
+          "source": [
+            "const primes: uint32[4] = comptime(find());",
+            "function find(): uint32[4] { let found = new uint32[4](); let n: uint32 = 2; let count: uint32 = 0; while (count < 4) { if (prime(n)) { found[count] = n; count += 1; } n += 1; } return move(found); }",
+            "function prime(n: uint32): boolean { for (let i: uint32 = 2; i < n; i += 1) if (n % i === 0) return false; return true; }",
+            "export function run(): uint32 { return primes[3]; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "rows-of-an-evaluation-are-apart",
+          "source": [
+            "const rows: int32[2][2] = comptime(make());",
+            "function make(): int32[2][2] { let a = new int32[2][2](); a[0][0] = 1; return move(a); }",
+            "class Size<N extends comptime<uint32>> {}",
+            "const zero: uint32 = comptime(uint32(make()[1][0]));",
+            "type Zero = Size<zero>;",
+            "function same(a: Zero): Size<0> { return new Size<0>(); }",
+            "export function run(): int32 { return rows[1][0]; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        }
+      ]
+    }
+  ]
+}

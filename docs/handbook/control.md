@@ -43,7 +43,37 @@ export function example(limit: int32): int32 {
 
 `break` leaves the loop and `continue` goes on with the next round. Both belong to the innermost loop; there are no labels.
 
-There is no `++`, no `do`, and no `for...of` yet.
+## for...of
+
+`for (const item of source)` goes through the values of an [array](arrays.md), a [list](lists.md), a [string](text.md) or a [sequence](sequences.md).
+
+```ts run example() = 60
+export function example(): int32 {
+    let sum = 0;
+    const row: int32[] = [10, 20, 30];
+    for (const item of row) sum += item;
+    return sum;
+}
+```
+
+The item is always `const` and has no written type. It is a borrow of the element, so nothing is copied. An array or a list cannot change until the loop has ended.
+
+```ts fails LOAN02
+export function example(row: mut<int32[]>): void {
+    for (const item of row) {
+        if (item === 0) row.pop();
+    }
+}
+```
+
+```errors
+if (item === 0) row.pop();
+                ^ LOAN02 A loan is used after its place changed, or outlives what it refers to.
+```
+
+A loop with an index can change the list, and can contain an `await`.
+
+There is no `++`, no `do` and no `for...in`.
 
 ## Loops and the compiler
 

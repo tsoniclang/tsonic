@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-const collections = 'import { FixedArray, Fin } from "tsonic/collections";';
 const pair = "function pair(a:mut<int32>, b:mut<int32>):void{a=b;}";
-const row = "let r=new FixedArray<int32, 2>(2,3);";
+const row = "let r:int32[2]=[2,3];";
 const maybe = "export function f(x:int32|null, y:int32|null):int32{";
 
 export function checkCollections(check, accepted) {
@@ -11,17 +10,16 @@ export function checkCollections(check, accepted) {
     const ok = text => accepted(run(text));
     const diagnostics = text => run(text).diagnostics.map(d => [d.code, text.slice(d.site.start, d.site.end)]);
     const codes = text => diagnostics(text).map(([code]) => code);
-    const inArray = body => collections + pair + "export function f(i:uint32):void{" + body + "}";
+    const inArray = body => pair + "export function f(i:uint32):void{" + body + "}";
 
-    test("collection constructors and factories use their own literal domains and reject bare heads", () => {
-        const use = expression => collections + "export function f():void{" + expression + ";}";
-        for (const expression of ["new FixedArray<uint32,1>(-1)", "Fin.from<2>(-1)"]) {
+    test("array literals and index factories use their own literal domains, and a bare name is rejected", () => {
+        const use = expression => "export function f():void{" + expression + ";}";
+        for (const expression of ["const a:uint32[1]=[-1]", "Index.from<2>(-1)"]) {
             assert.deepEqual(diagnostics(use(expression)), [["NUM01", "-1"]]);
         }
-        assert.deepEqual(diagnostics(use("new Fin<4>(2)")), [["CALL05", "Fin"]]);
-        assert.deepEqual(diagnostics(use("Fin<4>(2)")), [["BODY05", "Fin"], ["SIG03", "<4>"]]);
-        assert.deepEqual(diagnostics(use("FixedArray<uint32,1>(1)")), [["BODY05", "FixedArray"], ["SIG03", "<uint32,1>"]]);
-        assert.deepEqual(diagnostics(use("const name=Fin")), [["BODY05", "Fin"]]);
+        assert.deepEqual(diagnostics(use("new Index<4>(2)")), [["CALL05", "Index"]]);
+        assert.deepEqual(diagnostics(use("Index<4>(2)")), [["BODY05", "Index"], ["SIG03", "<4>"]]);
+        assert.deepEqual(diagnostics(use("const name=Index")), [["BODY05", "Index"]]);
     });
 
     test("a choice diagnostic keeps the grouping on each original operand", () => {
@@ -69,17 +67,19 @@ export function checkCollections(check, accepted) {
     });
 
     test("array extents, element modes and proved indices have distinct diagnostics", () => {
-        ok(inArray("let empty=new FixedArray<int32,0>();let flags=new FixedArray<boolean,2>();"));
+        ok(inArray("let empty=new int32[0]();let flags=new boolean[2]();"));
         ok(inArray(row + "pair(r[0],r[1]);"));
-        ok(inArray(row + "const k=Fin.from<2>(i);if(k!==null)r[k]=3;"));
+        ok(inArray(row + "const k=Index.from<2>(i);if(k!==null)r[k]=3;"));
         for (const [body, code] of [
-            ["let a=new FixedArray<int32,2>(4);", "CALL02"],
-            ["let a=new FixedArray<string,2>();", "CALL02"],
-            ["let a=new FixedArray<int32,2>(4,true);", "CALL03"],
-            ["let a=new FixedArray<int32,0>();a[0];", "INDEX01"],
+            ["let a:int32[2]=[4];", "CALL02"],
+            ["let a=new int32[2](4,5);", "CALL02"],
+            ["let a=new string[2]();", "CALL02"],
+            ["let a:int32[2]=[4,true];", "BODY02"],
+            ["let a=[];", "CALL06"],
+            ["let a:int32[0]=[];a[0];", "INDEX01"],
             [row + "const k:uint32=2;r[k];", "INDEX01"],
             [row + "let k=1;r[k];", "INDEX02"],
-            [row + "const k=Fin.from<3>(i);if(k!==null)r[k];", "INDEX02"],
+            [row + "const k=Index.from<3>(i);if(k!==null)r[k];", "INDEX02"],
             [row + "pair(r[0],r[0]);", "ACCESS03"],
             [row + "pair(r[0],r[i]);", "ACCESS03"],
             [row + "move(r[0]);", "MOVE01"],
@@ -87,7 +87,7 @@ export function checkCollections(check, accepted) {
     });
 
     test("an unknown subscript invalidates all overlapping facts but a distinct element keeps its fact", () => {
-        const prefix = collections + "export function f(i:uint32):int32{let a=new FixedArray<int32|null,2>(1,2);" +
+        const prefix = "export function f(i:uint32):int32{let a:(int32|null)[2]=[1,2];" +
             "if(a[0]===null)return 0;";
         ok(prefix + "a[1]=null;return a[0];}");
         assert.deepEqual(codes(prefix + "a[i]=null;return a[0];}"), ["BODY02"]);
@@ -114,9 +114,9 @@ export function checkCollections(check, accepted) {
     });
 
     test("an index holds its array and a write holds only the enclosing place", () => {
-        const matrix = collections + "type Row=FixedArray<int32,2>;" +
+        const matrix = "type Row=int32[2];" +
             "function edit(r:mut<Row>):uint32{r[0]=2;return 1;}" +
-            "export function f(a:mut<FixedArray<Row,2>>):int32{";
+            "export function f(a:mut<Row[2]>):int32{";
         ok(matrix + "return a[0][edit(a[1])];}");
         assert.deepEqual(codes(matrix + "return a[0][edit(a[0])];}"), ["ACCESS03"]);
         const point = "class P{x:int32;y:int32;constructor(){this.x=1;this.y=2;}}" +

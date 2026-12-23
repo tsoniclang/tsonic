@@ -3,8 +3,8 @@ import * as host from "@tsonic/host";
 import { describe, nameAll, state } from "../../bootstrap/statements.mjs";
 import { callAll } from "./emitted.mjs";
 
-export function build(api, { modules, roots, library, maps, prelude, limits, libraries = [], statements = [] }) {
-    const project = api.createProject(!library, prelude);
+export function build(api, { modules, roots, library, maps, limits, libraries = [], statements = [] }) {
+    const project = api.createProject(!library);
     api.limitSource(project, limits.modules, limits.bytes, limits.nodes, limits.diagnostics);
     api.limitAnalysis(project, limits.depth, limits.work, limits.instances);
     api.limitEvaluation(project, limits.evaluationSteps, limits.evaluationFrames, limits.evaluationBytes);

@@ -1,10 +1,11 @@
 import { Id } from "../base/id.js";
-import { bodyOfTarget, BuiltInTarget, builtLock, Call, EvaluationTarget, externalOfTarget } from "../core/call.js";
-import { Arithmetic, Bound, type Compute, Convert, Unary } from "../core/compute.js";
-import { Await, Start, Yield } from "../core/control.js";
+import { bodyOfTarget, BuiltInTarget, Call, EvaluationTarget, externalOfTarget } from "../core/call.js";
+import { Arithmetic, Bound, Compare, type Compute, Convert, Unary } from "../core/compute.js";
+import { Advance, Await, Start, Yield } from "../core/control.js";
 import type { Operation } from "../core/operation.js";
 import type { Slot } from "../core/slot.js";
 import { is, type ImplicitlyCopyable } from "../platform/core.js";
+import { positions } from "../types/operators.js";
 import { calleeOf, type Course } from "./course.js";
 
 // How control can go on from an operation that was reached.
@@ -30,6 +31,8 @@ export function computeFails(operation: Compute): boolean {
     if (is<Arithmetic>(operation)) return operation.fails;
     if (is<Unary>(operation)) return operation.fails;
     if (is<Convert>(operation)) return operation.fails;
+    // The texts of two positions can be different.
+    if (is<Compare>(operation)) return positions(operation.subject);
     return is<Bound>(operation) && operation.fails;
 }
 
@@ -38,7 +41,7 @@ function callOutcome(course: Course, row: Call): Outcome {
     const body = bodyOfTarget(target);
     if (body !== null) return new Outcome(course.effects.fails(body), course.effects.completes(body), false);
     if (is<EvaluationTarget>(target)) return new Outcome(false, true, false);
-    if (is<BuiltInTarget>(target)) return new Outcome(target.operation.same(builtLock), true, false);
+    if (is<BuiltInTarget>(target)) return new Outcome(target.operation.fails(row.inputs.count), true, false);
     const external = externalOfTarget(target);
     const fails = external === null || course.evidence.mayFail(external);
     // Only the type says something about another function value, an interface or an open target.
@@ -47,7 +50,7 @@ function callOutcome(course: Course, row: Call): Outcome {
 
 export function suspends(operation: Operation): boolean { return is<Start | Await | Yield>(operation); }
 
-// For an operation without blocks that is not a `Leave`.
+// For an operation that is no `Leave` and has no blocks except those at the end of a sequence.
 export function outcomeOf(course: Course, operation: Operation): Outcome {
     if (is<Call>(operation)) return callOutcome(course, operation);
     if (is<Compute>(operation)) return new Outcome(computeFails(operation), true, false);
@@ -56,5 +59,6 @@ export function outcomeOf(course: Course, operation: Operation): Outcome {
         const settles = !is<Id<Slot>>(task) || course.evidence.settles(course.body.rows.slots.at(task).type);
         return new Outcome(true, settles, true);
     }
+    if (is<Advance>(operation)) return new Outcome(true, true, false);
     return new Outcome(false, true, suspends(operation));
 }

@@ -2,7 +2,7 @@ import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import { Block } from "../core/block.js";
 import type { BodyRows } from "../core/body.js";
-import { Choose, Loop, Protect, Scope } from "../core/control.js";
+import { Advance, Choose, Loop, Protect, Scope } from "../core/control.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import { is, move, type mut, type uint32 } from "../platform/core.js";
@@ -48,7 +48,8 @@ export function blocksOf(operation: Operation): List<Block> {
     else if (is<Choose>(operation)) {
         appendRow(result, operation.yes);
         appendRow(result, operation.no);
-    } else if (is<Loop>(operation)) {
+    } else if (is<Advance>(operation)) appendRow(result, operation.end);
+    else if (is<Loop>(operation)) {
         appendRow(result, operation.body);
         appendRow(result, operation.step);
     } else if (is<Protect>(operation)) {

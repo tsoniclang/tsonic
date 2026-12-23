@@ -147,7 +147,9 @@ Use the selected application key and the node together to identify an answer. In
 
 ### Open ownership
 
-A value of an unknown type `T` or an application `F<T>` might need explicit completion. A copy permission does not discharge that duty. So a template cannot drop such a value. The instance asks again with the projected types.
+A value of an unknown type `T` or an application `F<T>` might need explicit completion. So a template cannot drop such a value. The instance asks again with the projected types.
+
+A class that may be copied never has to be finished. So with `T extends Copyable` a template can drop and overwrite a value of `T`. It counts as a value that has to be released, because the class can have a hook. With `T extends ImplicitlyCopyable` there is no release either. The loans and the rules for threads stay as they are for every `T`. An arm of a union without a value owes nothing for any `T` ([part 3](03-ownership.md), section 2).
 
 **Where the duty goes.** A value has to be finished if its class has a `@finish` method, or if it owns a value that has to be finished. In some places nobody can finish a value any more. Putting it there is refused. For a value of an unknown type the instance decides that.
 
@@ -163,9 +165,9 @@ A loan, a `Weak` and a `Guard` do not own what they refer to, so they have no du
 
 ### Lengths and indices
 
-In `a[0]` on `FixedArray<int32, N>`, the open body compares an ordinary index with a `StaticConstant(uint32, N)`. The same length operand serves `Fin.from<N>(i)`. Neither test can assume the length. Resolve the operand against the applied environment, then check the known index and the size of every explicit initializer. For `N = 0`, the first example gives INDEX01 on `0` with `a` and the call that supplied the length as the related sites, in that order. For `N = 1` the index is in range. A runtime index still needs a check. Only a scalar constant can enter the program for this term.
+In `a[0]` on `int32[N]`, the open body compares an ordinary index with a `StaticConstant(uint32, N)`. The same length operand serves `Index.from<N>(i)`. Neither test can assume the length. Resolve the operand against the applied environment, then check the known index and the size of every explicit initializer. For `N = 0`, the first example gives INDEX01 on `0` with `a` and the call that supplied the length as the related sites, in that order. For `N = 1` the index is in range. A runtime index still needs a check. Only a scalar constant can enter the program for this term.
 
-For a count mismatch that depends on specialization, CALL02 points at the construction and relates the first call that requested that closed key. Carry this site across forwarding in a template. It has no part in key equality. A count already known in the source continues to relate the constructor head.
+For a count mismatch that depends on specialization, CALL02 points at the construction and relates the first call that requested that closed key. Carry this site across forwarding in a template. It has no part in key equality. A count already known in the source has no related place.
 
 ### Calculated operands
 

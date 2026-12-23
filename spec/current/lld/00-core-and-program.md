@@ -20,8 +20,8 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/place | `Place`, the union `Step`, `Operand`, `Taken` | whether an access is allowed |
 | core/transfer | `Move`, `Copy`, `Borrow`, `Write` | |
 | core/compute | `Arithmetic`, `Unary`, `Compare`, `Not`, `Convert`, `Bound`, `Test` | the shared descriptors and arithmetic in `types` |
-| core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen` | layout of a target |
-| core/call | `Call`, the union `Target`, `BuiltIn` | choosing a target |
+| core/build | `Begin`, `Complete`, `ArrayBuild`, `ArrayFill`, `ClosureBuild`, `InterfaceBuild`, `Widen`, `Join` | layout of a target |
+| core/call | `Call`, the union `Target` | choosing a target |
 | core/control | `Scope`, `Choose`, `Loop`, `Protect`, `Leave`, `Start`, `Await`, `Yield` | |
 | core/operation | the union `Operation`, and which operation can fail by itself | |
 | core/block | `Block`: operations in order | |
@@ -56,7 +56,7 @@ A **slot** is storage of one body.
 
 | `Slot` field | Meaning |
 | --- | --- |
-| role | `InputSlot(position)`, `LocalSlot`, `TemporarySlot`, `CaptureSlot(position)` or `ResultSlot`. The error of a handler is a local, or a temporary if it has no name. The `Protect` names it. |
+| role | `InputSlot(position)`, `LocalSlot`, `TemporarySlot`, `LoopSlot`, `CaptureSlot(position)` or `ResultSlot`. A `LoopSlot` is what a [loop over values](15-iteration-and-async.md#how-the-frontend-does-it) keeps from round to round: its source, the number of its elements and its index. A loan in it is certain until its scope ends. The error of a handler is a local, or a temporary if it has no name. The `Protect` names it. |
 | type | type of the value, or of the referent if the slot holds a loan |
 | content | the passing mode of part 1: owned, or a loan for reading or for changing |
 | name | `SlotName { text, origin }`: the written name and its declaration. Null for a slot that has no name in the source. |
@@ -69,7 +69,7 @@ A **place** is a root and steps: `Place { root, steps, type }`. The root is a sl
 | `Step` | From | To |
 | --- | --- | --- |
 | `FieldStep(position)` | object | the field at this position of its class |
-| `ElementStep(index)` | fixed array | element. The index is a constant or a slot, and was checked before. |
+| `ElementStep(index)` | array or list | element. The index is a constant or a slot, and was checked before. |
 | `ArmStep(arm)` | union whose active arm is known | its payload |
 | `TargetStep` | slot or field that holds a loan | the referent |
 | `PayloadStep` | `Shared` or guard | the value inside |
@@ -81,9 +81,9 @@ There are two kinds of input to an operation:
 - `Operand`: a place or a constant. The operation reads it at the moment when it runs.
 - `Taken`: a temporary or a constant. The operation takes it: an owner in it now belongs to the operation, a loan in it is used. A named place is never taken directly; a `Move`, `Copy` or `Borrow` into a temporary comes first. A constant can stand where a loan for reading is expected.
 
-A temporary is written once on every path and taken once at most.
+A temporary is written once on every path and taken once at most. A `LoopSlot` can be written again in the next round.
 
-A `StaticConstant(type, term)` belongs only to a template. The type is the domain of the operand, for example `uint32`. The term is the interned static argument, for example the binder `N` in `FixedArray<int32, N>`. A proof of an open body has no bits for it. It supplies no known index or truth value. Before a closed body enters verification, relocation projects the term and replaces the constant with a `ScalarConstant` of that domain. A remaining open term is an internal error.
+A `StaticConstant(type, term)` belongs only to a template. The type is the domain of the operand, for example `uint32`. The term is the interned static argument, for example the binder `N` in `int32[N]`. A proof of an open body has no bits for it. It supplies no known index or truth value. Before a closed body enters verification, relocation projects the term and replaces the constant with a `ScalarConstant` of that domain. A remaining open term is an internal error.
 
 ## 3. Operations
 
@@ -99,7 +99,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `Unpin` | pin: Slot | takes the pin. A target does nothing for it. | |
 | `Arithmetic` | result, operator, domain, policy, left, right, fails | two operands of one domain. The right operand of a shift has its own domain. | if `fails` |
 | `Unary` | result, operator, domain, policy, operand, fails | | if `fails` |
-| `Compare` | result, operator, subject, left, right | subject: a numeric domain, boolean, text or identity | |
+| `Compare` | result, operator, subject, left, right | subject: a numeric domain, boolean, text, position or identity | for positions: if their texts are different |
 | `Not` | result, operand | | |
 | `Convert` | result, from, to, rule, policy, operand, fails | | if `fails`. Typing decides it for these three from [what it knows about the operands](08-failure.md#2-which-operations-can-fail). |
 | `Bound` | index, length, fails | continues only if the index is below the length | until proved in range |
@@ -111,10 +111,12 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `ClosureBuild` | result, body, captures | `Capture { value: Taken, source: Place, use: Origin }`: the value came from the source by `Move`, `Copy` or `Borrow`, and `use` is a use of it in the arrow | |
 | `InterfaceBuild` | result, delivery, value, access | the value itself or a loan of it, seen through the interface | |
 | `Widen` | result, from, to, value | converts the possible arms of a value to the destination union | |
+| `Join` | result, parts: Run of Taken | one text from several parts. A chain of `+` between texts is one `Join`, and so is a template. A part is a text, a number or a truth value that was computed before, and it is not made into a text first. So the order of evaluation does not change, and a target can measure all parts before it copies. | |
 | `Call` | result or null, target, inputs: Run of Taken | the receiver is the first input. The target is evaluated before the inputs. | by target |
 | `Start` | | only in a body of the form sequence, after the inputs are owned and before the first statement. Waits for the first request. If the sequence is closed before that, the `closed` edge releases the inputs. | |
 | `Await` | result or null, task: Taken | | yes |
 | `Yield` | value: Taken | | |
+| `Advance` | result, sequence: Slot, end: Block | asks for the next item. The operation takes the sequence. With an item it gives the sequence back and goes on after the block. At the end, the block `end` runs without the sequence. It contains a `Leave` as its last operation. | yes. The sequence is gone. |
 | `Scope` | body: Block | owns the slots that name it. Every way out releases what is still owned. | |
 | `Choose` | test: Operand, yes, no | both write the result slot, if there is one | |
 | `Loop` | body, step | repeats until a `Leave` | |
@@ -149,7 +151,7 @@ Not in core: a load of a constant, because a constant is an operand; `while`, `f
 | `RequirementTarget` | Head of the selected bound, receiver type, requirement declaration, method arguments and projected signature. This target exists only inside a proof. |
 | `EvaluationTarget` | a compile-time request that depends on open types |
 
-Built in: create `Shared`, `Atomic`, `Mutex` and `Error`; `weaken`, `upgrade`, `load`, `store`, `lock`. Releasing a guard or an owner is not a call but part of a release.
+Built in, one constant each in `types/operations`: create `Shared`, `Atomic`, `Mutex` and `Error`; `error text`; `weaken`, `upgrade`, `load`, `store`, `lock`; for [lists](17-arrays.md#8-the-frontend) `count`, `add`, `pop`, `remove`, `clear`, `reserve`, `resize` and `join`; for [texts and positions](18-text-and-maps.md#5-how-the-frontend-does-it) the members in the tables there, and `units`, `code at` and `width` for a loop over characters. The type of `parse` is the number that it gives. Releasing a guard or an owner is not a call but part of a release.
 
 The [template table](05-generics.md#5-from-a-template-to-an-instance) can hold a selected declaration applied to symbolic arguments. An instance substitutes those arguments and maps the id to the closed program table. An id in a published body always denotes a closed instance.
 
@@ -174,7 +176,7 @@ A full expression that owns temporaries has a `Scope` of its own.
 
 ## 5. Releases
 
-**Edges.** Control leaves an operation by an `Edge { operation, way }`. The ways are `completed`, `failed`, `closed` while suspended, `left` for a `Leave`, `released` if a release after the operation ended with an error, and `yes` and `no` into the blocks of a `Choose`. The end of a scope is the `completed` edge of its last operation. Everything that depends on how control got somewhere names edges, not operations: a call that failed did not produce its result, and a branch can end without having stored anything.
+**Edges.** Control leaves an operation by an `Edge { operation, way }`. The ways are `completed`, `failed`, `closed` while suspended, `left` for a `Leave`, `released` if a release after the operation ended with an error, `yes` and `no` into the blocks of a `Choose`, and `ended` into the block of an `Advance`. The end of a scope is the `completed` edge of its last operation. Everything that depends on how control got somewhere names edges, not operations: a call that failed did not produce its result, and a branch can end without having stored anything.
 
 `Release { place, type, when, plain }`
 

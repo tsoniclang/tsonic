@@ -83,7 +83,7 @@ export interface Wanted {
     readonly rows: readonly WantedRow[];
 }
 
-export function createProject(application: boolean, prelude: boolean): SourceProject;
+export function createProject(application: boolean): SourceProject;
 export function limitSource(project: SourceProject, modules: number, bytes: number, nodes: number, diagnostics: number): void;
 export function limitAnalysis(project: SourceProject, depth: number, work: number, instances: number): void;
 export function limitEvaluation(project: SourceProject, steps: number, frames: number, bytes: number): void;

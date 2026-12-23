@@ -44,7 +44,7 @@ export function add(project: SourceProject, { key, bytes, logical, diagnostic }:
 // A list of roots makes a library, a single key an application.
 export function projectOf(roots: ModuleKey | readonly ModuleKey[], modules: readonly ModuleText[], limits: Limits = {}): SourceProject {
     const application = roots instanceof ModuleKey;
-    const project = createProject(application, true);
+    const project = createProject(application);
     limit(project, limits);
     for (const module of modules) add(project, module);
     for (const key of application ? [roots] : roots) addRoot(project, key.instance, key.module);

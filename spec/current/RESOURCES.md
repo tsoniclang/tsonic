@@ -68,6 +68,32 @@ When a closure owns a view whose hook may read its backing, releasing
 the environment also needs that backing. Preserve this requirement through
 later moves of the closure and replacement of the owning slot.
 
+### Values with many elements
+
+This section is the only definition of the order in which arrays, lists and
+maps release what they own.
+
+| What happens | What is released, and in which order |
+| --- | --- |
+| an array, a list or a map ends, or is replaced as a whole | every element, from the last to the first |
+| `list.clear()`, `map.clear()` | the same |
+| `list.resize(count, value)` with a smaller count | the elements from the last one down to position `count`. The others are not touched. |
+| `list[i] = value`, `map.set(key, value)` for a key that is there | the old element or value, before the new one is installed. The place in the order stays. |
+| `list.pop()`, `list.remove(i)`, `map.remove(key)` | nothing. The caller owns the value that comes out. The later elements of a list move down by one place and keep their order. |
+| `list.add(value)`, `list.reserve(count)`, growing with `resize` | nothing. Existing elements can get another address. That is not an end of their life and runs no hook. |
+
+The order of a map is the order of insertion. A key that is removed and
+inserted again comes last. For an entry the value is released before the key.
+
+An element is no longer part of the list at the moment when its release
+begins. If a release fails, because the element owns a task or a sequence,
+the remaining elements of the same operation are still released, in the
+same order, and then the error goes on as after any other release.
+
+Getting no more memory for a list, a text or a map ends the program, as
+for every other object. It is not an error of the language. So `add`,
+`reserve` and `resize` have no error exit, and no list is left half grown.
+
 ## Failure and control flow
 
 Use ordinary `throw` with an owned library `Error`, `try`, optional `catch`
@@ -75,6 +101,24 @@ and optional `finally` (at least one). The catch binding owns the error.
 Language faults such as bounds failure and lock reentry enter the same
 error path with a defined category and originating operation. No arbitrary
 foreign object or string throw. A provider must define its error translation.
+
+`error.message` is the text of an error, a `string` of its own. Reading it
+lends nothing and runs no code of a library. Nobody can change it, and an
+error has no other field. `new Error(text)` has the text that it was given.
+A language fault has a fixed text, the same on every target:
+
+| Fault | Text |
+| --- | --- |
+| an index is outside | `The index is out of range` |
+| division by zero, or its remainder | `Division by zero` |
+| a conversion that does not fit | `The value does not fit the type` |
+| a shift by the width of the type or more | `The shift count is out of range` |
+| `checked` arithmetic that does not fit | `The result does not fit the type` |
+| a lock that its owner takes again | `The lock is already held` |
+
+The text stays the same through `catch`, a new `throw`, `finally` and an
+evaluation in the compiler. An `Error` itself cannot be a constant.
+
 Process termination, host resource exhaustion and corrupted foreign state
 are not ordinary language exits. No guarantee of recovery from those events.
 

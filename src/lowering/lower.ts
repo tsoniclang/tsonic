@@ -18,8 +18,8 @@ import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "
 import type { NodeId } from "../syntax/node.js";
 import { BodyResult, type TypedBody, type TypedRows } from "../typing/body.js";
 import { ArrowValue, type ExpressionId, type TypedExpression } from "../typing/expressions.js";
-import { Branch, Break, Combine, Continue, Declaration, Evaluation, type Handler, Loop, Protect, Return, Sequence, type StatementId,
-    Store, Throw, Update, Yielding } from "../typing/statements.js";
+import { Branch, Break, Combine, Continue, Declaration, Evaluation, type Handler, Iteration, Loop, Protect, Relaying, Return, Sequence,
+    type StatementId, Store, Throw, Extend, Update, Yielding } from "../typing/statements.js";
 import { Arrows, enclosed } from "./closures.js";
 import { begin } from "./construction.js";
 import { assign } from "./assignment.js";
@@ -27,6 +27,7 @@ import { predicate } from "./conditions.js";
 import { discard, expression, granted } from "./expressions.js";
 import { caught, thrown } from "./failure.js";
 import { type Enclosed, Frame, Numbers, Surroundings, type Targets } from "./frame.js";
+import { relay, Walk } from "./iteration.js";
 import { guard, jump } from "./loops.js";
 import { give, start } from "./suspension.js";
 import { widen } from "./unions.js";
@@ -94,6 +95,14 @@ function iteration(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Loo
     frame.emit(origin, new Repeat(loop, body, step));
     const block = frame.end();
     frame.emit(origin, new Scope(scope, block));
+}
+
+function visited(frame: mut<Frame>, rows: TypedRows, node: NodeId, action: Iteration): void {
+    const walk = Walk.open(frame, rows, node, action.source, action.bound);
+    if (walk === null) return;
+    walk.item(frame, rows, action.item);
+    statement(frame, rows, action.body);
+    if (!frame.stopped()) walk.close(frame);
 }
 
 // A part of a protected region is one scope.
@@ -181,7 +190,7 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
         if (frame.stopped()) return;
         const block = frame.end();
         frame.emit(new Origin(row.node, roleWritten), new Scope(scope, block));
-    } else if (is<Declaration | Store | Update | Combine>(action)) assign(frame, rows, row.node, action);
+    } else if (is<Declaration | Store | Update | Extend | Combine>(action)) assign(frame, rows, row.node, action);
     else if (is<Evaluation>(action)) {
         frame.beginExpression();
         discard(frame, rows, action.expression);
@@ -190,6 +199,8 @@ function statement(frame: mut<Frame>, rows: TypedRows, id: StatementId): void {
     else if (is<Return>(action)) returned(frame, rows, row.node, action);
     else if (is<Branch>(action)) branch(frame, rows, action);
     else if (is<Loop>(action)) iteration(frame, rows, row.node, action);
+    else if (is<Iteration>(action)) visited(frame, rows, row.node, action);
+    else if (is<Relaying>(action)) relay(frame, rows, row.node, action);
     else if (is<Throw>(action)) thrown(frame, rows, row.node, action);
     else if (is<Yielding>(action)) {
         frame.beginExpression();

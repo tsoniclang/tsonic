@@ -6,7 +6,6 @@
         {
           "name": "drop-hook-takes-only-mutable-1",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @drop a(this: mut<A>): void {} }",
             "export function main(): void {}"
           ],
@@ -15,52 +14,56 @@
         {
           "name": "drop-hook-takes-only-mutable-2",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @drop a(): void {} }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "DROP01", "at": "@drop", "start": 80, "end": 85, "related": [{ "at": "A", "start": 76, "end": 77 }] }]
+          "refused": [
+            { "code": "DROP01", "at": "@drop", "start": 10, "end": 15, "related": [{ "at": "A", "start": 6, "end": 7 }] }
+          ]
         },
         {
           "name": "drop-hook-takes-only-mutable-3",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @drop a(this: owned<A>): void {} }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "DROP01", "at": "@drop", "start": 80, "end": 85, "related": [{ "at": "A", "start": 76, "end": 77 }] }]
+          "refused": [
+            { "code": "DROP01", "at": "@drop", "start": 10, "end": 15, "related": [{ "at": "A", "start": 6, "end": 7 }] }
+          ]
         },
         {
           "name": "drop-hook-takes-only-mutable-4",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @drop a(this: mut<A>): int32 { return 1; } }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "DROP01", "at": "@drop", "start": 80, "end": 85, "related": [{ "at": "A", "start": 76, "end": 77 }] }]
+          "refused": [
+            { "code": "DROP01", "at": "@drop", "start": 10, "end": 15, "related": [{ "at": "A", "start": 6, "end": 7 }] }
+          ]
         },
         {
           "name": "drop-hook-takes-only-mutable-5",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @drop a(this: mut<A>, n: int32): void {} }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "DROP01", "at": "@drop", "start": 80, "end": 85, "related": [{ "at": "A", "start": 76, "end": 77 }] }]
+          "refused": [
+            { "code": "DROP01", "at": "@drop", "start": 10, "end": 15, "related": [{ "at": "A", "start": 6, "end": 7 }] }
+          ]
         },
         {
           "name": "drop-hook-takes-only-mutable-6",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @drop a<T>(this: mut<A>): void {} }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "DROP01", "at": "@drop", "start": 80, "end": 85, "related": [{ "at": "A", "start": 76, "end": 77 }] }]
+          "refused": [
+            { "code": "DROP01", "at": "@drop", "start": 10, "end": 15, "related": [{ "at": "A", "start": 6, "end": 7 }] }
+          ]
         },
         {
           "name": "drop-hook-takes-only-mutable-7",
           "source": [
-            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "function work(log: mut<Log>): void { { const a = new Mark(log, 1); } log.n = log.n * 10 + 2; }",
@@ -68,9 +71,7 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "gives": 12 }
-          ]
+          "calls": [{ "call": "f", "gives": 12 }]
         }
       ]
     },
@@ -80,52 +81,56 @@
         {
           "name": "finish-method-takes-only-owned-1",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @finish a(): void {} }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "FINISH01", "at": "@finish", "start": 80, "end": 87, "related": [{ "at": "A", "start": 76, "end": 77 }] }]
+          "refused": [
+            { "code": "FINISH01", "at": "@finish", "start": 10, "end": 17, "related": [{ "at": "A", "start": 6, "end": 7 }] }
+          ]
         },
         {
           "name": "finish-method-takes-only-owned-2",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @finish a(this: mut<A>): void {} }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "FINISH01", "at": "@finish", "start": 80, "end": 87, "related": [{ "at": "A", "start": 76, "end": 77 }] }]
+          "refused": [
+            { "code": "FINISH01", "at": "@finish", "start": 10, "end": 17, "related": [{ "at": "A", "start": 6, "end": 7 }] }
+          ]
         },
         {
           "name": "finish-method-takes-only-owned-3",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @finish a(this: owned<A>): int32 { return 1; } }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "FINISH01", "at": "@finish", "start": 80, "end": 87, "related": [{ "at": "A", "start": 76, "end": 77 }] }]
+          "refused": [
+            { "code": "FINISH01", "at": "@finish", "start": 10, "end": 17, "related": [{ "at": "A", "start": 6, "end": 7 }] }
+          ]
         },
         {
           "name": "finish-method-takes-only-owned-4",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @finish a(this: owned<A>, n: int32): void {} }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "FINISH01", "at": "@finish", "start": 80, "end": 87, "related": [{ "at": "A", "start": 76, "end": 77 }] }]
+          "refused": [
+            { "code": "FINISH01", "at": "@finish", "start": 10, "end": 17, "related": [{ "at": "A", "start": 6, "end": 7 }] }
+          ]
         },
         {
           "name": "finish-method-takes-only-owned-5",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @finish a<T>(this: owned<A>): void {} }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "FINISH01", "at": "@finish", "start": 80, "end": 87, "related": [{ "at": "A", "start": 76, "end": 77 }] }]
+          "refused": [
+            { "code": "FINISH01", "at": "@finish", "start": 10, "end": 17, "related": [{ "at": "A", "start": 6, "end": 7 }] }
+          ]
         },
         {
           "name": "finish-method-takes-only-owned-6",
           "source": [
-            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Tx { log: mut<Log, log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 5; } @finish end(this: owned<Tx>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "function work(log: mut<Log>): void { const t = new Tx(log); move(t).end(); }",
@@ -133,9 +138,7 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "gives": 5 }
-          ]
+          "calls": [{ "call": "f", "gives": 5 }]
         }
       ]
     },
@@ -145,7 +148,6 @@
         {
           "name": "class-has-one-drop-hook-1",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @finish b(this: owned<A>): void {} @finish c(this: owned<A>): void {} }",
             "export function main(): void {}"
           ],
@@ -154,58 +156,56 @@
         {
           "name": "class-has-one-drop-hook-2",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @drop a(this: mut<A>): void {} @drop c(this: mut<A>): void {} }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "DROP01", "at": "@drop", "start": 111, "end": 116, "related": [{ "at": "@drop a(this: mut<A>): void {}", "start": 80, "end": 110 }] }
+            { "code": "DROP01", "at": "@drop", "start": 41, "end": 46, "related": [{ "at": "@drop a(this: mut<A>): void {}", "start": 10, "end": 40 }] }
           ]
         },
         {
           "name": "class-has-one-drop-hook-3",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @drop a(this: mut<A>): void {} @finish b(this: owned<A>): void {} }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH01", "at": "@finish", "start": 111, "end": 118, "related": [{ "at": "@drop a(this: mut<A>): void {}", "start": 80, "end": 110 }] }
+            { "code": "FINISH01", "at": "@finish", "start": 41, "end": 48, "related": [{ "at": "@drop a(this: mut<A>): void {}", "start": 10, "end": 40 }] }
           ]
         },
         {
           "name": "class-has-one-drop-hook-4",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @finish b(this: owned<A>): void {} @drop a(this: mut<A>): void {} }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "DROP01", "at": "@drop", "start": 115, "end": 120, "related": [{ "at": "@finish b(this: owned<A>): void {}", "start": 80, "end": 114 }] }
+            { "code": "DROP01", "at": "@drop", "start": 45, "end": 50, "related": [{ "at": "@finish b(this: owned<A>): void {}", "start": 10, "end": 44 }] }
           ]
         },
         {
           "name": "class-has-one-drop-hook-5",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "@reference class A { @drop a(this: mut<A>): void {} }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "DROP01", "at": "@drop", "start": 91, "end": 96, "related": [{ "at": "A", "start": 87, "end": 88 }] }]
+          "refused": [
+            { "code": "DROP01", "at": "@drop", "start": 21, "end": 26, "related": [{ "at": "A", "start": 17, "end": 18 }] }
+          ]
         },
         {
           "name": "class-has-one-drop-hook-6",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "@reference class A { @finish b(this: owned<A>): void {} }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "FINISH01", "at": "@finish", "start": 91, "end": 98, "related": [{ "at": "A", "start": 87, "end": 88 }] }]
+          "refused": [
+            { "code": "FINISH01", "at": "@finish", "start": 21, "end": 28, "related": [{ "at": "A", "start": 17, "end": 18 }] }
+          ]
         },
         {
           "name": "class-has-one-drop-hook-7",
           "source": [
-            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Tx { log: mut<Log, log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 5; } @finish keep(this: owned<Tx>): void { this.log.n = 1; } @finish undo(this: owned<Tx>): void { this.log.n = 2; } }",
             "function work(log: mut<Log>, keep: boolean): void { const t = new Tx(log); if (keep) move(t).keep(); else move(t).undo(); }",
@@ -213,10 +213,7 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [true], "gives": 1 },
-            { "call": "f", "with": [false], "gives": 2 }
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 2 }]
         }
       ]
     },
@@ -226,34 +223,36 @@
         {
           "name": "drop-hook-cannot-be-called-1",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @drop end(this: mut<A>): void {} early(this: mut<A>): void { this.end(); } }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "DROP02", "at": "end", "start": 146, "end": 149, "related": [{ "at": "end", "start": 86, "end": 89 }] }]
+          "refused": [
+            { "code": "DROP02", "at": "end", "start": 76, "end": 79, "related": [{ "at": "end", "start": 16, "end": 19 }] }
+          ]
         },
         {
           "name": "drop-hook-cannot-be-called-2",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @drop end(this: mut<A>): void {} } function f(x: mut<A>): void { x.end(); }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "DROP02", "at": "end", "start": 147, "end": 150, "related": [{ "at": "end", "start": 86, "end": 89 }] }]
+          "refused": [
+            { "code": "DROP02", "at": "end", "start": 77, "end": 80, "related": [{ "at": "end", "start": 16, "end": 19 }] }
+          ]
         },
         {
           "name": "drop-hook-cannot-be-called-3",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class A { @drop end(this: mut<A>): void {} } function f(x: mut<A>): void { const g = x.end; }",
             "export function main(): void {}"
           ],
-          "refused": [{ "code": "DROP02", "at": "end", "start": 157, "end": 160, "related": [{ "at": "end", "start": 86, "end": 89 }] }]
+          "refused": [
+            { "code": "DROP02", "at": "end", "start": 87, "end": 90, "related": [{ "at": "end", "start": 16, "end": 19 }] }
+          ]
         },
         {
           "name": "drop-hook-cannot-be-called-4",
           "source": [
-            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } note(this: mut<Mark>): void { this.log.n = this.log.n * 10 + 9; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "function work(log: mut<Log>): void { let a = new Mark(log, 1); a.note(); }",
@@ -261,9 +260,7 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "gives": 91 }
-          ]
+          "calls": [{ "call": "f", "gives": 91 }]
         }
       ]
     },
@@ -273,24 +270,22 @@
         {
           "name": "finish-method-cannot-give-receiver-1",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class Tx { @finish end(this: owned<Tx>): void { sink(move(this)); } }",
             "function sink(t: owned<Tx>): void { move(t).end(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH03", "at": "this", "start": 128, "end": 132, "related": [{ "at": "@finish end(this: owned<Tx>): void { sin…", "start": 81, "end": 137 }] }
+            { "code": "FINISH03", "at": "this", "start": 58, "end": 62, "related": [{ "at": "@finish end(this: owned<Tx>): void { sin…", "start": 11, "end": 67 }] }
           ]
         },
         {
           "name": "finish-method-cannot-give-receiver-2",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class Tx { @finish a(this: owned<Tx>): void { move(this).b(); } @finish b(this: owned<Tx>): void {} }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH03", "at": "this", "start": 121, "end": 125, "related": [{ "at": "@finish a(this: owned<Tx>): void { move(…", "start": 81, "end": 133 }] }
+            { "code": "FINISH03", "at": "this", "start": 51, "end": 55, "related": [{ "at": "@finish a(this: owned<Tx>): void { move(…", "start": 11, "end": 63 }] }
           ]
         }
       ]
@@ -301,7 +296,6 @@
         {
           "name": "finish-method-cannot-replace-receiver-1",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class Tx { n: int32; constructor() { this.n = 0; } @finish end(this: owned<Tx>): void { reset(this); } }",
             "function reset(t: mut<Tx>): void { t.n = 1; }",
             "export function main(): void {}"
@@ -311,32 +305,29 @@
         {
           "name": "finish-method-cannot-replace-receiver-2",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class Tx { n: int32; constructor() { this.n = 0; } @finish end(this: owned<Tx>): void { reset(this); } }",
             "function reset(t: mut<Tx>): void { t = new Tx(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "t = new Tx()", "start": 210, "end": 222, "related": [{ "at": "t: mut<Tx>", "start": 190, "end": 200 }] }
+            { "code": "FINISH02", "at": "t = new Tx()", "start": 140, "end": 152, "related": [{ "at": "t: mut<Tx>", "start": 120, "end": 130 }] }
           ]
         },
         {
           "name": "finish-method-cannot-replace-receiver-3",
           "source": [
-            "import { type int32, type mut, type owned, move } from \"tsonic/core\";",
             "class Tx { n: int32; constructor() { this.n = 0; } @finish end(this: owned<Tx>): void { reset(this); } }",
             "function reset(t: mut<Tx>): void { again(t); }",
             "function again(t: mut<Tx>): void { t = new Tx(); }",
             "export function main(): void {}"
           ],
           "refused": [
-            { "code": "FINISH02", "at": "t = new Tx()", "start": 257, "end": 269, "related": [{ "at": "t: mut<Tx>", "start": 237, "end": 247 }] }
+            { "code": "FINISH02", "at": "t = new Tx()", "start": 187, "end": 199, "related": [{ "at": "t: mut<Tx>", "start": 167, "end": 177 }] }
           ]
         },
         {
           "name": "finish-method-cannot-replace-receiver-4",
           "source": [
-            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Tx { log: mut<Log, log>; n: int32; constructor(log: mut<Log>) { this.log = log; this.n = 5; } @finish end(this: owned<Tx>): void { reset(this); this.log.n = this.n; } }",
             "function reset(t: mut<Tx>): void { t.n = t.n + 1; }",
@@ -345,9 +336,7 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "gives": 6 }
-          ]
+          "calls": [{ "call": "f", "gives": 6 }]
         }
       ]
     },
@@ -357,7 +346,6 @@
         {
           "name": "drop-hook-runs-once-1",
           "source": [
-            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "function work(one: mut<Log>, two: mut<Log>): void { const a = new Mark(one, 1); const b = new Mark(two, 2); }",
@@ -365,14 +353,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "gives": 102 }
-          ]
+          "calls": [{ "call": "f", "gives": 102 }]
         },
         {
           "name": "drop-hook-runs-once-2",
           "source": [
-            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "function work(log: mut<Log>): void { const a = new Mark(log, 1); { const b = move(a); } log.n = log.n * 10 + 2; }",
@@ -380,14 +365,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "gives": 12 }
-          ]
+          "calls": [{ "call": "f", "gives": 12 }]
         },
         {
           "name": "drop-hook-runs-once-3",
           "source": [
-            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "function take(a: owned<Mark>, n: int32): int32 { return a.n + n; }",
@@ -396,14 +378,11 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "with": [3], "gives": 601 }
-          ]
+          "calls": [{ "call": "f", "with": [3], "gives": 601 }]
         },
         {
           "name": "drop-hook-runs-once-4",
           "source": [
-            "import { type int32, type mut, type borrow, type owned, move } from \"tsonic/core\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; n: int32; constructor(log: mut<Log>, n: int32) { this.log = log; this.n = n; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + this.n; } }",
             "class Two { a: Mark; n: int32; constructor(log: mut<Log>) { this.a = new Mark(log, 1); this.n = 7; } }",
@@ -412,9 +391,7 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            { "call": "f", "gives": 701 }
-          ]
+          "calls": [{ "call": "f", "gives": 701 }]
         }
       ]
     }

@@ -1,0 +1,87 @@
+{
+  "rules": [
+    {
+      "rule": "A list type has empty brackets",
+      "cases": [
+        {
+          "name": "a-local-a-field-a-parameter-and-a-result",
+          "source": [
+            "class Row { cells: float64[]; constructor() { this.cells = [1, 2]; } }",
+            "export function run(a: int32[], i: uint32): string[] { const row = new Row(); return row.cells[0] > 0.0 && a[i] === 1 ? [\"x\"] : []; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "lists-of-arrays-and-arrays-of-lists",
+          "source": "export function run(a: int32[][], b: int32[][3], c: int32[3][]): int32 { return a[0][1] + b[0][0] + c[0][2]; }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-union-around-a-list-and-in-a-list",
+          "source": "export function run(a: int32[] | null, b: (int32 | null)[]): int32 { return (a === null ? 0 : a[0]) + (b[0] ?? 1); }",
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-list-and-an-array-are-different-types",
+          "source": "export function run(a: owned<int32[]>): int32[3] { return a; }",
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "a", "start": 58, "end": 59, "related": [{ "at": "a: owned<int32[]>", "start": 20, "end": 37 }], "expected": "ImplicitlyCopyable", "actual": "List" }
+          ]
+        },
+        {
+          "name": "a-class-with-a-list-of-itself",
+          "source": [
+            "class Node { children: Node[]; name: string; constructor(name: string) { this.children = []; this.name = name; } }",
+            "export function run(): uint32 { let root = new Node(\"root\"); root.children.add(new Node(\"first\")); root.children[0].children.add(new Node(\"second\")); return root.children[0].children.count; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "an-array-of-itself-has-no-size",
+          "source": "class Node { children: Node[2]; constructor(a: owned<Node[2]>) { this.children = move(a); } }",
+          "library": true,
+          "refused": [
+            { "code": "SIG06", "at": "Node[2]", "start": 23, "end": 30, "related": [{ "at": "Node", "start": 6, "end": 10 }] }
+          ]
+        },
+        {
+          "name": "two-classes-with-lists-of-each-other",
+          "source": [
+            "class Left { rights: Right[]; constructor() { this.rights = []; } }",
+            "class Right { lefts: Left[]; constructor() { this.lefts = []; } }",
+            "export function run(): uint32 { let a = new Left(); a.rights.add(new Right()); return a.rights.count; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "a-list-inside-of-generic-code",
+          "source": [
+            "class Stack<T> {",
+            "    private items: T[];",
+            "    constructor() { this.items = []; }",
+            "    push(this: mut<Stack<T>>, value: owned<T>): void { this.items.add(move(value)); }",
+            "    size(): uint32 { return this.items.count; }",
+            "    top(): borrow<T, this> { return this.items[this.items.count - 1]; }",
+            "    clear(this: mut<Stack<T>>): void { this.items.clear(); }",
+            "}",
+            "export function run(): string { let all = new Stack<string>(); all.push(\"a\"); all.push(\"b\"); const last = copy(all.top()); all.clear(); return last; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "not-equal-and-not-printed",
+          "source": "export function run(a: int32[], b: int32[]): boolean { return a === b; }",
+          "library": true,
+          "refused": [{ "code": "BODY03", "at": "a", "start": 62, "end": 63, "expected": "Scalar", "actual": "List" }]
+        }
+      ]
+    }
+  ]
+}

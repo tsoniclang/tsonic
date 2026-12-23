@@ -7,7 +7,6 @@
           "name": "reader-preserves-exact-utf-16",
           "source": [
             "// 🌕\r",
-            "import { Mutex } from \"tsonic/resources\";",
             "@reference class Camera {}",
             "class Box<T> {}",
             "class Counter {",
@@ -133,51 +132,59 @@
       "cases": [
         {
           "name": "explicit-evaluation-immutable-chains-establish-1",
-          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 4; function number(): uint32 { return 4; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = 4; const count = first; return data[count]; }export function main(): void {}",
+          "source": "const limit: uint32 = 4; function number(): uint32 { return 4; }function f(data: int32[4], n: int32): int32 {const first: uint32 = 4; const count = first; return data[count]; }export function main(): void {}",
           "refused": [
-            { "code": "INDEX01", "at": "count", "start": 227, "end": 232, "related": [{ "at": "data", "start": 222, "end": 226 }] }
+            { "code": "INDEX01", "at": "count", "start": 167, "end": 172, "related": [{ "at": "data", "start": 162, "end": 166 }] }
           ]
         },
         {
           "name": "explicit-evaluation-immutable-chains-establish-2",
-          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 4; function number(): uint32 { return 4; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = limit; const count = first; return data[count]; }export function main(): void {}",
+          "source": "const limit: uint32 = 4; function number(): uint32 { return 4; }function f(data: int32[4], n: int32): int32 {const first: uint32 = limit; const count = first; return data[count]; }export function main(): void {}",
           "refused": [
-            { "code": "INDEX01", "at": "count", "start": 231, "end": 236, "related": [{ "at": "data", "start": 226, "end": 230 }] }
+            { "code": "INDEX01", "at": "count", "start": 171, "end": 176, "related": [{ "at": "data", "start": 166, "end": 170 }] }
           ]
         },
         {
           "name": "explicit-evaluation-immutable-chains-establish-3",
-          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 4; function number(): uint32 { return 4; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = limit - 1 + 1; const count = first; return data[count]; }export function main(): void {}",
+          "source": "const limit: uint32 = 4; function number(): uint32 { return 4; }function f(data: int32[4], n: int32): int32 {const first: uint32 = limit - 1 + 1; const count = first; return data[count]; }export function main(): void {}",
           "refused": [
-            { "code": "INDEX01", "at": "count", "start": 239, "end": 244, "related": [{ "at": "data", "start": 234, "end": 238 }] }
+            { "code": "INDEX01", "at": "count", "start": 179, "end": 184, "related": [{ "at": "data", "start": 174, "end": 178 }] }
           ]
         },
         {
           "name": "explicit-evaluation-immutable-chains-establish-4",
-          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 4; function number(): uint32 { return 4; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = comptime(number()); const count = first; return data[count]; }export function main(): void {}",
+          "source": "const limit: uint32 = 4; function number(): uint32 { return 4; }function f(data: int32[4], n: int32): int32 {const first: uint32 = comptime(number()); const count = first; return data[count]; }export function main(): void {}",
           "refused": [
-            { "code": "INDEX01", "at": "count", "start": 244, "end": 249, "related": [{ "at": "data", "start": 239, "end": 243 }] }
+            { "code": "INDEX01", "at": "count", "start": 184, "end": 189, "related": [{ "at": "data", "start": 179, "end": 183 }] }
           ]
         },
         {
           "name": "explicit-evaluation-immutable-chains-establish-5",
-          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 32; function number(): uint32 { return 32; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = 32; const count = first; return n << count; }export function main(): void {}",
-          "refused": [{ "code": "NUM04", "at": "count", "start": 230, "end": 235, "related": [{ "at": "n", "start": 225, "end": 226 }] }]
+          "source": "const limit: uint32 = 32; function number(): uint32 { return 32; }function f(data: int32[4], n: int32): int32 {const first: uint32 = 32; const count = first; return n << count; }export function main(): void {}",
+          "refused": [
+            { "code": "NUM04", "at": "count", "start": 170, "end": 175, "related": [{ "at": "n", "start": 165, "end": 166 }] }
+          ]
         },
         {
           "name": "explicit-evaluation-immutable-chains-establish-6",
-          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 32; function number(): uint32 { return 32; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = limit; const count = first; return n << count; }export function main(): void {}",
-          "refused": [{ "code": "NUM04", "at": "count", "start": 233, "end": 238, "related": [{ "at": "n", "start": 228, "end": 229 }] }]
+          "source": "const limit: uint32 = 32; function number(): uint32 { return 32; }function f(data: int32[4], n: int32): int32 {const first: uint32 = limit; const count = first; return n << count; }export function main(): void {}",
+          "refused": [
+            { "code": "NUM04", "at": "count", "start": 173, "end": 178, "related": [{ "at": "n", "start": 168, "end": 169 }] }
+          ]
         },
         {
           "name": "explicit-evaluation-immutable-chains-establish-7",
-          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 32; function number(): uint32 { return 32; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = limit - 1 + 1; const count = first; return n << count; }export function main(): void {}",
-          "refused": [{ "code": "NUM04", "at": "count", "start": 241, "end": 246, "related": [{ "at": "n", "start": 236, "end": 237 }] }]
+          "source": "const limit: uint32 = 32; function number(): uint32 { return 32; }function f(data: int32[4], n: int32): int32 {const first: uint32 = limit - 1 + 1; const count = first; return n << count; }export function main(): void {}",
+          "refused": [
+            { "code": "NUM04", "at": "count", "start": 181, "end": 186, "related": [{ "at": "n", "start": 176, "end": 177 }] }
+          ]
         },
         {
           "name": "explicit-evaluation-immutable-chains-establish-8",
-          "source": "import { FixedArray } from \"tsonic/collections\";const limit: uint32 = 32; function number(): uint32 { return 32; }function f(data: FixedArray<int32, 4>, n: int32): int32 {const first: uint32 = comptime(number()); const count = first; return n << count; }export function main(): void {}",
-          "refused": [{ "code": "NUM04", "at": "count", "start": 246, "end": 251, "related": [{ "at": "n", "start": 241, "end": 242 }] }]
+          "source": "const limit: uint32 = 32; function number(): uint32 { return 32; }function f(data: int32[4], n: int32): int32 {const first: uint32 = comptime(number()); const count = first; return n << count; }export function main(): void {}",
+          "refused": [
+            { "code": "NUM04", "at": "count", "start": 186, "end": 191, "related": [{ "at": "n", "start": 181, "end": 182 }] }
+          ]
         }
       ]
     },

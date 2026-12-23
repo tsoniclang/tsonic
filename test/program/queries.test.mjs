@@ -6,7 +6,7 @@ let api;
 before(async () => { api = await compileClient("test/program/queries.tsonic.ts", { roots: ["src/index.ts"] }); });
 
 function compile(files, roots = ["entry.ts"]) {
-    const project = api.createProject(false, true);
+    const project = api.createProject(false);
     api.limitSource(project, 10, 1000000, 100000, 100);
     api.limitAnalysis(project, 128, 100000000, 1000);
     api.limitEvaluation(project, 10000, 128, 100000);
@@ -24,17 +24,17 @@ const names = program => range(api.instanceCount(program)).map(i => api.instance
 const types = program => new Map(range(api.typeCount(program)).filter(i => !api.typeOpen(program, i)).map(i => [api.typeText(program, i), i]));
 
 test("an instance has its class and its arguments in its name", () => {
-    const program = compile({ "entry.ts": `import { FixedArray } from "tsonic/collections";
+    const program = compile({ "entry.ts": `
 class Point implements ImplicitlyCopyable { readonly x: int32; constructor(x: int32) { this.x = x; } }
 class Box<T extends ImplicitlyCopyable> {
     readonly value: T;
     constructor(value: T) { this.value = value; }
     count<U extends ImplicitlyCopyable>(other: U): int32 { return 2; }
 }
-function first<T extends ImplicitlyCopyable, N extends comptime<uint32>>(values: FixedArray<T, N>, other: T): origins<T, other> { return other; }
+function first<T extends ImplicitlyCopyable, N extends comptime<uint32>>(values: T[N], other: T): origins<T, other> { return other; }
 export function run(): int32 {
     const box = new Box<Point | null>(new Point(1));
-    const values = new FixedArray<int32, 3>(1, 2, 3);
+    const values: int32[3] = [1, 2, 3];
     return box.count<int32>(first<int32, 3>(values, 4));
 }
 ` });
@@ -54,6 +54,16 @@ export function other(value: Seen): string { return "x"; }
     assert.ok(types(program).has("(Named, mut<int32>, owned<string>) => int32 | null"), [...types(program).keys()].join("; "));
 });
 
+test("the text of an array says the outer size first", () => {
+    const program = compile({ "entry.ts": `
+export function run(a: int32[2][3], b: int32[][3], c: int32[2][], d: (int32 | null)[], e: ((n: int32) => int32)[]): int32 { return b[0][1]; }
+` });
+    const known = types(program);
+    for (const text of ["int32[2][3]", "int32[3]", "int32[][3]", "int32[2][]", "int32[]", "(int32 | null)[]", "((int32) => int32)[]"]) {
+        assert.ok(known.has(text), text + " in " + [...known.keys()].join("; "));
+    }
+});
+
 test("the text of a type has a limit", () => {
     const pairs = "BCDEFGH".split("").map((name, i) => `type ${name} = Pair<${"ABCDEFG"[i]}, ${"ABCDEFG"[i]}>;`).join(" ");
     const program = compile({ "entry.ts": `
@@ -66,7 +76,7 @@ export function run(value: H): int32 { return 1; }
 });
 
 test("what a type contains", () => {
-    const program = compile({ "entry.ts": `import { Shared, Weak } from "tsonic/resources";
+    const program = compile({ "entry.ts": `
 class Plain { readonly n: int32; constructor() { this.n = 1; } }
 class View { readonly text: borrow<string, text>; constructor(text: string) { this.text = text; } }
 class Editor { plain: mut<Plain, plain>; constructor(plain: mut<Plain>) { this.plain = plain; } }

@@ -17,8 +17,7 @@
         {
           "name": "path-from-operand-2",
           "source": [
-            "import { FixedArray } from \"tsonic/collections\";",
-            "export function f(): int32 { return comptime(new FixedArray<int32, 2>(5, 6))[1]; }"
+            "export function f(): int32 { return comptime([5, 6])[1]; }"
           ],
           "library": true,
           "accepted": ["f"],
@@ -49,8 +48,7 @@
         {
           "name": "path-from-operand-5",
           "source": [
-            "import { FixedArray } from \"tsonic/collections\";",
-            "export function f(x: uint32): int32 { return comptime(new FixedArray<int32, 2>(5, 6))[x]; }"
+            "export function f(x: uint32): int32 { return comptime([5, 6])[x]; }"
           ],
           "library": true,
           "accepted": ["f"],

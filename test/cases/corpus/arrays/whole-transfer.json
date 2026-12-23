@@ -1,53 +1,50 @@
 {
   "rules": [
     {
-      "rule": "a fixed array of copyable elements can be moved as a whole but cannot be copied",
+      "rule": "an array of copyable elements can be moved as a whole but cannot be copied",
       "cases": [
         {
           "name": "whole-array-move",
           "source": [
-            "import { FixedArray } from \"tsonic/collections\";",
             "",
             "export function run(): int32 {",
-            "    const original = new FixedArray<int32, 2>(7, 8);",
+            "    const original: int32[2] = [7, 8];",
             "    const second = move(original);",
             "    return second[1];",
             "}"
           ],
           "library": true,
           "accepted": ["run"],
-          "calls": [{"call": "run", "gives": 8}]
+          "calls": [{ "call": "run", "gives": 8 }]
         },
         {
           "name": "whole-array-implicit-copy",
           "source": [
-            "import { FixedArray } from \"tsonic/collections\";",
             "",
             "export function run(): int32 {",
-            "    const original = new FixedArray<int32, 2>(7, 8);",
+            "    const original: int32[2] = [7, 8];",
             "    const second = original;",
             "    return original[1];",
             "}"
           ],
           "library": true,
           "refused": [
-            {"code": "BODY04", "at": "original", "start": 153, "end": 161, "related": [{"at": "original", "start": 91, "end": 99}]}
+            { "code": "BODY04", "at": "original", "start": 90, "end": 98, "related": [{ "at": "original", "start": 42, "end": 50 }] }
           ]
         },
         {
           "name": "whole-array-explicit-copy",
           "source": [
-            "import { FixedArray } from \"tsonic/collections\";",
             "",
             "export function run(): int32 {",
-            "    const original = new FixedArray<int32, 2>(7, 8);",
+            "    const original: int32[2] = [7, 8];",
             "    const second = copy(original);",
             "    return original[1];",
             "}"
           ],
           "library": true,
           "refused": [
-            {"code": "CAP04", "at": "original", "start": 158, "end": 166, "related": [{"at": "copy", "start": 153, "end": 157}]}
+            { "code": "CAP04", "at": "original", "start": 95, "end": 103, "related": [{ "at": "copy", "start": 90, "end": 94 }] }
           ]
         }
       ]

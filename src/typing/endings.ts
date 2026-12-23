@@ -5,8 +5,8 @@ import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import { canFail } from "./errors.js";
 import { DirectCall, type ExpressionId, type Meaning, Required } from "./expressions.js";
-import { Branch, Break, Combine, Continue, Declaration, Evaluation, Loop, Protect, Return, Sequence, type StatementId, Store,
-    Throw, Update } from "./statements.js";
+import { Branch, Break, Combine, Continue, Declaration, Evaluation, Extend, Iteration, Loop, Protect, Relaying, Return, Sequence,
+    type StatementId, Store, Throw, Update } from "./statements.js";
 
 // The ways out of a statement for one outcome of the open tests.
 const next: uint32 = 1;
@@ -103,6 +103,14 @@ class Endings {
         return then(before, next, then(test, next, ways));
     }
 
+    // Each round begins with a step that can end the loop. That of a sequence can also fail.
+    private iteration(this: mut<Endings>, form: Iteration): uint32 {
+        const source = this.value(form.source);
+        const body = this.statement(form.body);
+        const ways = repeated(then(body, continues, only(next)), true);
+        return then(source, next, form.bound === null ? then(only(next | fails), next, ways) : ways);
+    }
+
     private guarded(this: mut<Endings>, form: Protect): uint32 {
         let ways = this.statement(form.body);
         if (form.handler !== null) ways = then(ways, fails, this.statement(form.handler.body));
@@ -123,6 +131,8 @@ class Endings {
         if (is<Sequence>(form)) return this.sequence(form);
         if (is<Branch>(form)) return this.branch(form);
         if (is<Loop>(form)) return this.loop(form);
+        if (is<Iteration>(form)) return this.iteration(form);
+        if (is<Relaying>(form)) return then(this.value(form.source), next, only(next | fails));
         if (is<Protect>(form)) return this.guarded(form);
         if (is<Break>(form)) return only(breaks);
         if (is<Continue>(form)) return only(continues);
@@ -136,6 +146,7 @@ class Endings {
             const ways = this.value(form.target.position > form.value.position ? form.target : form.value);
             return form.fails ? then(ways, next, only(next | fails)) : ways;
         }
+        if (is<Extend>(form)) return this.value(form.target.position > form.value.position ? form.target : form.value);
         return this.value(form.value);
     }
 }

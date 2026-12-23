@@ -38,6 +38,7 @@ The samples are complete programs. Those with a result are compiled and run, and
 - [Running code in the compiler](comptime.md)
 - [Values as type parameters](static.md)
 - [Fixed arrays and checked indexes](arrays.md)
+- [Lists](lists.md)
 
 ### Ownership
 
@@ -71,6 +72,6 @@ The samples are complete programs. Those with a result are compiled and run, and
 ### Reference
 
 - [List of types](types.md)
-- [Standard modules](library.md)
+- [Names of the language](library.md)
 - [Compiler errors](errors.md)
 - [Targets](targets.md)

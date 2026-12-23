@@ -16,8 +16,7 @@
         {
           "name": "aggregate-2",
           "source": [
-            "import { FixedArray } from \"tsonic/collections\";",
-            "export function f(): int32 { const p = comptime(new FixedArray<int32, 3>(1, 2, 3)); return p[0]; }"
+            "export function f(): int32 { const p = comptime([1, 2, 3]); return p[0]; }"
           ],
           "library": true,
           "accepted": ["f"],
@@ -26,13 +25,10 @@
         {
           "name": "aggregate-3",
           "source": [
-            "import { FixedArray } from \"tsonic/collections\";",
             "export function f(): int32 { const p = comptime(FixedArray.fill<int32, 3>(1)); return p[0]; }"
           ],
           "library": true,
-          "refused": [
-            { "code": "BODY05", "at": "FixedArray", "start": 97, "end": 107, "related": [] }
-          ]
+          "refused": [{ "code": "BIND04", "at": "FixedArray", "start": 48, "end": 58, "spelling": "FixedArray" }]
         },
         {
           "name": "aggregate-4",
@@ -40,9 +36,7 @@
             "export function f(): string { return comptime(\"a\" + \"b\"); }"
           ],
           "library": true,
-          "refused": [
-            { "code": "BODY03", "at": "\"a\"", "start": 46, "end": 49, "related": [] }
-          ]
+          "accepted": ["f"]
         },
         {
           "name": "aggregate-5",

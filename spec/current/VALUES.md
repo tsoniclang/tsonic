@@ -13,9 +13,12 @@ Ordinary integers, floating values, booleans and immutable strings can be
 copied implicitly. A string is an immutable sequence of Unicode scalar
 values. Reject isolated surrogates in literals or imported text, compare
 exact sequences without normalization, and do not assume a code-unit width.
-The base language supports equality, not arithmetic, implicit conversion,
-ordering, indexing or interpolation of strings. A library selects any
-encoding or indexing convention explicitly.
+`+` joins two strings and a template joins strings, booleans and numbers.
+No other value becomes a string by itself, and a string never becomes
+another value by itself. There is no order by `<`, no length and no
+index: `compare` orders by characters, and a `Position` is a place in
+one text. [Text](lld/18-text-and-maps.md) has the operations and their
+exact results.
 
 ## From token to number
 

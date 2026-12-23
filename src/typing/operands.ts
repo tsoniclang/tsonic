@@ -9,10 +9,11 @@ import { falseLiteral, Literal, literalThis, nullLiteral, trueLiteral } from "..
 import type { NodeId } from "../syntax/node.js";
 import { binaryLogicalAnd, binaryLogicalOr, binaryStrictEqual, binaryStrictNotEqual, unaryAwait, unaryGroupedExpression,
     unaryLogicalNot } from "../syntax/operation-roles.js";
+import { opAdd } from "../syntax/operators.js";
 import { TextLiteral } from "../syntax/production.js";
-import { Kind, kindAbsence, kindBoolean, kindNever, kindString, kindUnion, kindVoid } from "../types/domains.js";
+import { Kind, kindAbsence, kindBoolean, kindNever, kindPosition, kindString, kindUnion, kindVoid } from "../types/domains.js";
 import { arithmeticFails, unaryFails } from "../types/faults.js";
-import { relationEqual, relationNotEqual } from "../types/operators.js";
+import { comparePosition, relationEqual, relationNotEqual } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "./body.js";
 import { receiver } from "./construction.js";
@@ -22,6 +23,7 @@ import { type Context, type Expectation } from "./context.js";
 import { Calculation, Choice, Comparison, type ExpressionId, Faulty, FunctionReference, ModuleRead, Negation, Present, Read, ShortCircuit, StaticRead,
     type TypedExpression, UnaryCalculation, Undecided } from "./expressions.js";
 import { invalidOperand } from "./findings.js";
+import { join, joins, sound } from "./joining.js";
 import { fitNumber } from "./literals.js";
 import { refusedValue } from "./externals.js";
 import { AwaitSite } from "./suspension.js";
@@ -177,6 +179,31 @@ export class Operands implements ImplicitlyCopyable {
         this.right = right;
     }
 
+    // `===` and `!==`.
+    private compared(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, equal: boolean, reports: mut<Reports>): ExpressionId {
+        const first: TypedExpression = rows.expressions.at(this.left);
+        const second: TypedExpression = rows.expressions.at(this.right);
+        const types = context.headers.types();
+        const logical = types.existingPrimitive(kindBoolean);
+        const absentLeft = is<Scalar>(first.meaning) && first.meaning.kind.same(kindAbsence);
+        const absentRight = is<Scalar>(second.meaning) && second.meaning.kind.same(kindAbsence);
+        if (absentLeft || absentRight) {
+            const operand = absentLeft ? this.right : this.left;
+            const subject = rows.expressions.at(operand);
+            if (types.kind(subject.type).same(kindVoid)) {
+                invalidOperand(context, subject, "Value", null, reports);
+                return faulty(context, rows, node);
+            }
+            const test = absenceTest(context, rows, node, operand, reports);
+            if (test === null) return faulty(context, rows, node);
+            return equal ? test : rows.expression(node, logical, new Negation(test));
+        }
+        const subject = equality(context, first, second, reports);
+        if (subject === null) return faulty(context, rows, node);
+        const relation = equal ? relationEqual : relationNotEqual;
+        return rows.expression(node, logical, new Comparison(relation, subject, this.left, this.right));
+    }
+
     binary(context: mut<Context>, rows: mut<TypedRows>, request: Request, data: Binary, reports: mut<Reports>): ExpressionId {
         const first: TypedExpression = rows.expressions.at(this.left);
         const second: TypedExpression = rows.expressions.at(this.right);
@@ -191,26 +218,22 @@ export class Operands implements ImplicitlyCopyable {
             return rows.expression(node, logical, new ShortCircuit(role.same(binaryLogicalOr), this.left, this.right));
         }
         if (role.same(binaryStrictEqual) || role.same(binaryStrictNotEqual)) {
-            const absentLeft = is<Scalar>(first.meaning) && first.meaning.kind.same(kindAbsence);
-            const absentRight = is<Scalar>(second.meaning) && second.meaning.kind.same(kindAbsence);
-            if (absentLeft || absentRight) {
-                const operand = absentLeft ? this.right : this.left;
-                const subject = rows.expressions.at(operand);
-                if (types.kind(subject.type).same(kindVoid)) {
-                    invalidOperand(context, subject, "Value", null, reports);
-                    return faulty(context, rows, node);
-                }
-                const test = absenceTest(context, rows, node, operand, reports);
-                if (test === null) return faulty(context, rows, node);
-                return role.same(binaryStrictEqual) ? test : rows.expression(node, logical, new Negation(test));
-            }
-            const subject = equality(context, first, second, reports);
-            if (subject === null) return faulty(context, rows, node);
-            const relation = role.same(binaryStrictEqual) ? relationEqual : relationNotEqual;
-            return rows.expression(node, logical, new Comparison(relation, subject, this.left, this.right));
+            return this.compared(context, rows, node, role.same(binaryStrictEqual), reports);
         }
         const operator = binaryOperator(role);
         if (operator === null) throw new Error("Expected a numeric operator");
+        if (operator.same(opAdd) && joins(context, first, second)) {
+            if (!sound(context, first, second, reports)) return faulty(context, rows, node);
+            return join(context, rows, node, this.left, this.right);
+        }
+        const placed = orderedRelation(operator);
+        if (placed !== null && types.kind(first.type).same(kindPosition)) {
+            if (first.type.same(second.type)) {
+                return rows.expression(node, logical, new Comparison(placed, comparePosition, this.left, this.right));
+            }
+            invalidOperand(context, second, "Position", first.node, reports);
+            return faulty(context, rows, node);
+        }
         const calculation = new ArithmeticRequest(node, operator, request.expected, request.checked);
         const operation = arithmetic(context, calculation, first, second, reports);
         if (operation === null) return faulty(context, rows, node);

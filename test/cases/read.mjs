@@ -11,7 +11,7 @@ export const limits = {
 };
 
 const kinds = ["accepted", "refused", "limited", "invalid"];
-const fields = new Set([...kinds, "name", "source", "modules", "roots", "library", "maps", "prelude", "limits", "cuts", "calls",
+const fields = new Set([...kinds, "name", "source", "modules", "roots", "library", "maps", "limits", "cuts", "calls",
     "libraries", "statements"]);
 const details = new Set(["code", "module", "at", "start", "end", "related", "expected", "actual", "spelling", "production", "reason"]);
 
@@ -37,7 +37,7 @@ export function projectOf(content) {
         : [moduleOf({ instance: "app", module: "entry", logical: "entry.ts", path: "src/entry.ts", text: content.source })];
     return {
         modules, roots: content.roots ?? [["app", "entry"]], library: content.library ?? false, maps: content.maps ?? [],
-        prelude: content.prelude ?? true, limits: { ...limits, ...content.limits }, statements: content.statements ?? [],
+        limits: { ...limits, ...content.limits }, statements: content.statements ?? [],
         libraries: (content.libraries ?? []).map(row => ({ ...row, text: libraryText(row.items ?? []) })),
     };
 }

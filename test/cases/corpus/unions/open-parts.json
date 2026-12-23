@@ -168,9 +168,7 @@
             "export function f(): void {}"
           ],
           "library": true,
-          "refused": [
-            { "code": "FINISH02", "at": "v = t", "start": 98, "end": 103, "related": [{ "at": "v: mut<T | null>", "start": 42, "end": 58 }] }
-          ]
+          "accepted": ["f"]
         },
         {
           "name": "changeable-part-9",

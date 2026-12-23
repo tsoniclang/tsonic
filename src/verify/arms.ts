@@ -5,7 +5,7 @@ import { Test } from "../core/compute.js";
 import { Choose } from "../core/control.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
 import type { Place } from "../core/place.js";
-import { type Slot, type SlotId, SlotUse, temporarySlot } from "../core/slot.js";
+import { isLoop, type Slot, type SlotId, SlotUse, temporarySlot } from "../core/slot.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Evidence } from "./evidence.js";
@@ -64,7 +64,7 @@ function within(evidence: Evidence, arm: TypeId, view: TypeId): boolean {
 }
 
 // Whether the slot is a loan that the source does not name. Its end changes nothing.
-export function relays(slot: Slot): boolean { return !slot.content.owned() && unnamed(slot); }
+export function relays(slot: Slot): boolean { return !slot.content.owned() && (unnamed(slot) || isLoop(slot)); }
 
 // Whether the slot is a value that the source does not name.
 function holds(slot: Slot): boolean { return slot.content.owned() && unnamed(slot); }
@@ -74,7 +74,8 @@ function unnamed(slot: Slot): boolean {
     return slot.name === null && is<SlotUse>(role) && role.same(temporarySlot);
 }
 
-function named(body: Body, test: Test, arm: TypeId): boolean {
+// Whether the test asks for this arm.
+export function named(body: Body, test: Test, arm: TypeId): boolean {
     for (let position: uint32 = 0; position < test.arms.count; position += 1) {
         if (body.rows.pool.at(test.arms, position).same(arm)) return true;
     }

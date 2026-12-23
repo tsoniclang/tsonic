@@ -12,6 +12,17 @@ export class TypeApplication implements ImplicitlyCopyable {
     }
 }
 
+// `T[2][3]`. The first extent is the outermost one.
+export class ArrayType implements ImplicitlyCopyable {
+    readonly element: Child;
+    readonly extents: Siblings;
+
+    constructor(element: Child, extents: Siblings) {
+        this.element = element;
+        this.extents = extents;
+    }
+}
+
 export class FunctionType implements ImplicitlyCopyable {
     readonly parameters: Siblings;
     readonly result: Child;
@@ -66,5 +77,5 @@ export class NegativeArgument implements ImplicitlyCopyable {
     }
 }
 
-export type TypeSyntax = TypeApplication | FunctionType | UnionType | GroupedType | TypeSequence
+export type TypeSyntax = TypeApplication | ArrayType | FunctionType | UnionType | GroupedType | TypeSequence
     | TypeParameter | NegativeArgument;

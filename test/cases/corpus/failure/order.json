@@ -162,30 +162,22 @@
         {
           "name": "error-leaves-through-handlers-callers-1",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function deep(n: int32): int32 { if (n === 0) throw new Error(\"end\"); return deep(n - 1) + 1; }",
             "export function f(n: int32): int32 { try { return deep(n); } catch { return -1; } }"
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            {"call":"f","with":[3],"gives":-1}
-          ]
+          "calls": [{ "call": "f", "with": [3], "gives": -1 }]
         },
         {
           "name": "error-leaves-through-handlers-callers-2",
           "source": [
-            "import { move } from \"tsonic/core\";",
-            "import { Error } from \"tsonic/resources\";",
             "function pass(q: boolean): void { try { if (q) throw new Error(\"a\"); } catch (e) { throw move(e); } }",
             "export function f(q: boolean): int32 { try { pass(q); } catch { return 1; } return 2; }"
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            {"call":"f","with":[true],"gives":1},
-            {"call":"f","with":[false],"gives":2}
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 1 }, { "call": "f", "with": [false], "gives": 2 }]
         }
       ]
     },
@@ -195,7 +187,6 @@
         {
           "name": "owners-end-between-error-handler",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "class Log { n: int32; constructor() { this.n = 0; } }",
             "class Mark { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop end(this: mut<Mark>): void { this.log.n = this.log.n * 10 + 1; } }",
             "function work(log: mut<Log>, q: boolean): void { const a = new Mark(log); if (q) throw new Error(\"x\"); }",
@@ -203,10 +194,7 @@
           ],
           "library": true,
           "accepted": ["f"],
-          "calls": [
-            {"call":"f","with":[true],"gives":134},
-            {"call":"f","with":[false],"gives":124}
-          ]
+          "calls": [{ "call": "f", "with": [true], "gives": 134 }, { "call": "f", "with": [false], "gives": 124 }]
         }
       ]
     },

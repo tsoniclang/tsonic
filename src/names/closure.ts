@@ -3,10 +3,8 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, type List } from "../platform/list.js";
 import type { SyntaxFile } from "../syntax/file.js";
-import type { StandardModule } from "./standard.js";
 
-export type Destination = Id<SyntaxFile> | StandardModule;
-export type ModuleTarget = Destination | null;
+export type ModuleTarget = Id<SyntaxFile> | null;
 
 // The files of the roots, and the file behind each import, or null if the import has a finding. The files have the order
 // of their keys.

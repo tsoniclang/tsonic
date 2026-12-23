@@ -1,5 +1,4 @@
-import type { StandardModule } from "./standard.js";
-import { is, type mut, type uint32 } from "../platform/core.js";
+import { type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import { editLast } from "../base/stack.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
@@ -46,7 +45,7 @@ export class Components {
                 if (visit.edge < syntax.file(visit.file).parsed.pathCount()) {
                     const edge = closure.target(visit.file, visit.edge);
                     visit.edge += 1;
-                    if (edge === null || is<StandardModule>(edge)) continue;
+                    if (edge === null) continue;
                     const target = edge.position;
                     if (finished.at(target) !== 0) continue;
                     const order = discovered.at(target);

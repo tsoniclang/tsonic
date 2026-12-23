@@ -58,7 +58,7 @@ function checkCollected(collection: mut<Collection>, input: ProjectInput, report
     if (early !== null) return move(early);
     const misplaced = placeItems(input, collection.admitted.catalog, syntax);
     if (misplaced !== null) return move(misplaced);
-    const bindings = bindProject(move(syntax), closure, input.prelude, reports);
+    const bindings = bindProject(move(syntax), closure, reports);
     if (bindings === null) return move(reports).limit();
     const roots = new Roots(input.application, closure.roots);
     const program = compile(bindings, roots, reports);

@@ -1018,7 +1018,7 @@
         {
           "name": "a-condition-of-an-input",
           "modules": [
-            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function b(): void;", "import { unsafe } from \"tsonic/core\";", "export function f(): void { unsafe(() => a(true)); b(); }"], "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "requires": { "text": "x is true" } }] } }, { "id": "b", "name": "b", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": ["export declare function a(x: boolean): void;", "export declare function b(): void;", "export function f(): void { unsafe(() => a(true)); b(); }"], "named": [{ "id": "a", "name": "a", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "requires": { "text": "x is true" } }] } }, { "id": "b", "name": "b", "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }] }
           ],
           "library": true,
           "accepted": true

@@ -3,7 +3,7 @@ import { WrittenRange } from "./requests.js";
 import { NamedTypes } from "./named-types.js";
 import { isStaticLiteral, staticLiteral } from "./static.js";
 import { TypeApplication } from "../syntax/type-syntax.js";
-import { type Primitive, type StaticAtom, staticMagnitude, bindingNameRole, receiverNameRole, typeHeadName,
+import { type Primitive, type StaticAtom, openExtent, staticMagnitude, bindingNameRole, receiverNameRole, typeHeadName,
     typeNameRole, primitiveSelfType } from "../syntax/leaves.js";
 import { Identifier } from "../syntax/production.js";
 import { sameTypeId, type TypeId, type TypeList } from "../types/type-rows.js";
@@ -61,7 +61,7 @@ export class Ranges {
             const kind = syntax.production(node);
             if (is<Identifier>(kind) && (kind.role.same(bindingNameRole) || kind.role.same(receiverNameRole)
                 || kind.role.same(typeHeadName))) continue;
-            if (is<StaticAtom>(kind) && kind.same(staticMagnitude)) continue;
+            if (is<StaticAtom>(kind) && (kind.same(staticMagnitude) || kind.same(openExtent))) continue;
             const input = bindings.extentArgument(node) ? extentInput
                 : this.kinds.staticBinder(node) ?? bindings.staticInput(node);
             if (input !== null) {

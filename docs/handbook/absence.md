@@ -64,8 +64,6 @@ export function volume(chosen: int32 | null): int32 {
 The right side can also be a call of a function that never comes back.
 
 ```ts run [volume(7), 0] = [7, 0]
-import { Error } from "tsonic/resources";
-
 function fail(text: string): never { throw new Error(text); }
 
 export function volume(chosen: int32 | null): int32 {

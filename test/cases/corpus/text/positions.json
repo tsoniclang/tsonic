@@ -1,0 +1,205 @@
+{
+  "rules": [
+    {
+      "rule": "A position is found and used with its text",
+      "cases": [
+        {
+          "name": "the-part-between-two-marks",
+          "source": "export function run(text: string): string | null { const open = text.find(\"{{\"); if (open === null) return null; const from = open.after(\"{{\"); if (from === null) return null; const to = text.find(\"}}\", from); return to === null ? null : text.slice(from, to); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["é{{name}}!"], "gives": "name" },
+            { "call": "run", "with": ["{{name"], "gives": null }
+          ]
+        },
+        {
+          "name": "the-ends",
+          "source": "export function run(text: string): string { return text.slice(text.start) + text.slice(text.end) + text.slice(text.start, text.end); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a😀"], "gives": "a😀a😀" }]
+        },
+        {
+          "name": "finding-nothing",
+          "source": "export function run(text: string): boolean { const first = text.find(\"\"); const last = text.findLast(\"\"); return first !== null && last !== null && first === text.start && last === text.end; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["ab"], "gives": true }]
+        },
+        {
+          "name": "the-last-one",
+          "source": "export function run(text: string): string { const at = text.findLast(\"/\"); return at === null ? text : text.slice(at); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a/b/c"], "gives": "/c" }, { "call": "run", "with": ["abc"], "gives": "abc" }]
+        },
+        {
+          "name": "walking-over-the-characters",
+          "source": "export function run(text: string): string { let at: Position | null = text.start; let codes = \"\"; while (at !== null) { const code = at.code; if (code !== null) codes += `${code} `; at = at.next(); } return codes; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a😀b"], "gives": "97 128512 98 " }]
+        },
+        {
+          "name": "walking-back",
+          "source": "export function run(text: string): string { let at: Position | null = text.end; let codes = \"\"; while (at !== null) { at = at.previous(); if (at !== null) { const code = at.code; if (code !== null) codes += `${code} `; } } return codes; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a😀b"], "gives": "98 128512 97 " }]
+        },
+        {
+          "name": "numbers-in-utf-16",
+          "source": "export function run(text: string, n: uint32): uint32 | null { const at = text.at16(n); return at === null ? null : text.offset16(at); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["a😀b", 3], "gives": 3 },
+            { "call": "run", "with": ["a😀b", 2], "gives": null },
+            { "call": "run", "with": ["a😀b", 4], "gives": 4 },
+            { "call": "run", "with": ["a😀b", 5], "gives": null }
+          ]
+        },
+        {
+          "name": "order-and-equality",
+          "source": "export function run(text: string): string { const a = text.start; const b = text.end; return `${a < b} ${a <= a} ${a > b} ${b >= a} ${a === b} ${a !== b}`; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["ab"], "gives": "true true false true false true" },
+            { "call": "run", "with": [""], "gives": "false true false true true false" }
+          ]
+        },
+        {
+          "name": "equal-texts-share-their-positions",
+          "source": "export function run(a: string, b: string): string { return b.slice((a + \"b\").start); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a", "ab"], "gives": "ab" }]
+        },
+        {
+          "name": "a-field-of-this-type",
+          "source": [
+            "class Reader { text: string; at: Position; constructor(text: string) { this.text = text; this.at = text.start; } take(this: mut<Reader>): uint32 | null { const code = this.at.code; const next = this.at.next(); if (next !== null) this.at = next; return code; } }",
+            "export function run(text: string): string { let reader = new Reader(text); const a = reader.take() ?? 0; const b = reader.take() ?? 0; return `${a} ${b} ${reader.take() === null}`; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["ab"], "gives": "97 98 true" }]
+        }
+      ]
+    },
+    {
+      "rule": "A position of another text fails",
+      "cases": [
+        {
+          "name": "a-part-with-two-texts",
+          "source": "export function run(a: string, b: string): string { return a.slice(b.start); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": ["a", "a"], "gives": "a" },
+            { "call": "run", "with": ["a", "b"], "throws": "The position belongs to another text" }
+          ]
+        },
+        {
+          "name": "searching-from-it",
+          "source": "export function run(a: string, b: string): boolean { return a.find(\"x\", b.end) === null; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a", "b"], "throws": "The position belongs to another text" }]
+        },
+        {
+          "name": "its-number",
+          "source": "export function run(a: string, b: string): uint32 { return a.offset16(b.end); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a", "b"], "throws": "The position belongs to another text" }]
+        },
+        {
+          "name": "comparing-two",
+          "source": "export function run(a: string, b: string): boolean { return a.start === b.start; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a", "b"], "throws": "The position belongs to another text" }]
+        },
+        {
+          "name": "the-order-of-two",
+          "source": "export function run(a: string, b: string): boolean { return a.start < b.start; }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a", "b"], "throws": "The position belongs to another text" }]
+        },
+        {
+          "name": "the-end-before-the-start",
+          "source": "export function run(a: string): string { return a.slice(a.end, a.start); }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [
+            { "call": "run", "with": [""], "gives": "" },
+            { "call": "run", "with": ["a"], "throws": "The end is before the start" }
+          ]
+        },
+        {
+          "name": "caught",
+          "source": "export function run(a: string, b: string): string { try { return a.slice(b.start); } catch (error) { return error.message; } }",
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": ["a", "b"], "gives": "The position belongs to another text" }]
+        }
+      ]
+    },
+    {
+      "rule": "A position is not a number",
+      "cases": [
+        {
+          "name": "adding-to-it",
+          "source": "export function run(text: string): Position { return text.start + 1; }",
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "text.start", "start": 53, "end": 63, "expected": "Numeric", "actual": "Position" }
+          ]
+        },
+        {
+          "name": "a-number-in-its-place",
+          "source": "export function run(text: string): string { return text.slice(0); }",
+          "library": true,
+          "refused": [{ "code": "CALL03", "at": "0", "start": 62, "end": 63, "expected": "Position", "actual": "Integer" }]
+        },
+        {
+          "name": "a-position-and-a-number",
+          "source": "export function run(text: string): boolean { return text.start < 1; }",
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "1", "start": 65, "end": 66, "related": [{ "at": "text.start", "start": 52, "end": 62 }], "expected": "Position", "actual": "Int32" }
+          ]
+        },
+        {
+          "name": "a-constant-of-a-module",
+          "source": [
+            "const start: Position = \"abc\".start;",
+            "export function run(): boolean { return true; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CONST03", "at": "start", "start": 6, "end": 11, "related": [{ "at": "\"abc\".start", "start": 24, "end": 35 }] }
+          ]
+        },
+        {
+          "name": "making-one",
+          "source": "export function run(): Position { return new Position(); }",
+          "library": true,
+          "refused": [{ "code": "BIND04", "at": "Position", "start": 45, "end": 53, "spelling": "Position" }]
+        },
+        {
+          "name": "a-position-that-may-be-missing",
+          "source": "export function run(text: string): string { return text.slice(text.find(\"a\")); }",
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "text.find(\"a\")", "start": 62, "end": 76, "expected": "Position", "actual": "Union" }
+          ]
+        }
+      ]
+    }
+  ]
+}

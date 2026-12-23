@@ -6,9 +6,10 @@ import { type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } 
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import { shift } from "../syntax/operators.js";
 import type { NodeId } from "../syntax/node.js";
+import type { BuiltIn } from "../types/operations.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
 import { ArrayValue, ArrowValue, Calculation, type CapturedPlace, DirectCall, Element, type ExpressionId, type Meaning, Required,
-    ResourceCall, type ResourceOperation, TypedExpression, ValueCall, View } from "./expressions.js";
+    Joining, ResourceCall, TypedExpression, ValueCall, View } from "./expressions.js";
 import { Known } from "./known.js";
 import { Locals } from "./locals.js";
 import { Places } from "./paths.js";
@@ -172,13 +173,18 @@ export class TypedRows {
         for (let i: uint32 = 0; i < inputs.count(); i += 1) this.arguments.append(inputs.at(i));
     }
 
-    // `input` is the type of the value that is given.
-    resource(this: mut<TypedRows>, operation: ResourceOperation, type: TypeId, receiver: ExpressionId | null,
-        given: ExpressionId | null, input: TypeId | null): ResourceCall {
+    // `given` is the type of the last input, if that is a value that the operation takes.
+    resource(this: mut<TypedRows>, operation: BuiltIn, type: TypeId, inputs: IdList<TypedExpression>,
+        given: TypeId | null): ResourceCall {
         const first = this.arguments.count();
-        if (receiver !== null) this.arguments.append(receiver);
-        if (given !== null) this.arguments.append(given);
-        return new ResourceCall(operation, type, first, this.arguments.count() - first, input);
+        this.append(inputs);
+        return new ResourceCall(operation, type, first, inputs.count(), given);
+    }
+
+    joining(this: mut<TypedRows>, parts: IdList<TypedExpression>): Joining {
+        const first = this.arguments.count();
+        this.append(parts);
+        return new Joining(first, parts.count());
     }
 
     array(this: mut<TypedRows>, element: TypeId, inputs: IdList<TypedExpression>, fill: boolean): ArrayValue {

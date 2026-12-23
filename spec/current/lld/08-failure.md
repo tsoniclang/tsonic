@@ -29,7 +29,8 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 | `Call` of an instance | if its body can let an error out |
 | `Call` of a function value whose body is known (part 6) | if this body can let an error out |
 | `Call` of another function value, an interface or an open target | always |
-| `Call` of a built-in operation | `lock` |
+| `Call` of a built-in operation | if its constant in `types/operations` says so: `lock`, `remove` of a list, `split`, and `slice` and `offset16` of a text |
+| `Compare` of two positions | always, because their texts can be different |
 | `Await` | always |
 | `Bound` | When `fails` is true. Typing skips this operation for a known valid index. An open length keeps the failure edge. After substitution both operands can be known. A valid index clears the flag in the closed body, an invalid one gives INDEX01. |
 | `Arithmetic`, `Unary`, `Convert` | what `types/faults` says |
@@ -54,6 +55,8 @@ This part adds `throw`, `try`, `catch` and `finally`, and completes the checks o
 
 - The operand of `throw` has the type `Error` and is owned. Another type is BODY02 at the operand, related to the statement. An `Error` in a place needs `move`, as in every other owned position (BODY04). A `throw` has no next statement.
 - `new Error(text)` takes one string. It is a call of the built-in operation `create Error` and cannot fail.
+- `error.message` is a call of the built-in operation `error text` with the error as its receiver. Its result is a new owned `string`, so the error is only read, and no loan remains. It cannot fail. It is no place: an assignment to it is refused like one to the result of another call. Another name after the point is FIELD04.
+- The text of a language fault belongs to its `Fault` in `types/operators`. A backend takes it from there. `reentryText` is the one for a lock, which no evaluation can take.
 
 **Exits.** `flow/routes` has a stack of open destinations: the step and the end of each loop, each handler, each finalizer. A destination collects the state of every path that arrives. A state is whether control gets there, and the facts of the walk. A `Route` is the kind of a path: `next`, `break`, `continue`, `return` or `error`.
 
@@ -100,7 +103,7 @@ A round of a loop that is repeated can have sent paths to a handler or a finaliz
 
 - The body, the handler and the finalizer are one `Scope` each.
 - The slot of the error belongs to the scope of the handler. It is full when that scope opens.
-- An `Error` has a text and nothing else. So it owes nothing, and neither slot is ever released.
+- An `Error` has a text and nothing else. A string is not released. So the error owes nothing, and neither slot is ever released.
 - `pending` belongs to a scope that contains nothing but the `Protect`. So whatever leaves the finalizer also leaves this scope. Without a finalizer there is no `w`.
 - `throw` prepares its operand in the scope of the expression, like the argument of a call.
 - `return` stores its value in a result slot and leaves. The value waits there while finalizers run.

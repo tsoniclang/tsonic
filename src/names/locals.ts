@@ -5,7 +5,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Constructor, Parameter, Routine } from "../syntax/declaration.js";
-import { arrowParameterRole, catchParameterRole } from "../syntax/declaration-roles.js";
+import { arrowParameterRole, catchParameterRole, loopItemRole } from "../syntax/declaration-roles.js";
 import type { NameId, NodeId } from "../syntax/node.js";
 import { Local, Uninitialized } from "../syntax/statement.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -35,10 +35,10 @@ function localName(syntax: Syntax, item: NodeId): NodeId | null {
     const data = syntax.production(item);
     if (is<Local>(data)) return data.name.of(item);
     if (is<Uninitialized>(data)) return data.name.of(item);
-    if (is<Parameter>(data) && (data.role.same(arrowParameterRole) || data.role.same(catchParameterRole))) {
-        return data.name.of(item);
-    }
-    return null;
+    if (!is<Parameter>(data)) return null;
+    const role = data.role;
+    const local = role.same(arrowParameterRole) || role.same(catchParameterRole) || role.same(loopItemRole);
+    return local ? data.name.of(item) : null;
 }
 
 // A name of an outer block can be declared after the inner block.

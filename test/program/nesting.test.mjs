@@ -30,6 +30,7 @@ function analyse(body, late = false) {
             case "compare": return client.compare(writer, row.result, place(row.left), place(row.right));
             case "bound": return client.bound(writer, place(row.index), place(row.length));
             case "wait": return client.wait(writer, row.result, row.task);
+            case "advance": return client.advance(writer, row.result, row.sequence);
             case "scope": return client.scope(writer, block(row.body), row.plain ?? null);
             case "pin": return client.pin(writer, row.held, place(row.place));
             case "unpin": return client.unpin(writer, row.held);
@@ -208,7 +209,9 @@ const cases = [
         [{ kind: "choose", test: at(0), yes: [{ kind: "bound", index: at(0), length: at(0) }, scope([call(1), write(at(3), 1)])],
             no: [call(2), write(at(3), 2)], fills: 3 }, write(at(0), 3)], [1, 2]],
     ["a held place", [local, temporary, temporary, temporary],
-        [{ kind: "pin", held: 1, place: at(0) }, call(2), { kind: "unpin", held: 1 }, call(3, 2), write(at(0, "field"), 3)], [2, 3]]
+        [{ kind: "pin", held: 1, place: at(0) }, call(2), { kind: "unpin", held: 1 }, call(3, 2), write(at(0, "field"), 3)], [2, 3]],
+    ["the step of a sequence, which other code can see", [local, local, temporary, temporary, temporary, temporary],
+        [lend(2, at(0)), copy(3, at(0)), { kind: "advance", result: 4, sequence: 1 }, call(5, 2, 3, 4), write(at(0), 5)], [5]],
 ];
 
 test("temporaries that can be written at their use", () => {

@@ -52,6 +52,17 @@ export class Update implements ImplicitlyCopyable {
     }
 }
 
+// `text += value`.
+export class Extend implements ImplicitlyCopyable {
+    readonly target: ExpressionId;
+    readonly value: ExpressionId;
+
+    constructor(target: ExpressionId, value: ExpressionId) {
+        this.target = target;
+        this.value = value;
+    }
+}
+
 // Installs the result of a declared operator. The target is the first input of the call.
 export class Combine implements ImplicitlyCopyable {
     readonly target: ExpressionId;
@@ -92,6 +103,33 @@ export class Loop implements ImplicitlyCopyable {
         this.test = test;
         this.body = body;
         this.step = step;
+    }
+}
+
+// A loop over the values of its source.
+export class Iteration implements ImplicitlyCopyable {
+    readonly source: ExpressionId;
+    readonly item: LocalId;
+    // The extent of an array, or the type of a list. Null for a sequence, which belongs to the loop.
+    readonly bound: TypeId | null;
+    readonly body: StatementId;
+
+    constructor(source: ExpressionId, item: LocalId, bound: TypeId | null, body: StatementId) {
+        this.source = source;
+        this.item = item;
+        this.bound = bound;
+        this.body = body;
+    }
+}
+
+// `yield* source`.
+export class Relaying implements ImplicitlyCopyable {
+    readonly source: ExpressionId;
+    readonly element: TypeId;
+
+    constructor(source: ExpressionId, element: TypeId) {
+        this.source = source;
+        this.element = element;
     }
 }
 
@@ -150,8 +188,8 @@ export class Protect implements ImplicitlyCopyable {
     }
 }
 
-export type Action = Sequence | Declaration | Store | Update | Combine | Evaluation | Branch | Loop | Return | Break | Continue
-    | Throw | Yielding | Protect;
+export type Action = Sequence | Declaration | Store | Update | Extend | Combine | Evaluation | Branch | Loop | Iteration | Return
+    | Break | Continue | Throw | Yielding | Relaying | Protect;
 
 export class TypedStatement implements ImplicitlyCopyable {
     readonly node: NodeId;

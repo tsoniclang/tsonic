@@ -120,19 +120,17 @@
         {
           "name": "new-object-complete-when-return-5",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "function bad(): void { throw new Error(\"a\"); }",
             "class Q { readonly x: int32; constructor(q: boolean) { try { bad(); } finally { return; } } }",
             "export function main(): void {}"
           ],
           "refused": [
-            {"code":"FIELD01","at":"return;","start":169,"end":176,"related":[{"at":"x","start":108,"end":109}]}
+            { "code": "FIELD01", "at": "return;", "start": 127, "end": 134, "related": [{ "at": "x", "start": 66, "end": 67 }] }
           ]
         },
         {
           "name": "new-object-complete-when-return-6",
           "source": [
-            "import { Error } from \"tsonic/resources\";",
             "class Q { readonly x: int32; constructor(q: boolean) { try { if (q) return; throw new Error(\"a\"); } finally { this.x = 1; } } }",
             "export function main(): void {}"
           ],

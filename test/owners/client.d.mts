@@ -33,7 +33,6 @@ export class SourceProject {
 }
 export class ProjectInput {
     private constructor(); private readonly brand: void;
-    readonly prelude: boolean;
 }
 export class Progress {
     private constructor(); private readonly brand: void;
@@ -517,7 +516,7 @@ export class ValueBinding {
     constant(): DeclarationId | null;
 }
 
-export function createProject(application: boolean, prelude: boolean): SourceProject;
+export function createProject(application: boolean): SourceProject;
 export function limitSource(project: mut<SourceProject>, modules: uint32, bytes: uint32, nodes: uint32, diagnostics: uint32): void;
 export function limitAnalysis(project: mut<SourceProject>, depth: uint32, work: uint32, instances: uint32): void;
 export function limitEvaluation(project: mut<SourceProject>, steps: uint32, frames: uint32, bytes: uint32): void;
@@ -546,7 +545,7 @@ export function stateText(project: mut<SourceProject>, id: string, position: uin
 export function stateNumber(project: mut<SourceProject>, id: string, position: uint32, value: float64): void;
 export function stateTruth(project: mut<SourceProject>, id: string, position: uint32, value: boolean): void;
 export function admitLimits(input: ProjectInput, problems: mut<Problems>): ProjectLimits | null;
-export function bindProject(syntax: owned<Syntax>, closure: Closure, prelude: boolean, reports: mut<Reports>): Bindings | null;
+export function bindProject(syntax: owned<Syntax>, closure: Closure, reports: mut<Reports>): Bindings | null;
 export function comparison(operator: NumericOperator): boolean;
 export function decodeSource(bytes: InputBytes, byteLimit: uint32): Choice<SourceText, boolean>;
 export function encodeLiteral(value: Literal, negative: boolean, domain: NumericDomain): NumericBits | null;
@@ -565,7 +564,7 @@ export class NumericConversion {
 }
 export function conversionFails(conversion: NumericConversion, operand: NumericBits | null): boolean;
 export function policy(operator: NumericOperator, domain: NumericDomain, checked: boolean): ArithmeticPolicy;
-export function readLiteral(value: mut<Literal>, source: SourceText, span: Span): boolean;
+export function readLiteral(value: mut<Literal>, source: SourceText, begin: uint32, end: uint32): boolean;
 export function shift(operator: NumericOperator): boolean;
 export function tokenName(token: Terminal): TokenKind;
 export function typeName(kind: Kind): TypeKind;

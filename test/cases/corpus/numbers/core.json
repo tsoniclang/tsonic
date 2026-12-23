@@ -5,52 +5,52 @@
       "cases": [
         {
           "name": "scalar-type-conversion-share-their-1",
-          "source": "import { int8 as Word } from \"tsonic/core\";function convert(input:int8): Word {return (Word)(input);}export function main(): void {}",
+          "source": "function convert(input:int8): int8 {return (int8)(input);}export function main(): void {}",
           "accepted": true
         },
         {
           "name": "scalar-type-conversion-share-their-2",
-          "source": "import { uint8 as Word } from \"tsonic/core\";function convert(input:uint8): Word {return (Word)(input);}export function main(): void {}",
+          "source": "function convert(input:uint8): uint8 {return (uint8)(input);}export function main(): void {}",
           "accepted": true
         },
         {
           "name": "scalar-type-conversion-share-their-3",
-          "source": "import { int16 as Word } from \"tsonic/core\";function convert(input:int16): Word {return (Word)(input);}export function main(): void {}",
+          "source": "function convert(input:int16): int16 {return (int16)(input);}export function main(): void {}",
           "accepted": true
         },
         {
           "name": "scalar-type-conversion-share-their-4",
-          "source": "import { uint16 as Word } from \"tsonic/core\";function convert(input:uint16): Word {return (Word)(input);}export function main(): void {}",
+          "source": "function convert(input:uint16): uint16 {return (uint16)(input);}export function main(): void {}",
           "accepted": true
         },
         {
           "name": "scalar-type-conversion-share-their-5",
-          "source": "import { int32 as Word } from \"tsonic/core\";function convert(input:int32): Word {return (Word)(input);}export function main(): void {}",
+          "source": "function convert(input:int32): int32 {return (int32)(input);}export function main(): void {}",
           "accepted": true
         },
         {
           "name": "scalar-type-conversion-share-their-6",
-          "source": "import { uint32 as Word } from \"tsonic/core\";function convert(input:uint32): Word {return (Word)(input);}export function main(): void {}",
+          "source": "function convert(input:uint32): uint32 {return (uint32)(input);}export function main(): void {}",
           "accepted": true
         },
         {
           "name": "scalar-type-conversion-share-their-7",
-          "source": "import { int64 as Word } from \"tsonic/core\";function convert(input:int64): Word {return (Word)(input);}export function main(): void {}",
+          "source": "function convert(input:int64): int64 {return (int64)(input);}export function main(): void {}",
           "accepted": true
         },
         {
           "name": "scalar-type-conversion-share-their-8",
-          "source": "import { uint64 as Word } from \"tsonic/core\";function convert(input:uint64): Word {return (Word)(input);}export function main(): void {}",
+          "source": "function convert(input:uint64): uint64 {return (uint64)(input);}export function main(): void {}",
           "accepted": true
         },
         {
           "name": "scalar-type-conversion-share-their-9",
-          "source": "import { float32 as Word } from \"tsonic/core\";function convert(input:float32): Word {return (Word)(input);}export function main(): void {}",
+          "source": "function convert(input:float32): float32 {return (float32)(input);}export function main(): void {}",
           "accepted": true
         },
         {
           "name": "scalar-type-conversion-share-their-10",
-          "source": "import { float64 as Word } from \"tsonic/core\";function convert(input:float64): Word {return (Word)(input);}export function main(): void {}",
+          "source": "function convert(input:float64): float64 {return (float64)(input);}export function main(): void {}",
           "accepted": true
         }
       ]
@@ -1566,56 +1566,15 @@
       ]
     },
     {
-      "rule": "prelude off, escaped re-export and explicit local alias reach one intrinsic without enabling other vocabulary",
+      "rule": "a file can pass a name of the language on, also escaped and with another name",
       "cases": [
         {
-          "name": "prelude-off-escaped-re-export-1",
+          "name": "name-passed-on-by-a-file-1",
           "modules": [
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": "import { count as Size } from \"./bridge.js\"; import type { uint32 } from \"tsonic/core\";function convert(input:uint32): Size {return Size(input);}export function main(): void {}"
-            },
-            {
-              "instance": "app",
-              "module": "bridge",
-              "logical": "bridge.ts",
-              "text": "export { u\\u0069nt32 as count } from \"tsonic/core\";"
-            }
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import { count as Size } from \"./bridge.js\"; function convert(input:uint32): Size {return Size(input);}export function main(): void {}" },
+            { "instance": "app", "module": "bridge", "logical": "bridge.ts", "text": "export { u\\u0069nt32 as count };" }
           ],
-          "prelude": false,
           "accepted": true
-        },
-        {
-          "name": "prelude-off-escaped-re-export-2",
-          "source": "type Missing = uint32;export function main(): void {}",
-          "prelude": false,
-          "refused": [{ "code": "BIND02", "at": "uint32", "start": 15, "end": 21 }]
-        },
-        {
-          "name": "prelude-off-escaped-re-export-3",
-          "source": "function f():void {uint32(true);}export function main(): void {}",
-          "prelude": false,
-          "refused": [{ "code": "BIND04", "at": "uint32", "start": 19, "end": 25 }]
-        },
-        {
-          "name": "prelude-off-escaped-re-export-4",
-          "source": "import { nope } from \"tsonic/core\";export function main(): void {}",
-          "prelude": false,
-          "refused": [{ "code": "LINK03", "at": "nope", "start": 9, "end": 13 }]
-        },
-        {
-          "name": "prelude-off-escaped-re-export-5",
-          "source": "import type { int32 } from \"tsonic/core\"; function use(v:int32):int32 {return int32(v);}export function main(): void {}",
-          "prelude": false,
-          "refused": [{ "code": "LINK06", "at": "int32", "start": 78, "end": 83, "related": [{ "at": "int32", "start": 14, "end": 19 }] }]
-        },
-        {
-          "name": "prelude-off-escaped-re-export-6",
-          "source": "import type { int32 } from \"tsonic/core\"; function use(v:int32):int32 {return int32(v);}export function main(): void {}",
-          "refused": [{ "code": "LINK06", "at": "int32", "start": 78, "end": 83, "related": [{ "at": "int32", "start": 14, "end": 19 }] }]
         }
       ]
     },
@@ -1647,27 +1606,6 @@
           ],
           "maps": [["app", "foreign", ["tsonic", "core"]]],
           "accepted": true
-        },
-        {
-          "name": "ordinary-source-definitions-cannot-grant-3",
-          "modules": [
-            {
-              "instance": "app",
-              "module": "entry",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": "import { int32 } from \"foreign\";function probe(v:int32):int32 {return int32(v);}export function main(): void {}"
-            },
-            {
-              "instance": "tsonic",
-              "module": "core",
-              "logical": "entry.ts",
-              "path": "src/entry.ts",
-              "text": "export type int32 = string; export function int32(v:string):string {return v;}"
-            }
-          ],
-          "maps": [["app", "tsonic/core", ["tsonic", "core"]]],
-          "invalid": { "code": "IN08", "field": "mappings", "instance": "tsonic", "module": "core" }
         }
       ]
     },
@@ -1726,37 +1664,23 @@
       ]
     },
     {
-      "rule": "prelude shadowing is per namespace and an imported type cannot be silently rebound as a conversion",
+      "rule": "a name of the file comes before one of the language, for types and for values",
       "cases": [
         {
-          "name": "prelude-shadowing-per-namespace-imported-1",
+          "name": "own-names-come-first-1",
           "source": "export function use(arg:int32):boolean {return int32(arg);}function int32(arg:int32):boolean {return true;}export function main(): void {}",
           "library": true,
           "accepted": ["use", "main"],
           "calls": [{ "call": "use", "with": [0], "gives": true }]
-        },
-        {
-          "name": "prelude-shadowing-per-namespace-imported-2",
-          "source": "import { fake as uint32 } from \"tsonic/core\";function f(v:uint32):void {uint32(v);}export function main(): void {}",
-          "refused": [{ "code": "LINK03", "at": "fake", "start": 9, "end": 13 }]
-        },
-        {
-          "name": "prelude-shadowing-per-namespace-imported-3",
-          "source": "import { uint32 as U, int32 as I } from \"tsonic/core\"; export function pass(value: U): I {return I(value);}export function main(): void {}",
-          "prelude": false,
-          "library": true,
-          "accepted": ["pass", "main"],
-          "calls": [{ "call": "pass", "with": [4294967295], "gives": -1 }]
         }
       ]
     },
     {
-      "rule": "the canonical path consumes ordinary resolution and conversion work even with the prelude off",
+      "rule": "the names of the language consume ordinary resolution and conversion work",
       "cases": [
         {
           "name": "canonical-path-consumes-ordinary-resolution",
-          "source": "import { int32 as I } from \"tsonic/core\"; function pass(value:I):I { return I(value); }export function main(): void {}",
-          "prelude": false,
+          "source": "function pass(value:int32):int32 { return int32(value); }export function main(): void {}",
           "cuts": ["work"],
           "accepted": true
         }

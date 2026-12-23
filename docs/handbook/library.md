@@ -1,10 +1,10 @@
-# Standard modules
+# Names of the language
 
-There are three. They contain what the compiler has to know about. Everything else, such as text, lists, files and time, comes from [external functions](external.md).
+These names can be used in every file without an import. They contain what the compiler has to know about. Everything else, such as files and time, comes from [external functions](external.md).
 
-## tsonic/core
+A declaration or an import with the same name comes first, in the file that has it.
 
-These names can be used without an import.
+## Types and operations
 
 | Name | Use |
 | --- | --- |
@@ -23,14 +23,15 @@ These names can be used without an import.
 | `@finish` | A method that [finishes](finish.md) a value |
 | `Movable` `Copyable` `ImplicitlyCopyable` `Sendable` `Shareable` | Bounds |
 
-## tsonic/collections
+## Arrays and lists
 
 | Name | Members |
 | --- | --- |
-| [`FixedArray<T, N>`](arrays.md) | `new FixedArray<T, N>(…)` with `N` values or none; `a[i]` |
-| [`Fin<N>`](arrays.md) | `Fin.from<N>(i)` gives `Fin<N> \| null` |
+| [`T[N]`](arrays.md) | `[a, b]` with `N` values, or `new T[N]()`; `a[i]` |
+| [`T[]`](lists.md) | `[a, b]`, `[]`; `a[i]`, `.count`, `.add(value)`, `.pop()`, `.remove(i)`, `.clear()`, `.reserve(n)`, `.resize(n, value)` |
+| [`Index<N>`](arrays.md) | `Index.from<N>(i)` gives `Index<N> \| null` |
 
-## tsonic/resources
+## Classes
 
 | Name | Members |
 | --- | --- |
@@ -38,6 +39,6 @@ These names can be used without an import.
 | [`Weak<T>`](shared.md) | `.upgrade()` gives `Shared<T> \| null` |
 | [`Atomic<T>`](locks.md) | `new Atomic<T>(value)`, `.load()`, `.store(value)` |
 | [`Mutex<T>`](locks.md) | `new Mutex<T>(value)`, `using guard = mutex.lock()`, `guard.value` |
-| [`Error`](failure.md) | `new Error(text)` |
+| [`Error`](failure.md) | `new Error(text)`, `.message` |
 | [`Task<T>`](async.md) | The result of an `async` function; `await` |
 | [`Sequence<T>`](sequences.md) | The result of a `function*` |

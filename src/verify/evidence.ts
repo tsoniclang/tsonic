@@ -114,6 +114,8 @@ export interface Evidence {
     // The fields of a class. Other types have none.
     fieldCount(type: TypeId): uint32;
     field(type: TypeId, position: uint32): Field;
+    // The type of the elements of a list. Null for any other type.
+    element(type: TypeId): TypeId | null;
     // The arms of a union. Other types have none.
     armCount(type: TypeId): uint32;
     arm(type: TypeId, position: uint32): TypeId;

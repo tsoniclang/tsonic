@@ -39,7 +39,7 @@ export const shapes = new Map(Object.entries({
     handlers: [500, n => body("a: int32", "let s = a;\n" + rows(n, i => `try { s = ${i} / s; } catch { s = ${i}; } finally { s += 1; }`))],
     constants: [500, n => "function twice(n: int32): int32 { return n * 2; }\n" + rows(n, i => `const c${i}: int32 = comptime(twice(${i}));`) + "\nexport function f(): int32 { return c0" + rows(n - 1, i => ` + c${i + 1}`) + "; }"],
     evaluation: [2000, n => `function count(n: int32): int32 { let s = 0; for (let i = 0; i < n; i += 1) s += i % 7; return s; }\nconst c: int32 = comptime(count(${n}));\nexport function f(): int32 { return c; }`],
-    elements: [4000, n => `import { FixedArray } from "tsonic/collections";\nexport function f(i: uint32): int32 { const a = new FixedArray<int32, ${n}>(` + Array.from({ length: n }, (_, i) => i).join(", ") + "); return a[i]; }"],
+    elements: [4000, n => `export function f(i: uint32): int32 { const a: int32[${n}] = [` + Array.from({ length: n }, (_, i) => i).join(", ") + "]; return a[i]; }"],
     text: [500000, n => 'export function f(): string { return "' + "text \\n".repeat(n / 5) + '"; }'],
     findings: [1000, n => rows(n, i => `export function f${i}(a: int32): int32 { return a > ${i}; }`)],
 }));
@@ -52,7 +52,7 @@ function modules(n) {
 
 function project(files) {
     const moduleOf = ([module, text]) => ({ instance: "app", module, logical: module, path: module, bytes: Buffer.from(text) });
-    return { modules: files.map(moduleOf), roots: [["app", files[0][0]]], library: true, maps: [], prelude: true, limits, exports: { roots: [["app", files[0][0]]] }, worker: false,
+    return { modules: files.map(moduleOf), roots: [["app", files[0][0]]], library: true, maps: [], limits, exports: { roots: [["app", files[0][0]]] }, worker: false,
         providers: [], files: {}, runs: [] };
 }
 

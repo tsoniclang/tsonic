@@ -35,7 +35,7 @@ function readArity(bindings: Bindings, bound: NodeId, reports: mut<Reports>): ui
             const span = syntax.span(argument);
             if (!reports.admitWork(chargeLiteral, span.end() - span.start(), span)) return 0;
             let value = new Literal(false);
-            if (readLiteral(value, syntax.fileOf(argument).parsed.unit().text(), span)) {
+            if (readLiteral(value, syntax.fileOf(argument).parsed.unit().text(), span.start(), span.end())) {
                 const arity = positiveWord(value);
                 if (arity !== null) return arity;
             }

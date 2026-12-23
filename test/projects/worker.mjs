@@ -5,6 +5,7 @@ import { catalog, read } from "./catalog.mjs";
 import { current } from "./current.mjs";
 import { measured, runAll } from "./output.mjs";
 import { sampled } from "./profile.mjs";
+import { comparable } from "../cases/released.mjs";
 import { released } from "./released.mjs";
 
 const { kind, folder, work, options, names, repeat, stages, runs } = JSON.parse(await readFile(process.argv[2], "utf8"));
@@ -30,7 +31,10 @@ async function compile(project, times) {
 }
 
 async function handle(name) {
-    const project = await read(projects, name), times = {};
+    const found = await read(projects, name), times = {};
+    // A project can have another form for 0.2.0.
+    const project = kind === "released" ? found.released ?? found : found;
+    if (kind === "released" && project === found && !comparable(project)) return { name, unknown: true };
     const row = { name, size: project.modules.reduce((sum, module) => sum + module.bytes.length, 0), times };
     let made;
     try {

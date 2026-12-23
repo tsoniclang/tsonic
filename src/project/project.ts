@@ -42,8 +42,8 @@ export class SourceProject {
     input: ProjectInput;
     private progress: List<Progress>;
 
-    constructor(application: boolean, prelude: boolean) {
-        this.input = new ProjectInput(application, prelude);
+    constructor(application: boolean) {
+        this.input = new ProjectInput(application);
         this.progress = createList<Progress>();
         appendRow(this.progress, new Progress());
     }

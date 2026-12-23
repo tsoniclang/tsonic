@@ -83,7 +83,6 @@ The name of a case is unique in its file. Its full name is `group/file:name`.
 | `roots` | a list of `[instance, module]` | `[["app", "entry"]]` |
 | `library` | `true` for a library | an application |
 | `maps` | a list of `[instance, specifier, [instance, module]]` | none |
-| `prelude` | `false` without the prelude | with it |
 | `libraries` | a list of described modules: `{ instance, module, native, content, items, refers, passes, omitted }` | none |
 | `statements` | further calls of the interface after all others, each `[function, input, …]`, for statements that are wrong | none |
 | `limits` | the limits that matter, by dimension | the limits of the command of 0.2.0, with 10000 diagnostics |
@@ -122,13 +121,13 @@ An accepted library can have `calls`. They run in their order in one instance of
 ]
 ```
 
-Numbers up to 32 bits and floats are JSON numbers. A 64-bit integer is `{ "integer": "9007199254740993" }`. A float that JSON has no number for is `{ "float": "NaN" }`, also `Infinity`, `-Infinity` and `-0`. A fixed array is a list. `throws` is the name of the fault as in [CONST04](07-evaluation.md), for example `ZeroDivisor`. A `void` result is absent. An object cannot be an argument: the program makes it. A result that depends on order is best a number or text that the program builds step by step.
+Numbers up to 32 bits and floats are JSON numbers. A 64-bit integer is `{ "integer": "9007199254740993" }`. A float that JSON has no number for is `{ "float": "NaN" }`, also `Infinity`, `-Infinity` and `-0`. A fixed array is a list. `throws` is the text of the error, for example `Division by zero` ([failure](08-failure.md)). A `void` result is absent. An object cannot be an argument: the program makes it. A result that depends on order is best a number or text that the program builds step by step.
 
 The calls need a backend. The frontend alone has none, so its cases with calls agree in their check and the calls are counted as not run. The test of a backend runs the cases of `agreed.txt` that have calls and expects that all agree. For JavaScript this is `test/cases.test.mjs` in `tsonic-js`.
 
 ## 3. Where the expectations come from
 
-The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
+The expected outcome is what the language requires. Most cases were recorded from version 0.2.0 while its own tests ran, so its behaviour is the expectation unless section 11 of the high-level design decides something else. `intended.mjs` names these cases for 0.2.0, each with the reason. 0.2.0 knows some names of the language only by import. For it `released.mjs` puts an import of these names in front of the first line of a module and takes its length off each position again. It adds no name that the module declares. The faults of 0.2.0 have names as messages, which `released.mjs` replaces by the texts of the language. A case with an array, `Index` or another form that 0.2.0 does not have has no reference: `released` does not judge it and prints how many there are. An expectation is not changed to fit a compiler: a difference that section 11 does not decide is a defect.
 
 ## 4. The command
 
@@ -174,7 +173,7 @@ The cases compare what the language says about small programs. A second command 
 | `workers.mjs` | starting it, and going on after a project that ended the process | |
 | `output.mjs` | the folder of a project, and the runs in it | |
 | `profile.mjs` | time by stage from the samples of the profiler | |
-| `judge.mjs` | two results: agree, intended, differ, not comparable | |
+| `judge.mjs` | two results: agree, intended, differ, not comparable, no reference | |
 | `intended.mjs` | names of projects with an intended difference and the reason. Names of `test/cases/intended.mjs` count as well. | |
 | `report.mjs` | tables | |
 | `projects.test.mjs` | the test of the parts that need no compiler, and of a small project with the frontend | the comparison itself, which takes minutes and needs 0.2.0 |
@@ -191,7 +190,7 @@ The rule is in [part 0](00-core-and-program.md), section 5: the last error leave
 
 ### A project
 
-A project has the fields of a case as `test/cases/read.mjs` completes them (`modules`, `roots`, `library`, `maps`, `prelude`, `limits`), and:
+A project has the fields of a case as `test/cases/read.mjs` completes them (`modules`, `roots`, `library`, `maps`, `limits`), and:
 
 | Field | Meaning |
 | --- | --- |
@@ -209,7 +208,7 @@ A project has the fields of a case as `test/cases/read.mjs` completes them (`mod
 | `handbook` | the samples of `docs/handbook` that compile or are refused, and the program of `docs/examples` |
 | `closures` | 1,000 random programs in which closures read, change and take numbers, objects and owners, are passed on and are made inside of each other. Both compilers have to accept the same ones, with the same results. The findings are not compared, because 0.2.0 reports more of what follows from the first one. |
 | `tsumo` | Tsumo, if its folder is given. The run makes the sites of its examples and prints a digest of each file. |
-| `compilers` | `frontend` and `backend`: the sources of this repository, and these with the sources of the backend. The run checks a small program with the compiler that came out, and the backend translates it. |
+| `compilers` | `frontend` and `backend`: the sources of this repository, and these with the sources of the backend. A project can have another form for 0.2.0: here it is the declarations of the names that the language has now. The run checks a small program with the compiler that came out, and the backend translates it. |
 
 ### Groups selected by name
 
@@ -249,8 +248,9 @@ node test/projects/run.mjs scale CURRENT [SHAPE ...]
 | intended | a difference that is listed |
 | differ | any other difference, also if a compiler fails with an internal error |
 | not comparable | 0.2.0 failed, so there is nothing to compare with |
+| no reference | the project has a form that 0.2.0 does not have, as in section 3 |
 
-The command prints each difference, then a table by group with the four numbers. A second table has for the projects that both compiled: time of the check, time of the emission, bytes of the output, each for 0.2.0, for the new compiler, and their quotient. `--list` prints this for each project. The output is all modules and the runtime files beside them, without the files of providers. The status is 1 if a project differs.
+The command prints each difference, then a table by group with the five numbers. A second table has for the projects that both compiled: time of the check, time of the emission, bytes of the output, each for 0.2.0, for the new compiler, and their quotient. `--list` prints this for each project. The output is all modules and the runtime files beside them, without the files of providers. The status is 1 if a project differs.
 
 A project with more than 100000 bytes of source is compiled three times in a process of its own, and the smallest times count. The others share a process and are compiled once, so their times are only useful as a sum.
 

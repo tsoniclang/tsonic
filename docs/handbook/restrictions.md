@@ -32,7 +32,7 @@ These depend on the object model of JavaScript, where anything can change while 
 | Structural typing | Two classes are different types. A class names the [interfaces](interfaces.md) it implements. |
 | Class inheritance, `abstract`, `protected` | Interfaces, and fields that hold other objects |
 | Parameters that declare fields, as in `constructor(private x: T)` | Declare the field and set it |
-| Object types, tuples and `T[]` | A class, or a [`FixedArray`](arrays.md) |
+| Object types and tuples | A class |
 | Getters and setters | Methods, or a function that [returns a place](places.md) |
 | Optional and default parameters | [Overloads](overloads.md) |
 | Union of literal types, such as `"left" \| "right"` | A union of small classes |
@@ -44,17 +44,15 @@ These depend on the object model of JavaScript, where anything can change while 
 
 | Feature | For now |
 | --- | --- |
-| `for...of` | A `for` loop with an index, or `next` on a sequence |
 | `switch` and `do` | `if` and `while` |
 | Destructuring, spread and rest | Name the fields one by one |
 | `++` and `--` | `i += 1` |
 | Exponent `**`, unsigned shift `>>>`, `??=`, `&&=`, `\|\|=` | Write the operation in full |
-| Template strings, `+` on strings, regular expressions | Functions of the platform |
-| Lists that grow, maps, sets | External types of the platform |
+| Regular expressions | Functions of the platform |
+| Maps, sets | External types of the platform |
 | Default exports, `export *`, `import * as` | Named exports and imports |
 | Static fields | Constants of the module |
 | Async methods, async generators | Functions |
-| Reading the message of an `Error` | Unions that say what went wrong |
 | Defining `===`, `<` and other operators | `+ - * / %` can be [defined](operators.md) |
 
 ## Limits on ownership

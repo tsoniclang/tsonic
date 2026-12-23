@@ -52,6 +52,17 @@ export class TextValue implements ImplicitlyCopyable {
     constructor(text: string) { this.text = text; }
 }
 
+// A place in a text, as an offset in the units of `platform/strings`.
+export class PositionValue implements ImplicitlyCopyable {
+    readonly text: string;
+    readonly offset: uint32;
+
+    constructor(text: string, offset: uint32) {
+        this.text = text;
+        this.offset = offset;
+    }
+}
+
 export class FunctionValue implements ImplicitlyCopyable {
     readonly target: InstanceId | ClosureId | ExternalId;
     // The captures of a closure, in their order.
@@ -78,16 +89,18 @@ export class ShownValue implements ImplicitlyCopyable {
 
 export class ErrorValue implements ImplicitlyCopyable {
     readonly fault: Fault;
+    readonly text: string;
     // Where it was thrown for the first time.
     readonly trail: TrailId | null;
 
-    constructor(fault: Fault, trail: TrailId | null) {
+    constructor(fault: Fault, text: string, trail: TrailId | null) {
         this.fault = fault;
+        this.text = text;
         this.trail = trail;
     }
 }
 
-export type Value = Scalar | TextValue | ObjectId | FunctionValue | ShownValue | ErrorValue | Location;
+export type Value = Scalar | TextValue | PositionValue | ObjectId | FunctionValue | ShownValue | ErrorValue | Location;
 
 // `arm` is the active arm if the type is a union. With a loan it is the arm as which the referent is seen.
 export class Cell implements ImplicitlyCopyable {

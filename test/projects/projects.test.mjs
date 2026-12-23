@@ -19,10 +19,12 @@ import { shape, shapeNames, shapeSize } from "./shapes.mjs";
 const made = { outcome: { accepted: true }, output: { files: 1, bytes: 9 }, exports: [], runs: [{ status: 0, output: "1\n", error: null }] };
 const finding = (code, start) => ({ code, module: ["app", "a"], start, end: start + 1, related: [], expected: null });
 
-test("a result is one of four, and the first difference is named", () => {
+test("a result is one of five, and the first difference is named", () => {
     assert.equal(judge(made, made, null).result, "agree");
     assert.equal(judge({ failed: "Error" }, made, null).result, "not comparable");
     assert.deepEqual(judge(made, { failed: "Error: x" }, "known"), { result: "differ", text: "Error: x" });
+    assert.equal(judge({ unknown: true }, made, "known").result, "no reference");
+    assert.equal(judge({ unknown: true }, { failed: "Error" }, null).result, "differ");
     const other = { ...made, runs: [{ status: 0, output: "2\n", error: null }] };
     assert.match(judge(made, other, null).text, /^run 1: .*1\\n.* was, .*2\\n.* is$/);
     assert.deepEqual(judge(made, other, "known"), { result: "intended", text: "known" });

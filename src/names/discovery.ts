@@ -18,11 +18,9 @@ import { Syntax } from "../syntax/tree.js";
 import type { Closure, ModuleTarget } from "./closure.js";
 import { Address, type AddressId, type ModulePaths } from "./paths.js";
 import { relative, sourcePath, validPackagePath } from "./relative.js";
-import { standardModule, StandardModule } from "./standard.js";
 
-// The text of an import has an address, belongs to the language, leads to a module that a description names, or has a
-// finding (null).
-export type Request = AddressId | StandardModule | ModuleId | null;
+// The text of an import has an address, leads to a module that a description names, or has a finding (null).
+export type Request = AddressId | ModuleId | null;
 
 // What is reached from the roots so far. It can go on whenever the caller has added modules. A file is parsed once.
 export class Discovery {
@@ -104,11 +102,6 @@ export class Discovery {
                 continue;
             }
             const text = file.pathText(slot);
-            const standard = standardModule(text);
-            if (standard !== null) {
-                appendRow<Request>(row, standard);
-                continue;
-            }
             const address = addressed(file, text, site, reports);
             if (reports.stopped()) return null;
             if (address === null) {
@@ -147,7 +140,7 @@ export class Discovery {
             let row = createList<ModuleTarget>();
             for (let slot: uint32 = 0; slot < rowCount(rowAt(this.edges, from)); slot += 1) {
                 const target = this.target(from, slot, paths, open, reports);
-                if (target === null || is<StandardModule>(target)) appendRow<ModuleTarget>(row, target);
+                if (target === null) appendRow<ModuleTarget>(row, null);
                 else if (this.allowed(from, slot, target, catalog, reports)) {
                     appendRow<ModuleTarget>(row, new Id<SyntaxFile>(ranks.at(this.visits.at(target.position) - 1)));
                 } else appendRow<ModuleTarget>(row, null);
@@ -163,10 +156,10 @@ export class Discovery {
 
     // `open`: an import that nobody has answered is a finding.
     private target(from: uint32, slot: uint32, paths: ModulePaths, open: boolean,
-        reports: mut<Reports>): ModuleId | StandardModule | null {
+        reports: mut<Reports>): ModuleId | null {
         const request = this.request(from, slot);
         if (request === null) return null;
-        if (is<StandardModule | Id<ModuleKey>>(request)) return request;
+        if (is<Id<ModuleKey>>(request)) return request;
         const destination = paths.destination(request);
         if (destination !== null) return destination;
         const file: borrow<ParsedFile> = rowAt(this.files, from);

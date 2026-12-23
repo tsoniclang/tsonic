@@ -31,17 +31,11 @@
       "cases": [
         {
           "name": "pattern-spelling-does-not-confer-1",
-          "source": "import {is as matches, int64} from \"tsonic/core\";function is(value:boolean):boolean{return value;}export function main():void{is(true); (matches)<int64>(3);}",
-          "prelude": false,
+          "modules": [
+            { "instance": "app", "module": "entry", "logical": "entry.ts", "path": "src/entry.ts", "text": "import {matches} from \"./bridge.js\";function is(value:boolean):boolean{return value;}export function main():void{is(true); (matches)<int64>(3);}" },
+            { "instance": "app", "module": "bridge", "logical": "bridge.ts", "path": "src/bridge.ts", "text": "export {is as matches};" }
+          ],
           "accepted": true
-        },
-        {
-          "name": "pattern-spelling-does-not-confer-2",
-          "source": "export function main():void{is<boolean>(true);}",
-          "prelude": false,
-          "refused": [
-            { "code": "BIND04", "at": "is", "start": 28, "end": 30, "related": [] }
-          ]
         }
       ]
     },

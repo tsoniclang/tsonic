@@ -9,7 +9,7 @@ import { move, Error, is, type borrow, type mut, type owned, type uint32 } from 
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import { TypeBounds } from "./bounds.js";
-import { kindAbsence, kindBoolean, kindFin, kindFixedArray, kindInterface, kindNever, kindNominal,
+import { kindAbsence, kindBoolean, kindIndex, kindArray, kindInterface, kindNever, kindNominal,
     kindStaticValue, kindString, kindUInt32, kindVoid, kindWildcard, type Kind, libraryArity, numeric } from "./domains.js";
 import { Environments, type Environment } from "./environments.js";
 import { OriginLayouts, ResultBindings, type ResultBinding, type ResultBindingId } from "./origins.js";
@@ -280,7 +280,7 @@ export class Types {
         if (!is<Library>(family)) throw new Error("Expected a library type");
         const width = libraryArity(kind);
         if (actuals.count() !== width) throw new Error("Wrong library arity");
-        if (kind.same(kindFixedArray) || kind.same(kindFin)) {
+        if (kind.same(kindArray) || kind.same(kindIndex)) {
             const extent = actuals.at(width - 1);
             if (!this.kind(extent).same(kindWildcard) && !sameTypeId(this.staticDomain(extent), this.primitive(kindUInt32))) {
                 throw new Error("Wrong collection extent");
@@ -297,8 +297,8 @@ export class Types {
 
     extent(type: TypeId): TypeId {
         const kind = this.kind(type);
-        if (!kind.same(kindFixedArray) && !kind.same(kindFin)) throw new Error("Not a collection");
-        return this.argument(type, kind.same(kindFixedArray) ? 1 : 0);
+        if (!kind.same(kindArray) && !kind.same(kindIndex)) throw new Error("Not a collection");
+        return this.argument(type, kind.same(kindArray) ? 1 : 0);
     }
 
     emptyExtent(term: TypeId): boolean {

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import * as api from "@tsonic/host";
 
 function check(text, bytes = 100000) {
-    const project = api.createProject(false, true);
+    const project = api.createProject(false);
     api.limitSource(project, 1, bytes, 10000, 100);
     api.limitAnalysis(project, 128, 1000000, 100);
     api.limitEvaluation(project, 1000, 64, 10000);

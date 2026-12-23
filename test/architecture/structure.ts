@@ -17,7 +17,6 @@ export const frontend: Rules = {
     choices: new Map([
         ["Terminal", "syntax/terminals.ts"],
         ["NumericOperator", "syntax/operators.ts"],
-        ["StandardModule", "names/standard.ts"],
         ["NumericDomain", "names/standard.ts"],
         ["Library", "names/standard.ts"],
         ["ThreadCapability", "names/standard.ts"],
@@ -47,6 +46,6 @@ export const frontend: Rules = {
         ["Route", "flow/routes.ts"],
         ["Influence", "typing/dependencies.ts"],
         ["Stage", "typing/dependencies.ts"],
-        ["ResourceOperation", "typing/expressions.ts"],
+        ["BuiltIn", "types/operations.ts"],
     ]),
 };

@@ -3,8 +3,6 @@
 `throw` stops a function and goes to the nearest `catch`.
 
 ```ts run [example(8), example(0)] = [2, -1]
-import { Error } from "tsonic/resources";
-
 function divide(a: int32, b: int32): int32 {
     if (b === 0) throw new Error("division by zero");
     return a / b;
@@ -19,9 +17,28 @@ export function example(n: int32): int32 {
 }
 ```
 
-Only an `Error` can be thrown. It comes from `tsonic/resources`.
+Only an `Error` can be thrown. `error.message` is its text.
 
-These operations of the language also throw an `Error`: an index outside an array, an integer division by zero, a conversion of a float that does not fit, a shift that is too wide, and `checked` arithmetic that overflows.
+These operations of the language also throw an `Error`:
+
+| Operation | Text |
+| --- | --- |
+| an index outside an array | `The index is out of range` |
+| an integer division by zero | `Division by zero` |
+| a conversion of a float that does not fit | `The value does not fit the type` |
+| a shift that is too wide | `The shift count is out of range` |
+| `checked` arithmetic that overflows | `The result does not fit the type` |
+| locking a `Mutex` that is locked | `The lock is already held` |
+
+```ts run [example(2), example(0)] = ["fine", "Division by zero"]
+export function example(n: int32): string {
+    try {
+        return 16 / n > 1 ? "fine" : "small";
+    } catch (error) {
+        return error.message;
+    }
+}
+```
 
 ## What happens on the way
 
@@ -34,8 +51,6 @@ A `mut` parameter must hold a complete value when the function throws. Changes t
 `finally` runs after the body and the handler, however they end.
 
 ```ts run example() = 111
-import { Error } from "tsonic/resources";
-
 function note(log: mut<int32>, n: int32): void { log += n; }
 
 function run(log: mut<int32>): void {
@@ -60,7 +75,7 @@ A `return` or `throw` in a `finally` replaces what was going on before, as in Ja
 
 ## Errors that are expected
 
-An error has a text for people. A program cannot read it, and there are no subclasses of `Error`. It is meant for failures that the caller does not handle case by case.
+An error has a text for people, and there are no subclasses of `Error`. It is meant for failures that the caller does not handle case by case.
 
 If the caller should react to what happened, return it. A [union](unions.md) lists the possible results, and the compiler checks that the caller deals with them.
 
@@ -95,6 +110,6 @@ The type of a function does not say whether it can throw. The compiler works it 
 ## Restrictions
 
 - Only `Error` can be thrown, with a text.
-- The text cannot be read in the program yet. It is shown if the error leaves the program.
+- The text of an error cannot be changed. If the error leaves the program, the text is shown.
 - `catch` does not need a name: `catch { … }`.
 - Running out of memory or of stack is not an error that can be caught reliably.

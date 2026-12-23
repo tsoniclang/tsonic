@@ -3,7 +3,8 @@ import type { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { ArmStep, FieldStep, PayloadStep, Place, type PlaceId, type Step, TargetStep } from "../core/place.js";
 import type { Slot, SlotId } from "../core/slot.js";
-import { is, move, type ImplicitlyCopyable, type mut } from "../platform/core.js";
+import { is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "../typing/body.js";
 import { Building, Element, Payload, Present, Projection, View, type ExpressionId, Read } from "../typing/expressions.js";
 import { building } from "./construction.js";
@@ -141,4 +142,17 @@ export class Segment implements ImplicitlyCopyable {
         const steps = frame.builder.rows.pool.run(path);
         return frame.builder.rows.places.add(new Place(root, steps, rows.expressions.at(leaf).type));
     }
+}
+
+// The place inside another one.
+export function extended(frame: mut<Frame>, parent: PlaceId, step: Id<Step>, type: TypeId): PlaceId {
+    const outer: Place = frame.builder.rows.places.at(parent);
+    const root = outer.root;
+    let path = new IdList<Step>();
+    for (let position: uint32 = 0; position < outer.steps.count; position += 1) {
+        path.append(frame.builder.rows.pool.at(outer.steps, position));
+    }
+    path.append(step);
+    const steps = frame.builder.rows.pool.run(path);
+    return frame.builder.rows.places.add(new Place(root, steps, type));
 }

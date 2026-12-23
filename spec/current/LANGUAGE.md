@@ -80,19 +80,26 @@ fixture with the named definitions in scope, not ambient globals.
    not a language validity rule. Missing modules and invalid ordinary code
    cannot be hidden by an unused import.
 
-## Prelude and compiler vocabulary
+## Names of the language
 
-Project option `prelude: true` is the default. It supplies a lowest-priority
-scope of the canonical compiler declarations. `prelude: false` removes exactly
-that scope. Import individual declarations from the core module
-`"tsonic/core"` instead. Both paths end at the **same** declarations.
-Ordinary libraries are imported explicitly. A renamed import works; a local
-or explicit import shadows the prelude in its namespace. A local type called
-`uint32` does not gain arithmetic. A local function called `unsafe` does not
-grant permission. A noncanonical decorator is not executed.
+The names in the table below, and the library types after it, belong to the
+language. They need no import, no module declares them, and no option removes
+them. A name is looked up in its lexical scopes and in the declarations and
+imports of its file first, then among the names of the language. So a
+declaration or an import with the same name shadows the name of the language
+in that file and namespace, and nowhere else. A local type called `uint32`
+does not gain arithmetic. A local function called `unsafe` does not grant
+permission. A noncanonical decorator is not executed.
+
+A file can pass a name of the language on, also under another name. The
+importer gets the **same** declaration. This is the only way to rename one.
 
 ```ts
-import { int32 as Word, mut, owned, move } from "tsonic/core";
+// words.ts
+export { int32 as Word };
+
+// main.ts
+import { Word } from "./words.ts";
 
 function take(value: owned<Word>): Word {
     return move(value);
@@ -103,10 +110,10 @@ function clear(value: mut<Word>): void {
 }
 ```
 
-The core catalog is closed by the compilation input. Each compiler role is
+There is one list of these names, and it is closed. Each compiler role is
 bound once by declaration identity, valid positions, kind/arity and signature.
-Re-export chains preserve identity. Duplicate, missing or contradictory core
-entries invalidate that input. A source package cannot nominate itself core.
+Re-export chains preserve identity. A source package cannot add a name to the
+list or claim one of its roles.
 
 | Kind | Canonical spelling and meaning |
 | --- | --- |
@@ -122,9 +129,14 @@ not a universal local discard convention. Compiler-defined convention names
 are lowercase with no separators. Ordinary class, trait and library type
 names use PascalCase. Preserve user names and actual native import names;
 do not normalize them to detect compiler meanings. Examples of ordinary
-library types: `FixedArray`, `Fin`, `Shared`, `Weak`, `Mutex`, `Atomic`,
+library types: `Index`, `Shared`, `Weak`, `Mutex`, `Atomic`,
 `Error`, `Task`, `Sequence`. Their operations require the corresponding
-library definitions and contracts, not spelling recognition.
+definitions and contracts of the language, not spelling recognition. The
+type of a held lock has no name (`BIND02`): a guard is a local that `using`
+introduces.
+
+The types `T[N]` and `T[]`, their literal and `new T[N]()` are syntax and lead to
+their role directly. They do not depend on what a name in the file means.
 
 Use modern TypeScript decorator positions only, one bare canonical value per
 annotation. Aliasing the binding does not create a second decorator. No
@@ -145,18 +157,21 @@ an expression does not turn adjacent expressions into a new operator.
 | Position | Forms and restrictions |
 | --- | --- |
 | Files | The module forms above. Named exports only. External declarations require a resolved contract, never an ambient assumption. |
-| Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric and absence literals. No regex, tagged templates or raw JS values. |
+| Names and literals | TypeScript identifiers (compare decoded names exactly, no case folding or Unicode normalization); boolean, string, numeric, absence and array literals, and templates. No regex, tagged templates or raw JS values. |
 | Class | Named, possibly generic, explicit `implements`, declared fields, a single constructor, methods and static functions including the operator slots. Public by default; `private` is class-local. `readonly` fields are initialized once during construction and confer read-only access thereafter. No prototype, class inheritance, dynamic extension, getters exposing fake storage or property decorators. |
 | Interface | Named instance method requirements with receiver, parameter and result contracts. Use a bound for static requirements or the [interface type](GENERICS.md#interface-values) for runtime dispatch. No structural conformance or class inheritance. |
-| Type | Named types, applications, qualified constraints, aliases, closed unions, parenthesized types, function types, static arguments, ownership and origin positions. Intersection only for requirements. Object type notation only for field-origin maps. |
+| Type | Named types, applications, qualified constraints, aliases, closed unions, parenthesized types, function types, arrays `T[N]`, lists `T[]`, static arguments, ownership and origin positions. Intersection only for requirements. Object type notation only for field-origin maps. |
 | Function | Named functions, class methods, typed arrows, function types, generic parameters, explicit receiver where applicable; fixed positional arity. All parameters and results annotated except contextually typed arrows and constructors. No optional/rest/default arguments or implicit `this` binding to a detached method. |
-| Expression | Literals, names, `this`, grouping, member/index selection, `new`, calls with optional type/static arguments, arrows, assignment and compound assignment, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
-| Statement | Block, `let`, `const`, scoped `using` guard, expression, `if`/`else`, `while`, classic `for`, `break`, `continue`, `return`, `throw`, `try`/`catch`/`finally`. `async function` and `function*` use the suspension contract. |
+| Expression | Literals, names, `this`, grouping, member/index selection, `new`, `new T[N]()`, array literals `[a, b]`, calls with optional type/static arguments, arrows, assignment and compound assignment, unary and binary operations below, conditional, `??`, `await` and `yield` at their defined boundaries. |
+| Statement | Block, `let`, `const`, scoped `using` guard, expression, `if`/`else`, `while`, classic `for`, `for (const item of source)`, `break`, `continue`, `return`, `throw`, `try`/`catch`/`finally`. `async function` and `function*` use the suspension contract. |
 | Operators | Arithmetic `+ - * / %`, unary `+ - ! ~`, bitwise `& \| ^ << >>`, comparisons `=== !== < <= > >=`, short-circuit `&& \|\|`, conditional and coalescing. No coercive equality, truthiness, forced non-null, unchecked `as` conversions or custom precedence. |
 
 Use a constructor with an explicit body for field initialization. A class with
 no fields and no constructor has an empty constructor. `new Point(...)` is
 the one construction spelling for both value and identity-bearing classes.
+A literal in brackets makes a fixed array, or a list where the place asks for
+one. It has no holes and no spread. `T[]` has the operations of
+[Resources](RESOURCES.md#values-with-many-elements) and no others.
 No initializer lists, object spread, implicit record literals or constructor
 destructuring. A declaration-only example of an operation presupposes a typed
 contract or is a signature excerpt, not an additional ambient feature.
@@ -173,8 +188,8 @@ A return value must start on the same line as `return`. A line terminator
 followed by an expression starter is an error (`SYN12`) at that token.
 The decision uses tokens alone, even in a `void` function.
 
-Expression starters are names, string and numeric literals, `true`, `false`,
-`null`, `this`, `new`, `await`, `(`, `!`, `~`, `+` and `-`. Apply the usual
+Expression starters are names, string and numeric literals, templates, `true`, `false`,
+`null`, `this`, `new`, `await`, `(`, `[`, `!`, `~`, `+` and `-`. Apply the usual
 contextual declaration rule first. Plain `using` followed on the same line
 by a binding name begins a declaration, while `using(` starts an expression.
 
@@ -205,6 +220,11 @@ decimal escapes other than the allowed zero, and octal escapes are errors
 (`SYN11`) spanning the backslash and the following character.
 Use `/` directly or `\\` for a literal backslash.
 
+A template is written between backquotes. It accepts the same escapes, and
+also `` \` `` and `\$`. `${` begins an expression and `}` ends it.
+A line break belongs to the text and is one line feed, whatever the
+file has.
+
 ## Execution
 
 - Evaluate in source order, once, including receiver, each argument and each
@@ -228,6 +248,14 @@ Use `/` directly or `\\` for a literal backslash.
   Every read requires initialization on **all** incoming paths. An owned
   value not moved remains subject to cleanup. `var` is illegal. No implicit
   mutable variable for a borrowed argument.
+- `for (const item of source)` evaluates the source once. It is an array, a
+  list, or an owned `Sequence<T>`; anything else is LOOP03. An array or a list
+  is lent for reading until the loop is left, so a change of it inside is
+  LOAN02 and an `await` or `yield` inside is SUSPEND03, and each item is a
+  loan of the element. The items of a sequence are owned, and leaving the
+  loop early closes the sequence once. The item is a new `const` in each
+  round. `yield* source` passes on every item of a sequence with the same
+  item type.
 - Classic loops have initializer, boolean test (omitted means true), body,
   and step. Continue goes to step, break leaves the loop. Block locals are
   fresh per entry. A return first prepares the result, then leaves scopes;

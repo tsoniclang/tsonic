@@ -87,8 +87,6 @@ An object without such a method is still cleaned up: its fields are. So a class 
 - The object must be complete afterwards, because its fields are cleaned up next.
 
 ```ts fails DROP03
-import { Error } from "tsonic/resources";
-
 function close(id: int32): void {
     if (id < 0) throw new Error("not open");
 }

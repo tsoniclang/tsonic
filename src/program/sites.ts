@@ -2,7 +2,8 @@ import type { Arena } from "../base/arena.js";
 import { IdList } from "../base/id-list.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
-import { BuiltInTarget, builtLock, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../core/call.js";
+import { BuiltInTarget, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../core/call.js";
+import { builtLock } from "../types/operations.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant } from "../core/constant.js";
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
@@ -21,12 +22,12 @@ import type { Lines } from "../source/position.js";
 import type { ModuleKey } from "../source/project.js";
 import { Span } from "../source/span.js";
 import { Constructor, Routine } from "../syntax/declaration.js";
-import { Arrow, Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
+import { ArrayLiteral, Arrow, Binary, Call, Construct, Index, Member } from "../syntax/expression.js";
 import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statement.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ungroup } from "../typing/calls.js";
-import { kindGuard, kindNever, kindNominal, kindUnion } from "../types/domains.js";
+import { kindGuard, kindList, kindNever, kindNominal, kindUnion } from "../types/domains.js";
 import { type Input, noArguments, readPassing, type TypeId } from "../types/type-rows.js";
 import { type Duty, type Evidence, LoanPosition, OriginPromise } from "../verify/evidence.js";
 import { Contents } from "./contents.js";
@@ -121,7 +122,7 @@ export class DimensionSites implements Sites {
     array(origin: Origin): Span {
         const node = origin.node;
         const data = this.syntax.production(node);
-        if (!is<Construct>(data)) throw new Error("Expected an array construction");
+        if (!is<Construct | ArrayLiteral>(data)) throw new Error("Expected an array construction");
         return this.syntax.span(node);
     }
 }
@@ -360,13 +361,13 @@ export class BodyEvidence implements Evidence {
 
     // The loan that a lock takes stays in the guard, which the result says.
     keeps(target: Target, input: uint32): boolean {
-        if (is<BuiltInTarget>(target)) return target.operation.stores;
+        if (is<BuiltInTarget>(target)) return target.operation.effect.stores;
         if (!is<Id<ExternalKey>>(target)) throw new Error("Unresolved call in a direct body");
         return this.rules(target).input(input).retained;
     }
 
     stores(target: Target): boolean {
-        if (is<BuiltInTarget>(target)) return target.operation.stores;
+        if (is<BuiltInTarget>(target)) return target.operation.effect.stores;
         if (!is<Id<InstanceKey>>(target)) return false;
         const key = this.demand.key(target.position);
         const owner = key.owner;
@@ -422,6 +423,10 @@ export class BodyEvidence implements Evidence {
     }
 
     duty(type: TypeId): Duty { return this.demand.layouts.duty(this.headers, type); }
+    element(type: TypeId): TypeId | null {
+        const types = this.headers.types();
+        return types.kind(type).same(kindList) ? types.argument(type, 0) : null;
+    }
     armCount(type: TypeId): uint32 {
         const types = this.headers.types();
         return types.kind(type).same(kindUnion) ? types.alternativeCount(type) : 0;

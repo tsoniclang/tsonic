@@ -88,9 +88,8 @@ export function checkTemplates(client, check, accepted) {
 
     test("a generic fixed index is checked against each concrete extent at the source index", () => {
         const source = (length) => `
-            import { FixedArray } from "tsonic/collections";
-            function first<N extends comptime<uint32>>(a: FixedArray<int32, N>): int32 { return a[0]; }
-            export function run(a: FixedArray<int32, ${length}>): int32 { return first<${length}>(a); }
+            function first<N extends comptime<uint32>>(a: int32[N]): int32 { return a[0]; }
+            export function run(a: int32[${length}]): int32 { return first<${length}>(a); }
         `;
         const text = source(0);
         const rejected = check({ "entry.ts": text });
@@ -121,40 +120,40 @@ export function checkTemplates(client, check, accepted) {
 
     test("a delayed count error relates the call that fixed the forwarded length", () => {
         const text = `
-            import { FixedArray } from "tsonic/collections";
-            function build<N extends comptime<uint32>>(): void { new FixedArray<int32, N>(1, 2); }
+            function build<N extends comptime<uint32>>(): void { const made: int32[N] = [1, 2]; }
             function relay<M extends comptime<uint32>>(): void { build<M>(); }
             export function run(): void { relay<3>(); relay<3>(); }
         `;
         const result = check({ "entry.ts": text });
         assert.equal(result.program, null);
         assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start, d.expected, d.actual]),
-            [["CALL02", text.indexOf("new FixedArray"), text.indexOf("relay<3>"), 3, 2]]);
+            [["CALL02", text.indexOf("[1, 2]"), text.indexOf("relay<3>"), 3, 2]]);
     });
 
-    test("an owned type parameter may require finish even when it can be copied", () => {
-        const text = "export function discard<T extends ImplicitlyCopyable>(x: owned<T>): void {}";
+    test("only an owned type parameter that can be copied never has to be finished", () => {
+        for (const bound of ["Copyable", "ImplicitlyCopyable"]) {
+            accepted(check({ "entry.ts": `export function discard<T extends ${bound}>(x: owned<T>): void {}` }));
+        }
+        const text = "export function discard<T>(x: owned<T>): void {}";
         const result = check({ "entry.ts": text });
         assert.equal(result.program, null);
         assert.deepEqual(result.diagnostics.map(d => [d.code, d.site.start, d.related[0].start]),
             [["FINISH02", text.indexOf("}"), text.indexOf("x: owned")]]);
         accepted(check({ "entry.ts": `
-            import { FixedArray } from "tsonic/collections";
-            export function empty<T>(a: owned<FixedArray<T, 0>>): void {}
+            export function empty<T>(a: owned<T[0]>): void {}
             export function pass<T>(value: owned<T>): T { return move(value); }
         ` }));
     });
 
     test("a local dimension has one meaning in annotations, calls, constructors and factories", () => {
         const files = { "entry.ts": `
-            import { FixedArray, Fin } from "tsonic/collections";
             class Tag<N extends comptime<uint32>> {}
             function size<N extends comptime<uint32>>(): uint32 { return N; }
             export function run(flag: boolean): uint32 {
                 const n: uint32 = 1 + 1;
                 if (flag) { new Tag<n>(); }
-                const a: FixedArray<int32, n> = new FixedArray<int32, n>(1, 2);
-                const b: Fin<n> | null = Fin.from<n>(1);
+                const a: int32[n] = [1, 2];
+                const b: Index<n> | null = Index.from<n>(1);
                 return size<n>();
             }
         ` };
@@ -200,9 +199,8 @@ export function checkTemplates(client, check, accepted) {
 
     test("an index computed from a static operand is checked at the original subscript", () => {
         const source = (n) => `
-            import { FixedArray } from "tsonic/collections";
-            function last<N extends comptime<uint32>>(a: FixedArray<int32, N>): int32 { return a[N - 1]; }
-            export function run(a: FixedArray<int32, ${n}>): int32 { return last<${n}>(a); }
+            function last<N extends comptime<uint32>>(a: int32[N]): int32 { return a[N - 1]; }
+            export function run(a: int32[${n}]): int32 { return last<${n}>(a); }
         `;
         accepted(check({ "entry.ts": source(1) }));
         const text = source(0);
@@ -214,11 +212,10 @@ export function checkTemplates(client, check, accepted) {
 
     test("open Boolean evidence keeps both edges and a closed index checks its actual value", () => {
         const files = (index) => ({ "entry.ts": `
-            import { FixedArray } from "tsonic/collections";
-            function get<B extends comptime<boolean>, N extends comptime<uint32>>(a: FixedArray<int32, 4>): int32 {
+            function get<B extends comptime<boolean>, N extends comptime<uint32>>(a: int32[4]): int32 {
                 return B ? a[N] : 0;
             }
-            export function run(a: FixedArray<int32, 4>): int32 {
+            export function run(a: int32[4]): int32 {
                 return get<true, ${index}>(a) + get<false, 0>(a);
             }
         ` });

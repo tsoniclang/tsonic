@@ -4,7 +4,7 @@ import { AbsentConstant, AggregateConstant, CallableConstant, type Constant, typ
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
 import { NumericBits } from "../platform/bits.js";
-import { kindAbsence, kindBoolean, kindString, numeric } from "../types/domains.js";
+import { kindAbsence, kindBoolean, kindList, kindString, numeric } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { type TypeId, UnionType } from "../types/type-rows.js";
 import { Scalar, truth } from "../types/value.js";
@@ -98,7 +98,8 @@ class Loading {
         constant: AggregateConstant): ObjectId | null {
         const count = constant.components.count;
         if (!account.takeSteps(count) || !account.takeObject(count)) return null;
-        const object = memory.make(count);
+        const growing = source.types().kind(constant.type).same(kindList);
+        const object = growing ? memory.open(count) : memory.make(count);
         for (let position: uint32 = 0; position < count; position += 1) {
             const part = source.component(constant.components, position);
             appendRow(this.waiting, new Waiting(part, new CellPlace(object, position)));

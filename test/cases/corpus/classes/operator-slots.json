@@ -115,18 +115,8 @@
       "cases": [
         {
           "name": "only-bound-compiler-table-introduces-1",
-          "source": "import {operators as ops, uint8} from \"tsonic/core\";class Cell { static [ops.add](a:Cell,b:uint8):Cell{return new Cell();} }export function main():void{new Cell()+0;}",
-          "prelude": false,
-          "accepted": true
-        },
-        {
-          "name": "only-bound-compiler-table-introduces-2",
           "source": "class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} }export function main():void{new Cell()+0;}",
-          "prelude": false,
-          "refused": [
-            { "code": "BIND04", "at": "operators", "start": 21, "end": 30, "related": [] },
-            { "code": "BIND02", "at": "uint8", "start": 45, "end": 50, "related": [] }
-          ]
+          "accepted": true
         },
         {
           "name": "only-bound-compiler-table-introduces-3",

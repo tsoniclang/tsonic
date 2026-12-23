@@ -5,7 +5,7 @@ import { ArrayBuild, ClosureBuild, InterfaceBuild, Widen } from "../core/build.j
 import { Call } from "../core/call.js";
 import { Convert } from "../core/compute.js";
 import type { Constant } from "../core/constant.js";
-import { Await, Yield } from "../core/control.js";
+import { Advance, Await, Yield } from "../core/control.js";
 import { Inputs } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
 import { ElementStep, FieldStep, PayloadStep, type PlaceId, type Taken, TargetStep, stepType } from "../core/place.js";
@@ -126,7 +126,7 @@ export class LateReads implements ReadRule {
     private replaces(body: BodyRows, row: LateRead, use: Moment): boolean {
         if (!row.need.same(needValue)) return false;
         const operation = use.operation;
-        if (!use.releases && !is<Call | Await | Yield>(operation)) return false;
+        if (!use.releases && !is<Call | Await | Yield | Advance>(operation)) return false;
         if (row.open || this.lent.at(row.slot.position) !== 0) return true;
         if (!is<Write>(operation)) return false;
         const root = body.places.at(operation.place).root;
@@ -135,7 +135,7 @@ export class LateReads implements ReadRule {
 
     run(this: mut<LateReads>, body: BodyRows, by: Moment): void {
         const operation = by.operation;
-        if (is<Call | Await | Yield>(operation) || by.releases) this.outside = by.time;
+        if (is<Call | Await | Yield | Advance>(operation) || by.releases) this.outside = by.time;
         const place = is<Write>(operation) ? operation.place : is<Move>(operation) ? operation.place : null;
         if (place === null) return;
         const target = body.places.at(place);

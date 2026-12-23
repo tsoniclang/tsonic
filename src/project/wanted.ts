@@ -5,7 +5,6 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Discovery } from "../names/discovery.js";
 import { pointed } from "../names/namespaces.js";
 import type { Address, AddressId, ModulePaths } from "../names/paths.js";
-import { StandardModule } from "../names/standard.js";
 import { Error, is, move, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { compareText } from "../platform/strings.js";
@@ -129,7 +128,7 @@ export class Requests {
             const site = file.pathSpan(path);
             const specifier = file.pathText(path);
             path += 1;
-            if (request === null || is<StandardModule | Id<ModuleKey>>(request)) continue;
+            if (request === null || is<Id<ModuleKey>>(request)) continue;
             const row = this.slot(request, site, specifier);
             for (let slot: uint32 = 0; slot < data.links.count; slot += 1) {
                 const node = file.rows.child(item, data.links.first + slot);

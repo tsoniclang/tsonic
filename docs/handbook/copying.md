@@ -128,5 +128,5 @@ export function second(): boolean { const c = new Camera(); const d = new Camera
 
 - A class says `implements Copyable` itself. Having copyable fields is not enough.
 - Mutable [borrows](views.md) cannot be copied, so a class that holds one is not copyable.
-- A `FixedArray` cannot be copied. Neither can a class that has one as a field. Move it, or copy the elements one by one.
+- An array cannot be copied. Neither can a class that has one as a field. Move it, or copy the elements one by one.
 - `===` does not work on objects without `@reference`.
