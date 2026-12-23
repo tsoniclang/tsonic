@@ -21,9 +21,12 @@ Before the first stage, the sources are collected *(not built)*:
 
     tsonic.json, main module
       -> wanted             which modules are missing, and which of their names are used
-      -> files, packages    supplied by the command line, until only names of the target are left
-      -> descriptions       supplied by the target, for all of these names at once
-      -> source text        one closed set of modules
+      -> sources            supplied by the command line: files, installed packages, and sources that
+                            the target finds. What they import is wanted in turn.
+      -> descriptions       supplied by the target in one answer, for all names that are left
+      -> parsed modules     one closed set. The stages below use these trees; nothing is parsed twice.
+
+The modules that a package makes ambient are wanted like imports.
 
 The compiler says what it needs, and the caller supplies it. The compiler reads no file, starts no program and calls nobody back. When the check begins, the set of modules is complete. ([Modules](lld/13-modules.md))
 
@@ -154,9 +157,30 @@ Which operations can fail is a property of the operation, defined once in core. 
 
 Structured regions, not a graph of blocks: JavaScript and Mojo have no goto, and rules join only at Choose, Loop, Protect and Leave. One walker (`core/walk`) defines execution order. Nothing else does.
 
-**Values of many elements** *(not built)*. `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two, so read, `mut` and `borrow` mean for it what they mean for every place. `Map` and `Set` own their entries, and a lent entry is a loan of the whole map. Verify knows these as facts about places and has no rule for one of the types by name. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
+**Values of many elements** *(not built)*. `T[N]` is a value with its elements in place. `T[]` is one owner of one block. `Slice<T>` is no value but a place of many elements, lent from one of the two. `Map` and `Set` own their entries. ([Arrays](lld/17-arrays.md), [text and maps](lld/18-text-and-maps.md))
 
-**One step of a sequence** *(not built)* is the one new operation for loops. It has an item, the end or an error as its result, and `for…of`, `for await` and `yield*` use it. A loop over an array, a list or a slice is lowered to an index and needs no new operation. ([Iteration](lld/15-iteration-and-async.md))
+A loan says two things that can differ: what it may **reach**, and what it **excludes** while it lives.
+
+| Loan of | Reaches | Excludes in the source |
+| --- | --- | --- |
+| a field, an element with a known index | this place | this place |
+| an element with an index that is not known | this element | all elements |
+| a part of an array or a list | the elements of the part, never the part as a whole | all elements, and every change of the count |
+| one half of a checked split | the elements of the half | the same, except for the other half of the same split |
+| the value of an entry in a map | this value | the whole map |
+| the source of a loop, for reading | - | every change of the source, on every way until the loop is left, also if the item is not used |
+
+So with `let v: mut<int32> = m["a"]`, the statement `m["b"] = 2` is refused while `v` is in use, and `v = 3` is allowed. New steps of a place say this in core: a part, a half with its split, an entry. Each states what it reaches and what it excludes, and each operation states which places it can move or invalidate. Verify compares these facts and never the name of a type. Only a split that succeeded gives the proof for two halves. `Pin` allows changes inside its place, so it is not enough for the source of a loop.
+
+**Ways to go through values** *(not built)*. There is one `Loop` and one walker. What differs is how the loop goes on, and that is written in core. A backend never derives it from a type. ([Iteration](lld/15-iteration-and-async.md))
+
+| Source | Goes on by | Item |
+| --- | --- | --- |
+| array, list, slice, `Indexed` | a number. The count is read once. Only for the first three are the places proved; `at` of a class stays a call that can fail. | a loan of the element |
+| `string`, `Map`, `Set` | a cursor: one built-in call that gives the next place or the end. A cursor in a text moves by whole characters. One in a map skips the gaps of removed entries, so a loop costs as much as there are entries and gaps. | a character as a `uint32`, or loans of the key and the value in the source itself |
+| `Sequence`, `AsyncSequence` | the step of a sequence, a new operation with three results: an item, the end, an error. It closes the sequence once. For an `AsyncSequence` the step is a suspension, and verify sees it as one. | an owned value. It can be `null`, and that is not the end. |
+
+The loan of an item ends before the loop goes on. The cursor belongs to the loop.
 
 Core has no sugar: `for`, `while`, `??`, `&&`, compound assignment, `using`, constructors and field initialization are finished in lowering. A new language feature normally adds syntax, one typing file and one lowering file.
 
@@ -324,12 +348,12 @@ The other differences:
 
 The reference is the released compiler `@tsonic/javascript` 0.2.0. Nothing in `src` or in a backend knows it.
 
-1. All whole-program cases of both repositories have the outcome that the language requires. The compiler and 0.2.0 differ only as section 11 says.
+1. All whole-program cases of both repositories have the outcome that the language requires. Programs that both compilers can read, after the names are changed, differ from 0.2.0 only as section 11 says. Programs with what parts 13 to 18 add have no reference. Their expected outcome is written by hand.
 2. The comparison of whole projects agrees: cases, recorded programs, handbook, Tsumo, and the compiler itself.
 3. Every rule of the language has an owner and a case.
-4. The generations of the self build are identical ([self build](lld/10-self-build.md)).
+4. Generations 1, 2 and 3 of the self build are identical. Generation 0, which the released compiler makes, can differ ([self build](lld/10-self-build.md)).
 5. Time and memory of a build are measured and acceptable. Work that nobody needs is removed. The design is not changed for speed: no second path, no special case, and no copy of data without a clear owner.
 6. The architecture test passes: order of the folders, no cycles, size and inputs of functions, no strings or numbers as kinds, no import, local or private member without a use.
 7. Specification, guides, READMEs and examples describe this structure.
-8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend *(not built)*.
-9. The forms of arrays, lists, slices, text and maps are measured against a program written by hand for the platform *(not built)*.
+8. Everything about libraries and targets is tested with an invented target and invented libraries, without a backend. So a rule for one library or one target cannot hide in the frontend. One of these cases has a target that supplies sources which import another library *(not built)*.
+9. The forms of arrays, lists, slices, text and maps are measured against a program written by hand for the platform. This includes a loop over a map from which most entries were removed *(not built)*.
