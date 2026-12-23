@@ -74,13 +74,11 @@ export class Declarations {
     private headers: Table<Declaration, Header | null>;
     private terms: PairIndex;
     hooks: PairIndex;
-    components: PairIndex;
 
     constructor(count: uint32) {
         this.headers = new Table<Declaration, Header | null>();
         this.terms = new PairIndex();
         this.hooks = new PairIndex();
-        this.components = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) this.headers.append(null);
     }
 

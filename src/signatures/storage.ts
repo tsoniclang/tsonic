@@ -177,7 +177,7 @@ export class Storage {
     // Start with the checked inventory. Follow only inline components of
     // fresh projections, never the open-ended graph behind a reference.
     components(this: mut<Storage>, bindings: Bindings, types: mut<Types>, annotations: Annotations,
-        output: mut<PairIndex>, reports: mut<Reports>): boolean {
+        reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         const count = types.count();
         if (bindings.count() === 0) return true;
@@ -216,7 +216,7 @@ export class Storage {
                         if (!reports.hasErrors()) throw new Error("Missing storage projection");
                         continue;
                     }
-                    output.insert(type.position, field.position, actual.position);
+                    types.layouts.components.insert(type.position, field.position, actual.position);
                     if (!annotations.loans.access(data.annotation.of(node)).value()) continue;
                     if (types.kind(actual).same(kindNominal) && bindings.hasReferenceDecorator(types.nominalOwner(actual))) continue;
                     if (actual.position >= count) pending.append(actual);

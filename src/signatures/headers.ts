@@ -295,7 +295,7 @@ export class HeaderTasks {
     finishStorage(this: mut<HeaderTasks>, bindings: Bindings, reports: mut<Reports>): boolean {
         if (this.pendingStorage === null) throw new Error("Storage already closed");
         if (!reports.hasErrors() && !this.pendingStorage.components(bindings, this.table,
-            this.signatures.annotations, this.rows.components, reports)) return false;
+            this.signatures.annotations, reports)) return false;
         const valid = this.pendingStorage.close(bindings.syntax(), bindings, this.table, this.signatures.annotations, reports);
         this.pendingStorage = null;
         return valid;

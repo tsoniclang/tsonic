@@ -76,16 +76,21 @@ export type ResultBindingId = Id<ResultBinding>;
 export class ResultBinding {
     readonly access: ResultMode;
     private origins: List<Origin>;
+    private subtrees: boolean;
     private fields: DeclarationList | null;
 
     constructor(access: ResultMode) {
         this.access = access;
         this.origins = createList<Origin>();
+        this.subtrees = false;
         this.fields = null;
     }
 
+    needsProjection(): boolean { return this.subtrees && this.access.value(); }
+
     append(this: mut<ResultBinding>, first: uint32, path: DeclarationList, source: Provider,
         access: ResultMode, shape: OriginExtent): void {
+        if (shape.subtree()) this.subtrees = true;
         const width = path.count();
         let offset: uint32 = 0;
         if (width !== 0) {
@@ -187,6 +192,8 @@ export class LoanPath {
 }
 
 export class OriginLayouts {
+    // Applied receiver and field declaration -> actual field type.
+    components: PairIndex;
     private emptyClasses: PairIndex;
     private parents: PairIndex;
     private classes: PairIndex;
@@ -195,6 +202,7 @@ export class OriginLayouts {
     private targets: PairIndex;
 
     constructor() {
+        this.components = new PairIndex();
         this.emptyClasses = new PairIndex();
         this.parents = new PairIndex();
         this.classes = new PairIndex();

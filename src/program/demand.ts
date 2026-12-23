@@ -202,6 +202,12 @@ export class Demand {
             const owner = nominal ? headers.types().nominalOwner(type) : declaration;
             const site = this.span(this.bindings.nameNode(owner));
             if (!this.layouts.expand(headers, type, site, reports)) return false;
+        }
+        // An origin path can cross the field of an application added by a preceding projection.
+        for (let i = start; i < this.layouts.count(); i += 1) {
+            const type = this.layouts.at(i);
+            const owner = headers.types().kind(type).same(kindNominal) ? headers.types().nominalOwner(type) : declaration;
+            const site = this.span(this.bindings.nameNode(owner));
             if (!this.promises.loans.include(this.bindings, headers, type, site, reports)) return false;
             const callable = headers.types().kind(type).same(kindCallable);
             if (callable && !this.promises.callable(this.bindings, headers, type, site, reports)) return false;

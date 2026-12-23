@@ -1,3 +1,4 @@
+import { checkConstructorOrigins } from "./constructor-origins.mjs";
 import { checkPrerequisites } from "./prerequisites.mjs";
 import { checkOverloads } from "./overloads.mjs";
 import { checkInference } from "./inference.mjs";
@@ -269,3 +270,4 @@ checkTemplates(() => api, check, accepted);
 checkInference(() => api, check, accepted);
 checkOverloads(() => api, check, accepted);
 checkPrerequisites(() => api, check, accepted);
+checkConstructorOrigins(check, accepted);

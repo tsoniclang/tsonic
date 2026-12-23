@@ -134,7 +134,7 @@ export class Headers {
         const header = this.at(field);
         if (!is<FieldHeader>(header)) throw new Error("Expected field of a class");
         const projected = this.formation.substitutions.member(this.table, type, header.type, reports, site);
-        if (projected !== null) this.declarations.components.insert(type.position, field.position, projected.position);
+        if (projected !== null) this.table.layouts.components.insert(type.position, field.position, projected.position);
         return projected;
     }
 
@@ -145,7 +145,7 @@ export class Headers {
             throw new Error("Field does not belong to receiver");
         }
         if (receiver.actuals.count === 0) return entry.type;
-        const index = this.declarations.components.lookup(type.position, field.position);
+        const index = this.table.layouts.components.lookup(type.position, field.position);
         return index === null ? null : new Id<TypeRow>(index);
     }
 }
