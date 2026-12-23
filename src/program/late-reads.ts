@@ -8,13 +8,11 @@ import type { Constant } from "../core/constant.js";
 import { Advance, Await, Yield } from "../core/control.js";
 import { Inputs } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
-import { ElementStep, FieldStep, PayloadStep, type PlaceId, type Taken, TargetStep, stepType } from "../core/place.js";
+import { ElementStep, type PlaceId, type Taken, TargetStep } from "../core/place.js";
 import { InputSlot, type Slot, type SlotId, SlotUse, temporarySlot } from "../core/slot.js";
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
-import type { TypeId } from "../types/type-rows.js";
-import type { Program } from "./program.js";
 import type { Moment, ReadRule } from "./read-rule.js";
 import { lentSlots } from "./slot-access.js";
 import type { TypeContents } from "./type-contents.js";
@@ -39,8 +37,7 @@ class LateRead implements ImplicitlyCopyable {
     readonly slot: SlotId;
     readonly time: uint32;
     readonly need: Need;
-    // Something else than an operation on this slot can change it: another handle of the same object, or the place that
-    // a stored loan refers to.
+    // Something else than an operation on this slot can change it, because the value is in the place of another loan.
     readonly open: boolean;
 
     constructor(slot: SlotId, time: uint32, need: Need, open: boolean) {
@@ -60,7 +57,8 @@ class Way implements ImplicitlyCopyable {
     readonly loan: boolean;
     // It follows a loan in the root itself, and the function did not get that loan as an input.
     readonly local: boolean;
-    // What it goes through can be changed by others.
+    // It follows a loan in a field. A step into a `@reference` object, a `Shared` or a guard is no such step: only the
+    // owner in the root and the loans of it lead to what can change there (part 0, section 7).
     readonly open: boolean;
 
     constructor(loan: boolean, local: boolean, open: boolean) {
@@ -72,7 +70,6 @@ class Way implements ImplicitlyCopyable {
 
 // A target that reads a place when the operation runs that uses it. The answer also holds if it reads the place earlier.
 export class LateReads implements ReadRule {
-    private readonly program: borrow<Program, program>;
     private readonly contents: borrow<TypeContents, contents>;
     private rows: List<LateRead>;
     // For each temporary its rows. A count above the limit says that the expression cannot be nested.
@@ -87,9 +84,8 @@ export class LateReads implements ReadRule {
     private written: uint32;
     private outside: uint32;
 
-    constructor(program: Program, contents: TypeContents, body: BodyRows) {
+    constructor(contents: TypeContents, body: BodyRows) {
         const count = body.slots.count();
-        this.program = program;
         this.contents = contents;
         this.rows = createList<LateRead>();
         this.firsts = zeros(count);
@@ -186,28 +182,19 @@ export class LateReads implements ReadRule {
             || this.contents.interfaces(type);
     }
 
-    private shared(type: TypeId): boolean {
-        const layout = this.program.rows.classLayout(type);
-        return layout !== null && layout.form.reference;
-    }
-
     private way(body: BodyRows, id: PlaceId): Way {
         const place = body.places.at(id);
         const root = place.root;
         let loan = false;
         let local = false;
         let open = false;
-        let type: TypeId | null = is<Id<Slot>>(root) ? body.slots.at(root).type : null;
         for (let position: uint32 = 0; position < place.steps.count; position += 1) {
             const step = body.steps.at(body.pool.at(place.steps, position));
-            if (is<PayloadStep>(step) || (is<FieldStep>(step) && type !== null && this.shared(type))) open = true;
-            if (is<TargetStep>(step)) {
-                loan = true;
-                // While the function runs, only its own operations change what an input refers to.
-                if (position !== 0) open = true;
-                else local = is<Id<Slot>>(root) && !is<InputSlot>(body.slots.at(root).role);
-            }
-            type = stepType(step);
+            if (!is<TargetStep>(step)) continue;
+            loan = true;
+            // While the function runs, only its own operations change what an input refers to.
+            if (position !== 0) open = true;
+            else local = is<Id<Slot>>(root) && !is<InputSlot>(body.slots.at(root).role);
         }
         return new Way(loan, local, open);
     }
@@ -272,7 +259,8 @@ export class LateReads implements ReadRule {
         const found = this.inside(root, new LateRead(root, time, needPlace, way.local));
         for (let row: uint32 = 0; row < rowCount(found); row += 1) {
             const inner = rowAt(found, row);
-            const need = way.open || !inner.need.same(needPlace) ? needWay : needPlace;
+            // Without a loan on the way, the expression in the root is what is lent, so it still needs what it needed.
+            const need: Need = !way.loan || (inner.need.same(needPlace) && !way.open) ? inner.need : needWay;
             appendRow(rows, new LateRead(inner.slot, inner.time, need, inner.open || way.open));
         }
     }
