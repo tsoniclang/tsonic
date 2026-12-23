@@ -1,0 +1,330 @@
+import { Id } from "../../src/base/id.js";
+import { Arena } from "../../src/base/arena.js";
+import { IdList } from "../../src/base/id-list.js";
+import type { Block } from "../../src/core/block.js";
+import { type Body, Result } from "../../src/core/body.js";
+import { Builder } from "../../src/core/builder.js";
+import { ArrayBuild, Begin, Capture, ClosureBuild, Complete } from "../../src/core/build.js";
+import { BuiltInTarget, Call, type Target, ValueTarget } from "../../src/core/call.js";
+import { builtLock, builtShared } from "../../src/types/operations.js";
+import { Arithmetic, Test } from "../../src/core/compute.js";
+import type { Constant, ConstantId } from "../../src/core/constant.js";
+import { Advance, Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, ReturnExit, Scope, Start,
+    ThrowExit, Yield } from "../../src/core/control.js";
+import { ClosureKey, ExternalKey, InstanceKey } from "../../src/core/key.js";
+import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
+import { type Operation, OperationRow } from "../../src/core/operation.js";
+import { Origin, roleReceiver } from "../../src/core/origin.js";
+import { ElementStep, FieldStep, type Operand, Place, type PlaceId, type Step, type Taken,
+    TargetStep } from "../../src/core/place.js";
+import { Run } from "../../src/core/run.js";
+import { localSlot, Slot, type SlotId, SlotName } from "../../src/core/slot.js";
+import { Borrow, Copy, Move, Pin, Unpin, Write } from "../../src/core/transfer.js";
+import { domainInt32 } from "../../src/names/standard.js";
+import { type borrow, move, type mut, type owned, type uint32 } from "../../src/platform/core.js";
+import { rowAt } from "../../src/platform/list.js";
+import type { Node } from "../../src/syntax/node.js";
+import { opAdd } from "../../src/syntax/operators.js";
+import { modeChecked, modeWrapping, NumericOperation } from "../../src/types/operators.js";
+import { ownedPassing, type TypeId, type TypeRow } from "../../src/types/type-rows.js";
+import { modeOf, type Shape, names, slotAt, type Types, typeAt, at } from "./model.tsonic.js";
+
+// A body that a test writes, operation by operation.
+export class Draft {
+    builder: Builder;
+    blocks: Arena<Block>;
+    current: IdList<OperationRow>;
+    taken: IdList<Taken>;
+    captures: IdList<Capture>;
+    result: Result | null;
+    // The place that the next operation uses.
+    root: SlotId;
+    steps: IdList<Step>;
+    type: TypeId;
+
+    constructor() {
+        this.builder = new Builder();
+        this.blocks = new Arena<Block>();
+        this.current = new IdList<OperationRow>();
+        this.taken = new IdList<Taken>();
+        this.captures = new IdList<Capture>();
+        this.result = null;
+        this.root = slotAt(0);
+        this.steps = new IdList<Step>();
+        this.type = typeAt(0);
+    }
+
+    name(): SlotName {
+        const count = this.builder.rows.slots.count();
+        return new SlotName("x", at(names + count));
+    }
+
+    add(this: mut<Draft>, operation: Operation): void {
+        const node = this.builder.rows.operations.count();
+        this.builder.rows.operations.add(new OperationRow(at(node), operation));
+    }
+
+    receiver(this: mut<Draft>, operation: Operation): void {
+        const node = new Id<Node>(this.builder.rows.operations.count());
+        this.builder.rows.operations.add(new OperationRow(new Origin(node, roleReceiver), operation));
+    }
+}
+
+export function createDraft(): Draft { return new Draft(); }
+
+export function input(draft: mut<Draft>, type: uint32, content: string): void {
+    const name = draft.name();
+    draft.builder.input(typeAt(type), modeOf(content), name);
+}
+
+export function result(draft: mut<Draft>, type: uint32, content: string): void {
+    draft.builder.result(typeAt(type), modeOf(content));
+    draft.result = new Result(typeAt(type), modeOf(content));
+}
+
+export function local(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
+    const name = draft.name();
+    draft.builder.local(typeAt(type), modeOf(content), name, new Id<ScopeMark>(scope));
+}
+
+export function temporary(draft: mut<Draft>, type: uint32, scope: uint32): void {
+    draft.builder.temporary(typeAt(type), new Id<ScopeMark>(scope));
+}
+
+// What a loop keeps from round to round.
+export function kept(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
+    draft.builder.kept(typeAt(type), modeOf(content), new Id<ScopeMark>(scope));
+}
+
+export function loan(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
+    draft.builder.loan(typeAt(type), modeOf(content), new Id<ScopeMark>(scope));
+}
+
+// The slot of a handler has a name, and the one of a finalizer has none.
+export function error(draft: mut<Draft>, type: uint32, scope: uint32, named: boolean): void {
+    let name: SlotName | null = null;
+    if (named) name = draft.name();
+    draft.builder.rows.slots.add(new Slot(localSlot, typeAt(type), ownedPassing, name, new Id<ScopeMark>(scope)));
+}
+
+export function scope(draft: mut<Draft>): uint32 { return draft.builder.scope().position; }
+export function loop(draft: mut<Draft>): uint32 { return draft.builder.loop().position; }
+
+function place(draft: mut<Draft>, slot: uint32): Operand { return draft.builder.place(slotAt(slot)); }
+
+// The slot of the place, and then its fields.
+export function start(draft: mut<Draft>, slot: uint32): void {
+    draft.root = slotAt(slot);
+    draft.type = draft.builder.rows.slots.at(slotAt(slot)).type;
+}
+
+export function step(draft: mut<Draft>, types: Types, position: uint32): void {
+    const shape: borrow<Shape> = rowAt(types.shapes, draft.type.position);
+    const type = rowAt(shape.fields, position).type;
+    draft.steps.append(draft.builder.rows.steps.add(new FieldStep(position, type)));
+    draft.type = type;
+}
+
+// Constant `index` or the index in a slot.
+export function stepElement(draft: mut<Draft>, types: Types, index: uint32, known: boolean): void {
+    const shape: borrow<Shape> = rowAt(types.shapes, draft.type.position);
+    const type = rowAt(shape.fields, 0).type;
+    const at: SlotId | ConstantId = known ? new Id<Constant>(index) : slotAt(index);
+    draft.steps.append(draft.builder.rows.steps.add(new ElementStep(at, type)));
+    draft.type = type;
+}
+
+export function stepTarget(draft: mut<Draft>): void {
+    draft.steps.append(draft.builder.rows.steps.add(new TargetStep(draft.type)));
+}
+
+function current(draft: mut<Draft>): PlaceId {
+    const steps = draft.builder.rows.pool.run(draft.steps);
+    draft.steps.clear();
+    return draft.builder.rows.places.add(new Place(draft.root, steps, draft.type));
+}
+
+export function copy(draft: mut<Draft>, result: uint32): void {
+    const from = current(draft);
+    draft.add(new Copy(slotAt(result), from, false));
+}
+
+export function take(draft: mut<Draft>, result: uint32): void {
+    const from = current(draft);
+    draft.add(new Move(slotAt(result), from));
+}
+
+export function lend(draft: mut<Draft>, result: uint32, content: string): void {
+    const from = current(draft);
+    const view = draft.builder.rows.places.at(from).type;
+    draft.add(new Borrow(slotAt(result), from, modeOf(content), view));
+}
+
+export function pin(draft: mut<Draft>, result: uint32): void {
+    const from = current(draft);
+    draft.add(new Pin(slotAt(result), from));
+}
+export function unpin(draft: mut<Draft>, slot: uint32): void { draft.add(new Unpin(slotAt(slot))); }
+
+// The receiver of a method, for reading or for change.
+export function receives(draft: mut<Draft>, result: uint32, content: string): void {
+    const from = current(draft);
+    const view = draft.builder.rows.places.at(from).type;
+    draft.receiver(new Borrow(slotAt(result), from, modeOf(content), view));
+}
+
+export function write(draft: mut<Draft>, value: uint32): void {
+    const to = current(draft);
+    draft.add(new Write(to, slotAt(value)));
+}
+
+export function setConstant(draft: mut<Draft>, constant: uint32): void {
+    const to = current(draft);
+    draft.add(new Write(to, new Id<Constant>(constant)));
+}
+
+export function begin(draft: mut<Draft>, object: uint32): void {
+    const type = draft.builder.rows.slots.at(slotAt(object)).type;
+    draft.add(new Begin(slotAt(object), type));
+}
+
+export function complete(draft: mut<Draft>, object: uint32): void { draft.add(new Complete(slotAt(object))); }
+
+export function sum(draft: mut<Draft>, result: uint32, left: uint32, right: uint32, checked: boolean): void {
+    const first = place(draft, left);
+    const second = place(draft, right);
+    const operation = new NumericOperation(opAdd, domainInt32, checked ? modeChecked : modeWrapping);
+    draft.add(new Arithmetic(slotAt(result), operation, first, second, checked));
+}
+
+export function tests(draft: mut<Draft>, result: uint32): void {
+    const from = current(draft);
+    draft.add(new Test(slotAt(result), from, new Run<TypeRow>(0, 0)));
+}
+
+export function pass(draft: mut<Draft>, slot: uint32): void {
+    const row = draft.builder.rows.taken.add(slotAt(slot));
+    draft.taken.append(row);
+}
+
+export function buildArray(draft: mut<Draft>, result: uint32): void {
+    const inputs = draft.builder.rows.pool.run(draft.taken);
+    draft.taken.clear();
+    const type = draft.builder.rows.slots.at(slotAt(result)).type;
+    draft.add(new ArrayBuild(slotAt(result), type, inputs));
+}
+
+function call(draft: mut<Draft>, result: SlotId | null, target: Target): void {
+    const inputs = draft.builder.rows.pool.run(draft.taken);
+    draft.taken.clear();
+    draft.add(new Call(result, target, inputs));
+}
+
+export function callInstance(draft: mut<Draft>, result: uint32 | null, instance: uint32): void {
+    call(draft, result === null ? null : slotAt(result), new Id<InstanceKey>(instance));
+}
+
+// An external operation, a lock on what a slot refers to, or new shared storage.
+export function callExternal(draft: mut<Draft>, result: uint32 | null, external: uint32): void {
+    call(draft, result === null ? null : slotAt(result), new Id<ExternalKey>(external));
+}
+
+export function callBuiltIn(draft: mut<Draft>, result: uint32, lock: boolean): void {
+    const type = draft.builder.rows.slots.at(slotAt(result)).type;
+    call(draft, slotAt(result), new BuiltInTarget(lock ? builtLock : builtShared, type));
+}
+
+export function starts(draft: mut<Draft>): void { draft.add(new Start()); }
+export function yields(draft: mut<Draft>, value: uint32): void { draft.add(new Yield(slotAt(value))); }
+export function awaits(draft: mut<Draft>, result: uint32 | null, task: uint32): void {
+    draft.add(new Await(result === null ? null : slotAt(result), slotAt(task)));
+}
+
+// `known` is the number of a closure that the value is known to be.
+export function callValue(draft: mut<Draft>, result: uint32 | null, callee: uint32, known: uint32 | null): void {
+    const body = known === null ? null : new Id<ClosureKey>(known);
+    call(draft, result === null ? null : slotAt(result), new ValueTarget(slotAt(callee), body));
+}
+
+export function capture(draft: mut<Draft>, type: uint32, content: string): void {
+    const name = draft.name();
+    draft.builder.capture(typeAt(type), modeOf(content), name);
+}
+
+// The next capture gets the value of the slot. It came from the current place.
+export function keep(draft: mut<Draft>, slot: uint32): void {
+    const source = current(draft);
+    draft.captures.append(draft.builder.rows.captures.add(new Capture(slotAt(slot), source, at(slot))));
+}
+
+export function buildClosure(draft: mut<Draft>, result: uint32, closure: uint32): void {
+    const captures = draft.builder.rows.pool.run(draft.captures);
+    draft.captures.clear();
+    draft.add(new ClosureBuild(slotAt(result), new Id<ClosureKey>(closure), captures));
+}
+
+function blockAt(draft: Draft, position: uint32): Block { return draft.blocks.at(new Id<Block>(position)); }
+
+export function operations(draft: Draft): uint32 { return draft.builder.rows.operations.count(); }
+export function append(draft: mut<Draft>, operation: uint32): void { draft.current.append(new Id<OperationRow>(operation)); }
+
+export function block(draft: mut<Draft>): uint32 {
+    const row = draft.builder.rows.block(draft.current);
+    draft.current.clear();
+    return draft.blocks.add(row).position;
+}
+
+export function inScope(draft: mut<Draft>, mark: uint32, body: uint32): void {
+    const inside = blockAt(draft, body);
+    draft.add(new Scope(new Id<ScopeMark>(mark), inside));
+}
+
+export function choose(draft: mut<Draft>, test: uint32, yes: uint32, no: uint32): void {
+    const first = blockAt(draft, yes);
+    const second = blockAt(draft, no);
+    const value = place(draft, test);
+    draft.add(new Choose(value, first, second));
+}
+
+export function chooseConstant(draft: mut<Draft>, test: uint32, yes: uint32, no: uint32): void {
+    const first = blockAt(draft, yes);
+    const second = blockAt(draft, no);
+    draft.add(new Choose(new Id<Constant>(test), first, second));
+}
+
+export function repeat(draft: mut<Draft>, mark: uint32, body: uint32, step: uint32): void {
+    const first = blockAt(draft, body);
+    const second = blockAt(draft, step);
+    draft.add(new Loop(new Id<LoopMark>(mark), first, second));
+}
+
+export function advance(draft: mut<Draft>, item: uint32, sequence: uint32, end: uint32, waits: boolean): void {
+    const last = blockAt(draft, end);
+    draft.add(new Advance(slotAt(item), slotAt(sequence), last, waits));
+}
+
+// Blocks and slots are one more than their number, or zero.
+export function protect(draft: mut<Draft>, body: uint32, error: uint32, handler: uint32, pending: uint32, finalizer: uint32): void {
+    let first: Handler | null = null;
+    if (handler !== 0) first = new Handler(slotAt(error - 1), blockAt(draft, handler - 1));
+    let second: Finalizer | null = null;
+    if (finalizer !== 0) second = new Finalizer(slotAt(pending - 1), blockAt(draft, finalizer - 1));
+    const inside = blockAt(draft, body);
+    draft.add(new Protect(inside, first, second));
+}
+
+export function leaveReturn(draft: mut<Draft>, value: uint32 | null): void {
+    const exit = new ReturnExit(value === null ? null : slotAt(value));
+    draft.add(new Leave(exit));
+}
+export function leaveBreak(draft: mut<Draft>, mark: uint32): void { draft.add(new Leave(new BreakExit(new Id<LoopMark>(mark)))); }
+export function leaveContinue(draft: mut<Draft>, mark: uint32): void { draft.add(new Leave(new ContinueExit(new Id<LoopMark>(mark)))); }
+export function leaveThrow(draft: mut<Draft>, error: uint32): void { draft.add(new Leave(new ThrowExit(slotAt(error)))); }
+
+export function finish(draft: owned<Draft>, root: uint32): Body {
+    const row = blockAt(draft, root);
+    const spare = new Builder();
+    const builder = move(draft.builder);
+    draft.builder = move(spare);
+    return move(builder).finish(row, draft.result);
+}

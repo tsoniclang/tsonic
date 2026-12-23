@@ -31,7 +31,9 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | lowering/joining | One `Join` from all parts of nested ones | Which values are parts |
 | typing/known | Closed scalar facts for tests, shifts and immutable locals | Executing a user function |
 | typing/operands | Complete a typed expression from its checked children | Traversal of syntax |
-| typing/spine | Iterative descent and return along expression chains | A second type decision |
+| typing/stack | The tasks of one expression that wait, and the results that they take | What a task does |
+| typing/calling | The steps of a call and of an array literal: what is called, and which inputs wait for it | Selection of a declaration, operators |
+| typing/spine | Iterative descent and return along expression chains | A second type decision, the steps of a call |
 | typing/check | Traversal of a single callable in context | Lowering |
 | lowering/frame | Local slots, current scopes and target loop identities | Source lookup |
 | lowering/values | Scalar constants, reads, taken inputs and results | Type inference |
