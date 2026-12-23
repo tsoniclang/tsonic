@@ -69,7 +69,7 @@ Importing it must not do anything that can be noticed. It may prepare private da
 
 The compiler checks the contract against the type. A function that keeps its argument, for example, must own it.
 
-The provider has to keep to the types too. It may change only what the declaration lets it change. An object whose declared fields are `readonly` stays as it is, also after the provider has returned it, because the program can use the object itself in several places.
+The provider has to keep to the types too. It may change only what the declaration lets it change. It does not change an object after it has returned it, unless the declared result is a loan. An object whose declared fields are `readonly` stays as it is, also after the provider has returned it, because the program can use the object itself in several places.
 
 ## The binding
 
