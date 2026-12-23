@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Iteration](15-iteration-and-async.md) · [Descriptions](14-descriptions.md) · [Ownership](../OWNERSHIP.md)
 
-State: the three forms were agreed on 2026-12-23. The rest is proposed, with the review of Codex (A-395). Nothing in this file is built.
+State: the three forms were agreed on 2026-12-23. The rest is proposed, with the reviews of Codex (A-395, A-396). Nothing in this file is built.
 
 ## 1. Three forms
 
@@ -38,6 +38,7 @@ State: the three forms were agreed on 2026-12-23. The rest is proposed, with the
 | `data: mut<Slice<int32>>` | can change the elements, not their number, and cannot put another slice in the place |
 | `borrow<Slice<int32>, this>`, `mut<Slice<int32>, this>` | as a result, with its origin |
 
+- A slice has no size that is known at compile time. A type parameter and the result of a `typefn` always stand for a type with a size, also after inference, so `T = Slice<int32>` is refused. `Slice<T>` with `T = int32` is fine.
 - A slice cannot be a variable that owns, and it cannot be copied. It lives by the rules of every loan: it ends before its source, and not across `await` or `yield`.
 - A whole array or list fits an input `Slice<T>`. `a.slice(start, end)` lends a part. The end is not included, both are checked once, and an empty part is allowed.
 - A part that can change is only given by a source that can be changed. A `const` never gives one.
