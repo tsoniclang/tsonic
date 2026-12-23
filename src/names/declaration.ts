@@ -4,6 +4,7 @@ import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { findUnits, sliceUnits, unitLength } from "../platform/strings.js";
 import type { NameId, NodeId } from "../syntax/node.js";
 import { Block, ForEach, ForLoop } from "../syntax/statement.js";
 import type { Syntax } from "../syntax/tree.js";
@@ -108,4 +109,23 @@ export function exported(syntax: Syntax, node: NodeId): boolean {
     if (is<Contract>(data)) return data.exported;
     if (is<TypeAlias>(data)) return data.exported;
     return false;
+}
+
+// `n.File` in the place of a type or after `new` is one name with a point in it.
+export class PointedName implements ImplicitlyCopyable {
+    readonly space: string;
+    readonly name: string;
+
+    constructor(space: string, name: string) {
+        this.space = space;
+        this.name = name;
+    }
+}
+
+export function pointed(label: string): PointedName | null {
+    const point: uint32 | null = findUnits(label, ".", 0);
+    if (point === null) return null;
+    const space = sliceUnits(label, 0, point);
+    const name = sliceUnits(label, point + 1, unitLength(label));
+    return space === null || name === null ? null : new PointedName(space, name);
 }

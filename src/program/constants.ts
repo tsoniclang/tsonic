@@ -24,6 +24,7 @@ import { kindBoolean } from "../types/domains.js";
 import type { Bodies } from "./bodies.js";
 import { Demand } from "./demand.js";
 import { Evaluation } from "./evaluation.js";
+import { compareValues } from "./fixed-values.js";
 import { Initializers } from "./initializers.js";
 import { type Asked, PrivateGroup, Reached } from "./private.js";
 import { argumentFailure, type Evaluations, failure } from "./outcomes.js";
@@ -316,13 +317,33 @@ export class Execution {
         return headers.editTypes().constant(row.value);
     }
 
+    private outlined(position: uint32): boolean {
+        const id = this.requests.at(position);
+        return this.bindings.syntax().outlined(this.bindings.definition(id));
+    }
+
+    // The values of files that are not in the program come last.
+    private requested(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, outlined: boolean,
+        reports: mut<Reports>): boolean {
+        for (let i: uint32 = 0; i < this.requests.end(); i += 1) {
+            if (this.requests.idle(i) || this.outlined(i) !== outlined) continue;
+            if (!this.request(headers, evaluations, i, reports)) return false;
+        }
+        return true;
+    }
+
+    // The exported constants of a module are the same for all targets.
+    forms(headers: Headers, reports: mut<Reports>): boolean {
+        return compareValues(this.bindings, headers, this.rows, this.results, reports);
+    }
+
     evaluate(this: mut<Execution>, headers: mut<Headers>, evaluations: mut<Evaluations>, reports: mut<Reports>): boolean {
         for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
             if (this.requests.refused(this.requests.at(i))) this.failed.insert(i, 0, 0);
         }
-        for (let i: uint32 = 0; i < this.requests.end(); i += 1) {
-            if (!this.request(headers, evaluations, i, reports)) return false;
-        }
+        if (!this.requested(headers, evaluations, false, reports)) return false;
+        this.results.close(this.rows.constants.count());
+        if (!this.requested(headers, evaluations, true, reports)) return false;
         for (let i: uint32 = 0; i < this.requests.count(); i += 1) {
             if (!this.refused(i) && !this.checked(headers, i, reports)) return false;
         }
@@ -333,7 +354,7 @@ export class Execution {
     answers(headers: Headers, rows: ProgramRows): Answers {
         let answers = new Answers();
         for (let i = this.requests.count(); i < this.requests.end(); i += 1) {
-            if (headers.module(this.requests.at(i)) !== null || this.results.ready.lookup(i, 0) === null) continue;
+            if (headers.module(this.requests.at(i)) !== null || this.results.ready.lookup(i, 0) === null || this.outlined(i)) continue;
             const site = this.requests.site(this.bindings, i);
             const id = this.results.value(i);
             const inner = this.rows.constants.at(id);
@@ -382,7 +403,7 @@ export class Constants {
         if (group.end() === 0) return true;
         let execution = new Execution(demand.bindings, group, bodies, move(code));
         if (!execution.evaluate(headers, this.evaluations, reports)) return false;
-        if (!execution.bounds(headers, reports)) return false;
+        if (!execution.bounds(headers, reports) || !execution.forms(headers, reports)) return false;
         execution.publish(headers, rows);
         demand.answers = execution.answers(headers, rows);
         return true;

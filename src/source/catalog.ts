@@ -1,13 +1,12 @@
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
-import type { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Table } from "../base/table.js";
 import { TextIndex } from "../base/text-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { Error, move, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type owned, type uint32 } from "../platform/core.js";
 import type { SourceText } from "../platform/text.js";
-import { UnitSource, type ModuleId, type ModuleKey, type SourcePaths } from "./project.js";
+import { type DescribedUnit, FormUnit, UnitSource, type ModuleId, type ModuleKey, type SourcePaths } from "./project.js";
 
 // The modules of a project in the order in which they came. Their identities survive the transfer of their text to
 // the syntax trees.
@@ -19,6 +18,9 @@ export class Catalog {
     private positions: PairIndex;
     // One for a module that exists for this target only.
     private restrictions: Uint32Vector;
+    // By a module, its file for all targets. The other way round it has the same rows.
+    private forms: PairIndex;
+    private modules: PairIndex;
 
     constructor() {
         this.keys = new Arena<ModuleKey>();
@@ -27,16 +29,22 @@ export class Catalog {
         this.names = new TextIndex(0xffff_ffff);
         this.positions = new PairIndex();
         this.restrictions = new Uint32Vector(0xffff_ffff);
+        this.forms = new PairIndex();
+        this.modules = new PairIndex();
     }
 
     add(this: mut<Catalog>, key: ModuleKey, paths: SourcePaths, text: SourceText,
-        references: owned<IdList<ModuleKey> | null>): ModuleId {
+        role: owned<DescribedUnit | FormUnit | null>): ModuleId {
         const owner = this.packages.intern(key.instance);
         const name = this.names.intern(key.module);
         if (owner === null || name === null) throw new Error("Too many names of modules");
         const id = this.keys.add(key);
         if (this.positions.insert(owner, name, id.position) !== null) throw new Error("Repeated module");
-        this.files.append(new UnitSource(id, key, paths, text, move(references)));
+        if (is<FormUnit>(role)) {
+            this.forms.insert(role.module.position, 0, id.position);
+            this.modules.insert(id.position, 0, role.module.position);
+        }
+        this.files.append(new UnitSource(id, key, paths, text, move(role)));
         this.restrictions.append(0);
         return id;
     }
@@ -46,6 +54,26 @@ export class Catalog {
         const name = this.names.lookup(key.module);
         if (owner === null || name === null) return null;
         const position = this.positions.lookup(owner, name);
+        return position === null ? null : new Id<ModuleKey>(position);
+    }
+
+    // A file for all targets that is not in force is no module of the program.
+    module(key: ModuleKey): ModuleId | null {
+        const id = this.find(key);
+        return id === null || this.modules.lookup(id.position, 0) !== null ? null : id;
+    }
+
+    // The file for all targets of a module that has one for this target.
+    form(id: ModuleId): ModuleId | null {
+        const position = this.forms.lookup(id.position, 0);
+        return position === null ? null : new Id<ModuleKey>(position);
+    }
+
+    formCount(): uint32 { return this.modules.count(); }
+    formAt(position: uint32): ModuleId { return new Id<ModuleKey>(this.modules.leftAt(position)); }
+    // The module that is in force instead of this file.
+    inForce(form: ModuleId): ModuleId | null {
+        const position = this.modules.lookup(form.position, 0);
         return position === null ? null : new Id<ModuleKey>(position);
     }
 

@@ -37,7 +37,13 @@ export function limitEvaluation(project: mut<SourceProject>, steps: uint32, fram
 
 // The bytes must not change before the project is checked.
 export function addModule(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void {
-    project.input.module(new ModuleKey(instance, module), move(bytes));
+    project.input.module(new ModuleKey(instance, module), move(bytes), false);
+}
+
+// The file for all targets of a module that has a file for this target. Both have the same logical path. Only the headers
+// of this one are used, to compare them.
+export function addForm(project: mut<SourceProject>, instance: string, module: string, bytes: owned<InputBytes>): void {
+    project.input.module(new ModuleKey(instance, module), move(bytes), true);
 }
 
 export function nameModule(project: mut<SourceProject>, logical: string, diagnostic: string): void {

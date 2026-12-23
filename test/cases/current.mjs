@@ -9,7 +9,8 @@ export function build(api, { modules, roots, library, maps, limits, libraries = 
     api.limitAnalysis(project, limits.depth, limits.work, limits.instances);
     api.limitEvaluation(project, limits.evaluationSteps, limits.evaluationFrames, limits.evaluationBytes);
     for (const row of modules) {
-        api.addModule(project, row.instance, row.module, row.bytes);
+        if (row.form) api.addForm(project, row.instance, row.module, row.bytes);
+        else api.addModule(project, row.instance, row.module, row.bytes);
         api.nameModule(project, row.logical, row.path);
     }
     for (const [instance, module] of roots) api.addRoot(project, instance, module);

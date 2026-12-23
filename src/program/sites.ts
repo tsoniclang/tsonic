@@ -45,7 +45,7 @@ import { Module, Site } from "./boundary.js";
 export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, reports: mut<Reports>): Table<Node, Site> | null {
     if (!syntax.admitPass(chargePublication, reports)) return null;
     let rows = new Table<Node, Site>();
-    for (let i: uint32 = 0; i < syntax.fileCount(); i += 1) {
+    for (let i: uint32 = 0; i < syntax.modules; i += 1) {
         const file = syntax.file(i);
         const unit = file.parsed.unit();
         const key = unit.key();
@@ -62,7 +62,7 @@ export function sites(syntax: Syntax, modules: mut<Table<ModuleKey, Module>>, re
 
 export function lines(syntax: Syntax): List<Lines> {
     let result = createList<Lines>();
-    for (let position: uint32 = 0; position < syntax.fileCount(); position += 1) appendRow(result, syntax.file(position).parsed.copiedLines());
+    for (let position: uint32 = 0; position < syntax.modules; position += 1) appendRow(result, syntax.file(position).parsed.copiedLines());
     return move(result);
 }
 

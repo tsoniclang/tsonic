@@ -17,6 +17,20 @@ The meaning of a program does not depend on the platform. The compiler checks th
 - Memory of objects is freed by JavaScript. [Cleanup](cleanup.md) still runs at the exact place that the language says.
 - Borrows, origins and moves do not exist in the output.
 
+## A file for one target
+
+A module of an application can have a file for one target beside the file for all targets: `sort.cil.ts` beside `sort.ts`. A build for .NET uses the first one, and every other build uses `sort.ts`. An import always names `./sort.ts`.
+
+```ts
+// sort.ts
+export function sort(values: mut<int32[]>): void { /* for all targets */ }
+
+// sort.cil.ts
+export function sort(values: mut<int32[]>): void { /* for .NET */ }
+```
+
+Both files export the same names with the same types, and the same values of constants. Anything else is `LINK08`. Private functions and private members can differ. The bodies of `sort.ts` are not read in a build that uses `sort.cil.ts`.
+
 ## What a target may refuse
 
 A target has limits of its own, and reports them with a code that starts with `JS_`. For example, a `Mutex` needs output made with `--worker`. Such an error is about the target. The program is still correct Tsonic.

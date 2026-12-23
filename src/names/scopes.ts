@@ -52,6 +52,13 @@ export class Bindings {
         return this.symbols.value(this.declared.heads, name, true);
     }
 
+    exportedType(name: NameId): TypeTarget | null { return this.symbols.exportedType(this.tree, this.declared.heads, name); }
+
+    // What the name means for a type inside of its file.
+    localType(name: NameId): TypeTarget | null { return this.symbols.type(this.declared.heads, name); }
+
+    exportSite(name: NameId): NodeId | null { return this.symbols.exportSite(this.tree, this.declared.heads, name); }
+
     scopeCount(): uint32 { return this.rows.scopes.count(); }
     count(): uint32 { return this.declared.rows.count(); }
 

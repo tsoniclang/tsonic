@@ -88,6 +88,7 @@ export function limitSource(project: SourceProject, modules: number, bytes: numb
 export function limitAnalysis(project: SourceProject, depth: number, work: number, instances: number): void;
 export function limitEvaluation(project: SourceProject, steps: number, frames: number, bytes: number): void;
 export function addModule(project: SourceProject, instance: string, module: string, bytes: Uint8Array): void;
+export function addForm(project: SourceProject, instance: string, module: string, bytes: Uint8Array): void;
 export function nameModule(project: SourceProject, logical: string, diagnostic: string): void;
 export function addRoot(project: SourceProject, instance: string, module: string): void;
 export function mapModule(project: SourceProject, owner: string, specifier: string, instance: string, module: string): void;

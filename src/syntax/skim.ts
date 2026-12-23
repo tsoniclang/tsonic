@@ -1,9 +1,13 @@
 import { Uint32Vector } from "../base/uint32-vector.js";
+import type { Reports } from "../diagnostics/reports.js";
 import type { mut, uint32 } from "../platform/core.js";
-import { keyword, reserved } from "./grammar.js";
+import { Children, type Completions } from "./events.js";
+import { failure, keyword, reserved } from "./grammar.js";
 import type { Scanner } from "./scan.js";
 import { type Terminal, tokenBooleanType, tokenDot, tokenEnd, tokenFloat, tokenInteger, tokenLBrace, tokenLParen, tokenOther,
     tokenRBrace, tokenRBracket, tokenRParen, tokenSlash, tokenSlashAssign, tokenString, tokenTemplate, tokenWord } from "./terminals.js";
+
+import { Block } from "./statement.js";
 
 const plainHead: uint32 = 0;
 // A statement follows the `)` of `if`, `while` and `for`.
@@ -89,4 +93,27 @@ export class Skim {
             if (!text) this.pass(scanner);
         }
     }
+}
+
+// A body that does not count. It becomes a block without statements. The result is the number of braces that stay open.
+export function passBlock(scanner: mut<Scanner>, events: mut<Completions>, reports: mut<Reports>): uint32 {
+    const first = events.count();
+    const start = scanner.start();
+    let skim = new Skim(true);
+    let open: uint32 = 1;
+    while (true) {
+        scanner.preview();
+        const kind = scanner.kind();
+        if (kind.same(tokenEnd)) {
+            failure(scanner, reports, "RBrace", "Block");
+            return open;
+        }
+        if (kind.same(tokenLBrace)) open += 1;
+        if (kind.same(tokenRBrace)) open -= 1;
+        if (open === 0) break;
+        skim.pass(scanner);
+    }
+    const data = new Block(new Children(events, first).from(0));
+    events.close(data, scanner.range(start, scanner.end()), first);
+    return 0;
 }

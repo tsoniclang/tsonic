@@ -86,6 +86,9 @@ export class PrivateGroup {
         return this.operands.at(position).site;
     }
 
+    // Nothing has asked for this constant.
+    idle(position: uint32): boolean { return position < this.count() && !this.inputs.has(this.at(position)); }
+
     // Null for a constant that is not in this group.
     root(position: uint32): InstanceId | null {
         if (position >= this.count() && position < this.end()) return this.operands.at(position).root;

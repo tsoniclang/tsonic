@@ -25,12 +25,12 @@ import type { Syntax } from "../syntax/tree.js";
 import { ArrayType, GroupedType, TypeApplication, TypeSequence } from "../syntax/type-syntax.js";
 import { Captures } from "./captures.js";
 import { typeRole, valueRole, type CoreDeclaration } from "./core.js";
-import { Scopes, nameId, spelling, type Declaration, type DeclarationId } from "./declaration.js";
+import { Scopes, nameId, spelling, type Declaration, type DeclarationId, pointed, type PointedName } from "./declaration.js";
 import { Inputs, parameters, typeParameters } from "./inputs.js";
 import { MissingMember, type Links } from "./links.js";
 import { LexicalNames, Region } from "./locals.js";
 import { Operators, type Declarations } from "./members.js";
-import { namespaceNamed, pointed, type PointedName } from "./namespaces.js";
+import { namespaceNamed } from "./namespaces.js";
 import { Absence, BinderValue, ClassValue, ConstantValue, DeclaredType, Family, LocalValue, NamespaceValue, ParameterValue,
     firstSource, type Targets, type TypeTarget, type ValueBinding } from "./symbol.js";
 
