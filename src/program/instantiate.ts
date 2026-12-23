@@ -2,9 +2,10 @@ import type { IdList } from "../base/id-list.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
+import type { EvaluationTarget } from "../core/call.js";
 import type { Body } from "../core/body.js";
 import type { Constant } from "../core/constant.js";
-import { ClosureKey, type ExternalKey, type InstanceKey } from "../core/key.js";
+import { ClosureKey, type ExternalKey, type InstanceKey, ModuleConstantKey } from "../core/key.js";
 import { chargeSpecialization } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { checks, Dimensions } from "../instances/checks.js";
@@ -12,8 +13,8 @@ import { Relocation } from "../instances/relocate.js";
 import { substitute } from "../instances/substitute.js";
 import { Conversion, type GroupCode, type References, type Template } from "../instances/template.js";
 import { Arrows } from "../lowering/closures.js";
-import { Error, move, type borrow, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, type List, rowAt } from "../platform/list.js";
+import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
+import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { Specialization } from "../signatures/specialize.js";
 import type { Span } from "../source/span.js";
@@ -110,6 +111,16 @@ export class Expansion {
         }
     }
 
+    private answers(key: InstanceKey, demand: Demand, map: mut<Relocation>, output: mut<Arena<Constant>>): void {
+        const sites: borrow<List<EvaluationTarget>> = this.template.references.evaluations;
+        for (let i: uint32 = 0; i < rowCount(sites); i += 1) {
+            const target = rowAt(sites, i);
+            const answer = demand.answers.at(target.fragment, key);
+            if (is<Id<ModuleConstantKey>>(answer)) map.supply(target, answer);
+            else map.supply(target, output.add(answer));
+        }
+    }
+
     // The function and its arrows.
     build(headers: mut<Headers>, key: InstanceKey, demand: mut<Demand>, output: mut<Arena<Constant>>,
         reports: mut<Reports>): List<Body> | null {
@@ -121,6 +132,8 @@ export class Expansion {
         if (!this.types(headers, context, demand, map, reports)) return null;
         if (!this.calls(headers, context, demand, map, reports)) return null;
         if (!demand.expand(headers, key.declaration, start, reports)) return null;
+        this.share(headers.types(), demand, map, output);
+        this.answers(key, demand, map, output);
         const sites = new DimensionSites(demand.bindings, this.shared.externals);
         const dimensions = new Dimensions(this.shared.constants, sites, this.site);
         let bodies = createList<Body>();
@@ -133,7 +146,6 @@ export class Expansion {
             else valid = false;
             if (reports.stopped()) return null;
         }
-        this.share(headers.types(), demand, map, output);
         if (!valid || !demand.suspending(headers, key.declaration, rowAt(bodies, 0), reports)) return null;
         return move(bodies);
     }

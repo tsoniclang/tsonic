@@ -1,10 +1,10 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
-import { Call, ValueTarget } from "../core/call.js";
+import { Call, type EvaluationTarget, ValueTarget } from "../core/call.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import { type BodyId, InstanceKey } from "../core/key.js";
 import type { Taken } from "../core/place.js";
-import type { Run } from "../core/run.js";
+import { Run } from "../core/run.js";
 import type { SlotId } from "../core/slot.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import { type List, popRow, rowAt, rowCount } from "../platform/list.js";
@@ -24,6 +24,13 @@ export function argumentsOf(frame: mut<Frame>, count: uint32, values: mut<List<T
     while (rowCount(values) > first) popRow(values);
     if (inputs.count() !== count) return null;
     return frame.builder.rows.pool.run(inputs);
+}
+
+// Only the symbolic body reads a required value this way. A closed body has the answer.
+export function required(frame: mut<Frame>, row: TypedExpression, target: EvaluationTarget): SlotId | null {
+    const result = resultOfExpression(frame, row.type);
+    frame.emit(new Origin(row.node, roleWritten), new Call(result, target, new Run<Taken>(0, 0)));
+    return result;
 }
 
 // The last count values are this call's arguments, already evaluated in source order.

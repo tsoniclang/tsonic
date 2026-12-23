@@ -136,8 +136,7 @@
           "name": "ordinary-integer-different-bound-missing-11",
           "source": "import type {Fin as Bound} from \"tsonic/collections\";function run(input:uint32):Bound<4>|null{return Bound.from<4>(input);}export function main(): void {}",
           "refused": [
-            { "code": "LINK06", "at": "Bound", "start": 101, "end": 106, "related": [{ "at": "Bound", "start": 20, "end": 25 }] },
-            { "code": "SIG03", "at": "<4>", "start": 111, "end": 114, "related": [{ "at": "Bound.from", "start": 101, "end": 111 }] }
+            { "code": "LINK06", "at": "Bound", "start": 101, "end": 106, "related": [{ "at": "Bound", "start": 20, "end": 25 }] }
           ]
         }
       ]

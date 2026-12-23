@@ -652,7 +652,6 @@
             "    function abort(x:mut<int32|null>):never{x=null;return abort(x);}function choose(x:mut<int32|null>,y:mut<int32|null>,flag:boolean):int32{if(x!==null){x+=reset(x);return x;}return 0;}export function main(): void {}"
           ],
           "refused": [
-            { "code": "ACCESS03", "at": "x", "start": 287, "end": 288, "related": [{ "at": "x", "start": 278, "end": 279 }] },
             { "code": "BODY02", "at": "x", "start": 297, "end": 298, "related": [{ "at": "int32", "start": 259, "end": 264 }] }
           ]
         },

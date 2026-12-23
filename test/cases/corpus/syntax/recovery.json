@@ -1,0 +1,130 @@
+{
+  "rules": [
+    {
+      "rule": "a body that does not reach a refused declaration is still checked",
+      "cases": [
+        {
+          "name": "independent-body-1",
+          "source": [
+            "function a(x: Missing): void {}",
+            "function b(): int32 { return true; }",
+            "export function f(): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BIND02", "at": "Missing", "start": 14, "end": 21, "related": [] },
+            { "code": "BODY02", "at": "true", "start": 61, "end": 65, "related": [{ "at": "int32", "start": 46, "end": 51 }] }
+          ]
+        },
+        {
+          "name": "independent-body-2",
+          "source": [
+            "function a(x: Missing): void {}",
+            "function b(): void { a(true); }",
+            "export function f(): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BIND02", "at": "Missing", "start": 14, "end": 21, "related": [] }
+          ]
+        },
+        {
+          "name": "independent-body-3",
+          "source": [
+            "class A { x: Missing; constructor() {} }",
+            "function b(p: A): int32 { return true; }",
+            "function c(): int32 { return false; }",
+            "export function f(): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BIND02", "at": "Missing", "start": 13, "end": 20, "related": [] },
+            { "code": "BODY02", "at": "false", "start": 111, "end": 116, "related": [{ "at": "int32", "start": 96, "end": 101 }] }
+          ]
+        },
+        {
+          "name": "independent-body-4",
+          "source": [
+            "class A { x: int32; constructor() { this.x = 1; } go(): Missing { return this.x; } read(): int32 { return true; } }",
+            "function c(): int32 { return false; }",
+            "export function f(): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BIND02", "at": "Missing", "start": 56, "end": 63, "related": [] },
+            { "code": "BODY02", "at": "false", "start": 145, "end": 150, "related": [{ "at": "int32", "start": 130, "end": 135 }] }
+          ]
+        },
+        {
+          "name": "independent-body-5",
+          "source": [
+            "const c: Missing = 1;",
+            "const d = c;",
+            "const e: int32 = true;",
+            "function g(): int32 { return d; }",
+            "function h(): boolean { return 3; }",
+            "export function f(): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BIND02", "at": "Missing", "start": 9, "end": 16, "related": [] },
+            { "code": "BODY02", "at": "true", "start": 52, "end": 56, "related": [{ "at": "int32", "start": 44, "end": 49 }] },
+            { "code": "BODY02", "at": "3", "start": 123, "end": 124, "related": [{ "at": "boolean", "start": 106, "end": 113 }] }
+          ]
+        },
+        {
+          "name": "independent-body-6",
+          "source": [
+            "function a(): int32 { return missing; }",
+            "function b(): void { let x: int32 = true; }",
+            "export function f(): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BIND04", "at": "missing", "start": 29, "end": 36, "related": [] },
+            { "code": "BODY02", "at": "true", "start": 76, "end": 80, "related": [{ "at": "int32", "start": 68, "end": 73 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an assignment that is not allowed still checks its value",
+      "cases": [
+        {
+          "name": "refused-write-1",
+          "source": [
+            "export function f(): void { const x: int32 = 1; x = true; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCAL02", "at": "x", "start": 48, "end": 49, "related": [{ "at": "x", "start": 34, "end": 35 }] },
+            { "code": "BODY02", "at": "true", "start": 52, "end": 56, "related": [{ "at": "x", "start": 34, "end": 35 }] }
+          ]
+        },
+        {
+          "name": "refused-write-2",
+          "source": [
+            "export function f(): void { const x: int32 = 1; x += true; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "LOCAL02", "at": "x", "start": 48, "end": 49, "related": [{ "at": "x", "start": 34, "end": 35 }] },
+            { "code": "BODY03", "at": "true", "start": 53, "end": 57, "related": [{ "at": "x", "start": 48, "end": 49 }] }
+          ]
+        },
+        {
+          "name": "refused-write-3",
+          "source": [
+            "class A { readonly n: int32; constructor() { this.n = 1; } }",
+            "export function f(): void { let a = new A(); a.n = true; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FIELD06", "at": "a.n", "start": 106, "end": 109, "related": [{ "at": "n", "start": 19, "end": 20 }] },
+            { "code": "BODY02", "at": "true", "start": 112, "end": 116, "related": [{ "at": "n", "start": 19, "end": 20 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

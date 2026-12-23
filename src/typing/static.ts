@@ -37,7 +37,8 @@ function value(context: Context, site: NodeId, binder: NodeId | null, reports: m
     const source = context.bindings.inputSource(site);
     if (is<ConstantValue>(source)) {
         const answer = context.headers.term(source.owner);
-        return answer === null ? unwritten(site) : answer;
+        // Without an answer its request has a finding.
+        return answer;
     }
     if (is<LocalValue>(source)) {
         const position = context.flow.inputs.lookup(source.site.position, 0);

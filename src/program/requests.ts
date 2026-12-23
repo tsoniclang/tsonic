@@ -8,7 +8,9 @@ import { Range } from "../typing/requests.js";
 import { ResolvedTargets } from "./targets.js";
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
-import type { InstanceId } from "../core/key.js";
+import type { InstanceId, InstanceKey } from "../core/key.js";
+import type { Span } from "../source/span.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
 import { Error, is, move, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
@@ -19,13 +21,34 @@ import type { TypedRows } from "../typing/body.js";
 import { DirectCall, type ExpressionId, Required, type TypedExpression, ValueCall } from "../typing/expressions.js";
 import type { Demand } from "./demand.js";
 
-class Operand implements ImplicitlyCopyable {
+export class Applied implements ImplicitlyCopyable {
+    readonly key: InstanceKey;
+    readonly first: uint32;
+    readonly site: Span;
+
+    constructor(key: InstanceKey, site: Span, first: uint32) {
+        this.first = first;
+        this.key = key;
+        this.site = site;
+    }
+
+    attach(before: uint32, reports: mut<Reports>): boolean {
+        if (reports.stopped()) return false;
+        let sites = createList<Span>();
+        appendRow(sites, this.site);
+        return reports.attachRequests(before, move(sites));
+    }
+}
+
+export class Operand implements ImplicitlyCopyable {
     readonly owner: DeclarationId;
     readonly site: NodeId;
     readonly row: ExpressionId;
     readonly root: InstanceId;
+    readonly application: Applied | null;
 
-    constructor(owner: DeclarationId, site: NodeId, row: ExpressionId, root: InstanceId) {
+    constructor(owner: DeclarationId, site: NodeId, row: ExpressionId, root: InstanceId, application: Applied | null) {
+        this.application = application;
         this.owner = owner;
         this.site = site;
         this.row = row;
@@ -78,20 +101,23 @@ export class Requests {
         return position === null ? null : new Id<Node>(position);
     }
 
-    collect(this: mut<Requests>, headers: mut<Headers>, group: mut<Demand>, owner: DeclarationId, rows: TypedRows,
-        reports: mut<Reports>): boolean {
-        if (!rows.hasRequests) return true;
+    applied(this: mut<Requests>, group: mut<Demand>, owner: Applied, node: NodeId, id: ExpressionId, type: TypeId): void {
+        const root = group.reserveFragment(owner.key, type, owner.site);
+        group.answers.reserve(node, this.end(), root, owner.key);
+        appendRow(this.operands, new Operand(owner.key.declaration, node, id, root, owner));
+    }
+
+    collect(this: mut<Requests>, group: mut<Demand>, owner: DeclarationId, rows: TypedRows): void {
+        if (!rows.hasRequests) return;
         for (let i: uint32 = 0; i < rows.expressions.count(); i += 1) {
             const row = rows.expressions.at(new Id<TypedExpression>(i));
             const operation = row.meaning;
             if (is<DirectCall>(operation)) this.inputs(rows, row.node, operation.first, operation.count);
             if (is<ValueCall>(operation)) this.inputs(rows, row.node, operation.first, operation.count);
             if (!is<Required>(operation)) continue;
-            const root = group.fragment(headers, owner, row.type, reports);
-            if (root === null) return false;
-            group.answers.reserve(row.node, this.end(), root);
-            appendRow(this.operands, new Operand(owner, row.node, rows.expressionAt(i), root));
+            const root = group.fragment(owner, row.type);
+            group.answers.reserve(row.node, this.end(), root, null);
+            appendRow(this.operands, new Operand(owner, row.node, rows.expressionAt(i), root, null));
         }
-        return true;
     }
 }

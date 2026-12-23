@@ -6,6 +6,7 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
+import { kindAbsence } from "../types/domains.js";
 import { explicitCopy, implicitCopy, supportsCopy } from "../types/relations.js";
 import { typeName } from "../types/type-names.js";
 import type { PassingMode, TypeId } from "../types/type-rows.js";
@@ -170,7 +171,7 @@ export class Grant implements ImplicitlyCopyable {
     accepts(context: Context, rows: TypedRows, value: TypedExpression, reports: mut<Reports>): boolean {
         const choice = value.meaning;
         if (!is<Choice>(choice) || (this.argument && !this.mode.owned())) {
-            return this.direct(context, rows, value, reports);
+            return this.direct(context, rows, value, value.node, reports);
         }
         let alternatives = new IdList<TypedExpression>();
         alternatives.append(choice.no);
@@ -184,7 +185,7 @@ export class Grant implements ImplicitlyCopyable {
                 alternatives.append(next.yes);
             } else if (this.mode.owned() && is<Present>(next) && is<Choice>(rows.expressions.at(next.source).meaning)) {
                 alternatives.append(next.source);
-            } else if (!this.direct(context, rows, arm, reports)) {
+            } else if (!this.direct(context, rows, arm, arm.node, reports)) {
                 valid = false;
                 if (reports.stopped() || this.argument || !this.mode.owned()) return false;
             }
@@ -192,16 +193,17 @@ export class Grant implements ImplicitlyCopyable {
         return valid;
     }
 
-    private direct(context: Context, rows: TypedRows, value: TypedExpression, reports: mut<Reports>): boolean {
+    direct(context: Context, rows: TypedRows, value: TypedExpression, written: NodeId, reports: mut<Reports>): boolean {
         if (is<Faulty>(value.meaning)) return false;
         if (this.mode.owned()) return ownedValue(context, rows, value, reports);
         const syntax = context.bindings.syntax();
-        const site = syntax.span(value.node);
+        const site = syntax.span(written);
         const access = rights(context, rows, value);
         const meaning = value.meaning;
         const parameter = this.parameter;
         const related = parameter === null ? null : syntax.span(parameter);
-        if (this.mode.mutable() && access.writable && (!value.type.same(this.type) || (is<View>(meaning) && !meaning.payload))) {
+        const view = is<View>(meaning) && (!meaning.payload || context.headers.types().kind(value.type).same(kindAbsence));
+        if (this.mode.mutable() && access.writable && (!value.type.same(this.type) || view)) {
             reports.report(Finding.plain(issueACCESS02, site, related));
             return false;
         }

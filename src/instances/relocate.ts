@@ -2,7 +2,7 @@ import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
 import { BuiltInTarget, EvaluationTarget, RequirementTarget, type Target, ValueTarget } from "../core/call.js";
 import { AbsentConstant, CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
-import { type BodyId, type ClosureId, ClosureKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
+import { type BodyId, type ClosureId, ClosureKey, type ExternalId, ExternalKey, type InstanceId, InstanceKey, type ModuleConstantId, ModuleConstantKey } from "../core/key.js";
 import type { Operand, Taken } from "../core/place.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { Types } from "../types/formation.js";
@@ -15,6 +15,7 @@ export class Relocation {
     targets: PairIndex;
     externals: PairIndex;
     matches: PairIndex;
+    private answers: PairIndex;
     private safe: PairIndex;
     private readonly source: Range;
     private readonly first: uint32;
@@ -29,6 +30,7 @@ export class Relocation {
         this.targets = new PairIndex();
         this.externals = new PairIndex();
         this.matches = new PairIndex();
+        this.answers = new PairIndex();
         this.safe = new PairIndex();
     }
 
@@ -59,6 +61,20 @@ export class Relocation {
     // A declared function, with a body or without one.
     declared(id: InstanceId | ExternalId): InstanceId | ExternalId {
         return is<Id<InstanceKey>>(id) ? this.instance(id) : this.external(id);
+    }
+
+    supply(this: mut<Relocation>, target: EvaluationTarget, answer: ConstantId | ModuleConstantId): void {
+        if (is<Id<ModuleConstantKey>>(answer)) this.answers.insert(target.fragment.position, 1, answer.position);
+        else this.answers.insert(target.fragment.position, 0, answer.position);
+    }
+
+    answer(target: EvaluationTarget): ConstantId | ModuleConstantId {
+        const node = target.fragment.position;
+        const known = this.answers.lookup(node, 0);
+        if (known !== null) return new Id<Constant>(known);
+        const pending = this.answers.lookup(node, 1);
+        if (pending === null) throw new Error("Missing result of a required expression");
+        return new Id<ModuleConstantKey>(pending);
     }
 
     private constant(id: ConstantId): ConstantId {

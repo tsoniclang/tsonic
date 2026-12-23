@@ -53,6 +53,8 @@ The two helpers `core/builder` and `core/walk` already have rows in 00. In `sign
 | program/declarations | Callable definitions, signatures and body annotations | Computing a type again |
 | program/bodies | Lower, solve effects, verify and deliver a group of bodies for publication or evaluation | Choosing the group |
 | program/compile | Sequence the stages, check every selected body and publish reachable instances | Admission |
+| program/intact | Which declarations can be relied on after a finding, and which bodies mention only those | Checking a body |
+| program/remaining | After a refused stage, the types of the bodies that were not checked yet and mention only intact declarations | Ownership, instances and publication |
 | project/check | Project admission through final outcome | Public host representation |
 
 ## 2. Types between stages
@@ -68,7 +70,7 @@ Identifiers are typed by the row they address. Children of a typed node are ids.
 
 ## 3. From input to a program
 
-`checkProject(project: SourceProject): Outcome` in `project/check` returns exactly one of `Program | InputIssue | Diagnostics | LimitIssue`. It admits the input, selects roots, builds paths, discovers modules and binds the syntax. Admission issues retain their priority. After discovery, reports own the remaining work and the refusal. Resolve locations while the syntax is alive. A stopped report takes precedence over a diagnostic list. A source error cannot produce a program.
+`checkProject(project: SourceProject): Outcome` in `project/check` returns exactly one of `Program | InputIssue | Diagnostics | LimitIssue`. It admits the input, selects roots, builds paths, discovers modules and binds the syntax. Admission issues retain their priority. After discovery, reports own the remaining work and the refusal. Resolve locations while the syntax is alive. A stopped report takes precedence over a diagnostic list. A source error cannot produce a program. An error in the names still reaches `compile`, which then checks what does not depend on it ([Independent failures](07-evaluation.md#independent-failures)).
 
 `compile(bindings, roots, reports): Program | null` resolves headers, forms annotations in their declared contexts, completes the signature checks and publishes headers. A body may use a literal or conversion whose type appeared in no declaration. Before header publication, `typing/context` interns the finite set of primitive types in the same type table. After publication, `Types` in `types/formation` supplies a read-only lookup of an already interned primitive. No body mutates a published signature. The application flag and selected root positions travel together. A pending prerequisite must be satisfied before publication. A limit ends the pass at the inducing site. There is no call to another compiler for a missing case. During construction the executable gate includes only the forms implemented so far. A call to the single temporary function `unwritten(node)` in `typing/context` throws at an unimplemented form. This is an incomplete compiler, so it cannot issue a language diagnostic or publish a program. Part 10 requires zero occurrences, including the function itself.
 
@@ -181,3 +183,7 @@ Use hand-built bodies to check control, fork and undo, normal and failing edges,
 ## 7. Open questions
 
 None. Generic choices, ownership and narrowing extend these same stages in the following parts.
+
+### Writable arguments
+
+At an exclusive argument, first check whether the value fits the written parameter type. CALL03 explains a mismatch and gives the expected and actual types. When a value fits, check that the selected storage is writable and has exactly the parameter type. A narrowed set of arms and the absence arm have no replaceable payload. The caller can still offer the entire wrapper to a parameter of its original type. Report the grant on the whole argument, including its grouping.

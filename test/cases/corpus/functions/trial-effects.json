@@ -64,7 +64,7 @@
           "name": "ability-mutate-does-not-break-3",
           "source": "function run(op:(item:mut<int32>)=>void):void{}function run(op:(item:int32)=>void):void{}export function main():void{run((item:int32)=>{item=int32(1);});}",
           "refused": [
-            { "code": "ACCESS01", "at": "item", "start": 136, "end": 140, "related": [{ "at": "item", "start": 122, "end": 126 }] }
+            { "code": "ACCESS01", "at": "item", "start": 136, "end": 140, "related": [{ "at": "item:int32", "start": 122, "end": 132 }] }
           ]
         },
         {
@@ -83,7 +83,7 @@
           "name": "ability-mutate-does-not-break-6",
           "source": "function run(op:(item:int32)=>void):void{}function run(op:(item:mut<int32>)=>void):void{}export function main():void{run((item:int32)=>{item=int32(1);});}",
           "refused": [
-            { "code": "ACCESS01", "at": "item", "start": 136, "end": 140, "related": [{ "at": "item", "start": 122, "end": 126 }] }
+            { "code": "ACCESS01", "at": "item", "start": 136, "end": 140, "related": [{ "at": "item:int32", "start": 122, "end": 132 }] }
           ]
         }
       ]

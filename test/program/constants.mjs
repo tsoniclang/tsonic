@@ -178,6 +178,59 @@ export function checkConstants(client, check, accepted) {
             [["CONST04", "a"], ["BIND04", "missing"], ["BIND04", "unknown"], ["CONST04", "i"]]);
     });
 
+    test("an unused template proves its private operands without running them", () => {
+        const program = accepted(check({ "entry.ts": `
+            function unused<T>(): int32 { return comptime(1 / 0); }
+            export function run(): void {}
+        ` }));
+        assert.equal(client().instanceCount(program), 1);
+        assert.equal(client().constantCount(program), 0);
+        const overlap = check({ "entry.ts": `
+            function both(a: mut<int32>, b: mut<int32>): boolean { return true; }
+            function unused<T>(): boolean { let x = 1; return comptime(true || both(x, x)); }
+            export function run(): void {}
+        ` });
+        assert.deepEqual(overlap.diagnostics.map(d => d.code), ["ACCESS03"]);
+    });
+
+    test("the template counts failure and thread dependence only for the adjacent callback", () => {
+        function failure(call) {
+            return check({ "entry.ts": `
+                class Item { @finish finish(this: owned<Item>): void {} }
+                function f<T>(k: () => void): void {
+                    const x = new Item();
+                    const n = comptime(3);
+                    ${call}
+                    move(x).finish();
+                }
+                export function run(): void {}
+            ` });
+        }
+        function thread(call) {
+            return check({ "entry.ts": `
+                class Box { m<T>(k: () => void): int32 { const n = comptime(3); ${call} return n; } }
+                function send<T extends Sendable>(value: T): void {}
+                function demand(box: Box): void { send(box); }
+                export function run(): void {}
+            ` });
+        }
+        accepted(failure(""));
+        accepted(thread(""));
+        assert.deepEqual(failure("k();").diagnostics.map(d => d.code), ["FINISH02"]);
+        assert.deepEqual(thread("k();").diagnostics.map(d => d.code), ["SEND01"]);
+    });
+
+    test("only the application that supplied an invalid shift is related to its diagnostic", () => {
+        const text = `
+            function shift<T>(n: int32): int32 { return n << comptime(is<T>(true) ? 32 : 0); }
+            export function run(n: int32): int32 { return shift<string>(n) + shift<boolean>(n); }
+        `;
+        const result = check({ "entry.ts": text });
+        const where = s => text.slice(s.start, s.end);
+        assert.deepEqual(result.diagnostics.map(d => [d.code, where(d.site), d.related.map(where)]),
+            [["NUM04", "comptime(is<T>(true) ? 32 : 0)", ["n", "shift<boolean>(n)"]]]);
+    });
+
     function free(operand) {
         return check({ "entry.ts": `
             function read(n: int32): int32 { return n; }

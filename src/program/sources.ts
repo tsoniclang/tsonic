@@ -1,5 +1,4 @@
 import type { Bounds } from "../typing/bounds.js";
-import type { Requests } from "./requests.js";
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
@@ -13,7 +12,7 @@ import { type borrow, Error, move, type mut, type uint32 } from "../platform/cor
 import { type List } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import type { Demand } from "./demand.js";
-import { check, generic, type Source } from "./translation.js";
+import { check, generic, type Source, written } from "./translation.js";
 
 
 // A helper can enter a template, one or more private requests, and the executable.
@@ -22,18 +21,28 @@ export class Sources {
     private checked: Arena<Source>;
     private marked: IdList<Declaration>;
     saving: boolean;
+    applied: boolean;
 
     constructor() {
         this.positions = new PairIndex();
         this.checked = new Arena<Source>();
         this.marked = new IdList<Declaration>();
         this.saving = false;
+        this.applied = true;
     }
 
     prepare(this: mut<Sources>, bindings: Bindings, headers: mut<Headers>, reports: mut<Reports>): boolean {
+        this.applied = false;
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
-            if (!bindings.hasRequests(id) || headers.bodyResult(id) === null || generic(bindings, headers, id)) continue;
+            if (!bindings.hasRequests(id) || !written(bindings, headers, id) || !generic(bindings, headers, id)) continue;
+            this.applied = true;
+            break;
+        }
+        for (let i: uint32 = 0; i < bindings.count(); i += 1) {
+            const id = bindings.declarationAt(i);
+            if (!this.applied && !bindings.hasRequests(id)) continue;
+            if (!written(bindings, headers, id) || generic(bindings, headers, id)) continue;
             this.marked.append(id);
             if (this.positions.lookup(id.position, 0) !== null) continue;
             const source = check(bindings, headers, id, reports);
@@ -56,13 +65,8 @@ export class Sources {
         return true;
     }
 
-    collect(headers: mut<Headers>, demand: mut<Demand>, requests: mut<Requests>, reports: mut<Reports>): boolean {
-        for (let i: uint32 = 0; i < this.marked.count(); i += 1) {
-            const id = this.marked.at(i);
-            if (!requests.collect(headers, demand, id, this.at(id).rows(), reports)) return false;
-        }
-        return true;
-    }
+    count(): uint32 { return this.marked.count(); }
+    declaration(position: uint32): DeclarationId { return this.marked.at(position); }
 
     translate(this: mut<Sources>, headers: mut<Headers>, demand: mut<Demand>, id: DeclarationId,
         output: mut<Arena<Constant>>, reports: mut<Reports>): List<Body> | null {

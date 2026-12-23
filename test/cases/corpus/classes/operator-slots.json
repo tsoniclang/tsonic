@@ -36,7 +36,8 @@
             "}}export function main():void{new Column(3,4)*new Row(1,2);}"
           ],
           "refused": [
-            { "code": "CALL03", "at": "new Column(3,4)", "start": 373, "end": 388, "related": [{ "at": "a:Row", "start": 277, "end": 282 }] }
+            { "code": "CALL03", "at": "new Column(3,4)", "start": 373, "end": 388, "related": [{ "at": "a:Row", "start": 277, "end": 282 }] },
+            { "code": "CALL03", "at": "new Row(1,2)", "start": 389, "end": 401, "related": [{ "at": "b:Column", "start": 283, "end": 291 }] }
           ]
         },
         {
@@ -123,9 +124,8 @@
           "source": "class Cell { static [operators.add](a:Cell,b:uint8):Cell{return new Cell();} }export function main():void{new Cell()+0;}",
           "prelude": false,
           "refused": [
-            { "code": "BIND04", "at": "operators", "start": 21, "end": 30 },
-            { "code": "BIND02", "at": "uint8", "start": 45, "end": 50 },
-            { "code": "BODY03", "at": "new Cell()", "start": 106, "end": 116 }
+            { "code": "BIND04", "at": "operators", "start": 21, "end": 30, "related": [] },
+            { "code": "BIND02", "at": "uint8", "start": 45, "end": 50, "related": [] }
           ]
         },
         {
@@ -282,7 +282,7 @@
           "name": "all-five-operators-support-writing-3",
           "source": "class Cell { static [operators.add](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)+=cell;}",
           "refused": [
-            { "code": "ACCESS03", "at": "cell", "start": 133, "end": 137, "related": [{ "at": "(cell)", "start": 125, "end": 131 }] }
+            { "code": "ACCESS03", "at": "cell", "start": 133, "end": 137, "related": [{ "at": "cell", "start": 126, "end": 130 }] }
           ]
         },
         {
@@ -301,7 +301,7 @@
           "name": "all-five-operators-support-writing-6",
           "source": "class Cell { static [operators.subtract](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)-=cell;}",
           "refused": [
-            { "code": "ACCESS03", "at": "cell", "start": 138, "end": 142, "related": [{ "at": "(cell)", "start": 130, "end": 136 }] }
+            { "code": "ACCESS03", "at": "cell", "start": 138, "end": 142, "related": [{ "at": "cell", "start": 131, "end": 135 }] }
           ]
         },
         {
@@ -320,7 +320,7 @@
           "name": "all-five-operators-support-writing-9",
           "source": "class Cell { static [operators.multiply](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)*=cell;}",
           "refused": [
-            { "code": "ACCESS03", "at": "cell", "start": 138, "end": 142, "related": [{ "at": "(cell)", "start": 130, "end": 136 }] }
+            { "code": "ACCESS03", "at": "cell", "start": 138, "end": 142, "related": [{ "at": "cell", "start": 131, "end": 135 }] }
           ]
         },
         {
@@ -339,7 +339,7 @@
           "name": "all-five-operators-support-writing-12",
           "source": "class Cell { static [operators.divide](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)/=cell;}",
           "refused": [
-            { "code": "ACCESS03", "at": "cell", "start": 136, "end": 140, "related": [{ "at": "(cell)", "start": 128, "end": 134 }] }
+            { "code": "ACCESS03", "at": "cell", "start": 136, "end": 140, "related": [{ "at": "cell", "start": 129, "end": 133 }] }
           ]
         },
         {
@@ -358,7 +358,7 @@
           "name": "all-five-operators-support-writing-15",
           "source": "class Cell { static [operators.remainder](a:Cell,b:Cell):Cell{return new Cell();} }export function main():void{let cell=new Cell();(cell)%=cell;}",
           "refused": [
-            { "code": "ACCESS03", "at": "cell", "start": 139, "end": 143, "related": [{ "at": "(cell)", "start": 131, "end": 137 }] }
+            { "code": "ACCESS03", "at": "cell", "start": 139, "end": 143, "related": [{ "at": "cell", "start": 132, "end": 136 }] }
           ]
         },
         {

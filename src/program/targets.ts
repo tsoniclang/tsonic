@@ -1,3 +1,4 @@
+import { EvaluationTarget } from "../core/call.js";
 import type { Constant } from "../core/constant.js";
 import type { ExternalId, InstanceId, ModuleConstantId } from "../core/key.js";
 import type { Targets } from "../lowering/frame.js";
@@ -20,7 +21,9 @@ export class ResolvedTargets implements Targets {
         this.demand = demand;
     }
 
-    required(node: NodeId): Constant | ModuleConstantId { return this.demand.answers.at(node); }
+    required(node: NodeId): Constant | ModuleConstantId | EvaluationTarget {
+        return this.demand.symbolic ? new EvaluationTarget(node) : this.demand.answers.at(node, null);
+    }
 
     target(target: Selected): InstanceId | ExternalId {
         if (target.header.external !== null) return this.demand.externals.lookup(target.declaration);

@@ -40,8 +40,7 @@
           "source": "export function main():void{is<boolean>(true);}",
           "prelude": false,
           "refused": [
-            { "code": "BIND04", "at": "is", "start": 28, "end": 30 },
-            { "code": "SIG03", "at": "<boolean>", "start": 30, "end": 39, "related": [{ "at": "is", "start": 28, "end": 30 }] }
+            { "code": "BIND04", "at": "is", "start": 28, "end": 30, "related": [] }
           ]
         }
       ]

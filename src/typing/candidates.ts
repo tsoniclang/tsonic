@@ -5,43 +5,47 @@ import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
-import { is, move, type mut, type uint32 } from "../platform/core.js";
-import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
+import { move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { appendRow, createList, editRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { numeric } from "../types/domains.js";
 import { accepts } from "../types/relations.js";
+import type { TypeId, TypeList, TypeRow } from "../types/type-rows.js";
 import { Attempt } from "./attempt.js";
 import type { TypedRows } from "./body.js";
 import type { DeclaredCall } from "./calls.js";
 import type { PartialCall } from "./callee.js";
 import type { Context } from "./context.js";
-import { Faulty, type TypedExpression } from "./expressions.js";
-import { writtenNumber } from "./literals.js";
 import type { Overloads } from "./overloads.js";
 import type { Solution } from "./solutions.js";
 
 // Lower is better at one position. A win at one position cannot make up for a loss at another.
 class Grades {
-    readonly declaration: DeclarationId;
+    readonly call: DeclaredCall;
+    private readonly offered: TypeList;
     private values: Uint32Vector;
+    // False if the body of an arrow does not fit.
+    possible: boolean;
 
-    constructor(declaration: DeclarationId) {
-        this.declaration = declaration;
+    constructor(call: DeclaredCall, offered: owned<TypeList>) {
+        this.call = call;
+        this.offered = move(offered);
         this.values = new Uint32Vector(0xffff_ffff);
+        this.possible = true;
     }
 
-    record(this: mut<Grades>, context: Context, rows: TypedRows, call: DeclaredCall, given: IdList<TypedExpression>,
-        reports: mut<Reports>): boolean {
+    type(position: uint32): TypeId { return this.offered.at(position); }
+
+    record(this: mut<Grades>, context: Context, inputs: Solution, reports: mut<Reports>): boolean {
         const types = context.headers.types();
         const syntax = context.bindings.syntax();
-        for (let i: uint32 = 0; i < given.count(); i += 1) {
-            const value = rows.expressions.at(given.at(given.count() - 1 - i));
-            if (is<Faulty>(value.meaning)) return false;
-            const parameter = call.input(context, i).type;
-            if (!accepts(types, parameter, value.type, reports, syntax.span(value.node))) return false;
-            let grade: uint32 = value.type.same(parameter) ? 0 : 1;
-            const literal = writtenNumber(syntax, value.node);
+        for (let i: uint32 = 0; i < this.offered.count(); i += 1) {
+            const type = this.type(i);
+            const parameter = this.call.input(context, i).type;
+            if (!accepts(types, parameter, type, reports, syntax.span(inputs.invocation.argument(syntax, i)))) return false;
+            let grade: uint32 = type.same(parameter) ? 0 : 1;
+            const literal = inputs.number(i);
             if (literal !== null) {
-                const chosen = numeric(types.kind(value.type));
+                const chosen = numeric(types.kind(type));
                 if (chosen === null || !chosen.same(literal.preferred())) grade += 2;
             }
             this.values.append(grade);
@@ -83,38 +87,83 @@ class Candidates {
         if (!reports.admitWork(chargeCandidate, invocation.count() + 1, site)) return;
         const trial = new Attempt(context, rows, reports);
         const call = invocation.declared(context, declaration, null, null, reports);
-        let grades = new Grades(declaration);
-        let viable = false;
+        let grades: Grades | null = null;
         if (call !== null) {
             this.reached(declaration, 1);
-            let given = new IdList<TypedExpression>();
-            const solved = inputs.solve(context, rows, call, given, reports);
+            let offered = new IdList<TypeRow>();
+            const solved = inputs.offer(context, rows, call, offered, reports);
             if (solved !== null) {
                 this.reached(declaration, 2);
-                viable = grades.record(context, rows, solved, given, reports);
+                let row = new Grades(solved, move(offered));
+                if (row.record(context, inputs, reports)) grades = move(row);
             }
         }
-        if (trial.discard(context, rows, reports) && viable) appendRow(this.applicable, move(grades));
+        if (trial.discard(context, rows, reports) && grades !== null) appendRow(this.applicable, move(grades));
+    }
+
+    // The first candidate that is still possible, from a position on.
+    private next(from: uint32): uint32 | null {
+        for (let i = from; i < rowCount(this.applicable); i += 1) if (rowAt(this.applicable, i).possible) return i;
+        return null;
+    }
+
+    private reject(this: mut<Candidates>, argument: uint32, type: TypeId): void {
+        for (let i: uint32 = 0; i < rowCount(this.applicable); i += 1) {
+            let row = editRow(this.applicable, i);
+            if (row.type(argument).same(type)) row.possible = false;
+        }
+    }
+
+    // The signatures that the possible candidates want for this argument, each once.
+    private signatures(argument: uint32): TypeList {
+        let result = new IdList<TypeRow>();
+        for (let i = this.next(0); i !== null; i = this.next(i + 1)) {
+            const type = rowAt(this.applicable, i).type(argument);
+            let known = false;
+            for (let j: uint32 = 0; j < result.count(); j += 1) if (result.at(j).same(type)) known = true;
+            if (!known) result.append(type);
+        }
+        return move(result);
+    }
+
+    // The body of a waiting arrow decides between different signatures. False if it fits none of them.
+    bodies(this: mut<Candidates>, context: mut<Context>, rows: mut<TypedRows>, inputs: Solution, reports: mut<Reports>): boolean {
+        for (let argument: uint32 = 0; argument < inputs.invocation.count(); argument += 1) {
+            const arrow = inputs.arrow(argument);
+            const first = this.next(0);
+            if (arrow === null || first === null) continue;
+            const wanted = this.signatures(argument);
+            if (wanted.count() === 1) continue;
+            for (let i: uint32 = 0; i < wanted.count(); i += 1) {
+                const fits = arrow.tried(context, rows, wanted.at(i), reports);
+                if (reports.stopped()) return false;
+                if (!fits) this.reject(argument, wanted.at(i));
+            }
+            if (this.next(0) !== null) continue;
+            rowAt(this.applicable, first).call.input(context, argument).reject(context, arrow.node, wanted.at(0), reports);
+            return false;
+        }
+        return true;
     }
 
     // If a winner exists it defeats every earlier candidate, then remains unbeaten.
     winner(context: Context, inputs: Solution, reports: mut<Reports>): DeclarationId | null {
-        const count = rowCount(this.applicable);
-        if (count === 0) return this.reason;
-        let best: uint32 = 0;
-        for (let i: uint32 = 1; i < count; i += 1) {
+        const start = this.next(0);
+        if (start === null) return this.reason;
+        let best = start;
+        for (let i = this.next(start + 1); i !== null; i = this.next(i + 1)) {
             if (rowAt(this.applicable, i).beats(rowAt(this.applicable, best))) best = i;
         }
         const choice = rowAt(this.applicable, best);
-        for (let i: uint32 = 0; i < count; i += 1) {
+        for (let i = this.next(0); i !== null; i = this.next(i + 1)) {
             const other = rowAt(this.applicable, i);
             if (i === best || choice.beats(other)) continue;
             const syntax = context.bindings.syntax();
-            const name = context.bindings.nameNode(other.declaration);
+            const name = context.bindings.nameNode(other.call.target.declaration);
             reports.report(Finding.plain(issueCALL04, syntax.span(inputs.invocation.call), syntax.span(name)));
             return null;
         }
-        return choice.declaration;
+        return choice.call.target.declaration;
     }
 }
 
@@ -128,6 +177,7 @@ export function choose(context: mut<Context>, rows: mut<TypedRows>, inputs: Solu
         choices.consider(context, rows, inputs, declaration, reports);
         if (reports.stopped()) return null;
     }
+    if (!choices.bodies(context, rows, inputs, reports)) return null;
     const id = choices.winner(context, inputs, reports);
     return id === null ? null : inputs.invocation.declared(context, id, null, null, reports);
 }

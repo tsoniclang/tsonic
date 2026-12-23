@@ -32,7 +32,6 @@ export function checkProject(project: SourceProject): Outcome {
     if (syntax === null) return move(reports).limit();
     const bindings = bindProject(move(syntax), closure, project.prelude, reports);
     if (bindings === null) return move(reports).limit();
-    if (reports.hasErrors()) return reports.rejection(bindings.syntax());
     const roots = new Roots(project.application, positions);
     const program = compile(bindings, roots, reports);
     if (reports.stopped()) return move(reports).limit();

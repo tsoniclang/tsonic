@@ -22,17 +22,14 @@
           "name": "unused-generic-body-gets-only-4",
           "source": "class Copyable{}function clone<T extends Copyable>(value:T):T{return copy(value);}export function main(): void {}",
           "refused": [
-            { "code": "KIND01", "at": "Copyable", "start": 41, "end": 49 },
-            { "code": "CAP04", "at": "value", "start": 74, "end": 79, "related": [{ "at": "copy", "start": 69, "end": 73 }] }
+            { "code": "KIND01", "at": "Copyable", "start": 41, "end": 49, "related": [] }
           ]
         },
         {
           "name": "unused-generic-body-gets-only-5",
           "source": "class Other<T> implements Copyable{v:T;constructor(v:T){this.v=copy(v);}}export function main(): void {}",
           "refused": [
-            { "code": "CAP03", "at": "T", "start": 37, "end": 38, "related": [{ "at": "Copyable", "start": 26, "end": 34 }] },
-            { "code": "FIELD01", "at": "{this.v=copy(v);}", "start": 55, "end": 72, "related": [{ "at": "v", "start": 35, "end": 36 }] },
-            { "code": "CAP04", "at": "v", "start": 68, "end": 69, "related": [{ "at": "copy", "start": 63, "end": 67 }] }
+            { "code": "CAP03", "at": "T", "start": 37, "end": 38, "related": [{ "at": "Copyable", "start": 26, "end": 34 }] }
           ]
         },
         {

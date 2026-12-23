@@ -3,7 +3,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import type { BodyRows } from "../core/body.js";
 import { ArrayBuild, ArrayFill, Begin, Widen } from "../core/build.js";
-import { BuiltInTarget, Call } from "../core/call.js";
+import { BuiltInTarget, Call, EvaluationTarget } from "../core/call.js";
 import { Test } from "../core/compute.js";
 import { AbsentConstant, CallableConstant, type Constant, ScalarConstant, StaticConstant, TextConstant } from "../core/constant.js";
 import { type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
@@ -13,7 +13,7 @@ import type { Run } from "../core/run.js";
 import type { Slot } from "../core/slot.js";
 import type { Verified } from "../core/verified.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { type List, popRow, rowAt, rowCount } from "../platform/list.js";
+import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
 import type { Span } from "../source/span.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
 
@@ -22,11 +22,13 @@ export class References {
     types: IdList<TypeRow>;
     calls: IdList<InstanceKey>;
     externals: IdList<ExternalKey>;
+    evaluations: List<EvaluationTarget>;
 
     constructor() {
         this.types = new IdList<TypeRow>();
         this.calls = new IdList<InstanceKey>();
         this.externals = new IdList<ExternalKey>();
+        this.evaluations = createList<EvaluationTarget>();
     }
 
     private operation(this: mut<References>, rows: BodyRows, op: Operation): void {
@@ -35,6 +37,7 @@ export class References {
             if (is<Id<InstanceKey>>(target)) this.calls.append(target);
             else if (is<Id<ExternalKey>>(target)) this.externals.append(target);
             else if (is<BuiltInTarget>(target)) this.types.append(target.type);
+            else if (is<EvaluationTarget>(target)) appendRow(this.evaluations, target);
         } else if (is<Test>(op)) {
             for (let i: uint32 = 0; i < op.arms.count; i += 1) this.types.append(rows.pool.at(op.arms, i));
         } else if (is<Begin>(op)) this.types.append(op.type);

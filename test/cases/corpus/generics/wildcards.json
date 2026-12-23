@@ -88,24 +88,21 @@
           "name": "recognition-follows-resolved-operation-through-2",
           "source": "class Pair<A,B>{} function bad():void{const is=main;is<Pair<_,string>>();}export function main(): void {}",
           "refused": [
-            { "code": "SIG03", "at": "<Pair<_,string>>", "start": 54, "end": 70, "related": [{ "at": "is", "start": 52, "end": 54 }] },
-            { "code": "BIND02", "at": "_", "start": 60, "end": 61 }
+            { "code": "BIND02", "at": "_", "start": 60, "end": 61, "related": [] }
           ]
         },
         {
           "name": "recognition-follows-resolved-operation-through-3",
           "source": "class Pair<A,B>{} function is():void{}function bad():void{is<Pair<_,string>>();}export function main(): void {}",
           "refused": [
-            { "code": "SIG03", "at": "<Pair<_,string>>", "start": 60, "end": 76, "related": [{ "at": "is", "start": 27, "end": 29 }] },
-            { "code": "BIND02", "at": "_", "start": 66, "end": 67 }
+            { "code": "BIND02", "at": "_", "start": 66, "end": 67, "related": [] }
           ]
         },
         {
           "name": "recognition-follows-resolved-operation-through-4",
           "source": "class Pair<A,B>{} function bad(is:()=>void):void{is<Pair<_,string>>();}export function main(): void {}",
           "refused": [
-            { "code": "SIG03", "at": "<Pair<_,string>>", "start": 51, "end": 67, "related": [{ "at": "is", "start": 49, "end": 51 }] },
-            { "code": "BIND02", "at": "_", "start": 57, "end": 58 }
+            { "code": "BIND02", "at": "_", "start": 57, "end": 58, "related": [] }
           ]
         },
         {

@@ -21,9 +21,11 @@ import { valueNameRole } from "../syntax/leaves.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { Identifier } from "../syntax/production.js";
 import type { Bodies } from "./bodies.js";
+import type { Intact } from "./intact.js";
 import { Demand } from "./demand.js";
 import type { Bounds } from "../typing/bounds.js";
-import { Requests } from "./requests.js";
+import { Activations } from "./activations.js";
+import { type Applied, Requests } from "./requests.js";
 import type { ProgramRows } from "./program.js";
 import { request, type Source } from "./translation.js";
 
@@ -87,7 +89,11 @@ export class Initializers {
     }
 
     count(): uint32 { return this.declarations.count(); }
-    position(node: NodeId): uint32 | null { return this.sites.lookup(node.position, 0); }
+    position(node: NodeId, group: uint32): uint32 | null { return this.sites.lookup(node.position, group); }
+
+    application(position: uint32): Applied | null {
+        return position < this.count() ? null : this.operands.at(position).application;
+    }
 
     caller(site: NodeId): NodeId | null { return this.operands.caller(site); }
     end(): uint32 { return this.operands.end(); }
@@ -137,13 +143,16 @@ export class Initializers {
         return null;
     }
 
-    prepare(this: mut<Initializers>, bindings: Bindings, tasks: mut<HeaderTasks>, reports: mut<Reports>): boolean {
+    // After a finding only what is still intact gets a request.
+    prepare(this: mut<Initializers>, bindings: Bindings, tasks: mut<HeaderTasks>, intact: Intact | null,
+        reports: mut<Reports>): boolean {
         const syntax = bindings.syntax();
         for (let i: uint32 = 0; i < bindings.count(); i += 1) {
             const id = bindings.declarationAt(i);
             if (!is<ModuleConstant>(syntax.production(bindings.definition(id)))) continue;
             tasks.number(id, this.count());
             this.declarations.append(id);
+            if (intact !== null && !intact.whole(id)) this.failed.insert(id.position, 0, 0);
         }
         for (let i: uint32 = 0; i < this.count(); i += 1) {
             const id = this.at(i);
@@ -193,17 +202,18 @@ export class Initializers {
             const position = this.positions.lookup(id.position, 0);
             if (position === null) continue;
             const source = this.sources.at(new Id<Source>(position));
-            const root = group.fragment(headers, id, source.result(), reports);
-            if (root === null) return false;
+            const root = group.fragment(id, source.result());
             this.roots.insert(id.position, 0, root.position);
         }
         const count = group.count();
         let operands = new Requests(this.count());
+        let keys = new Activations();
         for (let i: uint32 = 0; i < count; i += 1) {
             const id = group.at(i);
-            if (!operands.collect(headers, group, id, this.source(id).rows(), reports)) return false;
+            operands.collect(group, id, this.source(id).rows());
+            if (bodies.applied() && !keys.read(headers, this.source(id).rows(), null, group.bindings, reports)) return false;
         }
-        if (!bodies.requests(headers, group, operands, reports)) return false;
+        if (!bodies.requests(headers, group, operands, keys, reports)) return false;
         this.operands = move(operands);
         if (group.count() === 0) return true;
         for (let i: uint32 = 0; i < count; i += 1) {
@@ -212,6 +222,12 @@ export class Initializers {
         }
         for (let i = this.count(); i < this.end(); i += 1) {
             const input = this.operands.at(i);
+            const applied = input.application;
+            if (applied !== null) {
+                this.sites.insert(input.site.position, applied.first + 1, i);
+                if (!bodies.appliedOperand(headers, group, input, rows, reports)) return false;
+                continue;
+            }
             this.sites.insert(input.site.position, 0, i);
             const data = this.positions.lookup(input.owner.position, 0);
             const first = group.arrows.count();

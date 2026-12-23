@@ -114,7 +114,7 @@
           "name": "immutable-statically-known-input-not-4",
           "source": "function f(input:boolean):boolean{const x=true||input;if(x){}return comptime(x);}export function main(): void {}",
           "refused": [
-            { "code": "CONST03", "at": "comptime(x)", "start": 68, "end": 79, "related": [{ "at": "true||input", "start": 42, "end": 53 }] }
+            { "code": "CONST03", "at": "comptime(x)", "start": 68, "end": 79, "related": [{ "at": "input", "start": 48, "end": 53 }] }
           ]
         },
         {

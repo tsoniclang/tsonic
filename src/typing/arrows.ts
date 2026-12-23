@@ -50,6 +50,14 @@ export function written(context: Context, node: NodeId, position: uint32): Writt
     return new WrittenPart(type, context.headers.parameterAccess(syntax, site), site);
 }
 
+export function complete(context: Context, node: NodeId): boolean {
+    const count = arrowAt(context, node).parameters.count;
+    for (let position: uint32 = 0; position <= count; position += 1) if (written(context, node, position) === null) return false;
+    return true;
+}
+
+export function parameterCount(context: Context, node: NodeId): uint32 { return arrowAt(context, node).parameters.count; }
+
 // `source` supplies the parts that are not written.
 function formed(context: mut<Context>, node: NodeId, source: TypeId | null, reports: mut<Reports>): Signature {
     const data = arrowAt(context, node);

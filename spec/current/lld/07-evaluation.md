@@ -330,6 +330,25 @@ A failed source blocks the declarations waiting on its type. Mark those declarat
 
 When typing has already refused the project, keep the complete diagnostics and all charges. Use the existing view of a completed prerequisite to check the other private roots. Record the count of findings at the start of private verification. Only a group with no additional finding can run. The failed project cannot publish its headers, constants or bodies. Stop immediately on a limit.
 
+A refused declaration does not hide what is wrong elsewhere. `program/intact` computes once, after the stage that failed, which declarations can be relied on. A declaration is **intact** if
+
+- its header is published,
+- no finding lies in it, except in its body,
+- every declaration that it mentions outside of its body is intact, and
+- for a class or an interface, all its members are intact.
+
+The initializer of a module constant belongs to the declaration, because its type or value can depend on it. A type name that no declaration was found for counts like a mention of a refused one. The result is the largest set with these properties: start with the declarations that have a finding or no header, then follow the mentions backwards.
+
+`program/remaining` then checks the types of each body that has not been checked, whose own header is published, that has no finding from the names, and that together with its header and its class mentions only intact declarations. A module initializer follows the same rule before it gets a request. A body that is not checked says nothing, also not that it was left out. For example, in
+
+```ts
+function wrong(): Missing { … }          // BIND02
+function user(): int32 { wrong(); return true; }   // not checked
+function other(): int32 { return true; } // BODY02
+```
+
+only `user` waits until `wrong` is right. The rule needs no special case in typing: whatever a checked body asks for exists. Only the types are checked. Ownership, failure and loans need the code of callees, so their findings come when every declaration is right. If a function that an initializer calls is not intact, the remaining initializers are not evaluated.
+
 ### Free places in a required operand
 
 A private root can have capture slots and no environment. A selected operand may refer to parameters, mutable places or enclosing locals whose initializers do not establish a closed scalar. For these, allocate one capture per original region. Keep the declaration, region, type and mode solely for verification. No runtime storage or input is supplied. A closed scalar or a completed request instead supplies its own constant. The ordinary grant and ownership checks include every branch of the operand. A private root has no call target. Its capture demands have no caller that could transfer them to an enclosing function.
@@ -343,3 +362,15 @@ Only a reached operation needs a value. For a place rooted at a capture slot, ch
 A nested arrow belongs to the private operand that creates it. Restrict both arrow numbering and body collection to the same selected expression range used for its calls. An inner arrow captures a free place through the normal transfer operations of the containing private root. These transfers themselves require storage if reached.
 
 Record the instance identity of each explicit request when reserving its answer. Only this single-use body has no caller and no second invocation. Its verification explores both edges of a constant test so a skipped operation must still respect the rules for grants. The machine chooses the edge when it executes the test. A failed private verification ends compilation. Only a successful pass may reuse the body queue.
+
+### Requests discovered during proof
+
+A proof starts from the selected functions. It can discover additional operand bodies after it has numbered some callees. Record the result type of each private fragment at reservation. Form its owned, zero-input signature when the group forms contracts in id order. Such a signature promises no origin from a caller. This holds also for a request written in a constructor. A source declaration identifies the owner and supplies locations. Its ordinary signature and loan promises belong only to calls.
+
+Keep the expression id with its checked source. Index each private template by that expression's written node and each ordinary template by declaration. Reserve the same ranges of shared constants, closures and conversions for either kind of body. Never designate an operand as the representative of its owner's calls.
+
+### Locations of failed applications
+
+Number the operands of a single application consecutively. Use the first position to distinguish its answers when checking deferred bounds in the original typed rows. Check each application once, with its own results, and attach the call that selected it to any finding. The same written operand can have a valid count in one instance and an invalid count in another.
+
+A wait for an explicit answer contributes no source operation to the diagnostic trail. Keep the real call frames and module reads. If the cycle closes on an applied operand, name that operand and the selecting call. A failure in a module read by a generic request belongs to that producer. A failure in the applied operand itself names the written request and relates the selecting call. An explicit operand of a module initializer belongs to that module declaration.

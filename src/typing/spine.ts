@@ -42,6 +42,7 @@ import { domainFloat64 } from "../names/standard.js";
 import { Peers } from "./peers.js";
 import { hasPayload, operationOf, ResourceMember, ResourceUse } from "./resources.js";
 import { writtenNumber } from "./literals.js";
+import { waiting, waitingArrow } from "./waiting.js";
 import { faulty, Operands, Request } from "./operands.js";
 import { binaryOperator } from "./operators.js";
 
@@ -129,7 +130,7 @@ class Spine {
         const type = rows.expressions.at(first).type;
         const operator = binaryOperator(task.data.operator);
         const declared = operatorOverloads(context, operator, type, null);
-        if (declared !== null && writtenNumber(context.bindings.syntax(), other) !== null) {
+        if (declared !== null && (writtenNumber(context.bindings.syntax(), other) !== null || waitingArrow(context, other) !== null)) {
             const site = operatorSite(request.node, request.checked);
             this.declared(new OperatorUse(site, declared, task.rightFirst ? null : first, task.rightFirst ? first : null));
             return;
@@ -142,7 +143,7 @@ class Spine {
         this.push(request.child(other, expected));
     }
 
-    // The operands lie on the stack in source order. A written number is not there yet.
+    // The operands lie on the stack in source order. One that waits is not there yet.
     private declared(this: mut<Spine>, use: OperatorUse): void {
         if (use.left !== null) this.results.append(use.left);
         if (use.right !== null) this.results.append(use.right);
@@ -272,8 +273,7 @@ class Spine {
         reports: mut<Reports>): boolean {
         const arrow = ungroup(context.bindings.syntax(), target.source);
         if (!target.moving || !is<Arrow>(context.bindings.syntax().production(arrow))) return false;
-        const request = new Request(arrow, invocation.expected, invocation.checked);
-        this.results.append(new ArrowSite(arrow, invocation.node, true).check(context, rows, request, reports));
+        this.results.append(new ArrowSite(arrow, invocation.node, true).check(context, rows, invocation.expected, reports));
         return true;
     }
 
@@ -294,7 +294,7 @@ class Spine {
             const node = invocation.argument(context.bindings.syntax(), remaining - 1);
             const position = remaining - 1;
             if (is<PartialCall | Overloads>(target)) {
-                if (writtenNumber(context.bindings.syntax(), node) !== null) continue;
+                if (waiting(context, target, invocation, position) !== null) continue;
                 const pattern = is<PartialCall>(target) ? target.input(context, position) : null;
                 const known = pattern === null || context.headers.types().open(pattern) ? null : pattern;
                 this.push(new Request(node, known, invocation.checked));
@@ -344,7 +344,7 @@ class Spine {
         } else if (is<Call | Construct>(data)) {
             this.call(context, rows, request, data, reports);
         } else if (is<Arrow>(data)) {
-            this.results.append(new ArrowSite(node, node, false).check(context, rows, request, reports));
+            this.results.append(new ArrowSite(node, node, false).check(context, rows, request.expected, reports));
         } else {
             const name = request.leaf(context, rows, reports);
             const value = guardName(context, rows, name, this.base, reports);
