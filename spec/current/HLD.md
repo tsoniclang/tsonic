@@ -25,6 +25,7 @@ Imports go only to folders further up in this list. No cycles between files eith
 
 | Folder | Owns | Files, by |
 | --- | --- | --- |
+| platform | declarations of what the host supplies, and the source that belongs to them | - |
 | base | Id, Arena, Table, List use, text, exact numbers | data structure |
 | source | files, spans, line positions | - |
 | diagnostics | Diagnostic union, collection, order, limits | area of the language |
@@ -184,14 +185,15 @@ The checks REF01 to REF04 for references from another program are removed togeth
 | printer | the only place that produces text |
 | layout | representation: numbers, unions, references, places that need an address, captures |
 | emit | core operation -> JavaScript tree, one file per operation group |
+| selection | what the caller selects, what of the program that needs, and the output module and the exported name of each part |
 | runtime | helpers that do not depend on a type, as real .mjs files. A program gets only the files it uses. |
-| project | options, output files, manifest, external bindings, launcher |
+| project | the order of the steps, output files, manifest, launcher |
 
-Imports go tree <- printer, tree <- layout <- emit, and project uses all of them. The architecture test checks this. The details are in the design of the JavaScript output, `docs/design/output.md` in tsonic-javascript.
+The folders have the order tree, runtime, printer, layout, selection, emit, project. A folder imports only from earlier ones. `test/structure.test.mjs` checks this with the rules that also check the frontend, `test/architecture/rules.ts` in tsonic. The details are in the design of the JavaScript output, `docs/design/output.md` in tsonic-javascript.
 
 It makes no ownership decision. Release, copy, move and borrow come from the program; layout decides only how they look.
 
-**Every backend has this shape.** A backend for another target is a repository of its own with the same six folders. Its design contains the complete list of files, as section "Directory structure" of `docs/design/output.md` does for JavaScript. It reads `Program` and nothing else of the frontend, except the general data structures in `base`. `layout` answers how a type is represented, `emit` turns operations into the tree of the target, `printer` writes it. Nothing under tsonic/src names a target. What a second backend would have to write again in the same way belongs in the frontend.
+**Every backend has this shape.** A backend for another target is a repository of its own with the same seven folders. Its design contains the complete list of files, as section "Directory structure" of `docs/design/output.md` does for JavaScript. It reads `Program` and nothing else of the frontend, except the general data structures in `base`. `layout` answers how a type is represented, `emit` turns operations into the tree of the target, `printer` writes it. Nothing under tsonic/src names a target. What a second backend would have to write again in the same way belongs in the frontend.
 
 ## 10. Rules for the code
 

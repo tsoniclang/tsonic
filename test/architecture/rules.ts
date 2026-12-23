@@ -1,0 +1,145 @@
+import assert from "node:assert/strict";
+import { posix } from "node:path";
+import ts from "typescript";
+
+// The structure of a part of the compiler. The frontend describes itself in structure.ts, and each backend itself.
+export interface Rules {
+    // The folders of the source in their order. A file imports only from its own folder and from earlier ones.
+    readonly folders: readonly string[];
+    // Whether the file may use a target that is not a source file: a path from the root, or the name of a package.
+    outside(source: string, target: string): boolean;
+    // Files in levels: a file imports none of its own level or of a later one.
+    readonly levels: readonly (readonly string[])[];
+    // Classes whose constants are compared by their label, each with the file that declares all of them. A repeated label
+    // would make two choices of the language equal.
+    readonly choices: ReadonlyMap<string, string>;
+}
+
+// The position of the folder, or -1. A file beside the folders comes after all of them.
+function place(rules: Rules, path: string): number {
+    const end = path.indexOf("/");
+    return end < 0 ? rules.folders.length : rules.folders.indexOf(path.slice(0, end));
+}
+
+// The source file that is imported, or null for something else.
+function edge(rules: Rules, source: string, path: string): string | null {
+    const local = path.startsWith(".");
+    const target = local ? posix.normalize(posix.join(posix.dirname(source), path)).replace(/\.js$/, ".ts") : path;
+    if (rules.outside(source, target)) return null;
+    const to = local ? place(rules, target) : -1;
+    assert.ok(to >= 0 && to <= place(rules, source), source + " imports " + target);
+    const level = (name: string): number => rules.levels.findIndex(names => names.includes(name));
+    if (level(source) >= 0 && level(target) >= 0) assert.ok(level(target) < level(source), source + " imports " + target);
+    return target;
+}
+
+function checkFunction(tree: ts.SourceFile, node: ts.SignatureDeclaration): void {
+    const line = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line;
+    const last = tree.getLineAndCharacterOfPosition(node.getEnd()).line;
+    const where = tree.fileName + ":" + (line + 1);
+    const inputs = node.parameters.filter(p => p.name.getText(tree) !== "this");
+    assert.ok(inputs.length <= 5, where + " has " + inputs.length + " inputs");
+    assert.ok(last - line < 60, where + " spans " + (last - line + 1) + " lines");
+}
+
+function discriminant(name: string): boolean {
+    return /^(kind|tag|opcode|discriminant)$|(?:Kind|Tag|Opcode)$/.test(name);
+}
+
+function checkKind(tree: ts.SourceFile, node: ts.Node): void {
+    const where = tree.fileName + ":" + (tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1);
+    assert.ok(!ts.isEnumDeclaration(node), where + " declares an enum");
+    if (ts.isClassDeclaration(node) && node.name && discriminant(node.name.text)) {
+        for (const member of node.members) {
+            if (!ts.isPropertyDeclaration(member) || !member.type) continue;
+            assert.doesNotMatch(member.type.getText(tree), /^(?:string|number|u?int\d+)$/, where);
+        }
+    }
+    if (ts.isPropertyDeclaration(node) || ts.isParameter(node) || ts.isVariableDeclaration(node)) {
+        if (!ts.isIdentifier(node.name) || !discriminant(node.name.text)) return;
+        if (node.type) assert.doesNotMatch(node.type.getText(tree), /^(?:string|number|u?int\d+)$/, where);
+        if (node.initializer) assert.ok(!ts.isLiteralExpression(node.initializer), where + " literal kind");
+    }
+    if (ts.isTypeAliasDeclaration(node) && ts.isUnionTypeNode(node.type)) {
+        for (const arm of node.type.types) {
+            if (ts.isLiteralTypeNode(arm)) assert.ok(arm.literal.kind === ts.SyntaxKind.NullKeyword, where);
+        }
+    }
+    if (!ts.isBinaryExpression(node)) return;
+    for (const [value, other] of [[node.left, node.right], [node.right, node.left]] as const) {
+        if (!ts.isLiteralExpression(other)) continue;
+        const expression = ts.isCallExpression(value) ? value.expression : value;
+        const name = ts.isPropertyAccessExpression(expression) ? expression.name : expression;
+        if (ts.isIdentifier(name)) assert.ok(!discriminant(name.text), where + " switches on a literal kind");
+    }
+}
+
+// The file that a name is imported from, or undefined.
+function importedFrom(tree: ts.SourceFile, name: string): string | undefined {
+    for (const row of tree.statements) {
+        if (!ts.isImportDeclaration(row) || !ts.isStringLiteral(row.moduleSpecifier)) continue;
+        const names = row.importClause?.namedBindings;
+        if (names === undefined || !ts.isNamedImports(names) || !names.elements.some(item => item.name.text === name)) continue;
+        return posix.normalize(posix.join(posix.dirname(tree.fileName), row.moduleSpecifier.text)).replace(/\.js$/, ".ts");
+    }
+    return undefined;
+}
+
+function checkChoice(rules: Rules, tree: ts.SourceFile, node: ts.NewExpression, labels: Set<string>): void {
+    const name = node.expression.getText(tree);
+    const owner = rules.choices.get(name);
+    // Another class can have the same name in another file.
+    if (owner === undefined || (importedFrom(tree, name) ?? owner) !== owner) return;
+    assert.equal(tree.fileName, owner, name + " belongs to " + owner);
+    const inputs: readonly ts.Expression[] = node.arguments ?? [];
+    const texts = inputs.filter(row => ts.isStringLiteral(row));
+    assert.ok(texts.length > 0, name + " needs a literal label");
+    for (const [index, label] of texts.entries()) {
+        const key = name + "/" + index + "/" + label.text;
+        assert.ok(!labels.has(key), "Duplicate " + name + " label " + label.text);
+        labels.add(key);
+    }
+}
+
+// The files that this one imports. It throws at the first thing that breaks a rule.
+export function inspect(rules: Rules, file: string, source: string): string[] {
+    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS);
+    const dependencies: string[] = [];
+    const labels = new Set<string>();
+    function visit(node: ts.Node): void {
+        if (ts.isClassDeclaration(node) && node.name && node.name.text.endsWith("Domain") && !node.members.length) {
+            assert.fail(file + " needs an actual row type for " + node.name.text);
+        }
+        if (ts.isNewExpression(node)) checkChoice(rules, tree, node, labels);
+        if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+            && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+            const target = edge(rules, file, node.moduleSpecifier.text);
+            if (target !== null) dependencies.push(target);
+        }
+        if (ts.isFunctionLike(node)) checkFunction(tree, node);
+        checkKind(tree, node);
+        ts.forEachChild(node, visit);
+    }
+    visit(tree);
+    return dependencies;
+}
+
+// All files of the folders, and that no file imports itself through others.
+export function checkStructure(rules: Rules, files: ReadonlyMap<string, string>): void {
+    const active = new Set<string>();
+    const complete = new Set<string>();
+    function follow(file: string): void {
+        if (complete.has(file)) return;
+        assert.ok(!active.has(file), "Import cycle " + [...active, file].join(" -> "));
+        active.add(file);
+        const source = files.get(file);
+        assert.ok(source !== undefined, "Missing " + file);
+        for (const dependency of inspect(rules, file, source)) follow(dependency);
+        active.delete(file);
+        complete.add(file);
+    }
+    for (const file of files.keys()) {
+        assert.ok(place(rules, file) >= 0, file + " is in a folder without a place in the order");
+        follow(file);
+    }
+}
