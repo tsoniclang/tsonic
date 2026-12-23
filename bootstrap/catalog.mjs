@@ -6,10 +6,21 @@ import { pathToFileURL } from "node:url";
 import { unpack } from "./archive.mjs";
 import { loadCompiler } from "./load.mjs";
 
-export async function catalog(api, temp = resolve(".temp")) {
+let own;
+
+// A caller without a compiler shares one that is unpacked at the first request.
+export function catalog(api, temp) {
+    if (api) return read(api, temp);
+    own ??= (async () => {
+        const parent = resolve(".temp");
+        return read(await loadCompiler(await unpack(parent)), parent);
+    })();
+    return own;
+}
+
+async function read(api, temp) {
     const source = "platform/catalog.ts";
     const bytes = await readFile(new URL("../src/" + source, import.meta.url));
-    if (!api) api = await loadCompiler(await unpack(temp));
     const key = api.moduleKey("@tsonic/host", source);
     const limits = api.projectLimits(1, 65536, 20000, 20, 64, 2000000, 1000, 100000, 64, 65536);
     const input = api.source(key, source, bytes, null);
