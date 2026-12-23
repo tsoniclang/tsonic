@@ -686,6 +686,279 @@
           "calls": [{ "call": "run", "with": [], "gives": 5 }]
         }
       ]
+    },
+    {
+      "rule": "one field under two names is one storage",
+      "cases": [
+        {
+          "name": "a-write-in-one-member-ends-the-fact-of-the-common-field",
+          "source": [
+            "type A = { v: int32 | null, a: int32 }; type B = { v: int32 | null, b: string };",
+            "export function run(x: mut<A | B>): int32 { if (x.v === null) return 0; if (is<A>(x)) { x.v = null; } return x.v; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "x.v", "start": 190, "end": 193, "related": [{ "at": "int32", "start": 117, "end": 122 }] }
+          ]
+        },
+        {
+          "name": "a-loan-in-one-member-ends-the-fact-of-the-common-field",
+          "source": [
+            "type A = { v: int32 | null, a: int32 }; type B = { v: int32 | null, b: string };",
+            "function wipe(y: mut<int32 | null>): void { y = null; }",
+            "export function run(x: mut<A | B>): int32 { if (x.v === null) return 0; if (is<A>(x)) { wipe(x.v); } return x.v; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "x.v", "start": 245, "end": 248, "related": [{ "at": "int32", "start": 173, "end": 178 }] }
+          ]
+        },
+        {
+          "name": "a-loan-that-is-kept-ends-the-fact-of-the-common-field",
+          "source": [
+            "type A = { v: int32 | null, a: int32 }; type B = { v: int32 | null, b: string };",
+            "class Keeper { private at: mut<int32 | null, at>; constructor(at: mut<int32 | null>) { this.at = at; } wipe(this: mut<Keeper>): void { this.at = null; } }",
+            "export function run(x: mut<A | B>): int32 { if (x.v === null) return 0; if (is<A>(x)) { let keeper = new Keeper(x.v); keeper.wipe(); } return x.v; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "x.v", "start": 378, "end": 381, "related": [{ "at": "int32", "start": 272, "end": 277 }] }
+          ]
+        },
+        {
+          "name": "a-write-in-the-other-member-ends-the-fact-of-one",
+          "source": [
+            "type A = { v: int32 | null, a: int32 }; type B = { v: int32 | null, b: string };",
+            "export function run(x: mut<A | B>): int32 { if (x.v === null) return 0; if (is<A>(x)) { x.a = 1; } else { x.v = null; } return x.v; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "x.v", "start": 208, "end": 211, "related": [{ "at": "int32", "start": 117, "end": 122 }] }
+          ]
+        },
+        {
+          "name": "the-fact-of-one-member-holds-for-the-common-field",
+          "source": [
+            "type A = { v: int32 | null, a: int32 }; type B = { v: int32 | null, b: string };",
+            "function f(x: A | B): int32 { if (is<A>(x)) { if (x.v === null) return 1; } else if (x.v === null) return 2; return x.v; }",
+            "export function run(): int32 { return f({ v: null, a: 1 }) * 100 + f({ v: null, b: \"\" }) * 10 + f({ v: 3, b: \"\" }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 123 }]
+        },
+        {
+          "name": "the-fact-of-the-common-field-holds-in-one-member",
+          "source": [
+            "type A = { v: int32 | null, a: int32 }; type B = { v: int32 | null, b: string };",
+            "function f(x: A | B): int32 { if (x.v === null) return 1; if (is<A>(x)) return x.v + x.a; return x.v; }",
+            "export function run(): int32 { return f({ v: null, a: 1 }) * 100 + f({ v: 4, a: 1 }) * 10 + f({ v: 3, b: \"\" }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 153 }]
+        },
+        {
+          "name": "a-write-to-another-field-keeps-the-fact",
+          "source": [
+            "type A = { a: int32, v: int32 | null }; type B = { v: int32 | null, z: string };",
+            "function f(x: mut<A | B>): int32 { if (x.v === null) return 0; if (is<A>(x)) { x.a = 1; } return x.v; }",
+            "export function run(): int32 { let x: A | B = { a: 0, v: 7 }; let y: A | B = { v: 8, z: \"\" }; return f(x) * 10 + f(y); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 78 }]
+        },
+        {
+          "name": "the-member-stays-known-after-a-write-to-its-field",
+          "source": [
+            "type A = { v: int32 | null, a: int32 }; type B = { v: int32 | null, b: string };",
+            "function f(x: mut<A | B>): int32 { if (is<A>(x)) { x.v = null; x.v = 4; return x.a * 10 + x.v; } return 0; }",
+            "export function run(): int32 { let x: A | B = { v: 1, a: 5 }; return f(x); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 54 }]
+        },
+        {
+          "name": "a-write-after-a-test-for-a-shape",
+          "source": [
+            "type A = { v: int32 | null, a: int32 }; type B = { v: int32 | null, b: string }; type C = { c: int32 };",
+            "export function run(x: mut<A | B | C>): int32 { if (!has<{ v: int32 | null }>(x) || x.v === null) return 0; if (is<A>(x)) { x.v = null; } return x.v; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "x.v", "start": 249, "end": 252, "related": [{ "at": "int32", "start": 144, "end": 149 }] }
+          ]
+        },
+        {
+          "name": "a-write-below-a-bound-by-shape",
+          "source": [
+            "type A = { v: int32 | null, a: int32 };",
+            "export function run<T extends { v: int32 | null }>(x: mut<T | A>): int32 { if (x.v === null) return 0; if (is<A>(x)) { x.v = null; } return x.v; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "x.v", "start": 180, "end": 183, "related": [{ "at": "int32", "start": 107, "end": 112 }] }
+          ]
+        },
+        {
+          "name": "a-write-on-a-longer-path",
+          "source": [
+            "type A = { v: { w: int32 | null }, a: int32 }; type B = { v: { w: int32 | null }, b: string };",
+            "export function run(x: mut<A | B>): int32 { if (x.v.w === null) return 0; if (is<A>(x)) { x.v.w = null; } return x.v.w; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "x.v.w", "start": 208, "end": 213, "related": [{ "at": "int32", "start": 131, "end": 136 }] }
+          ]
+        },
+        {
+          "name": "a-write-of-the-field-ends-what-is-known-below-it",
+          "source": [
+            "type A = { v: { w: int32 | null }, a: int32 }; type B = { v: { w: int32 | null }, b: string };",
+            "export function run(x: mut<A | B>): int32 { if (x.v.w === null) return 0; if (is<A>(x)) { x.v = { w: null }; } return x.v.w; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "x.v.w", "start": 213, "end": 218, "related": [{ "at": "int32", "start": 131, "end": 136 }] }
+          ]
+        },
+        {
+          "name": "a-write-in-a-round-of-a-loop",
+          "source": [
+            "type A = { v: int32 | null, a: int32 }; type B = { v: int32 | null, b: string };",
+            "export function run(x: mut<A | B>): int32 { if (x.v === null) return 0; let sum: int32 = 0; for (let i: int32 = 0; i < 3; i += 1) { sum += x.v; if (is<A>(x)) { x.v = null; } } return sum; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY03", "at": "x.v", "start": 220, "end": 223, "related": [{ "at": "sum", "start": 213, "end": 216 }] }
+          ]
+        },
+        {
+          "name": "writes-in-two-cases-of-a-switch",
+          "source": [
+            "type A = { v: int32 | null, a: int32 }; type B = { v: int32 | null, b: string }; type C = { v: int32 | null, c: string };",
+            "export function run(x: mut<A | B | C>): int32 {",
+            "    if (x.v === null) return 0;",
+            "    switch (x) { case is<A>: x.v = null; case is<B>: x.v = 1; default: x.v = null; }",
+            "    return x.v;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "x.v", "start": 298, "end": 301, "related": [{ "at": "int32", "start": 162, "end": 167 }] }
+          ]
+        },
+        {
+          "name": "a-write-in-an-element",
+          "source": [
+            "type A = { v: int32 | null, a: int32 }; type B = { v: int32 | null, b: string };",
+            "export function run(x: mut<(A | B)[2]>): int32 { if (x[0].v === null) return 0; if (is<A>(x[0])) { x[0].v = null; } return x[0].v; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "x[0].v", "start": 204, "end": 210, "related": [{ "at": "int32", "start": 122, "end": 127 }] }
+          ]
+        },
+        {
+          "name": "two-types-of-a-field-with-one-name",
+          "source": [
+            "type A = { v: int32 | null }; type B = { v: string | null };",
+            "function f(x: A | B): int32 { if (is<A>(x)) { if (x.v === null) return 1; } else if (x.v === null) return 2; if (is<A>(x)) return x.v; return x.v === \"b\" ? 4 : 5; }",
+            "export function run(): int32 { return f({ v: 3 }) * 10 + f({ v: \"b\" }); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 34 }]
+        },
+        {
+          "name": "fields-of-two-classes-at-one-position",
+          "source": [
+            "class A { a: int32 | null; constructor() { this.a = 1; } }",
+            "class B { b: string | null; constructor() { this.b = \"x\"; } }",
+            "function f(x: A | B): int32 { if (is<A>(x)) { if (x.a === null) return 0; } else if (x.b === null) return 0; if (is<A>(x)) return x.a; return x.b === \"x\" ? 2 : 3; }",
+            "export function run(): int32 { return f(new A()) * 10 + f(new B()); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "x.a", "start": 251, "end": 254, "related": [{ "at": "int32", "start": 143, "end": 148 }] },
+            { "code": "BODY03", "at": "x.b", "start": 263, "end": 266, "related": [] }
+          ]
+        },
+        {
+          "name": "an-arrow-uses-both-names-of-one-field",
+          "source": [
+            "type A = { v: int32, a: int32 }; type B = { v: int32, b: string };",
+            "function g(x: mut<A | B>): int32 { let f = (): int32 => { let sum = x.v; if (is<A>(x)) { x.v = 6; } return sum * 10 + x.v; }; return f(); }",
+            "export function run(): int32 { let x: A | B = { v: 1, a: 5 }; return g(x); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 16 }]
+        },
+        {
+          "name": "a-loan-of-the-common-field-excludes-a-write-in-one-member",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type A = { a: int32, v: C }; type B = { v: C, z: string };",
+            "export function run(x: mut<A | B>): int32 { const p: borrow<C> = x.v; if (is<A>(x)) { x.v.n = 0; } return p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p.n", "start": 225, "end": 228, "related": [{ "at": "const p: borrow<C> = x.v;", "start": 163, "end": 188 }] }
+          ]
+        },
+        {
+          "name": "the-same-with-equal-positions",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type A = { a: int32, v: C }; type B = { b: string, v: C };",
+            "export function run(x: mut<A | B>): int32 { const p: borrow<C> = x.v; if (is<A>(x)) { x.v.n = 0; } return p.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p.n", "start": 225, "end": 228, "related": [{ "at": "const p: borrow<C> = x.v;", "start": 163, "end": 188 }] }
+          ]
+        },
+        {
+          "name": "a-loan-in-one-member-excludes-a-use-of-the-common-field",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type A = { a: int32, v: C }; type B = { v: C, z: string };",
+            "export function run(x: mut<A | B>): int32 { if (is<A>(x)) { let p: mut<C> = x.v; const n = common(x); p.n = 2; return n; } return 0; }",
+            "function common(x: A | B): int32 { return x.v.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "p.n = 2", "start": 221, "end": 228, "related": [{ "at": "let p: mut<C> = x.v;", "start": 179, "end": 199 }] }
+          ]
+        },
+        {
+          "name": "a-loan-of-the-common-field-leaves-the-neighbour-free",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type A = { a: int32, v: C }; type B = { v: C, z: string };",
+            "function f(x: mut<A | B>): int32 { const p: borrow<C> = x.v; if (is<A>(x)) { x.a = 0; } return p.n; }",
+            "export function run(): int32 { let x: A | B = { a: 1, v: new C(3) }; let y: A | B = { v: new C(4), z: \"\" }; return f(x) * 10 + f(y); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 34 }]
+        },
+        {
+          "name": "a-loan-of-the-common-field-of-an-open-member-leaves-the-neighbour-free",
+          "source": [
+            "class C { n: int32; constructor(n: int32) { this.n = n; } }",
+            "type A = { a: int32, v: C };",
+            "function f<T extends { v: C }>(x: mut<T | A>): int32 { const p: borrow<C> = x.v; if (is<A>(x)) { x.a = 0; } return p.n; }",
+            "export function run(): int32 { let x: { v: C, z: string } | A = { a: 1, v: new C(3) }; return f<{ v: C, z: string }>(x); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 3 }]
+        }
+      ]
     }
   ]
 }

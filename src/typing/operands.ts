@@ -132,7 +132,11 @@ export class Request implements ImplicitlyCopyable {
     }
 
     // A declared function as a value.
-    private function(context: Context, rows: mut<TypedRows>, family: Family, reports: mut<Reports>): ExpressionId {
+    private function(context: mut<Context>, rows: mut<TypedRows>, family: Family, reports: mut<Reports>): ExpressionId {
+        if (family.count() === 1 && context.headers.openResult(family.first)) {
+            context.trials.need(this.node, family.first, reports);
+            return faulty(context, rows, this.node);
+        }
         const header = context.headers.at(family.first);
         if (!is<CallableHeader>(header)) return faulty(context, rows, this.node);
         const syntax = context.bindings.syntax();

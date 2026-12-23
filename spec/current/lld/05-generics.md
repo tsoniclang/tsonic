@@ -308,7 +308,7 @@ Collect the origin promises of the projected signature with its receiver at inpu
 
 | Owner | Responsibility |
 | --- | --- |
-| program/activations | Follow the retained selections of ordinary sources and applied templates to find the closed keys that request a value. The implementation of a requirement and the implementations of a delivery are selections too |
+| program/activations | Follow the retained selections of ordinary sources, and what the instances of generic functions contain, to find the closed keys that request a value. The implementation of a requirement and the implementations of a delivery are selections too. A request in a branch that the instance does not have is not asked |
 
 When a project contains generic operands, keep the typed sources of ordinary definitions that can start an application, including unused definitions. Start from these and the module initializers. Follow the selected calls and function values, including those in arrows and nested requests. Intern the complete key before continuing the walk. Charge the edges, project actuals through the selected application, and keep the requesting site separately. This walk allocates no executable id. It uses the same selected keys as substitution. A proof alone cannot start a closed evaluation.
 

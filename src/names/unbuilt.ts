@@ -3,18 +3,13 @@ import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import type { Production } from "../platform/vocabulary.js";
-import { Routine } from "../syntax/declaration.js";
 import type { Node, NodeId } from "../syntax/node.js";
 import { Parts } from "../syntax/parts.js";
+import type { Syntax } from "../syntax/tree.js";
 import type { Bindings } from "./scopes.js";
 
 // The forms that have a grammar and names, but no types yet. Each has one line. The change that builds a form removes its line.
-function unbuilt(bindings: Bindings, node: NodeId): Production | null {
-    const data = bindings.syntax().production(node);
-    if (is<Parts>(data)) return "Parts";
-    if (is<Routine>(data)) return data.result === null ? "Result" : null;
-    return null;
-}
+function unbuilt(syntax: Syntax, node: NodeId): Production | null { return is<Parts>(syntax.production(node)) ? "Parts" : null; }
 
 // Refuses the program if it has such a form. No later stage sees one.
 export function refuseUnbuilt(bindings: Bindings, reports: mut<Reports>): boolean {
@@ -24,14 +19,11 @@ export function refuseUnbuilt(bindings: Bindings, reports: mut<Reports>): boolea
     while (position < syntax.count()) {
         const node = new Id<Node>(position);
         position += 1;
-        const form = unbuilt(bindings, node);
+        const form = unbuilt(syntax, node);
         if (form === null) continue;
         found = true;
-        const data = syntax.production(node);
-        let place = node;
-        if (is<Routine>(data)) place = data.name.of(node);
-        else position = syntax.subtreeEnd(node);
-        if (!reports.report(Finding.unsupported(syntax.span(place), form, "Word"))) return true;
+        position = syntax.subtreeEnd(node);
+        if (!reports.report(Finding.unsupported(syntax.span(node), form, "Word"))) return true;
     }
     return found;
 }

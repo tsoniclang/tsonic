@@ -1,0 +1,260 @@
+{
+  "rules": [
+    {
+      "rule": "a result that somebody sees without the body has to be written",
+      "cases": [
+        {
+          "name": "exported",
+          "library": true,
+          "source": "export function f() { return 1; }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "f",
+              "start": 16,
+              "end": 17,
+              "related": [],
+              "reason": "An exported function writes its result."
+            }
+          ]
+        },
+        {
+          "name": "exported-without-a-value",
+          "library": true,
+          "source": "export function f() {}",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "f",
+              "start": 16,
+              "end": 17,
+              "related": [],
+              "reason": "An exported function writes its result."
+            }
+          ]
+        },
+        {
+          "name": "several-declarations",
+          "library": true,
+          "source": "function f(a: int32) { return a; } function f(a: string) { return a.byteCount; }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "f",
+              "start": 9,
+              "end": 10,
+              "related": [],
+              "reason": "Each of several declarations with one name writes its result."
+            },
+            {
+              "code": "RESULT01",
+              "at": "f",
+              "start": 44,
+              "end": 45,
+              "related": [],
+              "reason": "Each of several declarations with one name writes its result."
+            }
+          ]
+        },
+        {
+          "name": "operator",
+          "library": true,
+          "source": "export class C { constructor() {} equals(other: C) { return true; } }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "equals",
+              "start": 34,
+              "end": 40,
+              "related": [],
+              "reason": "A public method writes its result."
+            }
+          ]
+        },
+        {
+          "name": "async-generator",
+          "library": true,
+          "source": "async function* f() { yield 1; }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "f",
+              "start": 16,
+              "end": 17,
+              "related": [],
+              "reason": "A generator writes its result."
+            }
+          ]
+        },
+        {
+          "name": "exported-later",
+          "library": true,
+          "source": "function f() { return 1; } export { f as g };",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "f",
+              "start": 9,
+              "end": 10,
+              "related": [],
+              "reason": "An exported function writes its result."
+            }
+          ]
+        },
+        {
+          "name": "public-method",
+          "library": true,
+          "source": "export class C { constructor() {} get() { return 1; } }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "get",
+              "start": 34,
+              "end": 37,
+              "related": [],
+              "reason": "A public method writes its result."
+            }
+          ]
+        },
+        {
+          "name": "public-method-of-a-class-that-nobody-sees",
+          "library": true,
+          "source": "class C { constructor() {} get() { return 1; } static of() { return 2; } }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "get",
+              "start": 27,
+              "end": 30,
+              "related": [],
+              "reason": "A public method writes its result."
+            },
+            {
+              "code": "RESULT01",
+              "at": "of",
+              "start": 54,
+              "end": 56,
+              "related": [],
+              "reason": "A public method writes its result."
+            }
+          ]
+        },
+        {
+          "name": "requirement",
+          "library": true,
+          "source": "interface I { get(); }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "get",
+              "start": 14,
+              "end": 17,
+              "related": [],
+              "reason": "A requirement of an interface writes its result."
+            }
+          ]
+        },
+        {
+          "name": "generator",
+          "library": true,
+          "source": "function* f() { yield 1; }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "f",
+              "start": 10,
+              "end": 11,
+              "related": [],
+              "reason": "A generator writes its result."
+            }
+          ]
+        },
+        {
+          "name": "main",
+          "library": false,
+          "source": "export function main() {}",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "main",
+              "start": 16,
+              "end": 20,
+              "related": [],
+              "reason": "An exported function writes its result."
+            }
+          ]
+        },
+        {
+          "name": "class-with-a-loan",
+          "library": true,
+          "source": "class T { constructor() {} } class View { t: borrow<T, t>; constructor(t: T) { this.t = t; } } function f(t: T) { return new View(t); } export function run(): void {}",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "f",
+              "start": 104,
+              "end": 105,
+              "related": [],
+              "reason": "A result that is a loan, or can hold one from more than one input, is written with its origin."
+            }
+          ]
+        },
+        {
+          "name": "function-with-a-loan-of-two-inputs",
+          "library": true,
+          "source": "function reader(a: string): () => uint32 { return () => a.byteCount; } function f(a: string, b: string) { return reader(a); }",
+          "refused": [
+            {
+              "code": "RESULT01",
+              "at": "f",
+              "start": 80,
+              "end": 81,
+              "related": [],
+              "reason": "A result that is a loan, or can hold one from more than one input, is written with its origin."
+            }
+          ]
+        },
+        {
+          "name": "exported-in-the-form-that-is-not-in-force",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export function f(): int32 { return 1; }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export function f() { return 2; }",
+              "form": true
+            }
+          ],
+          "roots": [
+            [
+              "app",
+              "p.t.ts"
+            ]
+          ],
+          "refused": [
+            {
+              "code": "RESULT01",
+              "module": [
+                "app",
+                "p.ts"
+              ],
+              "at": "f",
+              "start": 16,
+              "end": 17,
+              "reason": "An exported function writes its result."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

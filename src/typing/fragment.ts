@@ -8,13 +8,14 @@ import type { ModuleConstant } from "../syntax/declaration.js";
 import type { NodeId } from "../syntax/node.js";
 import { Local } from "../syntax/statement.js";
 import { ownedPassing } from "../types/type-rows.js";
-import { BodyResult, TypedBody, TypedRows } from "./body.js";
+import { BodyEnd, BodyResult, TypedBody, TypedRows } from "./body.js";
 import { settled } from "./callables.js";
 import type { Context } from "./context.js";
 import { type ExpressionId, Faulty } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { held } from "./interfaces.js";
 import { Request } from "./operands.js";
+import type { Unresolved } from "./returned.js";
 import { checkExpression } from "./spine.js";
 import { resolve } from "./static.js";
 import { Return, type TypedStatement, type StatementId } from "./statements.js";
@@ -44,14 +45,19 @@ export class Result {
     }
 }
 
-export function expressionBody(rows: mut<TypedRows>, site: NodeId, source: NodeId, result: Return): StatementId {
+export function expressionBody(rows: mut<TypedRows>, source: NodeId, exit: StatementId): StatementId {
     let children = new IdList<TypedStatement>();
-    children.append(rows.statement(site, result));
+    children.append(exit);
     const group = rows.sequence(children);
     return rows.statement(source, group);
 }
 
-export function initializer(context: mut<Context>, node: NodeId, data: ModuleConstant, reports: mut<Reports>): TypedBody | null {
+export function initializer(context: mut<Context>, node: NodeId, data: ModuleConstant, reports: mut<Reports>): TypedBody | Unresolved | null {
+    const body = initial(context, node, data, reports);
+    return context.trials.unresolved(reports) ?? move(body);
+}
+
+function initial(context: mut<Context>, node: NodeId, data: ModuleConstant, reports: mut<Reports>): TypedBody | null {
     const before = reports.findingCount();
     const source = data.value.of(node);
     const annotation = data.annotation === null ? null : data.annotation.of(node);
@@ -69,12 +75,18 @@ export function initializer(context: mut<Context>, node: NodeId, data: ModuleCon
     const output = new BodyResult(type, ownedPassing, false);
     const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
     if (reports.stopped() || reports.findingCount() !== before) return null;
-    const root = expressionBody(rows, source, source, result);
-    return new TypedBody(move(rows), root, output, false, null);
+    const exit = rows.statement(source, result);
+    const root = expressionBody(rows, source, exit);
+    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null));
 }
 
 // An immutable local or a request of a function, by itself. Only a scalar that running code cannot change is an answer.
-export function question(context: mut<Context>, node: NodeId, reports: mut<Reports>): TypedBody | null {
+export function question(context: mut<Context>, node: NodeId, reports: mut<Reports>): TypedBody | Unresolved | null {
+    const body = answer(context, node, reports);
+    return context.trials.unresolved(reports) ?? move(body);
+}
+
+function answer(context: mut<Context>, node: NodeId, reports: mut<Reports>): TypedBody | null {
     const data = context.bindings.syntax().production(node);
     const source = is<Local>(data) ? data.value.of(node) : node;
     const annotation = !is<Local>(data) || data.annotation === null ? null : data.annotation.of(node);
@@ -89,6 +101,7 @@ export function question(context: mut<Context>, node: NodeId, reports: mut<Repor
     const output = new BodyResult(type, ownedPassing, false);
     const result = new Result(output, annotation ?? node).take(context, rows, source, id, reports);
     if (reports.stopped()) return null;
-    const root = expressionBody(rows, source, source, result);
-    return new TypedBody(move(rows), root, output, false, null);
+    const exit = rows.statement(source, result);
+    const root = expressionBody(rows, source, exit);
+    return new TypedBody(move(rows), root, output, null, new BodyEnd(false, null));
 }

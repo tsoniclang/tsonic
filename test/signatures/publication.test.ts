@@ -214,11 +214,11 @@ test("a field belongs only to its declared class for generic and plain receivers
 });
 
 test("a grouped result and its underlying application keep the same access mode", () => {
-    const { bindings, syntax, headers, publish } = prepare(
+    const { bindings, syntax, publish } = prepare(
         "function read(x:int32):((borrow<int32,x>)){return x;}" +
         "function change(x:mut<int32>):((mut<int32,x>)){return x;}" +
         "function value(x:int32):int32{return x;}");
-    const annotations = [0, 1, 2].map(slot => headers.annotation(syntax, bindings.declarationAt(slot)));
+    const annotations = [0, 1, 2].map(slot => syntax.child(bindings.definition(bindings.declarationAt(slot)), 2));
     const result = publish();
     for (const [slot, node] of annotations.entries()) {
         const access = result.loanAccess(node);

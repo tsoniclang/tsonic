@@ -40,7 +40,6 @@ test("class member and parameter namespaces are bound before any declaration req
         assert.equal(syntax.readonlyField(bindings.definition(field)), position === 0);
         assert.equal(typeName(headers.types().kind(input)), position === 0 ? "Variable" : "String");
         assert.throws(() => headers.callableType(syntax, field));
-        assert.throws(() => headers.annotation(syntax, initializer));
     }
 });
 

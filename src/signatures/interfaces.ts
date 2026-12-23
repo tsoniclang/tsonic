@@ -185,7 +185,8 @@ export class Witnesses {
         if (candidate === null) return reports.report(Finding.plain(issueIMPL01, site, syntax.span(name)));
         const member = bindings.definition(candidate);
         const data = syntax.production(member);
-        if (is<Routine>(data) && data.modifiers.role.same(routineMethod) && formation.annotations.get(member) === null) return true;
+        if (is<Routine>(data) && data.modifiers.role.same(routineMethod) && !data.modifiers.restricted
+            && formation.annotations.get(member) === null) return true;
         if (bindings.hasDropDecorator(candidate)
             || !this.matches(types, formation, new MemberMatch(required, candidate, signature), contract, reports)) {
             return !reports.stopped() && reports.report(Finding.plain(issueIMPL02,
