@@ -15,14 +15,30 @@ function isNumber(text: string): boolean {
     return !text.isEmpty;
 }
 
-// The name of the program for a target and a version, which is at least three numbers: `tsonic-js 0.3.0`.
-function isProgram(target: string, text: string): boolean {
-    const words = text.split(" ");
-    if (words.count !== 2 || words[0] !== `tsonic-${target}`) return false;
-    const parts = words[1].split("-")[0].split(".");
+function isWord(text: string): boolean {
+    for (const code of text) {
+        const letter = (code >= "a".code && code <= "z".code) || (code >= "A".code && code <= "Z".code);
+        if (!letter && (code < "0".code || code > "9".code) && code !== "-".code) return false;
+    }
+    return !text.isEmpty;
+}
+
+// Three numbers, and after a `-` one or more words: `0.3.0`, `0.3.0-beta.1`.
+function isVersion(text: string): boolean {
+    const cut = text.find("-");
+    const numbers = cut === null ? text : text.slice(text.start, cut);
+    const parts = numbers.split(".");
     if (parts.count !== 3) return false;
     for (const part of parts) if (!isNumber(part)) return false;
+    if (cut === null) return true;
+    for (const word of text.slice(cut.after("-") ?? cut).split(".")) if (!isWord(word)) return false;
     return true;
+}
+
+// The name of the program for a target, and its version: `tsonic-js 0.3.0`.
+function isProgram(target: string, text: string): boolean {
+    const words = text.split(" ");
+    return words.count === 2 && words[0] === `tsonic-${target}` && isVersion(words[1]);
 }
 
 // The target on the first line, so that no other target replaces the folder.

@@ -236,7 +236,7 @@ An input of an omission can be of several types. `Answer` makes one omission for
 | Rule | |
 | --- | --- |
 | No part of the path below the package is a link | nothing is written or removed through one |
-| The folder is not there, is empty, or has a marker | A marker is the ordinary file `.tsonic` with exactly two complete lines: the name of the target, and `tsonic-<target>` with a version. The target has to be the same, the version not. A part of a marker marks nothing. |
+| The folder is not there, is empty, or has a marker | A marker is the ordinary file `.tsonic` with exactly two complete lines: the name of the target, and `tsonic-<target>` with a version. The target has to be the same, the version not. A part of a marker marks nothing. A version is three numbers with a point between them, and can have a `-` with a text behind it: one or more parts of letters, digits and `-`, with a point between them, as in `0.3.0-beta.1`. |
 | No input of the build is in it | An input is a file that the build reads, or the folder of an installed package. The marker says that a build has made the folder. It says nothing about a file that somebody has put there later. |
 | The folder of a link and the output do not contain each other | by their real paths |
 | `<output>.new` and `<output>.old` are not there | Another build is running, or one has left them, or they have nothing to do with Tsonic. The message names the path and asks the author to look at it and to move it away. It never asks to remove it, because `<output>.old` can be the last complete output. The command does not touch them. |
@@ -253,6 +253,8 @@ An input of an omission can be of several types. `Answer` makes one omission for
 | a file that the target has read for itself, such as the assembly for .NET (B8) | the target, with `output.uses(path)` |
 
 What a native file loads when the program runs is not known to the command.
+
+**A link that only leads through the output** is no input. If an input is found through a link that is in the output, its path as it was used is in the output, and FILE04 says so. But a link elsewhere can lead to a link in the output, and from there to a file outside of it. Both the path as it was used and the real path are outside then, and the build is accepted. The link in the output is lost with the older output, so the next build can fail although the file at the end is still there. Such links belong outside of the output.
 
 **The steps of `build`,** and what is there if one of them fails:
 
@@ -294,7 +296,7 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 
 - The backend's build puts the frontend, `command` and its own sources together and answers `@folder/name` (part 13, section 9). The libraries `node:` for its platform are ordinary dependencies of the backend.
 - Compiler 0.2.0 does not compile `command`. It builds the frontend and the backend, and the result builds the whole program (part 13, section 12). The script for this step gives the compiler a fixed list of files. It has no settings, no patterns and no search. From the next release on, the released command does this step and the script is removed.
-- The whole program then builds itself again, and the last two results must be equal.
+- The whole program then builds itself again, and the last two results must be equal. For this a script of the backend writes the program as one ordinary package: the sources in `src/frontend`, `src/command` and `src/backend`, a path in place of each name `@folder/name`, and beside each module with functions without a body its rules and a native file. The first result builds this package with `build`, and so does the program that it writes. The two folders have the same bytes in the same files.
 
 ## 10. Tests
 
@@ -304,7 +306,7 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 | `command/contract`: folders with a package, the words of the command, the expected output, exit code and files. The target is invented and written in Tsonic, and so are its libraries. One case for each row of the tables in this part. | run by each backend, because Tsonic code needs one to run |
 | `check` and `build` give the same findings | for every case |
 | a failure at every call that changes files, alone and with all later ones, and an end of the program there: the older or the new output is complete, and no source has changed | each backend, in a temporary folder |
-| packages of the platform, native files, `new` followed by the tools of the platform | the backend |
+| packages of the platform, native files, `new` followed by the tools of the platform, and the program that builds itself | the backend, as cases in the form of `command/contract` and with its own target |
 
 ## 11. Decided here, and open
 

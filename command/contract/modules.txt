@@ -296,6 +296,45 @@ $ check
 ! src/native.rules.json:7:80 SET03 The rules of an input are an object.
 = 1
 
+== the rules of a function in the result are stated
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { half } from "./native";
+export function main(): void { half()(() => {}); }
+-- src/native.ts
+export declare function half(): (work: () => void) => void;
+-- src/native.rules.json
+{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [], "result": [{ "accepts": "native", "calls": ["during"] }] } }
+-- src/native.native
+code
+$ check
+> Checked 2 modules
+= 0
+-- src/native.rules.json
+{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] } }
+$ check
+! src/main.ts:2:32 LINK10 "half" The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. nothing says how a function that its result gets is called
+= 1
+
+== the rules of a function in the result have mistakes
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { half } from "./native";
+export function main(): void { half(3.0); }
+-- src/native.ts
+export declare function half(value: float64): float64;
+-- src/native.rules.json
+{ "half": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{}],
+    "result": [{ "accepts": "all", "calls": ["never"], "keeps": true }, 3] } }
+$ check
+! src/native.rules.json:2:29 SET03 The field accepts cannot be all.
+! src/native.rules.json:2:46 SET03 This cannot stand in the field calls.
+! src/native.rules.json:2:56 SET02 The field keeps is not known.
+! src/native.rules.json:2:73 SET03 The rules of an input of the result are an object.
+= 1
+
 == a list of numbers for an input is read, and the compiler says that it does not have it yet
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }

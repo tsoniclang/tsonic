@@ -327,6 +327,79 @@ $ build
 + out/x/prior.txt
 prior
 
+== a marker with a version that ends at the line marks nothing
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x/prior.txt
+prior
+-- out/x/.tsonic
+x
+tsonic-x 1.2.3-
+$ check
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
+$ build
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
++ out/x/prior.txt
+prior
+
+== a marker with an empty word in its version marks nothing
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x/prior.txt
+prior
+-- out/x/.tsonic
+x
+tsonic-x 1.2.3-beta..1
+$ check
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
+$ build
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
++ out/x/prior.txt
+prior
+
+== a marker with another sign in its version marks nothing
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x/prior.txt
+prior
+-- out/x/.tsonic
+x
+tsonic-x 1.2.3-beta_1
+$ check
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
+$ build
+! out/x FILE04 This folder is not the output of a build for x, so it is not replaced.
+= 1
++ out/x/prior.txt
+prior
+
+== the marker of a version before a release marks an output
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+export function main(): void {}
+-- out/x/prior.txt
+prior
+-- out/x/.tsonic
+x
+tsonic-x 1.2.3-beta.1
+$ build
+> Wrote out/x
+> Start it with x.
+= 0
+- out/x/prior.txt
+
 == a marker with a third line marks nothing
 -- tsonic.json
 { "main": "src/main.ts", "targets": ["x"] }
