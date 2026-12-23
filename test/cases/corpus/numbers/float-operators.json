@@ -1,0 +1,158 @@
+{
+  "rules": [
+    {
+      "rule": "integer and floating operators select one numeric domain and a separate result, never an implicit promotion",
+      "cases": [
+        {
+          "name": "integer-floating-operators-select-one-97",
+          "source": "function pair(value:float32):float32{return 2 + value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-98",
+          "source": "function pair(value:float32):float32{return 2 - value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-99",
+          "source": "function pair(value:float32):float32{return 2 * value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-100",
+          "source": "function pair(value:float32):float32{return 2 / value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-101",
+          "source": "function pair(value:float32):float32{return 2 % value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-102",
+          "source": "function pair(value:float32):float32{return 2 & value;}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "2", "start": 44, "end": 45 }]
+        },
+        {
+          "name": "integer-floating-operators-select-one-103",
+          "source": "function pair(value:float32):float32{return 2 | value;}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "2", "start": 44, "end": 45 }]
+        },
+        {
+          "name": "integer-floating-operators-select-one-104",
+          "source": "function pair(value:float32):float32{return 2 ^ value;}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "2", "start": 44, "end": 45 }]
+        },
+        {
+          "name": "integer-floating-operators-select-one-105",
+          "source": "function pair(value:float32):boolean{return 2 < value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-106",
+          "source": "function pair(value:float32):boolean{return 2 <= value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-107",
+          "source": "function pair(value:float32):boolean{return 2 > value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-108",
+          "source": "function pair(value:float32):boolean{return 2 >= value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-109",
+          "source": "function pair(value:float64):float64{return 2 + value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-110",
+          "source": "function pair(value:float64):float64{return 2 - value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-111",
+          "source": "function pair(value:float64):float64{return 2 * value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-112",
+          "source": "function pair(value:float64):float64{return 2 / value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-113",
+          "source": "function pair(value:float64):float64{return 2 % value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-114",
+          "source": "function pair(value:float64):float64{return 2 & value;}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "2", "start": 44, "end": 45 }]
+        },
+        {
+          "name": "integer-floating-operators-select-one-115",
+          "source": "function pair(value:float64):float64{return 2 | value;}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "2", "start": 44, "end": 45 }]
+        },
+        {
+          "name": "integer-floating-operators-select-one-116",
+          "source": "function pair(value:float64):float64{return 2 ^ value;}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "2", "start": 44, "end": 45 }]
+        },
+        {
+          "name": "integer-floating-operators-select-one-117",
+          "source": "function pair(value:float64):boolean{return 2 < value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-118",
+          "source": "function pair(value:float64):boolean{return 2 <= value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-119",
+          "source": "function pair(value:float64):boolean{return 2 > value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-120",
+          "source": "function pair(value:float64):boolean{return 2 >= value;}export function main(): void {}",
+          "accepted": true
+        },
+        {
+          "name": "integer-floating-operators-select-one-121",
+          "source": "function wrong(input:int8):int32{return input + int32(1);}export function main(): void {}",
+          "refused": [
+            { "code": "BODY03", "at": "int32(1)", "start": 48, "end": 56, "related": [{ "at": "input", "start": 40, "end": 45 }] }
+          ]
+        },
+        {
+          "name": "integer-floating-operators-select-one-122",
+          "source": "function wrong(input:int8):int32{return input + 1;}export function main(): void {}",
+          "refused": [
+            { "code": "BODY02", "at": "input + 1", "start": 40, "end": 49, "related": [{ "at": "int32", "start": 27, "end": 32 }] }
+          ]
+        },
+        {
+          "name": "integer-floating-operators-select-one-123",
+          "source": "function wrong():string{return \"a\" + \"b\";}export function main(): void {}",
+          "accepted": []
+        },
+        {
+          "name": "integer-floating-operators-select-one-124",
+          "source": "function wrong():float32{return ~1.0;}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "1.0", "start": 33, "end": 36 }]
+        },
+        {
+          "name": "integer-floating-operators-select-one-125",
+          "source": "function wrong():boolean{return 1 < 2 < 3;}export function main(): void {}",
+          "refused": [{ "code": "BODY03", "at": "1 < 2", "start": 32, "end": 37 }]
+        }
+      ]
+    }
+  ]
+}

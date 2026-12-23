@@ -1,1667 +1,443 @@
 {
- "rules": [
-  {
-   "rule": "a function that comes back can hold what an input lends, and the statement says so",
-   "cases": [
+  "rules": [
     {
-     "name": "called",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { later } from \"g\";",
-        "export function f(): string { return later(() => {})(); }"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
+      "rule": "a function that comes back can hold what an input lends, and the statement says so",
+      "cases": [
         {
-         "id": "later",
-         "name": "later",
-         "text": "export declare function later(call: owned<() => void>): () => string;",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing",
-          "inputs": [
-           {
-            "keeps": true,
-            "calls": [
-             "later",
-             "repeated"
-            ],
-            "accepts": "native",
-            "escapes": "result"
-           }
+          "name": "called",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["import { later } from \"g\";", "export function f(): string { return later(() => {})(); }"]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "later",
+                  "name": "later",
+                  "text": "export declare function later(call: owned<() => void>): () => string;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{ "keeps": true, "calls": ["later", "repeated"], "accepts": "native", "escapes": "result" }]
+                  }
+                }
+              ]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "returned",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["import { later } from \"g\";", "export function f(): () => string { return later(() => {}); }"]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "later",
+                  "name": "later",
+                  "text": "export declare function later(call: owned<() => void>): () => string;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{ "keeps": true, "calls": ["later", "repeated"], "accepts": "native", "escapes": "result" }]
+                  }
+                }
+              ]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "stated-that-it-does-not",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["import { later } from \"g\";", "export function f(): void {}"]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "later",
+                  "name": "later",
+                  "text": "export declare function later(call: owned<() => void>): () => string;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{ "keeps": true, "calls": ["later", "repeated"], "accepts": "native", "escapes": "no" }]
+                  }
+                }
+              ]
+            }
+          ],
+          "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "later" }
+        },
+        {
+          "name": "not-stated",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["import { later } from \"g\";", "export function f(): void {}"]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "later",
+                  "name": "later",
+                  "text": "export declare function later(call: owned<() => void>): () => string;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{ "keeps": true, "calls": ["later", "repeated"], "accepts": "native" }]
+                  }
+                }
+              ]
+            }
+          ],
+          "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "later" }
+        },
+        {
+          "name": "loan-that-has-ended",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": [
+                "import { later } from \"g\";",
+                "export function f(): string {\n    let g: () => string = () => \"\";\n    { const a: string[] = []; g = later(() => { use(a); }); }\n    return g();\n}\nfunction use(a: string[]): void {}"
+              ]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "later",
+                  "name": "later",
+                  "text": "export declare function later(call: owned<() => void>): () => string;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [{ "keeps": false, "calls": ["during"], "accepts": "native", "escapes": "result" }]
+                  }
+                }
+              ]
+            }
+          ],
+          "refused": [
+            { "code": "LOAN02", "at": "g", "start": 166, "end": 167, "related": [{ "at": "let g: () => string = () => \"\";", "start": 61, "end": 92 }] }
           ]
-         }
+        },
+        {
+          "name": "two-inputs-without-an-origin",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["import { later } from \"g\";", "export function f(): void {}"]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "later",
+                  "name": "later",
+                  "text": "export declare function later(call: owned<() => void>, back: owned<() => void>): () => string;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      { "keeps": true, "calls": ["later", "repeated"], "accepts": "native", "escapes": "result" },
+                      { "keeps": true, "calls": ["later", "repeated"], "accepts": "native", "escapes": "result" }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "ORIGIN01", "item": "later" }
+        },
+        {
+          "name": "two-inputs",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["import { later } from \"g\";", "export function f(): () => string { return later(() => {}, () => {}); }"]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "later",
+                  "name": "later",
+                  "text": "export declare function later(call: owned<() => void>, back: owned<() => void>): origins<() => string, call | back>;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      { "keeps": true, "calls": ["later", "repeated"], "accepts": "native", "escapes": "result" },
+                      { "keeps": true, "calls": ["later", "repeated"], "accepts": "native", "escapes": "result" }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "one-of-two-inputs",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["import { later } from \"g\";", "export function f(): () => string { return later(() => {}, () => {}); }"]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "later",
+                  "name": "later",
+                  "text": "export declare function later(call: owned<() => void>, back: owned<() => void>): origins<() => string, call>;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      { "keeps": true, "calls": ["later", "repeated"], "accepts": "native", "escapes": "result" },
+                      { "keeps": true, "calls": ["later", "repeated"], "accepts": "native", "escapes": "no" }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "wrong-one-of-two-inputs",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["import { later } from \"g\";", "export function f(): void {}"]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "later",
+                  "name": "later",
+                  "text": "export declare function later(call: owned<() => void>, back: owned<() => void>): origins<() => string, call>;",
+                  "facts": {
+                    "fails": false,
+                    "thread": "any",
+                    "requires": "nothing",
+                    "inputs": [
+                      { "keeps": true, "calls": ["later", "repeated"], "accepts": "native", "escapes": "no" },
+                      { "keeps": true, "calls": ["later", "repeated"], "accepts": "native", "escapes": "result" }
+                    ]
+                  }
+                }
+              ]
+            }
+          ],
+          "invalid": { "code": "IN10", "instance": "lib", "module": "g", "field": "EXTERNAL02", "item": "later" }
+        },
+        {
+          "name": "text-that-is-lent",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["import { later } from \"g\";", "export function f(a: string): () => string { return later(a); }"]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "later",
+                  "name": "later",
+                  "text": "export declare function later(name: string): () => string;",
+                  "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "result" }] }
+                }
+              ]
+            }
+          ],
+          "accepted": true
+        },
+        {
+          "name": "text-of-a-local",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["import { later } from \"g\";", "export function f(a: string): () => string { const b = a.trim(); return later(b); }"]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "later",
+                  "name": "later",
+                  "text": "export declare function later(name: string): () => string;",
+                  "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [{ "escapes": "result" }] }
+                }
+              ]
+            }
+          ],
+          "refused": [{ "code": "ORIGIN02", "at": "later(b)", "start": 99, "end": 107, "related": [{ "at": "const b = a.trim();", "start": 72, "end": 91 }] }]
+        },
+        {
+          "name": "no-input",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "src/entry.ts",
+              "text": ["import { later } from \"g\";", "export function f(): () => string { return later(); }"]
+            }
+          ],
+          "maps": [["app", "g", ["lib", "g"]]],
+          "libraries": [
+            {
+              "instance": "lib",
+              "module": "g",
+              "native": "g",
+              "content": "1",
+              "items": [
+                {
+                  "id": "later",
+                  "name": "later",
+                  "text": "export declare function later(): () => string;",
+                  "facts": { "fails": false, "thread": "any", "requires": "nothing", "inputs": [] }
+                }
+              ]
+            }
+          ],
+          "accepted": true
         }
-       ]
-      }
-     ],
-     "accepted": true
-    },
-    {
-     "name": "returned",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { later } from \"g\";",
-        "export function f(): () => string { return later(() => {}); }"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
       ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "later",
-         "name": "later",
-         "text": "export declare function later(call: owned<() => void>): () => string;",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing",
-          "inputs": [
-           {
-            "keeps": true,
-            "calls": [
-             "later",
-             "repeated"
-            ],
-            "accepts": "native",
-            "escapes": "result"
-           }
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "accepted": true
-    },
-    {
-     "name": "stated-that-it-does-not",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { later } from \"g\";",
-        "export function f(): void {}"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "later",
-         "name": "later",
-         "text": "export declare function later(call: owned<() => void>): () => string;",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing",
-          "inputs": [
-           {
-            "keeps": true,
-            "calls": [
-             "later",
-             "repeated"
-            ],
-            "accepts": "native",
-            "escapes": "no"
-           }
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "invalid": {
-      "code": "IN10",
-      "instance": "lib",
-      "module": "g",
-      "field": "EXTERNAL02",
-      "item": "later"
-     }
-    },
-    {
-     "name": "not-stated",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { later } from \"g\";",
-        "export function f(): void {}"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "later",
-         "name": "later",
-         "text": "export declare function later(call: owned<() => void>): () => string;",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing",
-          "inputs": [
-           {
-            "keeps": true,
-            "calls": [
-             "later",
-             "repeated"
-            ],
-            "accepts": "native"
-           }
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "invalid": {
-      "code": "IN10",
-      "instance": "lib",
-      "module": "g",
-      "field": "EXTERNAL02",
-      "item": "later"
-     }
-    },
-    {
-     "name": "loan-that-has-ended",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { later } from \"g\";",
-        "export function f(): string {\n    let g: () => string = () => \"\";\n    { const a: string[] = []; g = later(() => { use(a); }); }\n    return g();\n}\nfunction use(a: string[]): void {}"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "later",
-         "name": "later",
-         "text": "export declare function later(call: owned<() => void>): () => string;",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing",
-          "inputs": [
-           {
-            "keeps": false,
-            "calls": [
-             "during"
-            ],
-            "accepts": "native",
-            "escapes": "result"
-           }
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "refused": [
-      {
-       "code": "LOAN02",
-       "at": "g",
-       "start": 166,
-       "end": 167,
-       "related": [
-        {
-         "at": "let g: () => string = () => \"\";",
-         "start": 61,
-         "end": 92
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "name": "two-inputs-without-an-origin",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { later } from \"g\";",
-        "export function f(): void {}"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "later",
-         "name": "later",
-         "text": "export declare function later(call: owned<() => void>, back: owned<() => void>): () => string;",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing",
-          "inputs": [
-           {
-            "keeps": true,
-            "calls": [
-             "later",
-             "repeated"
-            ],
-            "accepts": "native",
-            "escapes": "result"
-           },
-           {
-            "keeps": true,
-            "calls": [
-             "later",
-             "repeated"
-            ],
-            "accepts": "native",
-            "escapes": "result"
-           }
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "invalid": {
-      "code": "IN10",
-      "instance": "lib",
-      "module": "g",
-      "field": "ORIGIN01",
-      "item": "later"
-     }
-    },
-    {
-     "name": "two-inputs",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { later } from \"g\";",
-        "export function f(): () => string { return later(() => {}, () => {}); }"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "later",
-         "name": "later",
-         "text": "export declare function later(call: owned<() => void>, back: owned<() => void>): origins<() => string, call | back>;",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing",
-          "inputs": [
-           {
-            "keeps": true,
-            "calls": [
-             "later",
-             "repeated"
-            ],
-            "accepts": "native",
-            "escapes": "result"
-           },
-           {
-            "keeps": true,
-            "calls": [
-             "later",
-             "repeated"
-            ],
-            "accepts": "native",
-            "escapes": "result"
-           }
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "accepted": true
-    },
-    {
-     "name": "one-of-two-inputs",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { later } from \"g\";",
-        "export function f(): () => string { return later(() => {}, () => {}); }"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "later",
-         "name": "later",
-         "text": "export declare function later(call: owned<() => void>, back: owned<() => void>): origins<() => string, call>;",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing",
-          "inputs": [
-           {
-            "keeps": true,
-            "calls": [
-             "later",
-             "repeated"
-            ],
-            "accepts": "native",
-            "escapes": "result"
-           },
-           {
-            "keeps": true,
-            "calls": [
-             "later",
-             "repeated"
-            ],
-            "accepts": "native",
-            "escapes": "no"
-           }
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "accepted": true
-    },
-    {
-     "name": "wrong-one-of-two-inputs",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { later } from \"g\";",
-        "export function f(): void {}"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "later",
-         "name": "later",
-         "text": "export declare function later(call: owned<() => void>, back: owned<() => void>): origins<() => string, call>;",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing",
-          "inputs": [
-           {
-            "keeps": true,
-            "calls": [
-             "later",
-             "repeated"
-            ],
-            "accepts": "native",
-            "escapes": "no"
-           },
-           {
-            "keeps": true,
-            "calls": [
-             "later",
-             "repeated"
-            ],
-            "accepts": "native",
-            "escapes": "result"
-           }
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "invalid": {
-      "code": "IN10",
-      "instance": "lib",
-      "module": "g",
-      "field": "EXTERNAL02",
-      "item": "later"
-     }
-    },
-    {
-     "name": "text-that-is-lent",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { later } from \"g\";",
-        "export function f(a: string): () => string { return later(a); }"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "later",
-         "name": "later",
-         "text": "export declare function later(name: string): () => string;",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing",
-          "inputs": [
-           {
-            "escapes": "result"
-           }
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "accepted": true
-    },
-    {
-     "name": "text-of-a-local",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { later } from \"g\";",
-        "export function f(a: string): () => string { const b = a.trim(); return later(b); }"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "later",
-         "name": "later",
-         "text": "export declare function later(name: string): () => string;",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing",
-          "inputs": [
-           {
-            "escapes": "result"
-           }
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "refused": [
-      {
-       "code": "ORIGIN02",
-       "at": "later(b)",
-       "start": 99,
-       "end": 107,
-       "related": [
-        {
-         "at": "const b = a.trim();",
-         "start": 72,
-         "end": 91
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "name": "no-input",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { later } from \"g\";",
-        "export function f(): () => string { return later(); }"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "later",
-         "name": "later",
-         "text": "export declare function later(): () => string;",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing",
-          "inputs": []
-         }
-        }
-       ]
-      }
-     ],
-     "accepted": true
     }
-   ]
-  },
-  {
-   "rule": "a method of a handle can have a function or a type parameter as its result",
-   "cases": [
-    {
-     "name": "type-parameter",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { S } from \"g\";",
-        "export function f(s: S): int32 { return s.get<int32>(); }"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "S",
-         "name": "S",
-         "text": "export declare class S implements ImplicitlyCopyable",
-         "members": [
-          {
-           "id": "S.get",
-           "text": "get<T>(): T;",
-           "facts": {
-            "fails": false,
-            "thread": "any",
-            "requires": "nothing",
-            "inputs": [],
-            "receiver": {
-             "escapes": "result"
-            }
-           }
-          }
-         ],
-         "facts": {
-          "category": "handle",
-          "contains": [
-           [
-            "nothing"
-           ]
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "accepted": true
-    },
-    {
-     "name": "type-parameter-of-a-handle-that-changes",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { S } from \"g\";",
-        "export function f(s: mut<S>): int32 { return s.get<int32>(); }"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "S",
-         "name": "S",
-         "text": "export declare class S implements ImplicitlyCopyable",
-         "members": [
-          {
-           "id": "S.get",
-           "text": "get<T>(this: mut<S>): T;",
-           "facts": {
-            "fails": false,
-            "thread": "any",
-            "requires": "nothing",
-            "inputs": [],
-            "receiver": {
-             "escapes": "result"
-            }
-           }
-          }
-         ],
-         "facts": {
-          "category": "handle",
-          "contains": [
-           [
-            "nothing"
-           ]
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "accepted": true
-    },
-    {
-     "name": "type-parameter-not-stated",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { S } from \"g\";",
-        "export function f(): void {}"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "S",
-         "name": "S",
-         "text": "export declare class S implements ImplicitlyCopyable",
-         "members": [
-          {
-           "id": "S.get",
-           "text": "get<T>(): T;",
-           "facts": {
-            "fails": false,
-            "thread": "any",
-            "requires": "nothing",
-            "inputs": []
-           }
-          }
-         ],
-         "facts": {
-          "category": "handle",
-          "contains": [
-           [
-            "nothing"
-           ]
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "invalid": {
-      "code": "IN10",
-      "instance": "lib",
-      "module": "g",
-      "field": "EXTERNAL02",
-      "item": "S.get"
-     }
-    },
-    {
-     "name": "type-parameter-stated-that-it-does-not",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { S } from \"g\";",
-        "export function f(): void {}"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "S",
-         "name": "S",
-         "text": "export declare class S implements ImplicitlyCopyable",
-         "members": [
-          {
-           "id": "S.get",
-           "text": "get<T>(): T;",
-           "facts": {
-            "fails": false,
-            "thread": "any",
-            "requires": "nothing",
-            "inputs": [],
-            "receiver": {
-             "escapes": "no"
-            }
-           }
-          }
-         ],
-         "facts": {
-          "category": "handle",
-          "contains": [
-           [
-            "nothing"
-           ]
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "invalid": {
-      "code": "IN10",
-      "instance": "lib",
-      "module": "g",
-      "field": "EXTERNAL02",
-      "item": "S.get"
-     }
-    },
-    {
-     "name": "type-parameter-and-input",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { S } from \"g\";",
-        "export function f(s: S): int32 { return s.get<int32>(\"a\"); }"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "S",
-         "name": "S",
-         "text": "export declare class S implements ImplicitlyCopyable",
-         "members": [
-          {
-           "id": "S.get",
-           "text": "get<T>(k: string): origins<T, this | k>;",
-           "facts": {
-            "fails": false,
-            "thread": "any",
-            "requires": "nothing",
-            "inputs": [
-             {
-              "escapes": "result"
-             }
-            ],
-            "receiver": {
-             "escapes": "result"
-            }
-           }
-          }
-         ],
-         "facts": {
-          "category": "handle",
-          "contains": [
-           [
-            "nothing"
-           ]
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "accepted": true
-    },
-    {
-     "name": "type-parameter-from-the-input-only",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { S } from \"g\";",
-        "export function f(s: S): int32 { return s.get<int32>(\"a\"); }"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "S",
-         "name": "S",
-         "text": "export declare class S implements ImplicitlyCopyable",
-         "members": [
-          {
-           "id": "S.get",
-           "text": "get<T>(k: string): origins<T, k>;",
-           "facts": {
-            "fails": false,
-            "thread": "any",
-            "requires": "nothing",
-            "inputs": [
-             {
-              "escapes": "result"
-             }
-            ]
-           }
-          }
-         ],
-         "facts": {
-          "category": "handle",
-          "contains": [
-           [
-            "nothing"
-           ]
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "accepted": true
-    },
-    {
-     "name": "text-of-a-local-handle",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { S, open } from \"g\";",
-        "export function f(): string { const s = open(); return s.get<string>(); }"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "S",
-         "name": "S",
-         "text": "export declare class S implements ImplicitlyCopyable",
-         "members": [
-          {
-           "id": "S.get",
-           "text": "get<T>(): T;",
-           "facts": {
-            "fails": false,
-            "thread": "any",
-            "requires": "nothing",
-            "inputs": [],
-            "receiver": {
-             "escapes": "result"
-            }
-           }
-          }
-         ],
-         "facts": {
-          "category": "handle",
-          "contains": [
-           [
-            "nothing"
-           ]
-          ]
-         }
-        },
-        {
-         "id": "open",
-         "name": "open",
-         "text": "export declare function open(): S;",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing"
-         }
-        }
-       ]
-      }
-     ],
-     "accepted": true
-    },
-    {
-     "name": "function",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { S } from \"g\";",
-        "export function f(s: S): () => string { return s.get(); }"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "S",
-         "name": "S",
-         "text": "export declare class S implements ImplicitlyCopyable",
-         "members": [
-          {
-           "id": "S.get",
-           "text": "get(): () => string;",
-           "facts": {
-            "fails": false,
-            "thread": "any",
-            "requires": "nothing",
-            "inputs": [],
-            "receiver": {
-             "escapes": "result"
-            }
-           }
-          }
-         ],
-         "facts": {
-          "category": "handle",
-          "contains": [
-           [
-            "nothing"
-           ]
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "accepted": true
-    },
-    {
-     "name": "function-called-at-once",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { S, open } from \"g\";",
-        "export function f(): string { return open().get()(); }"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "S",
-         "name": "S",
-         "text": "export declare class S implements ImplicitlyCopyable",
-         "members": [
-          {
-           "id": "S.get",
-           "text": "get(): () => string;",
-           "facts": {
-            "fails": false,
-            "thread": "any",
-            "requires": "nothing",
-            "inputs": [],
-            "receiver": {
-             "escapes": "result"
-            }
-           }
-          }
-         ],
-         "facts": {
-          "category": "handle",
-          "contains": [
-           [
-            "nothing"
-           ]
-          ]
-         }
-        },
-        {
-         "id": "open",
-         "name": "open",
-         "text": "export declare function open(): S;",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing"
-         }
-        }
-       ]
-      }
-     ],
-     "accepted": true
-    },
-    {
-     "name": "function-of-a-local-handle",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { S, open } from \"g\";",
-        "export function f(): () => string { const s = open(); return s.get(); }"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "S",
-         "name": "S",
-         "text": "export declare class S implements ImplicitlyCopyable",
-         "members": [
-          {
-           "id": "S.get",
-           "text": "get(): () => string;",
-           "facts": {
-            "fails": false,
-            "thread": "any",
-            "requires": "nothing",
-            "inputs": [],
-            "receiver": {
-             "escapes": "result"
-            }
-           }
-          }
-         ],
-         "facts": {
-          "category": "handle",
-          "contains": [
-           [
-            "nothing"
-           ]
-          ]
-         }
-        },
-        {
-         "id": "open",
-         "name": "open",
-         "text": "export declare function open(): S;",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing"
-         }
-        }
-       ]
-      }
-     ],
-     "refused": [
-      {
-       "code": "ORIGIN02",
-       "at": "s.get()",
-       "start": 90,
-       "end": 97,
-       "related": [
-        {
-         "at": "const s = open();",
-         "start": 65,
-         "end": 82
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "name": "loan-of-the-handle",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import { S } from \"g\";",
-        "export function f(): void {}"
-       ]
-      }
-     ],
-     "maps": [
-      [
-       "app",
-       "g",
-       [
-        "lib",
-        "g"
-       ]
-      ]
-     ],
-     "libraries": [
-      {
-       "instance": "lib",
-       "module": "g",
-       "native": "g",
-       "content": "1",
-       "items": [
-        {
-         "id": "S",
-         "name": "S",
-         "text": "export declare class S implements ImplicitlyCopyable",
-         "members": [
-          {
-           "id": "S.get",
-           "text": "get(): borrow<string, this>;",
-           "facts": {
-            "fails": false,
-            "thread": "any",
-            "requires": "nothing",
-            "inputs": [],
-            "receiver": {
-             "escapes": "result"
-            }
-           }
-          }
-         ],
-         "facts": {
-          "category": "handle",
-          "contains": [
-           [
-            "nothing"
-           ]
-          ]
-         }
-        }
-       ]
-      }
-     ],
-     "invalid": {
-      "code": "IN10",
-      "instance": "lib",
-      "module": "g",
-      "field": "EXTERNAL02",
-      "item": "S.get"
-     }
-    }
-   ]
-  },
-  {
-   "rule": "a type that would hold a loan of a handle is refused where it is chosen",
-   "cases": [
-    {
-     "name": "class",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import type { S } from \"./native.ts\";",
-        "class V { a: borrow<string[], a>; constructor(a: string[]) { this.a = a; } } class C { constructor() {} } export function f(s: S): void { const c = s.get<C>(); }"
-       ]
-      },
-      {
-       "instance": "app",
-       "module": "native",
-       "logical": "native.ts",
-       "path": "src/native.ts",
-       "text": "export declare class S implements ImplicitlyCopyable { get<T>(): T; }",
-       "named": [
-        {
-         "id": "S",
-         "name": "S",
-         "facts": {
-          "category": "handle",
-          "contains": [
-           [
-            "nothing"
-           ]
-          ]
-         }
-        },
-        {
-         "id": "S.get",
-         "name": "S.get",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing",
-          "inputs": [],
-          "receiver": {
-           "escapes": "result"
-          }
-         }
-        }
-       ]
-      }
-     ],
-     "accepted": true
-    },
-    {
-     "name": "view",
-     "library": true,
-     "modules": [
-      {
-       "instance": "app",
-       "module": "entry",
-       "logical": "entry.ts",
-       "path": "src/entry.ts",
-       "text": [
-        "import type { S } from \"./native.ts\";",
-        "class V { a: borrow<string[], a>; constructor(a: string[]) { this.a = a; } } class C { constructor() {} } export function f(s: S): void { const v = s.get<V>(); }"
-       ]
-      },
-      {
-       "instance": "app",
-       "module": "native",
-       "logical": "native.ts",
-       "path": "src/native.ts",
-       "text": "export declare class S implements ImplicitlyCopyable { get<T>(): T; }",
-       "named": [
-        {
-         "id": "S",
-         "name": "S",
-         "facts": {
-          "category": "handle",
-          "contains": [
-           [
-            "nothing"
-           ]
-          ]
-         }
-        },
-        {
-         "id": "S.get",
-         "name": "S.get",
-         "facts": {
-          "fails": false,
-          "thread": "any",
-          "requires": "nothing",
-          "inputs": [],
-          "receiver": {
-           "escapes": "result"
-          }
-         }
-        }
-       ]
-      }
-     ],
-     "refused": [
-      {
-       "code": "LINK10",
-       "at": "s.get<V>()",
-       "start": 186,
-       "end": 196
-      }
-     ]
-    }
-   ]
-  }
- ]
+  ]
 }

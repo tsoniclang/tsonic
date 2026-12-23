@@ -1,0 +1,389 @@
+{
+  "rules": [
+    {
+      "rule": "interfaces and aliases are compared as a whole",
+      "cases": [
+        {
+          "name": "same-interface",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export interface I<U> { get(a: U): int32; }" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export interface I<T> { get(a: T): int32; }" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "other-requirement",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export interface I { get(): int64; }" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export interface I { get(): int32; }" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            { "code": "LINK08", "at": "get", "start": 21, "end": 24, "related": [{ "module": ["app", "p.ts"], "at": "get", "start": 21, "end": 24 }] }
+          ]
+        },
+        {
+          "name": "further-requirement",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export interface I { get(): int32; set(): void; }" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export interface I { get(): int32; }" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "set", "start": 35, "end": 38, "related": [{ "module": ["app", "p.ts"], "at": "I", "start": 17, "end": 18 }] }]
+        },
+        {
+          "name": "same-alias",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export type A = string | int32;" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export type A = int32 | string;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "alias-with-parameter",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export type A<U> = (b: U) => U | null;" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export type A<T> = (a: T) => T | null;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "other-alias",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export type A = int64 | string;" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export type A = int32 | string;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "A", "start": 12, "end": 13, "related": [{ "module": ["app", "p.ts"], "at": "A", "start": 12, "end": 13 }] }]
+        },
+        {
+          "name": "class-and-interface",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export class I {}" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export interface I {}" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "I", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "I", "start": 17, "end": 18 }] }]
+        },
+        {
+          "name": "union-of-own-classes",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class B {} export class A {} export type C = null | B | A;"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A {} export class B {} export type C = A | B | null;"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "other-own-class",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "export class A {} export class B {} export function f(a: B): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "export class A {} export class B {} export function f(a: A): void {}"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "f", "start": 52, "end": 53, "related": [{ "module": ["app", "p.ts"], "at": "f", "start": 52, "end": 53 }] }]
+        }
+      ]
+    },
+    {
+      "rule": "a type that is not exported corresponds to the one with its name",
+      "cases": [
+        {
+          "name": "hidden-type",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "class H { constructor() {} }\nexport function f(): H { return new H(); }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "class H { constructor() {} }\nexport function f(): H { return new H(); }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "other-hidden-type",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "class H { constructor() {} g(): void {} }\nexport function f(): H { return new H(); }"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "class H { constructor() {} }\nexport function f(): H { return new H(); }"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "g", "start": 27, "end": 28, "related": [{ "module": ["app", "p.ts"], "at": "H", "start": 6, "end": 7 }] }]
+        },
+        {
+          "name": "hidden-and-unused",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "class H { constructor() {} g(): void {} }\nexport function f(): void {}"
+            },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "class H { constructor() {} }\nexport function f(): void {}"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "an exported constant has the same type and value",
+      "cases": [
+        {
+          "name": "same-value",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const n: int32 = 2 * 3;" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export const n: int32 = 6;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "other-value",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const n: int32 = 7;" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export const n: int32 = 6;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "n", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "n", "start": 13, "end": 14 }] }]
+        },
+        {
+          "name": "other-type",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const n: int64 = 6;" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export const n: int32 = 6;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "n", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "n", "start": 13, "end": 14 }] }]
+        },
+        {
+          "name": "negative-zero",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const n: float64 = -0.0;" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export const n: float64 = 0.0;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "n", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "n", "start": 13, "end": 14 }] }]
+        },
+        {
+          "name": "text",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const s: string = \"b\";" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export const s: string = \"a\";" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "s", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "s", "start": 13, "end": 14 }] }]
+        },
+        {
+          "name": "array",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const a = \"x\";" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export const a = \"x\";" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "hidden-constant",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const n: int32 = 2;" },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "const h: int32 = 1;\nexport const n: int32 = h + 1;"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "hidden-constant-differs",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "const h: int32 = 2;\nexport function f(): void {}" },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "const h: int32 = 1;\nexport function f(): void {}"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "unused-hidden-constant-calls",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export function f(): void {}" },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "function g(): int32 { return 1; }\nconst h: int32 = g();\nexport function f(): void {}"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "calls-own-function",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const n: int32 = 1;" },
+            {
+              "instance": "app",
+              "module": "p.ts",
+              "form": true,
+              "logical": "p.ts",
+              "path": "src/p.ts",
+              "text": "function g(): int32 { return 1; }\nexport const n: int32 = g();"
+            }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [
+            {
+              "code": "LINK08",
+              "module": ["app", "p.ts"],
+              "at": "g()",
+              "start": 58,
+              "end": 61,
+              "related": [{ "module": ["app", "p.ts"], "at": "g", "start": 9, "end": 10 }]
+            }
+          ]
+        },
+        {
+          "name": "array-values",
+          "library": true,
+          "modules": [
+            {
+              "instance": "app",
+              "module": "p.t.ts",
+              "logical": "p.ts",
+              "path": "src/p.t.ts",
+              "text": "const n: int32 = 3; export const a: int32[3] = [1, 0, n];"
+            },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export const a: int32[3] = [1, 0, 3];" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "other-array-values",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const a: int32[3] = [1, 2, 3];" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export const a: int32[3] = [1, 0, 3];" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "a", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "a", "start": 13, "end": 14 }] }]
+        },
+        {
+          "name": "absent-and-union",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const n: int32 | null = null;" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export const n: int32 | null = null;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "accepted": true
+        },
+        {
+          "name": "absent-or-not",
+          "library": true,
+          "modules": [
+            { "instance": "app", "module": "p.t.ts", "logical": "p.ts", "path": "src/p.t.ts", "text": "export const n: int32 | null = 0;" },
+            { "instance": "app", "module": "p.ts", "form": true, "logical": "p.ts", "path": "src/p.ts", "text": "export const n: int32 | null = null;" }
+          ],
+          "roots": [["app", "p.t.ts"]],
+          "refused": [{ "code": "LINK08", "at": "n", "start": 13, "end": 14, "related": [{ "module": ["app", "p.ts"], "at": "n", "start": 13, "end": 14 }] }]
+        }
+      ]
+    }
+  ]
+}

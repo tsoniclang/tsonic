@@ -1,0 +1,435 @@
+{
+  "rules": [
+    {
+      "rule": "methods that a type argument relies on",
+      "cases": [
+        {
+          "name": "methods-type-argument-relies-1",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "class A { m(this: A, k: () => void): void { k(); } }",
+            "function f(a: A): void { send<A>(a); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "A", "start": 132, "end": 133, "related": [{ "at": "k()", "start": 93, "end": 96 }] }
+          ]
+        },
+        {
+          "name": "methods-type-argument-relies-2",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "interface I { m(): int32; }",
+            "class A { m(i: I): int32 { return i.m(); } }",
+            "function f(a: A): void { send<A>(a); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "A", "start": 152, "end": 153, "related": [{ "at": "i.m()", "start": 111, "end": 116 }] }
+          ]
+        },
+        {
+          "name": "methods-type-argument-relies-3",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "class A { m(k: owned<() => void>): void { } }",
+            "function f(a: A): void { send<A>(a); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "A", "start": 125, "end": 126, "related": [{ "at": "k: owned<() => void>", "start": 61, "end": 81 }] }
+          ]
+        },
+        {
+          "name": "methods-type-argument-relies-4",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "class A<U> { u: U; constructor(u: owned<U>) { this.u = move(u); } }",
+            "function f<U>(a: A<U>): void { send<A<U>>(a); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "A<U>", "start": 153, "end": 157, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }
+          ]
+        },
+        {
+          "name": "methods-type-argument-relies-5",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "class A { private m(k: () => void): void { k(); } }",
+            "function f(a: A): void { send<A>(a); send(a); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "A", "start": 131, "end": 132, "related": [{ "at": "k()", "start": 92, "end": 95 }] },
+            { "code": "SEND01", "at": "a", "start": 143, "end": 144, "related": [{ "at": "k()", "start": 92, "end": 95 }] }
+          ]
+        },
+        {
+          "name": "methods-type-argument-relies-6",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "function call(k: () => void): void { k(); }",
+            "class A { m(): void { call((): void => {}); } }",
+            "function f(a: A): void { send<A>(a); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "A", "start": 171, "end": 172, "related": [{ "at": "k()", "start": 86, "end": 89 }] }
+          ]
+        },
+        {
+          "name": "methods-type-argument-relies-7",
+          "source": [
+            "function share<T extends Shareable>(t: T): void {}",
+            "class A { m(this: mut<A>, k: () => void): void { k(); } }",
+            "function f(a: A): void { share<A>(a); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "methods-type-argument-relies-8",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { const k = (): void => { hh((): void => {}); }; await pau(); k(); return 1; }",
+            "function hh(g: () => void): void { g(); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "methods-type-argument-relies-9",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "class P { n: int32; m: int32; constructor(n: int32) { this.n = n; this.m = n; } }",
+            "async function f(): Task<int32> { const p = new P(1); await pau(); return 1; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "methods-type-argument-relies-10",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { const s = new S2(); await pau(); return 1; }",
+            "class S2 { k: () => void; constructor() { this.k = (): void => {}; } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "methods-type-argument-relies-11",
+          "source": [
+            "async function pau(): Task<int32> { return 1; }",
+            "async function f(): Task<int32> { const s = new S2(); await pau(); s; return 1; }",
+            "class S2 { v: Shared<Task<int32>>; constructor() { this.v = new Shared<Task<int32>>(pau()); } }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        }
+      ]
+    },
+    {
+      "rule": "methods that call through a bound",
+      "cases": [
+        {
+          "name": "methods-call-through-bound-1",
+          "source": [
+            "interface Run { run(k: () => void): void; }",
+            "class H implements Run { constructor() {} run(k: () => void): void { k(); } }",
+            "class A<T extends Run> { t: T; constructor(t: owned<T>) { this.t = move(t); } m(k: () => void): void { this.t.run(k); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "function f(a: A<H>): void { send(a); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "a", "start": 326, "end": 327, "related": [{ "at": "k()", "start": 113, "end": 116 }] }
+          ]
+        },
+        {
+          "name": "methods-call-through-bound-2",
+          "source": [
+            "interface Run { run(k: () => void): void; }",
+            "class G implements Run { constructor() {} run(k: () => void): void { } }",
+            "class A<T extends Run> { t: T; constructor(t: owned<T>) { this.t = move(t); } m(k: () => void): void { this.t.run(k); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "function f(a: A<G>): void { send(a); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "methods-call-through-bound-3",
+          "source": [
+            "interface Run { run(k: () => void): void; }",
+            "class A { constructor() {} m<U extends Run>(u: U, k: () => void): void { u.run(k); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "function f(a: A): void { send(a); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "a", "start": 210, "end": 211, "related": [{ "at": "u.run(k)", "start": 117, "end": 125 }] }
+          ]
+        },
+        {
+          "name": "methods-call-through-bound-4",
+          "source": [
+            "interface Run { run(k: () => void): void; }",
+            "class A { constructor() {} m<U extends Run & Sendable>(u: U, k: () => void): void { u.run(k); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "function f(a: A): void { send(a); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "a", "start": 221, "end": 222, "related": [{ "at": "u.run(k)", "start": 128, "end": 136 }] }
+          ]
+        },
+        {
+          "name": "methods-call-through-bound-5",
+          "source": [
+            "interface Run { run(k: () => void): void; }",
+            "class A<T extends Run> { t: T; constructor(t: owned<T>) { this.t = move(t); } m(k: () => void): void { this.t.run(k); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "function f<U extends Run & Sendable>(a: A<U>): void { send(a); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "a", "start": 274, "end": 275, "related": [{ "at": "this.t.run(k)", "start": 147, "end": 160 }] }
+          ]
+        },
+        {
+          "name": "methods-call-through-bound-6",
+          "source": [
+            "interface Run { run(k: () => void): void; }",
+            "class H implements Run { constructor() {} run(k: () => void): void { k(); } }",
+            "class A<T extends Run> { t: T; constructor(t: owned<T>) { this.t = move(t); } m(k: () => void): void { this.t.run(k); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "function f<U extends Run & Sendable>(a: A<U>): void { send(a); }",
+            "function g(a: A<H>): void { f(a); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "a", "start": 352, "end": 353, "related": [{ "at": "this.t.run(k)", "start": 225, "end": 238 }] },
+            { "code": "SEND01", "at": "a", "start": 388, "end": 389, "related": [{ "at": "k()", "start": 113, "end": 116 }] }
+          ]
+        },
+        {
+          "name": "methods-call-through-bound-7",
+          "source": [
+            "class A<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } m(k: () => void): void { k(); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "function f<U extends Sendable>(a: A<U>): void { send(a); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "a", "start": 202, "end": 203, "related": [{ "at": "k()", "start": 91, "end": 94 }] }
+          ]
+        },
+        {
+          "name": "methods-call-through-bound-8",
+          "source": [
+            "class H { constructor() {} run(k: () => void): void { k(); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "function f(a: H, b: H): void { send(a); send(b); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "a", "start": 148, "end": 149, "related": [{ "at": "k()", "start": 54, "end": 57 }] },
+            { "code": "SEND01", "at": "b", "start": 157, "end": 158, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
+          ]
+        },
+        {
+          "name": "methods-call-through-bound-9",
+          "source": [
+            "class H { constructor() {} run(k: () => void): void { k(); } }",
+            "class I { constructor() {} run(k: () => void): void { k(); } }",
+            "function two<T extends Sendable, U extends Sendable>(t: T, u: U): void {}",
+            "function f(a: H, b: I): void { two(a, b); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "a", "start": 235, "end": 236, "related": [{ "at": "k()", "start": 54, "end": 57 }] },
+            { "code": "SEND01", "at": "b", "start": 238, "end": 239, "related": [{ "at": "k()", "start": 117, "end": 120 }] }
+          ]
+        },
+        {
+          "name": "methods-call-through-bound-10",
+          "source": [
+            "class H { constructor() {} run(k: () => void): void { k(); } }",
+            "function two<T extends Sendable>(n: int32, t: T): void {}",
+            "function f(a: H): void { two(1, a); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "a", "start": 153, "end": 154, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
+          ]
+        },
+        {
+          "name": "methods-call-through-bound-11",
+          "source": [
+            "class H { constructor() {} run(k: () => void): void { k(); } }",
+            "function mk<T extends Sendable>(): T | null { return null; }",
+            "function f(): void { const x: H | null = mk<H>(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "H", "start": 168, "end": 169, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
+          ]
+        },
+        {
+          "name": "methods-call-through-bound-12",
+          "source": [
+            "class H { constructor() {} run(k: () => void): void { k(); } }",
+            "function g<T extends Sendable>(t: T): void {}",
+            "function f(a: H): void { if (false) { g(a); } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "a", "start": 149, "end": 150, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
+          ]
+        },
+        {
+          "name": "methods-call-through-bound-13",
+          "source": [
+            "class H { constructor() {} run(k: () => void): void { k(); } }",
+            "class B<T extends Sendable> { constructor() {} }",
+            "function f(b: B<H>): void { }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "H", "start": 128, "end": 129, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
+          ]
+        },
+        {
+          "name": "methods-call-through-bound-14",
+          "source": [
+            "class H { constructor() {} run(k: () => void): void { k(); } }",
+            "class B<T extends Sendable> { constructor() {} }",
+            "class C { b: B<H> | null; constructor() { this.b = null; } }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "H", "start": 127, "end": 128, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
+          ]
+        },
+        {
+          "name": "methods-call-through-bound-15",
+          "source": [
+            "class H<X> { constructor() {} run(k: () => void): void { k(); } }",
+            "class B<T extends Sendable> { constructor() {} }",
+            "function f<Y>(b: B<H<Y>>): void { }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "H<Y>", "start": 134, "end": 138, "related": [{ "at": "k()", "start": 57, "end": 60 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "type arguments of generic owners",
+      "cases": [
+        {
+          "name": "type-arguments-generic-owners-1",
+          "source": [
+            "class H<X> { constructor() {} run(k: () => void): void { k(); } }",
+            "function send<T extends Sendable>(t: T): void {}",
+            "function g<X>(h: H<X>): void { send(h); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "h", "start": 151, "end": 152, "related": [{ "at": "k()", "start": 57, "end": 60 }] }
+          ]
+        },
+        {
+          "name": "type-arguments-generic-owners-2",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "function g(h: () => void): void { send(h); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "h", "start": 88, "end": 89, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }
+          ]
+        },
+        {
+          "name": "type-arguments-generic-owners-3",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "function g<X>(h: X): void { send(h); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "h", "start": 82, "end": 83, "related": [{ "at": "T extends Sendable", "start": 14, "end": 32 }] }
+          ]
+        },
+        {
+          "name": "type-arguments-generic-owners-4",
+          "source": [
+            "function send<T extends Sendable>(t: T): void {}",
+            "function g<X extends Sendable>(h: X): void { send(h); }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "type-arguments-generic-owners-5",
+          "source": [
+            "function send<T extends Shareable>(t: T): void {}",
+            "function g<X extends Sendable>(h: X): void { send(h); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "h", "start": 100, "end": 101, "related": [{ "at": "T extends Shareable", "start": 14, "end": 33 }] }
+          ]
+        },
+        {
+          "name": "type-arguments-generic-owners-6",
+          "source": [
+            "class B<T extends Sendable> { constructor() {} }",
+            "function g(): void { const b = new B<() => void>(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "() => void", "start": 86, "end": 96, "related": [{ "at": "T extends Sendable", "start": 8, "end": 26 }] }
+          ]
+        },
+        {
+          "name": "type-arguments-generic-owners-7",
+          "source": [
+            "class B<T extends Sendable> { constructor() {} }",
+            "function g<X>(): void { const b = new B<X>(); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "X", "start": 89, "end": 90, "related": [{ "at": "T extends Sendable", "start": 8, "end": 26 }] }
+          ]
+        },
+        {
+          "name": "type-arguments-generic-owners-8",
+          "source": [
+            "class B<T extends Sendable> { constructor() {} }",
+            "function g(): void { const b: B<() => void> | null = null; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BOUND01", "at": "() => void", "start": 81, "end": 91, "related": [{ "at": "T extends Sendable", "start": 8, "end": 26 }] }
+          ]
+        },
+        {
+          "name": "type-arguments-generic-owners-9",
+          "source": [
+            "class H { constructor() {} run(k: () => void): void { k(); } }",
+            "class B<T extends Sendable> { constructor() {} }",
+            "function g(): void { const b: B<H> | null = null; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "SEND01", "at": "H", "start": 144, "end": 145, "related": [{ "at": "k()", "start": 54, "end": 57 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

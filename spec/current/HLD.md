@@ -264,7 +264,7 @@ It makes no ownership decision. Release, copy, move and borrow come from the pro
 
 ## 10. Rules for the code
 
-1. One concept per file, named after it. One feature per file in typing and lowering, one rule per file in verify. A file has at most 600 lines, and preferably no more than 500. This holds for the sources, the tests and the scripts, but not for files of data. `test/architecture` checks it. A file that becomes longer has a second subject: that one gets a file of its own, and no file is cut by its number of lines.
+1. One concept per file, named after it. One feature per file in typing and lowering, one rule per file in verify. A file has at most 600 lines, and preferably no more than 500. This holds for the sources, the tests, the scripts and the files of cases, but not for other data. `test/architecture` checks it. A file that becomes longer has a second subject: that one gets a file of its own, and no file is cut by its number of lines.
 2. Functions up to about 60 lines and 5 inputs. Only the functions of `index.ts` may have up to 8, because their callers can pass only texts, numbers and truth values. Inputs that belong together become a class with a purpose. No class that collects "everything".
 3. No mode flags that change what a function does. Different work is a different type or function.
 4. If a type can exclude a state, no runtime check for it. An internal `throw` needs a reason that the type system cannot express.
