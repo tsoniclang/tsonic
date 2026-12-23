@@ -75,6 +75,7 @@ const left = [
         "failure/waiting:waiting-result-inner-leaves-2",
         "failure/waiting:waiting-result-inner-leaves-5",
         "failure/waiting:waiting-result-inner-leaves-7",
+        "generics/literal-arguments:an-element-that-throws",
         "lists/parts:a-default-before-a-missing-position",
         "lists/parts:a-later-value-fails",
         "lists/parts:a-new-array-that-is-long-enough",

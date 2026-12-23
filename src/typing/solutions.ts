@@ -1,11 +1,12 @@
-import type { Id } from "../base/id.js";
-import type { IdList } from "../base/id-list.js";
+import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
+import { PairIndex } from "../base/pair-index.js";
 import { issueCALL06 } from "../diagnostics/codes.js";
 import { chargeCandidate, chargeExpression } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { parameters } from "../names/inputs.js";
-import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
+import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindFloat64, kindInt32, kindNever } from "../types/domains.js";
@@ -13,6 +14,7 @@ import type { TypeId, TypeList, TypeRow } from "../types/type-rows.js";
 import { ArrowResults } from "./arrow-results.js";
 import { parameterCount, written } from "./arrows.js";
 import type { TypedRows } from "./body.js";
+import { type Brackets, brackets } from "./brackets.js";
 import { ArrowSite } from "./captures.js";
 import { PartialCall } from "./callee.js";
 import { DeclaredCall, type Invocation, LiteralInput } from "./calls.js";
@@ -22,10 +24,17 @@ import { Inference } from "./inference.js";
 import { silent } from "./interfaces.js";
 import { WrittenNumber } from "./literals.js";
 import type { Overloads } from "./overloads.js";
-import { type Waiting, waiting } from "./waiting.js";
+import { ArraySite, waiting } from "./waiting.js";
+
+// The array literal with this number.
+export class ArrayOperand implements ImplicitlyCopyable {
+    readonly position: uint32;
+
+    constructor(position: uint32) { this.position = position; }
+}
 
 // An argument that has a value, or what it is while it waits.
-type Operand = ExpressionId | Waiting;
+type Operand = ExpressionId | WrittenNumber | ArrowSite | ArrayOperand;
 
 // The arguments of a call whose parameters are not known yet. Only an argument that waits has no value.
 export class Solution {
@@ -33,16 +42,30 @@ export class Solution {
     private readonly target: PartialCall | Overloads;
     // The last argument comes first.
     private operands: List<Operand>;
+    private arrays: List<Brackets>;
+    private elements: PairIndex;
 
     constructor(invocation: Invocation, target: PartialCall | Overloads) {
         this.invocation = invocation;
         this.target = target;
         this.operands = createList<Operand>();
+        this.arrays = createList<Brackets>();
+        this.elements = new PairIndex();
     }
 
-    collect(this: mut<Solution>, context: Context, results: mut<IdList<TypedExpression>>): void {
-        for (let i = this.invocation.count(); i > 0; i -= 1) {
-            appendRow<Operand>(this.operands, waiting(context, this.target, this.invocation, i - 1) ?? results.pop());
+    collect(this: mut<Solution>, context: Context, rows: TypedRows, results: mut<IdList<TypedExpression>>, reports: mut<Reports>): void {
+        for (let i = this.invocation.count(); i > 0 && !reports.stopped(); i -= 1) {
+            const waits = waiting(context, this.target, this.invocation, i - 1);
+            if (!is<ArraySite>(waits)) {
+                appendRow<Operand>(this.operands, waits ?? results.pop());
+                continue;
+            }
+            let array = brackets(context, waits.node, reports);
+            if (reports.stopped()) return;
+            array.take(context, rows, results);
+            array.list(this.elements);
+            appendRow<Operand>(this.operands, new ArrayOperand(rowCount(this.arrays)));
+            appendRow(this.arrays, move(array));
         }
     }
 
@@ -63,6 +86,14 @@ export class Solution {
         return is<WrittenNumber>(operand) ? operand : null;
     }
 
+    // An array literal that waits.
+    listed(position: uint32): ArrayOperand | null {
+        const operand = this.operand(position);
+        return is<ArrayOperand>(operand) ? operand : null;
+    }
+
+    array(operand: ArrayOperand): borrow<Brackets, this> { return rowAt(this.arrays, operand.position); }
+
     private conflict(context: Context, call: PartialCall, index: uint32, reports: mut<Reports>): void {
         if (reports.stopped()) return;
         const syntax = context.bindings.syntax();
@@ -81,6 +112,14 @@ export class Solution {
         for (let i: uint32 = 0; i < count; i += 1) {
             const operand = this.operand(i);
             if (is<WrittenNumber>(operand) || is<ArrowSite>(operand) !== arrows) continue;
+            if (is<ArrayOperand>(operand)) {
+                const array = this.array(operand);
+                const input = call.input(context, i);
+                if (!array.sound) return false;
+                if (array.tell(context, solution, input, false, reports)) continue;
+                this.conflict(context, call, i, reports);
+                return false;
+            }
             const node = this.invocation.argument(context.bindings.syntax(), i);
             let given: TypeId | NodeId = node;
             if (is<ArrowSite>(operand)) given = operand.arrow;
@@ -102,15 +141,21 @@ export class Solution {
         return true;
     }
 
-    private defaults(context: Context, solution: mut<Inference>, reports: mut<Reports>): boolean {
+    private defaults(context: mut<Context>, solution: mut<Inference>, reports: mut<Reports>): boolean {
         const call = solution.call;
-        const types = context.headers.types();
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
+            const listed = this.listed(i);
+            const input = call.input(context, i);
+            if (listed !== null && !this.array(listed).tell(context, solution, input, true, reports)) {
+                this.conflict(context, call, i, reports);
+                return false;
+            }
             const number = this.number(i);
             if (number === null) continue;
+            const types = context.headers.types();
             const type = types.existingPrimitive(number.floating ? kindFloat64 : kindInt32);
             const node = this.invocation.argument(context.bindings.syntax(), i);
-            if (solution.literal(types, call.input(context, i), type, node)) continue;
+            if (solution.literal(types, input, type, node)) continue;
             this.conflict(context, call, i, reports);
             return false;
         }
@@ -162,6 +207,11 @@ export class Solution {
                 offered.append(type);
                 continue;
             }
+            // Its elements are compared later, each for itself.
+            if (is<ArrayOperand>(operand)) {
+                offered.append(target.input(context, i).type);
+                continue;
+            }
             let id = is<WrittenNumber>(operand) ? null : operand;
             if (is<WrittenNumber>(operand)) {
                 const input = new LiteralInput(this.invocation.argument(context.bindings.syntax(), i), target.input(context, i), operand);
@@ -175,11 +225,33 @@ export class Solution {
         return target;
     }
 
-    // Gives every argument its value. The last one comes first in `given`.
-    solve(context: mut<Context>, rows: mut<TypedRows>, candidate: PartialCall | DeclaredCall,
-        given: mut<IdList<TypedExpression>>, reports: mut<Reports>): DeclaredCall | null {
-        const target = is<PartialCall>(candidate) ? this.infer(context, rows, candidate, reports) : candidate;
-        if (target === null) return null;
+    // The call with all its type arguments.
+    settle(context: mut<Context>, rows: mut<TypedRows>, candidate: PartialCall | DeclaredCall, reports: mut<Reports>): DeclaredCall | null {
+        return is<PartialCall>(candidate) ? this.infer(context, rows, candidate, reports) : candidate;
+    }
+
+    // The arguments that are array literals and have waited. The first one belongs to the last of them.
+    arrayCount(): uint32 { return rowCount(this.arrays); }
+
+    // The place in the call of the array with this number.
+    placeOf(array: uint32): uint32 {
+        for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
+            const listed = this.listed(i);
+            if (listed !== null && listed.position === array) return i;
+        }
+        throw new Error("Missing argument of an array literal");
+    }
+
+    // An element that was typed while its literal waited.
+    typed(node: NodeId): ExpressionId | null {
+        const known = this.elements.lookup(node.position, 0);
+        return known === null ? null : new Id<TypedExpression>(known);
+    }
+
+    // Gives every argument its value. The last one comes first in `given`. `made` has the arrays by their numbers.
+    solve(context: mut<Context>, rows: mut<TypedRows>, target: DeclaredCall, made: IdList<TypedExpression>,
+        reports: mut<Reports>): IdList<TypedExpression> | null {
+        let given = new IdList<TypedExpression>();
         for (let i: uint32 = 0; i < this.invocation.count(); i += 1) {
             const operand = this.operand(i);
             const input = target.input(context, i);
@@ -188,11 +260,12 @@ export class Solution {
             else if (is<WrittenNumber>(operand)) {
                 const literal = new LiteralInput(this.invocation.argument(context.bindings.syntax(), i), input, operand);
                 id = this.fitted(context, rows, literal, reports);
-            } else id = operand;
+            } else if (is<ArrayOperand>(operand)) id = made.at(operand.position);
+            else id = operand;
             if (id === null || reports.stopped()) return null;
             given.append(id);
         }
         given.reverse();
-        return target;
+        return move(given);
     }
 }

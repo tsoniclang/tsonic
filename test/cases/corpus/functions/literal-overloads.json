@@ -1,0 +1,183 @@
+{
+  "rules": [
+    {
+      "rule": "An array literal chooses among overloads by its elements",
+      "cases": [
+        {
+          "name": "a-list-beside-a-text",
+          "source": [
+            "function show(xs: int32[]): int32 { return 1; }",
+            "function show(text: string): int32 { return 2; }",
+            "export function run(): int32 { return show([1, 2]) * 10 + show(\"a\"); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "by-the-elements",
+          "source": [
+            "function show(xs: int32[]): int32 { return 1; }",
+            "function show(xs: string[]): int32 { return 2; }",
+            "export function run(): int32 { return show([\"a\"]) * 10 + show([1]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 21 }]
+        },
+        {
+          "name": "the-default-of-a-number-is-better",
+          "source": [
+            "function show(xs: int64[]): int32 { return 1; }",
+            "function show(xs: int32[]): int32 { return 2; }",
+            "function show(xs: float64[]): int32 { return 3; }",
+            "export function run(): int32 { return show([1, 2]) * 100 + show([1, 2.5]) * 10 + show([1, int64(2)]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 231 }]
+        },
+        {
+          "name": "a-fixed-array-is-better-than-a-list",
+          "source": [
+            "function show(xs: int32[]): int32 { return 1; }",
+            "function show(xs: int32[2]): int32 { return 2; }",
+            "export function run(): int32 { return show([1, 2]) * 10 + show([1, 2, 3]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 21 }]
+        },
+        {
+          "name": "an-arm-of-a-union",
+          "source": [
+            "function show(xs: (string | null)[]): int32 { return 1; }",
+            "function show(xs: int32[] | null): int32 { return 2; }",
+            "export function run(): int32 { return show([\"a\", null]) * 10 + show([4]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "exact-elements-before-a-union",
+          "source": [
+            "function show(xs: (string | null)[]): int32 { return 1; }",
+            "function show(xs: string[]): int32 { return 2; }",
+            "export function run(): int32 { return show([\"a\"]) * 10 + show([null, \"a\"]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 21 }]
+        },
+        {
+          "name": "objects-behind-an-interface",
+          "source": [
+            "interface Shape { area(this: this): int32; }",
+            "class Square implements Shape { constructor() { } area(this: this): int32 { return 4; } }",
+            "class Dot implements Shape { constructor() { } area(this: this): int32 { return 1; } }",
+            "function show(xs: Shape[]): int32 { let sum: int32 = 0; for (const x of xs) sum += x.area(); return sum; }",
+            "function show(x: string): int32 { return 0; }",
+            "export function run(): int32 { return show([new Square(), new Dot()]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 5 }]
+        },
+        {
+          "name": "a-slice-of-other-elements",
+          "source": [
+            "function show(xs: Slice<int32>): int32 { return 1; }",
+            "function show(xs: Slice<string>): int32 { return 2; }",
+            "export function run(): int32 { return show([\"a\"]) * 10 + show([1]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 21 }]
+        },
+        {
+          "name": "lists-in-lists",
+          "source": [
+            "function show(xs: int32[][]): int32 { return 1; }",
+            "function show(xs: string[][]): int32 { return 2; }",
+            "export function run(): int32 { return show([[1], [], [2, 3]]) * 10 + show([[], [\"a\"]]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "an-overload-with-a-type-parameter",
+          "source": [
+            "function show<T>(xs: T[], read: (x: T) => int32): int32 { return 1; }",
+            "function show<T>(xs: T[], start: int32, read: (x: T) => int32): int32 { return 2; }",
+            "export function run(): int32 { return show([\"a\"], x => 1) * 10 + show([1], 3, x => x); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "a-list-or-a-slice",
+          "source": [
+            "function show(xs: int32[]): int32 { return 1; }",
+            "function show(xs: Slice<int32>): int32 { return 2; }",
+            "export function run(): int32 { return show([1]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL04", "at": "show([1])", "start": 139, "end": 148, "related": [{ "at": "show", "start": 57, "end": 61 }] }
+          ]
+        },
+        {
+          "name": "the-default-of-a-number-in-a-union",
+          "source": [
+            "function show(xs: (int64 | string)[]): int32 { return 1; }",
+            "function show(xs: (int32 | string | null)[]): int32 { return 2; }",
+            "export function run(): int32 { return show([1, \"a\"]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "an-empty-one-for-two-lists",
+          "source": [
+            "function show(xs: int32[]): int32 { return 1; }",
+            "function show(xs: string[]): int32 { return 2; }",
+            "export function run(): int32 { return show([]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL04", "at": "show([])", "start": 135, "end": 143, "related": [{ "at": "show", "start": 57, "end": 61 }] }
+          ]
+        },
+        {
+          "name": "none-fits",
+          "source": [
+            "function show(xs: int32[]): int32 { return 1; }",
+            "function show(xs: string): int32 { return 2; }",
+            "export function run(): int32 { return show([\"a\"]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY02", "at": "\"a\"", "start": 139, "end": 142, "related": [] }
+          ]
+        },
+        {
+          "name": "a-missing-move-does-not-choose",
+          "source": [
+            "class Item { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function show(xs: Item[]): int32 { return 1; }",
+            "function show(xs: string): int32 { return 2; }",
+            "export function run(): int32 { const a = new Item(1); return show([a]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "a", "start": 224, "end": 225, "related": [{ "at": "a", "start": 194, "end": 195 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

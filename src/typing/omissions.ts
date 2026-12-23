@@ -2,6 +2,7 @@
 // given overloads does not know what is missing.
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
+import { Uint32Vector } from "../base/uint32-vector.js";
 import { issueLINK10 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -18,7 +19,9 @@ import type { Types } from "../types/formation.js";
 import { accepts } from "../types/relations.js";
 import type { TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
+import { asked } from "./arrays.js";
 import type { TypedRows } from "./body.js";
+import type { Brackets } from "./brackets.js";
 import type { Context } from "./context.js";
 import { Choice, type ExpressionId, type TypedExpression, Undecided } from "./expressions.js";
 import { converts } from "./interfaces.js";
@@ -63,6 +66,16 @@ class Question {
             if (own === null || own.same(kind)) return !types.kind(type).same(kindNever);
         }
         return false;
+    }
+
+    // Whether an array or a list in it takes the elements of a literal.
+    lists(context: mut<Context>, rows: TypedRows, array: Brackets, reports: mut<Reports>): boolean {
+        const types = context.headers.types();
+        const type = this.type;
+        if (!this.waiting(types, inputList)) return false;
+        if (type === null || types.open(type) || asked(types, type) === null) return true;
+        let grades = new Uint32Vector(0xffff_ffff);
+        return array.fits(context, rows, type, grades, reports);
     }
 
     private arm(context: mut<Context>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
@@ -132,7 +145,10 @@ function possible(context: mut<Context>, rows: TypedRows, inputs: Solution, posi
         const type = typeOf(context, input);
         const question = new Question(move(input), type);
         const value = inputs.value(place);
-        if (value === null) {
+        const listed = inputs.listed(place);
+        if (listed !== null) {
+            if (!question.lists(context, rows, inputs.array(listed), reports)) return false;
+        } else if (value === null) {
             const kind = inputs.number(place) === null ? inputFunction : inputNumber;
             if (!question.waiting(context.headers.types(), kind)) return false;
         } else if (question.excludes(rows, value) || !question.takes(context, rows, value, reports)) return false;

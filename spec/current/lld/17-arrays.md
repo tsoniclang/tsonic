@@ -26,7 +26,7 @@ State: agreed with Codex and approved by Jeswin on 2026-12-23. Built.
 - `const` covers the contents, so a list that changes is a `let`.
 - There is no second way to write a fixed array. **Reason:** the size in brackets is short, known from C, and TypeScript's parser accepts it.
 
-**The elements of a literal.** If the place asks for an array, its element type is the type of every element, and the number has to be the same. A place that asks for a union asks for the array in it, if there is exactly one. If the place asks for nothing, the first element that is more than a bare number gives the type of all. `[1, 2]` is `int32[2]` and `[1, 2.5]` is `float64[2]`. The compiler does not look for a type that all elements would fit: `[1, null]` needs a type. The elements are evaluated from left to right. Each one gives its value away as in an assignment, so an owner needs `move`.
+**The elements of a literal.** If the place asks for an array, its element type is the type of every element, and the number has to be the same. A place that asks for a union asks for the array in it, if there is exactly one. If the place asks for nothing, the first element that is more than a bare number gives the type of all. `[1, 2]` is `int32[2]` and `[1, 2.5]` is `float64[2]`. The compiler does not look for a type that all elements would fit: `[1, null]` needs a type. An argument whose parameter is not known yet waits for it ([part 5](05-generics.md#array-literals-that-wait)). The elements are evaluated from left to right. Each one gives its value away as in an assignment, so an owner needs `move`.
 
 | Mistake | Report |
 | --- | --- |

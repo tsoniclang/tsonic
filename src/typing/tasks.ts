@@ -89,6 +89,22 @@ export class FirstElement implements ImplicitlyCopyable {
     }
 }
 
+// The elements of an array literal that waits for its place. `last` is the one whose value has just come.
+export class Elements implements ImplicitlyCopyable {
+    readonly request: Request;
+    readonly last: uint32 | null;
+
+    constructor(request: Request, last: uint32 | null) {
+        this.request = request;
+        this.last = last;
+    }
+}
+
+// The end of a call that had to be found. Its array literals are made.
+export class Settle implements ImplicitlyCopyable {
+    constructor() {}
+}
+
 // `callee` is the whole member expression.
 export class Method implements ImplicitlyCopyable {
     readonly invocation: Invocation;
@@ -241,4 +257,4 @@ export class Gathered implements ImplicitlyCopyable {
     }
 }
 
-export type Task = Ready | Contest | Gathered | Selector | FirstElement | Require | Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;
+export type Task = Ready | Contest | Gathered | Selector | FirstElement | Elements | Settle | Require | Subscript | Then | Otherwise | Method | Through | Request | LiteralInput | SelectField | Prefix | Pair | Joined | Weave | Alternatives | Apply;
