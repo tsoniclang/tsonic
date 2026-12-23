@@ -278,9 +278,10 @@ export function contractOf(bindings: Bindings, head: ExternalHead, types: Types,
     const whole = new Whole(item);
     const requires = whole.requires;
     const independent = whole.independent;
-    const ends = !types.kind(types.resultType(signature)).same(kindNever);
+    const result = types.resultType(signature);
+    const ends = types.open(result) ? whole.ends : !types.kind(result).same(kindNever);
     if (!placed(item, count, head.receiver !== null) || requires === null || is<AboveMinimum>(requires.condition) || independent === null
-        || (whole.ends !== null && whole.ends !== ends)) {
+        || (whole.ends !== null && ends !== null && whole.ends !== ends)) {
         reports.report(Finding.plain(issueEXTERNAL02, site, null));
         return null;
     }

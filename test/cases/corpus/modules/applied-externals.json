@@ -118,6 +118,50 @@
           "accepted": true
         },
         {
+          "name": "never-although-it-is-stated-to-end",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "export function run(): void { make<never>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "ends": true, "inputs": []}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK10", "at": "make<never>()", "start": 66, "end": 79}
+          ]
+        },
+        {
+          "name": "stated-to-end-and-it-does",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "export function run(): int32 { return make<int32>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "ends": true, "inputs": []}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "stated-never-to-end-and-it-does-not",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "export function run(): int32 { make<never>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "ends": false, "inputs": []}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "a-result-although-it-is-stated-never-to-end",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "export function run(): int32 { return make<int32>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "ends": false, "inputs": []}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK10", "at": "make<int32>()", "start": 74, "end": 87}
+          ]
+        },
+        {
           "name": "a-result-that-can-come",
           "modules": [
             {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "export function run(): int32 { make<int32>(); }"]},
@@ -463,6 +507,30 @@
           "library": true,
           "refused": [
             {"code": "LINK10", "at": "size<T>()", "start": 105, "end": 114, "related": [{"at": "new Box<Owner>().size()", "start": 158, "end": 181}]}
+          ]
+        },
+        {
+          "name": "generic-never-although-it-is-stated-to-end",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "function wrap<T>(): T { return make<T>(); }", "export function run(): int32 { wrap<never>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "ends": true, "inputs": []}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK10", "at": "make<T>()", "start": 67, "end": 76, "related": [{"at": "wrap<never>()", "start": 111, "end": 124}]}
+          ]
+        },
+        {
+          "name": "generic-a-result-although-it-is-stated-never-to-end",
+          "modules": [
+            {"instance": "app", "module": "entry.ts", "text": ["import { make } from \"./native.ts\";", "function wrap<T>(): T { return make<T>(); }", "export function run(): int32 { return wrap<int32>(); }"]},
+            {"instance": "app", "module": "native.ts", "text": "export declare function make<T>(): T;", "named": [{"id": "make", "name": "make", "facts": {"fails": false, "thread": "any", "requires": "nothing", "ends": false, "inputs": []}}]}
+          ],
+          "roots": [["app", "entry.ts"]],
+          "library": true,
+          "refused": [
+            {"code": "LINK10", "at": "make<T>()", "start": 67, "end": 76, "related": [{"at": "wrap<int32>()", "start": 118, "end": 131}]}
           ]
         },
         {

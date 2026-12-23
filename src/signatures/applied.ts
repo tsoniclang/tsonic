@@ -132,7 +132,11 @@ export function appliedRules(bindings: Bindings, headers: mut<Headers>, operatio
         if (loan === null) return null;
         if (loan) reason = "its result would hold a loan that no input gives";
     }
-    const ends = !types.kind(types.resultType(operation.signature)).same(kindNever);
+    const result = types.resultType(operation.signature);
+    const ends = types.open(result) ? effects.ends : !types.kind(result).same(kindNever);
+    if (reason === null && effects.ends !== null && ends !== null && effects.ends !== ends) {
+        reason = ends ? "it is stated that it never ends, but it has a result here" : "it is stated that it can end, but it has no result here";
+    }
     const closed = rules.applied(new OperationRule(effects.mayFail, ends, effects.independent, effects.condition, reason));
     return headers.apply(operation.rules, owner, domain, move(closed));
 }

@@ -289,7 +289,7 @@ export class BodyEvidence implements Evidence {
 
     returns(target: Target, callee: TypeId | null): boolean {
         if (is<BuiltInTarget | EvaluationTarget | Id<InstanceKey>>(target)) return true;
-        if (is<Id<ExternalKey>>(target)) return this.rules(target).effects.ends;
+        if (is<Id<ExternalKey>>(target)) return this.rules(target).effects.ends ?? true;
         let signature = is<RequirementTarget>(target) ? target.signature : null;
         if (is<SlotTarget>(target) && callee !== null) signature = this.demand.promises.signatureOfSlot(callee, target.position);
         const types = this.headers.types();

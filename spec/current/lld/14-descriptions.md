@@ -351,7 +351,7 @@ The facts are shortened to what is special.
 **Type parameters.** An external function can have type parameters: `export declare function make<T>(): T;`. Each application, such as `make<int32>()`, has its own closed signature, contract and row in `Program`. The rule is: an application is checked like the same declaration with the types written out. What would be EXTERNAL02 at such a declaration, for its author, is LINK10 at the call here, with the reason, because the author of the call has chosen the type.
 
 - At the declaration only that is refused which no type argument can make right. A fact about functions (`calls`, `accepts`) may stand at an input of type `T`. It says what the operation does if `T` is a function. `calls` without any kind of call says that it never calls it, and then `accepts` is not needed.
-- With the types known, `signatures/applied` decides: whether the operation can end (`make<never>()` cannot); whether an unsupported class is among the types; whether a function is given for an input whose statements do not allow it, as `take<() => void>` without `calls` in `take<T>(x: owned<T>)`; and whether the result holds a loan that no input gives, as `make<View>()`, which would be ORIGIN01 when written out.
+- With the types known, `signatures/applied` decides: whether the operation can end (`make<never>()` cannot), and whether this agrees with a stated `ends`, `true` or `false`; whether an unsupported class is among the types; whether a function is given for an input whose statements do not allow it, as `take<() => void>` without `calls` in `take<T>(x: owned<T>)`; and whether the result holds a loan that no input gives, as `make<View>()`, which would be ORIGIN01 when written out.
 - For a described library the rule of section 5 for `T` holds as well. A file of the program and the operations that the compiler itself owns are not bound by it, as with types that are written out. Their author states what happens to a `T`, and `T` can then be any type of the program.
 - Inside a generic function of the program the type can still be open. The contract is then closed when that function is applied. The finding stands at the external call, and the application that leads to it is attached, as for NUM04.
 - A function with type parameters is no value (BODY05), so an application reaches a function value only through an arrow that calls it.
@@ -361,6 +361,7 @@ The facts are shortened to what is special.
 | `make<int32>(); make<string>()` | two rows with one id |
 | `take<T>(x: owned<T>): void` with nothing about calls, given `() => { }` | LINK10: it could be called on another thread |
 | the same with `calls: []` | accepted, because the function is never called |
+| `make<never>()` with `ends: true`, `make<int32>()` with `ends: false` | LINK10: the statement does not agree with the result. Without the statement, and with the other one, each is accepted. |
 | `wrap<T>(): T { return make<T>(); }`, used as `wrap<View>()` | LINK10 at `make<T>()`, requested by `wrap<View>()` |
 
 **Classes.** A class of a library takes the way of every class, and what has no body takes the way of every external operation. No stage has a second way for it.
