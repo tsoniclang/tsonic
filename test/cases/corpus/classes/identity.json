@@ -1,0 +1,87 @@
+{
+  "rules": [
+    {
+      "rule": "objects with identity can be compared and other objects cannot",
+      "cases": [
+        {
+          "name": "objects-identity-compared-1",
+          "source": [
+            "@reference class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function same(x: A, y: A): boolean { return x === y; }",
+            "export function f(): int32 { const a = new A(1); const b = new A(1); return (same(a, a) ? 1 : 0) + (same(a, b) ? 10 : 0) + (a !== b ? 100 : 0) + (new A(1) === new A(1) ? 1000 : 0); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 101 }]
+        },
+        {
+          "name": "objects-identity-compared-2",
+          "source": [
+            "@reference class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function f(): boolean { let a = new A(1); return same(a, a); }",
+            "function same(x: A | null, y: A): boolean { return x !== null && x === y; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": true }]
+        },
+        {
+          "name": "objects-identity-compared-3",
+          "source": [
+            "@reference class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function f(x: A | null, y: A): boolean { return x === y; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY03", "at": "x", "start": 126, "end": 127, "related": [] }
+          ]
+        },
+        {
+          "name": "objects-identity-compared-4",
+          "source": [
+            "@reference class A { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function look(x: mut<A>, y: A): boolean { return x === y; }",
+            "export function f(): void { let a = new A(1); look(a, a); }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "ACCESS03", "at": "a", "start": 185, "end": 186, "related": [{ "at": "a", "start": 182, "end": 183 }] }
+          ]
+        },
+        {
+          "name": "objects-identity-compared-5",
+          "source": [
+            "class B {}",
+            "export function f(x: B, y: B): boolean { return x === y; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY03", "at": "x", "start": 59, "end": 60, "related": [] }
+          ]
+        },
+        {
+          "name": "objects-identity-compared-6",
+          "source": [
+            "@reference class B<T> {}",
+            "function same<T>(x: B<T>, y: B<T>): boolean { return x === y; }",
+            "export function f(): boolean { const b = new B<string>(); return same(b, b); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": true }]
+        },
+        {
+          "name": "objects-identity-compared-7",
+          "source": [
+            "@reference class B<T> {}",
+            "export function f(x: B<string>, y: B<int32>): boolean { return x === y; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY03", "at": "y", "start": 94, "end": 95, "related": [{ "at": "x", "start": 88, "end": 89 }] }
+          ]
+        }
+      ]
+    }
+  ]
+}

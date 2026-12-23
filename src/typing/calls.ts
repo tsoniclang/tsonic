@@ -8,7 +8,7 @@ import { libraryError, libraryFixedArray } from "../names/standard.js";
 import { ClassValue, Family } from "../names/symbol.js";
 import { Error, is, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { CallableHeader, ClassHeader } from "../signatures/publication.js";
-import type { Child, Siblings } from "../syntax/children.js";
+import { type Child, Siblings } from "../syntax/children.js";
 import { Routine } from "../syntax/declaration.js";
 import { Call, Construct, Unary } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
@@ -27,6 +27,8 @@ import { DefaultObject, type ExpressionId, Faulty, storeAtomic } from "./express
 import { NewError } from "./errors.js";
 import { Destination } from "./findings.js";
 import { fitNumber, type WrittenNumber } from "./literals.js";
+import { Overloads } from "./overloads.js";
+import { accessible } from "./members.js";
 import { Pattern } from "./patterns.js";
 import { creates, type ResourceMember, ResourceUse } from "./resources.js";
 import { Callee, constructed, PartialCall } from "./callee.js";
@@ -96,7 +98,7 @@ function called(value: CoreDeclaration): boolean {
         || value.isScalar() || value.isOverflowScope();
 }
 
-export type Selection = Family | FunctionValue | PartialCall | Collection | NewError | ResourceUse | DeclaredCall | ScalarCall | CheckedCall
+export type Selection = Overloads | FunctionValue | PartialCall | Collection | NewError | ResourceUse | DeclaredCall | ScalarCall | CheckedCall
     | Explicit | Pattern;
 
 export function ungroup(syntax: Syntax, site: NodeId): NodeId {
@@ -118,7 +120,8 @@ export class Invocation implements ImplicitlyCopyable {
     readonly checked: boolean;
     readonly expected: TypeId | null;
 
-    constructor(node: NodeId, call: NodeId, data: Call | Construct, checked: boolean, expected: TypeId | null) {
+    // An operator has only its operands.
+    constructor(node: NodeId, call: NodeId, data: Call | Construct | Siblings, checked: boolean, expected: TypeId | null) {
         this.expected = expected;
         this.node = node;
         this.call = call;
@@ -126,7 +129,7 @@ export class Invocation implements ImplicitlyCopyable {
             this.inputs = data.inputs;
             this.supplied = data.typeArguments;
         } else {
-            this.inputs = data.inputs;
+            this.inputs = is<Siblings>(data) ? data : data.inputs;
             this.supplied = null;
         }
         this.checked = checked;
@@ -230,7 +233,10 @@ export class Invocation implements ImplicitlyCopyable {
         const type = constructed(context, value.owner, header.type, target, reports);
         if (type === null) return null;
         const constructor = context.bindings.initializer(value.owner);
-        if (constructor !== null) return this.declared(context, constructor, null, type, reports);
+        if (constructor !== null) {
+            if (!accessible(context, constructor, value.owner, name, reports)) return null;
+            return this.declared(context, constructor, null, type, reports);
+        }
         if (!this.arity(context.bindings.syntax(), context.bindings.nameNode(value.owner), 0, reports)) return null;
         return new DefaultObject(type);
     }
@@ -272,7 +278,7 @@ export class Invocation implements ImplicitlyCopyable {
         const value = context.bindings.requireValue(name, reports);
         if (value === null) return null;
         if (is<Family>(value)) {
-            if (value.count() !== 1) return value;
+            if (value.count() !== 1) return new Overloads(value, null);
             return this.declared(context, value.first, null, null, reports);
         }
         if (is<CoreDeclaration>(value)) {
@@ -327,5 +333,24 @@ export class LiteralInput implements ImplicitlyCopyable {
             return null;
         }
         return rows.expression(this.node, types.existingPrimitive(value.kind), value);
+    }
+}
+
+export function operatorSite(node: NodeId, checked: boolean): Invocation {
+    return new Invocation(node, node, new Siblings(0, 2), checked, null);
+}
+
+// An operator that a class declares. An operand is null while it is a number that waits for the choice.
+export class OperatorUse implements ImplicitlyCopyable {
+    readonly invocation: Invocation;
+    readonly overloads: Overloads;
+    readonly left: ExpressionId | null;
+    readonly right: ExpressionId | null;
+
+    constructor(invocation: Invocation, overloads: Overloads, left: ExpressionId | null, right: ExpressionId | null) {
+        this.invocation = invocation;
+        this.overloads = overloads;
+        this.left = left;
+        this.right = right;
     }
 }

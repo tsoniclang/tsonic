@@ -1,0 +1,118 @@
+{
+  "rules": [
+    {
+      "rule": "an arm that never returns leaves nothing behind",
+      "cases": [
+        {
+          "name": "arm-never-returns-1",
+          "source": [
+            "function stop(): never { return stop(); }",
+            "export function f(x: int32 | null): int32 { if (x === null) stop(); return x; }",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "arm-never-returns-2",
+          "source": [
+            "function stop(x: mut<int32 | null>): never { x = null; return stop(x); }",
+            "function g(x: mut<int32 | null>, flag: boolean): int32 { if (x === null) return 0; flag ? stop(x) : 0; return x; }",
+            "export function f(): int32 { let x: int32 | null = 3; return g(x, false); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "arm-never-returns-3",
+          "source": [
+            "function stop(x: mut<int32 | null>): never { x = null; return stop(x); }",
+            "function g(x: mut<int32 | null>, flag: boolean): int32 { if (x === null) return 0; flag && stop(x); return x; }",
+            "export function f(): int32 { let x: int32 | null = 3; return g(x, false); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 3 }]
+        },
+        {
+          "name": "arm-never-returns-4",
+          "source": [
+            "function stop(): never { return stop(); }",
+            "function g(flag: boolean): int32 { flag ? stop() : stop(); }",
+            "export function f(): void {}",
+            "export function main(): void {}"
+          ],
+          "accepted": true
+        },
+        {
+          "name": "arm-never-returns-5",
+          "source": [
+            "function stop(): never { return stop(); }",
+            "function g(flag: boolean): int32 { flag ? stop() : 1; }",
+            "export function f(): void {}",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "BODY01", "at": "}", "start": 96, "end": 97, "related": [{ "at": "int32", "start": 69, "end": 74 }] }
+          ]
+        },
+        {
+          "name": "arm-never-returns-6",
+          "source": [
+            "function stop(): never { return stop(); }",
+            "function g(x: int32 | null): int32 { const y = x ?? stop(); return y; }",
+            "export function f(): int32 { return g(4); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        }
+      ]
+    },
+    {
+      "rule": "a choice is decided if one operand decides it",
+      "cases": [
+        {
+          "name": "one-operand-decides-1",
+          "source": [
+            "function note(log: mut<int32>): boolean { log += 1; return false; }",
+            "export function f(): int32 { let log: int32 = 0; let item: int32; (note(log) || true) ? 0 : item; return log; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 1 }]
+        },
+        {
+          "name": "one-operand-decides-2",
+          "source": [
+            "function note(log: mut<int32>): boolean { log += 1; return true; }",
+            "export function f(): int32 { let log: int32 = 0; let item: int32; (note(log) && false) ? item : 0; return log; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 1 }]
+        },
+        {
+          "name": "one-operand-decides-3",
+          "source": [
+            "export function f(): int32 { let flag = true; const known = flag || true; return comptime(known) ? 1 : 0; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "CONST03", "at": "comptime(known)", "start": 81, "end": 96, "related": [{ "at": "flag", "start": 60, "end": 64 }] }
+          ]
+        },
+        {
+          "name": "one-operand-decides-4",
+          "source": [
+            "function read(flag: boolean): int32 { return flag || true ? 5 : 6; }",
+            "export function f(): int32 { return read(false); }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 5 }]
+        }
+      ]
+    }
+  ]
+}

@@ -5,10 +5,10 @@ import { Error, is, type ImplicitlyCopyable, type mut } from "../platform/core.j
 import { Binary, Conditional } from "../syntax/expression.js";
 import type { NodeId } from "../syntax/node.js";
 import { kindBoolean, kindNever, kindString, kindUnion, kindVoid, numeric } from "../types/domains.js";
-import { compareText, compareTruth, type CompareSubject } from "../types/operators.js";
+import { compareIdentity, compareText, compareTruth, type CompareSubject } from "../types/operators.js";
 import { accepts, joinAbsence } from "../types/relations.js";
 import { typeName } from "../types/type-names.js";
-import type { TypeId } from "../types/type-rows.js";
+import { ClassType, type TypeId } from "../types/type-rows.js";
 import type { Context } from "./context.js";
 import { Faulty, type TypedExpression } from "./expressions.js";
 import { invalidOperand } from "./findings.js";
@@ -65,6 +65,12 @@ export function choiceType(context: mut<Context>, request: ChoiceSite, first: Ty
     return request.mismatch(context, first.type, second.type, reports);
 }
 
+// Only these objects can be told apart.
+function isReference(context: Context, type: TypeId): boolean {
+    const shape = context.headers.types().at(type).shape;
+    return is<ClassType>(shape) && context.bindings.hasReferenceDecorator(shape.declaration);
+}
+
 export function equality(context: Context, left: TypedExpression, right: TypedExpression,
     reports: mut<Reports>): CompareSubject | null {
     const types = context.headers.types();
@@ -74,12 +80,14 @@ export function equality(context: Context, left: TypedExpression, right: TypedEx
     if (second.same(kindVoid)) return invalidOperand(context, right, "Scalar", null, reports);
     const subject = first.same(kindNever) ? second : first;
     const domain = numeric(subject);
-    if (domain === null && !subject.same(kindBoolean) && !subject.same(kindString) && !subject.same(kindNever)) {
+    const identity = isReference(context, first.same(kindNever) ? right.type : left.type);
+    if (!identity && domain === null && !subject.same(kindBoolean) && !subject.same(kindString) && !subject.same(kindNever)) {
         return invalidOperand(context, left, "Scalar", null, reports);
     }
     if (!first.same(kindNever) && !second.same(kindNever) && !left.type.same(right.type)) {
         return invalidOperand(context, right, typeName(first), left.node, reports);
     }
     if (domain !== null) return domain;
+    if (identity) return compareIdentity;
     return subject.same(kindString) ? compareText : compareTruth;
 }

@@ -1,0 +1,40 @@
+{
+  "rules": [
+    {
+      "rule": "a private constructor is only for its class",
+      "cases": [
+        {
+          "name": "private-constructor-only-class-1",
+          "source": [
+            "class A { n: int32; private constructor(n: int32) { this.n = n; } static make(): A { return new A(4); } }",
+            "export function f(): int32 { return A.make().n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        },
+        {
+          "name": "private-constructor-only-class-2",
+          "source": [
+            "class A { n: int32; private constructor(n: int32) { this.n = n; } static make(): A { return new A(4); } }",
+            "export function f(): int32 { return new A(4).n; }",
+            "export function main(): void {}"
+          ],
+          "refused": [
+            { "code": "FIELD02", "at": "A", "start": 146, "end": 147, "related": [{ "at": "constructor", "start": 28, "end": 39 }] }
+          ]
+        },
+        {
+          "name": "private-constructor-only-class-3",
+          "source": [
+            "class A { n: int32; public constructor(n: int32) { this.n = n; } }",
+            "export function f(): int32 { return new A(4).n; }"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{ "call": "f", "gives": 4 }]
+        }
+      ]
+    }
+  ]
+}

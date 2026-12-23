@@ -5,7 +5,6 @@ import type { Reports } from "../diagnostics/reports.js";
 import { type ImplicitlyCopyable, is, type mut, type uint32 } from "../platform/core.js";
 import type { TypedRows } from "./body.js";
 import { Collection } from "./arrays.js";
-import { Family } from "../names/symbol.js";
 import { choose } from "./candidates.js";
 import { emptied, FunctionValue, noteFunction, settled } from "./callables.js";
 import { PartialCall } from "./callee.js";
@@ -16,6 +15,7 @@ import { ScalarCall } from "./conversions.js";
 import { NewError } from "./errors.js";
 import { ExternalUse } from "./externals.js";
 import { type ExpressionId, Faulty, type TypedExpression } from "./expressions.js";
+import { Overloads } from "./overloads.js";
 import { Pattern } from "./patterns.js";
 import { ResourceUse } from "./resources.js";
 import { Explicit, type Grant } from "./transfers.js";
@@ -87,10 +87,10 @@ export class Apply implements ImplicitlyCopyable {
             return result === null ? faulty(context, rows, node) : result;
         }
         let given = new IdList<TypedExpression>();
-        if (is<PartialCall | Family>(target)) {
+        if (is<PartialCall | Overloads>(target)) {
             let pending = new Solution(this.invocation);
             pending.collect(context, results);
-            const candidate = is<Family>(target) ? choose(context, rows, pending, target, reports) : target;
+            const candidate = is<Overloads>(target) ? choose(context, rows, pending, target, reports) : target;
             if (candidate === null) return faulty(context, rows, node);
             const resolved = pending.solve(context, rows, candidate, given, reports);
             if (resolved === null) return faulty(context, rows, node);

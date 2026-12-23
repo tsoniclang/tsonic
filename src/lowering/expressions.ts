@@ -8,6 +8,7 @@ import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowCount } from "../platform/list.js";
 import { kindNever, kindUnion, kindVoid } from "../types/domains.js";
 import { mutablePassing, ownedPassing, readPassing, type PassingMode } from "../types/type-rows.js";
+import { compareIdentity, PlainSubject } from "../types/operators.js";
 import { Scalar, truth } from "../types/value.js";
 import type { TypedRows } from "../typing/body.js";
 import { ArrayValue, ArrowValue, Awaiting, Building, Element, FinFrom, Payload, Present, Projection, ResourceCall, Tested, View, Transfer, Calculation,
@@ -29,6 +30,12 @@ import { wait } from "./suspension.js";
 import { test, tested, widen } from "./unions.js";
 import { constant } from "./values.js";
 import { Arm, Computed, ConvertInput, Finish, IndexInput, Project, scheduleIndices, Selection, type Task, Visit } from "./tasks.js";
+
+// Objects are only looked at.
+function compared(op: Comparison): PassingMode {
+    const subject = op.subject;
+    return is<PlainSubject>(subject) && subject.same(compareIdentity) ? readPassing : ownedPassing;
+}
 
 // A completed expression leaves one value on the stack, including a null for void or no return.
 class Expressions {
@@ -111,7 +118,7 @@ class Expressions {
         }
         this.push(new Finish(visit));
         if (is<ValueCall>(op)) this.schedule(frame, rows, op);
-        else if (is<DirectCall>(op)) this.inputs(frame, rows, op);
+        else if (is<DirectCall>(op)) this.inputs(frame, rows, op, false);
         else if (is<ArrayValue>(op)) {
             for (let i = op.count; i > 0; i -= 1) {
                 const id = rows.argument(op.first, i - 1);
@@ -121,8 +128,8 @@ class Expressions {
         } else if (is<FinFrom>(op)) this.push(new Visit(op.conversion.operand, ownedPassing));
         else if (is<Choice>(op)) this.choose(rows, op, visit.mode ?? ownedPassing);
         else if (is<ShortCircuit>(op)) this.push(new Visit(op.left, ownedPassing));
-        else if (is<Calculation>(op)) this.pair(op.left, op.right);
-        else if (is<Comparison>(op)) this.pair(op.left, op.right);
+        else if (is<Calculation>(op)) this.pair(op.left, op.right, ownedPassing);
+        else if (is<Comparison>(op)) this.pair(op.left, op.right, compared(op));
         else if (is<Conversion>(op)) this.push(new Visit(op.operand, ownedPassing));
         else if (is<UnaryCalculation>(op)) this.push(new Visit(op.operand, ownedPassing));
         else if (is<Negation>(op)) this.push(new Visit(op.operand, ownedPassing));
@@ -132,13 +139,14 @@ class Expressions {
         else throw new Error("Fault in a checked body");
     }
 
-    private inputs(this: mut<Expressions>, frame: Frame, rows: TypedRows, call: DirectCall): void {
+    // `held` says that the first input is there already.
+    private inputs(this: mut<Expressions>, frame: Frame, rows: TypedRows, call: DirectCall, held: boolean): void {
         for (let i: uint32 = call.count; i > 0; i -= 1) {
             const mode = frame.targets.access(call.target, i - 1);
             const id = rows.argument(call.first, i - 1);
             const to = frame.targets.parameter(call.target, i - 1);
             if (to !== null && frame.targets.kind(to).same(kindUnion)) this.push(new ConvertInput(id, to, mode));
-            this.push(new Visit(id, mode));
+            if (!held || i !== 1) this.push(new Visit(id, mode));
         }
     }
 
@@ -228,9 +236,9 @@ class Expressions {
         this.arm(frame, row, new Arm(visit, fork, null, task));
     }
 
-    private pair(this: mut<Expressions>, left: ExpressionId, right: ExpressionId): void {
-        this.push(new Visit(right, ownedPassing));
-        this.push(new Visit(left, ownedPassing));
+    private pair(this: mut<Expressions>, left: ExpressionId, right: ExpressionId, mode: PassingMode): void {
+        this.push(new Visit(right, mode));
+        this.push(new Visit(left, mode));
     }
 
     private arm(this: mut<Expressions>, frame: mut<Frame>, row: TypedExpression, task: Arm): void {
@@ -310,6 +318,15 @@ class Expressions {
         return this.drain(frame, rows);
     }
 
+    supplied(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows, id: ExpressionId, first: Taken): Taken | null {
+        const call = rows.expressions.at(id).meaning;
+        if (!is<DirectCall>(call)) throw new Error("Expected a call with its first input");
+        this.put(first);
+        this.push(new Finish(new Visit(id, ownedPassing)));
+        this.inputs(frame, rows, call, true);
+        return this.drain(frame, rows);
+    }
+
     private drain(this: mut<Expressions>, frame: mut<Frame>, rows: TypedRows): Taken | null {
         while (rowCount(this.pending) !== 0) {
             const task = popRow(this.pending);
@@ -356,6 +373,12 @@ export function discard(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): v
     const place = is<Read | Building | Element | Projection | View | Payload | Choice>(row.meaning);
     const read = place && !kind.same(kindVoid) && !kind.same(kindNever);
     granted(frame, rows, id, read ? readPassing : null);
+}
+
+// A call whose first input has been evaluated.
+export function supplied(frame: mut<Frame>, rows: TypedRows, id: ExpressionId, first: Taken): Taken | null {
+    let work = new Expressions();
+    return work.supplied(frame, rows, id, first);
 }
 
 export function expression(frame: mut<Frame>, rows: TypedRows, id: ExpressionId): Taken | null {

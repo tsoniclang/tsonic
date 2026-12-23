@@ -6,7 +6,7 @@ import type { Reports } from "../diagnostics/reports.js";
 import { parameters } from "../names/inputs.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import { kindFloat64, kindInt32 } from "../types/domains.js";
+import { kindFloat64, kindInt32, kindNever } from "../types/domains.js";
 import type { TypedRows } from "./body.js";
 import { PartialCall } from "./callee.js";
 import { DeclaredCall, type Invocation, LiteralInput } from "./calls.js";
@@ -54,6 +54,8 @@ export class Solution {
             remaining -= 1;
             const value = rows.expressions.at(this.typed.at(remaining));
             if (is<Faulty>(value.meaning)) return false;
+            // A value that never arrives says nothing about its type.
+            if (context.headers.types().kind(value.type).same(kindNever)) continue;
             const input = call.input(context, i);
             if (!solution.match(context, input, value.type, node, reports)) {
                 this.conflict(context, call, i, node, reports);
