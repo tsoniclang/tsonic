@@ -6,12 +6,14 @@ import { issueACCESS01, issueACCESS02, issueACCESS03, issueARROW02, issueEXTERNA
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { LocalValue, ParameterValue } from "../names/symbol.js";
+import type { DeclarationId } from "../names/declaration.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { Literal } from "../syntax/leaves.js";
 import type { NodeId } from "../syntax/node.js";
 import type { TypeId, TypeList, TypeRow } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
+import { Unresolved } from "./returned.js";
 
 // What the trials of one function have shown.
 export class Trials {
@@ -19,10 +21,26 @@ export class Trials {
     private steps: PairIndex;
     // By the end of a path and the signature: 1 if the body fits.
     private answers: PairIndex;
+    // The function whose result this check needs first.
+    private missing: Unresolved | null;
 
     constructor() {
         this.steps = new PairIndex();
         this.answers = new PairIndex();
+        this.missing = null;
+    }
+
+    // Ends the check, with everything that is tried around this place.
+    need(this: mut<Trials>, site: NodeId, declaration: DeclarationId, reports: mut<Reports>): void {
+        if (reports.suspend()) this.missing = new Unresolved(site, declaration);
+    }
+
+    // What the check that has just ended needs. Its findings do not count.
+    unresolved(this: mut<Trials>, reports: mut<Reports>): Unresolved | null {
+        const missing = this.missing;
+        this.missing = null;
+        if (missing !== null) reports.resume();
+        return missing;
     }
 
     private step(this: mut<Trials>, from: uint32, token: uint32): uint32 {

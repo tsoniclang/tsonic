@@ -222,7 +222,8 @@ export class HeaderTasks {
     }
 
     refuseResult(this: mut<HeaderTasks>, id: DeclarationId): void { this.rows.refuseResult(id); }
-    openResult(id: DeclarationId): boolean { return this.rows.waits(id); }
+    // Whether the body of the function still has to say the result.
+    waitsForResult(id: DeclarationId): boolean { return this.rows.waits(id); }
 
     private collectContracts(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         return this.members.contracts.collect(bindings, this.table, this.signatures, id.position, reports);

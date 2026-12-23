@@ -302,7 +302,7 @@ export class Ledger {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
             if (!direct && this.storage.closed(end.region)) continue;
-            const next = new Reached(this.below(end.region, step, content.owned(), shifted), end.way.seen(arm));
+            const next = new Reached(this.below(end.region, reach.type, step, content.owned(), shifted), end.way.seen(arm));
             exchangeRow(reach.ends, position, next);
         }
         reach.type = stepType(step);
@@ -328,8 +328,9 @@ export class Ledger {
         }
     }
 
-    private below(this: mut<Ledger>, region: RegionId, step: Step, owned: boolean, shifted: boolean): RegionId {
-        if (is<FieldStep>(step)) return this.storage.field(region, step.position, step.type, owned);
+    // `owner` is the type that has the step.
+    private below(this: mut<Ledger>, region: RegionId, owner: TypeId, step: Step, owned: boolean, shifted: boolean): RegionId {
+        if (is<FieldStep>(step)) return this.storage.part(region, owner, step, owned);
         if (is<SharedStep>(step)) return this.storage.shared(region, step);
         if (is<ElementStep>(step)) {
             const index = step.index;

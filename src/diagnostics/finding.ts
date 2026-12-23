@@ -95,6 +95,10 @@ export class Finding {
         return new Finding(span, code, new RelatedTrail(first, move(trail)));
     }
 
+    static explained(detail: Unavailable, span: Span, first: Span, trail: owned<List<Span>>): Finding {
+        return new Finding(span, detail, new RelatedTrail(first, move(trail)));
+    }
+
     static fault(span: Span, first: Span, trail: owned<List<Span>>, fault: EvaluationFault): Finding {
         return new Finding(span, new FaultReport(issueCONST04.diagnostic, fault), new RelatedTrail(first, move(trail)));
     }

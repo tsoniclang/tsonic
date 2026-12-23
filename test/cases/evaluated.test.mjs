@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { current } from "./current.mjs";
 import { projectOf, readCases } from "./read.mjs";
 
-const groups = ["lists", "loops", "maps", "slices", "text", "records", "unions"];
+const groups = ["lists", "loops", "maps", "slices", "text", "records", "unions", "results"];
 const quoted = value => JSON.stringify(value);
 
 // A literal with this type, or null if the type is not a plain one.

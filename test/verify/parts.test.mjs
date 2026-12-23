@@ -73,13 +73,13 @@ const shared = (name, members, type = int) => ({ shared: name, type, members });
 
 test("a common field is apart from another one, and from a field that it cannot be", () => {
     // `x` is field 1 of a pair and field 0 of the small class.
-    const x = shared("x", [[pair, 1], [small, 0]]), y = shared("y", [[pair, 0], [small, 1]]), first = shared("w", [[pair, 0], [small, 0]]), open = shared("w", [[pair, 0], [small, null]]);
+    const x = shared("x", [[pair, 1], [small, 0]]), y = shared("y", [[pair, 0], [small, 1]]), first = shared("w", [[pair, 0], [small, 0]]), open = shared("w", [[pair, 0], [small, null]]), unknown = shared("w", [[pair, null], [small, 0]]);
     const both = (one, other, second = int) => lending.check({ slots: [{ kind: "input", type: either, content: "mut" }, loan(int, "mut"), loan(second, "mut")],
         operations: [lend(1, [0, "*", ...one], "mut"), lend(2, [0, "*", ...other], "mut"), call(0, [1, 2])] });
     const excluded = ["ACCESS03 1 0"], arm = (type, field) => [{ arm: type }, field];
     assert.deepEqual([both([x], [y]), both([x], [x]), both([x], [], either)], [[], excluded, excluded]);
     assert.deepEqual([both([x], arm(pair, 1)), both([x], arm(small, 0)), both([first], arm(pair, 1))], [excluded, excluded, []]);
-    assert.deepEqual([both(arm(pair, 1), [x]), both(arm(pair, 1), [first]), both(arm(pair, 1), [open])], [excluded, [], excluded]);
+    assert.deepEqual([both(arm(pair, 1), [x]), both(arm(pair, 1), [first]), both(arm(pair, 1), [open]), both(arm(pair, 1), [unknown])], [excluded, [], [], excluded]);
 });
 
 test("a change of the whole breaks the loan of a common field, and one of a neighbour does not", () => {

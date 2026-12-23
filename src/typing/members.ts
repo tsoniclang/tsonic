@@ -18,7 +18,7 @@ import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import { Scalar } from "../types/value.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
-import { type ExpressionId, Faulty, Projection, Rights, type TypedExpression, View, type Meaning, Read } from "./expressions.js";
+import { type ExpressionId, Faulty, FieldAt, Projection, Rights, type TypedExpression, View, type Meaning, Read } from "./expressions.js";
 import { faulty } from "./findings.js";
 import type { LocalId } from "./locals.js";
 import { leftOutMember } from "./overloads.js";
@@ -160,7 +160,8 @@ export class SelectField implements ImplicitlyCopyable {
             const access = around(context, rows, value);
             const type = types.argument(value.type, position);
             const own = access.project(access.site, ownedPassing, false);
-            return rows.expression(this.node, type, new Projection(base, null, position, null, own));
+            const at = new FieldAt(null, position, rows.places.field(written));
+            return rows.expression(this.node, type, new Projection(base, at, null, own));
         }
         const shared = sharedField(context, rows, new WrittenField(this.node, this.name), base, reports);
         if (shared !== null || reports.stopped()) return shared;
@@ -179,6 +180,7 @@ export class SelectField implements ImplicitlyCopyable {
         if (type === null) return null;
         const access = around(context, rows, value).project(site, new PassingMode(header.access), declaration.frozen);
         const slot = bindings.fieldPosition(header.owner, field);
-        return rows.expression(this.node, type, new Projection(base, field, slot, null, access));
+        const at = new FieldAt(field, slot, rows.places.field(written));
+        return rows.expression(this.node, type, new Projection(base, at, null, access));
     }
 }

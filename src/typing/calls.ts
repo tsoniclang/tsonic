@@ -190,6 +190,10 @@ export class Invocation implements ImplicitlyCopyable {
         reports: mut<Reports>): DeclaredCall | PartialCall | null {
         const syntax = context.bindings.syntax();
         const definition = context.bindings.definition(id);
+        if (context.headers.openResult(id)) {
+            context.trials.need(this.call, id, reports);
+            return null;
+        }
         const header = context.headers.at(id);
         if (!is<CallableHeader>(header)) {
             const type = context.headers.typeAt(definition);
