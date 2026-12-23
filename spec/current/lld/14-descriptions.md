@@ -287,13 +287,14 @@ The facts are shortened to what is special.
 
 ## 10. Files and tests
 
-| File in tsonic/src | State | Owns | Excludes |
-| --- | --- | --- | --- |
-| source/facts | planned | `Fact` as a union, one class for each row of section 4 | careful values |
-| project/descriptions | planned | the form of an answer, limits, the place of each id | meaning of a fact |
-| signatures/external | revised | the contract of an operation | who stated a fact |
-| signatures/categories | planned | what follows from the category of a class | layout |
-| signatures/conformance | planned | external suppliers of requirements, in the mechanism that exists | a second search |
+| File in tsonic/src | Owns | Excludes |
+| --- | --- | --- |
+| source/facts (not written yet) | `Fact` as a union, one class for each row of section 4 | careful values |
+| project/descriptions (not written yet) | the form of an answer, limits, the place of each id | meaning of a fact |
+| signatures/categories (not written yet) | what follows from the category of a class | layout |
+| signatures/conformance (not written yet) | external suppliers of requirements, in the mechanism that exists | a second search |
+
+`signatures/external` exists and changes: it makes the contract of an operation and does not know who stated a fact.
 
 | Test | Shows |
 | --- | --- |
