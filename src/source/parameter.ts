@@ -1,5 +1,5 @@
 import { is, type ImplicitlyCopyable } from "../platform/core.js";
-import { validLabel } from "../platform/text.js";
+import { validLabel } from "../platform/strings.js";
 import { type Callback, callbackNamed, type Write, writeNamed } from "./provider-effects.js";
 
 export class ExcludeSignedMinimum implements ImplicitlyCopyable {}

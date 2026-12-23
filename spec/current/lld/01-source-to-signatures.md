@@ -53,6 +53,24 @@ File names below are relative to `src` and omit `.ts`. The last column gives a b
 | source/parameter | Normal and failure writes, retention, callback and condition, with obligation only on a residual condition | accepting unchecked parameter text as evidence |
 | source/provider-effects | Write, callback and operation effects including failure, affinity and reentry | deriving effects of source bodies |
 
+**Modules of the platform.** Text, bytes, exact arithmetic and growing lists come from `platform`. A module in this table has no file in `src`. `bootstrap/declarations.mjs` declares it, and a backend supplies its functions. So it declares only what the source uses.
+
+| Module | Functions |
+| --- | --- |
+| core | the types and operations of `tsonic/core` and `Error`, the test of a `uint32` that JavaScript supplied, and the refusal of a wrong position |
+| list | a growing list: count, read, edit, append, replace, exchange, swap, remove the last row |
+| names | texts with dense positions |
+| words | the hash of a pair of positions |
+| strings | comparison, length, slices and search in UTF-16 units |
+| unicode | the classes of characters in names, and building a text |
+| wide | integers without a size limit |
+| ieee | the bits of a float |
+| input | the bytes and the size of a source that the caller supplies |
+| choice | one of two values, for the result of `utf8` |
+| utf8 | decoding a source, or the reason why it cannot be decoded |
+
+`platform` also has three files in `src`: `bits` for the two halves of a 64-bit number, `text` for a source text, and `vocabulary` for the names of the texts in a result.
+
 The catalog keeps its key when discovery takes a unit. Two instances may use the same module name. A logical path resolves imports and the diagnostic path is displayed to the user. Neither substitutes for the key.
 
 ## 3. Diagnostics

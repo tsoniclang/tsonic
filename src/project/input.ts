@@ -7,7 +7,7 @@ import { isLeft, leftValue, rightValue } from "../platform/choice.js";
 import { isUint32, move, type mut, type uint32 } from "../platform/core.js";
 import { byteWidth, holdBytes } from "../platform/input.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
-import { validLabel } from "../platform/text.js";
+import { validLabel } from "../platform/strings.js";
 import { decodeSource } from "../platform/utf8.js";
 import { AdmittedProject, Catalog, type Route, Selection } from "../source/catalog.js";
 import { type AnalysisLimits, type EvaluationLimits, ProjectLimits, type SourceLimits } from "../source/limits.js";
