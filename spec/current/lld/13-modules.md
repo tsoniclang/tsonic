@@ -234,12 +234,13 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 
 **Tried with the compiler of today** (prototypes outside the repository): a project and a library with files for two targets; the layout of section 3 with five tools; library names of npm, .NET, Rust and Mojo as texts; described modules in memory with classes, methods and constructors; a handle held by two library objects and one object of the program; C# and CIL in one NativeAOT program. The second target was a stand-in that ran on JavaScript.
 
-**Decided on 2026-12-23:** files of a target beside each other is the default and can be changed; the settings are in `package.json`; `tsonic build` only translates.
+**Decided on 2026-12-23:** files of a target beside each other is the default and can be changed; `tsonic build` only translates.
 
 **To decide:**
 1. The prefix of the shared library for text, lists and maps.
 2. On JavaScript, whether `"fs"` without a prefix is Node's own module.
 3. Whether Tsonic packages are installed from npm for every target.
+4. Whether the settings are in `package.json`, as proposed.
 
 ## 11. Changes to the specification
 
