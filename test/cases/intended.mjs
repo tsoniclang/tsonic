@@ -43,6 +43,7 @@ const left = "0.2.0 accepts it. The test of a union ends the duty only for the c
 const tasks = "0.2.0 has no `main` that gives a task (low-level design 15).";
 const result = "0.2.0 has no `main` that gives a task, and names only the kind of the result in ENTRY02 (low-level design 15).";
 const indexes = "0.2.0 has no `Indexed` (low-level design 15, section 1).";
+const inferred = "0.2.0 needs a written result for an arrow without an expected type. The body gives it (low-level design 20, section 8).";
 const unknowns = "0.2.0 has no `Unknown` (low-level design 15, section 6).";
 const nested = "0.2.0 ends such classes with the work. The number of instances has a ceiling of its own (high-level design, section 11).";
 const contextual = "closures/contextual-calls:";
@@ -234,6 +235,9 @@ export const intended = new Map([
     ...["a-method-of-an-interface", "a-function-value"].map(name => ["concurrency/one-thread:" + name,
         "0.2.0 relates the use in the arrow. The related place is the declaration of what is lent (high-level design, section 11)."]),
     ["concurrency/one-thread:an-unknown-value", unknowns],
+    ...["closures/arrow-context:missing-invalid-arrow-context-never-1", "closures/contextual-calls:arrow-waits-5",
+        "concurrency/async-arrows:nothing-says-it", "ownership/idle-owners:an-arrow-that-can-change-it",
+        "syntax/names:call-of-name-4"].map(name => [name, inferred]),
     ...["loan-inside-input-1", "loan-inside-input-2"].map(name => [threads + name,
         "0.2.0 reports SUSPEND03. The body keeps the input, and the place is its declaration (low-level design 09, section 9)."]),
     ["loans/absent-arms:arm-of-choice-1", hooks],

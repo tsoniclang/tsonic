@@ -1,0 +1,155 @@
+{
+  "rules": [
+    {
+      "rule": "Arrows and functions whose results are not written",
+      "cases": [
+        {
+          "name": "an-arrow-calls-a-later-function",
+          "source": [
+            "export function run(): int32 { const f = (x: int32) => later(x); return f(1); }",
+            "function later(x: int32) { return x + 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "an-arrow-calls-an-earlier-function",
+          "source": [
+            "function earlier(x: int32) { return x + 1; }",
+            "export function run(): int32 { const f = (x: int32) => earlier(x); return f(1); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "an-argument-calls-a-later-function",
+          "source": [
+            "function use<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(arg: T, f: (x: T) => U): origins<U, f> { return f(arg); }",
+            "export function run(): int32 { return use(5, x => later(x)); }",
+            "function later(x: int32) { return x + 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6 }]
+        },
+        {
+          "name": "an-argument-calls-an-earlier-function",
+          "source": [
+            "function later(x: int32) { return x + 1; }",
+            "function use<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(arg: T, f: (x: T) => U): origins<U, f> { return f(arg); }",
+            "export function run(): int32 { return use(5, x => later(x)); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6 }]
+        },
+        {
+          "name": "a-later-function-is-the-argument",
+          "source": [
+            "function use<T extends ImplicitlyCopyable, U extends ImplicitlyCopyable>(arg: T, f: (x: T) => U): origins<U, f> { return f(arg); }",
+            "export function run(): int32 { return use(5, later); }",
+            "function later(x: int32) { return x + 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6 }]
+        },
+        {
+          "name": "an-arrow-chooses-with-a-later-function",
+          "source": [
+            "function on<U extends ImplicitlyCopyable>(call: (a: string) => U): origins<U, call> { return call(\"a\"); }",
+            "function on<U extends ImplicitlyCopyable>(a: int32, call: (a: int32) => U): origins<U, call> { return call(a); }",
+            "export function run(): int32 { const s = on(1, a => later(a)); return on(a => a) === \"a\" ? s : 0; }",
+            "function later(x: int32) { return x + 1; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "a-circle-through-an-arrow",
+          "source": [
+            "function a() { const f = () => b(); return f(); }",
+            "function b() { return a(); }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "RESULT01", "at": "a", "start": 9, "end": 10, "related": [{ "at": "b()", "start": 31, "end": 34 }, { "at": "a()", "start": 72, "end": 75 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "The inputs of a call come before its result",
+      "cases": [
+        {
+          "name": "too-many-arguments",
+          "source": [
+            "class C { constructor() { } private a() { return this.a(1); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL02", "at": "this.a(1)", "start": 49, "end": 58, "related": [{ "at": "a", "start": 36, "end": 37 }] }
+          ]
+        },
+        {
+          "name": "an-argument-of-another-type",
+          "source": [
+            "class C { constructor() { } private a(x: string) { return this.a(1); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "1", "start": 65, "end": 66, "related": [{ "at": "x: string", "start": 38, "end": 47 }] }
+          ]
+        },
+        {
+          "name": "type-arguments-for-none",
+          "source": [
+            "class C { constructor() { } private a() { return this.a<int32>(); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "SIG03", "at": "<int32>", "start": 55, "end": 62, "related": [{ "at": "a", "start": 36, "end": 37 }] }
+          ]
+        },
+        {
+          "name": "the-types-of-the-receiver",
+          "source": [
+            "class Box<T extends ImplicitlyCopyable> { private v: T; constructor(v: T) { this.v = v; } go(o: Box<int32>): boolean { return o.b(3); } private b(x: T) { return this.c(x); } private c(x: T) { return true; } }",
+            "export function run(): int32 { return new Box<string>(\"a\").go(new Box<int32>(1)) ? 1 : 2; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1 }]
+        },
+        {
+          "name": "the-wrong-type-for-the-receiver",
+          "source": [
+            "class Box<T extends ImplicitlyCopyable> { private v: T; constructor(v: T) { this.v = v; } go(o: Box<int32>): boolean { return o.b(\"a\"); } private b(x: T) { return this.go(new Box<int32>(1)); } }",
+            "export function run(): int32 { return 1; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "CALL03", "at": "\"a\"", "start": 130, "end": 133, "related": [{ "at": "x: T", "start": 148, "end": 152 }] }
+          ]
+        },
+        {
+          "name": "an-argument-that-is-moved",
+          "source": [
+            "function f(x: owned<string[]>, y: int32) { return y; }",
+            "export function run(): int32 { const a: string[] = [\"a\"]; return f(move(a), 2); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        }
+      ]
+    }
+  ]
+}

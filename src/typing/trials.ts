@@ -1,19 +1,28 @@
-import { IdList } from "../base/id-list.js";
+import { Id } from "../base/id.js";
 import { PairIndex } from "../base/pair-index.js";
+import { TextIndex } from "../base/text-index.js";
 import { issueACCESS01, issueACCESS02, issueACCESS03, issueARROW02, issueEXTERNAL01, issueEXTERNAL02, issueFIELD02,
     issueFIELD03, issueFIELD06, issueLOAN01, issueLOAN02, issueLOCAL01, issueLOCAL02, issueLOCAL03, issueMOVE01, issueMOVE02,
     issueUNSAFE01, issueUNSAFE02, issueUNSAFE03 } from "../diagnostics/codes.js";
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { LocalValue, ParameterValue } from "../names/symbol.js";
 import type { DeclarationId } from "../names/declaration.js";
-import type { Bindings } from "../names/scopes.js";
-import { Error, is, move, type mut, type uint32 } from "../platform/core.js";
-import { Literal } from "../syntax/leaves.js";
+import { Error, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
-import type { TypeId, TypeList, TypeRow } from "../types/type-rows.js";
-import type { TypedRows } from "./body.js";
+import type { ParameterList, PassingMode, TypeId, TypeRow } from "../types/type-rows.js";
 import { Unresolved } from "./returned.js";
+
+function token(access: PassingMode): uint32 {
+    if (access.owned()) return 0;
+    return access.mutable() ? 2 : 1;
+}
+
+// What the `return` statements of a body give, without a task. Null if every way throws.
+export class BodyType implements ImplicitlyCopyable {
+    readonly type: TypeId | null;
+
+    constructor(type: TypeId | null) { this.type = type; }
+}
 
 // What the trials of one function have shown.
 export class Trials {
@@ -21,12 +30,17 @@ export class Trials {
     private steps: PairIndex;
     // By the end of a path and the signature: 1 if the body fits.
     private answers: PairIndex;
+    // By the end of a path through the inputs: what the body gives.
+    private results: PairIndex;
+    private texts: TextIndex;
     // The function whose result this check needs first.
     private missing: Unresolved | null;
 
     constructor() {
         this.steps = new PairIndex();
         this.answers = new PairIndex();
+        this.results = new PairIndex();
+        this.texts = new TextIndex(0xffff_ffff);
         this.missing = null;
     }
 
@@ -43,15 +57,36 @@ export class Trials {
         return missing;
     }
 
-    private step(this: mut<Trials>, from: uint32, token: uint32): uint32 {
+    step(this: mut<Trials>, from: uint32, token: uint32): uint32 {
         const next = this.steps.count() + 1;
         return this.steps.insert(from, token, next) ?? next;
     }
 
-    path(this: mut<Trials>, arrow: NodeId, names: TypeList): uint32 {
-        let end = this.step(0, arrow.position);
-        for (let i: uint32 = 0; i < names.count(); i += 1) end = this.step(end, names.at(i).position);
+    text(this: mut<Trials>, value: string): uint32 {
+        const text = this.texts.intern(value);
+        if (text === null) throw new Error("Too many known texts");
+        return text;
+    }
+
+    // The path goes on through what the body gets and how its result leaves it.
+    opened(this: mut<Trials>, path: uint32, inputs: ParameterList, access: PassingMode): uint32 {
+        let end = this.step(path, token(access));
+        for (let slot: uint32 = 0; slot < inputs.types().count(); slot += 1) {
+            end = this.step(end, inputs.types().at(slot).position);
+            end = this.step(end, token(inputs.access(slot)));
+        }
         return end;
+    }
+
+    given(path: uint32): BodyType | null {
+        const known = this.results.lookup(path, 0);
+        if (known === null) return null;
+        return new BodyType(known === 0 ? null : new Id<TypeRow>(known - 1));
+    }
+
+    give(this: mut<Trials>, path: uint32, body: BodyType): void {
+        const type = body.type;
+        this.results.insert(path, 0, type === null ? 0 : type.position + 1);
     }
 
     answer(path: uint32, type: TypeId): boolean | null {
@@ -62,22 +97,6 @@ export class Trials {
     record(this: mut<Trials>, path: uint32, type: TypeId, fits: boolean): void {
         this.answers.insert(path, type.position, fits ? 1 : 0);
     }
-}
-
-// The types of the names from outside, or null if the answer can depend on more than them.
-export function outerTypes(bindings: Bindings, rows: TypedRows, arrow: NodeId): TypeList | null {
-    let types = new IdList<TypeRow>();
-    for (let i: uint32 = 0; i < bindings.captureCount(arrow); i += 1) {
-        const use = bindings.capture(arrow, i);
-        // `this` has one type in a function.
-        if (is<Literal>(bindings.syntax().production(use.occurrence))) continue;
-        const value = bindings.value(use.occurrence);
-        if (!is<LocalValue>(value) && !is<ParameterValue>(value)) throw new Error("Expected a captured local");
-        const local = rows.locals.resolve(value);
-        if (local === null || rows.known.local(rows.expressions, local) !== null) return null;
-        types.append(rows.locals.at(local).type);
-    }
-    return move(types);
 }
 
 // These depend on what is allowed, and the types fit.

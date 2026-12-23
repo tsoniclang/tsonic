@@ -74,7 +74,7 @@ export const sources = [
     "types/origin-projection.ts", "types/origins.ts", "types/patterns.ts", "types/records.ts", "types/relations.ts",
     "types/requirements.ts", "types/sequences.ts", "types/steps.ts", "types/substitution.ts", "types/type-names.ts", "types/type-text.ts",
     "types/type-rows.ts", "types/unions.ts", "types/value.ts",
-    "typing/alternatives.ts", "typing/application.ts", "typing/arrays.ts", "typing/arrows.ts",
+    "typing/alternatives.ts", "typing/application.ts", "typing/arrays.ts", "typing/arrow-results.ts", "typing/arrows.ts",
     "typing/assignment.ts", "typing/attempt.ts", "typing/body.ts", "typing/bounds.ts", "typing/callables.ts",
     "typing/callee.ts", "typing/calling.ts", "typing/calls.ts", "typing/candidates.ts", "typing/captures.ts", "typing/check.ts",
     "typing/coalesce.ts", "typing/conditions.ts", "typing/construction.ts", "typing/context.ts",
