@@ -1,0 +1,156 @@
+{
+  "rules": [
+    {
+      "rule": "a generic function reached directly and through a re-export keeps both callback environments",
+      "cases": [
+        {
+          "name": "generic-map-direct-and-reexport",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "app/entry.ts",
+              "text": [
+                "import { mapChosen as directMap } from \"./engine.js\";",
+                "import { mapThroughBridge as bridgeMap, relay } from \"./bridge.js\";",
+                "",
+                "function step(value: int32, gain: int32): int32 {",
+                "    const inner = (n: int32): int32 => n * 2 + gain;",
+                "    return inner(value);",
+                "}",
+                "",
+                "export function f(first: int32, second: int32, mode: int32): int32 {",
+                "    const offset = step(mode, 3);",
+                "    const direct = directMap(",
+                "        first,",
+                "        second,",
+                "        mode > 1,",
+                "        (value: int32): int32 => value + offset",
+                "    );",
+                "    const bridged = bridgeMap(",
+                "        second,",
+                "        first,",
+                "        mode === 0,",
+                "        (value: int32): int32 => value - offset",
+                "    );",
+                "    return relay(direct) * 10 + bridged;",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "bridge",
+              "logical": "bridge.ts",
+              "path": "app/bridge.ts",
+              "text": [
+                "export { mapChosen as mapThroughBridge } from \"./engine.js\";",
+                "export function relay(base: int32): int32 { return base + 1; }"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "engine",
+              "logical": "engine.ts",
+              "path": "app/engine.ts",
+              "text": [
+                "export function unused(): int32 { return 99; }",
+                "",
+                "export function mapChosen<T>(",
+                "    left: T,",
+                "    right: T,",
+                "    second: boolean,",
+                "    map: (value: T) => int32",
+                "): int32 {",
+                "    if (second) return map(right);",
+                "    return map(left);",
+                "}"
+              ]
+            }
+          ],
+          "roots": [["app", "entry"]],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call": "f", "with": [2, 5, 0], "gives": 59},
+            {"call": "f", "with": [2, 5, 1], "gives": 80},
+            {"call": "f", "with": [2, 5, 2], "gives": 128}
+          ]
+        },
+        {
+          "name": "generic-map-reordered-declarations-and-aliases",
+          "modules": [
+            {
+              "instance": "app",
+              "module": "bridge",
+              "logical": "bridge.ts",
+              "path": "app/bridge.ts",
+              "text": [
+                "export function relay(base: int32): int32 { return base + 1; }",
+                "export { mapChosen as mapThroughBridge } from \"./engine.js\";"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "engine",
+              "logical": "engine.ts",
+              "path": "app/engine.ts",
+              "text": [
+                "export function unused(): int32 { return 99; }",
+                "export function mapChosen<T>(",
+                "    left: T,",
+                "    right: T,",
+                "    second: boolean,",
+                "    map: (value: T) => int32",
+                "): int32 {",
+                "    if (second) return map(right);",
+                "    return map(left);",
+                "}"
+              ]
+            },
+            {
+              "instance": "app",
+              "module": "entry",
+              "logical": "entry.ts",
+              "path": "app/entry.ts",
+              "text": [
+                "import { mapChosen as viaEngine } from \"./engine.js\";",
+                "import { mapThroughBridge as viaBridge, relay as bump } from \"./bridge.js\";",
+                "",
+                "export function f(first: int32, second: int32, mode: int32): int32 {",
+                "    const offset = step(mode, 3);",
+                "    const direct = viaEngine(",
+                "        first,",
+                "        second,",
+                "        mode > 1,",
+                "        (value: int32): int32 => value + offset",
+                "    );",
+                "    const bridged = viaBridge(",
+                "        second,",
+                "        first,",
+                "        mode === 0,",
+                "        (value: int32): int32 => value - offset",
+                "    );",
+                "    return bump(direct) * 10 + bridged;",
+                "}",
+                "",
+                "function step(value: int32, gain: int32): int32 {",
+                "    const inner = (n: int32): int32 => n * 2 + gain;",
+                "    return inner(value);",
+                "}"
+              ]
+            }
+          ],
+          "roots": [["app", "entry"]],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [
+            {"call": "f", "with": [2, 5, 0], "gives": 59},
+            {"call": "f", "with": [2, 5, 1], "gives": 80},
+            {"call": "f", "with": [2, 5, 2], "gives": 128}
+          ]
+        }
+      ]
+    }
+  ]
+}
