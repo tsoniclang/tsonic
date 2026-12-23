@@ -1,0 +1,60 @@
+{
+  "rules": [
+    {
+      "rule": "a constructor that fills a field through a call keeps to the origins of its fields",
+      "cases": [
+        { "name": "a-local-in-a-list",
+          "source": [
+            "export class N { m: (() => int32)[]; constructor() { this.m = []; const n = new Shared<int32>(1); this.m.add(() => n.value); } }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"() => n.value","start":109,"end":122,"related":[{"at":"const n = new Shared<int32>(1);","start":66,"end":97}] }] },
+        { "name": "a-local-in-a-map",
+          "source": [
+            "export class N { m: Map<int32, () => int32>; constructor() { this.m = new Map<int32, () => int32>(); const n = new Shared<int32>(1); this.m.set(1, () => n.value); } }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"() => n.value","start":147,"end":160,"related":[{"at":"const n = new Shared<int32>(1);","start":101,"end":132}] }] },
+        { "name": "another-input",
+          "source": [
+            "export class N { m: origins<(() => int32)[], m>; constructor(m: owned<(() => int32)[]>, k: owned<() => int32>) { this.m = move(m); this.m.add(move(k)); } }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"move(k)","start":142,"end":149,"related":[{"at":"k: owned<() => int32>","start":88,"end":109}] }] },
+        { "name": "in-a-nested-list",
+          "source": [
+            "export class N { m: { all: (() => int32)[] }; constructor() { this.m = { all: [] }; const n = new Shared<int32>(1); this.m.all.add(() => n.value); } }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"() => n.value","start":131,"end":144,"related":[{"at":"const n = new Shared<int32>(1);","start":84,"end":115}] }] },
+        { "name": "the-origin-reaches-the-caller",
+          "source": [
+            "class N { m: (() => int32)[]; constructor(k: owned<() => int32>) { this.m = []; this.m.add(move(k)); } }",
+            "export function run(): N { const n = new Shared<int32>(1); return new N(() => n.value); }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"new N(() => n.value)","start":171,"end":191,"related":[{"at":"const n = new Shared<int32>(1);","start":132,"end":163}] }] },
+        { "name": "both-inputs-are-named",
+          "source": [
+            "class N { m: origins<(() => int32)[], m | k>; constructor(m: owned<(() => int32)[]>, k: owned<() => int32>) { this.m = move(m); this.m.add(move(k)); } }",
+            "export function run(n: int32): int32 { const a = new N([() => 1], () => 2); return n + a.m[0]() + a.m[1](); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[3],"gives":6}] }
+      ]
+    },
+    {
+      "rule": "the origins of a map with an open type can be named",
+      "cases": [
+        { "name": "for-a-result-and-a-field",
+          "source": [
+            "function keep<T>(items: owned<Map<int32, T>>): origins<Map<int32, T>, items> { return move(items); }",
+            "class Table<T> { m: origins<Map<int32, T>, m | k>; constructor(m: owned<Map<int32, T>>, k: owned<T>) { this.m = move(m); this.m.set(1, move(k)); } }",
+            "export function run(n: int32): int32 { const a = new Table<() => int32>(keep(new Map<int32, () => int32>()), () => n); const b = new Table<int32>(keep(new Map<int32, int32>()), n); return int32(a.m.count) + (b.m.get(1) ?? 0); }"],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{"call":"run","with":[4],"gives":5}] },
+        { "name": "another-input-in-the-field",
+          "source": [
+            "export class Table { m: origins<Map<int32, () => int32>, m>; constructor(m: owned<Map<int32, () => int32>>, k: owned<() => int32>) { this.m = move(m); this.m.set(1, move(k)); } }"],
+          "library": true,
+          "refused": [{ "code":"ORIGIN02","at":"move(k)","start":165,"end":172,"related":[{"at":"k: owned<() => int32>","start":108,"end":129}] }] }
+      ]
+    }
+  ]
+}

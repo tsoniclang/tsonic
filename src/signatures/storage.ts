@@ -110,6 +110,11 @@ class Frame {
     }
 }
 
+// Whether the types of its fields go into the table: with arguments they are not the written ones, and the paths of loans need them.
+function listed(types: Types, type: TypeId): boolean {
+    return types.argumentCount(type) !== 0 || !types.layouts.empty(types.nominalOwner(type));
+}
+
 function fieldSite(bindings: Bindings, id: DeclarationId): Span {
     const syntax = bindings.syntax();
     const field = bindings.definition(id);
@@ -191,7 +196,7 @@ export class Storage {
         let seen = new PairIndex();
         for (let index: uint32 = 0; index < count; index += 1) {
             const type = new Id<TypeRow>(index);
-            if (types.kind(type).same(kindNominal) && types.argumentCount(type) !== 0 && !types.open(type)) pending.append(type);
+            if (types.kind(type).same(kindNominal) && !types.open(type) && listed(types, type)) pending.append(type);
         }
         while (pending.count() !== 0) {
             const type = pending.pop();
@@ -207,7 +212,7 @@ export class Storage {
                 const width = types.partCount(type);
                 if (!reports.admitWork(chargePublication, width, origin)) return false;
                 for (let slot: uint32 = 0; slot < width; slot += 1) pending.append(types.part(type, slot));
-            } else if (kind.same(kindNominal) && types.argumentCount(type) !== 0) {
+            } else if (kind.same(kindNominal) && listed(types, type)) {
                 const owner = types.nominalOwner(type);
                 const width = bindings.fieldCount(owner);
                 if (!reports.admitWork(chargePublication, width, syntax.span(bindings.definition(owner)))) return false;

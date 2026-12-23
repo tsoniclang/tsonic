@@ -68,7 +68,32 @@ export function example(): int32 { return size({ width: 3, height: 4, name: "doo
 
 `has<{ width: int32 }>(shape)` asks the same for a type parameter without such a bound. Each type that a caller chooses has its own answer.
 
-A mistake is found where it was made. An error never appears inside a generic function because of the types a caller has chosen.
+A mistake in the body of a generic function is found in the body, also if nobody uses it. The type arguments do not choose other functions or overloads.
+
+Some rules depend on the type that a caller chooses: whether a value [must be finished](finish.md), and whether it [borrows from something](origins.md). These rules are checked again for each type. The error appears at the place in the body, and its related places name the call that chose the type.
+
+```ts fails ORIGIN02
+class Stack<T> {
+    items: T[];
+    constructor() { this.items = []; }
+
+    push(this: mut<Stack<T>>, item: owned<T>): void { this.items.add(move(item)); }
+}
+
+export function example(): void {
+    let numbers = new Stack<int32>();
+    numbers.push(1);
+    let steps = new Stack<() => int32>();
+    steps.push(() => 1);
+}
+```
+
+```errors
+push(this: mut<Stack<T>>, item: owned<T>): void { this.items.add(move(item)); }
+                                                                 ^ ORIGIN02 This value may outlive its backing storage or violate the declared origin.
+```
+
+A function value can borrow, and `push` would keep it longer than the call lasts. For `int32` the same class is right.
 
 ## Values of an unknown type
 
@@ -131,6 +156,21 @@ export function example(): int32 {
     return each([1, 2, 3], x => x * 2) + each(["a"], text => 1);
 }
 ```
+
+From a union a parameter gets what the other members leave.
+
+```ts run example(4) = 5
+function orElse<T extends Copyable>(value: T | null, other: T): origins<T, value | other> {
+    return value === null ? copy(other) : copy(value);
+}
+
+export function example(n: int32): int32 {
+    const found: int32 | null = n > 3 ? n : null;
+    return orElse(found, 0) + orElse(null, 1);    // T is int32 in both calls
+}
+```
+
+A call such as `orElse(null, null)` says nothing about `T` and is refused.
 
 The expected result is not used.
 
