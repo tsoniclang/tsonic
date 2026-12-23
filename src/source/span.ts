@@ -1,4 +1,4 @@
-import { invalidRange, isUint32, type ImplicitlyCopyable, type int32, type uint32 } from "../platform/core.js";
+import { invalidRange, type ImplicitlyCopyable, type int32, type uint32 } from "../platform/core.js";
 import type { ModuleKey } from "./project.js";
 import { fits } from "../base/range.js";
 
@@ -8,7 +8,7 @@ export class Span implements ImplicitlyCopyable {
     private readonly limit: uint32;
 
     constructor(key: ModuleKey, start: uint32, end: uint32) {
-        if (!isUint32(start) || !isUint32(end) || start > end) invalidRange("Invalid source span");
+        if (start > end) invalidRange("Invalid source span");
         this.source = key;
         this.begin = start;
         this.limit = end;

@@ -3,7 +3,7 @@ import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
 import { type DeclarationList, type DeclarationId, type Declaration } from "../names/declaration.js";
 import { IdList } from "../base/id-list.js";
-import { move, Error, invalidRange, isUint32, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
+import { move, Error, invalidRange, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { PairIndex } from "../base/pair-index.js";
 
@@ -105,7 +105,7 @@ export class ResultBinding {
 
     field(position: uint32, depth: uint32): DeclarationId {
         const origin = this.at(position);
-        if (this.fields === null || !isUint32(depth) || depth >= origin.fieldCount()) invalidRange("Invalid origin field");
+        if (this.fields === null || depth >= origin.fieldCount()) invalidRange("Invalid origin field");
         return this.fields.at(origin.offset + depth);
     }
 

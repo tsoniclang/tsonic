@@ -5,7 +5,7 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { issueBIND01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { Error, is, invalidRange, isUint32, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
+import { Error, is, invalidRange, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, replaceRow, rowAt, rowCount, type List } from "../platform/list.js";
 import { Constructor, Contract, Field, OperatorKey, Routine, TypeAlias } from "../syntax/declaration.js";
 import { contractClass, routineStaticMethod } from "../syntax/declaration-roles.js";
@@ -110,7 +110,7 @@ export class Members {
     fieldCount(owner: DeclarationId): uint32 { return this.counts.at(owner.position); }
 
     field(owner: DeclarationId, slot: uint32): DeclarationId {
-        if (!isUint32(slot) || slot >= this.fieldCount(owner)) invalidRange("Invalid field position");
+        if (slot >= this.fieldCount(owner)) invalidRange("Invalid field position");
         const position = this.fields.lookup(owner.position, slot);
         if (position === null) throw new Error("Missing field");
         return new Id<Declaration>(position);

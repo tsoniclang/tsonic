@@ -16,8 +16,5 @@ test("distinct exact pairs survive bucket collisions, resizing and duplicate ins
         assert.equal(index.lookup(value, value), null);
     }
     assert.equal(index.lookup(0xffffffff, 0xffffffff), 0xffffffff);
-    assert.throws(() => index.insert(0, 0, -1), RangeError);
-    assert.throws(() => index.lookup(0, 0x100000000), RangeError);
-    assert.throws(() => index.lookup(0.5, 0), RangeError);
     assert.equal(index.count(), 40_001);
 });

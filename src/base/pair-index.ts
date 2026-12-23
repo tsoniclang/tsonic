@@ -1,4 +1,4 @@
-import { Error, invalidRange, isUint32, type mut, type uint32 } from "../platform/core.js";
+import { Error, invalidRange, type mut, type uint32 } from "../platform/core.js";
 import { hashPair } from "../platform/words.js";
 import { Uint32Vector, zeros } from "./uint32-vector.js";
 
@@ -32,7 +32,6 @@ export class PairIndex {
     rightAt(row: uint32): uint32 { return this.rights.at(row); }
 
     lookup(left: uint32, right: uint32): uint32 | null {
-        if (!isUint32(left) || !isUint32(right)) invalidRange("Invalid pair key");
         const width = this.heads.count();
         if (width === 0) return this.search(left, right);
         let link = this.heads.at(bucket(left, right, width));
@@ -77,7 +76,6 @@ export class PairIndex {
     }
 
     insert(this: mut<PairIndex>, left: uint32, right: uint32, value: uint32): uint32 | null {
-        if (!isUint32(value)) invalidRange("Invalid pair value");
         const existing = this.lookup(left, right);
         if (existing !== null) return existing;
         const row = this.count();

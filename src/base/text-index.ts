@@ -1,4 +1,4 @@
-import { invalidRange, isUint32, type mut, type uint32 } from "../platform/core.js";
+import type { mut, uint32 } from "../platform/core.js";
 import { createNames, findName, internName, nameAt, nameCount, type Names } from "../platform/names.js";
 
 export class TextIndex {
@@ -6,7 +6,6 @@ export class TextIndex {
     private readonly limit: uint32;
 
     constructor(limit: uint32) {
-        if (!isUint32(limit)) invalidRange("Invalid text index limit");
         this.names = createNames();
         this.limit = limit;
     }
