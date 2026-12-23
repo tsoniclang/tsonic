@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Arrays](17-arrays.md) · [Libraries](16-our-libraries.md) · [Values](../VALUES.md)
 
-State: that text, `Map` and `Set` belong to the language was agreed with Jeswin on 2026-12-23. The operations are proposed, with the review of Codex (A-398). Nothing in this file is built.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Not built yet. A name or an operation that the text calls proposed can still change, in the design first.
 
 **Goal.** The full speed of the platform and the same result on every platform. If the two are in conflict, the result comes first, and the cost is written here.
 

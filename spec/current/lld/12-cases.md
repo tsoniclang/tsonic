@@ -120,7 +120,7 @@ An accepted library can have `calls`. They run in their order in one instance of
 
 Numbers up to 32 bits and floats are JSON numbers. A 64-bit integer is `{ "integer": "9007199254740993" }`. A float that JSON has no number for is `{ "float": "NaN" }`, also `Infinity`, `-Infinity` and `-0`. A fixed array is a list. `throws` is the name of the fault as in [CONST04](07-evaluation.md), for example `ZeroDivisor`. A `void` result is absent. An object cannot be an argument: the program makes it. A result that depends on order is best a number or text that the program builds step by step.
 
-The calls need a backend. The frontend alone has none, so its cases with calls agree in their check and the calls are counted as not run. The test of a backend runs the cases of `agreed.txt` that have calls and expects that all agree. For JavaScript this is `test/cases.test.mjs` in `tsonic-javascript`.
+The calls need a backend. The frontend alone has none, so its cases with calls agree in their check and the calls are counted as not run. The test of a backend runs the cases of `agreed.txt` that have calls and expects that all agree. For JavaScript this is `test/cases.test.mjs` in `tsonic-js`.
 
 ## 3. Where the expectations come from
 

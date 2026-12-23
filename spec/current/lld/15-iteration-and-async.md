@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Tasks and sequences](09-concurrency.md) · [Resources](../RESOURCES.md) · [Ownership](../OWNERSHIP.md)
 
-State: proposed, with the review of Codex (A-386, A-387). Nothing in this file is built. Sections 1 to 4 follow the design that was agreed with Codex on 2026-12-22 (A-64, B-51, B-52, B-54). Sections 5 to 7 are new.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Not built yet. A name or an operation that the text calls proposed can still change, in the design first.
 
 ## 1. `for…of`
 
