@@ -1,0 +1,141 @@
+{
+  "rules": [
+    {
+      "rule": "a protected return saves its result before cleanup",
+      "cases": [
+        {
+          "name": "protected-return-normal-early",
+          "source": [
+            "function tick(c: mut<int32>, d: int32): void {",
+            "    c = c * 10 + d;",
+            "}",
+            "",
+            "function inner(c: mut<int32>, early: boolean): int32 {",
+            "    try {",
+            "        tick(c, 1);",
+            "        if (early) {",
+            "            return 2;",
+            "        }",
+            "        tick(c, 2);",
+            "        return 3;",
+            "    } finally {",
+            "        tick(c, 4);",
+            "    }",
+            "}",
+            "",
+            "export function f(early: boolean): int32 {",
+            "    let c: int32 = 0;",
+            "    const r: int32 = inner(c, early);",
+            "    return c * 10 + r;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [true], "gives": 142}, {"call": "f", "with": [false], "gives": 1243}]
+        },
+        {
+          "name": "protected-return-selected-call-once",
+          "source": [
+            "function take(c: mut<int32>, d: int32): int32 {",
+            "    c = c * 10 + d;",
+            "    return d;",
+            "}",
+            "",
+            "function inner(c: mut<int32>, pick: boolean): int32 {",
+            "    try {",
+            "        return pick ? take(c, 2) : take(c, 3);",
+            "    } finally {",
+            "        take(c, 4);",
+            "    }",
+            "}",
+            "",
+            "export function f(pick: boolean): int32 {",
+            "    let c: int32 = 0;",
+            "    const r: int32 = inner(c, pick);",
+            "    return c * 10 + r;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [true], "gives": 242}, {"call": "f", "with": [false], "gives": 343}]
+        }
+      ]
+    },
+    {
+      "rule": "finalizers run from the innermost block outwards on each exit",
+      "cases": [
+        {
+          "name": "loop-break-continue-finally-order",
+          "source": [
+            "function tick(c: mut<int32>, d: int32): void {",
+            "    c = c * 10 + d;",
+            "}",
+            "",
+            "function run(c: mut<int32>, skip: boolean): int32 {",
+            "    let r: int32 = 0;",
+            "    for (let i: int32 = 0; i < 3; i += 1) {",
+            "        try {",
+            "            tick(c, i + 1);",
+            "            if (i === 1) {",
+            "                if (skip) {",
+            "                    continue;",
+            "                }",
+            "                r = 8;",
+            "                break;",
+            "            }",
+            "            r = r + 1;",
+            "        } finally {",
+            "            tick(c, 9);",
+            "        }",
+            "    }",
+            "    return r;",
+            "}",
+            "",
+            "export function f(skip: boolean): int32 {",
+            "    let c: int32 = 0;",
+            "    const r: int32 = run(c, skip);",
+            "    return c * 100 + r;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [true], "gives": 19293902}, {"call": "f", "with": [false], "gives": 192908}]
+        },
+        {
+          "name": "nested-finally-inner-before-outer",
+          "source": [
+            "function tick(c: mut<int32>, d: int32): void {",
+            "    c = c * 10 + d;",
+            "}",
+            "",
+            "function inner(c: mut<int32>, early: boolean): int32 {",
+            "    try {",
+            "        try {",
+            "            tick(c, 1);",
+            "            if (early) {",
+            "                return 2;",
+            "            }",
+            "            tick(c, 2);",
+            "            return 3;",
+            "        } finally {",
+            "            tick(c, 4);",
+            "        }",
+            "    } finally {",
+            "        tick(c, 5);",
+            "    }",
+            "}",
+            "",
+            "export function f(early: boolean): int32 {",
+            "    let c: int32 = 0;",
+            "    const r: int32 = inner(c, early);",
+            "    return c * 10 + r;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [true], "gives": 1452}, {"call": "f", "with": [false], "gives": 12453}]
+        }
+      ]
+    }
+  ]
+}

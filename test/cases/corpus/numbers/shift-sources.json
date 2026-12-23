@@ -1,0 +1,122 @@
+{
+  "rules": [
+    {
+      "rule": "a shift by a local count must fit the byte width",
+      "cases": [
+        {
+          "name": "unsigned-byte-direct-count-width-minus-one",
+          "source": [
+            "export function f(): int32 {",
+            "    let bits: uint8 = 1;",
+            "    const count: uint32 = 7;",
+            "    return int32(bits << count);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [], "gives": 128}]
+        },
+        {
+          "name": "unsigned-byte-direct-count-width",
+          "source": [
+            "export function f(): int32 {",
+            "    let bits: uint8 = 1;",
+            "    const count: uint32 = 8;",
+            "    return int32(bits << count);",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "NUM04",
+              "at": "count",
+              "related": [{"at": "bits", "start": 100, "end": 104}],
+              "start": 108,
+              "end": 113
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an immutable alias retains the count for a 16-bit shift",
+      "cases": [
+        {
+          "name": "unsigned-short-copied-count-width-minus-one",
+          "source": [
+            "export function f(): int32 {",
+            "    const bits: uint16 = 1;",
+            "    const count: uint32 = 15;",
+            "    const amount: uint32 = count;",
+            "    const shifted: uint16 = bits << amount;",
+            "    return int32(shifted);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [], "gives": 32768}]
+        },
+        {
+          "name": "unsigned-short-copied-count-width",
+          "source": [
+            "export function f(): int32 {",
+            "    const bits: uint16 = 1;",
+            "    const count: uint32 = 16;",
+            "    const amount: uint32 = count;",
+            "    return int32(bits << amount);",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "NUM04",
+              "at": "amount",
+              "related": [{"at": "bits", "start": 138, "end": 142}],
+              "start": 146,
+              "end": 152
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "an update checks the word width before it mutates the target",
+      "cases": [
+        {
+          "name": "unsigned-word-update-count-width-minus-one",
+          "source": [
+            "export function f(): int32 {",
+            "    let bits: uint32 = 1;",
+            "    const count: uint32 = 31;",
+            "    bits <<= count;",
+            "    return int32(bits / 2);",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [], "gives": 1073741824}]
+        },
+        {
+          "name": "unsigned-word-update-count-width",
+          "source": [
+            "export function f(): void {",
+            "    let bits: uint32 = 1;",
+            "    const count: uint32 = 32;",
+            "    bits <<= count;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "NUM04",
+              "at": "count",
+              "related": [{"at": "bits", "start": 88, "end": 92}],
+              "start": 97,
+              "end": 102
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

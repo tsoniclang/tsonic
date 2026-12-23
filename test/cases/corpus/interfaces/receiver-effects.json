@@ -1,0 +1,206 @@
+{
+  "rules": [
+    {
+      "rule": "A class chosen by a conditional arm or stored beforehand reaches an expected interface, and a generic binder forwards that same interface choice without a second wrapper.",
+      "cases": [
+        {
+          "name": "conditional-arms-to-expected-interface",
+          "source": [
+            "interface Shape {",
+            "    read(log: mut<int32>): int32;",
+            "}",
+            "class Tile implements Shape {",
+            "    readonly weight: int32;",
+            "    constructor(weight: int32, log: mut<int32>) {",
+            "        this.weight = weight;",
+            "        log += 1;",
+            "    }",
+            "    read(log: mut<int32>): int32 {",
+            "        log += 10;",
+            "        return this.weight;",
+            "    }",
+            "}",
+            "class Unit implements Shape {",
+            "    readonly weight: int32;",
+            "    constructor(weight: int32, log: mut<int32>) {",
+            "        this.weight = weight;",
+            "        log += 3;",
+            "    }",
+            "    read(log: mut<int32>): int32 {",
+            "        log += 20;",
+            "        return this.weight;",
+            "    }",
+            "}",
+            "export function f(flag: boolean): int32 {",
+            "    let log = 0;",
+            "    const shape: Shape = flag ? new Tile(7, log) : new Unit(2, log);",
+            "    return shape.read(log) * 100 + log;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [true], "gives": 711}, {"call": "f", "with": [false], "gives": 223}]
+        },
+        {
+          "name": "pre-existing-interface-through-generic-binder",
+          "source": [
+            "interface Shape {",
+            "    read(log: mut<int32>): int32;",
+            "}",
+            "class Tile implements Shape {",
+            "    readonly weight: int32;",
+            "    constructor(weight: int32, log: mut<int32>) {",
+            "        this.weight = weight;",
+            "        log += 1;",
+            "    }",
+            "    read(log: mut<int32>): int32 {",
+            "        log += 10;",
+            "        return this.weight;",
+            "    }",
+            "}",
+            "class Unit implements Shape {",
+            "    readonly weight: int32;",
+            "    constructor(weight: int32, log: mut<int32>) {",
+            "        this.weight = weight;",
+            "        log += 3;",
+            "    }",
+            "    read(log: mut<int32>): int32 {",
+            "        log += 20;",
+            "        return this.weight;",
+            "    }",
+            "}",
+            "function via<T extends Shape>(shape: T, log: mut<int32>): int32 {",
+            "    return shape.read(log);",
+            "}",
+            "export function f(large: boolean): int32 {",
+            "    let log = 0;",
+            "    const left: Shape = new Tile(7, log);",
+            "    const right: Shape = new Unit(2, log);",
+            "    const chosen: Shape = large ? move(left) : move(right);",
+            "    const found = via<Shape>(chosen, log);",
+            "    return found * 100 + log;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [true], "gives": 714}, {"call": "f", "with": [false], "gives": 224}]
+        }
+      ]
+    },
+    {
+      "rule": "direct and bounded calls both mutate the same receiver",
+      "cases": [
+        {
+          "name": "class-method-and-bound-call-same-interface",
+          "source": [
+            "interface Counter {",
+            "    add(this: mut<this>, n: int32): int32;",
+            "}",
+            "class Cell implements Counter {",
+            "    count: int32;",
+            "    constructor(count: int32) {",
+            "        this.count = count;",
+            "    }",
+            "    add(this: mut<Cell>, n: int32): int32 {",
+            "        this.count += n;",
+            "        return this.count;",
+            "    }",
+            "}",
+            "function direct(cell: mut<Cell>, n: int32): int32 {",
+            "    return cell.add(n);",
+            "}",
+            "function bounded<T extends Counter>(item: mut<T>, n: int32): int32 {",
+            "    return item.add(n);",
+            "}",
+            "export function f(n: int32): int32 {",
+            "    let cell = new Cell(0);",
+            "    const first = direct(cell, n);",
+            "    const second = bounded(cell, n);",
+            "    return first * 100 + second;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [2], "gives": 204}, {"call": "f", "with": [3], "gives": 306}]
+        }
+      ]
+    },
+    {
+      "rule": "a receiver temporary can keep its input borrowed through the enclosing call",
+      "cases": [
+        {
+          "name": "receiver-prepared-before-next-call",
+          "source": [
+            "interface Combiner {",
+            "    combine(tail: int32): int32;",
+            "}",
+            "class Pair implements Combiner {",
+            "    readonly value: int32;",
+            "    constructor(value: int32) {",
+            "        this.value = value;",
+            "    }",
+            "    combine(tail: int32): int32 {",
+            "        return this.value * 100 + tail;",
+            "    }",
+            "}",
+            "function make(log: mut<int32>): Pair {",
+            "    log += 1;",
+            "    return new Pair(log * 10);",
+            "}",
+            "function bump(log: mut<int32>, step: int32): int32 {",
+            "    log += step;",
+            "    return log;",
+            "}",
+            "export function f(step: int32): int32 {",
+            "    let log = 0;",
+            "    const receiver: Combiner = make(log);",
+            "    return receiver.combine(bump(log, step)) * 10 + log;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["f"],
+          "calls": [{"call": "f", "with": [1], "gives": 10022}, {"call": "f", "with": [2], "gives": 10033}]
+        },
+        {
+          "name": "receiver-result-retains-mutable-argument",
+          "source": [
+            "interface Combiner {",
+            "    combine(tail: int32): int32;",
+            "}",
+            "class Pair implements Combiner {",
+            "    readonly value: int32;",
+            "    constructor(value: int32) {",
+            "        this.value = value;",
+            "    }",
+            "    combine(tail: int32): int32 {",
+            "        return this.value * 100 + tail;",
+            "    }",
+            "}",
+            "function make(log: mut<int32>): Combiner {",
+            "    log += 1;",
+            "    return new Pair(log * 10);",
+            "}",
+            "function bump(log: mut<int32>, step: int32): int32 {",
+            "    log += step;",
+            "    return log;",
+            "}",
+            "export function f(step: int32): int32 {",
+            "    let log = 0;",
+            "    return make(log).combine(bump(log, step)) * 10 + log;",
+            "}"
+          ],
+          "library": true,
+          "refused": [
+            {
+              "code": "ACCESS03",
+              "at": "log",
+              "start": 533,
+              "end": 536,
+              "related": [{"at": "make(log)", "start": 510, "end": 519}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
