@@ -56,7 +56,7 @@ export function stands(rows: TypedRows, id: ExpressionId): boolean {
 }
 
 // Whether a pattern with names or with positions can have parts of this type.
-export function parted(context: Context, type: TypeId, named: boolean): boolean {
+export function divisible(context: Context, type: TypeId, named: boolean): boolean {
     const types = context.headers.types();
     const kind = types.kind(type);
     if (!named) return hasElements(kind);

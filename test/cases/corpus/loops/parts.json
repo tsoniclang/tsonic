@@ -1,0 +1,222 @@
+{
+  "rules": [
+    {
+      "rule": "The items of a loop in a pattern",
+      "cases": [
+        {
+          "name": "records",
+          "source": [
+            "export function run(): int32 { const rows = [{ a: 1, b: 2 }, { a: 3, b: 4 }]; let sum = 0; for (const { a, b } of rows) sum = sum * 100 + a * 10 + b; return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1234 }]
+        },
+        {
+          "name": "positions",
+          "source": [
+            "export function run(): int32 { const rows: int32[2][2] = [[1, 2], [3, 4]]; let sum = 0; for (const [a, b] of rows) { sum = sum * 100 + b * 10 + a; } return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2143 }]
+        },
+        {
+          "name": "a-part-is-lent",
+          "source": [
+            "class Box { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(): int32 { const rows = [{ box: new Box(1), k: 2 }, { box: new Box(3), k: 4 }]; let sum = 0; for (const { box, k } of rows) sum += box.n * 10 + k; return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 46 }]
+        },
+        {
+          "name": "break-and-continue",
+          "source": [
+            "export function run(): int32 { const rows = [{ a: 1 }, { a: 2 }, { a: 3 }, { a: 4 }]; let sum = 0; for (const { a } of rows) { if (a === 2) continue; if (a === 4) break; sum = sum * 10 + a; } return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 13 }]
+        },
+        {
+          "name": "a-default-and-a-nested-pattern",
+          "source": [
+            "export function run(): int32 { const rows: { p: { x: int32 }, y: int32 | null }[] = [{ p: { x: 1 }, y: null }, { p: { x: 2 }, y: 7 }]; let sum = 0; for (const { p: { x }, y = x + 1 } of rows) sum = sum * 100 + x * 10 + y; return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1227 }]
+        },
+        {
+          "name": "a-generator-gives-new-values",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function* make(): Sequence<{ box: Box, k: int32 }> { yield { box: new Box(1), k: 2 }; yield { box: new Box(3), k: 4 }; }",
+            "export function run(): int32 { let kept: Box[] = []; let sum = 0; for (const { box, k } of make()) { kept.add(move(box)); sum += k; } for (const { n } of kept) sum = sum * 10 + n; return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 613 }]
+        },
+        {
+          "name": "a-generator-and-a-rest",
+          "source": [
+            "function* make(): Sequence<int32[]> { yield [1, 2, 3]; yield [4]; }",
+            "export function run(): int32 { let sum = 0; for (const [first, ...rest] of make()) sum = sum * 100 + first * 10 + int32(rest.count); return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 1240 }]
+        },
+        {
+          "name": "a-map",
+          "source": [
+            "export function run(): int32 { let map = new Map<string, int32>(); map.set(\"a\", 1); map.set(\"b\", 2); let sum = 0; for (const { key, value } of map) { if (key === \"a\") sum += value * 10; else sum += value; } return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "a-map-with-other-names",
+          "source": [
+            "export function run(): int32 { let map = new Map<int32, { x: int32, y: int32 }>(); map.set(1, { x: 2, y: 3 }); map.set(4, { x: 5, y: 6 }); let sum = 0; for (const { value: { y, x }, key: k } of map) sum = sum * 1000 + k * 100 + x * 10 + y; return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 123456 }]
+        },
+        {
+          "name": "a-map-with-one-name",
+          "source": [
+            "export function run(): int32 { let map = new Map<int32, int32>(); map.set(1, 2); map.set(3, 4); let sum = 0; for (const { value } of map) sum = sum * 10 + value; for (const { key } of map) sum = sum * 10 + key; return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2413 }]
+        },
+        {
+          "name": "an-entry-has-no-other-field",
+          "source": [
+            "export function run(): void { const map = new Map<int32, int32>(); for (const { key, item } of map) { } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FIELD04", "at": "item", "start": 85, "end": 89, "related": [] }
+          ]
+        },
+        {
+          "name": "an-entry-has-no-default",
+          "source": [
+            "export function run(): void { const map = new Map<int32, int32>(); for (const { key, value = 3 } of map) { } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN02", "at": "3", "start": 93, "end": 94, "related": [] }
+          ]
+        },
+        {
+          "name": "an-entry-has-no-rest",
+          "source": [
+            "export function run(): void { const map = new Map<int32, int32>(); for (const { key, ...rest } of map) { } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN03", "at": "...rest", "start": 85, "end": 92, "related": [] }
+          ]
+        },
+        {
+          "name": "an-entry-has-no-positions",
+          "source": [
+            "export function run(): void { const map = new Map<int32, int32>(); for (const [key, value] of map) { } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN01", "at": "[key, value]", "start": 78, "end": 90, "related": [{ "at": "map", "start": 94, "end": 97 }] }
+          ]
+        },
+        {
+          "name": "a-set-has-items",
+          "source": [
+            "export function run(): int32 { let set = new Set<int32>(); set.add(4); let sum = 0; for (const key of set) sum += key; for (const { key } of set) sum += key; return sum; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN01", "at": "{ key }", "start": 130, "end": 137, "related": [{ "at": "set", "start": 141, "end": 144 }] }
+          ]
+        },
+        {
+          "name": "a-rest-of-a-lent-item",
+          "source": [
+            "export function run(): void { const rows = [{ a: 1, b: 2 }]; for (const { a, ...rest } of rows) { } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN03", "at": "...rest", "start": 77, "end": 84, "related": [] }
+          ]
+        },
+        {
+          "name": "characters-have-no-parts",
+          "source": [
+            "export function run(): void { for (const [a] of \"abc\") { } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN01", "at": "[a]", "start": 41, "end": 44, "related": [{ "at": "\"abc\"", "start": 48, "end": 53 }] }
+          ]
+        },
+        {
+          "name": "a-name-again-in-the-body",
+          "source": [
+            "export function run(): int32 { const rows = [{ a: 1 }]; let sum = 0; for (const { a } of rows) { const a = 5; sum += a; } return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 5 }]
+        },
+        {
+          "name": "a-loan-does-not-outlive-its-round",
+          "source": [
+            "class Box { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(): int32 { let rows: { box: Box }[] = [{ box: new Box(1) }]; for (const { box } of rows) { rows.add({ box: new Box(2) }); if (box.n === 1) return 1; } return 0; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOAN02", "at": "rows", "start": 182, "end": 186, "related": [{ "at": "rows", "start": 174, "end": 178 }] }
+          ]
+        },
+        {
+          "name": "a-function-in-a-loop",
+          "source": [
+            "export function run(): int32 { const rows = [{ a: 1 }, { a: 2 }]; let sum = 0; for (const { a } of rows) { const f = (x: int32) => a * x; sum = sum * 10 + f(3); } return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 36 }]
+        },
+        {
+          "name": "a-generator-that-waits",
+          "source": [
+            "async function* make(): AsyncSequence<{ a: int32, b: int32 }> { yield { a: 1, b: 2 }; yield { a: 3, b: 4 }; }",
+            "export async function run(): Task<int32> { let sum = 0; for await (const { a, b } of make()) sum = sum * 100 + a * 10 + b; return sum; }"
+          ],
+          "library": true,
+          "accepted": ["run"]
+        },
+        {
+          "name": "the-order-of-release-of-new-items",
+          "source": [
+            "class Item { log: Shared<Atomic<int32>>; k: int32; constructor(log: owned<Shared<Atomic<int32>>>, k: int32) { this.log = move(log); this.k = k; } @drop close(this: mut<Item>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }",
+            "function* make(log: owned<Shared<Atomic<int32>>>): Sequence<{ x: Item, y: Item }> { yield { x: new Item(copy(log), 1), y: new Item(copy(log), 2) }; yield { x: new Item(copy(log), 3), y: new Item(copy(log), 4) }; }",
+            "export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); for (const { x } of make(copy(log))) { x.log.value.store(x.log.value.load() * 10 + 9); } return log.value.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 291493 }]
+        }
+      ]
+    }
+  ]
+}

@@ -1,11 +1,12 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import { issuePATTERN01, issuePATTERN02, issuePATTERN03 } from "../diagnostics/codes.js";
+import { issueFIELD04, issuePATTERN01, issuePATTERN02, issuePATTERN03 } from "../diagnostics/codes.js";
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import { chargeCandidate } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
+import { spelling } from "../names/declaration.js";
 import { partNames } from "../names/destructuring.js";
 import { Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
@@ -31,7 +32,7 @@ import { Local, type LocalId } from "./locals.js";
 import { SelectField } from "./members.js";
 import { Request } from "./operands.js";
 import { Elements, PlacePart } from "./pattern-elements.js";
-import { accessibleField, fieldCount, fieldPlace, fieldType, lends, parted, publicName, refuseParts, separable, stands } from "./pattern-sources.js";
+import { accessibleField, divisible, fieldCount, fieldPlace, fieldType, lends, publicName, refuseParts, separable, stands } from "./pattern-sources.js";
 import { refine } from "./places.js";
 import { holds, leaves } from "./releases.js";
 import { checkExpression, checkFallback } from "./spine.js";
@@ -79,6 +80,17 @@ class Facing implements ImplicitlyCopyable {
     constructor(target: NodeId, value: ExpressionId) {
         this.target = target;
         this.value = value;
+    }
+}
+
+// A local without a name whose value a pattern takes apart, and the node that its messages are related to.
+export class Whole implements ImplicitlyCopyable {
+    readonly local: LocalId;
+    readonly node: NodeId;
+
+    constructor(local: LocalId, node: NodeId) {
+        this.local = local;
+        this.node = node;
     }
 }
 
@@ -264,7 +276,7 @@ export class Naming {
         const data = partsAt(context, pattern);
         if (!reports.admitWork(chargeCandidate, data.items.count, syntax.span(pattern))) return;
         if (is<Faulty>(row.meaning)) this.sound = false;
-        else if (!parted(context, row.type, data.named)) {
+        else if (!divisible(context, row.type, data.named)) {
             this.sound = false;
             refuseParts(context, pattern, data.named, row, reports);
         } else if (!lends(context, rows, id)) {
@@ -307,6 +319,35 @@ export class Naming {
                 if (element === null) this.sound = false;
                 else if (is<Coalesce>(element)) this.chosen(context, rows, node, element, reports);
                 else this.target(context, rows, node, element, reports);
+            }
+        }
+    }
+
+    // An entry of a map is no value. It has the names `key` and `value`.
+    entry(this: mut<Naming>, context: mut<Context>, rows: mut<TypedRows>, pattern: NodeId, whole: Whole, reports: mut<Reports>): void {
+        const syntax = context.bindings.syntax();
+        const data = partsAt(context, pattern);
+        if (!data.named) {
+            this.sound = false;
+            reports.report(Finding.difference(issuePATTERN01, syntax.span(pattern), syntax.span(whole.node), "Record", "Map"));
+            return;
+        }
+        for (let position: uint32 = 0; position < data.items.count && !reports.stopped(); position += 1) {
+            const node = itemAt(context, pattern, position);
+            const item = context.bindings.syntax().production(node);
+            if (!is<Part>(item) || item.field === null) {
+                this.refuse(context, issuePATTERN03, node, reports);
+                continue;
+            }
+            const name = item.field.of(node);
+            const text = spelling(context.bindings.syntax(), name);
+            const half = text === "value" ? rows.locals.valueOf(whole.local) : text === "key" ? whole.local : null;
+            if (half === null) this.refuse(context, issueFIELD04, name, reports);
+            else if (item.other !== null) this.refuse(context, issuePATTERN02, item.other.of(node), reports);
+            else {
+                const type = rows.locals.at(half).type;
+                const id = rows.expression(name, type, new Read(half));
+                this.target(context, rows, node, id, reports);
             }
         }
     }
@@ -483,6 +524,23 @@ export class Naming {
         }
         return null;
     }
+}
+
+// The value of an input or of an item, which the pattern takes apart at the beginning of the body. `node` is where it comes from.
+export function parted(context: mut<Context>, rows: mut<TypedRows>, pattern: NodeId, whole: Whole, reports: mut<Reports>): Sequence | null {
+    const site = context.bindings.syntax().span(pattern);
+    const local = whole.local;
+    let naming = new Naming(rows, false);
+    context.exits.openScope();
+    if (rows.locals.valueOf(local) !== null) naming.entry(context, rows, pattern, whole, reports);
+    else {
+        const row = rows.locals.at(local);
+        const id = row.content.owned() ? taken(rows, whole.node, local) : rows.expression(whole.node, row.type, new Read(local));
+        naming.divide(context, rows, pattern, id, reports);
+    }
+    const group = naming.close(context, rows, pattern, reports);
+    closeScope(context, site, reports);
+    return group;
 }
 
 // `const { a, b } = value`.

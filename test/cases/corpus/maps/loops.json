@@ -116,10 +116,10 @@
           "accepted": ["run"]
         },
         {
-          "name": "a-pattern-is-not-written-here",
+          "name": "a-pattern-for-the-two-parts",
           "source": "export function run(ages: Map<string, int32>): void { for (const { key, value } of ages) {} }",
           "library": true,
-          "refused": [{ "code": "SYN06", "at": "{ key, value }", "start": 65, "end": 79, "production": "Parts" }]
+          "accepted": ["run"]
         }
       ]
     },

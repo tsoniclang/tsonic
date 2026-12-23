@@ -12,6 +12,20 @@ export function clamp(n: int32, low: int32, high: int32): int32 {
 
 A function without a result returns `void`. A function that never comes back returns `never`.
 
+An input can be a [pattern](variables.md#several-names-from-one-value). It keeps its type, and the names are those of its parts.
+
+```ts run example() = 12
+function area({ width, height = 1 }: { width: int32, height: int32 | null }): int32 {
+    return width * height;
+}
+
+export function example(): int32 {
+    return area({ width: 3, height: 4 });
+}
+```
+
+In an interface and in a function type an input has a name.
+
 Every path has to return a value.
 
 ```ts fails BODY01
