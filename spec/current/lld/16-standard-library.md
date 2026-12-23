@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Modules and targets](13-modules.md) · [Descriptions](14-descriptions.md)
 
-State: proposed, with the reviews of Codex (A-388 to A-390). Nothing in this file is built.
+State: proposed, with the reviews of Codex (A-388 to A-391). Nothing in this file is built.
 
 ## 1. What they are
 
@@ -14,7 +14,7 @@ Two groups of modules. A program that uses only these and its own files needs no
 | Ours | `std/text`, `std/bytes`, `std/list`, `std/map`, `std/number`, `std/pattern`, `std/json` | a library with these names | a library with these names |
 
 - **They are ordinary Tsonic packages** (part 13, section 6). No target and no compiler knows them. Anybody can publish another library with the same names, and a project installs that one instead.
-- **One library for each platform.** The one for .NET is written on `System.IO`, the one for Mojo on `std.os`. No library contains code for two platforms. What needs no platform, such as `std/json`, is one library in Tsonic for all.
+- **One library for each platform.** The one for .NET is written on `System.IO`, the one for Mojo on `std.os`. No library contains code for two platforms. What needs no platform, such as reading JSON, is a library in Tsonic for all with a name of its own, `stdbase`. Each `std` passes it on: `export { … } from "stdbase/json"`. So a project installs one library.
 - **Names.** `node:` is the spelling that Node has, so a line with an import can be copied from a program for Node. Our own library is called `std`. It is installed like any other. Names that begin with `tsonic/` belong to the language and are never used by a library, also not by one of ours (part 13, section 6).
 
 ## 2. Rules
@@ -76,7 +76,9 @@ Later, each with a design of its own: `node:http`, asynchronous files, streams, 
 
 While a loan of an element or a loop lives, no change of the list or the map is accepted. Values that must be finished cannot be stored, because the end of a collection could not finish them.
 
-**To measure before the code:** which functions of the first five rows the target js can describe from the types of Node, with their options and their several forms. If one of them has no form, it gets one in part 14 for all npm packages, or it moves to a module of ours. Strict UTF-8, a limit for the size and a folder to start from are then functions of ours, because Node has them in another form.
+**What Node's own types allow** (read by Codex in `@types/node` 25.9.1, A-391). `node:path` fits completely. The common functions of the other four fit with the general forms of part 14, section 7: several signatures, a fixed list of values, options as a class, values that a module exports. Without these forms even simple calls such as `readFileSync(path, "utf8")` would be left out.
+
+Different from Node or missing there, and so in `std`: strict UTF-8, a limit for the size, a fixed order of the names in a folder, a folder to start from. A `Buffer` is a handle that can be passed on, for example to a hash. A copy makes `Bytes` of it.
 
 What only a website needs stays in Tsumo, written in Tsonic: names of entities, encoding of addresses, formats of numbers and dates.
 
@@ -92,6 +94,6 @@ Not in `tsonic` and not in the repository of a target. Proposed repositories:
 
 | Repository | Contents |
 | --- | --- |
-| `libs` | what is written in Tsonic alone, and the tests for all platforms |
-| `libs-js` | `std/text`, `std/list` and so on for JavaScript |
-| `libs-cil`, `libs-mojo`, `libs-rust` | the same for the other platforms, and `node:`. Later, each with its backend. |
+| `libs` | `stdbase`, and the tests for all platforms. They also compare the names and types of `std` between platforms. |
+| `libs-js` | `std` for JavaScript |
+| `libs-cil`, `libs-mojo`, `libs-rust` | `std` and `node:` for the other platforms. Later, each with its backend. |

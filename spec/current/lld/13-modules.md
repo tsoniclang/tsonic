@@ -53,7 +53,7 @@ All languages share one folder. The files of a target stand beside the files tha
 | Rule | |
 | --- | --- |
 | P1 | `targets` lists the targets that the package is made for. It is checked for these and can be used for these only. |
-| P2 | `main` is the module with the function `main`. A library has no `main`. Its module `index.ts` answers to the name of the package, and `part.ts` to the name followed by `/part`. |
+| P2 | `main` is the module with the function `main`. A library has no `main`. Section 6 says which name its modules have. |
 | P3 | Versions of libraries are in the file that the platform has for them: `package.json`, `.csproj`, `pixi.toml`, `Cargo.toml`. A Tsonic source and `tsonic.json` never contain a version of a library. |
 | P4 | `name.<target>.ts` belongs to a target if `<target>` is in the list. Any other name with a point, such as `name.test.ts`, is an ordinary module. |
 | P5 | The project files of the platforms stand in the root of the package, and each tool reads its own. A build writes only below `out/<target>` and where the tool of the platform puts its own files. |
@@ -63,7 +63,7 @@ All languages share one folder. The files of a target stand beside the files tha
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `name` | none: it cannot be imported by name | the name under which a library is imported, or a list of names. A library must have it. Section 6 says what a name covers. |
+| `name` | none: it cannot be imported by name | the name under which a library is imported. A library must have it. Section 6 says what a name covers. |
 | `main` | none: a library | the module with the function `main` |
 | `targets` | required | a list of names, or an object with settings for each target |
 | `source` | `src` | the folder with the sources |
@@ -148,7 +148,20 @@ The answer depends on (package that asks, name, target). It is asked for once an
 
 This is the common mechanism, and it is in the compiler. No target has to know a common name, and two targets do not have to agree on one.
 
-**What a name covers.** `"acme"` covers `acme` and all names that begin with `acme/`. A name that ends with `:` covers all names that begin with it: `"node:"` covers `node:fs`. This is the only thing that the compiler reads in a name, and it is the same for every library. The names are known before the first question. Two installed packages that cover the same name are LINK02 before the check, also if one covers more than the other. Names that begin with `tsonic/` belong to the language and cannot be taken by anybody.
+**What a name covers.** A library has one name, and the name says which file an import means:
+
+| `name` | Import | Module |
+| --- | --- | --- |
+| `acme` | `acme` | `index.ts` |
+| `acme` | `acme/files`, `acme/net/http` | `files.ts`, `net/http.ts` |
+| `node:` | `node:fs`, `node:fs/promises` | `fs.ts`, `fs/promises.ts` |
+
+- A name that ends with `:` covers everything that begins with it. Another name covers itself and what begins with it and `/`. This is the only thing that the compiler reads in a name, and it is the same for every library. An ending such as `.ts` is not taken off.
+- `node:` alone, an empty part, `.` and `..` in a name are LINK07.
+- A name that begins like a path is refused, and so is `tsonic` with everything below it: it belongs to the language. An unknown name below `tsonic/` is LINK07 and is not passed on.
+- **Two owners.** For each package its own direct libraries count. If two of them cover the same name, that is LINK02 before the check, for example `acme` and `acme/db`, or `node:` and `node:fs`. There is no choice of the longer one. Two packages of one program can use different libraries or versions for the same name.
+- **After the owner is found, it stays.** If it does not have the module, is not made for the target or lacks the export, that is the error. The target is not asked then.
+- The rule is the same for all targets. The answer can differ, because the installed libraries differ. A library with the name `node:` is also taken on JavaScript, if somebody installs one there.
 
 **What `tsonic/` contains.** A thing is in it only if the compiler has a rule for it, so that it cannot be written as a library. It is part of the compiler and is never installed.
 
@@ -259,7 +272,7 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 
 What stays in a backend: its options, reading its libraries, the runtime, what its output has to fulfil, and starting it. For JavaScript a small entry gives `command` the arguments and the files of the computer. There is one way through `command` and no second search for modules.
 
-**tsonic/src/platform**: the frontend needs a few things that a language of a platform has to supply: lists, text, UTF-8, Unicode, wide numbers and the bits of a float. Today `bootstrap` puts 11 of these modules together, and only for JavaScript. This part moves their declarations with all their rules into one list in Tsonic, together with their tests. The code is a small library for each target (P6), in the repository of that backend, because it belongs to the compiler. The list with its loans and owners is the first test that a native file can say everything that the compiler relies on. The released compiler that builds the first generation keeps its own form of input.
+**tsonic/src/platform**: the frontend needs a few things that a language of a platform has to supply: lists, text, UTF-8, Unicode, wide numbers and the bits of a float. Today `bootstrap` puts 11 of these modules together, and only for JavaScript. This part moves their declarations with all their rules into one list in Tsonic, together with their tests. The code for a target is in the repository of its backend. The build of that backend puts the list and the code together into one private part of the compiler, with the place where each file came from. This part needs no library, no command line and no finished compiler. It is not found by name and no program can import it. The list with its loans and owners is the first test that a native file can say everything that the compiler relies on. The released compiler that builds the first generation keeps its own form of input.
 
 **A backend** adds a folder `libraries` beside `src`: `describe` and the readers for its platform. It imports nothing from `src`, and `src` nothing from it. A reader runs on its own platform and may use its tools: the reader for npm uses the compiler of TypeScript, the one for .NET reads metadata with the library of .NET. It is a native file in the sense of section 4. What it finds becomes a description in Tsonic code: `packages` finds a library, `forms` translates, `links` makes the links.
 
@@ -300,7 +313,9 @@ Each step ends with its tests and stays inside the one PR of each repository.
 
 1. The platform modules of the frontend in one list. The first generation of the compiler keeps its input.
 2. Imports, `tsonic.json`, files of a target, ids, collecting, the one contract. All on invented libraries and an invented target.
-3. The text of an error, the corrections for generic code, the first part of the library: bytes, text, list, map, files, paths, process, JSON. With it the command line in Tsonic, and one real call of an npm package.
-4. Handles, copies, closed type arguments, `Unknown`, `for…of` and the step of a sequence.
+3. The text of an error, the corrections for generic code, handles, copies, closed type arguments, `Unknown`, and the reader for npm with real calls of Node.
+4. `for…of` and the step of a sequence, the first part of our libraries, and with them the command line in Tsonic.
 5. Functions as inputs of a library, async methods and arrows, async generators, asynchronous functions of a library.
-6. The rest of the library, Tsumo, the compiler built by itself, documentation, website, preparation of the release.
+6. The rest of our libraries, Tsumo, the compiler built by itself, documentation, website, preparation of the release.
+
+**First build.** There is no circle: the compiler that is released builds the frontend and the backend without the command line. These build our libraries and the command line. The result builds everything again, and the last two results must be equal.

@@ -214,10 +214,16 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | operator | the same operator, or a method with a name |
 | iteration | the interface that `for…of` uses |
 | asynchronous result | `Task<T>` with `protocol` |
+| input with a fixed list of values, such as `"utf8" \| "hex"` | a `string` or a number with the fact `values`. The argument must be a constant of the program that is in the list. |
+| input that is an object made for the call (options) | a class with a constructor for the required fields. The others can be set afterwards, and one that is not set is not passed. |
+| value that a module exports and that can change, such as `process.exitCode` | a method that reads and one that writes the real place in the library |
+| constant without a known value, such as `os.EOL` | a method that reads it |
 | `any`, `unknown`, `object` | `Unknown` |
 | text | `string`. The link says how it is converted. A loan never points into a converted text. |
 
 **`protocol`** says, for the call, for the settling and for the close: what runs, what can fail, which inputs are taken, on which thread it settles, and who owns a result that nobody received. A native result without a way to close it is accepted only where the program cannot close it. The exact values are fixed with the design of async methods in [part 9](09-concurrency.md). Until then asynchronous functions are left out.
+
+**Several signatures of one function.** For each number of inputs and each kind of input that has a form, the reader asks the compiler of the platform which signature it takes. If it always takes the same one, that is the description, and signatures that say the same are one. An input that accepts several types is described with those types that have a form. If the answer is not the same for all values, the call is left out. An input is never made wider to get a result.
 
 **Left out, with this reason:** needs a subclass; members of `dynamic`, and reflection; not possible with NativeAOT; a loan goes to a place that the description cannot name; absence inside absence would be lost; two overloads have the same form in Tsonic; a bound has no form in Tsonic; a macro; a type that cannot be moved.
 
