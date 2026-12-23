@@ -27,7 +27,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/block | `Block`: operations in order | |
 | core/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/builder | helpers of lowering that write common rows | |
-| core/inputs | the slots that an operation reads, in order, and the slots that `Unpack` and `UnpackList` fill | what the blocks inside it read |
+| core/inputs | the slots that an operation reads, in order, and the slots that `Unpack`, `UnpackList` and `Split` fill | what the blocks inside it read |
 | core/walk | execution order, and the blocks of an operation | |
 | core/edge | `Edge { operation, way }` | |
 | core/release | `Release`, `ReleaseStep`, `ReleaseList`, `ScopeExit`, `Flag` | computing them |
@@ -119,6 +119,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | `ArrayFill` | result, type | every element has the zero value of its type | |
 | `Unpack` | value: Taken, parts: Run of Slot | takes a record or an object of a class, and gives each field to a slot, in the order of the layout. No hook runs. Every part with an owner is an owner of its slot afterwards. | |
 | `UnpackList` | value: Taken, count, width, named, others | takes an array or a list and gives the elements that are there to slots. `width` is the number of positions in the pattern. `count` is the slot for the number of elements of a list, null for an array. `named` has rows `NamedElement(position, slot)` with rising positions. For a list the slot has the type with `null`, and gets `null` if there is no such element. `others.tail` is the slot of a list with the elements from `width` on. `others.skipped` is the slot of an array or a list with the elements in gaps and, without a `tail`, those from `width` on, in their order. Each is null if there is none. | |
+| `Split` | first, second: Slot, source: Taken, at, fails | takes a loan of an array, a list or a slice and makes two of a `Slice`, with the same access: the elements before `at`, and those from `at` on. Both slots are temporaries. Not built. See [part 17](17-arrays.md#10-split). | if `at` is greater than the count, until an instance has proved that it is not |
 | `ClosureBuild` | result, body, captures | `Capture { value: Taken, source: Place, use: Origin }`: the value came from the source by `Move`, `Copy` or `Borrow`, and `use` is a use of it in the arrow | |
 | `InterfaceBuild` | result, delivery, value, access | the value itself or a loan of it, seen through the interface | |
 | `Widen` | result, from, to, value | converts the possible arms of a value to the destination union | |

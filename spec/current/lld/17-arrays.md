@@ -142,7 +142,7 @@ Vectors for SIMD, memory that is not set to zero first, a prescribed layout or a
 
 ## 9. What a backend does for these types
 
-Core has no operation for a list or a slice beside a `Call` with a `BuiltInTarget`. Its `type` is the type that the operation works on, and the constant is one of `types/operations`. The operations of texts are in [part 18](18-text-and-maps.md#6-what-a-backend-does-for-texts).
+Beside `Split` and `UnpackList`, core has no operation for a list or a slice other than a `Call` with a `BuiltInTarget`. Its `type` is the type that the operation works on, and the constant is one of `types/operations`. The operations of texts are in [part 18](18-text-and-maps.md#6-what-a-backend-does-for-texts).
 
 | Constant | Inputs | Result | What it does |
 | --- | --- | --- | --- |
@@ -172,9 +172,9 @@ Agreed with Codex on 2026-12-23, not built. Section 2 says what `split` means. N
     sort(low); sort(high);
 
 - This is a binding of its own that looks like the pattern for positions of [part 20](20-records-and-patterns.md#7-destructuring). It makes two loans. Nothing is copied, no owner changes, and no value for the pair exists.
-- The left side has one or two names. `const [, tail] = data.split(at)` leaves out the first half. `const [head] = data.split(at)` leaves out the second one, and `[head, ]` is the same. No name, three names, a default, a rest and a pattern in place of a name are errors.
+- The left side has one or two names. `const [, tail] = data.split(at)` leaves out the first half. `const [head] = data.split(at)` leaves out the second one, and `[head, ]` is the same. No name, three names, a default, a rest and a pattern in place of a name are errors (PATTERN04).
 - A type after the pattern is the type of each half. Without it both read, as with `slice`. **Reason:** the place says today whether a part can change, and a pattern has no other place for it. A `let` that means "can be changed" would be a second rule. This is the only place where a type after a pattern does not describe the whole right side. A source that can only be read gives no halves that change (ACCESS02).
-- `split(at)` stands only there. Anywhere else, also as an argument, it is an error that proposes the two names.
+- `split(at)` stands only there: in a `const` or a `let` of a function, also in parentheses. Anywhere else, also as an argument, in an assignment by pattern and in a constant of a module, it is PATTERN04, whose text proposes the two names. With `let` a half that can be changed can later stand for another part, as every loan in a `let`.
 - It takes an array, a list or a slice. The source and `at` are evaluated once. `at` may be the count, so a half can be empty, also both. It fails like `a[i]` if `at` is greater, and then there is no half.
 - While `at` is evaluated, the source is held and not lent: `data.split(data.count / 2)` can read it, also for halves that change, and nothing in `at` can change it. The two loans begin when the operation has succeeded.
 - Both halves are loans with the origin of `data`, also if `data` is itself a slice that a call returned. They end before what `data` refers to ends, and none can be used after an `await` or a `yield`. While a half that can be changed lives, `data` cannot be used at all, not even to read `data.count`. While a half that reads lives, `data` can be read and not changed. A half that was left out ends at once.
@@ -184,22 +184,23 @@ Agreed with Codex on 2026-12-23, not built. Section 2 says what `split` means. N
 
 | Stage | Does |
 | --- | --- |
-| typing | the pattern finds the split and makes one row for it, with two locals that hold loans |
-| core | `Split { first, second, source, at, fails }`: two results in two slots, and one edge of failure. The slot of a half that was left out is a temporary. A `Pin` holds the source until then. |
-| verify | below the place of the source, a split has two places, its first and its second half. Two places are apart if they are the two halves of the same split. A half overlaps with everything else in the source: an element, a part, and a half of another split. The facts start at the way on which the split succeeded. |
+| typing | the pattern says which call may be a split, and the call is checked as every other one. `typing/offers` has `split` for an array, a list and a slice, with the constant `builtHalves`, which core never sees. The statement `Splitting` has the source, `at`, the access and one or two locals that hold loans. |
+| core | `Split { first, second, source, at, fails }` belongs to the operations that fill several slots, beside `Unpack`. `source` is a loan with the access of the halves, which the operation takes. A `Pin` holds the place while `at` is evaluated, and the `Borrow` comes directly before the `Split`. Both slots are temporaries, and a `Write` gives each half to its name, as in every declaration of a loan. So a half that would live too long has the finding of every other loan (ORIGIN02). A half without a name has no `Write`. |
+| verify | below the place of the source, a split has two places, its first and its second half, as a step `half` in `flow/regions`. A half has the depth of its whole, so an element of a half is compared with an element of the whole. Two places are apart if they are in the two halves of the same split. A half overlaps with everything else in the source: an element, a part, and a half of another split. The facts start at the way on which the split succeeded. |
 | program | the loan in each slot refers to the source, as that of a part does |
-| evaluator, backend | two views: `0` to `at`, and `at` to the count |
+| instance | if the length of an array and `at` are known only there, the check is made there: the split cannot fail, or it is INDEX01 |
+| evaluator, backend | two views: `0` to `at`, and `at` to the count. It fails with the text of `faultBounds`. |
 
 - An element of a half has an index that is not known in the source, as in every part that the body has made.
 - A second split of a half gives halves below that half. They are apart from each other and from the other half. Two splits of the same source are not apart, whatever their numbers are.
-- The same `split` in two rounds of a loop is not the same split. If a loop splits what it got from it in the round before, the inner halves count as the outer half, so that the number of places stays limited. A loop that gives `low` away in one round and goes on with `high` is then refused if both can be changed. It uses `slice` with two numbers instead.
+- If the source can be one of several parts of one whole, for example after an `if` that has split it, the halves lie in the smallest part that holds all of these. So the number of places does not grow with the number of ways.
+- The same `split` in two rounds of a loop is not the same split. If the source can be a half that this split made in the round before, both halves count as the smallest part that holds all of the possible sources, and they are not told apart. A loop that gives `low` away in one round and goes on with `high` is then refused if both can be changed. It uses `slice` with two numbers instead.
 
 | File | Owns | Excludes |
 | --- | --- | --- |
 | typing/splits (not written yet) | finding the split behind a pattern, its two names and their type | patterns that take values |
+| lowering/splits (not written yet) | the pin, the loan, the `Split` and the names | |
 | core/split (not written yet) | the operation `Split` | |
-| verify/splits (not written yet) | the two places of a split and what they overlap with | loans in general |
+| verify/splits (not written yet) | the loans of the two halves, and what counts as their whole | loans in general, and what overlaps, which is in `flow/regions` |
 
-It comes after patterns for positions on a place, and does not wait for taking lists apart.
-
-**Proof:** both ends, a source without elements, an index that is too large and one that throws, an index that reads the count and one that changes the source, a half left out, a change in each half that the source shows afterwards, a split in a split, two splits of one source, the last use of a half and the source after it, a loop, a half that is returned from a slice and one that would leave a local, `await` with a live half, and each refused form.
+**Proof:** for an array, a list and a slice: both halves changed in turn while both live, the source refused meanwhile, 0 and the count as the position, one that is too large, and a half that is split again. Also a source without elements, an index that throws, one that reads the count and one that changes the source, a half left out, a change in each half that the source shows afterwards, two splits of one source, the last use of a half and the source after it, a loop, a half that is returned from a slice and one that would leave a local, `await` with a live half, and each refused form.
