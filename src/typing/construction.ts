@@ -59,7 +59,7 @@ export function bindInputs(context: Context, data: Routine | Constructor, rows: 
         const site = syntax.child(definition, inputs.first + i);
         const parameter = syntax.production(site);
         if (!is<Parameter>(parameter)) throw new Error("Missing parameter");
-        const input = types.input(header.signature, i);
+        const input = context.headers.parameter(context.declaration, i);
         const name = spelling(syntax, parameter.name.of(site));
         rows.locals.input(new Local(site, name, input.type, input.access, !input.access.read()));
     }

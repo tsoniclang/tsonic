@@ -130,6 +130,7 @@ See [functions](functions.md), [overloads](overloads.md) and [numbers](numbers.m
 | `RESULT02` | Some ways through the function give a value and others end without one. Write the result, or give a value on every way. |
 | `SHAPE01` | The answer of this `has` is known: no member of the value has these fields, or every member has them. |
 | `SHAPE02` | `has` asks for the fields of a record type, as in `has<{ age: int32 }>(x)`. For another type use `is`. |
+| `RESULT01` | The result of this function has to be written. The reason says why. |
 | `SWITCH01` | A member of the union has no case. Add one for it, or `default`. |
 | `SWITCH02` | Nothing can reach this case, because the cases before it take everything that it asks for, or the value never has this type. |
 | `SWITCH03` | `break` does not end a case. Each case ends by itself. |

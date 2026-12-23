@@ -505,7 +505,7 @@ function declared(context: mut<Context>, reports: mut<Reports>): TypedBody | nul
     if (!is<Routine>(data) && !is<Constructor>(data)) throw new Error("Expected a function with a body");
     const body = bodyOf(syntax, definition);
     if (body === null) throw new Error("Expected a function with a body");
-    const annotation = is<Routine>(data) ? data.written().of(definition) : data.name.of(definition);
+    const annotation = is<Routine>(data) && data.result !== null ? data.result.of(definition) : context.bindings.nameNode(context.declaration);
     let inputs = new TypedRows();
     const output = bindInputs(context, data, inputs);
     let checker = new Checker(annotation, move(inputs), output, reports.findingCount());

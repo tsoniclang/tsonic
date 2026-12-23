@@ -2,7 +2,7 @@ import { routineRequirement, routineMethod, contractInterface } from "../syntax/
 import { is, move, Error, type origins, type ImplicitlyCopyable, type borrow, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Headers, Members } from "./completed.js";
 import { AliasHeader, CallableHeader, ClassHeader, ConstantHeader, Declarations, FieldHeader,
-    InterfaceHeader, type Header } from "./publication.js";
+    InterfaceHeader, OpenFunction, type Header } from "./publication.js";
 import { definitionName, type DeclarationList, type DeclarationId } from "../names/declaration.js";
 import { Contract as Aggregate, Constructor, externalOperation, TypeAlias, ModuleConstant, Routine, Field } from "../syntax/declaration.js";
 import { checkOverloads } from "./overloads.js";
@@ -34,7 +34,9 @@ import { type SubstitutionMark } from "../types/requirements.js";
 import { BinderDomain, ConstantAnswer, Failed, Finished, HeaderInputs, NeedConstant, NeedHeader, Refused,
     type HeaderId, type HeaderState, type HeaderTask, type Pending, type PrerequisiteAnswer, ownerOf } from "./inputs.js";
 import { Witnesses } from "./interfaces.js";
+import { CallableOrigins } from "./origins.js";
 import { provide } from "./provided.js";
+import { givesValue, inferable, inferredSignature, outcome } from "./results.js";
 import { Applications } from "./applications.js";
 import { ResourceMethod, checkCapabilities, declareCapabilities, type Claim } from "./capabilities.js";
 import { SignatureFormation } from "./annotations.js";
@@ -149,6 +151,7 @@ export class HeaderTasks {
             return true;
         }
         const before = reports.findingCount();
+        if (is<Routine>(data) && data.result === null) return this.unwritten(bindings, id, data, reports);
         const type = this.signatures.header(bindings, id, this.table, reports);
         if (type === null || reports.findingCount() !== before) return !reports.stopped();
         if (is<Field>(data)) {
@@ -158,30 +161,68 @@ export class HeaderTasks {
             this.rows.publish(id, new FieldHeader(parent, type, access));
         } else if (is<ModuleConstant>(data)) this.rows.publish(id, new ConstantHeader(type));
         else if (is<TypeAlias>(data)) this.rows.publish(id, new AliasHeader(type));
-        else {
-            let receiver: PassingMode | null = null;
-            let external: RulesId | null = null;
-            if (is<Routine>(data)) {
-                const role = data.modifiers.role;
-                if (role.same(routineMethod) || role.same(routineRequirement)) {
-                    receiver = this.receiverAccess(syntax, id);
-                    if (role.same(routineMethod) && bindings.decorator(id) !== null) {
-                        const hook = new ResourceMethod(id, receiver, this.table.kind(this.table.resultType(type)));
-                        if (!hook.check(bindings, this.rows.hooks, reports)) return false;
-                    }
-                }
-            }
-            if ((is<Routine>(data) || is<Constructor>(data)) && externalOperation(data) && !syntax.outlined(definition)) {
-                const rules = contractOf(bindings, new ExternalHead(definition, type, this.ownerType(bindings, id), receiver), this.table, reports);
-                if (rules === null) return !reports.stopped();
-                external = this.rows.contract(move(rules));
-            }
-            if (reports.findingCount() !== before) return true;
-            const body = this.bodyResult(syntax, id, type);
-            this.rows.publish(id, new CallableHeader(type, receiver, body, external));
-        }
+        else return this.callable(bindings, id, type, reports);
         return !reports.stopped();
     }
+
+    private callable(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, type: TypeId, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const definition = bindings.definition(id);
+        const data = syntax.production(definition);
+        const before = reports.findingCount();
+        const receiver = is<Routine>(data) ? this.receiverOf(syntax, id, data) : null;
+        let external: RulesId | null = null;
+        if (is<Routine>(data) && receiver !== null && data.modifiers.role.same(routineMethod) && bindings.decorator(id) !== null) {
+            const hook = new ResourceMethod(id, receiver, this.table.kind(this.table.resultType(type)));
+            if (!hook.check(bindings, this.rows.hooks, reports)) return false;
+        }
+        if ((is<Routine>(data) || is<Constructor>(data)) && externalOperation(data) && !syntax.outlined(definition)) {
+            const rules = contractOf(bindings, new ExternalHead(definition, type, this.ownerType(bindings, id), receiver), this.table, reports);
+            if (rules === null) return !reports.stopped();
+            external = this.rows.contract(move(rules));
+        }
+        if (reports.findingCount() !== before) return true;
+        const body = this.bodyResult(syntax, id, type);
+        this.rows.publish(id, new CallableHeader(type, receiver, body, external));
+        return !reports.stopped();
+    }
+
+    // The access of `this`. Null for a function without it.
+    private receiverOf(syntax: Syntax, id: DeclarationId, data: Routine): PassingMode | null {
+        const role = data.modifiers.role;
+        return role.same(routineMethod) || role.same(routineRequirement) ? this.receiverAccess(syntax, id) : null;
+    }
+
+    // A function that does not write its result. Without a value in a `return` the result is known at once.
+    private unwritten(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, data: Routine, reports: mut<Reports>): boolean {
+        const before = reports.findingCount();
+        const inputs = this.signatures.openInputs(bindings, id, this.table, reports);
+        if (inputs === null || reports.findingCount() !== before || !inferable(bindings, id, data, reports)) return !reports.stopped();
+        const syntax = bindings.syntax();
+        const receiver = this.receiverOf(syntax, id, data);
+        this.rows.open(new OpenFunction(id, receiver, move(inputs)));
+        if (givesValue(syntax, bindings.definition(id))) return true;
+        const nothing = this.table.primitive(kindVoid);
+        return this.completeResult(bindings, id, nothing, reports);
+    }
+
+    // The body of the function gives this type. A finding leaves the function without a header.
+    completeResult(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, result: TypeId, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const definition = bindings.definition(id);
+        const open = this.rows.opening(id);
+        const origins = new CallableOrigins(definition, bindings.parent(id), open.receiver, open.inputs, outcome(syntax, definition, result, this.table));
+        const type = inferredSignature(bindings, origins, this.table, reports);
+        if (type === null) {
+            this.rows.refuseResult(id);
+            return !reports.stopped();
+        }
+        this.signatures.annotations.assign(definition, type);
+        return this.callable(bindings, id, type, reports);
+    }
+
+    refuseResult(this: mut<HeaderTasks>, id: DeclarationId): void { this.rows.refuseResult(id); }
+    openResult(id: DeclarationId): boolean { return this.rows.waits(id); }
 
     private collectContracts(this: mut<HeaderTasks>, bindings: Bindings, id: DeclarationId, reports: mut<Reports>): boolean {
         return this.members.contracts.collect(bindings, this.table, this.signatures, id.position, reports);
@@ -398,13 +439,6 @@ export class HeaderTasks {
 
     private bodyResult(this: mut<HeaderTasks>, syntax: Syntax, id: DeclarationId, signature: TypeId): TypeId {
         return this.signatureResult(syntax, id, signature) ?? this.table.primitive(kindVoid);
-    }
-
-    annotation(syntax: Syntax, id: DeclarationId): NodeId {
-        const node = syntax.definition(id.position);
-        const routine = syntax.production(node);
-        if (!is<Routine>(routine)) throw new Error("Expected routine result");
-        return routine.written().of(node);
     }
 
     private inputDomain(this: mut<HeaderTasks>, input: StaticInput): TypeId | null {

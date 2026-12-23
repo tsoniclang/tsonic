@@ -15,13 +15,14 @@ import type { Environment } from "../types/environments.js";
 import type { Types } from "../types/formation.js";
 import type { ResultMode } from "../types/origins.js";
 import { inputPosition, type SubstitutionMark, type ValuePosition } from "../types/requirements.js";
-import { ClassType, type ParameterList, type PassingMode, type TypeId, type TypeList, type TypeRow, type Variable } from "../types/type-rows.js";
+import { ClassType, Input, type ParameterList, type PassingMode, type TypeId, type TypeList, type TypeRow, type Variable } from "../types/type-rows.js";
 
 import { CallableHeader, ClassHeader, FieldHeader, type Header, type Declarations, type Place } from "./publication.js";
 import { type Contract, Contracts, ClaimSearch } from "./contracts.js";
 import { Conformance } from "./interfaces.js";
 import type { SignatureFormation } from "./annotations.js";
 import { CallableOrigins, resultBinding } from "./origins.js";
+import { inferredSignature, outcome } from "./results.js";
 import { Storage } from "./storage.js";
 import { permitsThreads, type ThreadInput } from "./applications.js";
 import { ThreadBounds, ThreadClaim, type ThreadNeeds } from "./threads.js";
@@ -127,6 +128,13 @@ export class Headers {
         return binding === null ? null : this.table.callable(parameters, result, binding);
     }
 
+    // An arrow whose body gives this result. A result that is a loan or holds one is refused, because it has to be written.
+    inferredArrow(this: mut<Headers>, bindings: Bindings, node: NodeId, parameters: ParameterList, result: TypeId,
+        reports: mut<Reports>): TypeId | null {
+        const origins = new CallableOrigins(node, null, null, parameters, outcome(bindings.syntax(), node, result, this.table));
+        return inferredSignature(bindings, origins, this.table, reports);
+    }
+
     // What the methods of the type do is not asked here.
     sendable(syntax: Syntax, type: TypeId, reports: mut<Reports>, site: Span): boolean {
         const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
@@ -220,7 +228,18 @@ export class Headers {
 
     receiverAccess(id: DeclarationId): PassingMode | null {
         const header = this.at(id);
-        return is<CallableHeader>(header) ? header.receiver : null;
+        if (is<CallableHeader>(header)) return header.receiver;
+        return this.openResult(id) ? this.declarations.opening(id).receiver : null;
+    }
+
+    // Whether the function has no result yet, because its body was not checked. It has no type, but its inputs are known.
+    openResult(id: DeclarationId): boolean { return this.declarations.waits(id); }
+
+    parameter(id: DeclarationId, position: uint32): Input {
+        const header = this.at(id);
+        if (is<CallableHeader>(header)) return this.table.input(header.signature, position);
+        const open = this.declarations.opening(id);
+        return new Input(open.inputs.types().at(position), open.inputs.access(position));
     }
 
     bodyResult(id: DeclarationId): TypeId | null {

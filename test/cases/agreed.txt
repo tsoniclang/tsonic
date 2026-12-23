@@ -3752,7 +3752,11 @@ modules/forms:same-alias
 modules/forms:same-class
 modules/forms:same-function
 modules/forms:same-interface
+modules/forms:same-shape
 modules/forms:same-value
+modules/forms:shape-and-no-bound
+modules/forms:shape-with-another-type
+modules/forms:shape-with-one-more-field
 modules/forms:static-method
 modules/forms:template-and-pattern-in-body
 modules/forms:text
