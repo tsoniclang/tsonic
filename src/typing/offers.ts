@@ -8,7 +8,7 @@ import { type BuiltIn, builtAdd, builtAfter, builtAt16, builtByteCount, builtCha
     builtContains, builtCount, builtEnd, builtEndsWith, builtErrorText, builtFind, builtFindLast, builtFromBytes, builtFromCode,
     builtIsEmpty, builtJoin, builtLoad, builtLock, builtLower, builtNext, builtOffset16, builtParse, builtPop, builtPrevious,
     builtRemove, builtReserve, builtResize, builtSlice, builtSplit, builtStart, builtStartsWith, builtStore, builtToBytes,
-    builtTrim, builtUpgrade, builtUpper, builtWeaken, builtPart, builtPut, builtGet, builtReplace, builtTake, builtHas,
+    builtTrim, builtUpgrade, builtUpper, builtWeaken, builtPart, builtPut, builtGet, builtReplace, builtTake, builtHas, builtHalves,
     builtInclude, builtExclude, builtTest, builtMatch, builtMatches, builtSwap, builtSwapAll, builtRewrite, builtRewriteAll,
     builtDivide, builtMatchText, builtMatchStart, builtMatchEnd, builtGroup, builtGroupStart, builtGroupEnd, builtNamed,
     builtNamedStart, builtNamedEnd, builtAsNumber, builtAsText, builtAsTruth, builtIsAbsent } from "../types/operations.js";
@@ -147,6 +147,7 @@ function ofList(name: string): Offer | null {
 function ofElements(types: Types, type: TypeId, name: string): Offer | null {
     const kind = types.kind(type);
     if (name === "slice") return method(builtPart, new Takes(1, shapeCount, shapeCount), new Result(shapeSlice, false));
+    if (name === "split") return method(builtHalves, number, new Result(shapeSlice, false));
     if (!lengthVaries(kind)) return null;
     if (name === "count") return property(builtCount, count);
     const element = types.argument(type, 0);

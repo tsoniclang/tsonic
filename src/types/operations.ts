@@ -133,6 +133,9 @@ export const builtResize = new BuiltIn("resize", familyList, filling, new Effect
 // A second input is the start, a third one the end. With one input it is the whole.
 export const builtPart = new BuiltIn("part", familyList, readingValue, lending);
 export const builtPartToChange = new BuiltIn("part to change", familyList, changing, lending);
+// Only typing has these two. In core they are a `Split`, which has two results.
+export const builtHalves = new BuiltIn("halves", familyList, readingValue, lending);
+export const builtHalvesToChange = new BuiltIn("halves to change", familyList, changing, lending);
 
 export const builtMap = new BuiltIn("create Map", familyMap, given, harmless);
 export const builtSet = new BuiltIn("create Set", familyMap, given, harmless);

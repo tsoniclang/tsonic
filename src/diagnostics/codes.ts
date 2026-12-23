@@ -140,5 +140,6 @@ export const issueSHAPE02 = new DiagnosticCode("SHAPE02", 147);
 export const issuePATTERN01 = new Code<Difference>("PATTERN01", 152);
 export const issuePATTERN02 = new DiagnosticCode("PATTERN02", 153);
 export const issuePATTERN03 = new DiagnosticCode("PATTERN03", 154);
+export const issuePATTERN04 = new DiagnosticCode("PATTERN04", 155);
 export const issueRESULT02 = new DiagnosticCode("RESULT02", 149);
 export const issueRESULT01 = new Code<Unavailable>("RESULT01", 151);

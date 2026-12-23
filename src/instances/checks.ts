@@ -7,15 +7,17 @@ import { BuiltInTarget, Call } from "../core/call.js";
 import { type Constant } from "../core/constant.js";
 import { type ExternalId, ExternalKey } from "../core/key.js";
 import type { Origin } from "../core/origin.js";
+import type { Slot } from "../core/slot.js";
 import { Arithmetic, Bound, Convert, Test, Unary } from "../core/compute.js";
 import type { OperationRow } from "../core/operation.js";
+import { Split } from "../core/split.js";
 import { issueCALL02, issueFIELD04, issueINDEX01, issueNUM04, issueUNSAFE03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { appendRow, createList } from "../platform/list.js";
 import { Error, is, move, type borrow, type ImplicitlyCopyable, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
-import { kindList } from "../types/domains.js";
+import { kindArray, kindList } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { allowed } from "../types/keys.js";
 import { partition } from "../types/patterns.js";
@@ -36,6 +38,8 @@ export class Locations implements ImplicitlyCopyable {
 export interface Sites {
     shift(origin: Origin): Locations;
     index(row: Bound, origin: Origin): Locations;
+    // The position and the source of a split.
+    split(origin: Origin): Locations;
     array(origin: Origin): Span;
     // The name of the member that is called.
     member(origin: Origin): Span;
@@ -64,6 +68,11 @@ export class Dimensions {
     bound(index: uint32, size: uint32, row: Bound, origin: Origin, reports: mut<Reports>): void {
         const sites = this.sites.index(row, origin);
         reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, index));
+    }
+
+    split(at: uint32, size: uint32, origin: Origin, reports: mut<Reports>): void {
+        const sites = this.sites.split(origin);
+        reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, at));
     }
 
     // An open type did not say whether it has the operation.
@@ -109,6 +118,11 @@ export function divide(types: mut<Types>, source: TypeId, arms: IdList<TypeRow>,
     return pattern === null ? null : partition(types, source, pattern, reports, site);
 }
 
+// The number of elements of an array, if the type says it.
+function length(types: Types, type: TypeId): uint32 | null {
+    return types.kind(type).same(kindArray) ? types.size(types.extent(type)) : null;
+}
+
 // The open partition says what could match. Only the applied pattern decides what does match.
 export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, dimensions: Dimensions,
     reports: mut<Reports>): boolean {
@@ -134,6 +148,16 @@ export function checks(types: mut<Types>, rows: BodyRows, map: mut<Relocation>, 
             if (index.low < size.low) map.prove(i);
             else {
                 dimensions.bound(index.low, size.low, op, row.origin, reports);
+                valid = false;
+            }
+        } else if (is<Split>(op)) {
+            const source = op.source;
+            const size = is<Id<Slot>>(source) ? length(types, map.type(rows.slots.at(source).type)) : null;
+            const at = numbers.value(types, map, op.at);
+            if (size === null || at === null) continue;
+            if (at.low <= size) map.prove(i);
+            else {
+                dimensions.split(at.low, size, row.origin, reports);
                 valid = false;
             }
         }

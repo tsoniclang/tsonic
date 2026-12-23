@@ -14,6 +14,7 @@ import type { OperationId } from "../core/operation.js";
 import type { Parts } from "../core/parts.js";
 import type { Operand, Place, PlaceId } from "../core/place.js";
 import { isResult, Slot, type SlotId } from "../core/slot.js";
+import { Split } from "../core/split.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
 import { suspends } from "../core/walk.js";
 import { issueLOAN02, issueLOCK02, issueORIGIN02, issueSUSPEND03 } from "../diagnostics/codes.js";
@@ -35,6 +36,7 @@ import type { Handover } from "./handover.js";
 import { Misuse } from "./journal.js";
 import { Installation, Origins, settled } from "./origins.js";
 import { divide, shares } from "./parts.js";
+import { halves } from "./splits.js";
 import { Quiet } from "./quiet.js";
 import type { Recording } from "./recording.js";
 import { enclosed, passed, persist, started } from "./retention.js";
@@ -133,6 +135,14 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         else if (is<Call>(row)) this.call(held, row, operation);
         else if (is<Yield>(row)) this.hand(held, row, operation);
         else if (is<Start>(row)) started(this.handover, this.ledger, operation);
+        else if (is<Split>(row)) {
+            this.operand(held, row.at, operation);
+            const source = row.source;
+            if (is<Id<Slot>>(source)) {
+                const cells = this.ledger.storage.ofSlot(source);
+                this.collect(held, cells);
+            }
+        }
         else if (is<Parts>(row)) shares(this.ledger, held, row, this.moved);
         else {
             if (is<ClosureBuild>(row)) {
@@ -410,7 +420,10 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         if (this.refused) return true;
         const form = this.body.rows.operations.at(operation).operation;
         const result = resultOf(form);
-        if (is<Parts>(form)) divide(this.ledger, held, form, this.moved);
+        if (is<Parts>(form)) {
+            if (is<Split>(form)) halves(this.ledger, held, form, operation.position, this.moved);
+            divide(this.ledger, held, form, this.moved);
+        }
         else if (rowCount(this.targets) !== 0) {
             const reach = popRow(this.targets);
             const row = this.body.rows.operations.at(operation).operation;

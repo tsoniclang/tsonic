@@ -16,6 +16,7 @@ import { type Parts, Unpack } from "../core/parts.js";
 import { ElementStep, EntryStep, type Operand, type PlaceId, SharedStep, type Step, type Taken } from "../core/place.js";
 import type { Run } from "../core/run.js";
 import { Slot, type SlotId } from "../core/slot.js";
+import { Split } from "../core/split.js";
 import { Borrow, Copy, Move, Pin, type Transfer, Unpin } from "../core/transfer.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
 import type { Kept } from "./kept.js";
@@ -174,6 +175,13 @@ export class Uses {
         if (is<Unpack>(op)) {
             this.value(rows, op.value);
             this.slotRun(rows, op.parts);
+            return;
+        }
+        if (is<Split>(op)) {
+            this.value(rows, op.source);
+            this.operand(rows, op.at);
+            this.slot(rows, op.first);
+            this.slot(rows, op.second);
             return;
         }
         this.value(rows, op.value);

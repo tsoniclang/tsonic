@@ -11,6 +11,7 @@ import { ArmStep, ElementStep, EntryStep, FieldStep, MemberField, PayloadStep, P
 import { Run } from "../core/run.js";
 import { ModuleConstantKey } from "../core/key.js";
 import { Slot } from "../core/slot.js";
+import { Split } from "../core/split.js";
 import { Copy, Write } from "../core/transfer.js";
 import { Error, is, move, type borrow, type mut, type uint32 } from "../platform/core.js";
 import { NumericConversion, NumericOperation } from "../types/operators.js";
@@ -76,6 +77,7 @@ function operation(fields: SharedFields, map: Relocation, op: Operation, rows: m
     }
     if (is<Unpack>(op)) return new Unpack(map.taken(op.value), op.parts);
     if (is<UnpackList>(op)) return new UnpackList(map.taken(op.value), op.count, op.width, op.named, op.others);
+    if (is<Split>(op)) return new Split(op.first, op.second, map.taken(op.source), map.operand(op.at), map.fails(position, op.fails));
     if (is<Await>(op)) return new Await(op.result, map.taken(op.task));
     if (is<Yield>(op)) return new Yield(map.taken(op.value));
     return op;

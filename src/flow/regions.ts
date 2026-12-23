@@ -20,16 +20,20 @@ const elementStep = new StepForm("element");
 // An element whose index is not known.
 const someStep = new StepForm("some");
 const targetStep = new StepForm("target");
+// One of the two parts that a split makes of the elements in a region.
+const halfStep = new StepForm("half");
 
 // A place: a root and a path of steps. Each one is stored once, so equal places have the same id.
 export class Region implements ImplicitlyCopyable {
     readonly parent: Id<Region> | null;
     readonly form: StepForm;
-    // The number of the root, the position of the field, the number of its name or the index of the element.
+    // The number of the root, the position of the field, the number of its name, the index of the element, or twice the number
+    // of the split, with one more for its second half.
     readonly label: uint32;
     // One more than the type of the member of a union that has the field. Zero if there is no union, or if it is not known.
     readonly member: uint32;
     readonly root: uint32;
+    // A half has the depth of its whole, so an element of it is compared with an element of the whole.
     readonly depth: uint32;
     // An index on the way is not known, so it can be one of several places.
     readonly uncertain: boolean;
@@ -41,12 +45,15 @@ export class Region implements ImplicitlyCopyable {
         this.form = form;
         this.label = label;
         this.root = over === null ? label : over.root;
-        this.depth = over === null ? 0 : over.depth + 1;
+        this.depth = over === null ? 0 : form.same(halfStep) ? over.depth : over.depth + 1;
         this.uncertain = form.same(someStep) || (over !== null && over.uncertain);
     }
 
     // The place is what a loan refers to.
     refers(): boolean { return this.form.same(targetStep); }
+
+    // The region that has the half. Null if the place is no half.
+    whole(): Id<Region> | null { return this.form.same(halfStep) ? this.parent : null; }
 }
 
 export type RegionId = Id<Region>;
@@ -72,6 +79,7 @@ export class Regions {
     private elements: PairIndex;
     // What a region refers to has the key 0, its unknown element the key 1, and the shared field with the name `n` the key n + 2.
     private others: PairIndex;
+    private halves: PairIndex;
     // The fields of members of a union: by the region of the union, and the number of the member and the position.
     private parts: PairIndex;
     private members: PairIndex;
@@ -89,6 +97,7 @@ export class Regions {
         this.fields = new PairIndex();
         this.elements = new PairIndex();
         this.others = new PairIndex();
+        this.halves = new PairIndex();
         this.parts = new PairIndex();
         this.members = new PairIndex();
         this.covered = new PairIndex();
@@ -164,6 +173,40 @@ export class Regions {
         return known === null ? this.add(parent, targetStep, 0, 0) : new Id<Region>(known);
     }
 
+    half(this: mut<Regions>, parent: RegionId, split: uint32, second: boolean): RegionId {
+        const side: uint32 = second ? 1 : 0;
+        const label = split * 2 + side;
+        const next = this.rows.count();
+        const known = this.halves.insert(parent.position, label, next);
+        return known === null ? this.add(parent, halfStep, label, 0) : new Id<Region>(known);
+    }
+
+    // The same step from another place.
+    again(this: mut<Regions>, parent: RegionId, id: RegionId): RegionId {
+        const row = this.at(id);
+        const whole = row.whole();
+        if (whole !== null) {
+            const side = row.label % 2;
+            return this.half(parent, (row.label - side) / 2, side === 1);
+        }
+        if (row.form.same(fieldStep)) return row.member === 0 ? this.field(parent, row.label) : this.part(parent, row.member - 1, row.label);
+        if (row.form.same(elementStep)) return this.element(parent, row.label);
+        if (row.form.same(someStep)) return this.element(parent, null);
+        if (row.form.same(targetStep)) return this.target(parent);
+        const shared = this.shared(parent, row.label);
+        const exact = this.exact.count();
+        for (let position: uint32 = 0; position < exact; position += 1) {
+            const number = this.exact.rightAt(position);
+            if (this.exact.leftAt(position) === id.position) this.exact.insert(shared.position, number, 0);
+        }
+        const covered = this.covered.count();
+        for (let position: uint32 = 0; position < covered; position += 1) {
+            const place = this.covered.rightAt(position);
+            if (this.covered.leftAt(position) === id.position) this.covered.insert(shared.position, place, 0);
+        }
+        return shared;
+    }
+
     private add(this: mut<Regions>, parent: RegionId, form: StepForm, label: uint32, member: uint32): RegionId {
         const over = this.rows.at(parent);
         const row = new Region(form, label, member, parent, over);
@@ -193,6 +236,10 @@ export class Regions {
         let second = this.cut(right, this.at(left).depth);
         while (first !== null && second !== null) {
             if (first.same(second)) return true;
+            if (this.parted(first, second)) return false;
+            first = this.base(first);
+            second = this.base(second);
+            if (first.same(second)) return true;
             const one = this.at(first);
             const other = this.at(second);
             if (apart(one, other) && !this.meets(first, second)) return false;
@@ -200,6 +247,56 @@ export class Regions {
             second = other.parent;
         }
         return false;
+    }
+
+    // The region around all halves.
+    private base(id: RegionId): RegionId {
+        let at = id;
+        while (true) {
+            const whole = this.at(at).whole();
+            if (whole === null) return at;
+            at = whole;
+        }
+    }
+
+    // Whether the first one is the second one or a half somewhere in it.
+    private halfOf(inner: RegionId, outer: RegionId): boolean {
+        let at: RegionId | null = inner;
+        while (at !== null) {
+            if (at.same(outer)) return true;
+            at = this.at(at).whole();
+        }
+        return false;
+    }
+
+    // Whether the two lie in the two halves of the same split.
+    private parted(left: RegionId, right: RegionId): boolean {
+        let at = left;
+        while (true) {
+            const row = this.at(at);
+            const whole = row.whole();
+            if (whole === null) return false;
+            const label = row.label % 2 === 0 ? row.label + 1 : row.label - 1;
+            const other = this.halves.lookup(whole.position, label);
+            if (other !== null && this.halfOf(right, new Id<Region>(other))) return true;
+            at = whole;
+        }
+    }
+
+    // Whether the region is a half that this split has made.
+    halved(id: RegionId, split: uint32): boolean {
+        const row = this.at(id);
+        return row.whole() !== null && (row.label === split * 2 || row.label === split * 2 + 1);
+    }
+
+    // The smallest half that has both, or the region around their halves. Null if they are not in the same one.
+    common(left: RegionId, right: RegionId): RegionId | null {
+        let at: RegionId | null = left;
+        while (at !== null) {
+            if (this.halfOf(right, at)) return at;
+            at = this.at(at).whole();
+        }
+        return null;
     }
 
     // Whether one is a shared field and the other one a field that it can be.
@@ -260,7 +357,7 @@ export class Regions {
         let at = inner;
         while (true) {
             const row = this.at(at);
-            if (row.depth <= depth || row.parent === null) return at.same(outer);
+            if (row.depth <= depth || row.parent === null) return this.halfOf(at, outer);
             at = row.parent;
         }
     }
@@ -268,7 +365,7 @@ export class Regions {
     // Whether the storage of the first one is a part of the second one, or the same.
     within(inner: RegionId, outer: RegionId): boolean {
         const part = this.cut(inner, this.at(outer).depth);
-        return part !== null && part.same(outer);
+        return part !== null && this.halfOf(part, outer);
     }
 }
 

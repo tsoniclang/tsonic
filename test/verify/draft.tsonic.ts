@@ -16,6 +16,7 @@ import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
 import { type Operation, OperationRow } from "../../src/core/operation.js";
 import { Origin, roleReceiver } from "../../src/core/origin.js";
 import { NamedElement, OtherElements, Unpack, UnpackList } from "../../src/core/parts.js";
+import { Split } from "../../src/core/split.js";
 import { ArmStep, ElementStep, FieldStep, MemberField, type Operand, Place, type PlaceId, SharedStep, type Step, type Taken,
     TargetStep } from "../../src/core/place.js";
 import { Run } from "../../src/core/run.js";
@@ -254,6 +255,10 @@ export function unpackList(draft: mut<Draft>, value: uint32, count: uint32 | nul
     draft.named.clear();
     const others = new OtherElements(skipped === null ? null : slotAt(skipped), tail === null ? null : slotAt(tail));
     draft.add(new UnpackList(slotAt(value), count === null ? null : slotAt(count), width, parts, others));
+}
+export function split(draft: mut<Draft>, source: uint32, at: uint32, first: uint32, second: uint32, fails: boolean): void {
+    const position = place(draft, at);
+    draft.add(new Split(slotAt(first), slotAt(second), slotAt(source), position, fails));
 }
 
 function call(draft: mut<Draft>, result: SlotId | null, target: Target): void {

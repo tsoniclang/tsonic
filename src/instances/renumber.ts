@@ -17,6 +17,7 @@ import { ElementStep, EntryStep, type Operand, Place, type PlaceId, SharedStep, 
 import type { Pool } from "../core/pool.js";
 import type { Run } from "../core/run.js";
 import { Slot, type SlotId } from "../core/slot.js";
+import { Split } from "../core/split.js";
 import { Borrow, Copy, Move, Pin, type Transfer, Unpin, Write } from "../core/transfer.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { rowAt } from "../platform/list.js";
@@ -166,6 +167,7 @@ export class Renumbering {
 
     private parts(pool: mut<Pool>, op: Parts): Parts {
         if (is<Unpack>(op)) return new Unpack(this.value(op.value), this.run(pool, this.slots, op.parts));
+        if (is<Split>(op)) return new Split(this.slot(op.first), this.slot(op.second), this.value(op.source), this.operand(op.at), op.fails);
         const others = new OtherElements(this.maybe(op.others.skipped), this.maybe(op.others.tail));
         return new UnpackList(this.value(op.value), this.maybe(op.count), op.width, this.run(pool, this.elements, op.named), others);
     }

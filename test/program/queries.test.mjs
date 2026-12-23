@@ -305,7 +305,9 @@ test("the rows that are left are used, whatever stands in the branches", () => {
         "try { if (n > 1) throw new Error(\"a\"); } catch (e) { return x.v; } finally { twice(n); } return 2;",
         "const v = x.v; const add = (k: int32): int32 => { const more = (m: int32): int32 => m + k; return more(v); }; return add(n);",
         "const list: int32[] = [x.v, 2, 3]; let sum: int32 = 0; for (const e of list) sum += e; return sum;",
-        "return x.v + (n > 1 ? twice(n) : n > 0 ? twice(n + 1) : 3);"];
+        "return x.v + (n > 1 ? twice(n) : n > 0 ? twice(n + 1) : 3);",
+        "let list: int32[] = [x.v, 2, 3]; let [, high]: mut<Slice<int32>> = list.split(1); high[0] = n; return list[1];",
+        "const list: int32[3] = [x.v, 2, 3]; for (let i: uint32 = 0; i < 3; i += 1) { const [low, high] = list.split(i); if (n > 2) return high[0]; }"];
     for (const body of branches) for (const given of ["1", "{ v: 1 }"]) agrees(compile({ "entry.ts": [
         "function twice(value: int32): int32 { return value * 2; }", tested.replace("BODY", body),
         `export function run(): int32 { return f(${given}, 1); }`].join("\n") }));

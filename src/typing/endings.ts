@@ -8,7 +8,7 @@ import type { Context } from "./context.js";
 import type { ExpressionId } from "./expressions.js";
 import type { Local } from "./locals.js";
 import { Branch, Break, Combine, Continue, Declaration, Evaluation, Extend, Iteration, Loop, Protect, Relaying, Return, Sequence,
-    type StatementId, asks, Expecting, Store, Throw, Unpacking, UnpackingList, Update } from "./statements.js";
+    type StatementId, asks, Expecting, Splitting, Store, Throw, Unpacking, UnpackingList, Update } from "./statements.js";
 
 // The ways out of a statement for one outcome of the open tests.
 const next: uint32 = 1;
@@ -161,6 +161,7 @@ class Endings {
         if (is<Evaluation>(form)) return this.value(form.expression);
         if (is<Unpacking>(form)) return this.value(form.source);
         if (is<UnpackingList>(form)) return this.value(form.source);
+        if (is<Splitting>(form)) return this.value(form.call);
         if (is<Expecting>(form)) return only(is<Id<Local>>(form.limit) ? next | fails : next);
         if (is<Combine>(form)) return this.value(form.call);
         if (is<Store>(form)) return this.written(form.target, form.value);
