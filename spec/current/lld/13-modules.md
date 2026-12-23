@@ -288,7 +288,7 @@ Two compiles. Tsonic checks the program and translates it. The compiler of the p
 | `tsonic-mojo` | the same, backend mojo, reader for `mojo doc` | pixi, a native program |
 | `tsonic-rust` | the same, backend rust, reader for `rustdoc` | cargo, a native program |
 
-**The command `tsonic`** is a small package on npm for those who have Node. `tsonic js build` starts `tsonic-js build`, with the same arguments, input, output and exit code. It looks for the program in `node_modules/.bin` of the project and then in the search path. If there is none, it says so and how to install it. It reads no settings, contains no compiler and does not depend on a flavor. Nobody needs it: `tsonic-cil build` is the same as `tsonic cil build`. It lives in the folder `launcher` of the repository `tsonic`.
+**The command `tsonic`** (not written yet) is a small package on npm for those who have Node. `tsonic js build` starts `tsonic-js build`, with the same arguments, input, output and exit code. It looks for the program in `node_modules/.bin` of the project and then in the search path. If there is none, it says so and how to install it. It reads no settings, contains no compiler and does not depend on a flavor. Nobody needs it: `tsonic-cil build` is the same as `tsonic cil build`. It lives in the folder `launcher` of the repository `tsonic`.
 
 Each one builds for its own target. All of them have the same commands, `new`, `check` and `build`, and the same messages. A project with two targets uses two of them. Until a backend can compile the compiler, its command runs on Node. That is a state of the work and not of the design: nothing in the frontend or in `command` may need Node.
 

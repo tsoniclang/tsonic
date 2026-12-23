@@ -15,17 +15,17 @@ The [high-level design](../HLD.md) says what the compiler consists of. These fil
 | 8 | failure, protected regions, finish | [08-failure.md](08-failure.md) | built |
 | 9 | tasks, sequences, locks, `using`, thread transfer, external modules | [09-concurrency.md](09-concurrency.md) | built for JavaScript |
 | 10 | the compiler compiles itself | [10-self-build.md](10-self-build.md) | built |
-| 2 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) | built for JavaScript |
-| | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) | built |
-| | modules, files of a target, libraries, building | [13-modules.md](13-modules.md) | built for JavaScript |
-| | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) | built for JavaScript, with the types of npm packages |
-| | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) | built |
-| | our libraries, ambient modules | [16-our-libraries.md](16-our-libraries.md) | built for JavaScript |
-| | arrays, lists and slices | [17-arrays.md](17-arrays.md) | built |
-| | text, maps and sets | [18-text-and-maps.md](18-text-and-maps.md) | built |
-| | regular expressions | [19-regular-expressions.md](19-regular-expressions.md) | built for JavaScript |
-| | records, shapes, `switch`, destructuring, inferred results | [20-records-and-patterns.md](20-records-and-patterns.md) | built for JavaScript |
-| | the command line | [21-command.md](21-command.md) | built for JavaScript |
+| 11 | what a caller of the compiler uses: project, result | [11-interface.md](11-interface.md) | built for JavaScript |
+| 12 | programs with their expected outcome, for every compiler | [12-cases.md](12-cases.md) | built |
+| 13 | modules, files of a target, libraries, building | [13-modules.md](13-modules.md) | built for JavaScript |
+| 14 | what a target tells the checker about a library | [14-descriptions.md](14-descriptions.md) | built for JavaScript, with the types of npm packages |
+| 15 | loops over values, async methods and generators, the text of an error, unknown values | [15-iteration-and-async.md](15-iteration-and-async.md) | built |
+| 16 | our libraries, ambient modules | [16-our-libraries.md](16-our-libraries.md) | built for JavaScript |
+| 17 | arrays, lists and slices | [17-arrays.md](17-arrays.md) | built |
+| 18 | text, maps and sets | [18-text-and-maps.md](18-text-and-maps.md) | built |
+| 19 | regular expressions | [19-regular-expressions.md](19-regular-expressions.md) | built for JavaScript |
+| 20 | records, shapes, `switch`, destructuring, inferred results | [20-records-and-patterns.md](20-records-and-patterns.md) | built for JavaScript |
+| 21 | the command line | [21-command.md](21-command.md) | built for JavaScript |
 | | JavaScript tree, printer, runtime, project | `docs/design/output.md` in tsonic-js | |
 | | reading npm packages | `docs/design/libraries.md` in tsonic-js | built |
 

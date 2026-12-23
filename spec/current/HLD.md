@@ -67,7 +67,9 @@ Beside `src`, in the same repository:
 | Folder | Owns | Must not |
 | --- | --- | --- |
 | command | the command line of every backend, written in Tsonic: `tsonic.json`, files of a target, installed packages, the loop of collecting | use anything but our libraries `node:` and `js:`; be imported by `src` |
-| launcher | the npm package `tsonic`, which passes `tsonic js build` on to `tsonic-js build` | contain a compiler or read settings |
+| launcher (not written yet) | the npm package `tsonic`, which passes `tsonic js build` on to `tsonic-js build` | contain a compiler or read settings |
+| bootstrap, scripts | building the frontend with the released compiler, and exporting it for the build of a backend ([files](lld/10-self-build.md#1-files)) | be imported by `src` or `command` |
+| test | one folder for each folder of `src`; `architecture` for the rules of section 10; `model` for data of several stages; `fixtures` and `owners` for what the tests share; `cases` and `projects` for whole programs ([files](lld/12-cases.md#1-files)) | know a backend, except where a command gets one as an input |
 
 `flow` is the one implementation of facts over control: `Facts<K, V>` with fork, join, loop round, collected exits and undo. Narrowing in typing, every rule in verify and the answers of tests in instances use it with their own `V`. Nobody writes a second join.
 
@@ -183,7 +185,7 @@ So with `let v: mut<int32> = m["a"]`, the statement `m["b"] = 2` is refused whil
 
 New steps of a place say this in core: a part, a half with its split, an entry. Each states what it reaches and what it excludes, and each operation states which places it can move or invalidate. Verify compares these facts and never the name of a type. Only a split that succeeded gives the proof for two halves. `Pin` allows changes inside its place, so it is not enough for the source of a loop.
 
-**Ways to go through values** *(built)*. There is one `Loop` and one walker. What differs is how the loop goes on, and that is written in core. A backend never derives it from a type. ([Iteration](lld/15-iteration-and-async.md))
+**Ways to go through values.** There is one `Loop` and one walker. What differs is how the loop goes on, and that is written in core. A backend never derives it from a type. ([Iteration](lld/15-iteration-and-async.md))
 
 | Source | Goes on by | Item |
 | --- | --- | --- |
