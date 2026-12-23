@@ -9,7 +9,7 @@
             "const [a, b] = [1, 2]; export function run(): int32 { return a * 10 + b; }"
           ],
           "library": true,
-          "accepted": [],
+          "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 12 }]
         },
         {
@@ -18,7 +18,7 @@
             "const { x, y: z } = { x: 3, y: 4 }; export function run(): int32 { return x * 10 + z; }"
           ],
           "library": true,
-          "accepted": [],
+          "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 34 }]
         },
         {
@@ -27,7 +27,7 @@
             "const { x, y }: { x: int64, y: string } = { x: 3, y: \"ab\" }; export function run(): int32 { return y === \"ab\" ? int32(x) : 0; }"
           ],
           "library": true,
-          "accepted": [],
+          "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 3 }]
         },
         {
@@ -36,7 +36,7 @@
             "const [n, s] = [5, \"abc\"]; export function run(): int32 { return s === \"abc\" ? n : 0; }"
           ],
           "library": true,
-          "accepted": [],
+          "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 5 }]
         },
         {
@@ -46,7 +46,7 @@
             "const { a, b = a + 1 } = row(); export function run(): int32 { return a * 10 + b; }"
           ],
           "library": true,
-          "accepted": [],
+          "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 45 }]
         },
         {
@@ -55,7 +55,7 @@
             "const { p: [a, , c], q: { r } } = { p: [1, 2, 3], q: { r: 4 } }; export function run(): int32 { return a * 100 + c * 10 + r; }"
           ],
           "library": true,
-          "accepted": [],
+          "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 134 }]
         },
         {
@@ -64,7 +64,7 @@
             "const { a, ...others } = { a: 1, b: 2, c: 3 }; const [first, ...tail] = [7, 8, 9]; export function run(): int32 { return others.b * 1000 + others.c * 100 + first * 10 + tail[1]; }"
           ],
           "library": true,
-          "accepted": [],
+          "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 2379 }]
         },
         {
@@ -73,7 +73,7 @@
             "const [a, b] = [2, 3]; const { c } = { c: a * b }; export function run(): int32 { return c; }"
           ],
           "library": true,
-          "accepted": [],
+          "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 6 }]
         },
         {
@@ -82,7 +82,7 @@
             "const [n, m]: uint32[2] = [2, 3]; export function run(): int32 { let xs = new int32[n](); xs[1] = 5; return xs[1] * 10 + int32(m); }"
           ],
           "library": true,
-          "accepted": [],
+          "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 23 }]
         },
         {
@@ -142,7 +142,7 @@
             "const [a, b] = [larger(1, 2), larger(4, 3)]; function larger(x: int32, y: int32): int32 { return x > y ? x : y; } export function run(): int32 { return a * 10 + b; }"
           ],
           "library": true,
-          "accepted": [],
+          "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 24 }]
         },
         {
@@ -161,7 +161,7 @@
             "export const [low, high] = [1, 9]; export function run(): int32 { return high - low; }"
           ],
           "library": true,
-          "accepted": [],
+          "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 8 }]
         },
         {
@@ -180,7 +180,7 @@
             "const { a, b } = { a: 1, b: [1, 2] }; export function run(): int32 { return a; }"
           ],
           "library": true,
-          "accepted": [],
+          "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 1 }]
         },
         {
@@ -189,7 +189,7 @@
             "const [, b] = [1, 2]; export function run(): int32 { return b; }"
           ],
           "library": true,
-          "accepted": [],
+          "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 2 }]
         },
         {
@@ -199,7 +199,7 @@
             "const { x, y } = new P(1, 2); export function run(): int32 { return x * 10 + y; }"
           ],
           "library": true,
-          "accepted": [],
+          "accepted": ["run"],
           "calls": [{ "call": "run", "with": [], "gives": 12 }]
         }
       ]
