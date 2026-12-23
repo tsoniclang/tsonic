@@ -98,7 +98,7 @@ An immutable scalar initializer supplies its known value on paths where the loca
 
 ### Arrows that leave out inputs
 
-*(Approved by Jeswin on 2026-12-23 and agreed with Codex. Not built: today such an arrow is ARROW01.)* An arrow in the place of a function type may write fewer inputs than the type has. The inputs that it leaves out are the last ones.
+*(Approved by Jeswin on 2026-12-23 and agreed with Codex. Built.)* An arrow in the place of a function type may write fewer inputs than the type has. The inputs that it leaves out are the last ones.
 
 ```ts
 // map<U>(call: (item: T, index: uint32, list: T[]) => U): U[]
@@ -115,7 +115,7 @@ const f: (a: int32, b: int32) => int32 = a => a;
 | --- | --- |
 | lent for reading or for change | Nothing in the body uses the loan. At the caller it is a loan as before: what may be lent, changed or passed twice does not depend on what the arrow writes. |
 | owned | the call owns it and releases it at its end, in the same order as an input with a name that is not used: the inputs from the last one to the first, after the locals |
-| owned, and it must be finished | FINISH02 at the list of the inputs of the arrow, related to the input in the expected type. Its text says that the arrow has to name it. For an open type the instance decides, as for a named input. |
+| owned, and it must be finished | FINISH02 where the body ends, as for a named input that is not used, and with the same text. It is related to the inputs that the arrow writes, or to the whole arrow if it writes none. A function type has no place in the source, so the finding cannot point to the input in it. For an open type the instance decides, as for a named input. |
 | in an async arrow | the same, also when the task fails, waits or is closed. It lives in the frame until the body ends, as a named one that is not used does. |
 
 A release at the start of the call would be earlier, but then giving the input a name would change when a hook runs.
@@ -137,17 +137,19 @@ An arrow without an expected type has the inputs that it writes. An arrow with m
 
 | Target | What it emits |
 | --- | --- |
-| JavaScript | the parameters up to the last one that the body reads or releases. The caller gives all of them, and the engine ignores the rest. |
+| JavaScript | the parameters that the arrow writes, and the ones left out up to the last one that the body releases. There is no wrapper function. The caller gives all of them, and the engine ignores the rest. |
 | .NET | a method with all parameters. The ones without a name get a generated name. No cost beyond passing them, which the caller does anyway. |
 | Mojo, later Rust | a function with all parameters, the same |
 
 **What changes in the files:**
 
 - `typing/arrows`: forms the signature from the written inputs and the rest of the expected type
-- `typing/inference`, `typing/arrow-results`: equations of a prefix, arms with more inputs
-- `typing/overloads`: the third grade
+- `typing/inference`, `typing/solutions`: equations of a prefix, arms with more inputs
+- `typing/waiting`: an arrow whose parts are all written waits too if the type can have more inputs
+- `typing/candidates`: the third grade
 - `typing/trials`: the key of a kept answer
-- lowering of closures: input slots without a name. Their origin is the arrow with the new role `roleOmitted` and the position, so that FINISH02 can point to the list of inputs.
+- `typing/locals`, `typing/captures`, `typing/enclosing`: a local without a name for each input that is left out
+- lowering of closures: input slots without a name. Their origin is the arrow with the new role `roleOmitted` and the position, so that FINISH02 can point to the written inputs.
 
 **Cases:** each row of the first table, in a function, in a generic function and in an async arrow; the order of releases, equal to the arrow with the name; a name, a method value and a local with a function type refused; both overload examples, the ambiguity, a candidate that only the body removes; a union of two function types; a type parameter that only an input left out could give (CALL06); an arrow inside an arrow, with the number of checks counted.
 

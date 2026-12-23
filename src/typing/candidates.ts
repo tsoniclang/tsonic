@@ -10,6 +10,7 @@ import { numeric } from "../types/domains.js";
 import { accepts } from "../types/relations.js";
 import { ClassType, type TypeId, type TypeList, type TypeRow } from "../types/type-rows.js";
 import { misfit } from "./alternatives.js";
+import { leftOut } from "./arrows.js";
 import { Attempt } from "./attempt.js";
 import type { TypedRows } from "./body.js";
 import type { DeclaredCall } from "./calls.js";
@@ -49,8 +50,12 @@ class Grades {
             const takes = value === null ? accepts(context.headers.types(), parameter, type, reports, site)
                 : misfit(context, rows, parameter, value, reports) === null;
             if (!takes) return false;
+            // Exact, then inclusion, then an arrow that leaves out inputs, the fewer the better.
+            const arrow = inputs.arrow(i);
+            const rest = arrow === null ? null : leftOut(context, arrow.arrow, type);
             const open = value !== null && is<Undecided>(rows.expressions.at(value).meaning);
             let grade: uint32 = !open && type.same(parameter) ? 0 : 1;
+            if (rest !== null) grade += rest * 2;
             const literal = inputs.number(i);
             if (literal !== null) {
                 const chosen = numeric(context.headers.types().kind(type));

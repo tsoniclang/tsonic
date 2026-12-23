@@ -20,6 +20,8 @@ export const roleReceiver = new OriginRole("receiver");
 export const roleResult = new OriginRole("result");
 export const roleClosing = new OriginRole("closing brace");
 export const roleCondition = new OriginRole("condition");
+// The inputs that an arrow does not write. The node is the arrow.
+export const roleOmitted = new OriginRole("inputs left out");
 // The `*` of a generator.
 export const roleSuspension = new OriginRole("suspension");
 

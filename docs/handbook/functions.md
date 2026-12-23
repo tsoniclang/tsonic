@@ -132,6 +132,22 @@ const triple = n => n * 3;
                ^ ARROW01 Provide a compatible callable type for this arrow function.
 ```
 
+An arrow function can leave out the last inputs that its place gives it.
+
+```ts run example() = 33
+function sum(numbers: int32[], value: (n: int32, index: uint32) => int32): int32 {
+    let total = 0;
+    for (let i: uint32 = 0; i < numbers.count; i += 1) total += value(numbers[i], i);
+    return total;
+}
+
+export function example(): int32 {
+    return sum([4, 5, 6], n => n) + sum([4, 5, 6], (n, i) => n + int32(i));
+}
+```
+
+A value that is left out is released at the end of the function, as if it had a name. Only an arrow function that stands there can do this. A function that is passed by its name needs the same inputs as its place: write `n => parse(n)` instead of `parse`.
+
 An arrow function can use the variables around it. What it may do with them is described in [Closures](closures.md).
 
 A function can be passed by its name.

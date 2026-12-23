@@ -147,6 +147,13 @@ function joined(context: mut<Context>, node: NodeId, source: TypeId | null, repo
             items.append(input.type, input.access);
         }
     }
+    // The inputs that the arrow leaves out.
+    const all = source === null ? count : context.headers.types().parameterCount(source);
+    for (let slot = count; slot < all; slot += 1) {
+        if (source === null) throw new Error("Expected a type with more inputs");
+        const input = context.headers.types().input(source, slot);
+        items.append(input.type, input.access);
+    }
     const output = written(context, node, count);
     if (output !== null) return context.headers.arrow(context.bindings, node, items, output.type, reports);
     if (source === null) return resultMissing;
@@ -155,36 +162,94 @@ function joined(context: mut<Context>, node: NodeId, source: TypeId | null, repo
     return context.headers.editTypes().callable(items, result, binding);
 }
 
-function supplies(context: Context, node: NodeId, type: TypeId): boolean {
+// How many of the last inputs of the type the arrow does not write. Null if it cannot have the type.
+export function leftOut(context: Context, node: NodeId, type: TypeId): uint32 | null {
     const types = context.headers.types();
-    return types.kind(type).same(kindCallable) && types.parameterCount(type) === arrowAt(context, node).parameters.count;
+    if (!types.kind(type).same(kindCallable)) return null;
+    const own = parameterCount(context, node);
+    const count = types.parameterCount(type);
+    return count < own ? null : count - own;
 }
 
-// Exactly one arm has to be the signature that it leads to.
-function selected(context: mut<Context>, node: NodeId, union: TypeId, missing: NodeId | ResultMissing, reports: mut<Reports>): Signature {
+// Whether the type has more inputs than the arrow, or an arm of it does.
+export function hasLonger(context: Context, node: NodeId, type: TypeId): boolean {
+    const types = context.headers.types();
+    if (!types.kind(type).same(kindUnion)) return (leftOut(context, node, type) ?? 0) !== 0;
+    for (let position: uint32 = 0; position < types.alternativeCount(type); position += 1) {
+        const arm = types.alternative(type, position);
+        if ((leftOut(context, node, arm) ?? 0) !== 0) return true;
+    }
+    return false;
+}
+
+// The arms of a union that are the signature that they lead to.
+class Arms {
+    tried: boolean;
+    count: uint32;
+    type: TypeId | null;
+
+    constructor() {
+        this.tried = false;
+        this.count = 0;
+        this.type = null;
+    }
+}
+
+// Those with the inputs of the arrow, or the `longer` ones. The work is refused if the reports have stopped.
+function armsOf(context: mut<Context>, node: NodeId, union: TypeId, longer: boolean, reports: mut<Reports>): Arms {
+    let found = new Arms();
     const count = context.headers.types().alternativeCount(union);
-    if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(node))) return null;
-    let found: TypeId | null = null;
-    let tried = false;
+    if (!reports.admitWork(chargeCandidate, count, context.bindings.syntax().span(node))) return move(found);
     for (let position: uint32 = 0; position < count; position += 1) {
         const arm = context.headers.types().alternative(union, position);
-        if (!supplies(context, node, arm)) continue;
-        tried = true;
+        const rest = leftOut(context, node, arm);
+        if (rest === null || (rest !== 0) !== longer) continue;
+        found.tried = true;
         const mark = reports.beginTrial();
         const signature = formed(context, node, arm, reports);
         reports.discardTrial(mark);
-        if (reports.stopped()) return null;
+        if (reports.stopped()) return move(found);
         if (!is<Id<TypeRow>>(signature) || !signature.same(arm)) continue;
-        if (found !== null) return node;
-        found = arm;
+        found.count += 1;
+        found.type = arm;
     }
-    if (found !== null) return found;
-    return tried ? node : missing;
+    return move(found);
+}
+
+// Exactly one arm has to fit. One with the inputs of the arrow comes before those with more.
+function selected(context: mut<Context>, node: NodeId, union: TypeId, missing: NodeId | ResultMissing, reports: mut<Reports>): Signature {
+    const exact = armsOf(context, node, union, false, reports);
+    if (reports.stopped()) return null;
+    if (exact.count === 1) return exact.type;
+    if (exact.count !== 0) return node;
+    const longer = armsOf(context, node, union, true, reports);
+    if (reports.stopped()) return null;
+    if (longer.count === 1) return longer.type;
+    return exact.tried || longer.tried ? node : missing;
+}
+
+// The only arm with more inputs than the arrow, or the arrow if there are several. `other` if there is none.
+export function longerArm(context: mut<Context>, node: NodeId, union: TypeId, other: TypeId, reports: mut<Reports>): Signature {
+    const longer = armsOf(context, node, union, true, reports);
+    if (reports.stopped()) return null;
+    if (longer.count > 1) return node;
+    return longer.type ?? other;
+}
+
+// An arrow whose parts are all written has the type `own`. The expected one can have more inputs.
+function extended(context: mut<Context>, node: NodeId, own: TypeId, expected: TypeId, reports: mut<Reports>): Signature {
+    if (!hasLonger(context, node, expected)) return own;
+    if (!context.headers.types().kind(expected).same(kindUnion)) return formed(context, node, expected, reports);
+    for (let position: uint32 = 0; position < context.headers.types().alternativeCount(expected); position += 1) {
+        if (context.headers.types().alternative(expected, position).same(own)) return own;
+    }
+    return longerArm(context, node, expected, own, reports);
 }
 
 export function signature(context: mut<Context>, node: NodeId, expected: Expectation, reports: mut<Reports>): Signature {
     const own = formed(context, node, null, reports);
-    if (own === null || is<Id<TypeRow>>(own) || expected === null) return own;
+    if (own === null || expected === null) return own;
+    if (is<Id<TypeRow>>(own)) return extended(context, node, own, expected, reports);
     if (context.headers.types().kind(expected).same(kindUnion)) return selected(context, node, expected, own, reports);
-    return supplies(context, node, expected) ? formed(context, node, expected, reports) : own;
+    return leftOut(context, node, expected) === null ? own : formed(context, node, expected, reports);
 }

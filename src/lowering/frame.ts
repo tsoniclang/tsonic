@@ -12,7 +12,7 @@ import { Scope } from "../core/control.js";
 import type { ClosureId, ClosureKey, DeliveryId, ExternalId, InstanceId, ModuleConstantId } from "../core/key.js";
 import type { LoopId, ScopeId } from "../core/marks.js";
 import type { Operation, OperationRow } from "../core/operation.js";
-import { Origin, roleWritten } from "../core/origin.js";
+import { Origin, type OriginRole, roleOmitted, roleWritten } from "../core/origin.js";
 import type { Step } from "../core/place.js";
 import { Slot, type SlotId, SlotName } from "../core/slot.js";
 import { chargeBodies } from "../diagnostics/dimensions.js";
@@ -105,8 +105,8 @@ class PendingBlock {
     }
 }
 
-export function slotName(local: Local): SlotName {
-    return new SlotName(local.name, new Origin(local.site, roleWritten));
+export function slotName(local: Local, role: OriginRole): SlotName {
+    return new SlotName(local.name, new Origin(local.site, role));
 }
 
 export class Frame {
@@ -142,7 +142,8 @@ export class Frame {
         if (is<TypedBody>(body)) {
             for (let i: uint32 = 0; i < body.rows.locals.parameterCount(); i += 1) {
                 const input = body.rows.locals.at(new Id<Local>(i));
-                locals.append(builder.input(input.type, input.content, slotName(input)));
+                const role = body.rows.locals.isOmitted(new Id<Local>(i)) ? roleOmitted : roleWritten;
+                locals.append(builder.input(input.type, input.content, slotName(input, role)));
             }
         }
         const output = is<BodyResult>(body) ? body : body.result;
@@ -217,7 +218,7 @@ export class Frame {
             return;
         }
         const scope = this.naming ?? inner;
-        this.locals.append(this.builder.local(local.type, local.content, slotName(local), scope));
+        this.locals.append(this.builder.local(local.type, local.content, slotName(local, roleWritten), scope));
     }
 
     slot(local: LocalId): SlotId {

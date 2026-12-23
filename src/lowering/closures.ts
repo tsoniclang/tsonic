@@ -76,7 +76,7 @@ export function enclosed(rows: TypedRows, arrow: ArrowValue): List<Enclosed> {
         const name = rows.expressions.at(root).meaning;
         if (!is<Read>(name)) throw new Error("Expected the name of a captured place");
         const type = rows.expressions.at(capture.source).type;
-        appendRow(result, new Enclosed(type, capture.access, slotName(rows.locals.at(name.local)), capture.region));
+        appendRow(result, new Enclosed(type, capture.access, slotName(rows.locals.at(name.local), roleWritten), capture.region));
     }
     return move(result);
 }

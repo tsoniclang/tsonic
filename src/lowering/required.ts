@@ -4,6 +4,7 @@ import { appendRow, createList, type List } from "../platform/list.js";
 import type { TypedRows } from "../typing/body.js";
 import { type ExpressionId, Read } from "../typing/expressions.js";
 import type { Range } from "../typing/requests.js";
+import { roleWritten } from "../core/origin.js";
 import { Enclosed, slotName } from "./frame.js";
 
 export class Fragment {
@@ -31,7 +32,7 @@ export function freePlaces(rows: TypedRows, range: Range): List<Enclosed> {
         if (region === null) throw new Error("A free local needs a region");
         if (seen.insert(region.position, 0, 0) !== null) continue;
         const local = rows.locals.at(form.local);
-        appendRow(inputs, new Enclosed(local.type, local.content, slotName(local), region));
+        appendRow(inputs, new Enclosed(local.type, local.content, slotName(local, roleWritten), region));
     }
     return move(inputs);
 }

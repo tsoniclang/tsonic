@@ -14,8 +14,9 @@ import type { Node, NodeId } from "../syntax/node.js";
 import type { Id } from "../base/id.js";
 import { outcome } from "../signatures/results.js";
 import { mutablePassing, ownedPassing, type ParameterList, PassingMode, readPassing, type TypeId, type TypeRow } from "../types/type-rows.js";
+import { kindUnion } from "../types/domains.js";
 import { Scalar } from "../types/value.js";
-import { BodyCheck, signature } from "./arrows.js";
+import { BodyCheck, hasLonger, leftOut, longerArm, parameterCount, type Signature, signature } from "./arrows.js";
 import { Attempt } from "./attempt.js";
 import { emptied, startReader } from "./callables.js";
 import { BodyResult, type TypedBody, type TypedRows } from "./body.js";
@@ -292,7 +293,8 @@ export class ArrowSite implements ImplicitlyCopyable {
         if (!is<PassingMode>(access)) throw new Error("Expected an open body");
         if (!this.admit(context, reports)) return null;
         const names = outerPath(context, rows, this.arrow);
-        const path = names === null ? null : context.trials.opened(names, wanted.inputs, access);
+        const count = parameterCount(context, this.arrow);
+        const path = names === null ? null : context.trials.opened(names, wanted.inputs, count, access);
         const known = path === null ? null : context.trials.given(path);
         if (known !== null) return known;
         const trial = new Attempt(context, rows, reports);
@@ -326,23 +328,38 @@ export class ArrowSite implements ImplicitlyCopyable {
     // Whether the types in the body fit this signature. The outer body stays as it is.
     tried(context: mut<Context>, rows: mut<TypedRows>, type: TypeId, reports: mut<Reports>): boolean {
         if (!this.admit(context, reports)) return false;
-        const path = outerPath(context, rows, this.arrow);
-        const known = path === null ? null : context.trials.answer(path, type);
+        const check = BodyCheck.signature(context, this.arrow, type);
+        const output = check.output;
+        if (!is<BodyResult>(output)) throw new Error("Expected the result of a signature");
+        // Two signatures that differ only in what the arrow leaves out have one answer.
+        const names = outerPath(context, rows, this.arrow);
+        const count = parameterCount(context, this.arrow);
+        const path = names === null ? null : context.trials.opened(names, check.inputs, count, output.access);
+        const known = path === null ? null : context.trials.answer(path, output.type);
         if (known !== null) return known;
         const trial = new Attempt(context, rows, reports);
         const first = reports.findingCount();
-        const check = BodyCheck.signature(context, this.arrow, type);
         const body = this.body(context, rows, check, true, reports);
         const fits = body !== null || !contradicted(first, reports);
         trial.discard(context, rows, reports);
         if (reports.stopped()) return false;
-        if (path !== null) context.trials.record(path, type, fits);
+        if (path !== null) context.trials.record(path, output.type, fits);
         return fits;
+    }
+
+    // An arm of a union with the inputs of the arrow does not hide one with more, if the body does not fit it.
+    signature(context: mut<Context>, rows: mut<TypedRows>, expected: Expectation, reports: mut<Reports>): Signature {
+        const first = signature(context, this.arrow, expected, reports);
+        if (!is<Id<TypeRow>>(first) || expected === null || !context.headers.types().kind(expected).same(kindUnion)) return first;
+        const rest = leftOut(context, this.arrow, first);
+        if (rest === null || rest !== 0 || !hasLonger(context, this.arrow, expected)) return first;
+        if (this.tried(context, rows, first, reports) || reports.stopped()) return first;
+        return longerArm(context, this.arrow, expected, first, reports);
     }
 
     // Checks the body, then uses each captured place once in the outer body.
     check(context: mut<Context>, rows: mut<TypedRows>, expected: Expectation, reports: mut<Reports>): ExpressionId {
-        const own = signature(context, this.arrow, expected, reports);
+        const own = this.signature(context, rows, expected, reports);
         if (own === null) return faulty(context, rows, this.node);
         if (is<Id<Node>>(own)) {
             reports.report(Finding.plain(issueARROW01, context.bindings.syntax().span(own), null));

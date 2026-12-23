@@ -67,6 +67,8 @@ function check(types, { call, with: given = [], gives, throws }, index) {
 // least one call of the case or file needs the reason. The other calls there run and are compared.
 const left = [
     ["It counts with an `Atomic`, which is only at run time.", [
+        "closures/arrow-inputs:released-in-order",
+        "closures/arrow-inputs:released-with-an-error",
         "failure/waiting:finalizer-gives-owner-away-1",
         "failure/waiting:finalizer-gives-owner-away-2",
         "failure/waiting:waiting-result-inner-leaves-1",

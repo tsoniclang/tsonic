@@ -9,7 +9,7 @@ import { CallableConstant, type Constant, type ConstantId, ScalarConstant, Stati
 import { type BodyForm, ordinaryForm } from "../core/function.js";
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
-import { type Origin, roleReceiver, roleSuspension, roleTransfer } from "../core/origin.js";
+import { type Origin, roleOmitted, roleReceiver, roleSuspension, roleTransfer } from "../core/origin.js";
 import { issueLINK10 } from "../diagnostics/codes.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import { Finding } from "../diagnostics/finding.js";
@@ -207,7 +207,19 @@ export class BodyEvidence implements Evidence {
         return ungroup(this.syntax(), this.syntax().child(origin.node, call.inputs.first));
     }
 
+    // The inputs that the arrow writes, or the whole arrow if there are none.
+    private listed(node: NodeId): Span {
+        const syntax = this.syntax();
+        const data = syntax.production(node);
+        const whole = syntax.span(node);
+        if (!is<Arrow>(data) || data.parameters.count === 0) return whole;
+        const first = syntax.span(syntax.child(node, data.parameters.first));
+        const last = syntax.span(syntax.child(node, data.parameters.first + data.parameters.count - 1));
+        return new Span(whole.key(), first.start(), last.end());
+    }
+
     span(origin: Origin): Span {
+        if (origin.role.same(roleOmitted)) return this.listed(origin.node);
         if (origin.role.same(roleSuspension)) {
             const modifier = suspensionOf(this.syntax().production(origin.node));
             const star = modifier === null ? null : modifier.star;

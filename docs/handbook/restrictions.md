@@ -63,7 +63,7 @@ These depend on the object model of JavaScript, where anything can change while 
 | Default exports, `export *`, an import without names | Named exports and imports |
 | Static fields | Constants of the module |
 | Arrow functions with type parameters | Functions and methods |
-| An arrow function with fewer inputs than its place asks for | Name all inputs |
+| A function passed by its name with fewer inputs than its place asks for | An arrow function that calls it |
 | Defaults of type parameters | Write the type |
 | Tagged templates, decorators of your own | Functions |
 | Defining `===`, `<` and other operators | `+ - * / %` can be [defined](operators.md) |
