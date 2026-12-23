@@ -37,17 +37,6 @@ export class Places {
         return path !== null && this.regions.at(path).uncertain ? null : path;
     }
 
-    // Only the prefix before the first unknown index is certain.
-    anchor(place: RegionId): RegionId {
-        let root = place;
-        while (this.regions.at(root).uncertain) {
-            const parent = this.regions.at(root).parent;
-            if (parent === null) break;
-            root = parent;
-        }
-        return root;
-    }
-
     field(this: mut<Places>, name: string): uint32 {
         const number = this.fields.intern(name);
         if (number === null) throw new Error("Too many names of fields");

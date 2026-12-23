@@ -5,13 +5,13 @@ import type { BodyRows } from "./body.js";
 import { Call, ValueTarget } from "./call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Not, Test, Unary, Find } from "./compute.js";
 import type { Constant } from "./constant.js";
-import { Advance, Await, Choose, type Control, Leave, ThrowExit, Yield } from "./control.js";
+import { Advance, Await, Choose, type Control, Leave, type Loop, type Protect, type Scope, type Start, ThrowExit, Yield } from "./control.js";
 import type { Operation } from "./operation.js";
 import { type Parts, partsOf, Unpack } from "./parts.js";
 import { type Operand, type Place, type PlaceId, selector, type Taken, TargetStep } from "./place.js";
 import type { Run } from "./run.js";
 import type { Slot, SlotId } from "./slot.js";
-import { Borrow, Copy, Move, Pin, type Transfer, Unpin } from "./transfer.js";
+import { Borrow, Copy, Move, Pin, type Transfer, Unpin, type Write } from "./transfer.js";
 import { type ImplicitlyCopyable, is, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, rowAt, rowCount } from "../platform/list.js";
 
@@ -80,16 +80,18 @@ export class Inputs {
         }
     }
 
+    private write(this: mut<Inputs>, body: BodyRows, operation: Write): void {
+        if (body.places.at(operation.place).steps.count !== 0) this.place(body, operation.place, true);
+        this.taken(operation.value);
+    }
+
     private transfer(this: mut<Inputs>, body: BodyRows, operation: Transfer): void {
         if (is<Copy>(operation)) this.place(body, operation.place, false);
         else if (is<Move>(operation)) this.place(body, operation.place, false);
         else if (is<Borrow>(operation)) this.place(body, operation.place, true);
         else if (is<Pin>(operation)) return;
         else if (is<Unpin>(operation)) this.taken(operation.pin);
-        else {
-            if (body.places.at(operation.place).steps.count !== 0) this.place(body, operation.place, true);
-            this.taken(operation.value);
-        }
+        else this.write(body, operation);
     }
 
     private compute(this: mut<Inputs>, body: BodyRows, operation: Compute): void {
@@ -109,8 +111,10 @@ export class Inputs {
             this.place(body, operation.map, false);
             this.operand(body, operation.key);
         }
-        else this.place(body, operation.place, false);
+        else this.tested(body, operation);
     }
+
+    private tested(this: mut<Inputs>, body: BodyRows, operation: Test): void { this.place(body, operation.place, false); }
 
     private build(this: mut<Inputs>, body: BodyRows, operation: Build): void {
         if (is<Complete>(operation)) this.slot(operation.object);
@@ -119,6 +123,7 @@ export class Inputs {
         else if (is<ClosureBuild>(operation)) this.captures(body, operation.captures);
         else if (is<InterfaceBuild>(operation)) this.taken(operation.value);
         else if (is<Widen>(operation)) this.taken(operation.value);
+        else withoutInputs(operation);
     }
 
     private control(this: mut<Inputs>, body: BodyRows, operation: Control): void {
@@ -129,7 +134,7 @@ export class Inputs {
         else if (is<Leave>(operation)) {
             const exit = operation.exit;
             if (is<ThrowExit>(exit)) this.taken(exit.error);
-        }
+        } else withoutInputs(operation);
     }
 
     read(this: mut<Inputs>, body: BodyRows, operation: Operation): void {
@@ -143,6 +148,12 @@ export class Inputs {
     }
 }
 
+// The last branch of each chain here names what is left, so that a new operation does not compile before it has its place.
+function withoutInputs(_operation: Begin | ArrayFill | Scope | Loop | Protect | Start): void {}
+function withoutResult(_operation: Write | Unpin | Bound | Complete | Parts | Scope | Choose | Loop | Protect | Leave | Start | Yield): null {
+    return null;
+}
+
 function referent(body: BodyRows, place: Place): boolean {
     return place.steps.count !== 0 && is<TargetStep>(body.steps.at(body.pool.at(place.steps, 0)));
 }
@@ -154,7 +165,7 @@ function builtSlot(operation: Build): SlotId | null {
     if (is<ClosureBuild>(operation)) return operation.result;
     if (is<InterfaceBuild>(operation)) return operation.result;
     if (is<Join>(operation)) return operation.result;
-    return is<Widen>(operation) ? operation.result : null;
+    return is<Widen>(operation) ? operation.result : withoutResult(operation);
 }
 
 function computedSlot(operation: Compute): SlotId | null {
@@ -164,7 +175,7 @@ function computedSlot(operation: Compute): SlotId | null {
     if (is<Not>(operation)) return operation.result;
     if (is<Convert>(operation)) return operation.result;
     if (is<Find>(operation)) return operation.result;
-    return is<Test>(operation) ? operation.result : null;
+    return is<Test>(operation) ? operation.result : withoutResult(operation);
 }
 
 // The slot that an operation fills with its result. `Unpack` and `UnpackList` fill several, see `partSlots`.
@@ -177,7 +188,7 @@ export function resultOf(operation: Operation): SlotId | null {
     if (is<Await>(operation)) return operation.result;
     if (is<Advance>(operation)) return operation.result;
     if (is<Compute>(operation)) return computedSlot(operation);
-    return is<Build>(operation) ? builtSlot(operation) : null;
+    return is<Build>(operation) ? builtSlot(operation) : withoutResult(operation);
 }
 
 // The slot that an operation takes and fills again when it completes.

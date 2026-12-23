@@ -9,7 +9,7 @@ import type { NamedElement } from "../core/parts.js";
 import type { MemberField, Place, Step, Taken } from "../core/place.js";
 import { Slot } from "../core/slot.js";
 import { type borrow, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
-import { allOf, type Kept } from "./active.js";
+import { allOf, type Kept } from "./kept.js";
 import { Renumbering } from "./renumber.js";
 import { complete, Uses } from "./uses.js";
 

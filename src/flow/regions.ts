@@ -1,8 +1,9 @@
 import { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
+import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
-import type { ImplicitlyCopyable, mut, uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 
 class StepForm implements ImplicitlyCopyable {
     readonly label: string;
@@ -51,6 +52,17 @@ export class Region implements ImplicitlyCopyable {
 export type RegionId = Id<Region>;
 
 const unknownPosition: uint32 = 0xffff_ffff;
+
+// The places whose facts a change ends, and the work to find them.
+export class Reach {
+    readonly places: IdList<Region>;
+    readonly work: uint32;
+
+    constructor(places: owned<IdList<Region>>, work: uint32) {
+        this.places = move(places);
+        this.work = work;
+    }
+}
 
 // The places that somebody has asked for.
 export class Regions {
@@ -207,6 +219,39 @@ export class Regions {
     private lists(shared: RegionId, member: uint32, position: uint32): boolean {
         const number = this.members.lookup(member, position);
         return number !== null && this.exact.lookup(shared.position, number) !== null;
+    }
+
+    // Only the part before the first unknown index is certain.
+    private anchor(place: RegionId): RegionId {
+        let root = place;
+        while (this.at(root).uncertain) {
+            const parent = this.at(root).parent;
+            if (parent === null) break;
+            root = parent;
+        }
+        return root;
+    }
+
+    // All places that a change of this one can be about. `contents` says that the place itself keeps its member of a union.
+    changed(place: RegionId, contents: boolean): Reach {
+        const destination = this.at(place);
+        let found = new IdList<Region>();
+        let pending = new IdList<Region>();
+        const each: uint32 = destination.uncertain ? destination.depth + 1 : 1;
+        let work: uint32 = 0;
+        pending.append(this.anchor(place));
+        while (pending.count() !== 0) {
+            const current = pending.pop();
+            work += each;
+            if (destination.uncertain && !this.overlaps(place, current)) continue;
+            if (this.at(current).depth >= destination.depth && !(contents && current.same(place))) found.append(current);
+            let child = this.firstBelow(current);
+            while (child !== null) {
+                pending.append(child);
+                child = this.next(child);
+            }
+        }
+        return new Reach(move(found), work);
     }
 
     // The same, but also for what the loans inside of the second one refer to.

@@ -4,6 +4,7 @@ import { type Edge, wayCompleted } from "../core/edge.js";
 import type { OperationId } from "../core/operation.js";
 import type { SlotId, Slot } from "../core/slot.js";
 import { Write } from "../core/transfer.js";
+import { suspends } from "../core/walk.js";
 import { issueACCESS03, issueLOAN02, issueSUSPEND03 } from "../diagnostics/codes.js";
 import type { DiagnosticCode } from "../diagnostics/detail.js";
 import type { Region, RegionId } from "../flow/regions.js";
@@ -11,7 +12,6 @@ import { is, type mut, type uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { Ledger, Lending } from "./access.js";
 import { Journal, Misuse } from "./journal.js";
-import { suspends } from "./outcome.js";
 import { everything, type Recording } from "./recording.js";
 import { Endings, Search, Window } from "./uses.js";
 

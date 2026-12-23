@@ -28,7 +28,7 @@ Row types are implicitly copyable, are stored in arenas and refer to each other 
 | core/body | `BodyRows`, which lowering fills, and `Body`, which owns them afterwards | facts found by verify |
 | core/builder | helpers of lowering that write common rows | |
 | core/inputs | the slots that an operation reads, in order, and the slots that `Unpack` and `UnpackList` fill | what the blocks inside it read |
-| core/walk | execution order, and the blocks of an operation | |
+| core/walk | execution order, the blocks of an operation, and whether a body can wait in it | |
 | core/edge | `Edge { operation, way }` | |
 | core/release | `Release`, `ReleaseStep`, `ReleaseList`, `ScopeExit`, `Flag` | computing them |
 | core/verified | `Facts`, and `Verified`: a body with the facts of section 6 | computing them |

@@ -18,7 +18,7 @@ import type { Run } from "../core/run.js";
 import { Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Pin, type Transfer, Unpin } from "../core/transfer.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
-import type { Kept } from "./active.js";
+import type { Kept } from "./kept.js";
 
 // What the operations of a body that are left name. Each vector has a one for a row that is used.
 export class Uses {
@@ -52,7 +52,11 @@ export class Uses {
         this.slotRun(body.rows, body.captures);
         for (let i: uint32 = 0; i < body.rows.operations.count(); i += 1) {
             const id = new Id<OperationRow>(i);
-            if (kept.has(id)) this.operation(body.rows, body.rows.operations.at(id).operation);
+            if (!kept.has(id)) continue;
+            const operation = body.rows.operations.at(id).operation;
+            this.operation(body.rows, operation);
+            const handler = is<Protect>(operation) && kept.handles(id) ? operation.handler : null;
+            if (handler !== null) this.slot(body.rows, handler.error);
         }
     }
 
@@ -219,8 +223,6 @@ export class Uses {
             this.slot(rows, op.result);
             this.slot(rows, op.sequence);
         } else if (is<Protect>(op)) {
-            const handler = op.handler;
-            if (handler !== null) this.slot(rows, handler.error);
             const finalizer = op.finalizer;
             if (finalizer !== null) this.slot(rows, finalizer.pending);
         }

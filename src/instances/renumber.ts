@@ -21,7 +21,7 @@ import { Borrow, Copy, Move, Pin, type Transfer, Unpin, Write } from "../core/tr
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
 import { rowAt } from "../platform/list.js";
 import { NumericConversion, NumericOperation } from "../types/operators.js";
-import type { Kept } from "./active.js";
+import type { Kept } from "./kept.js";
 import type { Uses } from "./uses.js";
 
 // One more than the new number of each row, or zero if it is not left.
@@ -186,7 +186,7 @@ export class Renumbering {
     private protect(result: mut<BodyRows>, id: OperationId, op: Protect): Protect {
         const body = this.block(result, id, 0);
         const handler = op.handler;
-        const caught = handler === null ? null : new Handler(this.slot(handler.error), this.block(result, id, 1));
+        const caught = handler === null || !this.kept.handles(id) ? null : new Handler(this.slot(handler.error), this.block(result, id, 1));
         const last: uint32 = handler === null ? 1 : 2;
         const finalizer = op.finalizer;
         return new Protect(body, caught, finalizer === null ? null

@@ -1,101 +1,46 @@
 import type { Arena } from "../base/arena.js";
 import { Id } from "../base/id.js";
-import { IdList } from "../base/id-list.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Block } from "../core/block.js";
 import type { Body, BodyRows } from "../core/body.js";
+import { Widen } from "../core/build.js";
 import { Not, Test } from "../core/compute.js";
 import { type Constant, ScalarConstant, StaticConstant } from "../core/constant.js";
-import { Advance, BreakExit, Choose, ContinueExit, type Exit, Leave, Loop, Protect, Scope } from "../core/control.js";
-import { Inputs, resultOf } from "../core/inputs.js";
+import { BreakExit, Choose, ContinueExit, type Exit, type Handler, Leave, Loop, Protect, ReturnExit, Scope } from "../core/control.js";
+import { Inputs, partSlots, resultOf, returnedTo } from "../core/inputs.js";
+import type { LoopId } from "../core/marks.js";
 import type { Operation, OperationId, OperationRow } from "../core/operation.js";
-import { type Operand, type PlaceId, type Taken } from "../core/place.js";
+import { Parts } from "../core/parts.js";
+import { type Operand, type PlaceId } from "../core/place.js";
 import { isTemporary, Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Write } from "../core/transfer.js";
-import { blocksOf } from "../core/walk.js";
+import { blocksOf, suspends } from "../core/walk.js";
 import type { Reports } from "../diagnostics/reports.js";
-import { type borrow, is, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { Fork, Paths } from "../flow/paths.js";
+import type { Region, RegionId } from "../flow/regions.js";
+import { gather, type Route, routeBreak, routeClosed, routeContinue, routeError, routeReturn, Routes } from "../flow/routes.js";
+import { type borrow, Error, is, type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, popRow, rowAt, rowCount } from "../platform/list.js";
-import { kindBoolean } from "../types/domains.js";
-import type { TypeId } from "../types/type-rows.js";
-import type { Scalar } from "../types/value.js";
+import type { TypeId, TypeRow } from "../types/type-rows.js";
+import { Answer, type Answers, Branch, type States } from "./answers.js";
+import { Kept } from "./kept.js";
+import { Members, Union } from "./members.js";
+import { type Question, surelyFalse, surelyTrue, truthOf, undecided, unwritten } from "./question.js";
 
-// What is known of a truth value before the program runs. Nothing has written it yet, or it is one of the others.
-const unwritten: uint32 = 0;
-export const surelyTrue: uint32 = 1;
-export const surelyFalse: uint32 = 2;
-export const undecided: uint32 = 3;
+// What is known of an operation: one bit if control never goes on behind it, and one if an error can leave it.
+export const neverCompletes: uint32 = 1;
+export const canFail: uint32 = 2;
 
-// Answers with the closed types. Null if the work is refused.
-export interface Question {
-    test(this: mut<this>, rows: BodyRows, row: Test, reports: mut<Reports>): uint32 | null;
-    // The truth value of a type parameter that stands for one.
-    term(this: mut<this>, term: TypeId, reports: mut<Reports>): Scalar | null;
-}
+class Round {
+    readonly mark: LoopId;
+    readonly list: uint32;
+    header: States;
 
-export function truthOf(value: Scalar): uint32 {
-    if (!value.kind.same(kindBoolean)) return undecided;
-    return value.bits.low === 0 ? surelyFalse : surelyTrue;
-}
-
-// The operations of a body that are left, and what each block then contains.
-export class Kept {
-    private marks: Uint32Vector;
-    // One more than the first list of an operation with blocks. The root block has the list 0.
-    private firsts: Uint32Vector;
-    lists: List<IdList<OperationRow>>;
-    count: uint32;
-
-    constructor(operations: uint32) {
-        this.marks = zeros(operations);
-        this.firsts = zeros(operations);
-        this.lists = createList<IdList<OperationRow>>();
-        this.count = 0;
-        appendRow(this.lists, new IdList<OperationRow>());
+    constructor(mark: LoopId, list: uint32, header: owned<States>) {
+        this.mark = mark;
+        this.list = list;
+        this.header = move(header);
     }
-
-    has(id: OperationId): boolean { return this.marks.at(id.position) !== 0; }
-
-    keep(this: mut<Kept>, id: OperationId, list: uint32): void {
-        this.marks.replace(id.position, 1);
-        this.count += 1;
-        editRow(this.lists, list).append(id);
-    }
-
-    // The lists still name it. Whoever reads them asks `has`.
-    drop(this: mut<Kept>, id: OperationId): void {
-        this.marks.replace(id.position, 0);
-        this.count -= 1;
-    }
-
-    // Returns the list of the first block.
-    open(this: mut<Kept>, id: OperationId, blocks: uint32): uint32 {
-        const first = rowCount(this.lists);
-        this.firsts.replace(id.position, first + 1);
-        for (let part: uint32 = 0; part < blocks; part += 1) appendRow(this.lists, new IdList<OperationRow>());
-        return first;
-    }
-
-    list(id: OperationId, part: uint32): uint32 { return this.firsts.at(id.position) - 1 + part; }
-}
-
-// All operations, for a body whose source is still to be checked.
-export function allOf(body: Body): Kept {
-    let kept = new Kept(body.rows.operations.count());
-    let blocks = createList<Block>();
-    appendRow(blocks, body.root);
-    for (let next: uint32 = 0; next < rowCount(blocks); next += 1) {
-        const block: Block = rowAt(blocks, next);
-        for (let position: uint32 = 0; position < block.count; position += 1) {
-            const id = body.rows.operation(block, position);
-            kept.keep(id, next);
-            const inside = blocksOf(body.rows.operations.at(id).operation);
-            if (rowCount(inside) === 0) continue;
-            kept.open(id, rowCount(inside));
-            for (let part: uint32 = 0; part < rowCount(inside); part += 1) appendRow(blocks, rowAt(inside, part));
-        }
-    }
-    return move(kept);
 }
 
 // A block that the walk is in. The side of a decided choice has no owner and writes to the list of the block around it.
@@ -120,55 +65,70 @@ function whole(rows: BodyRows, id: PlaceId): SlotId | null {
     return is<Id<Slot>>(root) && place.steps.count === 0 ? root : null;
 }
 
-// Follows the blocks of a verified body in the order in which they run. `ends` has a one for each operation that never
-// completes.
-class Walk {
+// Follows the blocks of a verified body in the order in which they run. `course` says of each operation whether it can fail
+// and whether it never completes.
+class Walk<Q extends Question> {
     private readonly rows: borrow<BodyRows, rows>;
-    private readonly ends: borrow<Uint32Vector, ends>;
+    private readonly course: borrow<Uint32Vector, course>;
     private readonly constants: borrow<Arena<Constant>, constants>;
-    kept: Kept;
-    // What each slot holds, if it is a truth value without a name.
-    truths: Uint32Vector;
+    private question: mut<Q, question>;
+    private reports: mut<Reports, reports>;
+    private readonly asks: boolean;
+    private kept: Kept;
+    // What each slot can hold, if it is a truth value without a name.
+    private truths: Uint32Vector;
+    private members: Members;
+    private routes: Routes<Region, TypeRow>;
+    private latest: List<Answer>;
+    private branches: List<Branch>;
+    private rounds: List<Round>;
+    // Where the end of each open sequence has started in the trail.
+    private marks: Uint32Vector;
+    // The members of the value that the current operation passes on.
+    private carried: TypeId | null;
     private levels: List<Level>;
-    // The operation behind which each level goes on, and one for a level that has ended.
+    // The operation behind which each level goes on.
     private positions: Uint32Vector;
-    private ended: Uint32Vector;
-    // One for each list of a block that does not complete.
-    private closed: Uint32Vector;
-    // One for each loop with a `break` or a `continue` that can run.
-    private broken: Uint32Vector;
-    private continued: Uint32Vector;
 
-    constructor(rows: BodyRows, ends: Uint32Vector, constants: Arena<Constant>) {
+    constructor(rows: BodyRows, course: Uint32Vector, constants: Arena<Constant>, question: mut<Q>, reports: mut<Reports>) {
         this.rows = rows;
-        this.ends = ends;
+        this.course = course;
         this.constants = constants;
+        this.asks = question.closed();
+        this.question = question;
+        this.reports = reports;
         this.kept = new Kept(rows.operations.count());
         this.truths = zeros(rows.slots.count());
+        this.members = new Members(rows.slots.count());
+        this.routes = new Routes<Region, TypeRow>();
+        this.latest = createList<Answer>();
+        this.branches = createList<Branch>();
+        this.rounds = createList<Round>();
+        this.marks = new Uint32Vector(0xffff_ffff);
+        this.carried = null;
         this.levels = createList<Level>();
         this.positions = new Uint32Vector(0xffff_ffff);
-        this.ended = new Uint32Vector(0xffff_ffff);
-        this.closed = new Uint32Vector(0xffff_ffff);
-        this.broken = zeros(rows.loops.count());
-        this.continued = zeros(rows.loops.count());
     }
 
-    private enter(this: mut<Walk>, level: Level): void {
-        appendRow(this.levels, level);
+    private enter(this: mut<Walk<Q>>, block: Block, list: uint32, owner: OperationId | null, part: uint32): void {
+        appendRow(this.levels, new Level(block, list, owner, part));
         this.positions.append(0);
-        this.ended.append(0);
     }
 
-    private end(this: mut<Walk>): void {
-        const last = this.ended.count() - 1;
-        this.ended.replace(last, 1);
+    private go(this: mut<Walk<Q>>, route: Route): void {
+        let rule = new Union<Q>(this.question, this.reports);
+        this.routes.go(route, this.members.facts, rule);
     }
 
-    private note(this: mut<Walk>, slot: SlotId, truth: uint32): void {
+    private temporary(slot: SlotId): boolean {
         const row = this.rows.slots.at(slot);
+        return isTemporary(row) && row.content.owned();
+    }
+
+    private note(this: mut<Walk<Q>>, slot: SlotId, truth: uint32): void {
         const known = this.truths.at(slot.position);
-        const plain = isTemporary(row) && row.content.owned();
-        this.truths.replace(slot.position, plain && (known === unwritten || known === truth) ? truth : undecided);
+        const joined = this.temporary(slot) ? known | truth : undecided;
+        this.truths.replace(slot.position, joined);
     }
 
     private held(slot: SlotId): uint32 {
@@ -176,136 +136,368 @@ class Walk {
         return known === unwritten ? undecided : known;
     }
 
-    private constant<Q extends Question>(question: mut<Q>, id: Id<Constant>, reports: mut<Reports>): uint32 {
+    private constant(this: mut<Walk<Q>>, id: Id<Constant>): uint32 {
         const row = this.constants.at(id);
         if (is<ScalarConstant>(row)) return truthOf(row.value);
         if (!is<StaticConstant>(row)) return undecided;
-        const value = question.term(row.term, reports);
+        const value = this.question.term(row.term, this.reports);
         return value === null ? undecided : truthOf(value);
     }
 
-    private taken<Q extends Question>(question: mut<Q>, value: Taken, reports: mut<Reports>): uint32 {
-        return is<Id<Constant>>(value) ? this.constant(question, value, reports) : this.held(value);
-    }
-
-    private operand<Q extends Question>(question: mut<Q>, value: Operand, reports: mut<Reports>): uint32 {
-        if (is<Id<Constant>>(value)) return this.constant(question, value, reports);
+    private operand(this: mut<Walk<Q>>, value: Operand): uint32 {
+        if (is<Id<Constant>>(value)) return this.constant(value);
         const slot = whole(this.rows, value);
         return slot === null ? undecided : this.held(slot);
     }
 
-    private pass<Q extends Question>(this: mut<Walk>, question: mut<Q>, place: Operand, result: SlotId, reports: mut<Reports>): void {
-        const value = this.operand(question, place, reports);
-        this.note(result, value);
+    // Both answers with what holds here, as far as the value can have them.
+    private open(this: mut<Walk<Q>>, truth: uint32): Answers {
+        let answers = new Fork<Region, TypeRow>(this.members.facts.mark());
+        let rule = new Union<Q>(this.question, this.reports);
+        if (truth !== surelyFalse) gather(answers.yes, this.members.facts, rule);
+        if (truth !== surelyTrue) gather(answers.no, this.members.facts, rule);
+        return move(answers);
     }
 
-    // What the operation says about the slots that it fills. False if the work is refused.
-    private learn<Q extends Question>(this: mut<Walk>, question: mut<Q>, operation: Operation, reports: mut<Reports>): boolean {
+    private remember(this: mut<Walk<Q>>, slot: SlotId, answers: owned<Answers>): void {
+        if (rowCount(this.latest) !== 0) popRow(this.latest);
+        appendRow(this.latest, new Answer(slot, move(answers), this.members.facts.logged()));
+    }
+
+    // The slot whose answers are known here.
+    private answered(): SlotId | null {
+        if (rowCount(this.latest) === 0) return null;
+        const last: borrow<Answer> = rowAt(this.latest, 0);
+        return last.seen === this.members.facts.logged() ? last.slot : null;
+    }
+
+    // The slot `to` has got the truth value of `from`, or of a constant if that is null. True if it also has the answers.
+    private pass(this: mut<Walk<Q>>, from: SlotId | null, to: SlotId, truth: uint32): boolean {
+        this.note(to, truth);
+        if (!this.asks || !this.temporary(to)) return false;
+        const known = this.answered();
+        if (known !== null && from !== null && known.same(from)) {
+            let last: mut<Answer> = editRow(this.latest, 0);
+            last.slot = to;
+            return true;
+        }
+        const answers = this.open(truth);
+        this.remember(to, move(answers));
+        return false;
+    }
+
+    // One answer of a test, with the members that are left then.
+    private side(this: mut<Walk<Q>>, answers: mut<Answers>, positive: boolean, place: RegionId, left: TypeId | null): void {
+        const mark = this.members.facts.mark();
+        if (left !== null && this.members.certain(place)) this.members.facts.set(place, left);
+        let rule = new Union<Q>(this.question, this.reports);
+        if (positive) gather(answers.yes, this.members.facts, rule);
+        else gather(answers.no, this.members.facts, rule);
+        this.members.facts.undo(mark);
+    }
+
+    private test(this: mut<Walk<Q>>, operation: Test): void {
+        if (!this.asks) {
+            this.note(operation.result, undecided);
+            return;
+        }
+        const place = this.members.place(this.question, this.constants, this.rows, operation.place, this.reports);
+        const division = this.question.test(this.rows, operation, this.members.facts.get(place), this.reports);
+        if (division === null) return;
+        this.members.refill(this.question, operation.result, this.reports);
+        this.note(operation.result, division.truth);
+        if (!this.temporary(operation.result)) return;
+        let answers = new Fork<Region, TypeRow>(this.members.facts.mark());
+        if (division.truth !== surelyFalse) this.side(answers, true, place, division.yes);
+        if (division.truth !== surelyTrue) this.side(answers, false, place, division.no);
+        this.remember(operation.result, move(answers));
+    }
+
+    private copies(this: mut<Walk<Q>>, place: PlaceId, result: SlotId): void {
+        const truth = this.operand(place);
+        const from = whole(this.rows, place);
+        this.pass(from, result, truth);
+    }
+
+    private negate(this: mut<Walk<Q>>, operation: Not): void {
+        const inner = this.operand(operation.operand);
+        const place = operation.operand;
+        const from = is<Id<Constant>>(place) ? null : whole(this.rows, place);
+        if (!this.pass(from, operation.result, inner === undecided ? undecided : undecided - inner)) return;
+        let last: mut<Answer> = editRow(this.latest, 0);
+        last.answers.reverse();
+    }
+
+    // What the operation takes is gone, also if it fails afterwards.
+    private takes(this: mut<Walk<Q>>, operation: Operation): void {
+        this.carried = null;
+        // Without an entry nothing can end, and only a smaller type says something about a value.
+        if (!this.asks || (this.members.facts.count() === 0 && !is<Widen>(operation))) return;
+        const carried = this.members.carried(this.question, this.constants, this.rows, operation, this.reports);
+        this.carried = carried;
+        let inputs = new Inputs();
+        inputs.read(this.rows, operation);
+        for (let i: uint32 = 0; i < inputs.count(); i += 1) {
+            const input = inputs.at(i);
+            if (!input.taken) continue;
+            this.members.empty(input.slot);
+            this.members.refill(this.question, input.slot, this.reports);
+        }
+        this.members.change(this.question, this.constants, this.rows, operation, this.reports);
+    }
+
+    // What the operation says about the slots that it fills.
+    private fills(this: mut<Walk<Q>>, operation: Operation): void {
         if (is<Test>(operation)) {
-            const answer = question.test(this.rows, operation, reports);
-            if (answer === null) return false;
-            this.note(operation.result, answer);
-        } else if (is<Not>(operation)) {
-            const inner = this.operand(question, operation.operand, reports);
-            this.note(operation.result, inner === undecided ? undecided : inner === surelyTrue ? surelyFalse : surelyTrue);
-        } else if (is<Write>(operation)) {
+            this.test(operation);
+            return;
+        }
+        const filled = is<Borrow>(operation) ? null : is<Write>(operation) ? whole(this.rows, operation.place) : resultOf(operation);
+        if (filled !== null) this.members.redefine(filled);
+        if (this.members.facts.count() !== 0) this.refills(operation);
+        const carried = this.carried;
+        if (carried !== null) this.members.install(this.question, this.constants, this.rows, operation, carried, this.reports);
+        if (is<Not>(operation)) this.negate(operation);
+        else if (is<Copy>(operation)) this.copies(operation.place, operation.result);
+        else if (is<Move>(operation)) this.copies(operation.place, operation.result);
+        else if (is<Write>(operation)) {
             const slot = whole(this.rows, operation.place);
-            const value = this.taken(question, operation.value, reports);
-            if (slot !== null) this.note(slot, value);
-        } else if (is<Copy>(operation)) this.pass(question, operation.place, operation.result, reports);
-        else if (is<Move>(operation)) this.pass(question, operation.place, operation.result, reports);
-        else {
+            const value = operation.value;
+            if (slot === null) return;
+            const truth = is<Id<Slot>>(value) ? this.held(value) : this.constant(value);
+            this.pass(is<Id<Slot>>(value) ? value : null, slot, truth);
+        } else {
             const slot = resultOf(operation);
             if (slot !== null) this.note(slot, undecided);
-            const lent = is<Borrow>(operation) && operation.access.mutable() ? whole(this.rows, operation.place) : null;
-            if (lent !== null) this.note(lent, undecided);
+            if (is<Borrow>(operation)) this.lends(operation);
         }
-        return !reports.stopped();
     }
 
-    private leave(this: mut<Walk>, exit: Exit): void {
-        if (is<BreakExit>(exit)) this.broken.replace(exit.loop.position, 1);
-        else if (is<ContinueExit>(exit)) this.continued.replace(exit.loop.position, 1);
+    private lends(this: mut<Walk<Q>>, operation: Borrow): void {
+        const lent = operation.access.mutable() ? whole(this.rows, operation.place) : null;
+        if (lent !== null) this.note(lent, undecided);
+        if (this.asks) this.members.lend(this.question, this.constants, this.rows, operation, this.reports);
     }
 
-    private step<Q extends Question>(this: mut<Walk>, question: mut<Q>, level: Level, id: OperationId,
-        reports: mut<Reports>): boolean {
-        const operation: Operation = this.rows.operations.at(id).operation;
-        if (is<Choose>(operation)) {
-            const answer = this.operand(question, operation.test, reports);
-            if (reports.stopped()) return false;
-            if (answer !== undecided) {
-                this.enter(new Level(answer === surelyTrue ? operation.yes : operation.no, level.list, null, 0));
-                return true;
-            }
+    private refills(this: mut<Walk<Q>>, operation: Operation): void {
+        const result = resultOf(operation);
+        if (result !== null) this.members.refill(this.question, result, this.reports);
+        const returned = returnedTo(operation);
+        if (returned !== null) this.members.refill(this.question, returned, this.reports);
+        if (!is<Parts>(operation)) return;
+        const parts = partSlots(this.rows, operation);
+        for (let i: uint32 = 0; i < parts.count(); i += 1) this.members.refill(this.question, parts.at(i), this.reports);
+    }
+
+    private leave(this: mut<Walk<Q>>, exit: Exit): void {
+        const loop = is<BreakExit>(exit) ? exit.loop : is<ContinueExit>(exit) ? exit.loop : null;
+        if (loop !== null) {
+            const round: borrow<Round> = rowAt(this.rounds, rowCount(this.rounds) - 1);
+            if (!round.mark.same(loop)) throw new Error("A loop is left from another one");
         }
-        this.kept.keep(id, level.list);
-        if (!this.learn(question, operation, reports)) return false;
-        if (is<Leave>(operation)) this.leave(operation.exit);
+        this.go(is<BreakExit>(exit) ? routeBreak : is<ContinueExit>(exit) ? routeContinue
+            : is<ReturnExit>(exit) ? routeReturn : routeError);
+        this.routes.active = false;
+    }
+
+    private choose(this: mut<Walk<Q>>, id: OperationId, operation: Choose, list: uint32): void {
+        const truth = this.operand(operation.test);
+        if (truth !== undecided) {
+            this.enter(truth === surelyTrue ? operation.yes : operation.no, list, null, 0);
+            return;
+        }
+        this.kept.keep(id, list);
+        const first = this.kept.open(id, 2);
+        const asked = operation.test;
+        const slot = is<Id<Constant>>(asked) ? null : whole(this.rows, asked);
+        const known = this.answered();
+        let test = this.open(undecided);
+        if (slot !== null && known !== null && slot.same(known)) {
+            let last = popRow(this.latest);
+            const answers = move(last.answers);
+            last.answers = move(test);
+            test = move(answers);
+        }
+        this.routes.active = test.enter(this.members.facts, true);
+        appendRow(this.branches, new Branch(move(test)));
+        this.enter(operation.yes, first, id, 0);
+    }
+
+    // Every round starts from the same place, with what holds at the head.
+    private round(this: mut<Walk<Q>>, id: OperationId, operation: Loop, list: uint32): void {
+        const last = rowCount(this.rounds) - 1;
+        const round: borrow<Round> = rowAt(this.rounds, last);
+        round.header.resume(this.members.facts);
+        this.routes.openLoop(round.header.mark);
+        this.enter(operation.body, list, id, 0);
+    }
+
+    // The blocks of an operation that is kept. False if it has none.
+    private opens(this: mut<Walk<Q>>, id: OperationId, operation: Operation): boolean {
         const blocks = blocksOf(operation);
-        if (rowCount(blocks) !== 0) {
-            const first = this.kept.open(id, rowCount(blocks));
-            this.enter(new Level(rowAt(blocks, 0), first, id, 0));
-        } else if (this.ends.at(id.position) !== 0) this.end();
+        if (rowCount(blocks) === 0) return false;
+        const first = this.kept.open(id, rowCount(blocks));
+        const mark = this.members.facts.mark();
+        if (is<Loop>(operation)) {
+            let header = new Paths<Region, TypeRow>(mark);
+            let rule = new Union<Q>(this.question, this.reports);
+            gather(header, this.members.facts, rule);
+            appendRow(this.rounds, new Round(operation.mark, first, move(header)));
+            this.round(id, operation, first);
+            return true;
+        }
+        if (is<Scope>(operation)) {
+            this.routes.openScope();
+            if ((this.course.at(id.position) & canFail) !== 0) this.routes.hold();
+        } else if (is<Protect>(operation)) this.routes.openGuard(mark, operation.handler !== null, operation.finalizer !== null);
+        else this.marks.append(mark);
+        this.enter(rowAt(blocks, 0), first, id, 0);
         return true;
     }
 
-    // Whether control gets past an operation, once its blocks are known.
-    private completes(operation: Operation, first: uint32): boolean {
-        if (is<Scope>(operation)) return this.closed.at(first) === 0;
-        if (is<Choose>(operation)) return this.closed.at(first) === 0 || this.closed.at(first + 1) === 0;
-        if (is<Loop>(operation)) return this.broken.at(operation.mark.position) !== 0;
-        if (is<Protect>(operation)) {
-            const handler: uint32 = operation.handler === null ? 0 : 1;
-            if (operation.finalizer !== null && this.closed.at(first + 1 + handler) !== 0) return false;
-            return this.closed.at(first) === 0 || (handler !== 0 && this.closed.at(first + 1) === 0);
+    private step(this: mut<Walk<Q>>, level: Level, id: OperationId): void {
+        const operation: Operation = this.rows.operations.at(id).operation;
+        if (is<Choose>(operation)) {
+            this.choose(id, operation, level.list);
+            return;
         }
-        return is<Advance>(operation);
+        this.kept.keep(id, level.list);
+        this.takes(operation);
+        if (is<Leave>(operation)) {
+            this.leave(operation.exit);
+            return;
+        }
+        const nested = is<Scope | Loop | Protect>(operation);
+        if (!nested && (this.course.at(id.position) & canFail) !== 0) this.go(routeError);
+        if (suspends(operation)) this.go(routeClosed);
+        if (this.opens(id, operation)) return;
+        this.passed(id, operation);
     }
 
-    // The step of a loop runs after the body and after a `continue`.
-    private follows(operation: Operation, body: uint32): boolean {
-        return !is<Loop>(operation) || this.closed.at(body) === 0 || this.continued.at(operation.mark.position) !== 0;
+    // Control goes on behind the operation.
+    private passed(this: mut<Walk<Q>>, id: OperationId, operation: Operation): void {
+        this.fills(operation);
+        if ((this.course.at(id.position) & neverCompletes) !== 0) this.routes.active = false;
     }
 
-    private close(this: mut<Walk>): void {
+    // A side of an open choice has ended.
+    private joins(this: mut<Walk<Q>>, level: Level, owner: OperationId, operation: Choose): void {
+        const slot = this.answered();
+        const position = rowCount(this.branches) - 1;
+        if (this.routes.active) {
+            let rule = new Union<Q>(this.question, this.reports);
+            let branch: mut<Branch> = editRow(this.branches, position);
+            gather(branch.after, this.members.facts, rule);
+            if (branch.meet(slot)) {
+                const last: borrow<Answer> = rowAt(this.latest, 0);
+                if (last.answers.enter(this.members.facts, true)) gather(branch.answers.yes, this.members.facts, rule);
+                if (last.answers.enter(this.members.facts, false)) gather(branch.answers.no, this.members.facts, rule);
+            }
+        }
+        if (level.part === 0) {
+            const branch: borrow<Branch> = rowAt(this.branches, position);
+            this.routes.active = branch.test.enter(this.members.facts, false);
+            this.enter(operation.no, level.list + 1, owner, 1);
+            return;
+        }
+        const branch = popRow(this.branches);
+        this.routes.active = branch.after.resume(this.members.facts);
+        const value = branch.slot;
+        const answers = move(branch).finish();
+        if (value !== null && this.routes.active) this.remember(value, move(answers));
+    }
+
+    private repeats(this: mut<Walk<Q>>, level: Level, owner: OperationId, operation: Loop): void {
+        let rule = new Union<Q>(this.question, this.reports);
+        if (level.part === 0) {
+            this.routes.step(this.members.facts, rule);
+            this.enter(operation.step, level.list + 1, owner, 1);
+            return;
+        }
+        const last = rowCount(this.rounds) - 1;
+        let round: mut<Round> = editRow(this.rounds, last);
+        const again = this.routes.active && gather(round.header, this.members.facts, rule);
+        const list = round.list;
+        this.routes.closeLoop(this.members.facts, again);
+        if (again) {
+            this.kept.rewind(list);
+            this.round(owner, operation, list);
+            return;
+        }
+        popRow(this.rounds);
+    }
+
+    // The body of a protected region has ended. False if no error reaches the handler.
+    private handles(this: mut<Walk<Q>>, id: OperationId, handler: Handler, list: uint32): boolean {
+        let rule = new Union<Q>(this.question, this.reports);
+        this.routes.handler(this.members.facts, rule);
+        if (!this.routes.active) {
+            this.kept.silence(id);
+            return false;
+        }
+        this.members.refill(this.question, handler.error, this.reports);
+        this.enter(handler.body, list, id, 1);
+        return true;
+    }
+
+    private protects(this: mut<Walk<Q>>, level: Level, owner: OperationId, operation: Protect): void {
+        const handler = operation.handler;
+        const finalizer = operation.finalizer;
+        const first = level.list - level.part;
+        const last: uint32 = handler === null ? 1 : 2;
+        if (handler !== null && level.part === 0 && this.handles(owner, handler, first + 1)) return;
+        let rule = new Union<Q>(this.question, this.reports);
+        if (finalizer !== null && level.part !== last) {
+            this.routes.finalizer(this.members.facts, rule);
+            this.members.watch();
+            this.enter(finalizer.body, first + last, owner, last);
+            return;
+        }
+        const from: uint32 = finalizer === null ? 0 : this.members.unwatch();
+        this.routes.closeGuard(this.members.facts, rule, this.members.written, from);
+        if (finalizer !== null || this.kept.handles(owner)) return;
+        const around = rowAt(this.levels, rowCount(this.levels) - 1).list;
+        this.kept.unwrap(owner, around);
+    }
+
+    private close(this: mut<Walk<Q>>): void {
         const level = popRow(this.levels);
         this.positions.pop();
-        const ended = this.ended.pop();
         const owner = level.owner;
-        if (owner === null) {
-            if (ended !== 0 && rowCount(this.levels) !== 0) this.end();
-            return;
-        }
-        this.closed.extend(level.list + 1);
-        this.closed.replace(level.list, ended);
+        if (owner === null) return;
         const operation: Operation = this.rows.operations.at(owner).operation;
-        const blocks = blocksOf(operation);
-        const next = level.part + 1;
-        if (next < rowCount(blocks) && this.follows(operation, level.list)) {
-            this.enter(new Level(rowAt(blocks, next), level.list + 1, owner, next));
-            return;
+        if (is<Choose>(operation)) this.joins(level, owner, operation);
+        else if (is<Loop>(operation)) this.repeats(level, owner, operation);
+        else if (is<Protect>(operation)) this.protects(level, owner, operation);
+        else if (is<Scope>(operation)) {
+            let rule = new Union<Q>(this.question, this.reports);
+            this.routes.closeScope(this.members.facts, rule);
+        } else {
+            // The end of a sequence has run. The other way goes on with an item.
+            const mark = this.marks.pop();
+            this.members.facts.undo(mark);
+            this.routes.active = true;
+            this.passed(owner, operation);
         }
-        this.closed.extend(level.list + (rowCount(blocks) - level.part));
-        if (this.ends.at(owner.position) !== 0 || !this.completes(operation, level.list - level.part)) this.end();
     }
 
     // False if the work is refused.
-    run<Q extends Question>(this: mut<Walk>, question: mut<Q>, root: Block, reports: mut<Reports>): boolean {
-        this.enter(new Level(root, 0, null, 0));
+    run(this: mut<Walk<Q>>, root: Block): boolean {
+        this.enter(root, 0, null, 0);
         while (rowCount(this.levels) !== 0) {
+            if (this.reports.stopped()) return false;
             const last = rowCount(this.levels) - 1;
             const level: Level = rowAt(this.levels, last);
             const position = this.positions.at(last);
-            if (position === level.block.count || this.ended.at(last) !== 0) {
+            if (position === level.block.count || !this.routes.active) {
                 this.close();
                 continue;
             }
             this.positions.replace(last, position + 1);
             const id = this.rows.operation(level.block, position);
-            if (!this.step(question, level, id, reports)) return false;
+            this.step(level, id);
         }
-        return true;
+        return !this.reports.stopped();
     }
 
     // The slot of a decided truth value that this operation fills and does nothing else.
@@ -319,7 +511,7 @@ class Walk {
     }
 
     // Leaves out what only computed an answer that nobody reads any more. An operation is numbered before those that read it.
-    finish(this: owned<Walk>): Kept {
+    finish(this: owned<Walk<Q>>): Kept {
         let read = zeros(this.rows.slots.count());
         let inputs = new Inputs();
         for (let next = this.rows.operations.count(); next > 0; next -= 1) {
@@ -342,9 +534,9 @@ class Walk {
 }
 
 // The operations that can run. Null if the work is refused.
-export function active<Q extends Question>(question: mut<Q>, body: Body, ends: Uint32Vector, constants: Arena<Constant>,
+export function active<Q extends Question>(question: mut<Q>, body: Body, course: Uint32Vector, constants: Arena<Constant>,
     reports: mut<Reports>): Kept | null {
-    let walk = new Walk(body.rows, ends, constants);
-    if (!walk.run(question, body.root, reports)) return null;
+    let walk = new Walk<Q>(body.rows, course, constants, question, reports);
+    if (!walk.run(body.root)) return null;
     return move(walk).finish();
 }

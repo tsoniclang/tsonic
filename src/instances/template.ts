@@ -6,9 +6,11 @@ import type { Body, BodyRows } from "../core/body.js";
 import { Test } from "../core/compute.js";
 import { type Constant, StaticConstant } from "../core/constant.js";
 import { ClosureKey, type ExternalId, type InstanceId } from "../core/key.js";
-import type { OperationRow } from "../core/operation.js";
+import { Scope } from "../core/control.js";
+import type { Operation, OperationRow } from "../core/operation.js";
+import { Release, type ReleaseListId } from "../core/release.js";
 import type { Run } from "../core/run.js";
-import type { Verified } from "../core/verified.js";
+import type { Facts, OperationFacts, Verified } from "../core/verified.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
@@ -17,8 +19,9 @@ import { kindBoolean } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { Scalar } from "../types/value.js";
-import { type Question, undecided } from "./active.js";
+import { canFail, neverCompletes } from "./active.js";
 import { type Codes, type Part, select } from "./part.js";
+import { Division, type Question, undecided } from "./question.js";
 
 // The verified bodies of a function and of its arrows. Verification takes them from the end, so the last one comes first.
 export class GroupCode {
@@ -62,8 +65,51 @@ export class Range implements ImplicitlyCopyable {
 // Without closed types only the constants answer.
 class Unasked implements Question {
     constructor() {}
-    test(this: mut<Unasked>, _rows: BodyRows, _row: Test, _reports: mut<Reports>): uint32 | null { return undecided; }
+    closed(): boolean { return false; }
+    test(this: mut<Unasked>, _rows: BodyRows, _row: Test, _left: TypeId | null, _reports: mut<Reports>): Division | null {
+        return new Division(undecided, null, null);
+    }
+
     term(this: mut<Unasked>, _term: TypeId, _reports: mut<Reports>): Scalar | null { return null; }
+    field(_type: TypeId, _position: uint32): string { return ""; }
+    single(this: mut<Unasked>, _type: TypeId, _reports: mut<Reports>): boolean { return false; }
+    close(this: mut<Unasked>, _type: TypeId, _reports: mut<Reports>): TypeId | null { return null; }
+    union(this: mut<Unasked>, _left: TypeId, _right: TypeId, _reports: mut<Reports>): TypeId | null { return null; }
+    common(this: mut<Unasked>, _path: TypeId, end: TypeId, _reports: mut<Reports>): TypeId { return end; }
+    admit(_work: uint32, _reports: mut<Reports>): boolean { return true; }
+}
+
+// Whether a hook can run in this list of releases.
+function hooks(facts: Facts, list: ReleaseListId | null): boolean {
+    let next = list;
+    while (next !== null) {
+        const row = facts.lists.at(next);
+        const step = facts.releases.at(row.step);
+        if (!is<Release>(step) || !step.plain) return true;
+        next = row.rest;
+    }
+    return false;
+}
+
+// Whether an error can leave the operation: its own one, or one of a hook that it calls to release something.
+function fails(facts: Facts, operation: Operation, known: OperationFacts): boolean {
+    if (known.fails || hooks(facts, known.previous)) return true;
+    if (!is<Scope>(operation)) return false;
+    const exits = facts.scopes.at(operation.mark);
+    for (let i: uint32 = 0; i < exits.count; i += 1) if (hooks(facts, facts.exits.at(facts.pool.at(exits, i)).releases)) return true;
+    return false;
+}
+
+function courseOf(input: Verified): Uint32Vector {
+    const count = input.body.rows.operations.count();
+    let course = new Uint32Vector(count);
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const id = new Id<OperationRow>(i);
+        const known = input.facts.operations.at(id);
+        const failing: uint32 = fails(input.facts, input.body.rows.operations.at(id).operation, known) ? canFail : 0;
+        course.append(known.completes ? failing : failing + neverCompletes);
+    }
+    return move(course);
 }
 
 // What the source of a template gave.
@@ -75,11 +121,8 @@ class Proved implements Codes {
         let known = createList<Uint32Vector>();
         for (let position: uint32 = 0; position < code.count(); position += 1) {
             const input: borrow<Verified> = code.at(position);
-            let ends = new Uint32Vector(input.body.rows.operations.count());
-            for (let i: uint32 = 0; i < input.body.rows.operations.count(); i += 1) {
-                ends.append(input.facts.operations.at(new Id<OperationRow>(i)).completes ? 0 : 1);
-            }
-            appendRow(known, move(ends));
+            const course = courseOf(input);
+            appendRow(known, move(course));
         }
         this.code = move(code);
         this.known = move(known);
@@ -87,7 +130,7 @@ class Proved implements Codes {
 
     count(): uint32 { return this.code.count(); }
     body(position: uint32): borrow<Body, this> { return this.code.at(position).body; }
-    ends(position: uint32): borrow<Uint32Vector, this> { return rowAt(this.known, position); }
+    course(position: uint32): borrow<Uint32Vector, this> { return rowAt(this.known, position); }
 }
 
 // Whether closed types can answer this test.

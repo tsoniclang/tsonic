@@ -1,9 +1,10 @@
 import { Id } from "../base/id.js";
 import { bodyOfTarget, BuiltInTarget, Call, EvaluationTarget, externalOfTarget } from "../core/call.js";
 import { Arithmetic, Bound, Compare, type Compute, Convert, Find, Unary } from "../core/compute.js";
-import { Advance, Await, Start, Yield } from "../core/control.js";
+import { Advance, Await } from "../core/control.js";
 import type { Operation } from "../core/operation.js";
 import type { Slot } from "../core/slot.js";
+import { suspends } from "../core/walk.js";
 import { is, type ImplicitlyCopyable } from "../platform/core.js";
 import { positions } from "../types/operators.js";
 import { calleeOf, type Course } from "./course.js";
@@ -47,10 +48,6 @@ function callOutcome(course: Course, row: Call): Outcome {
     const fails = external === null || course.evidence.mayFail(external);
     // Only the type says something about another function value, an interface or an open target.
     return new Outcome(fails, course.evidence.returns(target, calleeOf(course.body, row)), false);
-}
-
-export function suspends(operation: Operation): boolean {
-    return is<Advance>(operation) ? operation.waits : is<Start | Await | Yield>(operation);
 }
 
 // For an operation that is no `Leave` and has no blocks except those at the end of a sequence.

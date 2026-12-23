@@ -17,7 +17,9 @@ import type { Reports } from "../diagnostics/reports.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { TypeId, TypeRow } from "../types/type-rows.js";
-import { active, type Kept, type Question } from "./active.js";
+import { active } from "./active.js";
+import type { Kept } from "./kept.js";
+import type { Question } from "./question.js";
 import { tidy } from "./tidy.js";
 import { Uses } from "./uses.js";
 
@@ -113,20 +115,20 @@ export class References {
     }
 }
 
-// The bodies of a function and of its arrows, and for each body a one for every operation that never completes.
+// The bodies of a function and of its arrows, and for each body how control leaves its operations, as `active` wants it.
 export interface Codes {
     count(): uint32;
     body(position: uint32): borrow<Body, this>;
-    ends(position: uint32): borrow<Uint32Vector, this>;
+    course(position: uint32): borrow<Uint32Vector, this>;
 }
 
 export class Code {
     readonly body: Body;
-    readonly ends: Uint32Vector;
+    readonly course: Uint32Vector;
 
-    constructor(body: owned<Body>, ends: owned<Uint32Vector>) {
+    constructor(body: owned<Body>, course: owned<Uint32Vector>) {
         this.body = move(body);
-        this.ends = move(ends);
+        this.course = move(course);
     }
 }
 
@@ -145,7 +147,7 @@ export class Part implements Codes {
 
     count(): uint32 { return rowCount(this.codes); }
     body(position: uint32): borrow<Body, this> { return rowAt(this.codes, position).body; }
-    ends(position: uint32): borrow<Uint32Vector, this> { return rowAt(this.codes, position).ends; }
+    course(position: uint32): borrow<Uint32Vector, this> { return rowAt(this.codes, position).course; }
 }
 
 class Trimmed {
@@ -178,18 +180,18 @@ export class Selection {
         for (let i: uint32 = 0; i < codes.count(); i += 1) {
             const row: borrow<Trimmed | null> = rowAt(this.bodies, i);
             if (row === null) continue;
-            const known = codes.ends(i);
+            const known = codes.course(i);
             const body = tidy(codes.body(i), row.kept, row.uses);
             references.collect(body);
-            let ends = new Uint32Vector(known.count());
+            let course = new Uint32Vector(known.count());
             for (let j: uint32 = 0; j < known.count(); j += 1) {
-                if (row.kept.has(new Id<OperationRow>(j))) ends.append(known.at(j));
+                if (row.kept.has(new Id<OperationRow>(j))) course.append(known.at(j));
             }
             for (let j: uint32 = 0; j < row.uses.constants.count(); j += 1) {
                 marks.replace(row.uses.constants.at(j).position - range.first, 1);
             }
             if (i !== 0) arrows.append(closures.at(i - 1));
-            appendRow(left, new Code(move(body), move(ends)));
+            appendRow(left, new Code(move(body), move(course)));
         }
         references.named(constants, range, marks);
         return new Part(move(left), move(arrows), move(references));
@@ -210,7 +212,7 @@ export function select<Q extends Question, C extends Codes>(question: mut<Q>, co
     for (let next: uint32 = 0; next < reached.count(); next += 1) {
         const position = reached.at(next);
         const body = codes.body(position);
-        const kept = active(question, body, codes.ends(position), constants, reports);
+        const kept = active(question, body, codes.course(position), constants, reports);
         if (kept === null) return null;
         if (kept.count !== body.rows.operations.count()) changed = true;
         const uses = new Uses(body, kept);

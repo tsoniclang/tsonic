@@ -6,7 +6,7 @@ import type { InstanceKey } from "../../src/core/key.js";
 import type { OperationRow } from "../../src/core/operation.js";
 import type { Slot } from "../../src/core/slot.js";
 import { Copy } from "../../src/core/transfer.js";
-import { allOf } from "../../src/instances/active.js";
+import { allOf } from "../../src/instances/kept.js";
 import { Uses } from "../../src/instances/uses.js";
 import { kindVoid } from "../../src/types/domains.js";
 import { type borrow, is, move, type uint32 } from "../../src/platform/core.js";

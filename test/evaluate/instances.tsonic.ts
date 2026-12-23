@@ -12,7 +12,8 @@ import { CallSignature, Input } from "../../src/core/signature.js";
 import type { OperationRow } from "../../src/core/operation.js";
 import { Run } from "../../src/core/run.js";
 import type { Reports } from "../../src/diagnostics/reports.js";
-import { active, type Question, surelyFalse, surelyTrue, undecided } from "../../src/instances/active.js";
+import { active, neverCompletes } from "../../src/instances/active.js";
+import { Division, type Question, surelyFalse, surelyTrue, undecided } from "../../src/instances/question.js";
 import type { Slot } from "../../src/core/slot.js";
 import { Relocation } from "../../src/instances/relocate.js";
 import { SharedFields, type Shapes } from "../../src/instances/shared-fields.js";
@@ -70,6 +71,12 @@ class Records implements Shapes {
         return null;
     }
 
+    nameAt(type: TypeId, position: uint32): string {
+        const layout = this.rows.classLayout(type);
+        if (layout === null) throw new Error("The type has no fields");
+        return this.rows.fields.at(this.rows.pool.at(layout.fields, position)).name;
+    }
+
     fits(type: TypeId, shape: TypeId): boolean {
         const layout = this.rows.classLayout(shape);
         if (layout === null) throw new Error("The shape has no fields");
@@ -93,30 +100,45 @@ class Asked implements Question {
         this.records = records;
     }
 
-    test(this: mut<Asked>, rows: BodyRows, row: Test, _reports: mut<Reports>): uint32 | null {
+    closed(): boolean { return true; }
+
+    private member(type: TypeId, position: uint32): TypeId {
+        return this.types.kind(type).same(kindUnion) ? this.types.alternative(type, position) : type;
+    }
+
+    // These programs have no second test of a place, so nothing is said about the members that are left.
+    test(this: mut<Asked>, rows: BodyRows, row: Test, _left: TypeId | null, _reports: mut<Reports>): Division | null {
         const asked = row.shape;
-        if (asked === null) return undecided;
+        if (asked === null) return new Division(undecided, null, null);
         const type = this.map.type(rows.places.at(row.place).type);
-        const union = this.types.kind(type).same(kindUnion);
-        const count: uint32 = union ? this.types.alternativeCount(type) : 1;
+        const count: uint32 = this.types.kind(type).same(kindUnion) ? this.types.alternativeCount(type) : 1;
         let fitting: uint32 = 0;
         for (let i: uint32 = 0; i < count; i += 1) {
-            if (this.records.fits(union ? this.types.alternative(type, i) : type, this.map.type(asked))) fitting += 1;
+            if (this.records.fits(this.member(type, i), this.map.type(asked))) fitting += 1;
         }
-        return fitting === 0 ? surelyFalse : fitting === count ? surelyTrue : undecided;
+        return new Division(fitting === 0 ? surelyFalse : fitting === count ? surelyTrue : undecided, null, null);
     }
 
     term(this: mut<Asked>, _term: TypeId, _reports: mut<Reports>): Scalar | null { return null; }
+    field(type: TypeId, position: uint32): string { return this.records.nameAt(type, position); }
+    single(this: mut<Asked>, type: TypeId, _reports: mut<Reports>): boolean {
+        return !this.types.kind(this.map.type(type)).same(kindUnion);
+    }
+
+    close(this: mut<Asked>, type: TypeId, _reports: mut<Reports>): TypeId | null { return this.map.type(type); }
+    union(this: mut<Asked>, _left: TypeId, _right: TypeId, _reports: mut<Reports>): TypeId | null { return null; }
+    common(this: mut<Asked>, _path: TypeId, end: TypeId, _reports: mut<Reports>): TypeId { return end; }
+    admit(_work: uint32, _reports: mut<Reports>): boolean { return true; }
 }
 
 // What the instance contains of the template.
 function contained(question: mut<Asked>, template: Body, constants: Arena<Constant>): Body {
-    let ends = new Uint32Vector(0xffff_ffff);
+    let course = new Uint32Vector(0xffff_ffff);
     for (let i: uint32 = 0; i < template.rows.operations.count(); i += 1) {
-        ends.append(is<Leave>(template.rows.operations.at(new Id<OperationRow>(i)).operation) ? 1 : 0);
+        course.append(is<Leave>(template.rows.operations.at(new Id<OperationRow>(i)).operation) ? neverCompletes : 0);
     }
     let reports = createReports();
-    const kept = active(question, template, ends, constants, reports);
+    const kept = active(question, template, course, constants, reports);
     if (kept === null) throw new Error("The limit is reached");
     const uses = new Uses(template, kept);
     return tidy(template, kept, uses);
