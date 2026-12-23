@@ -784,6 +784,165 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "a closure cannot keep a value that has to be finished",
+      "cases": [
+        {
+          "name": "finish-in-closure-1",
+          "source": [
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "class X { t: Tx; constructor(t: owned<Tx>) { this.t = move(t); } }",
+            "export function f(t: owned<X>): void { const k = move((): void => { const s: borrow<X> = t; }); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ARROW02", "at": "t", "start": 259, "end": 260, "related": [{ "at": "t: owned<X>", "start": 188, "end": 199 }] }
+          ]
+        },
+        {
+          "name": "finish-in-closure-2",
+          "source": [
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "class W<T> { t: T; constructor(t: owned<T>) { this.t = move(t); } }",
+            "export function f(t: owned<W<Tx>>): void { const k = move((): void => { const s: borrow<W<Tx>> = t; }); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ARROW02", "at": "t", "start": 268, "end": 269, "related": [{ "at": "t: owned<W<Tx>>", "start": 189, "end": 204 }] }
+          ]
+        },
+        {
+          "name": "finish-in-closure-3",
+          "source": [
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "export function f(t: owned<Tx | null>): void { const k = move((): void => { const s: borrow<Tx | null> = t; }); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ARROW02", "at": "t", "start": 208, "end": 209, "related": [{ "at": "t: owned<Tx | null>", "start": 121, "end": 140 }] }
+          ]
+        },
+        {
+          "name": "finish-in-closure-4",
+          "source": [
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "export function f(t: owned<FixedArray<Tx, 2>>): void { const k = move((): void => { const s: borrow<FixedArray<Tx, 2>> = t; }); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ARROW02", "at": "t", "start": 273, "end": 274, "related": [{ "at": "t: owned<FixedArray<Tx, 2>>", "start": 170, "end": 197 }] }
+          ]
+        },
+        {
+          "name": "finish-in-closure-5",
+          "source": [
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "import { FixedArray } from \"tsonic/collections\";",
+            "export function f(t: owned<FixedArray<Tx, 0>>): void { const k = move((): void => { const s: borrow<FixedArray<Tx, 0>> = t; }); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "finish-in-closure-6",
+          "source": [
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "export function f(t: owned<Task<Tx>>): void { const k = move((): void => { const s: borrow<Task<Tx>> = t; }); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ARROW02", "at": "t", "start": 278, "end": 279, "related": [{ "at": "t: owned<Task<Tx>>", "start": 193, "end": 211 }] }
+          ]
+        },
+        {
+          "name": "finish-in-closure-7",
+          "source": [
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "import { Shared, Mutex, Weak, Task, Sequence } from \"tsonic/resources\";",
+            "export function f(t: owned<Weak<Tx>>): void { const k = move((): void => { const s: borrow<Weak<Tx>> = t; }); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "finish-in-closure-8",
+          "source": [
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "function hold<T>(t: owned<T>): void { const k = move((): void => { const s: borrow<T> = t; }); }",
+            "export function f(own: owned<Tx>): void { hold<Tx>(move(own)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ARROW02", "at": "t", "start": 191, "end": 192, "related": [{ "at": "t: owned<T>", "start": 120, "end": 131 }, { "at": "hold<Tx>(move(own))", "start": 242, "end": 261 }] }
+          ]
+        },
+        {
+          "name": "finish-in-closure-9",
+          "source": [
+            "function hold<T>(t: owned<T>): int32 { const k = move((): int32 => { const s: borrow<T> = t; return 1; }); return k(); }",
+            "export function f(n: int32): int32 { return hold<int32>(n); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "f", "with": [3], "gives": 1 }]
+        },
+        {
+          "name": "finish-in-closure-10",
+          "source": [
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "export function f(t: owned<Tx>): void { let k = move((): void => { const j = move((): void => { const s: borrow<Tx> = t; }); }); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ARROW02", "at": "t", "start": 221, "end": 222, "related": [{ "at": "t: owned<Tx>", "start": 121, "end": 133 }] }
+          ]
+        },
+        {
+          "name": "finish-in-closure-11",
+          "source": [
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "export function f(t: owned<Tx>): void { let k = move((): void => { move(t).commit(); }); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ARROW02", "at": "t", "start": 175, "end": 176, "related": [{ "at": "t: owned<Tx>", "start": 121, "end": 133 }] }
+          ]
+        }
+      ]
+    },
+    {
+      "rule": "a closure in a generic function belongs to one instance",
+      "cases": [
+        {
+          "name": "closure-of-one-instance-1",
+          "source": [
+            "class P { n: int32; constructor(n: int32) { this.n = n; } }",
+            "interface Sized { size(): int32; }",
+            "class One implements Sized { constructor() {} size(): int32 { return 1; } }",
+            "class Two implements Sized { p: P; constructor(n: int32) { this.p = new P(n); } size(): int32 { return this.p.n; } }",
+            "function times<T extends Sized>(t: T, n: int32): int32 { let sum: int32 = 0; const one = (): int32 => t.size(); for (let i: int32 = 0; i < n; i += 1) sum += one(); return sum; }",
+            "export function f(n: int32): int32 { return times(new One(), n) * 100 + times(new Two(n), n); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "f", "with": [3], "gives": 309 }]
+        },
+        {
+          "name": "closure-of-one-instance-2",
+          "source": [
+            "class Log { n: int32; constructor() { this.n = 0; } }",
+            "class R { log: mut<Log, log>; constructor(log: mut<Log>) { this.log = log; } @drop end(this: mut<R>): void { this.log.n += 1; } }",
+            "function hold<T>(t: owned<T>): int32 { let held = move(t); const k = move((): int32 => { const s: borrow<T> = held; return 1; }); return k(); }",
+            "export function f(n: int32): int32 { let log = new Log(); const sum = hold(n) + hold(new R(log)); return log.n * 10 + sum; }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "f", "with": [3], "gives": 12 }]
+        }
+      ]
     }
   ]
 }

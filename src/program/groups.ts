@@ -38,6 +38,14 @@ function hidden(facts: Facts): PairIndex {
     return move(found);
 }
 
+// What the template did not have comes from the type arguments, so a finding of an instance names its first request.
+function traced(before: uint32, request: Span | null, reports: mut<Reports>): boolean {
+    if (request === null || reports.findingCount() === before) return true;
+    let sites = createList<Span>();
+    appendRow(sites, request);
+    return reports.attachRequests(before, move(sites));
+}
+
 // Verifies a function together with its arrows. All share one graph of demands, which is solved after the last group.
 export class Groups {
     private readonly facts: borrow<Facts, facts>;
@@ -81,8 +89,9 @@ export class Groups {
             const evidence = new BodyEvidence(constants, this.facts.demand, this.facts.headers, id);
             if (this.hidden.count() !== 0) this.conceal(rowAt(group.bodies, i - 1), evidence, request, demands);
             let handover = new Handover(ownerOf(id), demands, threads, request);
+            const before = reports.findingCount();
             const code = verify(popRow(group.bodies), this.effects, evidence, handover, reports);
-            if (reports.stopped()) return null;
+            if (reports.stopped() || !traced(before, request, reports)) return null;
             if (code !== null) appendRow(codes, move(code));
         }
         return rowCount(codes) === count ? new GroupCode(move(codes)) : null;

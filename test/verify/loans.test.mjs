@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
-import { check, client, types, start } from "./check-loans.mjs";
+import { build } from "./bodies.mjs";
+import { check, client, effects, findings, start, text, types } from "./check-loans.mjs";
 
 const int = 0, pair = 1, editor = 2, view = 3, guard = 4, plain = 6, loans = 7, numbers = 8;
 before(start);

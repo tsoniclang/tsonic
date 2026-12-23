@@ -4,9 +4,9 @@ import { build } from "./bodies.mjs";
 import { describeLoans } from "./loan-bodies.mjs";
 
 // Checks a body with loans with the compiled client.
-const most = 0xffff_ffff, text = " ".repeat(20000);
-export let client, types;
-let effects;
+const most = 0xffff_ffff;
+export const text = " ".repeat(20000);
+export let client, types, effects;
 // Each test file calls this before its tests.
 export async function start() {
     client = await compileClient("test/verify/client.tsonic.ts");

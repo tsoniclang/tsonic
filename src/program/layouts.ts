@@ -16,7 +16,6 @@ import { Field as FieldSyntax } from "../syntax/declaration.js";
 import { implicitCopy, supportsCopy } from "../types/relations.js";
 import { type Kind, kindApplication, kindAtomic, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSequence,
     kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../types/domains.js";
-import type { Types } from "../types/formation.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
 import type { ProgramRows } from "./program.js";
@@ -159,7 +158,7 @@ export class Layouts {
     releasesValue(type: TypeId): boolean { return this.releases.has(type); }
     readsLoans(type: TypeId): boolean { return this.reads.has(type); }
 
-    failing(types: Types, type: TypeId): boolean { return open(types.kind(type)) || this.unreliable.has(type); }
+    failing(type: TypeId): boolean { return this.unreliable.has(type); }
     concealing(type: TypeId): boolean { return this.conceals.has(type); }
 
     markReader(this: mut<Layouts>, type: TypeId): void { this.reads.mark(type); }
@@ -180,10 +179,7 @@ export class Layouts {
         const passes = !this.shared(headers, type);
         const asks = passes && !produces(headers.types().kind(type));
         if (passes && this.owes(headers, child)) this.finishes.mark(type);
-        if (open(headers.types().kind(child))) {
-            this.unreliable.mark(type);
-            if (asks) this.unknown.mark(type);
-        }
+        if (asks && open(headers.types().kind(child))) this.unknown.mark(type);
         const position = this.positions.lookup(child.position, 0);
         if (position === null) return;
         if (passes) editRow(this.obliged, position).append(type);

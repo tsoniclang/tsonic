@@ -101,8 +101,7 @@ export interface Evidence {
     obliged(type: TypeId): Span | null;
     // Whether the call puts its inputs into new shared storage.
     stores(target: Target): boolean;
-    // Whether the release of a value can fail, because it owns a task, a sequence, a function, an interface value or a value
-    // of an open type.
+    // Whether the release of a value can fail, because it owns a task, a sequence, a function or an interface value.
     unreliable(type: TypeId): boolean;
     // Whether it owns a function or an interface value. Nobody knows what the release of that runs.
     conceals(type: TypeId): boolean;

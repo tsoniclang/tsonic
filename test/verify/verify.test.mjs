@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { build, failure } from "./bodies.mjs";
 import { check, client, count, effectsOf, instances, known, label, most, plain, start, steps, text, waits } from "./check.mjs";
+import { compare } from "./compare.mjs";
 
 before(start);
 

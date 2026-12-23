@@ -159,7 +159,7 @@ A value of an unknown type `T` or an application `F<T>` might need explicit comp
 | an object behind an interface | FINISH02 at the value | the instance decides |
 | a closure | ARROW02 at the first use in the arrow, with the declaration | the instance decides |
 
-A loan, a `Weak` and a `Guard` do not own what they refer to, so they have no duty from it. `program/layouts` follows these edges, one set for the known classes and one for the unknown types. `duty` in `Evidence` is the answer for both. `obliged` names the known class, and null means that there is none. `verify/unfinished` checks shared storage and closures. It asks `stores(target)` whether a call makes shared storage.
+A loan, a `Weak` and a `Guard` do not own what they refer to, so they have no duty from it. `program/layouts` follows these edges, one set for the known classes and one for the unknown types. `duty` in `Evidence` is the answer for both. `obliged` names the known class, and null means that there is none. A finding of `verify` in an instance names the first request of the instance too, because the template did not have it. `verify/unfinished` checks shared storage and closures. It asks `stores(target)` whether a call makes shared storage.
 
 ### Lengths and indices
 
@@ -194,7 +194,7 @@ An argument without a known parameter has no expected type. If its arms have no 
 | read | A loan of the object. |
 | mutable | Not possible. A callee could replace a `Shape` by an object of another class. The storage has to be an interface value already. An argument is ACCESS02 at the value, related to the call. At any other destination the value does not fit. |
 
-An owned conversion hides the class, so nobody could finish the object any more. A class that has to be finished is FINISH02 at the value, related to the interface that the class writes in its claim. The access is known after lowering, so `program/groups` asks this for each owned `InterfaceBuild` before verification. It asks only if a pair of the program has such a class. An unknown type, or a class that owns one, is no such class ([open ownership](#open-ownership)). The instance asks again for the projected class. Loans in the object stay: the interface value has one loan position, and `verify/supply` puts all loans of the object there.
+An owned conversion hides the class, so nobody could finish the object any more. A class that has to be finished is FINISH02 at the value, related to the interface that the class writes in its claim, or to the class if only something in it has to be finished. The access is known after lowering, so `program/groups` asks this for each owned `InterfaceBuild` before verification. It asks only if a pair of the program has such a class. An unknown type, or a class that owns one, is no such class ([open ownership](#open-ownership)). The instance asks again for the projected class. Loans in the object stay: the interface value has one loan position, and `verify/supply` puts all loans of the object there.
 
 `typing/interfaces` records a `Shown` row with the source and the head of the proof. The type of the row is the applied interface. A grant looks at the source of the row. `lowering/interfaces` evaluates the source with the access of the destination and installs it with `InterfaceBuild`.
 

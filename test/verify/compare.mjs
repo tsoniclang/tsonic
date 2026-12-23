@@ -3,7 +3,7 @@ import { each, repair } from "./bodies.mjs";
 import { check, client, count, exitsOf, instances, plain, steps } from "./check.mjs";
 import { owners, TooMany } from "./owners.mjs";
 // Compares everything about one body, and counts what it had.
-function compare(body, seen, name) {
+export function compare(body, seen, name) {
     const actual = check(body, instances), wanted = owners(body, instances), stores = new Set();
     // Two returns with the same state wait together. The finding names one of them.
     each(body.operations, ({ kind, to, id }) => { if (kind === "write" && body.slots[to]?.kind === "result") stores.add(String(id)); });

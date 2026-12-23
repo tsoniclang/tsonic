@@ -846,6 +846,47 @@
           ]
         }
       ]
+    },
+    {
+      "rule": "the instance decides whether a class behind an interface has to be finished",
+      "cases": [
+        {
+          "name": "interface-of-generic-class-1",
+          "source": [
+            "interface Named { name(): int32; }",
+            "class W<T> implements Named { t: T; constructor(t: owned<T>) { this.t = move(t); } name(): int32 { return 1; } }",
+            "function f<T>(t: owned<W<T>>): Named { return move(t); }",
+            "export function g(n: int32): int32 { return f(new W<int32>(n)).name(); }"
+          ],
+          "library": true,
+          "accepted": true,
+          "calls": [{ "call": "g", "with": [3], "gives": 1 }]
+        },
+        {
+          "name": "interface-of-generic-class-2",
+          "source": [
+            "interface Named { name(): int32; }",
+            "class W<T> implements Named { t: T; constructor(t: owned<T>) { this.t = move(t); } name(): int32 { return 1; } }",
+            "export function f<T>(t: owned<W<T>>): Named { return move(t); }"
+          ],
+          "library": true,
+          "accepted": true
+        },
+        {
+          "name": "interface-of-generic-class-3",
+          "source": [
+            "class Tx { n: int32; constructor(n: int32) { this.n = n; } @finish commit(this: owned<Tx>): void { } }",
+            "interface Named { name(): int32; }",
+            "class W<T> implements Named { t: T; constructor(t: owned<T>) { this.t = move(t); } name(): int32 { return 1; } }",
+            "function f<T>(t: owned<W<T>>): Named { return move(t); }",
+            "export function g(own: owned<W<Tx>>): Named { return f<Tx>(move(own)); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "FINISH02", "at": "move(t)", "start": 297, "end": 304, "related": [{ "at": "W", "start": 144, "end": 145 }, { "at": "f<Tx>(move(own))", "start": 361, "end": 377 }] }
+          ]
+        }
+      ]
     }
   ]
 }
