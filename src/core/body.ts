@@ -1,6 +1,6 @@
 import { Arena } from "../base/arena.js";
 import type { IdList } from "../base/id-list.js";
-import { move, type mut, type owned, type uint32 } from "../platform/core.js";
+import { type ImplicitlyCopyable, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { Block } from "./block.js";
 import type { Capture } from "./build.js";
 import type { LoopMark, ScopeMark } from "./marks.js";
@@ -8,7 +8,8 @@ import type { OperationId, OperationRow } from "./operation.js";
 import type { Place, Step, Taken } from "./place.js";
 import { Pool } from "./pool.js";
 import { Run } from "./run.js";
-import type { Slot, SlotId } from "./slot.js";
+import type { Slot } from "./slot.js";
+import type { PassingMode, TypeId } from "../types/type-rows.js";
 
 // The rows that lowering writes. After that they belong to a `Body` and nothing can change them.
 export class BodyRows {
@@ -44,16 +45,27 @@ export class BodyRows {
     }
 }
 
+// What the body gives to its caller.
+export class Result implements ImplicitlyCopyable {
+    readonly type: TypeId;
+    readonly content: PassingMode;
+
+    constructor(type: TypeId, content: PassingMode) {
+        this.type = type;
+        this.content = content;
+    }
+}
+
 // The body of a function, of an arrow or of a constant that is evaluated by the compiler.
 export class Body {
     // Only verify still adds rows: the places that its releases name.
     rows: BodyRows;
     readonly inputs: Run<Slot>;
     readonly captures: Run<Slot>;
-    readonly result: SlotId | null;
+    readonly result: Result | null;
     readonly root: Block;
 
-    constructor(rows: owned<BodyRows>, inputs: Run<Slot>, captures: Run<Slot>, result: SlotId | null, root: Block) {
+    constructor(rows: owned<BodyRows>, inputs: Run<Slot>, captures: Run<Slot>, result: Result | null, root: Block) {
         this.rows = move(rows);
         this.inputs = inputs;
         this.captures = captures;

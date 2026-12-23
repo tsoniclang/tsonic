@@ -103,7 +103,23 @@ A round of a loop that is repeated can have sent paths to a handler or a finaliz
 - An `Error` has a text and nothing else. So it owes nothing, and neither slot is ever released.
 - `pending` belongs to a scope that contains nothing but the `Protect`. So whatever leaves the finalizer also leaves this scope. Without a finalizer there is no `w`.
 - `throw` prepares its operand in the scope of the expression, like the argument of a call.
-- `return` stores its value in the result slot and leaves. The value waits there while finalizers run.
+- `return` stores its value in a result slot and leaves. The value waits there while finalizers run.
+
+### Result slots
+
+More than one return can wait at the same time:
+
+    try { return a(); }
+    finally { while (true) { try { return b(); } finally { break; } } }    // gives a()
+
+So a body has one result slot for the `return`s that no finalizer contains, and one for each finalizer that contains a `return`. A `return` uses the slot of the innermost finalizer around it. `ReturnExit` names the slot, and all of them belong to the root scope. Lowering makes a slot at the first `return` that needs it.
+
+Two returns with one slot are never alive together. A `return` leaves the finalizer that contains it. The finalizer can only run again through a finalizer around it, whose slot is another one. The depth is not enough as a name: both returns below are inside of one finalizer, and both wait.
+
+    try { try { } finally { return a(); } } finally { while (true) { try { return b(); } finally { break; } } }
+
+- In a constructor every return names the slot of the object under construction, also inside of a finalizer.
+- If the result is `void` or `never`, a return names null.
 
 ## 5. Effects
 
@@ -158,11 +174,13 @@ An edge from the walk of the join can wait at a finalizer further out. It is a m
 | Method | Meaning |
 | --- | --- |
 | `record(findings, facts)` | what to record from now on |
-| `arrive(facts, protect, edge, slot)` | The edge arrives at the handler or waits for the finalizer. `slot` is that of the error, or the result slot for a return, or null. |
+| `arrive(facts, protect, edge, slot)` | The edge arrives at the handler or waits for the finalizer. `slot` is that of the error, or the one that the return names, or null. |
 | `resume(facts, protect, edge, slot)` | The finalizer has ended and the edge goes on. An error is no longer in `slot`. |
-| `abandon(facts, scope, edge)` | Control leaves the finalizer by another edge. Called before the exit of `scope`, which is `w`. |
+| `abandon(facts, scope, edge, slot)` | Control leaves the finalizer by another edge, and the return that waits with this slot does not go on. Called for each such slot, before the exit of `scope`, which is `w`. |
 
-**Ownership.** An error that arrives fills the slot. The result slot belongs to the root scope, so a waiting result is added to the exit of `w` by `abandon` and is empty afterwards. A value that must be finished gives FINISH02 there. If several returns wait with the same state, the finding names the first of them. A `return` in the finalizer stores a new value and so releases the previous one, by the rule for `Write`.
+**Ownership.** An error that arrives fills the slot. A result slot belongs to the root scope, so a waiting result is added to the exit of `w` by `abandon` and is empty afterwards. A value that must be finished gives FINISH02 there. If several returns wait with the same state, the finding names the first of them. A `return` in the finalizer has a slot of its own. It stores its value first, and the one that waited is released when control leaves.
+
+Which slots `abandon` concerns is known from the edges: those that the returns name which wait for this finalizer. A result that waits for a finalizer further out is not among them.
 
     try { return new Tx(1); } finally { return new Tx(2); }    // FINISH02 at the second return, related to the first
 

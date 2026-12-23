@@ -2,7 +2,7 @@ import { Id } from "../../src/base/id.js";
 import { IdList } from "../../src/base/id-list.js";
 import { Block } from "../../src/core/block.js";
 import { Builder } from "../../src/core/builder.js";
-import { BreakExit, ContinueExit, Leave, Loop, returnExit } from "../../src/core/control.js";
+import { BreakExit, ContinueExit, Leave, Loop, ReturnExit } from "../../src/core/control.js";
 import { Edge, wayCompleted, wayLeft, wayReleased } from "../../src/core/edge.js";
 import { LoopMark } from "../../src/core/marks.js";
 import { OperationRow } from "../../src/core/operation.js";
@@ -28,7 +28,7 @@ export function phases(): boolean {
         && afterLoop(loop, loopBody, new BreakExit(mark)).same(after)
         && afterLoop(loop, loopBody, new BreakExit(outer)).same(propagate)
         && afterLoop(loop, loopStep, new ContinueExit(outer)).same(propagate)
-        && afterLoop(loop, loopBody, returnExit).same(propagate);
+        && afterLoop(loop, loopBody, new ReturnExit(null)).same(propagate);
 }
 
 export function order(): boolean {
@@ -44,7 +44,7 @@ export function order(): boolean {
     let outside = new IdList<OperationRow>();
     const empty = builder.rows.block(outside);
     const loop = builder.append(outside, origin, new Loop(mark, child, empty));
-    const done = builder.append(outside, origin, new Leave(returnExit));
+    const done = builder.append(outside, origin, new Leave(new ReturnExit(null)));
     const block = builder.rows.block(outside);
     const body = move(builder).finish(block, null);
     const cursor = new Cursor(body.root, 0);
@@ -65,7 +65,7 @@ export function releases(): boolean {
     const scope = builder.root;
     let operations = new IdList<OperationRow>();
     const origin = new Origin(new Id<Node>(0), roleWritten);
-    const operation = builder.append(operations, origin, new Leave(returnExit));
+    const operation = builder.append(operations, origin, new Leave(new ReturnExit(null)));
     const block = builder.rows.block(operations);
     const body = move(builder).finish(block, null);
     const exact = new Edge(operation, wayLeft);

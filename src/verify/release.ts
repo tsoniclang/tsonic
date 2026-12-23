@@ -2,8 +2,7 @@ import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
-import { Leave, ReturnExit } from "../core/control.js";
-import { type Edge, wayCompleted, wayLeft, wayReleased } from "../core/edge.js";
+import { type Edge, wayCompleted, wayReleased } from "../core/edge.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationId } from "../core/operation.js";
 import type { PlaceId } from "../core/place.js";
@@ -19,13 +18,9 @@ import { hole, stateOf } from "./holdings.js";
 import { Misuse } from "./journal.js";
 import { type ListId, type ListRow, noReleases } from "./lists.js";
 import type { Holdings, Records } from "./records.js";
+import { givenBy, returnOf } from "./returns.js";
 import { empty, full, maybe, present, type State, type StateId, unfinished } from "./state.js";
 import type { Subject, SubjectId } from "./subjects.js";
-
-function returning(body: Body, id: OperationId): boolean {
-    const operation = body.rows.operations.at(id).operation;
-    return is<Leave>(operation) && is<ReturnExit>(operation.exit);
-}
 
 // The way out of a scope for which the releases are asked.
 export class Request {
@@ -40,7 +35,7 @@ export class Request {
     }
 
     // A release has failed after a return.
-    late(records: Records): boolean { return this.edge.way.same(wayReleased) && returning(records.body, this.edge.operation); }
+    late(records: Records): boolean { return this.edge.way.same(wayReleased) && returnOf(records.body, this.edge.operation) !== null; }
 
     // A release that has failed gives its own position.
     site(records: Records): Span {
@@ -79,8 +74,7 @@ export function terminal(records: Records, subject: SubjectId): boolean {
 // A temporary has no brace, so at the normal end of its scope the finding is where it was filled.
 function lossAt(records: Records, subject: SubjectId, call: Request): Loss {
     const slot = records.subjects.root(subject);
-    const result = records.body.result;
-    const own = result !== null && result.same(slot) && records.returned !== null;
+    const own = records.returns.of(slot) !== null;
     const filler = own || records.body.rows.slots.at(slot).name !== null ? null : records.scopes.filler(slot);
     const site = call.site(records);
     const filled = filler === null ? site : records.span(filler);
@@ -238,9 +232,8 @@ function ending(records: mut<Records>, held: Holdings, object: SubjectId, call: 
 
 // The caller owns the result.
 export function given(records: Records, subject: SubjectId, edge: Edge): boolean {
-    const result = records.body.result;
-    if (result === null || !edge.way.same(wayLeft) || !records.subjects.root(subject).same(result)) return false;
-    return returning(records.body, edge.operation);
+    const slot = givenBy(records.body, edge);
+    return slot !== null && records.subjects.root(subject).same(slot);
 }
 
 // What one owner releases that can be there. Null if the work is refused.

@@ -131,7 +131,7 @@ The machine has one list of activities. The last one is running.
 
 An activity that is the last one, and is not `Steps` or a list, sees that what was above it has ended normally. An operation with blocks is completed at that point, and the cursor below goes on. Control leaves the root block only through a `Leave`, so the end of the root block is a fault of the compiler. A called body and the requested one end by a departure as well.
 
-**A departure** is control on its way out: `Departure { edge, goal }`. The goal is the end of a scope, `ReturnExit`, `BreakExit`, `ContinueExit`, or an error. While there is a departure, the machine takes the last activity from the list and asks what it means for it:
+**A departure** is control on its way out: `Departure { edge, goal }`. The goal is the end of a scope, `ReturnExit` with the slot of the value, `BreakExit`, `ContinueExit`, or an error. While there is a departure, the machine takes the last activity from the list and asks what it means for it:
 
 | Activity | Effect |
 | --- | --- |
@@ -244,7 +244,7 @@ The compiler owns the order of requests. A declaration may be needed before the 
 | Owner | Responsibility |
 | --- | --- |
 | program/prerequisites | Walk the header and constant dependencies, submit each answer once, distinguish cycles and propagate the original failure |
-| typing/fragment | Check an initializer with its declared expectation or infer a result, then check its transfer to the result slot |
+| typing/fragment | Check an initializer with its declared expectation or infer a result, then check its transfer to a result slot |
 | program/fragments | Lower and verify the request and its callees in a private group |
 | program/evaluation | Read the verified rows on behalf of the machine |
 | program/outcomes | Translate the value, budget refusal or failure and its origins into the caller's vocabulary |

@@ -7,8 +7,9 @@ import type { TypedExpression } from "../typing/expressions.js";
 import type { Frame } from "./frame.js";
 
 export function building(frame: Frame): SlotId {
-    if (!frame.output.constructing || frame.result === null) throw new Error("No object under construction");
-    return frame.result;
+    const object = frame.object;
+    if (object === null) throw new Error("No object under construction");
+    return object;
 }
 
 export function begin(frame: mut<Frame>, node: NodeId): void {

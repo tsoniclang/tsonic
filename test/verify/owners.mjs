@@ -1,4 +1,4 @@
-import { each as visit, failure, types } from "./bodies.mjs";
+import { each as visit, failure, returned, types } from "./bodies.mjs";
 
 // The answer by definition. A state is one possible world: each slot holds a real object or nothing. A body runs on the set
 // of all states that can reach each point, until no loop finds a new one.
@@ -35,7 +35,6 @@ class States {
 export function owners(body, instances, answer = null) {
     const finds = [], exits = new Set(), outcomes = new Map(), wrong = [];
     const slots = body.slots.map(slot => ({ type: 0, scope: 0, ...slot }));
-    const result = slots.findIndex(({ kind }) => kind === "result");
     let steps = 0;
     const named = slot => ["input", "local", "error"].includes(slots[slot].kind);
     // The last operation that fills each slot as a whole, in the order of the text.
@@ -133,24 +132,24 @@ export function owners(body, instances, answer = null) {
     }
 
     // The owners of a scope: temporaries from the last one that was filled to the first one, then the named ones.
-    function owned(state, scope, returning) {
+    function owned(state, scope, given) {
         const own = slot => slots[slot].scope === scope && state.slots[slot] !== null && slots[slot].kind !== "loan";
         const names = slots.map((_, slot) => slot).filter(slot => slots[slot].kind !== "temporary").reverse();
-        return [...[...state.order].reverse(), ...names].filter(own).filter(slot => !(returning && slots[slot].kind === "result"));
+        return [...[...state.order].reverse(), ...names].filter(own).filter(slot => slot !== given);
     }
 
-    // `abandons` is a scope that is left by an edge that takes the place of what waited in it.
+    // `abandons` is the slot of a return that waited in this scope. Another edge takes its place.
     function leave(states, scopes, row, way) {
-        const returning = row.kind === "return", reported = [], unfinished = [];
+        const given = row.kind === "return" ? returned(body, row) : null, reported = [], unfinished = [];
         // Control does not leave with a value that is not there.
-        const refused = returning && !body.building && result >= 0 && states.all().some(state => state.slots[result] === null);
-        for (const { mark, id, abandons } of scopes) {
+        const refused = given !== null && !body.building && states.all().some(state => state.slots[given] === null);
+        for (const { mark, id, abandons = null } of scopes) {
             exits.add([mark, row.id, way].join(" "));
             for (const state of states.all()) {
                 const found = { list: [], holes: [], unfinished: [] };
-                if (returning && body.building && slots[result].scope === mark) lacks(state, result, row);
-                if (abandons && state.slots[result] !== null) release(state.slots[result], [result], found);
-                owned(state, mark, returning).forEach(slot => {
+                if (given !== null && body.building && slots[given].scope === mark) lacks(state, given, row);
+                if (abandons !== null && state.slots[abandons] !== null) release(state.slots[abandons], [abandons], found);
+                owned(state, mark, given).forEach(slot => {
                     const before = found.holes.length;
                     release(state.slots[slot], [slot], found);
                     found.holes.slice(before).forEach(hole => reported.push({ depth: scopes.findIndex(scope => scope.mark === mark), slot, ...hole }));
@@ -161,9 +160,9 @@ export function owners(body, instances, answer = null) {
                 }
                 if (answer !== null) judge(answer.exit(mark, row.id, way), state, found.list, [mark, row.id, way].join(" "));
             }
-            if (abandons) states = each(states, state => {
-                put(state, [result], null);
-                for (const { flag, place } of answer?.exit(mark, row.id, way) ?? []) if (flag !== null && place?.[0] === result) state.flags[flag] = false;
+            if (abandons !== null) states = each(states, state => {
+                put(state, [abandons], null);
+                for (const { flag, place } of answer?.exit(mark, row.id, way) ?? []) if (flag !== null && place?.[0] === abandons) state.flags[flag] = false;
             });
         }
         if (refused) return states;
@@ -218,7 +217,7 @@ export function owners(body, instances, answer = null) {
 
     // Goes outwards until the edge arrives or waits, or leaves the body. `goal` is a throw, a return or a jump.
     function depart(states, row, way, open, goal) {
-        let segment = [], abandons = false;
+        let segment = [], abandons = null;
         const flush = () => {
             states = leave(states, segment, row, way);
             for (const { mark } of segment) states = forget(states, mark);
@@ -227,13 +226,13 @@ export function owners(body, instances, answer = null) {
             const item = open[position];
             if (item.scope !== undefined) {
                 segment.push({ mark: item.scope, id: item.id, abandons });
-                abandons = false;
+                abandons = null;
             } else if (item.loop !== undefined) {
                 if (goal.mark !== item.loop) continue;
                 flush();
                 item[goal.kind + "s"] = states.with(item[goal.kind + "s"]);
                 return;
-            } else if (item.part === "finalizer") abandons = result >= 0 && !body.building && goal.kind !== "return";
+            } else if (item.part === "finalizer") abandons = item.returned;
             else if (goal.kind === "throw" && item.part === "body" && item.region.handler) {
                 flush();
                 item.caught = states.with(item.caught);
@@ -258,6 +257,8 @@ export function owners(body, instances, answer = null) {
         item.part = "finalizer";
         let after = null;
         for (const wait of [...item.waits, ...normal.map(states => ({ states }))]) {
+            // The return that waits, if it is one.
+            item.returned = wait.goal?.kind === "return" && !body.building ? returned(body, wait.row) : null;
             const end = run(row.finalizer, wait.states, inside);
             if (end === null) continue;
             if (wait.row === undefined) after = end.with(after);

@@ -1,5 +1,5 @@
 import { Id } from "../base/id.js";
-import { Body, BodyRows } from "../core/body.js";
+import { Body, BodyRows, Result } from "../core/body.js";
 import { ArrayBuild, ArrayFill, Begin, Capture, ClosureBuild, InterfaceBuild, Widen } from "../core/build.js";
 import { Call, EvaluationTarget } from "../core/call.js";
 import { Arithmetic, Bound, Compare, Convert, Not, Test, Unary } from "../core/compute.js";
@@ -101,5 +101,7 @@ export function substitute(types: Types, body: Body, map: Relocation): Body {
     }
     for (let i: uint32 = 0; i < rows.scopes.count(); i += 1) result.scopes.add(new ScopeMark());
     for (let i: uint32 = 0; i < rows.loops.count(); i += 1) result.loops.add(new LoopMark());
-    return new Body(move(result), body.inputs, body.captures, body.result, body.root);
+    const given = body.result;
+    const closed = given === null ? null : new Result(map.type(given.type), given.content);
+    return new Body(move(result), body.inputs, body.captures, closed, body.root);
 }
