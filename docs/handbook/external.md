@@ -24,7 +24,7 @@ export declare function abs(value: int32): int32;
 export const abs = value => Math.abs(value);
 ```
 
-It is loaded when the output is loaded, and before the program starts. The output refers to the file where it is, so both have to keep their places to each other.
+It is loaded when the output is loaded, and before the program starts. The output refers to the file where it is, so both have to keep their places to each other. If you publish the program, publish this file too. A native file of an installed library is found by the name of its package.
 
 ## The rules
 

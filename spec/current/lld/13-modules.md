@@ -2,7 +2,7 @@
 
 [Design index](README.md) · [Compiler stages](../HLD.md) · [Language](../LANGUAGE.md) · [External declarations](../BOUNDARIES.md)
 
-State: agreed with Codex and approved by Jeswin on 2026-12-23. Not built yet. A name or an operation that the text calls proposed can still change, in the design first.
+State: agreed with Codex and approved by Jeswin on 2026-12-23. Built for JavaScript. A name or an operation that the text calls proposed can still change, in the design first.
 
 How an import finds its module, and how one program has different files for different targets. What a target tells the checker about a library is in [part 14](14-descriptions.md). The rules hold for every target and every library. No library and no target has a rule of its own.
 
@@ -278,6 +278,7 @@ Two compiles. Tsonic checks the program and translates it. The compiler of the p
 | B6 | For JavaScript, `package.json` and `node_modules` stand in the root beside `tsonic.json`. The output in `out/js` and the native files belong to that one package, so an import of a library is found from there. No folder below the root has a `package.json`. |
 | B7 | A build for one target reads no project file of another target and needs none of its tools. It checks the package for this target only. Whether all targets of P1 fit is the result of one build for each. |
 | B8 | If the project has C# files, the caller runs `dotnet build` for them before step 1, because an assembly is what the reader reads. The reader compares each declaration with the compiled function. `dotnet publish` uses the same assembly, or compares its content and that of every library again and stops if one has changed. |
+| B9 | For JavaScript, the output imports a native file of the package itself by its path from the output. A native file of an installed library is imported by the name of its npm package and its path in it: `@tsonic/node-js/src/process.mjs`. So the output finds it wherever npm has put the library, also when the program is installed as a package of its own. The build asks Node for this name from the folder of the output. If Node does not find the same file, because the library lies inside of another library or its `exports` leave the file out, the path is used. Such an output works where it was built. |
 
 **The compiler on each platform.** The compiler is written in Tsonic, so it is compiled for each platform like any other program:
 
