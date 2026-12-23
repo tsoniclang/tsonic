@@ -7,7 +7,8 @@ import { namesOf } from "../bootstrap/statements.mjs";
 
 if (process.argv.length !== 3) throw new Error("Usage: node scripts/frontend-project.mjs NEW_DIRECTORY");
 const output = resolve(process.argv[2]);
-const { files, spec } = await frontend();
+// The compilers that read this know the names of the language. Only 0.2.0 needs the imports.
+const { files, spec } = await frontend(undefined, undefined, false);
 await mkdir(output);
 for (const { path, bytes } of files) {
     const file = join(output, "src", path);

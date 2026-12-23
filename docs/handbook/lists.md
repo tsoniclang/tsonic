@@ -23,7 +23,7 @@ export function example(): void {
 
 ```errors
 row.add(30);
-    ^ FIELD04 This object has no field or method with this name.
+    ^ FIELD04 This receiver has no such member.
 ```
 
 ## Operations
@@ -71,7 +71,7 @@ export function example(names: mut<string[]>): void {
 
 ```errors
 read(first);
-     ^ LOAN02 A loan is used after its place changed, or outlives what it refers to.
+     ^ LOAN02 This access conflicts with a loan that is still live.
 ```
 
 The list is lent before the inputs are read, as for every method. Read what comes from the list first.

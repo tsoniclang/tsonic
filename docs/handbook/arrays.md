@@ -34,7 +34,7 @@ export function example(): void {
 
 ```errors
 const points = new Point[4]();
-               ^ CALL02 expected 4 found 0 No signature accepts this number of arguments, or an array has another number of elements.
+               ^ CALL02 expected 4 found 0 No signature accepts this number of arguments.
 ```
 
 The elements are stored in the array itself. An array of 1000 `float32` is one block of 4000 bytes.

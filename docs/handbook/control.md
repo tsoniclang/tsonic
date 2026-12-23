@@ -68,7 +68,7 @@ export function example(row: mut<int32[]>): void {
 
 ```errors
 if (item === 0) row.pop();
-                ^ LOAN02 A loan is used after its place changed, or outlives what it refers to.
+                ^ LOAN02 This access conflicts with a loan that is still live.
 ```
 
 A loop with an index can change the list, and can contain an `await`.
