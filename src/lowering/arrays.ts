@@ -33,7 +33,7 @@ export function unsigned(frame: mut<Frame>, n: uint32): Taken {
     return constant(frame, type, Scalar.number(domainUInt32, new NumericBits(0, n)));
 }
 
-function extentOf(frame: mut<Frame>, term: TypeId): Taken {
+export function extentOf(frame: mut<Frame>, term: TypeId): Taken {
     if (frame.targets.open(term)) {
         const domain = frame.targets.primitive(kindUInt32);
         return frame.constants.add(new StaticConstant(domain, term));
@@ -121,7 +121,8 @@ export class Snapshot implements ImplicitlyCopyable {
             const length = list === null ? extentOf(frame, bound) : lengthOf(frame, row.node, list, bound);
             const left = operand(frame, index);
             const right = operand(frame, length);
-            frame.emit(new Origin(row.node, roleWritten), new Bound(left, right, true));
+            const source = rows.expressions.at(part.base).node;
+            frame.emit(new Origin(row.node, roleWritten), new Bound(left, right, source, true));
         }
         const step = frame.builder.rows.steps.add(new ElementStep(index, row.type));
         frame.remember(this.id, step);

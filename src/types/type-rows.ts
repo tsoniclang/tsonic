@@ -137,10 +137,13 @@ export class SelfType implements ImplicitlyCopyable {
 export class Variable implements ImplicitlyCopyable {
     readonly declaration: DeclarationId;
     readonly position: uint32;
+    // Whether it is what a call has not found yet. In the body of its declaration the parameter itself is a known type.
+    readonly asked: boolean;
 
-    constructor(declaration: DeclarationId, position: uint32) {
+    constructor(declaration: DeclarationId, position: uint32, asked: boolean) {
         this.declaration = declaration;
         this.position = position;
+        this.asked = asked;
     }
 }
 

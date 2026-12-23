@@ -78,6 +78,13 @@ test("the command names no target and no library", () => {
     assert.deepEqual(textsOf("a.ts", 'import { a } from "node:fs"; const b = `tsonic-js ${c} js`; f("js:x");').filter(text => named.test(text)), ["tsonic-js ", "js:x"]);
 });
 
+test("every code of the frontend has a sentence", () => {
+    const codes = [...readFileSync("docs/handbook/errors.md", "utf8").matchAll(/^\| `([A-Z]+\d+)` \|/gm)].map(([, code]) => code);
+    const said = new Set([...(sources.get("output/messages.ts") ?? "").matchAll(/^    "([A-Z]+\d+)", "/gm)].map(([, code]) => code));
+    assert.ok(codes.length > 50);
+    assert.deepEqual(codes.filter(code => !said.has(code)), []);
+});
+
 test("nothing in the compiler imports the command", () => {
     for (const path of readdirSync("src", { recursive: true, encoding: "utf8" }).filter(path => path.endsWith(".ts"))) {
         for (const { fileName } of ts.preProcessFile(readFileSync(join("src", path), "utf8")).importedFiles) assert.doesNotMatch(fileName, /command\//, path);

@@ -7,10 +7,11 @@ import type { Types } from "../types/formation.js";
 import type { TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
+import type { Local } from "./locals.js";
 import { ArrayValue, RecordValue, ArrowValue, Awaiting, Choice, DefaultObject, DirectCall, type ExpressionId, FunctionReference, type Meaning,
     Present, Required, ResourceCall, Shown, Transfer, type TypedExpression, ValueCall, View } from "./expressions.js";
 import { calledSignature, rights } from "./places.js";
-import { Declaration, type Action } from "./statements.js";
+import { Declaration, Sequence, Unpacking, UnpackingList, type Action } from "./statements.js";
 
 // Whether the release of a value of this type can fail. Verify knows the cleanup methods and is more exact.
 export function uncertain(context: mut<Context>, type: TypeId): boolean {
@@ -101,8 +102,29 @@ export function leaves(context: mut<Context>, rows: TypedRows, first: uint32, ro
     return false;
 }
 
+// Whether the release of one of these locals can fail.
+function some(context: mut<Context>, rows: TypedRows, first: uint32, count: uint32): boolean {
+    for (let position: uint32 = 0; position < count; position += 1) {
+        if (uncertain(context, rows.locals.at(new Id<Local>(first + position)).type)) return true;
+    }
+    return false;
+}
+
+// Whether a name of the pattern holds something whose release can fail.
+function passesOn(rows: TypedRows, pattern: Sequence): boolean {
+    for (let position: uint32 = 0; position < pattern.count; position += 1) {
+        const id = rows.child(pattern, position);
+        const action = rows.statements.at(id).action;
+        if (rows.holds(id) && is<Declaration>(action) && rows.locals.at(action.local).name !== null) return true;
+    }
+    return false;
+}
+
 // Whether the statement leaves something in its scope whose release can fail.
 export function holds(context: mut<Context>, rows: TypedRows, action: Action): boolean {
+    if (is<Sequence>(action)) return action.open && passesOn(rows, action);
+    if (is<Unpacking>(action)) return some(context, rows, action.first, action.count);
+    if (is<UnpackingList>(action)) return some(context, rows, action.first, action.filled());
     if (!is<Declaration>(action)) return false;
     const local = rows.locals.at(action.local);
     if (!local.content.owned()) return false;

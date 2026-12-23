@@ -33,7 +33,7 @@ export function stored(context: mut<Context>, rows: mut<TypedRows>, input: Desti
     const grant = Grant.binding(ownedPassing, input.type);
     const id = shown(context, rows, grant, given, reports);
     const value = rows.expressions.at(id);
-    if (is<Faulty>(value.meaning) || !input.fits(context, value.node, value.type, reports)) return null;
+    if (is<Faulty>(value.meaning) || !input.fits(context, rows, value.node, value, reports)) return null;
     return grant.accepts(context, rows, value, reports) && settled(context, rows, id, reports) ? id : null;
 }
 

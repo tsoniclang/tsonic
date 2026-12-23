@@ -134,7 +134,7 @@ function make<T extends Target>(target: mut<T>, request: Request): int32 {
     const check = checkSource(collecting.project);
     if (check.program === null) {
         let lines: string[] = [];
-        checkLines(lines, check, collecting.libraries);
+        checkLines(lines, check, collecting.libraries, target.name());
         complain(lines.join("\n"));
         return found;
     }

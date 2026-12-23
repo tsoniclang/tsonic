@@ -95,6 +95,11 @@ export class Finding {
         return new Finding(span, code, new RelatedTrail(first, move(trail)));
     }
 
+    // A type that does not fit, with the places that it comes from.
+    static compared(detail: Difference, span: Span, first: Span, trail: owned<List<Span>>): Finding {
+        return new Finding(span, detail, new RelatedTrail(first, move(trail)));
+    }
+
     static explained(detail: Unavailable, span: Span, first: Span, trail: owned<List<Span>>): Finding {
         return new Finding(span, detail, new RelatedTrail(first, move(trail)));
     }

@@ -1,28 +1,30 @@
-import { issueLOCAL03, issueLOAN01 } from "../diagnostics/codes.js";
+import { issueLOAN01 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { spelling } from "../names/declaration.js";
+import { hasParts } from "../names/destructuring.js";
 import { Error, is, type mut } from "../platform/core.js";
 import type { NodeId } from "../syntax/node.js";
 import { localLet, localUsing, simpleAssignment } from "../syntax/operation-roles.js";
 import { type Assignment, Local as Binding, type Uninitialized } from "../syntax/statement.js";
-import { kindVoid } from "../types/domains.js";
 import { ownedPassing, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { TypedRows } from "./body.js";
-import { declareFunction, factAfter, settled, stored } from "./callables.js";
+import { factAfter, stored } from "./callables.js";
 import type { Context } from "./context.js";
 import { Building, Faulty, Projection, View, type TypedExpression } from "./expressions.js";
 import { Destination } from "./findings.js";
 import { GuardSite } from "./guards.js";
 import { held } from "./interfaces.js";
+import { NewName, present } from "./introductions.js";
 import { Local } from "./locals.js";
 import { Request } from "./operands.js";
+import { named } from "./pattern-bindings.js";
 import { mayLend, rights, writable } from "./places.js";
-import { Grant, lasting } from "./transfers.js";
-import { recall, remember, resolve } from "./static.js";
+import { Grant } from "./transfers.js";
+import { resolve } from "./static.js";
 import { uncertain } from "./releases.js";
 import { checkExpression, checkLock } from "./spine.js";
-import { type Combine, Declaration, Store, type Extend, type Update } from "./statements.js";
+import { type Combine, Declaration, type Sequence, Store, type Extend, type Update } from "./statements.js";
 import { compound, CompoundWrite } from "./updates.js";
 
 function declaredType(context: Context, annotation: NodeId): TypeId {
@@ -32,7 +34,7 @@ function declaredType(context: Context, annotation: NodeId): TypeId {
 }
 
 export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Binding | Uninitialized,
-    reports: mut<Reports>): Declaration | null {
+    reports: mut<Reports>): Declaration | Sequence | null {
     if (!is<Binding>(data)) {
         const annotation = data.annotation.of(node);
         if (!resolve(context, annotation, reports)) return null;
@@ -51,6 +53,7 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
         return taken === null ? null : new GuardSite(node, data).declare(context, rows, taken, reports);
     }
     const name = data.name.of(node);
+    if (hasParts(context.bindings.syntax(), name)) return named(context, rows, node, data, reports);
     const source = data.value.of(node);
     const annotation = data.annotation === null ? null : data.annotation.of(node);
     if (annotation !== null && !resolve(context, annotation, reports)) return null;
@@ -60,32 +63,11 @@ export function declare(context: mut<Context>, rows: mut<TypedRows>, node: NodeI
     const written = annotation === null ? ownedPassing : new PassingMode(context.headers.loanAccess(annotation));
     const expression = required === null ? checked : held(context, rows, Grant.binding(written, required), checked, reports);
     const value: TypedExpression = rows.expressions.at(expression);
-    if (is<Faulty>(value.meaning)) return null;
-    const syntax = context.bindings.syntax();
-    const type = required ?? value.type;
-    if (context.headers.types().kind(type).same(kindVoid)) {
-        reports.report(Finding.plain(issueLOCAL03, syntax.span(source), syntax.span(name)));
-        return null;
-    }
-    if (required !== null && !Destination.value(required, annotation).fits(context, source, value.type, reports)) return null;
+    if (!present(context, rows, expression, name, reports)) return null;
+    if (required !== null && !Destination.value(required, annotation).fits(context, rows, source, value, reports)) return null;
     const mode = annotation === null && mayLend(value.meaning) ? rights(context, rows, value).content : written;
-    const grant = Grant.binding(mode, type);
-    const input = grant.source(rows, expression);
-    if (!grant.accepts(context, rows, rows.expressions.at(input), reports)) return null;
-    if (!mode.owned() && !lasting(context, rows, input, reports)) return null;
     const mutable = data.role.same(localLet) && !mode.read();
-    const holds = mutable && mode.owned() && type.same(value.type);
-    if (!holds && !mode.mutable() && !settled(context, rows, input, reports)) return null;
-    if (mode.mutable()) context.flow.exclusive(rows, input, syntax.span(source), reports);
-    const local = new Local(name, spelling(syntax, name), type, mode, mutable);
-    const id = rows.locals.declare(node, local);
-    if (mutable) declareFunction(context, rows, id, expression);
-    else {
-        rows.known.bind(id, expression);
-        if (mode.owned()) recall(context, rows, node, expression);
-        if (mode.owned()) remember(context, rows, id, node, expression);
-    }
-    return new Declaration(id, input);
+    return new NewName(node, name, required ?? value.type, mode, mutable).bind(context, rows, expression, reports);
 }
 
 export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, data: Assignment,
@@ -115,7 +97,7 @@ export function assign(context: mut<Context>, rows: mut<TypedRows>, node: NodeId
     const value: TypedExpression = rows.expressions.at(expression);
     if (is<Faulty>(value.meaning)) return null;
     if (!initial && !grant.accepts(context, rows, value, reports)) return null;
-    if (!Destination.value(left.type, access.site).fits(context, data.value.of(node), value.type, reports)) return null;
+    if (!Destination.value(left.type, access.site).fits(context, rows, data.value.of(node), value, reports)) return null;
     // The value was checked in any case, so that both errors are known.
     if (!allowed || !stored(context, rows, id, expression, reports)) return null;
     if (!initial && uncertain(context, left.type)) rows.replace(id);

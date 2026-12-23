@@ -387,7 +387,7 @@ export class ResourceUse implements ImplicitlyCopyable {
         const grant = mode.owned() ? Grant.binding(mode, input.type) : Grant.argument(mode, input.type, null);
         const id = shown(context, rows, grant, place.value, reports);
         const value: TypedExpression = rows.expressions.at(id);
-        if (is<Faulty>(value.meaning) || !input.fits(context, value.node, value.type, reports)
+        if (is<Faulty>(value.meaning) || !input.fits(context, rows, value.node, value, reports)
             || !grant.accepts(context, rows, value, reports) || !settled(context, rows, id, reports)) return null;
         return id;
     }

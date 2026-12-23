@@ -208,7 +208,7 @@ These parts of TypeScript do not exist in Tsonic.
 | `number` | A sized number type |
 | `var` | `let` and `const` |
 | `==`, `!=` | `===` and `!==` |
-| Spread, destructuring | Name the fields one by one |
+| Spread | Name the parts one by one |
 | Class inheritance (`extends`) | Interfaces and fields |
 | Optional, default and rest parameters | Overloads |
 | Getters and setters | Methods |

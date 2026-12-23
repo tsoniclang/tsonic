@@ -1,0 +1,573 @@
+{
+  "rules": [
+    {
+      "rule": "The elements of an array or a list",
+      "cases": [
+        {
+          "name": "elements-of-a-new-list",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function make(): Box[] { return [new Box(1), new Box(2), new Box(3)]; }",
+            "export function run(): int32 { const [a, , c] = make(); return a.n * 10 + c.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 13 }]
+        },
+        {
+          "name": "a-rest-of-a-new-list",
+          "source": [
+            "function make(): int32[] { return [1, 2, 3, 4]; }",
+            "export function run(): int32 { const [a, , ...others] = make(); return others[0] * 100 + others[1] * 10 + a; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 341 }]
+        },
+        {
+          "name": "an-empty-rest",
+          "source": [
+            "function make(): int32[] { return [1, 2]; }",
+            "export function run(): uint32 { const [a, b, ...others] = make(); return others.count; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 0 }]
+        },
+        {
+          "name": "a-new-list-that-is-too-short",
+          "source": [
+            "function make(): int32[] { return [1]; }",
+            "export function run(): int32 { const [a, b] = make(); return a + b; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "throws": "The index is out of range" }]
+        },
+        {
+          "name": "a-default-of-a-new-list",
+          "source": [
+            "function make(): int32[] { return [1]; }",
+            "export function run(): int32 { const [a, b = a + 8] = make(); return a * 10 + b; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 19 }]
+        },
+        {
+          "name": "an-element-that-is-null",
+          "source": [
+            "function make(): (int32 | null)[] { return [1, null]; }",
+            "export function run(): int32 { const [a, b = 4, c = 5] = make(); if (b === null && c !== null && a !== null) return a * 10 + c; return 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 15 }]
+        },
+        {
+          "name": "elements-of-a-list-that-is-lent",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function f(l: Box[]): int32 { const [a, b] = l; return a.n * 10 + b.n; }",
+            "export function run(): int32 { return f([new Box(1), new Box(2)]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 12 }]
+        },
+        {
+          "name": "a-lent-list-that-is-too-short",
+          "source": [
+            "function f(l: int32[]): int32 { const [a, b] = l; return a + b; }",
+            "export function run(): int32 { return f([1]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "throws": "The index is out of range" }]
+        },
+        {
+          "name": "a-default-of-a-list-that-is-lent",
+          "source": [
+            "function f(l: int32[]): int32 { const [a, b = 5] = l; return a * 10 + b; }",
+            "export function run(n: int32): int32 { return n === 0 ? f([1]) : f([1, 2]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 15 }, { "call": "run", "with": [1], "gives": 12 }]
+        },
+        {
+          "name": "an-array-that-is-lent",
+          "source": [
+            "function f(l: int32[3]): int32 { const [a, , c] = l; return a * 10 + c; }",
+            "export function run(): int32 { return f([1, 2, 3]); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 13 }]
+        },
+        {
+          "name": "a-new-array",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function make(): Box[3] { return [new Box(1), new Box(2), new Box(3)]; }",
+            "export function run(): int32 { const [, b] = make(); return b.n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2 }]
+        },
+        {
+          "name": "a-rest-of-a-new-array",
+          "source": [
+            "function make(): int32[3] { return [1, 2, 3]; }",
+            "export function run(): int32 { const [a, ...others] = make(); return others.count === 2 ? others[1] * 10 + a : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 31 }]
+        },
+        {
+          "name": "more-names-than-elements",
+          "source": [
+            "export function run(l: int32[2]): int32 { const [a, b, c] = l; return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "c", "start": 55, "end": 56, "related": [{ "at": "l", "start": 60, "end": 61 }] }
+          ]
+        },
+        {
+          "name": "more-names-than-elements-of-a-new-array",
+          "source": [
+            "function make(): int32[2] { return [1, 2]; }",
+            "export function run(): int32 { const [a, b, c] = make(); return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "c", "start": 89, "end": 90, "related": [{ "at": "make()", "start": 94, "end": 100 }] }
+          ]
+        },
+        {
+          "name": "a-default-of-an-array",
+          "source": [
+            "export function run(l: int32[2]): int32 { const [a, b = 1] = l; return a; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN02", "at": "1", "start": 56, "end": 57, "related": [] }
+          ]
+        },
+        {
+          "name": "values-opposite-names",
+          "source": [
+            "export function run(): int32 { const [a, b, [c, { d }]] = [1, \"ok\", [2, { d: 3 }]]; return b === \"ok\" ? a * 100 + c * 10 + d : 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 123 }]
+        },
+        {
+          "name": "a-gap-is-evaluated",
+          "source": [
+            "class Count { n: int32; constructor() { this.n = 0; } }",
+            "function next(c: mut<Count>): int32 { c.n += 1; return c.n; }",
+            "export function run(): int32 { let c = new Count(); const [a, , b] = [next(c), next(c), next(c)]; return a * 10 + b; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 13 }]
+        },
+        {
+          "name": "different-numbers-of-values",
+          "source": [
+            "export function run(): int32 { const [a, b] = [1, 2, 3]; return a + b; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "PATTERN01", "at": "[a, b]", "start": 37, "end": 43, "related": [{ "at": "[1, 2, 3]", "start": 46, "end": 55 }] }
+          ]
+        },
+        {
+          "name": "a-written-type-of-a-list",
+          "source": [
+            "export function run(): int32 { const [a, ...others]: int32[] = [1, 2, 3]; return others[1] * 10 + a; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 31 }]
+        },
+        {
+          "name": "let-of-values",
+          "source": [
+            "export function run(): int32 { let [a, b] = [1, 2]; a = b * 10; return a + b; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 22 }]
+        },
+        {
+          "name": "the-release-of-what-is-left",
+          "source": [
+            "class Item { log: Shared<Atomic<int32>>; k: int32; constructor(log: owned<Shared<Atomic<int32>>>, k: int32) { this.log = move(log); this.k = k; } @drop close(this: mut<Item>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }",
+            "function use(log: Shared<Atomic<int32>>): void { let items: Item[] = []; items.add(new Item(copy(log), 1)); items.add(new Item(copy(log), 2)); items.add(new Item(copy(log), 3)); items.add(new Item(copy(log), 4)); const [, b, c] = move(items); }",
+            "export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); use(log); return log.value.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 4132 }]
+        },
+        {
+          "name": "a-default-before-a-missing-position",
+          "source": [
+            "class Count { n: int32; constructor() { this.n = 0; } }",
+            "function mark(log: Shared<Atomic<int32>>): int32 { log.value.store(log.value.load() + 1); return 5; }",
+            "function use(log: Shared<Atomic<int32>>, xs: owned<int32[]>): int32 { const [a = mark(log), b] = move(xs); return a + b; }",
+            "export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); try { return use(log, []); } catch (error) { return log.value.load() * 100; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 100 }]
+        }
+      ]
+    },
+    {
+      "rule": "Values in brackets opposite a pattern are all evaluated before a name has its value",
+      "cases": [
+        {
+          "name": "a-name-of-the-pattern-on-the-right",
+          "source": [
+            "export function run(): int32 { const [a, b] = [1, a + 1]; return b; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "a", "start": 50, "end": 51, "related": [{ "at": "a", "start": 38, "end": 39 }] }
+          ]
+        },
+        {
+          "name": "a-name-of-the-pattern-and-one-outside",
+          "source": [
+            "export function run(): int32 { const a = 5; { const [a, b] = [1, a + 1]; return b; } }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "a", "start": 65, "end": 66, "related": [{ "at": "a", "start": 53, "end": 54 }] }
+          ]
+        },
+        {
+          "name": "a-name-of-a-nested-pattern-on-the-right",
+          "source": [
+            "export function run(): int32 { const [[a], b] = [[1], a + 1]; return b; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "LOCAL01", "at": "a", "start": 54, "end": 55, "related": [{ "at": "a", "start": 39, "end": 40 }] }
+          ]
+        },
+        {
+          "name": "defaults-come-after-all-values",
+          "source": [
+            "function tick(log: mut<int32[]>, v: int32): int32 { log.add(v); return v; }",
+            "function make(log: mut<int32[]>, v: int32): { a: int32 | null } { log.add(v); return { a: null }; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    const [{ a = tick(log, 3) }, { a: b = tick(log, 4) }] = [make(log, 1), make(log, 2)];",
+            "    let r = a * 10 + b;",
+            "    for (const x of log) r = r * 10 + x;",
+            "    return r;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 341234 }]
+        },
+        {
+          "name": "nested-brackets-and-defaults",
+          "source": [
+            "function tick(log: mut<int32[]>, v: int32): int32 { log.add(v); return v; }",
+            "function make(log: mut<int32[]>, v: int32): { a: int32 | null } { log.add(v); return { a: null }; }",
+            "export function run(): int32 {",
+            "    let log: int32[] = [];",
+            "    const [[{ a = tick(log, 4) }, b], , { a: c = a + b }] = [[make(log, 1), 6], tick(log, 2), make(log, 3)];",
+            "    let r = c;",
+            "    for (const x of log) r = r * 10 + x;",
+            "    return r;",
+            "}"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 101234 }]
+        },
+        {
+          "name": "a-default-sees-an-earlier-name",
+          "source": [
+            "export function run(x: int32 | null): int32 { const [a, { b = a + 1 }] = [10, { b: x }]; return b; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [null], "gives": 11 }, { "call": "run", "with": [3], "gives": 3 }]
+        },
+        {
+          "name": "a-value-is-read-at-its-turn",
+          "source": [
+            "function change(n: mut<int32>): int32 { n = 9; return 1; }",
+            "export function run(): int32 { let n = 5; const [a, b, c] = [n, change(n), n]; return a * 100 + b * 10 + c; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 519 }]
+        },
+        {
+          "name": "a-place-is-lent-while-the-rest-is-evaluated",
+          "source": [
+            "class Box { n: int32; constructor(n: int32) { this.n = n; } }",
+            "function change(box: mut<Box>): int32 { box.n = 9; return 1; }",
+            "export function run(): int32 { let p = new Box(5); const [a, b] = [p, change(p)]; return a.n * 10 + b; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ACCESS03", "at": "p", "start": 202, "end": 203, "related": [{ "at": "p", "start": 192, "end": 193 }] }
+          ]
+        },
+        {
+          "name": "two-places",
+          "source": [
+            "class Box { n: int32 | null; constructor(n: int32 | null) { this.n = n; } }",
+            "export function run(x: int32 | null): int32 { const p = new Box(x); const q = new Box(null); const [{ n = 4 }, { n: m = n + 1 }] = [p, q]; return n * 10 + m; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [null], "gives": 45 }, { "call": "run", "with": [7], "gives": 78 }]
+        },
+        {
+          "name": "a-place-can-be-given-back",
+          "source": [
+            "class Box { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function pick(p: Box): borrow<Box> { const [q, r] = [p, 1]; return q; }",
+            "export function run(): int32 { const p = new Box(6); return pick(p).n; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 6 }]
+        },
+        {
+          "name": "let-does-not-own-a-place",
+          "source": [
+            "class Box { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "export function run(): int32 { const p = new Box(1); let [q] = [p]; return q.n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "BODY04", "at": "p", "start": 135, "end": 136, "related": [{ "at": "p", "start": 135, "end": 136 }] }
+          ]
+        },
+        {
+          "name": "a-function-that-changes-something",
+          "source": [
+            "export function run(): int32 { let n = 0; let [f, m] = [() => { n += 2; }, 5]; f(); f(); return n + m; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 9 }]
+        },
+        {
+          "name": "a-constant-cannot-hold-a-function-that-changes-something",
+          "source": [
+            "export function run(): int32 { let n = 0; const [f] = [() => { n += 2; }]; f(); return n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "ARROW02", "at": "() => { n += 2; }", "start": 55, "end": 72, "related": [{ "at": "() => { n += 2; }", "start": 55, "end": 72 }] }
+          ]
+        },
+        {
+          "name": "a-later-value-fails",
+          "source": [
+            "class Item { log: Shared<Atomic<int32>>; readonly k: int32; constructor(log: owned<Shared<Atomic<int32>>>, k: int32) { this.log = move(log); this.k = k; } @drop close(this: mut<Item>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }",
+            "function no(): int32 { throw new Error(\"no\"); }",
+            "function use(log: Shared<Atomic<int32>>): void { const [a, , b, c] = [new Item(copy(log), 1), new Item(copy(log), 2), new Item(copy(log), 3), no()]; }",
+            "export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); try { use(log); } catch (error) { return log.value.load(); } return 0; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 231 }]
+        },
+        {
+          "name": "a-later-value-fails-after-a-loan",
+          "source": [
+            "class Box { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function no(n: int32): int32 { if (n === 0) throw new Error(\"no\"); return n; }",
+            "export function run(x: int32): int32 { const p = new Box(5); try { const [a, b] = [p, no(x)]; return a.n + b; } catch (error) { return p.n * 100; } }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [0], "gives": 500 }, { "call": "run", "with": [1], "gives": 6 }]
+        }
+      ]
+    },
+    {
+      "rule": "The length of an array is known where the function is used",
+      "cases": [
+        {
+          "name": "a-position-that-is-not-there",
+          "source": [
+            "function first<N extends comptime<uint32>>(xs: int32[N]): int32 { const [a] = xs; return a; }",
+            "export function run(): int32 { const xs: int32[0] = []; return first<0>(xs); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "a", "start": 73, "end": 74, "related": [{ "at": "xs", "start": 78, "end": 80 }, { "at": "first<0>(xs)", "start": 157, "end": 169 }] }
+          ]
+        },
+        {
+          "name": "a-position-that-is-there",
+          "source": [
+            "function first<N extends comptime<uint32>>(xs: int32[N]): int32 { const [a] = xs; return a; }",
+            "export function run(): int32 { const xs: int32[1] = [7]; return first<1>(xs); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 7 }]
+        },
+        {
+          "name": "a-gap-in-front",
+          "source": [
+            "function second<N extends comptime<uint32>>(xs: int32[N]): int32 { const [, a] = xs; return a; }",
+            "export function run(): int32 { const xs: int32[1] = [7]; const ys: int32[2] = [7, 8]; return second<1>(xs) + second<2>(ys); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "a", "start": 76, "end": 77, "related": [{ "at": "xs", "start": 81, "end": 83 }, { "at": "second<1>(xs)", "start": 190, "end": 203 }] }
+          ]
+        },
+        {
+          "name": "a-gap-in-front-that-is-not-there",
+          "source": [
+            "function second<N extends comptime<uint32>>(xs: int32[N]): int32 { const [, a] = xs; return a; }",
+            "export function run(): int32 { const xs: int32[0] = []; return second<0>(xs); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": ",", "start": 74, "end": 75, "related": [{ "at": "xs", "start": 81, "end": 83 }, { "at": "second<0>(xs)", "start": 160, "end": 173 }] },
+            { "code": "INDEX01", "at": "a", "start": 76, "end": 77, "related": [{ "at": "xs", "start": 81, "end": 83 }, { "at": "second<0>(xs)", "start": 160, "end": 173 }] }
+          ]
+        },
+        {
+          "name": "a-gap-at-the-end",
+          "source": [
+            "function first<N extends comptime<uint32>>(xs: int32[N]): int32 { const [a, , ] = xs; return a; }",
+            "export function run(): int32 { const xs: int32[1] = [7]; return first<1>(xs); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": ",", "start": 76, "end": 77, "related": [{ "at": "xs", "start": 82, "end": 84 }, { "at": "first<1>(xs)", "start": 162, "end": 174 }] }
+          ]
+        },
+        {
+          "name": "a-gap-at-the-end-that-is-there",
+          "source": [
+            "function first<N extends comptime<uint32>>(xs: int32[N]): int32 { const [a, , ] = xs; return a; }",
+            "export function run(): int32 { const xs: int32[2] = [7, 8]; return first<2>(xs); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 7 }]
+        },
+        {
+          "name": "a-gap-of-a-known-length",
+          "source": [
+            "export function run(): int32 { const xs: int32[1] = [1]; const [n, , ] = xs; return n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": ",", "start": 67, "end": 68, "related": [{ "at": "xs", "start": 73, "end": 75 }] }
+          ]
+        },
+        {
+          "name": "a-gap-of-a-new-value-of-a-known-length",
+          "source": [
+            "export function run(): int32 { const [n, , ]: int32[1] = [1]; return n; }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": ",", "start": 41, "end": 42, "related": [{ "at": "[1]", "start": 57, "end": 60 }] }
+          ]
+        },
+        {
+          "name": "a-gap-of-a-list",
+          "source": [
+            "export function run(): int32 { const xs: int32[] = [4]; const [n, , ] = xs; const [m, , ]: int32[] = [5]; return n * 10 + m; }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 45 }]
+        },
+        {
+          "name": "an-array-in-an-array",
+          "source": [
+            "function second<N extends comptime<uint32>>(xs: int32[1][N]): int32 { const [[, a]] = xs; return a; }",
+            "export function run(): int32 { const xs: int32[1][1] = [[2]]; const ys: int32[1][2] = [[2, 3]]; return second<1>(xs) + second<2>(ys); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": "a", "start": 80, "end": 81, "related": [{ "at": "[, a]", "start": 77, "end": 82 }, { "at": "second<1>(xs)", "start": 205, "end": 218 }] }
+          ]
+        },
+        {
+          "name": "an-array-in-a-record",
+          "source": [
+            "type Row<N extends comptime<uint32>> = { xs: int32[N] };",
+            "function second<N extends comptime<uint32>>(row: Row<N>): int32 { const { xs: [a, , ] } = row; return a; }",
+            "export function run(): int32 { const one: Row<1> = { xs: [4] }; const two: Row<2> = { xs: [4, 5] }; return second<1>(one) + second<2>(two); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": ",", "start": 139, "end": 140, "related": [{ "at": "xs", "start": 131, "end": 133 }, { "at": "second<1>(one)", "start": 271, "end": 285 }] }
+          ]
+        },
+        {
+          "name": "a-new-array-that-is-too-short",
+          "source": [
+            "class Box { readonly n: int32; constructor(n: int32) { this.n = n; } }",
+            "function first<N extends comptime<uint32>>(xs: owned<Box[N]>): int32 { const [a, , ] = move(xs); return a.n; }",
+            "export function run(): int32 { return first<1>([new Box(3)]); }"
+          ],
+          "library": true,
+          "refused": [
+            { "code": "INDEX01", "at": ",", "start": 152, "end": 153, "related": [{ "at": "move(xs)", "start": 158, "end": 166 }, { "at": "first<1>([new Box(3)])", "start": 220, "end": 242 }] }
+          ]
+        },
+        {
+          "name": "a-new-array-that-is-long-enough",
+          "source": [
+            "class Item { log: Shared<Atomic<int32>>; readonly k: int32; constructor(log: owned<Shared<Atomic<int32>>>, k: int32) { this.log = move(log); this.k = k; } @drop close(this: mut<Item>): void { this.log.value.store(this.log.value.load() * 10 + this.k); } }",
+            "function first<N extends comptime<uint32>>(xs: owned<Item[N]>): int32 { const [a, , b] = move(xs); return a.k * 10 + b.k; }",
+            "export function run(): int32 { const log = new Shared<Atomic<int32>>(new Atomic<int32>(0)); const n = first<3>([new Item(copy(log), 1), new Item(copy(log), 2), new Item(copy(log), 3)]); const m = first<4>([new Item(copy(log), 4), new Item(copy(log), 5), new Item(copy(log), 6), new Item(copy(log), 7)]); return log.value.load(); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 2317564 }]
+        },
+        {
+          "name": "a-gap-in-front-that-is-there",
+          "source": [
+            "function second<N extends comptime<uint32>>(xs: int32[N]): int32 { const [, a] = xs; return a; }",
+            "export function run(): int32 { const xs: int32[2] = [7, 8]; const ys: int32[3] = [1, 2, 3]; return second<2>(xs) * 10 + second<3>(ys); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 82 }]
+        },
+        {
+          "name": "an-array-in-an-array-that-is-long-enough",
+          "source": [
+            "function second<N extends comptime<uint32>>(xs: int32[2][N]): int32 { const [[, a], [b, , ]] = xs; return a * 10 + b; }",
+            "export function run(): int32 { const xs: int32[2][2] = [[2, 3], [4, 5]]; return second<2>(xs); }"
+          ],
+          "library": true,
+          "accepted": ["run"],
+          "calls": [{ "call": "run", "with": [], "gives": 34 }]
+        }
+      ]
+    }
+  ]
+}

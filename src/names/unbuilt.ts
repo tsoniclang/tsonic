@@ -2,14 +2,20 @@ import { Id } from "../base/id.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { is, type mut, type uint32 } from "../platform/core.js";
-import type { Production } from "../platform/vocabulary.js";
 import type { Node, NodeId } from "../syntax/node.js";
-import { Parts } from "../syntax/parts.js";
+import { ModuleConstant, Parameter } from "../syntax/declaration.js";
+import { Assignment } from "../syntax/statement.js";
 import type { Syntax } from "../syntax/tree.js";
+import { hasParts } from "./destructuring.js";
 import type { Bindings } from "./scopes.js";
 
-// The forms that have a grammar and names, but no types yet. Each has one line. The change that builds a form removes its line.
-function unbuilt(syntax: Syntax, node: NodeId): Production | null { return is<Parts>(syntax.production(node)) ? "Parts" : null; }
+// The patterns that have a grammar and names, but no types yet. Each place has one line. The change that builds one removes its line.
+function unbuilt(syntax: Syntax, node: NodeId): NodeId | null {
+    const data = syntax.production(node);
+    if (is<Parameter>(data)) return data.name.of(node);
+    if (is<ModuleConstant>(data)) return data.name.of(node);
+    return is<Assignment>(data) ? data.target.of(node) : null;
+}
 
 // Refuses the program if it has such a form. No later stage sees one.
 export function refuseUnbuilt(bindings: Bindings, reports: mut<Reports>): boolean {
@@ -20,10 +26,10 @@ export function refuseUnbuilt(bindings: Bindings, reports: mut<Reports>): boolea
         const node = new Id<Node>(position);
         position += 1;
         const form = unbuilt(syntax, node);
-        if (form === null) continue;
+        if (form === null || !hasParts(syntax, form)) continue;
         found = true;
-        position = syntax.subtreeEnd(node);
-        if (!reports.report(Finding.unsupported(syntax.span(node), form, "Word"))) return true;
+        position = syntax.subtreeEnd(form);
+        if (!reports.report(Finding.unsupported(syntax.span(form), "Parts", "Word"))) return true;
     }
     return found;
 }

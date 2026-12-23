@@ -38,9 +38,9 @@ export class Result {
         const value = rows.expressions.at(input);
         const destination = Destination.value(this.output.type, this.annotation);
         // Only storage of exactly this type can be changed as this type.
-        const possible = !grant.mode.mutable() || (!is<Faulty>(value.meaning) && destination.fits(context, source, value.type, reports));
+        const possible = !grant.mode.mutable() || (!is<Faulty>(value.meaning) && destination.fits(context, rows, source, value, reports));
         if (possible && grant.accepts(context, rows, value, reports)
-            && (grant.mode.mutable() || destination.fits(context, source, value.type, reports))) settled(context, rows, input, reports);
+            && (grant.mode.mutable() || destination.fits(context, rows, source, value, reports))) settled(context, rows, input, reports);
         return new Return(input);
     }
 }

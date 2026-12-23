@@ -10,7 +10,7 @@ import type { Syntax } from "../syntax/tree.js";
 
 export function hasParts(syntax: Syntax, name: NodeId): boolean { return is<Parts>(syntax.production(name)); }
 
-function partNames(syntax: Syntax, root: NodeId, names: mut<NodeList>): void {
+export function partNames(syntax: Syntax, root: NodeId, names: mut<NodeList>): void {
     const file = syntax.fileOf(root);
     const found = patternNames(file.parsed, root.position - file.start);
     for (let index: uint32 = 0; index < found.count(); index += 1) names.append(new Id<Node>(file.start + found.at(index)));

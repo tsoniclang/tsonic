@@ -125,7 +125,7 @@ export function relayed(context: mut<Context>, rows: mut<TypedRows>, source: Nod
     const other = steps(types.kind(value.type)) && types.argument(value.type, 0).same(element);
     const type = modifier.waits() && other ? value.type : own;
     if (is<Faulty>(value.meaning) || !Grant.binding(ownedPassing, type).accepts(context, rows, value, reports)
-        || !Destination.value(type, annotation).fits(context, value.node, value.type, reports)
+        || !Destination.value(type, annotation).fits(context, rows, value.node, value, reports)
         || !settled(context, rows, id, reports)) return null;
     return new Relaying(id, element);
 }

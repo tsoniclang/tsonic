@@ -11,10 +11,84 @@ export type StatementId = Id<TypedStatement>;
 export class Sequence implements ImplicitlyCopyable {
     readonly first: uint32;
     readonly count: uint32;
+    // A pattern. Its names belong to the block around it, and only the locals without a name end with it.
+    readonly open: boolean;
 
-    constructor(first: uint32, count: uint32) {
+    constructor(first: uint32, count: uint32, open: boolean) {
         this.first = first;
         this.count = count;
+        this.open = open;
+    }
+}
+
+// Takes a record or an object apart. The parts are locals without a name that follow each other, in the order of the layout.
+export class Unpacking implements ImplicitlyCopyable {
+    readonly source: ExpressionId;
+    readonly first: uint32;
+    readonly count: uint32;
+
+    constructor(source: ExpressionId, first: uint32, count: uint32) {
+        this.source = source;
+        this.first = first;
+        this.count = count;
+    }
+}
+
+// What a pattern takes out of an array or a list. The locals without a name follow each other: the number of elements of a
+// list, the elements with a name, those that are left out, and the rest.
+export class ListParts implements ImplicitlyCopyable {
+    // The number of positions in the pattern.
+    readonly width: uint32;
+    // The positions of the elements with a name, among those of the body.
+    readonly first: uint32;
+    readonly count: uint32;
+    readonly skips: boolean;
+    readonly rest: boolean;
+
+    constructor(width: uint32, first: uint32, count: uint32, skips: boolean, rest: boolean) {
+        this.width = width;
+        this.first = first;
+        this.count = count;
+        this.skips = skips;
+        this.rest = rest;
+    }
+}
+
+export class UnpackingList implements ImplicitlyCopyable {
+    readonly source: ExpressionId;
+    readonly first: uint32;
+    // Whether the source is a list, which says how many elements it had.
+    readonly counted: boolean;
+    readonly parts: ListParts;
+
+    constructor(source: ExpressionId, first: uint32, counted: boolean, parts: ListParts) {
+        this.source = source;
+        this.first = first;
+        this.counted = counted;
+        this.parts = parts;
+    }
+
+    // How many locals it fills.
+    filled(): uint32 {
+        let count = this.parts.count;
+        if (this.counted) count += 1;
+        if (this.parts.skips) count += 1;
+        if (this.parts.rest) count += 1;
+        return count;
+    }
+}
+
+// The value that is taken apart has an element at this position.
+export class Expecting implements ImplicitlyCopyable {
+    // The count of a list, which fails as an index does, or the length of an array, which each instance decides.
+    readonly limit: LocalId | TypeId;
+    readonly position: uint32;
+    readonly source: NodeId;
+
+    constructor(limit: LocalId | TypeId, position: uint32, source: NodeId) {
+        this.limit = limit;
+        this.position = position;
+        this.source = source;
     }
 }
 
@@ -210,7 +284,7 @@ export class Protect implements ImplicitlyCopyable {
 }
 
 export type Action = Sequence | Declaration | Store | Update | Extend | Combine | Evaluation | Branch | Loop | Iteration | Return
-    | Break | Continue | Throw | Yielding | Relaying | Protect;
+    | Break | Continue | Throw | Yielding | Relaying | Protect | Unpacking | UnpackingList | Expecting;
 
 // The value that a simple statement evaluates last, or null for one that contains statements or leaves its scope.
 export function installed(action: Action): ExpressionId | null {
@@ -221,6 +295,8 @@ export function installed(action: Action): ExpressionId | null {
     if (is<Yielding>(action)) return action.value;
     if (is<Combine>(action)) return action.call;
     if (is<Evaluation>(action)) return action.expression;
+    if (is<Unpacking>(action)) return action.source;
+    if (is<UnpackingList>(action)) return action.source;
     return is<Relaying>(action) ? action.source : null;
 }
 

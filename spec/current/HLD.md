@@ -143,7 +143,7 @@ A body is a tree of regions holding flat operations. Every operand is a place or
 | Loop | body and step region |
 | Protect | body, handler, finalizer |
 | Leave | return, break, continue, throw, with the destination scope. The value was written to a result place before. |
-| Unpack *(not built)* | takes a whole record, object, array or list and gives each part to a slot of its own. It cannot fail, there is no state in between and no hook runs. An ordinary move of a field still leaves a hole that has to be filled. |
+| Unpack | takes a whole record, object, array or list and gives each part to a slot of its own. It cannot fail, there is no state in between and no hook runs. An ordinary move of a field still leaves a hole that has to be filled. |
 | Split *(not built)* | makes two loans of the two halves of an array, a list or a slice |
 | Complete | the fields of an object under construction become one object |
 

@@ -4,6 +4,7 @@ import { Id } from "../base/id.js";
 import { Table } from "../base/table.js";
 import { BuiltInTarget, EvaluationTarget, RequirementTarget, SlotTarget, type Target, ValueTarget } from "../core/call.js";
 import { builtLock } from "../types/operations.js";
+import type { Bound } from "../core/compute.js";
 import { CallableConstant, type Constant, type ConstantId, ScalarConstant, StaticConstant } from "../core/constant.js";
 import { type BodyForm, ordinaryForm } from "../core/function.js";
 import { type BodyId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../core/key.js";
@@ -30,6 +31,7 @@ import { ArrayLiteral, Arrow, Binary, Call, Construct, Index, Member } from "../
 import { suspensionOf } from "../syntax/production.js";
 import { Assignment, Evaluation, Local, Uninitialized } from "../syntax/statement.js";
 import type { Node, NodeId } from "../syntax/node.js";
+import { GapPart, Part } from "../syntax/parts.js";
 import type { Syntax } from "../syntax/tree.js";
 import { ungroup } from "../typing/calls.js";
 import { kindGuard, kindNever, kindNominal, kindUnion, kindSlice, grows, insideAt } from "../types/domains.js";
@@ -117,13 +119,14 @@ export class DimensionSites implements Sites {
         return new Locations(this.syntax.span(node), this.syntax.span(this.syntax.child(definition, list.first + position)));
     }
 
-    index(origin: Origin): Locations {
+    // A position in a pattern is its own index.
+    index(row: Bound, origin: Origin): Locations {
         const node = origin.node;
         const data = this.syntax.production(node);
+        const base = this.syntax.span(ungroup(this.syntax, row.source));
+        if (is<Part | GapPart>(data)) return new Locations(this.syntax.span(node), base);
         if (!is<Index>(data)) throw new Error("Expected an indexed expression");
-        const index = ungroup(this.syntax, data.index.of(node));
-        const base = ungroup(this.syntax, data.receiver.of(node));
-        return new Locations(this.syntax.span(index), this.syntax.span(base));
+        return new Locations(this.syntax.span(ungroup(this.syntax, data.index.of(node))), base);
     }
 
     shift(origin: Origin): Locations {
@@ -192,7 +195,8 @@ export class BodyEvidence implements Evidence {
             return is<Assignment>(this.syntax().production(written)) ? written : origin.node;
         }
         const call = this.syntax().production(origin.node);
-        if (!is<Call>(call)) throw new Error("Missing explicit transfer");
+        // A pattern gives its parts to the names without a call of `move`.
+        if (!is<Call>(call)) return origin.node;
         return ungroup(this.syntax(), this.syntax().child(origin.node, call.inputs.first));
     }
 

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { current } from "./current.mjs";
 import { projectOf, readCases } from "./read.mjs";
 
-const groups = ["lists", "loops", "maps", "slices", "text", "records", "unions", "results"];
+const groups = ["closures", "lists", "loops", "maps", "slices", "text", "records", "unions", "results"];
 const quoted = value => JSON.stringify(value);
 
 // A literal with this type, or null if the type is not a plain one.
@@ -44,7 +44,10 @@ function check(text, { call, with: given = [], gives, throws }, index) {
 }
 
 // It counts with an `Atomic`, which the compiler does not evaluate.
-const skipped = ["lists/release:the-last-one-comes-first", "loops/indexed:the-order-of-the-calls", "maps/release:the-order"];
+const skipped = ["lists/release:the-last-one-comes-first", "loops/indexed:the-order-of-the-calls", "maps/release:the-order",
+    "lists/parts:the-release-of-what-is-left", "lists/parts:a-default-before-a-missing-position",
+    "lists/parts:a-later-value-fails", "lists/parts:a-new-array-that-is-long-enough",
+    "records/parts:the-order-of-release-of-names", "records/parts:a-default-that-fails-releases-everything"];
 
 test("the calls of cases have the same results in the compiler", async () => {
     const wrong = [];

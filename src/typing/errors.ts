@@ -55,10 +55,10 @@ export class NewError implements ImplicitlyCopyable {
         return new NewError(Destination.builtIn(context.headers.types().existingPrimitive(kindString)), type);
     }
 
-    apply(context: Context, rows: mut<TypedRows>, node: NodeId, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
+    apply(context: mut<Context>, rows: mut<TypedRows>, node: NodeId, id: ExpressionId, reports: mut<Reports>): ExpressionId | null {
         const value = rows.expressions.at(id);
         const input = this.input;
-        if (is<Faulty>(value.meaning) || !input.fits(context, value.node, value.type, reports)
+        if (is<Faulty>(value.meaning) || !input.fits(context, rows, value.node, value, reports)
             || !Grant.binding(ownedPassing, input.type).accepts(context, rows, value, reports)) return null;
         return rows.expression(node, this.type, new ErrorValue(id));
     }

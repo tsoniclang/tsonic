@@ -348,3 +348,117 @@ export declare function half(value: float64): float64;
 $ check
 ! src/main.ts:2:32 LINK10 "half" The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. a list of allowed numbers is not supported yet
 = 1
+
+== a module is one with and without its ending, and from every folder
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { one } from "./a/b";
+import { one as two } from "./a/b.ts";
+import { one as three } from "./a/b.js";
+import { up } from "./a/c";
+export function main(): void { one(); two(); three(); up(); }
+-- src/a/b.ts
+export function one(): int32 { return 1; }
+-- src/a/c.ts
+import { one } from "../a/b";
+export function up(): int32 { return one(); }
+$ check
+> Checked 3 modules
+= 0
+
+== a path without a file
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { a } from "./none";
+import { b } from "./folder";
+export function main(): void {}
+-- src/folder/index.ts
+export function b(): void {}
+$ check
+! src/main.ts:1:19 LINK01 "./none" The module path does not resolve to an available source.
+! src/main.ts:2:19 LINK01 "./folder" The module path does not resolve to an available source.
+= 1
+
+== a mistake in a source comes before the question to the target
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { a } from "./a";
+import { b } from "nothing";
+export function main(): void {}
+-- src/a.ts
+export function a( {
+$ check
+! src/a.ts:2:1 SYN03 expected BindingName found End The next token does not match the required syntax.
+= 1
+
+== a name of a library ends in a path of names
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- installed
+words@1 packages/words
+-- src/main.ts
+import { a } from "acme/";
+import { b } from "acme//index";
+import { c } from "acme/../index";
+import { d } from "acme/./index";
+import { e } from "acmes";
+export function main(): void {}
+-- packages/words/tsonic.json
+{ "name": "acme", "targets": ["x"] }
+-- packages/words/src/index.ts
+export function one(): int32 { return 1; }
+$ check
+! src/main.ts:1:19 LINK07 "acme/" No installed library and no library of the target has this name. The platform x has no acme/.
+! src/main.ts:2:19 LINK07 "acme//index" No installed library and no library of the target has this name. The library words@1 has no module with such a name.
+! src/main.ts:3:19 LINK07 "acme/../index" No installed library and no library of the target has this name. The library words@1 has no module with such a name.
+! src/main.ts:4:19 LINK07 "acme/./index" No installed library and no library of the target has this name. The library words@1 has no module with such a name.
+! src/main.ts:5:19 LINK07 "acmes" No installed library and no library of the target has this name. The platform x has no acmes.
+= 1
+
+== what the target left out has the types or the kinds of its inputs
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+import { pick } from "lib:math";
+export function main(): void {
+    pick(true);
+    pick("a", 1.5, true);
+}
+$ check
+! src/main.ts:4:5 LINK10 "pick" The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. Three values cannot be picked.
+= 1
+-- src/main.ts
+import { pick } from "lib:math";
+export function main(): void {
+    pick("a", () => {});
+}
+$ check
+! src/main.ts:3:5 LINK10 "pick" The library has this, but it cannot be used from Tsonic, or this call could mean a form of it that cannot be used. A function cannot pick.
+= 1
+-- src/main.ts
+import { pick } from "lib:math";
+export function main(): void {
+    pick(true, () => {});
+}
+$ check
+! src/main.ts:3:5 CALL02 expected 1 found 2 No signature accepts this number of arguments, or an array has another number of elements.
+!   related lib:math:3:25
+= 1
+
+== a limit has the places that led to it
+-- tsonic.json
+{ "main": "src/main.ts", "targets": ["x"] }
+-- src/main.ts
+function deep(n: int32): int32 {
+    return deep(n) + 1;
+}
+export function main(): void { const x = comptime(deep(1)); }
+$ check
+! The budget for evaluationFrames is exceeded during constant: 256 used, 1 requested, 256 allowed.
+!   at src/main.ts:2:12, 255 times
+!   at src/main.ts:4:51
+!   at src/main.ts:4:42
+= 1

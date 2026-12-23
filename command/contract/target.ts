@@ -130,6 +130,16 @@ function inputOf(text: string | null, kind: string): OmittedInput {
     return new OmittedInput(move(types));
 }
 
+function eitherOf(texts: string[], kinds: string[]): OmittedInput {
+    let types: OmittedType[] = [];
+    let position: uint32 = 0;
+    for (const text of texts) {
+        types.add(new OmittedType(text, [], [kinds[position]]));
+        position += 1;
+    }
+    return new OmittedInput(move(types));
+}
+
 function math(answer: mut<Answer>): void {
     answer.module(library, "math", "lib:math", "1");
     answer.item("twice", "twice", "twice", "export declare function twice(value: float64): float64;");
@@ -139,5 +149,15 @@ function math(answer: mut<Answer>): void {
     let inputs: OmittedInput[] = [];
     inputs.add(inputOf("string", "text"));
     answer.omitCall("choose.text", null, "choose", inputs, "A text cannot be chosen.");
+    answer.item("pick", "pick", "pick", "export declare function pick(value: boolean): float64;");
+    operation(answer, "pick");
+    // Each of three inputs can have three types. That is more than 16 forms, so only their kinds are told.
+    let wide: OmittedInput[] = [];
+    for (let position: uint32 = 0; position < 3; position += 1) wide.add(eitherOf(["string", "float64", "boolean"], ["text", "number", "truth"]));
+    answer.omitCall("pick.wide", null, "pick", wide, "Three values cannot be picked.");
+    let pair: OmittedInput[] = [];
+    pair.add(eitherOf(["string", "float64"], ["text", "number"]));
+    pair.add(inputOf(null, "function"));
+    answer.omitCall("pick.pair", null, "pick", pair, "A function cannot pick.");
     answer.omit("never", null, "never", "It has no form in Tsonic.");
 }

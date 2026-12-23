@@ -2,11 +2,13 @@ import { type borrow, is, type uint32 } from "../platform/core.js";
 import { appendRow, createList, popRow, rowCount } from "../platform/list.js";
 import type { Headers } from "../signatures/completed.js";
 import { kindNever } from "../types/domains.js";
+import { Id } from "../base/id.js";
 import type { TypedRows } from "./body.js";
 import type { Context } from "./context.js";
 import type { ExpressionId } from "./expressions.js";
+import type { Local } from "./locals.js";
 import { Branch, Break, Combine, Continue, Declaration, Evaluation, Extend, Iteration, Loop, Protect, Relaying, Return, Sequence,
-    type StatementId, asks, Store, Throw, Update } from "./statements.js";
+    type StatementId, asks, Expecting, Store, Throw, Unpacking, UnpackingList, Update } from "./statements.js";
 
 // The ways out of a statement for one outcome of the open tests.
 const next: uint32 = 1;
@@ -157,6 +159,9 @@ class Endings {
         if (is<Throw>(form)) return then(this.value(form.value), next, only(fails));
         if (is<Declaration>(form)) return form.initializer === null ? only(next) : this.value(form.initializer);
         if (is<Evaluation>(form)) return this.value(form.expression);
+        if (is<Unpacking>(form)) return this.value(form.source);
+        if (is<UnpackingList>(form)) return this.value(form.source);
+        if (is<Expecting>(form)) return only(is<Id<Local>>(form.limit) ? next | fails : next);
         if (is<Combine>(form)) return this.value(form.call);
         if (is<Store>(form)) return this.written(form.target, form.value);
         if (is<Update>(form)) {
