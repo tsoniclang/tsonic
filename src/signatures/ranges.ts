@@ -1,4 +1,4 @@
-import { is, Error, type mut } from "../platform/core.js";
+import { is, Error, type mut, type uint32 } from "../platform/core.js";
 import { WrittenRange } from "./requests.js";
 import { NamedTypes } from "./named-types.js";
 import { isStaticLiteral, staticLiteral } from "./static.js";
@@ -71,7 +71,10 @@ export class Ranges {
         const direct = written.direct;
         const self = written.self;
         const role = written.role;
+        const pattern = written.pattern(syntax);
+        const behind: uint32 = pattern === null ? 0 : syntax.subtreeEnd(pattern);
         for (let after = end; after > start; after -= 1) {
+            if (pattern !== null && after === behind) after = pattern.position;
             const node = new Id<Node>(after - 1);
             const kind = syntax.production(node);
             if (bindings.originTerm(node) || partOnly(kind)) continue;

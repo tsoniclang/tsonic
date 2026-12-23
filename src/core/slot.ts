@@ -34,10 +34,11 @@ export type SlotRole = InputSlot | CaptureSlot | SlotUse;
 
 // The name in the source, and the declaration that a finding about the slot points to.
 export class SlotName implements ImplicitlyCopyable {
-    readonly text: string;
+    // Null for an input that has no name of its own in the source, such as one that a pattern takes apart.
+    readonly text: string | null;
     readonly origin: Origin;
 
-    constructor(text: string, origin: Origin) {
+    constructor(text: string | null, origin: Origin) {
         this.text = text;
         this.origin = origin;
     }

@@ -25,7 +25,7 @@
           "name": "a-pattern",
           "source": "export function run(items: int32[3][]): void { for (const [a, b] of items) {} }",
           "library": true,
-          "refused": [{ "code": "SYN06", "at": "[a, b]", "start": 58, "end": 64, "production": "Parts" }]
+          "accepted": ["run"]
         },
         {
           "name": "in",

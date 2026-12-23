@@ -9,6 +9,7 @@ import { type Primitive, primitiveSelfType } from "../syntax/leaves.js";
 import { Arrow, Call } from "../syntax/expression.js";
 import { routineStaticMethod, contractInterface, sequenceConstructorTarget, sequenceTypeArguments } from "../syntax/declaration-roles.js";
 import { Contract as Aggregate, TypeAlias, ModuleConstant, Parameter, Routine, Field } from "../syntax/declaration.js";
+import { hasParts } from "../names/destructuring.js";
 import { bodyOf } from "../names/locals.js";
 import { typeParameters, typeParameterCount, parameters as inputRange } from "../names/inputs.js";
 import { type ParameterList, type TypeId, type TypeRow, type TypeList } from "../types/type-rows.js";
@@ -295,6 +296,9 @@ export class SignatureFormation {
                     if (!is<Parameter>(data)) throw new Error("Expected arrow parameter");
                     if (data.annotation !== null && !this.resolveRange(bindings, types,
                         new WrittenRange(parameter.position, syntax.subtreeEnd(parameter), self, null, argumentRole), reports)) return false;
+                    const name = data.name.of(parameter);
+                    if (hasParts(syntax, name) && !this.bodyAnnotations(bindings, id, types,
+                        new WrittenRange(name.position, syntax.subtreeEnd(name), self, null, null), reports)) return false;
                 }
                 const result = form.annotation === null ? null : form.annotation.of(target);
                 if (result !== null) this.annotations.loans.authorize(bindings, result, true);
@@ -390,6 +394,29 @@ export class SignatureFormation {
             ? parameterList(bindings.syntax(), bindings.definition(id), this.annotations) : null;
     }
 
+    // The types of the inputs and of the result. An input with a pattern has a range of its own, and its defaults are like a body.
+    private inputRanges(this: mut<SignatureFormation>, bindings: Bindings, id: DeclarationId,
+        types: mut<Types>, whole: WrittenRange, reports: mut<Reports>): boolean {
+        const syntax = bindings.syntax();
+        const self = whole.self;
+        const definition = bindings.definition(id);
+        const inputs = inputRange(syntax, definition);
+        let last = whole.end;
+        for (let slot: uint32 = inputs === null ? 0 : inputs.count; slot > 0 && inputs !== null; slot -= 1) {
+            const input = syntax.child(definition, inputs.first + slot - 1);
+            const pattern = syntax.child(input, 0);
+            if (!hasParts(syntax, pattern)) continue;
+            const behind = new WrittenRange(syntax.subtreeEnd(input), last, self, null, null);
+            if (behind.root.position < last && !this.resolveRange(bindings, types, behind, reports)) return false;
+            last = input.position;
+            if (!this.resolveRange(bindings, types, new WrittenRange(last, syntax.subtreeEnd(input), self, null, null), reports)) return false;
+            const defaults = new WrittenRange(pattern.position, syntax.subtreeEnd(pattern), self, null, null);
+            if (!this.bodyAnnotations(bindings, id, types, defaults, reports)) return false;
+        }
+        return whole.root.position >= last || this.resolveRange(bindings, types,
+            new WrittenRange(whole.root.position, last, self, null, null), reports);
+    }
+
     // Forms every type that is written in a function or an alias. False after a finding.
     private written(this: mut<SignatureFormation>, bindings: Bindings, id: DeclarationId,
         types: mut<Types>, reports: mut<Reports>): boolean {
@@ -413,8 +440,8 @@ export class SignatureFormation {
         }
         if (inputs !== null && inputs.count !== 0) start = syntax.child(definition, inputs.first).position;
         if (receiver !== null) start = receiver.position;
-        if (!this.resolveRange(bindings, types,
-            new WrittenRange(start, end, self, null, null), reports)) return false;
+        const whole = new WrittenRange(start, end, self, null, null);
+        if (!this.inputRanges(bindings, id, types, whole, reports)) return false;
         if (body !== null && !this.bodyAnnotations(bindings, id, types,
                 new WrittenRange(end + 1, bindings.extent(id), self, null, null), reports)) return false;
         if (receiver === null) return true;

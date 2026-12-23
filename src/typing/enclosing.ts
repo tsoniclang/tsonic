@@ -1,6 +1,7 @@
 import type { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { spelling } from "../names/declaration.js";
+import { hasParts } from "../names/destructuring.js";
 import type { Bindings } from "../names/scopes.js";
 import { LocalValue, ParameterValue } from "../names/symbol.js";
 import { type borrow, Error, is, move, type mut, type uint32 } from "../platform/core.js";
@@ -25,7 +26,8 @@ function parameters(context: Context, rows: mut<TypedRows>, node: NodeId, inputs
         const parameter = syntax.production(site);
         if (!is<Parameter>(parameter)) throw new Error("Expected arrow parameter");
         const access = inputs.access(slot);
-        const name = spelling(syntax, parameter.name.of(site));
+        const written = parameter.name.of(site);
+        const name = hasParts(syntax, written) ? null : spelling(syntax, written);
         rows.locals.parameter(site, new Local(site, name, inputs.types().at(slot), access, !access.read()));
     }
 }

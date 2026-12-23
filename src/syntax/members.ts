@@ -71,10 +71,12 @@ export class Members {
         this.headers = headers;
     }
 
-    private parameters(this: mut<Members>, events: mut<Completions>, receiver: Child | null, reports: mut<Reports>): boolean {
+    private parameters(this: mut<Members>, events: mut<Completions>, receiver: Child | null, bodied: boolean, reports: mut<Reports>): boolean {
         let firstSlot = true;
         while (!this.scanner.kind().same(tokenRParen)) {
             const parts = beginsParts(this.scanner.kind());
+            // Without a body nothing takes the parts.
+            if (parts && !bodied) return failure(this.scanner, reports, "BindingName", "Parameters");
             if (!parts && !word(this.scanner.kind())) return failure(this.scanner, reports, "RParen", "Parameters");
             const first = events.count();
             const name = this.scanner.span();
@@ -127,7 +129,8 @@ export class Members {
         if (!this.scanner.scan(reports)) return false;
         const method = form.same(routineMethod) || form.same(routineRequirement);
         const receiver = method && keyword(this.scanner, "this") ? events.nextChild(mark.first) : null;
-        if (!this.parameters(events, receiver, reports)) return false;
+        const bodied = !this.external && !form.same(routineRequirement);
+        if (!this.parameters(events, receiver, bodied, reports)) return false;
         const inputs = parameters(new Children(events, mark.first), mark.prefix, types, receiver);
         // Without a colon the body decides.
         const result = this.scanner.kind().same(tokenColon) ? events.nextChild(mark.first) : null;
@@ -305,7 +308,8 @@ export class Members {
         }
         if (initializing) {
             if (!this.scanner.kind().same(tokenLParen)) return failure(this.scanner, reports, "LParen", "Class");
-            if (!this.scanner.scan(reports) || !this.parameters(events, null, reports)) return false;
+            const bodied = !this.external;
+            if (!this.scanner.scan(reports) || !this.parameters(events, null, bodied, reports)) return false;
             return this.construction(mark, events, reports);
         }
         if (!frozen && (shared || this.scanner.kind().same(tokenLParen) || this.scanner.kind().same(tokenLess))) {

@@ -9,7 +9,7 @@ import type { PassingMode, TypeId } from "../types/type-rows.js";
 
 export class Local implements ImplicitlyCopyable {
     readonly site: NodeId;
-    // Null for a part that a pattern holds until its names are done.
+    // Null for what a pattern takes apart, and for a part that it holds until its names are done.
     readonly name: string | null;
     readonly type: TypeId;
     readonly content: PassingMode;
@@ -97,6 +97,9 @@ export class Locals {
         else this.declarations.insert(value.slot, keyParameter, id.position);
         return id;
     }
+
+    // The input at this position in the source, behind the receiver.
+    written(slot: uint32): LocalId { return new Id<Local>(this.receivers + slot); }
 
     // The other half of an entry has no name of its own.
     pair(this: mut<Locals>, key: LocalId, value: Local, outside: Outside | null): LocalId {

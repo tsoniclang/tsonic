@@ -16,8 +16,6 @@ function check(source) {
 
 // Part 20, section 11. The change that builds a form removes its row here and in names/unbuilt.
 const forms = [
-    ["export function run([a, b]: int32[2]): void {}", "[a, b]"],
-    ["export function run(p: int32[2][]): void { for (const [a, b] of p) {} }", "[a, b]"],
     ["export function run(): void { let a = 1; let b = 2; [a, b] = [b, a]; }", "[a, b]"],
     ["const [a, b] = [1, 2]; export function run(): void {}", "[a, b]"],
 ];

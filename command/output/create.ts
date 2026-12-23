@@ -40,14 +40,16 @@ export function plainName(name: string): boolean {
     return !name.isEmpty;
 }
 
-// A new package. If one of its files exists, nothing is written.
+// A new package. If its source exists, nothing is written. The files of the target stay as they are, because a package
+// manager has made one before it could install the command.
 export function newPackage<T extends Target>(folder: string, target: T, library: string | null): Created {
     let result = new Created();
     const files = target.created(folder, library !== null);
     const source = library === null ? "src/main.ts" : "src/index.ts";
-    if (existsSync(join(folder, source))) result.kept.add(source);
-    for (const file of files) if (existsSync(join(folder, file.path))) result.kept.add(file.path);
-    if (result.kept.count > 0) return move(result);
+    if (existsSync(join(folder, source))) {
+        result.kept.add(source);
+        return move(result);
+    }
     write(folder, settingsName, settingsText(target.name(), library));
     write(folder, source, library === null ? mainText : "");
     result.written.add(settingsName);

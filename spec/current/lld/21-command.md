@@ -51,6 +51,8 @@ Findings and errors go to the error output. `Wrote out/js`, `Checked N modules` 
 
 A line begins with the path from the folder of the command, then the line and the column if there is a place. Both count from 1, and a column is a unit of UTF-16 as in the frontend. Then come the code, the details of the finding and one sentence. The order is that of the frontend, or that of the places in a file of settings.
 
+A limit that was reached has no code. Its first line has the limit, what was in use, what was asked for and what is allowed. The lines after it have the place, and then the places that led there. A recursion has the same place many times, which is one line with the count.
+
 **Codes.** Those of the frontend have their sentences in `output/messages`. Those of a target come from the target with a sentence. The command has these:
 
 | Code | Meaning |
@@ -273,7 +275,7 @@ Each of these ends with exit code 3, also the last. After a step that failed, th
 
 | Folder | Result |
 | --- | --- |
-| no `tsonic.json` | writes `tsonic.json`, `src/main.ts` or for a library `src/index.ts`, and the files of the target. If one of them exists, nothing is written, and the command names it. |
+| no `tsonic.json` | writes `tsonic.json`, `src/main.ts` or for a library `src/index.ts`, and the files of the target that do not exist. It names those that it leaves alone: `npm install` has made a `package.json` before the command is there. If the source exists, nothing is written. |
 | a `tsonic.json` with this target | writes the files of the target that do not exist, and names those that it leaves alone |
 | a `tsonic.json` without this target | FILE01 at `targets`. The author adds the target there first. |
 
@@ -296,6 +298,7 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 
 - The backend's build puts the frontend, `command` and its own sources together and answers `@folder/name` (part 13, section 9). The libraries `node:` for its platform are ordinary dependencies of the backend.
 - Compiler 0.2.0 does not compile `command`. It builds the frontend and the backend, and the result builds the whole program (part 13, section 12). The script for this step gives the compiler a fixed list of files. It has no settings, no patterns and no search. From the next release on, the released command does this step and the script is removed.
+- This first build is a part of the build of the package, and its result is the command that is installed: for JavaScript `dist/command`, which `bin/tsonic-js.mjs` starts. It finds its own native files by their paths in the package and those of `@tsonic/node-js` by the name of that package (B9). There is no other command line, also not for the tests.
 - The whole program then builds itself again, and the last two results must be equal. For this a script of the backend writes the program as one ordinary package: the sources in `src/frontend`, `src/command` and `src/backend`, a path in place of each name `@folder/name`, and beside each module with functions without a body its rules and a native file. The first result builds this package with `build`, and so does the program that it writes. The two folders have the same bytes in the same files.
 
 ## 10. Tests
@@ -306,6 +309,7 @@ The command, the frontend and a backend are one program. Its `main` is in the ba
 | `command/contract`: folders with a package, the words of the command, the expected output, exit code and files. The target is invented and written in Tsonic, and so are its libraries. One case for each row of the tables in this part. | run by each backend, because Tsonic code needs one to run |
 | `check` and `build` give the same findings | for every case |
 | a failure at every call that changes files, alone and with all later ones, and an end of the program there: the older or the new output is complete, and no source has changed | each backend, in a temporary folder |
+| the package of the command and a program with a library, both packed, installed without network in an empty folder, and started there | the backend |
 | packages of the platform, native files, `new` followed by the tools of the platform, and the program that builds itself | the backend, as cases in the form of `command/contract` and with its own target |
 
 ## 11. Decided here, and open

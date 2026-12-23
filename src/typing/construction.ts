@@ -2,6 +2,7 @@ import { issueFIELD01, issueFIELD03 } from "../diagnostics/codes.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
 import { spelling } from "../names/declaration.js";
+import { hasParts } from "../names/destructuring.js";
 import type { Bindings } from "../names/scopes.js";
 import { Error, is, type mut, type uint32 } from "../platform/core.js";
 import type { Headers } from "../signatures/completed.js";
@@ -58,7 +59,8 @@ export function bindInputs(context: Context, data: Routine | Constructor, rows: 
         const parameter = syntax.production(site);
         if (!is<Parameter>(parameter)) throw new Error("Missing parameter");
         const input = context.headers.parameter(context.declaration, i);
-        const name = spelling(syntax, parameter.name.of(site));
+        const written = parameter.name.of(site);
+        const name = hasParts(syntax, written) ? null : spelling(syntax, written);
         rows.locals.input(new Local(site, name, input.type, input.access, !input.access.read()));
     }
     if (is<Constructor>(data)) return new BodyResult(enclosingType(context), ownedPassing, true);
