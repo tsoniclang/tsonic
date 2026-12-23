@@ -115,6 +115,7 @@ A test compares the selected with the full description: the same program has the
 | `requires` | every operation | `nothing`, a condition that the compiler knows, or a text |
 | `thread` | every operation; the profile of the output can state it once for all | `any`; the thread of a named input; the thread on which the program runs |
 | `protocol` | every asynchronous result | section 7 |
+| `values` | every input for which the library takes only certain values | the list: texts, numbers, `true` or `false`. The argument is a constant of the program that is in it. |
 
 **Impossible combinations are IN10:** a function that is called later but not kept; a loan that is kept; `accepts passes` together with `fails no`. A function that changes what it has captured is refused where calls can overlap, also if it owns what it changes.
 
@@ -214,8 +215,8 @@ Checked with a small library in each language and the platform's own tool: `Syst
 | operator | the same operator, or a method with a name |
 | iteration | the interface that `for…of` uses |
 | asynchronous result | `Task<T>` with `protocol` |
-| input with a fixed list of values, such as `"utf8" \| "hex"` | a `string` or a number with the fact `values`. The argument must be a constant of the program that is in the list. |
-| input that is an object made for the call (options) | a class with a constructor for the required fields. The others can be set afterwards, and one that is not set is not passed. |
+| input with a fixed list of values, such as `"utf8" \| "hex"` | a `string`, a number or a `boolean` with the fact `values`. Such a function cannot be passed on as a value or fulfil an interface, because the list would be lost. |
+| input that is an object made for the call (options) | a class with a constructor for the required fields. The others can be set afterwards, and one that is not set is not passed. If a field decides about the result, such as `withFileTypes: true`, each value of it is a class of its own, and the field is fixed there and cannot be written. |
 | value that a module exports and that can change, such as `process.exitCode` | a method that reads and one that writes the real place in the library |
 | constant without a known value, such as `os.EOL` | a method that reads it |
 | `any`, `unknown`, `object` | `Unknown` |
