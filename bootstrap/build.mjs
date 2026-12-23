@@ -10,7 +10,7 @@ export { loadCompiler } from "./load.mjs";
 export { verify } from "./integrity.mjs";
 export { compile } from "./compiler.mjs";
 export { compileClient } from "./client.mjs";
-export { check, frontend, describe } from "./project.mjs";
+export { check, frontend, describe, portable } from "./project.mjs";
 
 async function index(staging, entries, target) {
     let types = await readFile(new URL("host.d.ts", import.meta.url), "utf8");

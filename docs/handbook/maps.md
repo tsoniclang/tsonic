@@ -70,7 +70,7 @@ export function example(groups: mut<Map<string, string[]>>): uint32 {
 
 ```errors
 return group.count;
-       ^ LOAN02 A loan is used after its place changed, or outlives what it refers to.
+       ^ LOAN02 This access conflicts with a loan that is still live.
 ```
 
 ## Loops

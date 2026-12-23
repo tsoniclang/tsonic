@@ -39,6 +39,8 @@ const waits = "0.2.0 does not check the task that is awaited (high-level design,
 const releases = "0.2.0 does not see that a release can fail inside of a `try` (low-level design 08, section 3).";
 const copyable = "0.2.0 asks for the end of a value that can be copied. It never has to be finished (high-level design, section 11).";
 const left = "0.2.0 accepts it. The test of a union ends the duty only for the choice that it decides, if no arm that is left has a release (high-level design, section 11).";
+const tasks = "0.2.0 has no `main` that gives a task (low-level design 15).";
+const nested = "0.2.0 ends such classes with the work. The number of instances has a ceiling of its own (high-level design, section 11).";
 const contextual = "closures/contextual-calls:";
 const waiting = "concurrency/waiting:";
 const guards = "concurrency/guards:";
@@ -291,4 +293,8 @@ export const intended = new Map([
         .map(name => ["modules/modules:" + name, library]),
     ...["functions-constants-classes", "three-endings", "types-only", "a-local-name-hides-the-module", "behind-another-module",
         "a-missing-function", "a-missing-type", "not-exported", "the-module-alone"].map(name => ["modules/namespaces:" + name, namespaces]),
+    ...["async-main", "async-main-without-await", "main-that-passes-a-task-on", "name-for-the-task", "name-for-the-value"]
+        .map(name => ["modules/entries:" + name, tasks]),
+    ["patterns/members:replace-a-text", texts],
+    ...["a-class-around-a-class-with-little-work", "a-union-in-each-class"].map(name => ["limits/instances:" + name, nested]),
 ]);
