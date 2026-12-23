@@ -15,8 +15,8 @@ import type { Item } from "../source/items.js";
 import { parameters } from "../names/inputs.js";
 import type { NodeId } from "../syntax/node.js";
 import { refusedClass } from "./categories.js";
-import { type Kind, kindBoolean, kindCallable, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindString,
-    kindUnion } from "../types/domains.js";
+import { type Kind, kindApplication, kindBoolean, kindCallable, kindInt16, kindInt32, kindInt64, kindInt8, kindNever, kindString,
+    kindUnion, kindVariable } from "../types/domains.js";
 import type { Types } from "../types/formation.js";
 import { implicitCopy, supportsCopy } from "../types/relations.js";
 import type { PassingMode, TypeId, TypeRow } from "../types/type-rows.js";
@@ -110,8 +110,13 @@ class Stated {
     // It can be called, but every argument is refused, so that no program relies on it.
     unsupported(called: boolean): string | null {
         if (this.numbers) return "a list of allowed numbers is not supported yet";
-        if (!called) return null;
+        return called ? this.uncallable() : null;
+    }
+
+    // Why no function can be given for the input.
+    uncallable(): string | null {
         const calls = this.calls;
+        if (calls !== null && !calls.during && !calls.later) return null;
         if (calls === null || calls.foreign) return "a function that is called on another thread is not supported yet";
         if (calls.overlapping) return "a function whose calls can overlap is not supported yet";
         const accepts = this.accepts;
@@ -119,13 +124,16 @@ class Stated {
     }
 }
 
-function has(types: Types, type: TypeId, kind: Kind): boolean {
+export function has(types: Types, type: TypeId, kind: Kind): boolean {
     if (!types.kind(type).same(kindUnion)) return types.kind(type).same(kind);
     for (let arm: uint32 = 0; arm < types.alternativeCount(type); arm += 1) {
         if (types.kind(types.alternative(type, arm)).same(kind)) return true;
     }
     return false;
 }
+
+// A type parameter can still become a function.
+export function undecided(types: Types, type: TypeId): boolean { return has(types, type, kindVariable) || has(types, type, kindApplication); }
 
 function signed(kind: Kind): boolean {
     return kind.same(kindInt8) || kind.same(kindInt16) || kind.same(kindInt32) || kind.same(kindInt64);
@@ -172,6 +180,12 @@ class Input implements ImplicitlyCopyable {
         return position !== null && has(types, types.parameterType(this.signature, position), kind);
     }
 
+    // A function can be given, also through a type parameter.
+    called(types: Types): boolean {
+        const position = this.position;
+        return position !== null && (this.has(types, kindCallable) || undecided(types, types.parameterType(this.signature, position)));
+    }
+
     counts(types: Types): boolean {
         const position = this.position;
         return position !== null && signed(types.kind(types.parameterType(this.signature, position)));
@@ -201,7 +215,7 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     if (stated.escapes === null ? lent || out : stated.escapes !== out) return false;
     if (stated.requires !== null && is<AboveMinimum>(stated.requires.condition) && !input.counts(types)) return false;
     if ((stated.texts && !input.has(types, kindString)) || (stated.truths && !input.has(types, kindBoolean))) return false;
-    const called = input.has(types, kindCallable);
+    const called = input.called(types);
     const calls = stated.calls;
     const accepts = stated.accepts;
     if (!called) return calls === null && accepts === null;
@@ -210,18 +224,19 @@ function agrees(types: Types, input: Input, stated: Stated): boolean {
     return access.owned() && (stated.keeps ?? true);
 }
 
-function rule(input: Input, stated: owned<Stated>): ParameterRule {
+function rule(types: Types, input: Input, stated: owned<Stated>): ParameterRule {
     const access = input.access;
     const writes = stated.writes;
     const first = !access.mutable() ? writesNothing : writes === null ? writesWhole : writes.success;
     const second = !access.mutable() || !input.fails ? writesNothing : writes === null ? writesWhole : writes.error;
     const retained = access.owned() && (stated.keeps ?? true);
     const condition = stated.requires === null ? null : stated.requires.condition;
+    const called = input.called(types) ? stated.uncallable() : null;
     const every = rowCount(stated.values) === 0;
     const empty = createList<AllowedValue>();
     const values = move(stated.values);
     stated.values = move(empty);
-    return new ParameterRule(first, second, retained, condition, every ? null : move(values));
+    return new ParameterRule(new Writes(first, second), retained, condition, called, every ? null : move(values));
 }
 
 // Statements about the whole or about inputs that this operation does not have.
@@ -241,7 +256,7 @@ function receiverRule(head: ExternalHead, types: Types, item: Item, fails: boole
     if (head.receiver === null) return null;
     const input = new Input(head.signature, null, head.receiver, fails, copied);
     let stated = new Stated(item, subjectReceiver, 0);
-    return !agrees(types, input, stated) || (copied && returned(types, input)) ? null : rule(input, move(stated));
+    return !agrees(types, input, stated) || (copied && returned(types, input)) ? null : rule(types, input, move(stated));
 }
 
 // Null if the declaration has no statements, or if they do not fit. The finding says where.
@@ -274,7 +289,7 @@ export function contractOf(bindings: Bindings, head: ExternalHead, types: Types,
     used.append(signature);
     if (head.owner !== null) used.append(head.owner);
     let unsupported: string | null = whole.thread !== null ? "a function that belongs to the thread of an input is not supported yet"
-        : refusedClass(bindings, types, used, reports, node);
+        : refusedClass(bindings, types, used, reports, site);
     if (reports.stopped()) return null;
     let valid = true;
     // A copy of a handle or a value has nothing that could be lent.
@@ -296,10 +311,10 @@ export function contractOf(bindings: Bindings, head: ExternalHead, types: Types,
             valid = false;
         }
         unsupported = unsupported ?? stated.unsupported(has(types, type, kindCallable));
-        appendRow(rules, rule(input, move(stated)));
+        appendRow(rules, rule(types, input, move(stated)));
     }
     if (!valid) return null;
     const condition = requires.condition;
     const effects = new OperationRule(whole.fails, ends, independent, is<Residual>(condition) ? condition.text : null, unsupported);
-    return new ExternalRules(item.id, effects, move(receiver), move(rules));
+    return new ExternalRules(item.id, item.place.start !== null, effects, move(receiver), move(rules));
 }

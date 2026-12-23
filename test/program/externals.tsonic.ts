@@ -1,0 +1,39 @@
+import { Id } from "../../src/base/id.js";
+import { CallableConstant, type Constant } from "../../src/core/constant.js";
+import { ExternalKey } from "../../src/core/key.js";
+import { type borrow, is, type uint32 } from "../../src/platform/core.js";
+import type { External } from "../../src/program/boundary.js";
+import type { Program } from "../../src/program/program.js";
+import { textOfType } from "../../src/program/type-text.js";
+
+function at(program: Program, position: uint32): borrow<External, program> { return program.rows.externals.at(new Id<ExternalKey>(position)); }
+
+export function externalCount(program: Program): uint32 { return program.rows.externals.count(); }
+export function externalName(program: Program, position: uint32): string { return at(program, position).name; }
+export function externalLink(program: Program, position: uint32): string { return at(program, position).rules.id; }
+export function externalOwner(program: Program, position: uint32): string | null {
+    const owner = at(program, position).application.owner;
+    return owner === null ? null : textOfType(program, owner);
+}
+export function argumentCount(program: Program, position: uint32): uint32 { return at(program, position).application.actuals.count; }
+export function argumentText(program: Program, position: uint32, slot: uint32): string {
+    return textOfType(program, program.rows.pool.at(at(program, position).application.actuals, slot));
+}
+export function inputCount(program: Program, position: uint32): uint32 { return at(program, position).signature.inputs.count; }
+export function inputText(program: Program, position: uint32, slot: uint32): string {
+    return textOfType(program, program.rows.inputs.at(program.rows.pool.at(at(program, position).signature.inputs, slot)).type);
+}
+export function resultText(program: Program, position: uint32): string { return textOfType(program, at(program, position).signature.result); }
+export function externalEnds(program: Program, position: uint32): boolean { return at(program, position).rules.effects.ends; }
+
+// How many function values name the operation.
+export function valueCount(program: Program, position: uint32): uint32 {
+    let count: uint32 = 0;
+    for (let i: uint32 = 0; i < program.rows.constants.count(); i += 1) {
+        const row = program.rows.constants.at(new Id<Constant>(i));
+        if (!is<CallableConstant>(row)) continue;
+        const target = row.target;
+        if (is<Id<ExternalKey>>(target) && target.position === position) count += 1;
+    }
+    return count;
+}

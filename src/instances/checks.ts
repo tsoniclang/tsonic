@@ -36,6 +36,8 @@ export interface Sites {
     shift(origin: Origin): Locations;
     index(origin: Origin): Locations;
     array(origin: Origin): Span;
+    // Reports an operation that cannot be used with the types that it has now.
+    refused(target: ExternalId, origin: Origin, reports: mut<Reports>): boolean;
     excludes(target: ExternalId, input: uint32): boolean;
     input(origin: Origin, target: ExternalId, position: uint32): Locations;
 }
@@ -61,12 +63,14 @@ export class Dimensions {
         reports.report(Finding.difference(issueINDEX01, sites.primary, sites.related, size, index));
     }
 
-    // A number that a contract excludes.
+    // An operation that these types do not allow, or a number that its contract excludes.
     external(types: Types, map: Relocation, numbers: Numbers, row: OperationRow, reports: mut<Reports>): boolean {
         const op = row.operation;
         if (!is<Call>(op)) return true;
-        const target = op.target;
-        if (!is<Id<ExternalKey>>(target)) return true;
+        const called = op.target;
+        if (!is<Id<ExternalKey>>(called)) return true;
+        const target = map.external(called);
+        if (this.sites.refused(target, row.origin, reports)) return false;
         let valid = true;
         for (let i: uint32 = 0; i < op.inputs.count; i += 1) {
             if (!this.sites.excludes(target, i) || !numbers.least(types, map, op, i)) continue;

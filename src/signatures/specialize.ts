@@ -4,6 +4,8 @@ import type { ImplicitlyCopyable, mut } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { Environment } from "../types/environments.js";
 import { noArguments, type TypeId, type TypeList, type TypeRange } from "../types/type-rows.js";
+import type { Bindings } from "../names/scopes.js";
+import { AppliedOperation, appliedRules } from "./applied.js";
 import type { Headers } from "./completed.js";
 import { CallableHeader } from "./publication.js";
 
@@ -31,12 +33,16 @@ export class Specialization implements ImplicitlyCopyable {
         return headers.project(callable, outer, reports, site);
     }
 
-    signature(headers: mut<Headers>, template: CallableHeader, site: Span, reports: mut<Reports>): CallableHeader | null {
+    signature(bindings: Bindings, headers: mut<Headers>, template: CallableHeader, site: Span, reports: mut<Reports>): CallableHeader | null {
         const signature = this.project(headers, template.signature, site, reports);
         if (signature === null) return null;
         const result = this.project(headers, template.bodyResult, site, reports);
         if (result === null) return null;
-        return new CallableHeader(signature, template.receiver, result, template.external);
+        const rules = template.external;
+        if (rules === null) return new CallableHeader(signature, template.receiver, result, null);
+        const operation = new AppliedOperation(rules, template.signature, signature, this.enclosing, this.callable);
+        const closed = appliedRules(bindings, headers, operation, site, reports);
+        return closed === null ? null : new CallableHeader(signature, template.receiver, result, closed);
     }
 }
 

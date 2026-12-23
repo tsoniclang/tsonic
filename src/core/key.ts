@@ -37,10 +37,11 @@ export class DeliveryKey implements ImplicitlyCopyable {
     }
 }
 
+// A function, method or constructor without a body, with its type arguments.
 export class ExternalKey implements ImplicitlyCopyable {
-    readonly declaration: DeclarationId;
+    readonly application: InstanceKey;
 
-    constructor(declaration: DeclarationId) { this.declaration = declaration; }
+    constructor(application: InstanceKey) { this.application = application; }
 }
 
 export class ModuleConstantKey implements ImplicitlyCopyable {

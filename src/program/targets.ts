@@ -9,6 +9,7 @@ import type { NodeId } from "../syntax/node.js";
 import { type Kind, kindInterface } from "../types/domains.js";
 import { type Input, PassingMode, type TypeId } from "../types/type-rows.js";
 import type { Selected } from "../typing/targets.js";
+import { selectedKey } from "./applications.js";
 import { slotOf } from "./deliveries.js";
 import type { Demand } from "./demand.js";
 
@@ -40,7 +41,7 @@ export class ResolvedTargets implements Targets {
     }
 
     target(target: Selected): InstanceId | ExternalId {
-        if (target.header.external !== null) return this.demand.externals.lookup(target.declaration);
+        if (target.header.external !== null) return this.demand.externals.lookup(selectedKey(target));
         return this.demand.instance(target);
     }
 

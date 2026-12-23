@@ -28,7 +28,7 @@ import { ArrowValue, Building, DirectCall, FunctionReference, Shown, type TypedE
 import type { Local } from "../typing/locals.js";
 import { declaredOwner, Selected } from "../typing/targets.js";
 import { Conversion } from "../instances/template.js";
-import { signature } from "./applications.js";
+import { selectedKey, signature } from "./applications.js";
 import { formOf, publishExternal } from "./declarations.js";
 import { Deliveries, implementations, requirements } from "./deliveries.js";
 import { Externals } from "./externals.js";
@@ -36,10 +36,6 @@ import { Layouts } from "./layouts.js";
 import type { ProgramRows } from "./program.js";
 import { Promises } from "./promises.js";
 import { reliedMethods, Reliances } from "./reliances.js";
-
-export function selectedKey(target: Selected): InstanceKey {
-    return new InstanceKey(target.declaration, target.owner, target.actuals);
-}
 
 // One instance per closed application. Reserve before checking the body, so recursion uses the same id.
 export class Demand {
@@ -166,7 +162,7 @@ export class Demand {
             }
             const key = this.key(i);
             const site = this.span(this.bindings.nameNode(key.declaration));
-            const header = signature(headers, key, site, reports);
+            const header = signature(this.bindings, headers, key, site, reports);
             if (header === null) return false;
             this.signatures.append(header);
             const target = this.selected(i);
@@ -188,19 +184,21 @@ export class Demand {
     }
 
     private enlist(this: mut<Demand>, headers: Headers, target: Selected, site: Span, reports: mut<Reports>): InstanceId | ExternalId | null {
-        if (target.header.external !== null) return this.external(headers, target.declaration, reports);
+        if (target.header.external !== null) return this.external(headers, target, reports);
         return this.request(selectedKey(target), site, reports);
     }
 
     // An external operation has an id here, and a contract instead of a body.
-    external(this: mut<Demand>, headers: Headers, declaration: DeclarationId, reports: mut<Reports>): ExternalId | null {
-        const header = headers.at(declaration);
-        if (!is<CallableHeader>(header) || header.external === null) throw new Error("Missing contract of an external operation");
+    external(this: mut<Demand>, headers: Headers, target: Selected, reports: mut<Reports>): ExternalId | null {
+        const header = target.header;
+        if (header.external === null) throw new Error("Missing contract of an external operation");
         const count = this.externals.count();
-        const id = this.externals.intern(declaration, headers.rules(header.external));
+        const id = this.externals.intern(selectedKey(target), header, headers.rules(header.external));
         if (this.externals.count() === count) return id;
         this.layouts.signature(headers, header.signature);
-        const target = new Selected(declaration, declaredOwner(this.bindings, headers, declaration), noArguments, header, null);
+        for (let slot: uint32 = 0; slot < target.actuals.count; slot += 1) {
+            this.layouts.include(headers, headers.types().argument(target.actuals, slot));
+        }
         return this.promises.external(this.bindings, headers, target, reports) ? id : null;
     }
 
@@ -291,7 +289,7 @@ export class Demand {
         const members = requirements(this.bindings, headers.types().nominalOwner(type));
         for (let slot: uint32 = 0; slot < members.count(); slot += 1) {
             const member = members.at(slot);
-            const header = signature(headers, new InstanceKey(member, type, noArguments), site, reports);
+            const header = signature(this.bindings, headers, new InstanceKey(member, type, noArguments), site, reports);
             if (header === null) return false;
             const target = new Selected(member, type, noArguments, header, null);
             if (!this.promises.slot(this.bindings, headers, target, slot, reports)) return false;
@@ -358,7 +356,8 @@ export class Demand {
             this.layouts.publish(headers, type, instance, rows);
         }
         for (let i: uint32 = 0; i < this.externals.count(); i += 1) {
-            publishExternal(this.bindings, headers, this.externals.at(new Id<ExternalKey>(i)), rows);
+            const id = new Id<ExternalKey>(i);
+            publishExternal(this.bindings, headers, this.externals.at(id), this.externals.header(id), rows);
         }
         for (let i: uint32 = 0; i < this.deliveries.count(); i += 1) {
             const id = new Id<DeliveryKey>(i);
