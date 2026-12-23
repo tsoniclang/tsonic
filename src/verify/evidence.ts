@@ -1,6 +1,7 @@
+import type { IdList } from "../base/id-list.js";
 import type { Target } from "../core/call.js";
 import type { ConstantId } from "../core/constant.js";
-import type { BodyId } from "../core/key.js";
+import type { BodyId, ExternalId, InstanceId, InstanceKey } from "../core/key.js";
 import type { Field } from "../core/layout.js";
 import type { Origin } from "../core/origin.js";
 import type { ImplicitlyCopyable, uint32 } from "../platform/core.js";
@@ -79,9 +80,33 @@ export interface Evidence {
     hook(): boolean;
     // The whole declaration of the function.
     routine(): Span;
-    // Whether an external function or an operation of the language can replace the whole of what the input refers to.
+    // Whether this is the body of a task or of a sequence.
+    suspends(): boolean;
+    // Whether a task of this type can end with a value.
+    settles(type: TypeId): boolean;
+    // Whether an external function or an operation of the language can replace the whole of what the input refers to, and
+    // whether it keeps the input.
     replaces(target: Target, input: uint32): boolean;
+    keeps(target: Target, input: uint32): boolean;
+    // Whether an external operation can fail, and whether any thread can run it.
+    mayFail(external: ExternalId): boolean;
+    independent(external: ExternalId): boolean;
+    // The function that a constant is. Null for any other constant.
+    supplied(constant: ConstantId): InstanceId | ExternalId | null;
     duty(type: TypeId): Duty;
+    // The class in the type that somebody has to finish. Null if the type is open.
+    obliged(type: TypeId): Span | null;
+    // Whether the release of a value can fail, because it owns a task, a sequence, a function, an interface value or a value
+    // of an open type.
+    unreliable(type: TypeId): boolean;
+    // Whether it owns a function or an interface value. Nobody knows what the release of that runs.
+    conceals(type: TypeId): boolean;
+    // The cleanup methods that the release runs.
+    hooks(type: TypeId): IdList<InstanceKey>;
+    guard(type: TypeId): boolean;
+    // Whether a value can go to another thread, and the methods that must not depend on their thread for that.
+    sendable(type: TypeId): boolean;
+    reliances(type: TypeId): IdList<InstanceKey>;
     // The fields of a class. Other types have none.
     fieldCount(type: TypeId): uint32;
     field(type: TypeId, position: uint32): Field;

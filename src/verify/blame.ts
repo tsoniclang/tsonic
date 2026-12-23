@@ -3,12 +3,14 @@ import { Uint32Vector } from "../base/uint32-vector.js";
 import { type Edge, wayCompleted } from "../core/edge.js";
 import type { OperationId } from "../core/operation.js";
 import type { SlotId, Slot } from "../core/slot.js";
-import { issueACCESS03, issueLOAN02 } from "../diagnostics/codes.js";
+import { issueACCESS03, issueLOAN02, issueSUSPEND03 } from "../diagnostics/codes.js";
+import type { DiagnosticCode } from "../diagnostics/detail.js";
 import type { Region, RegionId } from "../flow/regions.js";
 import type { mut, uint32 } from "../platform/core.js";
 import type { Span } from "../source/span.js";
 import type { Ledger, Lending } from "./access.js";
 import { Journal, Misuse } from "./journal.js";
+import { suspends } from "./outcome.js";
 import { everything, type Recording } from "./recording.js";
 import { Endings, Search, Window } from "./uses.js";
 
@@ -28,6 +30,19 @@ export function filledAt(ledger: Ledger, slot: SlotId, otherwise: Span): Span {
 export function declared(ledger: Ledger, slot: SlotId, otherwise: Span): Span {
     const name = ledger.body.rows.slots.at(slot).name;
     return name === null ? filledAt(ledger, slot, otherwise) : ledger.evidence.declaration(name.origin);
+}
+
+// A suspension that has broken a loan has a code of its own.
+function codeOf(ledger: Ledger, by: OperationId, code: DiagnosticCode): DiagnosticCode {
+    return suspends(ledger.body.rows.operations.at(by).operation) ? issueSUSPEND03 : code;
+}
+
+// The code for a loan that is used later. The first operation that has broken it counts.
+function lateCode(ledger: mut<Ledger>, held: Lending, cause: RegionId): DiagnosticCode {
+    const support = ledger.supportOf(held, cause);
+    const breaks = ledger.supports.at(support).breaks;
+    if (ledger.supports.operations.count(breaks) === 0) return issueLOAN02;
+    return codeOf(ledger, ledger.supports.operations.at(breaks, 0), issueLOAN02);
 }
 
 // What the rule for loans has found.
@@ -68,7 +83,8 @@ export class Blame {
         const root = ledger.rootOf(cause);
         const site = since === null ? spanOf(ledger, operation) : filledAt(ledger, slot, spanOf(ledger, operation));
         if (named(ledger, root)) {
-            this.add(new Misuse(issueLOAN02, site, declared(ledger, root, site)));
+            const code = lateCode(ledger, held, cause);
+            this.add(new Misuse(code, site, declared(ledger, root, site)));
             return false;
         }
         const related = filledAt(ledger, slot, site);
@@ -98,7 +114,7 @@ export class Blame {
             const by = ledger.supports.operations.at(breaks, position);
             const maker = ledger.maker(cause, by) ?? ledger.maker(cell, by);
             const source = maker === null ? related : ledger.evidence.filled(ledger.body.rows.operations.at(maker).origin);
-            this.add(new Misuse(issueACCESS03, spanOf(ledger, by), source));
+            this.add(new Misuse(codeOf(ledger, by, issueACCESS03), spanOf(ledger, by), source));
         }
     }
 
@@ -123,8 +139,8 @@ export class Blame {
             const support = ledger.supportOf(held, cause);
             const breaks = ledger.supports.at(support).breaks;
             for (let next: uint32 = 0; next < ledger.supports.operations.count(breaks); next += 1) {
-                const site = spanOf(ledger, ledger.supports.operations.at(breaks, next));
-                this.add(new Misuse(issueLOAN02, site, related));
+                const by = ledger.supports.operations.at(breaks, next);
+                this.add(new Misuse(codeOf(ledger, by, issueLOAN02), spanOf(ledger, by), related));
             }
         }
     }
@@ -147,7 +163,8 @@ export class Blame {
             const root = ledger.rootOf(cause);
             const support = ledger.supportOf(held, cause);
             const lost = this.endings.needed(ledger, support);
-            if (named(ledger, root) || lost) this.add(new Misuse(issueLOAN02, site, declared(ledger, root, site)));
+            const code = lateCode(ledger, held, cause);
+            if (named(ledger, root) || lost) this.add(new Misuse(code, site, declared(ledger, root, site)));
             else {
                 const related = filledAt(ledger, slot, site);
                 this.overlapping(ledger, held, cells.at(position), cause, related);

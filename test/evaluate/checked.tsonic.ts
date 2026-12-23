@@ -1,8 +1,9 @@
 import { Id } from "../../src/base/id.js";
+import { IdList } from "../../src/base/id-list.js";
 import type { Body } from "../../src/core/body.js";
 import type { Target } from "../../src/core/call.js";
 import { type Constant, type ConstantId, ScalarConstant } from "../../src/core/constant.js";
-import type { BodyId, InstanceKey } from "../../src/core/key.js";
+import type { BodyId, ExternalId, InstanceId, InstanceKey } from "../../src/core/key.js";
 import type { Field } from "../../src/core/layout.js";
 import type { OperationRow } from "../../src/core/operation.js";
 import type { Origin } from "../../src/core/origin.js";
@@ -21,6 +22,7 @@ import { type Duty, dutyNothing, dutyPlain, dutyRelease, type Evidence, type Loa
     type OriginPromise } from "../../src/verify/evidence.js";
 import { Handover } from "../../src/verify/handover.js";
 import { Demands, instanceOwner } from "../../src/verify/demands.js";
+import { Threads } from "../../src/verify/threads.js";
 import { verify } from "../../src/verify/verify.js";
 
 class Answers implements Evidence {
@@ -48,6 +50,20 @@ class Answers implements Evidence {
     hook(): boolean { return false; }
     routine(): Span { throw new Error("The body has no declaration"); }
     replaces(target: Target, input: uint32): boolean { return false; }
+    // Nothing here waits, and no release can fail as far as these bodies are checked.
+    keeps(target: Target, input: uint32): boolean { return false; }
+    suspends(): boolean { return false; }
+    settles(type: TypeId): boolean { return true; }
+    mayFail(external: ExternalId): boolean { return true; }
+    independent(external: ExternalId): boolean { return true; }
+    supplied(constant: ConstantId): InstanceId | ExternalId | null { return null; }
+    obliged(type: TypeId): Span | null { return null; }
+    unreliable(type: TypeId): boolean { return false; }
+    conceals(type: TypeId): boolean { return false; }
+    hooks(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
+    guard(type: TypeId): boolean { return false; }
+    sendable(type: TypeId): boolean { return true; }
+    reliances(type: TypeId): IdList<InstanceKey> { return new IdList<InstanceKey>(); }
 
     // The objects of a test hold loans of one list, and all write to it. The source language refuses that, so these loans
     // are not named here.
@@ -100,11 +116,12 @@ export function checked(body: owned<Body>, rows: ProgramRows): Verified {
     let summaries = new Summaries(rows.instances.count() + 64);
     const known = rows.instances.count();
     for (let instance: uint32 = 0; instance < known + 64; instance += 1) {
-        summaries.declare(true);
+        summaries.declare(true, false);
         if (instance >= known || failing(rows.instances.at(new Id<InstanceKey>(instance)).code)) summaries.fail(new Id<InstanceKey>(instance));
     }
     let demands = new Demands();
-    let handover = new Handover(instanceOwner(new Id<InstanceKey>(known)), demands);
+    let threads = new Threads();
+    let handover = new Handover(instanceOwner(new Id<InstanceKey>(known)), demands, threads);
     const verified = verify(move(body), solve(move(summaries)), new Answers(rows), handover, reports);
     if (verified === null) throw new Error(refusal(reports));
     return move(verified);

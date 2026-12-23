@@ -3,6 +3,7 @@ import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import { Place, type Step } from "../core/place.js";
+import type { Slot } from "../core/slot.js";
 import { Facts, Verified } from "../core/verified.js";
 import { Finding } from "../diagnostics/finding.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -19,10 +20,13 @@ import { type Journal, Misuse } from "./journal.js";
 import { lends, Loans } from "./loans.js";
 import { Ownership } from "./ownership.js";
 import { type NewPlace, publish } from "./publish.js";
-import type { Scopes } from "./scopes.js";
 import type { State } from "./state.js";
 import type { Subject } from "./subjects.js";
+import { Suppliers } from "./suppliers.js";
 import type { Support } from "./supports.js";
+import { type Mark, Survivors, Suspension, waits } from "./suspension.js";
+import { Reading, relate } from "./threads.js";
+import { Transport } from "./transport.js";
 
 function sameSpan(left: Span | null, right: Span | null): boolean {
     if (left === null || right === null) return left === null && right === null;
@@ -74,22 +78,42 @@ function clean(journal: Journal, reports: mut<Reports>): boolean {
 }
 
 // False if there is a finding or if the work is refused.
-function checkLoans(course: Course, scopes: Scopes, handover: mut<Handover>, reports: mut<Reports>): boolean {
+function checkLoans(course: Course, owners: Ownership, handover: mut<Handover>, reports: mut<Reports>): boolean {
     if (!lends(course.body, course.evidence)) return true;
-    let rule = new Loans(course.body, course.evidence, scopes, handover);
+    let rule = new Loans(course, owners.records.scopes, handover, owners.fallible);
     let walk = new Forward<Region, Support>(course.body);
     return walk.run(course, rule, reports) && clean(rule.blame.journal, reports);
 }
 
+// What lives across each suspension. Null if there is a finding or if the work is refused.
+function checkSuspensions(course: Course, owners: Ownership, transport: mut<Transport>, reports: mut<Reports>): Survivors | null {
+    if (!waits(course.body)) return new Survivors(course.body);
+    let rule = new Suspension(course, owners.records, owners.fallible, transport);
+    let walk = new Forward<Slot, Mark>(course.body);
+    rule.begin(walk.facts);
+    if (!walk.run(course, rule, reports)) return null;
+    rule.finish();
+    if (!clean(rule.journal, reports)) return null;
+    const none = new Survivors(course.body);
+    const survivors = move(rule.survivors);
+    rule.survivors = move(none);
+    return move(survivors);
+}
+
 // The places that the facts name and that the body does not have yet. Null if there are no facts.
 function analyse(course: Course, handover: mut<Handover>, facts: mut<Facts>, reports: mut<Reports>): List<NewPlace> | null {
-    let rule = new Ownership(course.body, course.evidence);
+    const suppliers = new Suppliers(course.body);
+    let rule = new Ownership(course, suppliers);
     let walk = new Forward<Subject, State>(course.body);
     rule.begin(walk.facts);
     if (!walk.run(course, rule, reports)) return null;
     const owned = clean(rule.records.journal, reports);
-    if (!checkLoans(course, rule.records.scopes, handover, reports) || !owned) return null;
-    return publish(rule.records, walk.outcomes, facts);
+    if (!checkLoans(course, rule, handover, reports) || !owned) return null;
+    let transport = new Transport(course, rule.records, suppliers, handover.threads);
+    const survivors = checkSuspensions(course, rule, transport, reports);
+    if (survivors === null) return null;
+    relate(handover.threads, handover.owner, rule.records, walk.outcomes, new Reading(course, suppliers));
+    return publish(rule.records, walk.outcomes, survivors, facts);
 }
 
 function addPlaces(body: mut<Body>, places: List<NewPlace>): void {

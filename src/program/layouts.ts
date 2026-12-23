@@ -1,7 +1,7 @@
 import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import type { InstanceId } from "../core/key.js";
-import { ArmPart, ElementsPart, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart } from "../core/layout.js";
+import { ArmPart, ElementsPart, ClassLayout, Cleanup, type CleanupPart, Field, FieldPart, PayloadPart } from "../core/layout.js";
 import { Origin, roleWritten } from "../core/origin.js";
 import { chargePublication } from "../diagnostics/dimensions.js";
 import type { Reports } from "../diagnostics/reports.js";
@@ -13,7 +13,9 @@ import type { Headers } from "../signatures/completed.js";
 import { ClassHeader, FieldHeader } from "../signatures/publication.js";
 import type { Span } from "../source/span.js";
 import { implicitCopy, supportsCopy } from "../types/relations.js";
-import { kindApplication, kindCallable, kindFixedArray, kindNominal, kindUnion, kindVariable } from "../types/domains.js";
+import { type Kind, kindApplication, kindAtomic, kindCallable, kindFixedArray, kindGuard, kindInterface, kindMutex, kindNominal, kindSequence,
+    kindShared, kindTask, kindUnion, kindVariable, kindWeak } from "../types/domains.js";
+import type { Types } from "../types/formation.js";
 import { PassingMode, type TypeId, type TypeRow } from "../types/type-rows.js";
 import { type Duty, dutyFinish, dutyNothing, dutyPlain, dutyRelease } from "../verify/evidence.js";
 import type { ProgramRows } from "./program.js";
@@ -45,6 +47,14 @@ class Reachable {
     }
 }
 
+function hidden(kind: Kind): boolean { return kind.same(kindCallable) || kind.same(kindInterface); }
+function open(kind: Kind): boolean { return kind.same(kindVariable) || kind.same(kindApplication); }
+
+function resource(kind: Kind): boolean {
+    return kind.same(kindShared) || kind.same(kindWeak) || kind.same(kindAtomic) || kind.same(kindMutex) || kind.same(kindGuard)
+        || kind.same(kindTask) || kind.same(kindSequence);
+}
+
 // Follow all fields for layout. A cleanup reaches its containers only along owned fields.
 export class Layouts {
     private readonly bindings: borrow<Bindings, bindings>;
@@ -54,6 +64,9 @@ export class Layouts {
     private finishes: Reachable;
     private releases: Reachable;
     private reads: Reachable;
+    // The release can fail, and nobody knows what it runs.
+    private unreliable: Reachable;
+    private conceals: Reachable;
     private owners: PairIndex;
 
     constructor(bindings: Bindings) {
@@ -64,6 +77,8 @@ export class Layouts {
         this.finishes = new Reachable();
         this.releases = new Reachable();
         this.reads = new Reachable();
+        this.unreliable = new Reachable();
+        this.conceals = new Reachable();
         this.owners = new PairIndex();
     }
 
@@ -123,11 +138,14 @@ export class Layouts {
     releasesValue(type: TypeId): boolean { return this.releases.has(type); }
     readsLoans(type: TypeId): boolean { return this.reads.has(type); }
 
+    failing(types: Types, type: TypeId): boolean { return open(types.kind(type)) || this.unreliable.has(type); }
+    concealing(type: TypeId): boolean { return this.conceals.has(type); }
+
     markReader(this: mut<Layouts>, type: TypeId): void { this.reads.mark(type); }
 
     include(this: mut<Layouts>, headers: Headers, type: TypeId): void {
         const kind = headers.types().kind(type);
-        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindFixedArray) && !kind.same(kindCallable)) return;
+        if (!kind.same(kindNominal) && !kind.same(kindUnion) && !kind.same(kindFixedArray) && !hidden(kind) && !resource(kind)) return;
         const next = this.order.count();
         if (this.positions.insert(type.position, 0, next) !== null) return;
         this.order.append(type);
@@ -137,11 +155,25 @@ export class Layouts {
     private contain(this: mut<Layouts>, headers: Headers, type: TypeId, child: TypeId): void {
         this.include(headers, child);
         if (this.needsFinish(headers, child)) this.finishes.mark(type);
+        if (open(headers.types().kind(child))) this.unreliable.mark(type);
         const position = this.positions.lookup(child.position, 0);
         if (position === null) return;
         editRow(this.parents, position).append(type);
         if (this.releases.has(child)) this.releases.mark(type);
         if (this.reads.has(child)) this.reads.mark(type);
+        if (this.unreliable.has(child)) this.unreliable.mark(type);
+        if (this.conceals.has(child)) this.conceals.mark(type);
+    }
+
+    // Shared storage, a lock, a task or a sequence. Its release does something even if the payload has none.
+    private resource(this: mut<Layouts>, headers: Headers, type: TypeId): void {
+        const types = headers.types();
+        const kind = types.kind(type);
+        const payload = types.argument(type, 0);
+        this.releases.mark(type);
+        if (kind.same(kindTask) || kind.same(kindSequence)) this.unreliable.mark(type);
+        if (kind.same(kindWeak) || kind.same(kindGuard)) this.include(headers, payload);
+        else this.contain(headers, type, payload);
     }
 
     expand(this: mut<Layouts>, headers: mut<Headers>, type: TypeId, site: Span, reports: mut<Reports>): boolean {
@@ -149,9 +181,15 @@ export class Layouts {
         const kind = types.kind(type);
         if (!supportsCopy(types, type, implicitCopy, reports, site)) this.owners.insert(type.position, 0, 0);
         if (reports.stopped()) return false;
-        if (kind.same(kindCallable)) {
+        if (hidden(kind)) {
             // Only the value knows what it owns.
             this.releases.mark(type);
+            this.unreliable.mark(type);
+            this.conceals.mark(type);
+            return reports.admitWork(chargePublication, 1, site);
+        }
+        if (resource(kind)) {
+            this.resource(headers, type);
             return reports.admitWork(chargePublication, 1, site);
         }
         if (kind.same(kindUnion)) {
@@ -184,6 +222,8 @@ export class Layouts {
         this.finishes.propagate(this.positions, this.parents);
         this.releases.propagate(this.positions, this.parents);
         this.reads.propagate(this.positions, this.parents);
+        this.unreliable.propagate(this.positions, this.parents);
+        this.conceals.propagate(this.positions, this.parents);
     }
 
     publish(headers: Headers, type: TypeId, hook: InstanceId | null, rows: mut<ProgramRows>): void {
@@ -199,6 +239,9 @@ export class Layouts {
                     const arm = types.alternative(type, i);
                     if (this.releasesValue(arm)) parts.append(rows.parts.add(new ArmPart(arm)));
                 }
+            } else if (kind.same(kindShared) || kind.same(kindMutex)) {
+                const payload = types.argument(type, 0);
+                if (this.releasesValue(payload)) parts.append(rows.parts.add(new PayloadPart(payload)));
             }
             const cleanup = new Cleanup(type, null, rows.pool.run(parts));
             rows.addCleanup(cleanup);

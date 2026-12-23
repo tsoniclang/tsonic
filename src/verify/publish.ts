@@ -1,10 +1,11 @@
 import { Id } from "../base/id.js";
 import { IdList } from "../base/id-list.js";
+import { PairIndex } from "../base/pair-index.js";
 import { type Uint32Vector, zeros } from "../base/uint32-vector.js";
-import { Leave } from "../core/control.js";
-import { Edge, wayCompleted, wayFailed } from "../core/edge.js";
+import { Leave, ReturnExit } from "../core/control.js";
+import { Edge, wayClosed, wayCompleted, wayFailed, wayLeft, wayReleased } from "../core/edge.js";
 import { FieldStep, type Place, type PlaceId } from "../core/place.js";
-import { always, ByFlag, Continuation, Either, Flag, FlagChange, type FlagId, type LivePlace, Release, type ReleaseStep,
+import { always, ByFlag, Continuation, Either, Flag, FlagChange, type FlagId, LivePlace, Release, type ReleaseStep,
     ScopeExit } from "../core/release.js";
 import { Run } from "../core/run.js";
 import { CaptureSlot, InputSlot, type Slot, type SlotId } from "../core/slot.js";
@@ -12,10 +13,11 @@ import { type Facts, OperationFacts } from "../core/verified.js";
 import { type borrow, Error, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, exchangeRow, type List, rowAt, rowCount } from "../platform/list.js";
 import type { TypeId } from "../types/type-rows.js";
-import { dutyPlain } from "./evidence.js";
+import { dutyNothing, dutyPlain } from "./evidence.js";
 import { Departure, Drain, Fill, Pause, Replacement } from "./journal.js";
 import { type ForkStep, type ListId, type ListStep, OwnerStep, PartStep } from "./lists.js";
 import type { Outcome } from "./outcome.js";
+import type { Survivors } from "./suspension.js";
 import type { Records } from "./records.js";
 import { maybe, unfinished } from "./state.js";
 import { ArrivalSubject, FieldSubject, type Subject, type SubjectId } from "./subjects.js";
@@ -51,6 +53,11 @@ class Chains {
     }
 }
 
+// Several releases on one way out can fail, and they all go on in the same way.
+function first(known: mut<PairIndex>, place: uint32, edge: Edge): boolean {
+    return known.insert(place, edge.operation.position, 0) === null;
+}
+
 // Makes the facts of an accepted body from the journal.
 class Publisher {
     private readonly records: borrow<Records, records>;
@@ -66,6 +73,10 @@ class Publisher {
     private flagged: Uint32Vector;
     private stepped: Uint32Vector;
     private runs: List<Run<ReleaseStep> | null>;
+    // The scopes that each `break` or `continue` goes out of, and the scopes and regions with an exit for a release that fails.
+    private jumps: PairIndex;
+    private spilled: PairIndex;
+    private waited: PairIndex;
 
     constructor(records: Records, outcomes: List<Outcome>, facts: mut<Facts>) {
         const entries = records.journal.count();
@@ -80,10 +91,18 @@ class Publisher {
         this.flagged = zeros(records.subjects.count());
         this.stepped = zeros(records.lists.steps());
         this.runs = createList<Run<ReleaseStep> | null>();
+        this.jumps = new PairIndex();
+        this.spilled = new PairIndex();
+        this.waited = new PairIndex();
         for (let list: uint32 = 0; list < records.lists.count(); list += 1) appendRow<Run<ReleaseStep> | null>(this.runs, null);
         for (let entry = entries; entry > 0; entry -= 1) {
             const row = records.journal.at(entry - 1);
-            if (is<Departure>(row)) this.exits.put(row.scope.position, entry - 1);
+            if (is<Departure>(row)) {
+                this.exits.put(row.scope.position, entry - 1);
+                const operation = records.body.rows.operations.at(row.edge.operation).operation;
+                const jumps = is<Leave>(operation) && !is<ReturnExit>(operation.exit) && row.edge.way.same(wayLeft);
+                if (jumps) this.jumps.insert(row.scope.position, row.edge.operation.position, 0);
+            }
             else if (is<Pause>(row)) this.pauses.put(row.protect.position, entry - 1);
             else if (is<Fill>(row)) this.holders.put(row.subject.position, entry - 1);
             else if (is<Drain>(row)) this.holders.put(row.subject.position, entry - 1);
@@ -133,6 +152,7 @@ class Publisher {
             const outcome: Outcome = rowAt(this.outcomes, id.position);
             if (outcome.completes) this.change(list, new Edge(id, wayCompleted), null);
             if (outcome.fails) this.change(list, new Edge(id, wayFailed), null);
+            if (outcome.closes) this.change(list, new Edge(id, wayClosed), null);
         }
     }
 
@@ -209,12 +229,24 @@ class Publisher {
         let rows = new IdList<Continuation>();
         for (let entry = this.pauses.first.at(protect); entry !== 0; entry = this.pauses.next.at(entry - 1)) {
             const row = this.records.journal.at(entry - 1);
-            if (is<Pause>(row)) rows.append(this.facts.continuations.add(new Continuation(row.edge, row.slot)));
+            if (!is<Pause>(row) || (row.edge.way.same(wayReleased) && !first(this.waited, protect, row.edge))) continue;
+            rows.append(this.facts.continuations.add(new Continuation(row.edge, row.slot)));
         }
         return this.facts.pool.run(rows);
     }
 
-    operations(this: mut<Publisher>): void {
+    // What lives across each suspension.
+    private survivors(this: mut<Publisher>, survivors: Survivors, operation: uint32): Run<LivePlace> {
+        let rows = new IdList<LivePlace>();
+        for (let entry = survivors.first(operation); entry !== 0; entry = survivors.after(entry)) {
+            const subject = this.records.subjects.slot(survivors.slot(entry));
+            const place = this.place(subject);
+            rows.append(this.facts.live.add(new LivePlace(place, !this.records.subjects.duty(subject).same(dutyNothing))));
+        }
+        return this.facts.pool.run(rows);
+    }
+
+    operations(this: mut<Publisher>, survivors: Survivors): void {
         const count = this.records.body.rows.operations.count();
         let previous = createList<Run<ReleaseStep>>();
         for (let row: uint32 = 0; row < count; row += 1) appendRow(previous, new Run<ReleaseStep>(0, 0));
@@ -225,8 +257,9 @@ class Publisher {
         for (let row: uint32 = 0; row < count; row += 1) {
             const outcome: Outcome = rowAt(this.outcomes, row);
             const waiting = this.continuations(row);
+            const live = this.survivors(survivors, row);
             this.facts.operations.append(new OperationFacts(outcome.fails, outcome.completes, rowAt(previous, row),
-                new Run<LivePlace>(0, 0), waiting));
+                live, waiting));
         }
     }
 
@@ -237,6 +270,9 @@ class Publisher {
             for (let entry = this.exits.first.at(scope); entry !== 0; entry = this.exits.next.at(entry - 1)) {
                 const row = this.records.journal.at(entry - 1);
                 if (!is<Departure>(row)) throw new Error("An exit is not a departure");
+                // Where the edge itself has gone, its own list goes on.
+                const known = !row.edge.way.same(wayReleased) || this.jumps.lookup(scope, row.edge.operation.position) === null;
+                if (!known || (row.edge.way.same(wayReleased) && !first(this.spilled, scope, row.edge))) continue;
                 const releases = this.releases(row.releases);
                 exits.append(this.facts.exits.add(new ScopeExit(row.scope, row.edge, releases)));
             }
@@ -265,9 +301,9 @@ function path(records: Records, subject: SubjectId): List<FieldStep> {
 }
 
 // Fills the facts, and gives the places that the body still needs.
-export function publish(records: Records, outcomes: List<Outcome>, facts: mut<Facts>): List<NewPlace> {
+export function publish(records: Records, outcomes: List<Outcome>, survivors: Survivors, facts: mut<Facts>): List<NewPlace> {
     let publisher = new Publisher(records, outcomes, facts);
-    publisher.operations();
+    publisher.operations(survivors);
     publisher.scopes();
     const none = createList<NewPlace>();
     const places = move(publisher.places);

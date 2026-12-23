@@ -11,7 +11,7 @@ before(async () => {
     client = await compileClient("test/verify/client.tsonic.ts");
     types = describeLoans(client);
     const summaries = client.createSummaries(30);
-    for (let i = 0; i < 40; i += 1) client.declare(summaries, true);
+    for (let i = 0; i < 40; i += 1) client.declare(summaries, true, false);
     effects = client.solveAll(summaries);
 });
 

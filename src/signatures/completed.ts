@@ -1,4 +1,6 @@
 import type { Bindings } from "../names/scopes.js";
+import { sendable } from "../names/standard.js";
+import { createList } from "../platform/list.js";
 import { Id } from "../base/id.js";
 import type { Reports } from "../diagnostics/reports.js";
 import type { DeclarationId } from "../names/declaration.js";
@@ -16,6 +18,7 @@ import { ClassType, type ParameterList, type PassingMode, type TypeId, type Type
 import { CallableHeader, FieldHeader, type Header, type Declarations, type MemberEvidence } from "./publication.js";
 import type { SignatureFormation } from "./annotations.js";
 import { CallableOrigins, resultBinding } from "./origins.js";
+import { ThreadBounds, type ThreadUse } from "./threads.js";
 
 export class Headers {
     private table: mut<Types, types>;
@@ -83,6 +86,13 @@ export class Headers {
         const origins = new CallableOrigins(node, null, null, parameters, result);
         const binding = resultBinding(bindings, this.table, this.formation.annotations.loans, origins, reports);
         return binding === null ? null : this.table.callable(parameters, result, binding);
+    }
+
+    // What the methods of the type do is not asked here.
+    sendable(syntax: Syntax, type: TypeId, reports: mut<Reports>, site: Span): boolean {
+        const bounds = new ThreadBounds(syntax, this.table, this.formation.annotations);
+        let uses = createList<ThreadUse>();
+        return bounds.supports(type, sendable, uses, reports, site);
     }
 
     dropHook(id: DeclarationId): DeclarationId | null { return this.declarations.dropHook(id); }
