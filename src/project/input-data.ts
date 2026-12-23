@@ -74,13 +74,35 @@ function lastRow<Row>(rows: mut<List<Row>>): mut<Row, rows> {
     return editRow(rows, count - 1);
 }
 
-export class SourceProject {
+// Nothing has this path, or nothing supplies this library. Only a library name has a reason.
+export class Refusal {
+    readonly owner: string;
+    readonly text: string;
+    readonly library: boolean;
+    readonly reason: string | null;
+
+    constructor(owner: string, text: string, library: boolean, reason: string | null) {
+        this.owner = owner;
+        this.text = text;
+        this.library = library;
+        this.reason = reason;
+    }
+}
+
+export class ProjectInput {
     readonly application: boolean;
     readonly prelude: boolean;
     limits: InputLimits;
     inputs: List<SourceInput>;
     roots: List<ModuleKey>;
     mappings: List<Route>;
+    restrictions: List<ModuleKey>;
+    refusals: List<Refusal>;
+    // Modules before this position were read already. Then roots and limits are fixed.
+    private settled: uint32;
+    private begun: boolean;
+    // The first thing that was changed after its time.
+    late: string | null;
 
     constructor(application: boolean, prelude: boolean) {
         this.application = application;
@@ -89,23 +111,51 @@ export class SourceProject {
         this.inputs = createList<SourceInput>();
         this.roots = createList<ModuleKey>();
         this.mappings = createList<Route>();
+        this.restrictions = createList<ModuleKey>();
+        this.refusals = createList<Refusal>();
+        this.settled = 0;
+        this.begun = false;
+        this.late = null;
     }
 
-    module(this: mut<SourceProject>, key: ModuleKey, bytes: owned<InputBytes>): void {
+    settle(this: mut<ProjectInput>): void {
+        this.settled = rowCount(this.inputs);
+        this.begun = true;
+    }
+
+    private fixed(this: mut<ProjectInput>, field: string): void {
+        if (this.begun && this.late === null) this.late = field;
+    }
+
+    module(this: mut<ProjectInput>, key: ModuleKey, bytes: owned<InputBytes>): void {
         appendRow(this.inputs, new SourceInput(key, move(bytes)));
     }
 
-    root(this: mut<SourceProject>, key: ModuleKey): void { appendRow(this.roots, key); }
-    mapping(this: mut<SourceProject>, route: Route): void { appendRow(this.mappings, route); }
+    root(this: mut<ProjectInput>, key: ModuleKey): void {
+        this.fixed("root");
+        appendRow(this.roots, key);
+    }
+
+    limit(this: mut<ProjectInput>): mut<InputLimits, this> {
+        this.fixed("limits");
+        return this.limits;
+    }
+
+    mapping(this: mut<ProjectInput>, route: Route): void { appendRow(this.mappings, route); }
+    restrict(this: mut<ProjectInput>, key: ModuleKey): void { appendRow(this.restrictions, key); }
+    refuse(this: mut<ProjectInput>, refusal: owned<Refusal>): void { appendRow(this.refusals, move(refusal)); }
 
     // The next functions add to what was added last.
-    lastModule(this: mut<SourceProject>): mut<SourceInput, this> { return lastRow(this.inputs); }
+    lastModule(this: mut<ProjectInput>): mut<SourceInput, this> {
+        if (rowCount(this.inputs) === this.settled) throw new Error("Nothing was added before");
+        return lastRow(this.inputs);
+    }
 
-    lastContract(this: mut<SourceProject>): mut<ModuleContract, this> {
+    lastContract(this: mut<ProjectInput>): mut<ModuleContract, this> {
         let input = this.lastModule();
         if (input.contract === null) throw new Error("The module has no contract");
         return input.contract;
     }
 
-    lastOperation(this: mut<SourceProject>): mut<ContractOperation, this> { return lastRow(this.lastContract().operations); }
+    lastOperation(this: mut<ProjectInput>): mut<ContractOperation, this> { return lastRow(this.lastContract().operations); }
 }

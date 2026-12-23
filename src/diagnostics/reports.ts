@@ -182,6 +182,9 @@ export class Reports {
         return this.refusal === null;
     }
 
+    // Pays for rows of the caller, which have no place in a source.
+    refusedRows(this: mut<Reports>, count: uint32): LimitIssue | null { return this.work.admit(count, Charge.inventory()); }
+
     // Takes work without a place. False if it does not fit; then `admitWork` with the place refuses it.
     spend(this: mut<Reports>, count: uint32): boolean { return !this.stopped() && this.work.take(count); }
 

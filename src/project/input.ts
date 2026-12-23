@@ -1,19 +1,25 @@
+import { IdList } from "../base/id-list.js";
 import { OrderedPositions } from "../base/order.js";
+import { PairIndex } from "../base/pair-index.js";
 import type { Problems } from "../diagnostics/admission.js";
 import { budgetBytes, budgetDepth, budgetDiagnostics, budgetEvaluationBytes, budgetEvaluationFrames,
     budgetEvaluationSteps, budgetInstances, budgetModules, budgetNodes, budgetWork } from "../diagnostics/dimensions.js";
 import { InputIssue } from "../diagnostics/input.js";
+import type { Reports } from "../diagnostics/reports.js";
+import { Address, ModulePaths } from "../names/paths.js";
+import { validPackagePath } from "../names/relative.js";
+import { standardModule } from "../names/standard.js";
 import { isLeft, leftValue, rightValue } from "../platform/choice.js";
-import { isUint32, move, type mut, type uint32 } from "../platform/core.js";
+import { isUint32, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { byteWidth, holdBytes } from "../platform/input.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { validLabel } from "../platform/strings.js";
 import { decodeSource } from "../platform/utf8.js";
-import { AdmittedProject, Catalog, type Route, Selection } from "../source/catalog.js";
+import { Catalog, type Route } from "../source/catalog.js";
 import { type AnalysisLimits, type EvaluationLimits, ProjectLimits, type SourceLimits } from "../source/limits.js";
-import { type ModuleKey, validFlag } from "../source/project.js";
+import { type ModuleId, type ModuleKey, validFlag } from "../source/project.js";
 import { admitContracts } from "./contracts.js";
-import type { InputLimits, SourceInput, SourceProject } from "./input-data.js";
+import type { InputLimits, ProjectInput, SourceInput } from "./input-data.js";
 
 function invalidSource(limits: SourceLimits): InputIssue | null {
     if (!isUint32(limits.modules)) return InputIssue.limit(budgetModules);
@@ -47,107 +53,210 @@ function checkedLimits(limits: InputLimits, problems: mut<Problems>): ProjectLim
     return new ProjectLimits(source, analysis, evaluation);
 }
 
-function readRoots(project: SourceProject, problems: mut<Problems>): List<ModuleKey> | null {
-    let result = createList<ModuleKey>();
-    for (let position: uint32 = 0; position < rowCount(project.roots); position += 1) {
-        const key = rowAt(project.roots, position);
-        if (!key.valid()) return problems.invalid(InputIssue.envelope("root"));
-        appendRow(result, key);
+// What can be known before the first module.
+export function admitLimits(input: ProjectInput, problems: mut<Problems>): ProjectLimits | null {
+    if (problems.stopped()) return null;
+    const size = rowCount(input.roots);
+    if (!validFlag(input.application) || size === 0 || (input.application && size !== 1)
+        || (size === 1 && !rowAt(input.roots, 0).valid())) {
+        return problems.invalid(InputIssue.envelope("root"));
     }
-    return move(result);
-}
-
-function readMappings(mappings: List<Route>, problems: mut<Problems>): List<Route> | null {
-    const count = rowCount(mappings);
-    if (!problems.admitRows(count)) return null;
-    let result = createList<Route>();
-    for (let position: uint32 = 0; position < count; position += 1) {
-        const route = rowAt(mappings, position);
-        if (!validLabel(route.owner) || !validLabel(route.specifier) || !route.destination.valid()) {
-            return problems.invalid(InputIssue.mapping(null));
-        }
-        appendRow(result, route);
-    }
-    return move(result);
+    if (!validFlag(input.prelude)) return problems.invalid(InputIssue.envelope("prelude"));
+    const limits = checkedLimits(input.limits, problems);
+    if (limits !== null) problems.begin(limits);
+    return limits;
 }
 
 // An invalid key anywhere is reported before an invalid path, and so on.
-function invalidRow(inputs: List<SourceInput>): InputIssue | null {
+function invalidRow(inputs: List<SourceInput>, start: uint32): InputIssue | null {
     const count = rowCount(inputs);
-    for (let position: uint32 = 0; position < count; position += 1) {
+    for (let position = start; position < count; position += 1) {
         if (!rowAt(inputs, position).key.valid()) return InputIssue.row("key");
     }
-    for (let position: uint32 = 0; position < count; position += 1) {
+    for (let position = start; position < count; position += 1) {
         if (!validLabel(rowAt(inputs, position).paths.logical)) return InputIssue.row("logicalPath");
     }
-    for (let position: uint32 = 0; position < count; position += 1) {
+    for (let position = start; position < count; position += 1) {
         if (!validLabel(rowAt(inputs, position).paths.diagnostic)) return InputIssue.row("diagnosticPath");
     }
-    for (let position: uint32 = 0; position < count; position += 1) {
+    for (let position = start; position < count; position += 1) {
         if (holdBytes(rowAt(inputs, position).bytes) === null) return InputIssue.row("utf8");
     }
     return null;
 }
 
-function decode(catalog: mut<Catalog>, input: SourceInput, problems: mut<Problems>): boolean {
-    const key = input.key;
-    const remaining = problems.remainingBytes();
-    const size = problems.admitBytes(key, byteWidth(input.bytes));
-    if (size === null) return false;
-    const decoded = decodeSource(input.bytes, remaining);
-    if (!isLeft(decoded)) {
-        if (rightValue(decoded)) problems.capacity(key, size);
-        else problems.invalid(InputIssue.encoding(key, input.paths.diagnostic));
+function validRoute(route: Route): boolean {
+    return validLabel(route.owner) && validLabel(route.specifier) && route.destination.valid();
+}
+
+// The rows of the caller that were read, and what they say. One call of `admit` is one round. It reads every row that
+// was added since the round before.
+export class Admitted {
+    catalog: Catalog;
+    paths: ModulePaths;
+    roots: IdList<ModuleKey>;
+    // Roots and mappings that were read, to refuse a second one.
+    private chosen: PairIndex;
+    private routes: PairIndex;
+    private round: uint32;
+    private modules: uint32;
+    private mappings: uint32;
+    private restrictions: uint32;
+    private refusals: uint32;
+
+    constructor() {
+        this.catalog = new Catalog();
+        this.paths = new ModulePaths();
+        this.roots = new IdList<ModuleKey>();
+        this.chosen = new PairIndex();
+        this.routes = new PairIndex();
+        this.round = 0;
+        this.modules = 0;
+        this.mappings = 0;
+        this.restrictions = 0;
+        this.refusals = 0;
+    }
+
+    // The keys of several roots are read only after the number of modules was admitted, because it bounds them.
+    admit(this: mut<Admitted>, input: ProjectInput, problems: mut<Problems>, reports: mut<Reports>): boolean {
+        if (problems.stopped()) return false;
+        const late = input.late;
+        if (late !== null) return this.refused(InputIssue.late(late, null), problems);
+        const first = this.round === 0;
+        this.round += 1;
+        const count = rowCount(input.inputs) - this.modules;
+        const roots = rowCount(input.roots);
+        if (!problems.admitModules(count)) return false;
+        if (first && roots > 1) {
+            if (roots > count) return this.refused(InputIssue.envelope("root"), problems);
+            for (let position: uint32 = 0; position < roots; position += 1) {
+                if (!rowAt(input.roots, position).valid()) return this.refused(InputIssue.envelope("root"), problems);
+            }
+        }
+        const rows = rowCount(input.mappings);
+        if (!problems.admitRows(rows - this.mappings, reports)) return false;
+        for (let position = this.mappings; position < rows; position += 1) {
+            if (!validRoute(rowAt(input.mappings, position))) return this.refused(InputIssue.mapping(null), problems);
+        }
+        if (!this.readModules(input.inputs, problems, reports)) return false;
+        if (first && !this.selectRoots(input, problems)) return false;
+        return this.readMappings(input.mappings, problems) && this.readRestrictions(input.restrictions, problems, reports)
+            && this.readRefusals(input, problems, reports);
+    }
+
+    private refused(issue: owned<InputIssue>, problems: mut<Problems>): boolean {
+        problems.invalid(move(issue));
         return false;
     }
-    const text = leftValue(decoded);
-    if (input.contract === null) {
-        catalog.add(key, input.paths, text, null);
+
+    // The modules of a round in the order of their keys.
+    private readModules(this: mut<Admitted>, inputs: List<SourceInput>, problems: mut<Problems>, reports: mut<Reports>): boolean {
+        const start = this.modules;
+        const invalid = invalidRow(inputs, start);
+        if (invalid !== null) return this.refused(move(invalid), problems);
+        const count = rowCount(inputs) - start;
+        const order = new OrderedPositions(count, (left, right) =>
+            rowAt(inputs, start + left).key.compare(rowAt(inputs, start + right).key));
+        for (let position: uint32 = 0; position < count; position += 1) {
+            const key = rowAt(inputs, start + order.at(position)).key;
+            if (this.catalog.find(key) !== null
+                || (position > 0 && rowAt(inputs, start + order.at(position - 1)).key.compare(key) === 0)) {
+                return this.refused(InputIssue.duplicate(key), problems);
+            }
+        }
+        for (let position: uint32 = 0; position < count; position += 1) {
+            if (!this.decode(rowAt(inputs, start + order.at(position)), problems, reports)) return false;
+        }
+        this.modules = start + count;
         return true;
     }
-    const rules = admitContracts(input.contract, key, text, problems);
-    if (rules === null) return false;
-    catalog.add(key, input.paths, text, move(rules));
-    return true;
-}
 
-// The modules in the order of their keys.
-function readCatalog(inputs: List<SourceInput>, problems: mut<Problems>): Catalog | null {
-    const invalid = invalidRow(inputs);
-    if (invalid !== null) return problems.invalid(move(invalid));
-    const count = rowCount(inputs);
-    const order = new OrderedPositions(count, (left, right) => rowAt(inputs, left).key.compare(rowAt(inputs, right).key));
-    for (let position: uint32 = 1; position < count; position += 1) {
-        const key = rowAt(inputs, order.at(position)).key;
-        if (rowAt(inputs, order.at(position - 1)).key.compare(key) === 0) return problems.invalid(InputIssue.duplicate(key));
+    private decode(this: mut<Admitted>, input: SourceInput, problems: mut<Problems>, reports: mut<Reports>): boolean {
+        const key = input.key;
+        const remaining = problems.remainingBytes();
+        const size = problems.admitBytes(key, byteWidth(input.bytes));
+        if (size === null) return false;
+        const decoded = decodeSource(input.bytes, remaining);
+        if (!isLeft(decoded)) {
+            if (rightValue(decoded)) problems.capacity(key, size);
+            else problems.invalid(InputIssue.encoding(key, input.paths.diagnostic));
+            return false;
+        }
+        const text = leftValue(decoded);
+        if (input.contract === null) {
+            const plain = this.catalog.add(key, input.paths, text, null);
+            return this.connect(plain, input, problems);
+        }
+        const rules = admitContracts(input.contract, key, text, problems, reports);
+        if (rules === null) return false;
+        const id = this.catalog.add(key, input.paths, text, move(rules));
+        return this.connect(id, input, problems);
     }
-    let catalog = new Catalog();
-    for (let position: uint32 = 0; position < count; position += 1) {
-        if (!decode(catalog, rowAt(inputs, order.at(position)), problems)) return null;
-    }
-    return move(catalog);
-}
 
-// The keys of several roots are read only after the number of modules was admitted, because it bounds them.
-export function admit(project: SourceProject, problems: mut<Problems>): AdmittedProject | null {
-    if (problems.stopped()) return null;
-    const size = rowCount(project.roots);
-    if (!validFlag(project.application) || size === 0 || (project.application && size !== 1)
-        || (size === 1 && !rowAt(project.roots, 0).valid())) {
-        return problems.invalid(InputIssue.envelope("root"));
+    private connect(this: mut<Admitted>, id: ModuleId, input: SourceInput, problems: mut<Problems>): boolean {
+        const address = this.paths.address(new Address(input.key.instance, input.paths.logical, false));
+        const round = this.round;
+        return this.paths.connect(address, id, round) || this.refused(InputIssue.late("answer", input.key), problems);
     }
-    if (!validFlag(project.prelude)) return problems.invalid(InputIssue.envelope("prelude"));
-    const limits = checkedLimits(project.limits, problems);
-    if (limits === null) return null;
-    const count = rowCount(project.inputs);
-    if (!problems.admitModules(limits, count)) return null;
-    if (size > 1 && size > count) return problems.invalid(InputIssue.envelope("root"));
-    const roots = readRoots(project, problems);
-    if (roots === null) return null;
-    const routes = readMappings(project.mappings, problems);
-    if (routes === null) return null;
-    const catalog = readCatalog(project.inputs, problems);
-    if (catalog === null) return null;
-    const selection = new Selection(project.application, project.prelude, move(roots));
-    return new AdmittedProject(move(selection), limits, move(catalog), move(routes));
+
+    private selectRoots(this: mut<Admitted>, input: ProjectInput, problems: mut<Problems>): boolean {
+        for (let position: uint32 = 0; position < rowCount(input.roots); position += 1) {
+            const key = rowAt(input.roots, position);
+            const id = this.catalog.find(key);
+            if (id === null) return this.refused(InputIssue.missing(key), problems);
+            if (this.chosen.insert(id.position, 0, position) !== null) return this.refused(InputIssue.repeatedRoot(key), problems);
+            this.roots.append(id);
+        }
+        return true;
+    }
+
+    // Two mappings of one name in one round are two owners, unless they say the same.
+    private readMappings(this: mut<Admitted>, routes: List<Route>, problems: mut<Problems>): boolean {
+        const start = this.mappings;
+        const round = this.round;
+        for (let position = start; position < rowCount(routes); position += 1) {
+            const route = rowAt(routes, position);
+            const key = route.destination;
+            const destination = this.catalog.find(key);
+            if (standardModule(route.specifier) !== null || destination === null || !this.catalog.hasPackage(route.owner)
+                || !validPackagePath(route.specifier)) return this.refused(InputIssue.mapping(key), problems);
+            const address = this.paths.address(new Address(route.owner, route.specifier, true));
+            if (this.routes.insert(address.position, destination.position, position) !== null) {
+                return this.refused(InputIssue.mapping(key), problems);
+            }
+            if (!this.paths.connect(address, destination, round)) return this.refused(InputIssue.late("answer", key), problems);
+        }
+        this.mappings = rowCount(routes);
+        return true;
+    }
+
+    private readRestrictions(this: mut<Admitted>, keys: List<ModuleKey>, problems: mut<Problems>, reports: mut<Reports>): boolean {
+        const count = rowCount(keys);
+        if (!problems.admitRows(count - this.restrictions, reports)) return false;
+        for (let position = this.restrictions; position < count; position += 1) {
+            const key = rowAt(keys, position);
+            const id = key.valid() ? this.catalog.find(key) : null;
+            if (id === null) return this.refused(InputIssue.row("key"), problems);
+            this.catalog.restrict(id);
+        }
+        this.restrictions = count;
+        return true;
+    }
+
+    private readRefusals(this: mut<Admitted>, input: ProjectInput, problems: mut<Problems>, reports: mut<Reports>): boolean {
+        const count = rowCount(input.refusals);
+        const round = this.round;
+        if (!problems.admitRows(count - this.refusals, reports)) return false;
+        for (let position = this.refusals; position < count; position += 1) {
+            const refusal = rowAt(input.refusals, position);
+            const reason = refusal.reason;
+            if (!validLabel(refusal.owner) || !validLabel(refusal.text) || (reason !== null && !validLabel(reason))) {
+                return this.refused(InputIssue.row("answer"), problems);
+            }
+            const address = this.paths.address(new Address(refusal.owner, refusal.text, refusal.library));
+            if (!this.paths.refuse(address, reason, round)) return this.refused(InputIssue.late("answer", null), problems);
+        }
+        this.refusals = count;
+        return true;
+    }
 }

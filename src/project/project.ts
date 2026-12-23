@@ -1,0 +1,74 @@
+import { Counter } from "../diagnostics/counter.js";
+import { Problems } from "../diagnostics/admission.js";
+import { budgetWork } from "../diagnostics/dimensions.js";
+import { Reports } from "../diagnostics/reports.js";
+import { move, type mut } from "../platform/core.js";
+import { appendRow, createList, editRow, popRow, rowCount, type List } from "../platform/list.js";
+import { Collection } from "./collection.js";
+import { ProjectInput } from "./input-data.js";
+import { admitLimits } from "./input.js";
+import { Wanted, type WantedRow } from "./wanted.js";
+
+// How far a project has been read. Without valid limits there are no reports, and the problem says why.
+export class Progress {
+    problems: Problems | null;
+    reports: Reports | null;
+    collection: Collection;
+
+    constructor() {
+        this.problems = new Problems();
+        this.reports = null;
+        this.collection = new Collection();
+    }
+
+    advance(this: mut<Progress>, input: mut<ProjectInput>): void {
+        if (this.problems === null || this.problems.stopped()) return;
+        if (this.reports === null) {
+            const limits = admitLimits(input, this.problems);
+            if (limits === null) return;
+            this.reports = new Reports(limits, new Counter(budgetWork, limits.analysis.work));
+        }
+        this.collection.advance(input, this.problems, this.reports);
+    }
+
+    failed(): boolean {
+        return this.problems === null || this.problems.stopped() || this.reports === null
+            || this.reports.stopped() || this.reports.hasErrors();
+    }
+}
+
+// The project of a caller. It ends with the check, which takes the progress.
+export class SourceProject {
+    input: ProjectInput;
+    private progress: List<Progress>;
+
+    constructor(application: boolean, prelude: boolean) {
+        this.input = new ProjectInput(application, prelude);
+        this.progress = createList<Progress>();
+        appendRow(this.progress, new Progress());
+    }
+
+    wanted(this: mut<SourceProject>): Wanted {
+        if (rowCount(this.progress) === 0) return new Wanted("stopped", createList<WantedRow>());
+        let progress = editRow(this.progress, 0);
+        progress.advance(this.input);
+        if (progress.failed()) return new Wanted("stopped", createList<WantedRow>());
+        if (progress.collection.complete()) return new Wanted("complete", createList<WantedRow>());
+        return new Wanted("open", progress.collection.open());
+    }
+
+    spelled(this: mut<SourceProject>): List<string> {
+        if (rowCount(this.progress) === 0) return createList<string>();
+        let progress = editRow(this.progress, 0);
+        progress.advance(this.input);
+        return progress.collection.spelled();
+    }
+
+    // Null if the project was finished before.
+    finish(this: mut<SourceProject>): Progress | null {
+        if (rowCount(this.progress) === 0) return null;
+        let progress = popRow(this.progress);
+        progress.advance(this.input);
+        return move(progress);
+    }
+}

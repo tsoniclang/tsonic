@@ -88,6 +88,19 @@ export class Decorator implements ImplicitlyCopyable {
     }
 }
 
+// A name that nothing supplies, with the reason of the caller if there is one.
+export class Unavailable implements ImplicitlyCopyable {
+    readonly code: DiagnosticCode;
+    readonly spelling: string;
+    readonly reason: string | null;
+
+    constructor(code: DiagnosticCode, spelling: string, reason: string | null) {
+        this.code = code;
+        this.spelling = spelling;
+        this.reason = reason;
+    }
+}
+
 export class Unsupported implements ImplicitlyCopyable {
     readonly code: DiagnosticCode;
     readonly production: Production;
@@ -100,7 +113,7 @@ export class Unsupported implements ImplicitlyCopyable {
     }
 }
 
-export type Detail = DiagnosticCode | Reference | ExpectedName | Wanted | Difference | FaultReport | Decorator | Unsupported;
+export type Detail = DiagnosticCode | Reference | ExpectedName | Wanted | Difference | FaultReport | Decorator | Unavailable | Unsupported;
 
 function unsupportedCode(failure: Unsupported): DiagnosticCode { return failure.code; }
 
@@ -112,6 +125,7 @@ export function diagnosticCode(detail: Detail): DiagnosticCode {
     if (is<Difference>(detail)) return detail.code;
     if (is<FaultReport>(detail)) return detail.code;
     if (is<Decorator>(detail)) return detail.code;
+    if (is<Unavailable>(detail)) return detail.code;
     return unsupportedCode(detail);
 }
 
@@ -135,8 +149,13 @@ export function productionName(detail: Detail): Production | null {
     return null;
 }
 
+export function suppliedReason(detail: Detail): string | null {
+    return is<Unavailable>(detail) ? detail.reason : null;
+}
+
 export function writtenName(detail: Detail): string | null {
     if (is<Reference>(detail)) return detail.spelling;
+    if (is<Unavailable>(detail)) return detail.spelling;
     if (is<ExpectedName>(detail)) return detail.spelling;
     if (is<Decorator>(detail)) return detail.spelling;
     return null;

@@ -1,5 +1,6 @@
 import { InputIssue } from "../diagnostics/input.js";
 import type { Problems } from "../diagnostics/admission.js";
+import type { Reports } from "../diagnostics/reports.js";
 import { isUint32, move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, rowAt, rowCount, type List } from "../platform/list.js";
 import { validLabel } from "../platform/strings.js";
@@ -24,9 +25,10 @@ function effects(operation: ContractOperation, parameters: List<ParameterRule>):
     return new OperationEffects(operation.mayFail, operation.independent, operation.reentrant, operation.obligation, unsafe);
 }
 
-function admitParameters(operation: ContractOperation, key: ModuleKey, problems: mut<Problems>): List<ParameterRule> | null {
+function admitParameters(operation: ContractOperation, key: ModuleKey, problems: mut<Problems>,
+    reports: mut<Reports>): List<ParameterRule> | null {
     const count = rowCount(operation.parameters);
-    if (!problems.admitRows(count)) return null;
+    if (!problems.admitRows(count, reports)) return null;
     let result = createList<ParameterRule>();
     for (let position: uint32 = 0; position < count; position += 1) {
         const parameter = rowAt(operation.parameters, position);
@@ -38,18 +40,18 @@ function admitParameters(operation: ContractOperation, key: ModuleKey, problems:
 
 // The offsets rise, so each operation belongs to one declaration.
 export function admitContracts(contract: ModuleContract, key: ModuleKey, source: SourceText,
-    problems: mut<Problems>): List<ExternalRules> | null {
+    problems: mut<Problems>, reports: mut<Reports>): List<ExternalRules> | null {
     if (!contract.key.valid() || key.compare(contract.key) !== 0 || !validLabel(contract.revision)
         || source.content() !== contract.text) return problems.invalid(InputIssue.external(key));
     const count = rowCount(contract.operations);
-    if (!problems.admitRows(count)) return null;
+    if (!problems.admitRows(count, reports)) return null;
     let result = createList<ExternalRules>();
     for (let position: uint32 = 0; position < count; position += 1) {
         const operation = rowAt(contract.operations, position);
         if (!validOperation(operation, source) || (position > 0 && rowAt(result, position - 1).start >= operation.start)) {
             return problems.invalid(InputIssue.external(key));
         }
-        const parameters = admitParameters(operation, key, problems);
+        const parameters = admitParameters(operation, key, problems, reports);
         if (parameters === null) return null;
         const behavior = effects(operation, parameters);
         appendRow(result, new ExternalRules(contract.revision, operation.start, move(parameters), behavior));

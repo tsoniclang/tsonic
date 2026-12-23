@@ -1,5 +1,5 @@
 import { type Actual, actualValue, diagnosticCode, type Expected, expectedValue, productionName,
-    writtenName } from "../diagnostics/detail.js";
+    suppliedReason, writtenName } from "../diagnostics/detail.js";
 import type { Diagnostic, Diagnostics } from "../diagnostics/diagnostics.js";
 import type { Location } from "../diagnostics/location.js";
 import { move, type uint32 } from "../platform/core.js";
@@ -42,6 +42,7 @@ export class DiagnosticRow {
     readonly production: string | null;
     readonly expected: Expected | null;
     readonly actual: Actual | null;
+    readonly reason: string | null;
     readonly related: List<SiteRow>;
 
     constructor(diagnostic: Diagnostic) {
@@ -52,6 +53,7 @@ export class DiagnosticRow {
         this.production = productionName(detail);
         this.expected = expectedValue(detail);
         this.actual = actualValue(detail);
+        this.reason = suppliedReason(detail);
         this.related = siteRows(diagnostic.related);
     }
 }

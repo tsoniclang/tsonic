@@ -1,5 +1,5 @@
 import { Code, DiagnosticCode, type Decorator, type Difference, type ExpectedName, type FaultReport,
-    type Reference, type Unsupported, type Wanted } from "./detail.js";
+    type Reference, type Unavailable, type Unsupported, type Wanted } from "./detail.js";
 
 export const issueSYN01 = new DiagnosticCode("SYN01", 0);
 export const issueSYN02 = new DiagnosticCode("SYN02", 1);
@@ -37,6 +37,8 @@ export const issueLINK03 = new Code<Reference>("LINK03", 30);
 export const issueLINK04 = new Code<Reference>("LINK04", 31);
 export const issueLINK05 = new Code<Reference>("LINK05", 32);
 export const issueLINK06 = new Code<Reference>("LINK06", 33);
+export const issueLINK07 = new Code<Unavailable>("LINK07", 126);
+export const issueLINK09 = new Code<Reference>("LINK09", 128);
 export const issueCALL01 = new Code<Difference>("CALL01", 34);
 export const issueCALL02 = new Code<Difference>("CALL02", 35);
 export const issueCALL03 = new Code<Difference>("CALL03", 36);

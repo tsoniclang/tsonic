@@ -27,4 +27,6 @@ export class InputIssue implements ImplicitlyCopyable {
     static repeatedRoot(key: ModuleKey): InputIssue { return new InputIssue("IN07", "root", key, null); }
     static mapping(key: ModuleKey | null): InputIssue { return new InputIssue("IN08", "mappings", key, null); }
     static external(key: ModuleKey): InputIssue { return new InputIssue("IN09", "external", key, null); }
+    // Something was added after its time, or a second answer was given.
+    static late(field: string, key: ModuleKey | null): InputIssue { return new InputIssue("IN10", field, key, null); }
 }
