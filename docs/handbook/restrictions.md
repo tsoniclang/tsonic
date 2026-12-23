@@ -28,14 +28,14 @@ These depend on the object model of JavaScript, where anything can change while 
 | `number` | `int32`, `float64` and the other [number types](numbers.md) |
 | `bigint` | `int64` and `uint64`. There are no larger integers. |
 | `null` and `undefined` as two values | Both words mean [no value](absence.md) |
-| Object literals | A class and its constructor |
-| Structural typing | Two classes are different types. A class names the [interfaces](interfaces.md) it implements. |
+| Structural typing | Two classes are different types, and a class names the [interfaces](interfaces.md) it implements. [`has`](records.md#asking-for-fields) asks for fields, and so does a [bound](records.md#fields-as-a-bound). |
 | Class inheritance, `abstract`, `protected` | Interfaces, and fields that hold other objects |
 | Parameters that declare fields, as in `constructor(private x: T)` | Declare the field and set it |
-| Object types and tuples | A class |
+| Tuples | An [object without a class](records.md) |
+| Optional fields | A field with a type that has `null` |
 | Getters and setters | Methods, or a function that [returns a place](places.md) |
 | Optional and default parameters | [Overloads](overloads.md) |
-| Union of literal types, such as `"left" \| "right"` | A union of small classes |
+| Union of literal types, such as `"left" \| "right"` | A union of small classes, tested with [`switch`](unions.md#all-cases) |
 | Enums | A union of classes, or named constants |
 | Conditional and mapped types | Generics, overloads, [type functions](hkt.md) and [`comptime`](comptime.md) |
 | Assigning an object to share it | [`Shared<T>`](shared.md) |
@@ -49,7 +49,6 @@ These depend on the object model of JavaScript, where anything can change while 
 | Destructuring, spread and rest | Name the fields one by one |
 | `++` and `--` | `i += 1` |
 | Exponent `**`, unsigned shift `>>>`, `??=`, `&&=`, `\|\|=` | Write the operation in full |
-| Regular expressions | Functions of the platform |
 | Default exports, `export *` | Named exports and imports |
 | Static fields | Constants of the module |
 | Arrow functions with `*` | Functions and methods |
