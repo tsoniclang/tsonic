@@ -20,10 +20,14 @@ class Allowed implements ImplicitlyCopyable {
 
 // What a written value may depend on.
 export class Origins {
-    // Null until somebody has asked.
+    // Those of the slot in `result`. Null until somebody has asked.
     private own: List<Allowed> | null;
+    private result: SlotId | null;
 
-    constructor() { this.own = null; }
+    constructor() {
+        this.own = null;
+        this.result = null;
+    }
 
     // The first entry of a loan that must not come into this cell of the place. Null if there is none.
     refused(this: mut<Origins>, ledger: mut<Ledger>, call: Installation, place: Reached, cell: RegionId): Entry | null {
@@ -46,7 +50,8 @@ export class Origins {
     }
 
     prepare(this: mut<Origins>, ledger: mut<Ledger>, result: SlotId): void {
-        if (this.own !== null) return;
+        const before = this.result;
+        if (before !== null && before.same(result)) return;
         let rows = createList<Allowed>();
         const slot: Slot = ledger.body.rows.slots.at(result);
         const base = ledger.storage.slot(result);
@@ -59,6 +64,7 @@ export class Origins {
             appendRow(rows, new Allowed(cell, region));
         }
         this.own = move(rows);
+        this.result = result;
     }
 }
 

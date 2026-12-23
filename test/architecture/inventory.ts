@@ -84,7 +84,7 @@ export const portable = [
     "verify/frames.ts", "verify/handover.ts", "verify/holdings.ts", "verify/journal.ts", "verify/lists.ts",
     "verify/loans.ts", "verify/origins.ts", "verify/outcome.ts", "verify/ownership.ts",
     "verify/publish.ts", "verify/recording.ts", "verify/records.ts", "verify/release.ts", "verify/retention.ts",
-    "verify/rule.ts", "verify/scan.ts", "verify/scopes.ts", "verify/standing.ts", "verify/state.ts", "verify/storage.ts",
+    "verify/returns.ts", "verify/rule.ts", "verify/scan.ts", "verify/scopes.ts", "verify/standing.ts", "verify/state.ts", "verify/storage.ts",
     "verify/subjects.ts", "verify/suppliers.ts", "verify/supply.ts", "verify/supports.ts",
     "verify/suspension.ts", "verify/threads.ts", "verify/transport.ts", "verify/uses.ts", "verify/verify.ts",
     "verify/waiting.ts",

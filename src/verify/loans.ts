@@ -5,13 +5,13 @@ import type { Body } from "../core/body.js";
 import { ClosureBuild } from "../core/build.js";
 import { Call } from "../core/call.js";
 import { Test } from "../core/compute.js";
-import { Leave, Protect, ReturnExit, Start, Yield } from "../core/control.js";
-import { type Edge, wayLeft } from "../core/edge.js";
+import { Protect, Start, Yield } from "../core/control.js";
+import type { Edge } from "../core/edge.js";
 import { Inputs, resultOf } from "../core/inputs.js";
 import { rootScope, type ScopeId, type ScopeMark } from "../core/marks.js";
 import type { OperationId, OperationRow } from "../core/operation.js";
 import type { PlaceId } from "../core/place.js";
-import { Slot, type SlotId } from "../core/slot.js";
+import { isResult, Slot, type SlotId } from "../core/slot.js";
 import { Borrow, Copy, Move, Pin, Unpin, Write } from "../core/transfer.js";
 import { issueLOAN02, issueLOCK02, issueORIGIN02 } from "../diagnostics/codes.js";
 import { chargeFlow } from "../diagnostics/dimensions.js";
@@ -33,6 +33,7 @@ import { suspends } from "./outcome.js";
 import { enclosed, passed, persist, started } from "./retention.js";
 import { type Suppliers, wholeSlot } from "./suppliers.js";
 import type { Rule } from "./rule.js";
+import { givenBy, returnOf, Returns } from "./returns.js";
 import type { Scopes } from "./scopes.js";
 import type { Subject } from "./subjects.js";
 import { join, pooled, promised } from "./supply.js";
@@ -100,7 +101,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     private hooked: boolean;
     // Something can happen between a return and the end of the body. Then the return that waits is known.
     private readonly guarded: boolean;
-    private returned: OperationId | null;
+    private waiting: Returns;
 
     constructor(course: Course, scopes: Scopes, handover: mut<Handover>, fallible: Fallible, suppliers: Suppliers) {
         const body: borrow<Body> = course.body;
@@ -121,7 +122,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.hooks = createList<IdList<Slot>>();
         this.hooked = false;
         this.guarded = guards(body);
-        this.returned = null;
+        this.waiting = new Returns(body);
         for (let position: uint32 = 0; position < body.rows.scopes.count(); position += 1) {
             const found = cleaning(body, evidence, scopes.all(new Id<ScopeMark>(position)));
             if (found.count() !== 0) this.hooked = true;
@@ -331,13 +332,11 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     }
 
     private stored(place: PlaceId): boolean {
-        const result = this.body.result;
         const root = this.body.rows.places.at(place).root;
-        return result !== null && is<Id<Slot>>(root) && root.same(result);
+        return is<Id<Slot>>(root) && isResult(this.body.rows.slots.at(root));
     }
 
-    // A write into a filled loan goes through the loan, so this one installs the first loan. A return in a finalizer is the
-    // exception: it takes the place of the result that waits.
+    // A write into a filled loan goes through the loan, so this one installs the first loan.
     private fresh(this: mut<Loans>, held: Lending, reach: Reach): void {
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const cell = this.ledger.storage.cell(rowAt(reach.ends, position).region);
@@ -358,11 +357,11 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
 
     // Checks what the new value depends on.
     private admit(this: mut<Loans>, reach: Reach, value: SlotId, operation: OperationId): void {
-        const result = this.body.result;
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
-            const returned = result !== null && reach.direct() && this.ledger.rootOf(end.region).same(result);
-            if (result !== null && returned) this.origins.prepare(this.ledger, result);
+            const root = this.ledger.rootOf(end.region);
+            const returned = reach.direct() && isResult(this.body.rows.slots.at(root));
+            if (returned) this.origins.prepare(this.ledger, root);
             const cells = this.ledger.storage.all(end.region, reach.type, reach.content.owned());
             for (let next: uint32 = 0; next < rowCount(this.moved); next += 1) {
                 const call = new Installation(rowAt(this.moved, next), returned, reach.direct());
@@ -447,18 +446,11 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         }
     }
 
-    // The caller owns the result.
-    private returns(slot: SlotId, edge: Edge): boolean {
-        const result = this.body.result;
-        if (result === null || !slot.same(result) || !edge.way.same(wayLeft)) return false;
-        const operation = this.body.rows.operations.at(edge.operation).operation;
-        return is<Leave>(operation) && is<ReturnExit>(operation.exit);
-    }
-
     // The slots end one after the other. The hook of an owner is the last use of its loans.
     leave(this: mut<Loans>, held: Lending, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
-        const result = this.body.result;
-        if (this.guarded && result !== null && scope.same(rootScope()) && this.returns(result, edge)) {
+        // The caller owns this one.
+        const result = givenBy(this.body, edge);
+        if (this.guarded && result !== null && scope.same(rootScope())) {
             this.blame.waited(this.ledger, held, result, edge.operation);
         }
         if (!this.hooked) return true;
@@ -467,7 +459,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         this.ledger.work += count;
         for (let position: uint32 = 0; position < count; position += 1) {
             const slot = rowAt(this.hooks, scope.position).at(position);
-            if (this.returns(slot, edge)) continue;
+            if (result !== null && slot.same(result)) continue;
             this.blame.endings.until(this.scopes.rank(slot));
             const region = this.ledger.storage.slot(slot);
             const cells = this.ledger.cleaned(held, region, this.body.rows.slots.at(slot).type);
@@ -486,7 +478,8 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
 
     arrive(this: mut<Loans>, held: mut<Lending>, protect: OperationId, waiting: Departing, reports: mut<Reports>): boolean {
         const edge = waiting.edge;
-        if (edge !== null && waiting.slot !== null && !waiting.failing) this.returned = edge.operation;
+        const slot = waiting.slot;
+        if (edge !== null && slot !== null && !waiting.failing) this.waiting.wait(slot, edge.operation);
         return true;
     }
 
@@ -495,12 +488,11 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     }
 
     // The result was needed up to this point.
-    abandon(this: mut<Loans>, held: mut<Lending>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
-        const result = this.body.result;
-        const returned = this.returned;
-        if (result === null || returned === null || this.scopes.builds || this.returns(result, edge)) return true;
-        this.blame.waited(this.ledger, held, result, returned);
-        const cells = this.ledger.storage.ofSlot(result);
+    abandon(this: mut<Loans>, held: mut<Lending>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean {
+        const returned = this.waiting.of(slot);
+        if (returned === null || this.scopes.builds) return true;
+        this.blame.waited(this.ledger, held, slot, returned);
+        const cells = this.ledger.storage.ofSlot(slot);
         this.clear(held, cells);
         return this.charge(edge.operation, reports);
     }
@@ -509,9 +501,9 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
     // only on what the caller has lent.
     private outliving(this: mut<Loans>, operation: OperationId): SetId<Region> {
         let kept = noMembers<Region>();
-        const result = this.body.result;
-        const row = this.body.rows.operations.at(operation).operation;
-        if (result === null || !is<Leave>(row) || !is<ReturnExit>(row.exit)) return kept;
+        const exit = returnOf(this.body, operation);
+        const result: SlotId | null = exit === null ? null : exit.value;
+        if (result === null) return kept;
         const cells = this.ledger.storage.ofSlot(result);
         for (let position: uint32 = 0; position < cells.count(); position += 1) {
             kept = this.ledger.supports.cells.add(kept, cells.at(position));

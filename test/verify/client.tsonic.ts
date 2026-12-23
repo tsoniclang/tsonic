@@ -2,13 +2,13 @@ import { Id } from "../../src/base/id.js";
 import { Arena } from "../../src/base/arena.js";
 import { IdList } from "../../src/base/id-list.js";
 import type { Block } from "../../src/core/block.js";
-import type { Body } from "../../src/core/body.js";
+import { type Body, Result } from "../../src/core/body.js";
 import { Builder } from "../../src/core/builder.js";
 import { ArrayBuild, Begin, Capture, ClosureBuild, Complete } from "../../src/core/build.js";
 import { BuiltInTarget, builtLock, builtShared, Call, type Target, ValueTarget } from "../../src/core/call.js";
 import { Arithmetic, Test } from "../../src/core/compute.js";
 import type { Constant, ConstantId } from "../../src/core/constant.js";
-import { Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, returnExit, Scope, Start, ThrowExit, Yield } from "../../src/core/control.js";
+import { Await, BreakExit, Choose, ContinueExit, Finalizer, Handler, Leave, Loop, Protect, ReturnExit, Scope, Start, ThrowExit, Yield } from "../../src/core/control.js";
 import { type BodyId, ClosureKey, type ClosureId, type ExternalId, ExternalKey, type InstanceId, InstanceKey } from "../../src/core/key.js";
 import { Field } from "../../src/core/layout.js";
 import type { LoopMark, ScopeMark } from "../../src/core/marks.js";
@@ -285,7 +285,7 @@ export class Draft {
     current: IdList<OperationRow>;
     taken: IdList<Taken>;
     captures: IdList<Capture>;
-    result: SlotId | null;
+    result: Result | null;
     // The place that the next operation uses.
     root: SlotId;
     steps: IdList<Step>;
@@ -327,7 +327,8 @@ export function input(draft: mut<Draft>, type: uint32, content: string): void {
 }
 
 export function result(draft: mut<Draft>, type: uint32, content: string): void {
-    draft.result = draft.builder.result(typeAt(type), modeOf(content));
+    draft.builder.result(typeAt(type), modeOf(content));
+    draft.result = new Result(typeAt(type), modeOf(content));
 }
 
 export function local(draft: mut<Draft>, type: uint32, scope: uint32, content: string): void {
@@ -549,7 +550,10 @@ export function protect(draft: mut<Draft>, body: uint32, error: uint32, handler:
     draft.add(new Protect(inside, first, second));
 }
 
-export function leaveReturn(draft: mut<Draft>): void { draft.add(new Leave(returnExit)); }
+export function leaveReturn(draft: mut<Draft>, value: uint32 | null): void {
+    const exit = new ReturnExit(value === null ? null : slotAt(value));
+    draft.add(new Leave(exit));
+}
 export function leaveBreak(draft: mut<Draft>, mark: uint32): void { draft.add(new Leave(new BreakExit(new Id<LoopMark>(mark)))); }
 export function leaveContinue(draft: mut<Draft>, mark: uint32): void { draft.add(new Leave(new ContinueExit(new Id<LoopMark>(mark)))); }
 export function leaveThrow(draft: mut<Draft>, error: uint32): void { draft.add(new Leave(new ThrowExit(slotAt(error)))); }

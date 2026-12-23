@@ -4,7 +4,7 @@ import { IdList } from "../base/id-list.js";
 import { PairIndex } from "../base/pair-index.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
-import { Protect, ReturnExit, Start } from "../core/control.js";
+import { Protect, Start } from "../core/control.js";
 import type { Edge } from "../core/edge.js";
 import { Inputs, resultOf } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
@@ -29,7 +29,7 @@ import type { Rule } from "./rule.js";
 import { wholeSlot } from "./suppliers.js";
 import { declaration } from "./threads.js";
 import type { Transport } from "./transport.js";
-import { passage, type Departing } from "./waiting.js";
+import type { Departing } from "./waiting.js";
 
 // The value is in its slot, and the body has not waited since then.
 class Stored implements ImplicitlyCopyable {
@@ -385,9 +385,8 @@ export class Suspension implements Rule<Slot, Mark>, Merge<Slot, Mark> {
     }
 
     // The result that has waited is not needed any more.
-    abandon(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
-        const slot = this.body.result;
-        if (slot !== null && !is<ReturnExit>(passage(this.body, edge, false).exit)) facts.set(slot, null);
+    abandon(this: mut<Suspension>, facts: mut<Facts<Slot, Mark>>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean {
+        facts.set(slot, null);
         return true;
     }
 

@@ -14,6 +14,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/arrival | The release order of the fields of an unfinished object | Named owners |
 | verify/release | What one owner contributes to an edge, the release before a write, MOVE02 on an edge, and FINISH02 | When an edge exists |
 | verify/standing | For each scope the owners that are there and the list from each one to the end | What an owner contributes |
+| verify/returns | Which slot a return gives to the caller, and what stored the results that wait | When a result is released |
 | verify/scopes | The slots of each scope, and those with a release in the order of release | The state |
 | verify/lists | Release steps and lists, each stored once. A list is a step in front of another list | Their order |
 | verify/holdings | Reading and changing the state of a subject and its parts, and the first hole | Findings |
@@ -119,7 +120,7 @@ A slot has a release if its type is not implicitly copyable and it is not a loan
 2. Temporaries of a scope are released before its named owners. A temporary belongs to the scope of its full expression. Temporaries are released in reverse order of acquisition. This is the order of the last operation that fills each, in the order of the walk. A temporary that both arms of a choice fill comes after the ones inside the arms.
 3. Only the fields of an open object can arrive in an order that depends on the path. See below.
 
-The result slot has no release on a `ReturnExit`: the caller owns it. On other edges it is released in the order of its slot. A slot that a closure captured has none: the closure owns it. Inputs that are owned belong to the root scope and are declared before all locals.
+The result slot that a `ReturnExit` names has no release on this edge: the caller owns it. On other edges a result slot is released in the order of its slot. A slot that a closure captured has none: the closure owns it. Inputs that are owned belong to the root scope and are declared before all locals.
 
 | State at the edge | Step |
 | --- | --- |
@@ -131,7 +132,7 @@ A type that must be finished has no release. If such a slot is `Full` or `Maybe`
 
 **Only what has changed.** A scope with many owners can have many exits, and most owners have the same state on all of them. `verify/standing` keeps for each scope the owners that contribute something, with the list from each one to the end of the scope. For an edge out of the scope:
 
-1. `flow/facts` has a log of the keys that were changed, by a rule, a join or an undo. The owners in it since the last time are looked at again. So are those whose contribution depends on the edge or is a finding: the result slot, a value with a hole, an unfinished object, a type that must be finished, and the receiver of a `@finish` method.
+1. `flow/facts` has a log of the keys that were changed, by a rule, a join or an undo. The owners in it since the last time are looked at again. So are those whose contribution depends on the edge or is a finding: a result slot, a value with a hole, an unfinished object, a type that must be finished, and the receiver of a `@finish` method.
 2. They are looked at in the order of release, so the findings are the same as if all owners were looked at.
 3. The lists are made again from the last owner in the order of release whose contribution is another one, up to the first owner. The lists behind it stay.
 
@@ -410,7 +411,7 @@ A prepared place has a root and a run of steps in the body pool. Evaluate a comp
 
 ### Construction
 
-The grammar rejects field initializers in a class declaration (SYN03). A class with fields must have a constructor (FIELD01). An explicit constructor is a callable returning an owned instance of its class. It takes its written parameters. The caller uses an ordinary direct call. Inside the constructor the result slot is the root of `this`. Start with `Begin(result, type)`. For `this.f = value` the destination is the result with the field step for `f`. While installing a loan field stop at that cell. A normal return is only `Leave(ReturnExit)`: a finalizer can still write fields. An implicit return uses the closing brace. A fieldless default construction needs only `Begin` and `Complete` on its temporary at the use. No invented declaration enters the instance queue.
+The grammar rejects field initializers in a class declaration (SYN03). A class with fields must have a constructor (FIELD01). An explicit constructor is a callable returning an owned instance of its class. It takes its written parameters. The caller uses an ordinary direct call. Inside the constructor the result slot is the root of `this`. Start with `Begin(result, type)`. For `this.f = value` the destination is the result with the field step for `f`. While installing a loan field stop at that cell. Each return names this slot, and a normal one is only the `Leave`: a finalizer can still write fields. An implicit return uses the closing brace. A fieldless default construction needs only `Begin` and `Complete` on its temporary at the use. No invented declaration enters the instance queue.
 
 The last field can arrive long before the return. The verifier decides when the object has a whole-object release. A failing edge out of construction never transfers the result to the caller.
 

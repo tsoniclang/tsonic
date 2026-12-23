@@ -77,7 +77,7 @@ class Calls implements Rule<Slot, NoFact>, Merge<Slot, NoFact> {
         return true;
     }
 
-    abandon(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, scope: ScopeId, edge: Edge, reports: mut<Reports>): boolean {
+    abandon(this: mut<Calls>, facts: mut<Facts<Slot, NoFact>>, scope: ScopeId, edge: Edge, slot: SlotId, reports: mut<Reports>): boolean {
         return true;
     }
 

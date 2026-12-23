@@ -18,6 +18,12 @@ export function describe(client) {
 const parts = ["body", "handler", "finalizer", "step", "yes", "no"];
 const list = place => typeof place === "number" ? [place] : place;
 
+// The slot that a return names. Without one of its own that is the first result slot, or null.
+export function returned(body, row) {
+    const first = body.slots.findIndex(({ kind }) => kind === "result");
+    return row.value ?? (first < 0 ? null : first);
+}
+
 // Bodies as plain objects. A slot is { kind, type, scope }, a place is a slot or [slot, ...fields], and a block is a list of
 // operations. A body without a result gets the return at its end, as lowering writes it, except if it is `open`.
 export function build(client, known, body) {
@@ -84,7 +90,7 @@ export function build(client, known, body) {
         start: () => client.starts(draft),
         yield: row => client.yields(draft, row.value),
         await: row => client.awaits(draft, row.to ?? null, row.task),
-        return: () => client.leaveReturn(draft),
+        return: row => client.leaveReturn(draft, returned(body, row)),
         break: row => client.leaveBreak(draft, row.mark),
         continue: row => client.leaveContinue(draft, row.mark),
         throw: row => client.leaveThrow(draft, row.error),
@@ -115,7 +121,8 @@ export function random(seed) {
 
 // A seed always gives the same body. Slots are used inside their scope only. Instance 0 always ends normally, instance 1 can
 // also fail, and instance 2 fails always. If the body builds an object, slot 0 is that object. A `simple` body has no value that
-// must be finished. A `guarded` body has protected regions, and slot 0 can be a result that each return stores.
+// must be finished. A `guarded` body has protected regions, and slot 0 can be the result slot of the returns outside of a finalizer.
+// Those in a finalizer have one of their own.
 export function generate(seed, simple = false, guarded = false) {
     const next = random(seed), below = count => next() % count, chance = percent => below(100) < percent;
     const pick = items => items[below(items.length)];
@@ -204,7 +211,7 @@ export function generate(seed, simple = false, guarded = false) {
         if (form === 0) { into.push(row); return; }
         const mark = body.scopes++;
         row.pending = add("pending", failure, mark);
-        row.finalizer = arm(view);
+        row.finalizer = arm({ ...view, result: { slot: null } });
         into.push({ kind: "scope", mark, body: [row] });
     }
     function leave(into, view) {
@@ -216,14 +223,17 @@ export function generate(seed, simple = false, guarded = false) {
         else if (chance(40)) end(into, view);
     }
     function end(into, view) {
-        if (returns) into.push({ kind: "write", value: value(into, view, first), to: 0 });
-        into.push({ kind: "return" });
+        if (returns) {
+            const from = value(into, view, first), result = view.result;
+            result.slot ??= add("result", first, 0);
+            into.push({ kind: "write", value: from, to: result.slot }, { kind: "return", value: result.slot });
+        } else into.push({ kind: "return" });
     }
     const arm = view => {
         const mark = body.scopes++;
         return [{ kind: "scope", mark, body: block({ ...view, depth: view.depth - 1, scope: mark }) }];
     };
-    const names = returns ? [1, 2] : [0, 1, 2], root = { scope: 0, names, loops: [], errors: [], depth: 3 };
+    const names = returns ? [1, 2] : [0, 1, 2], root = { scope: 0, names, loops: [], errors: [], depth: 3, result: { slot: 0 } };
     if (building) body.operations.push({ kind: "begin", to: 0 });
     body.operations.push(...block(root), ...block(root));
     end(body.operations, root);

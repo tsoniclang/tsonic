@@ -367,12 +367,14 @@ function guards(first, kind = "result") {
         return Object.assign(outer, { row });
     };
     const make = type => { const to = add("temporary", type); return [{ kind: "call", to, instance: 0, inputs: [] }, to]; };
-    const give = () => { const [row, value] = make(first); return [row, { kind: "write", to: 0, value }, { kind: "return" }]; };
+    // Inside a finalizer the return has a result slot of its own.
+    const give = (to = 0) => { const [row, value] = make(first); return [row, { kind: "write", to, value }, { kind: "return", value: to }]; };
+    const late = () => give(add("result", first));
     const loop = body => ({ kind: "loop", mark: 0, step: [], body: [scope(body)] }), leave = { kind: "break", mark: 0 };
     const fail = instance => ({ kind: "call", instance, inputs: [] }), when = (yes, no = []) => ({ kind: "choose", test: 1, yes, no });
     const throws = () => { const error = add("temporary", 0); return [{ kind: "set", to: error }, { kind: "throw", error }]; };
     const run = (...operations) => { const body = { ...rest, operations }; return { ...check(body, instances), body }; };
-    return { slots, add, guard, make, give, loop, leave, fail, when, throws, run };
+    return { slots, add, guard, make, give, late, loop, leave, fail, when, throws, run };
 }
 
 test("a result that a finalizer replaces or abandons is released once", () => {
@@ -387,25 +389,26 @@ test("a result that a finalizer replaces or abandons is released once", () => {
     compare(body, {}, "abandoned by a break");
 
     // try { return new T(); } finally { return new T(); }
-    const other = guards(1), second = other.guard({ body: other.give(), last: other.give() }), both = other.run(second);
+    const other = guards(1), second = other.guard({ body: other.give(), last: other.late() }), both = other.run(second);
     assert.deepEqual(both.finds, []);
-    assert.deepEqual(plain(both.answer, both.body).previous(second.row.finalizer[0].body[1].id), [{ flag: null, plain: false, place: [0] }]);
+    const lists = plain(both.answer, both.body), [, write, end] = second.row.finalizer[0].body;
+    assert.deepEqual(lists.previous(write.id), []);
+    assert.deepEqual(lists.exit(second.mark, end.id, "left"), [{ flag: null, plain: false, place: [0] }]);
     compare(both.body, {}, "replaced");
 });
 
 test("a result that has to be finished cannot be abandoned", () => {
-    for (const [name, last] of Object.entries({ break: ({ leave }) => [leave], throw: ({ throws }) => throws(), return: ({ give }) => give(),
+    for (const [name, last] of Object.entries({ break: ({ leave }) => [leave], throw: ({ throws }) => throws(), return: ({ late }) => late(),
         call: ({ fail }) => [fail(1)] })) {
         const it = guards(7), region = it.guard({ body: it.give(), last: last(it) }), { finds } = it.run(it.loop([region]), ...it.give());
-        const stored = region.row.body[0].body[1].id, inside = region.row.finalizer[0].body, at = inside.at(name === "return" ? 1 : -1).id;
+        const stored = region.row.body[0].body[1].id, inside = region.row.finalizer[0].body, at = inside.at(-1).id;
         assert.deepEqual(finds, ["FINISH02 " + at + " " + stored], name);
     }
-    // The second value fails to come, so the first one is abandoned.
-    const it = guards(7), { slots } = it, value = it.add("temporary", 7), next = { kind: "call", to: value, instance: 1, inputs: [] };
-    const region = it.guard({ body: it.give(), last: [next, { kind: "write", to: 0, value }, { kind: "return" }] }), { finds } = it.run(region);
+    // The second value can fail to come. The first one is abandoned on both edges.
+    const it = guards(7), value = it.add("temporary", 7), to = it.add("result", 7), next = { kind: "call", to: value, instance: 1, inputs: [] };
+    const region = it.guard({ body: it.give(), last: [next, { kind: "write", to, value }, { kind: "return", value: to }] }), { finds } = it.run(region);
     const stored = region.row.body[0].body[1].id;
-    assert.deepEqual(finds, [next.id, next.id + 1].map(at => "FINISH02 " + at + " " + stored).sort());
-    assert.ok(slots.length > 3);
+    assert.deepEqual(finds, [next.id, next.id + 2].map(at => "FINISH02 " + at + " " + stored).sort());
 });
 
 test("only the edge that still has an owner is a finding after a finalizer", () => {
@@ -419,7 +422,7 @@ test("only the edge that still has an owner is a finding after a finalizer", () 
 test("a finalizer inside a finalizer keeps the results apart", () => {
     // try { return a; } finally { try { if (c) return b; } finally { note(); } }
     for (const type of [1, 7]) {
-        const it = guards(type), inner = it.guard({ body: [it.when(it.give())], last: [it.fail(0)] });
+        const it = guards(type), inner = it.guard({ body: [it.when(it.late())], last: [it.fail(0)] });
         const { finds, body } = it.run(it.guard({ body: it.give(), last: [inner] }));
         assert.equal(finds.length, type === 1 ? 0 : 1);
         if (type === 1) compare(body, {}, "nested");
@@ -487,7 +490,7 @@ test("many edges into one finalizer, and many finalizers around one edge, cost l
 function compare(body, seen, name) {
     const actual = check(body, instances), wanted = owners(body, instances), stores = new Set();
     // Two returns with the same state wait together. The finding names one of them.
-    each(body.operations, ({ kind, to, id }) => { if (kind === "write" && to === 0 && body.slots[0].kind === "result") stores.add(String(id)); });
+    each(body.operations, ({ kind, to, id }) => { if (kind === "write" && body.slots[to]?.kind === "result") stores.add(String(id)); });
     const one = item => { const [code, at, related] = item.split(" "); return code === "FINISH02" && stores.has(related) ? code + " " + at + " result" : item; };
     for (const answer of [actual, wanted]) answer.finds = [...new Set(answer.finds.map(one))].sort();
     // It is not known which fields are there together. So an object can seem complete, or a field alone, that never is.

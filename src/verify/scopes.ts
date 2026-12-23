@@ -8,7 +8,7 @@ import { resultOf } from "../core/inputs.js";
 import type { ScopeId } from "../core/marks.js";
 import type { OperationRow } from "../core/operation.js";
 import { Origin, roleClosing } from "../core/origin.js";
-import { CaptureSlot, Slot, type SlotId, temporarySlot, SlotUse } from "../core/slot.js";
+import { CaptureSlot, isResult, Slot, type SlotId, temporarySlot, SlotUse } from "../core/slot.js";
 import { Write } from "../core/transfer.js";
 import { type borrow, Error, is, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
@@ -70,8 +70,7 @@ export class Scopes {
             const id = new Id<OperationRow>(row);
             const operation = body.rows.operations.at(id).operation;
             if (is<Scope>(operation)) this.operations.replace(operation.mark.position, row + 1);
-            const result = body.result;
-            if (is<Begin>(operation) && result !== null && operation.result.same(result)) this.builds = true;
+            if (is<Begin>(operation) && isResult(body.rows.slots.at(operation.result))) this.builds = true;
             const slot = filled(body, id);
             if (slot === null) continue;
             this.fillers.replace(slot.position, row + 1);

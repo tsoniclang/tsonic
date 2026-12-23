@@ -1,9 +1,10 @@
+import { IdList } from "../base/id-list.js";
 import { Uint32Vector } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import { type Exit, Leave, ThrowExit } from "../core/control.js";
 import { Edge, wayClosed, wayFailed, wayLeft, wayReleased } from "../core/edge.js";
 import type { OperationId } from "../core/operation.js";
-import type { SlotId } from "../core/slot.js";
+import type { Slot, SlotId } from "../core/slot.js";
 import type { Delta } from "../flow/deltas.js";
 import { type borrow, Error, type ImplicitlyCopyable, is, move, type mut, type owned, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
@@ -92,6 +93,8 @@ export class Waiting {
     // The last member of each group, and one more than the member before each one.
     private lasts: Uint32Vector;
     private links: Uint32Vector;
+    // The slots that the returns name, each once.
+    results: IdList<Slot>;
     // The body is being closed on one of the edges.
     closing: boolean;
     work: uint32;
@@ -100,6 +103,7 @@ export class Waiting {
         this.waits = createList<Wait>();
         this.lasts = new Uint32Vector(0xffff_ffff);
         this.links = new Uint32Vector(0xffff_ffff);
+        this.results = new IdList<Slot>();
         this.closing = false;
         this.work = 0;
     }
@@ -126,10 +130,20 @@ export class Waiting {
         return null;
     }
 
+    private name(this: mut<Waiting>, slot: SlotId): void {
+        for (let position: uint32 = 0; position < this.results.count(); position += 1) {
+            if (this.results.at(position).same(slot)) return;
+        }
+        this.results.append(slot);
+    }
+
     add<K, V>(this: mut<Waiting>, wait: Wait, states: List<Delta<K, V>>): void {
         const position = rowCount(this.waits);
         const group = this.groupOf(wait, states);
         if (wait.departing.closing) this.closing = true;
+        const slot = wait.departing.slot;
+        if (slot !== null && !wait.departing.failing) this.name(slot);
+        this.work += this.results.count();
         appendRow(this.waits, wait);
         this.links.append(group === null ? 0 : this.lasts.at(group) + 1);
         if (group === null) this.lasts.append(position);

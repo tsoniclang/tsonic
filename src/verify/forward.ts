@@ -236,7 +236,10 @@ export class Forward<K, V> {
                 const finalizer = frame.protect.finalizer;
                 if (finalizer === null || !frame.part.same(guardFinalizer)) continue;
                 const scope = course.body.rows.slots.at(finalizer.pending).scope;
-                if (!rule.abandon(this.facts, scope, way.edge, reports)) return false;
+                for (let position: uint32 = 0; position < frame.waiting.results.count(); position += 1) {
+                    const slot = frame.waiting.results.at(position);
+                    if (!rule.abandon(this.facts, scope, way.edge, slot, reports)) return false;
+                }
             }
         }
         if (jumping) throw new Error("Jump out of a loop that is not open");
@@ -290,7 +293,8 @@ export class Forward<K, V> {
         if (finalizer === null) throw new Error("Nothing holds the edge");
         const state = kept(course, frame, this.facts, reports);
         if (state === null) return false;
-        const returned = is<ReturnExit>(way.exit) ? course.body.result : null;
+        const exit = way.exit;
+        const returned = is<ReturnExit>(exit) ? exit.value : null;
         const departing = new Departing(way.edge, way.failing ? finalizer.pending : returned, way.failing, way.closing, true);
         appendRow(this.waits, new Wait(position, departing, this.purpose.recording, shadow, state));
         return true;

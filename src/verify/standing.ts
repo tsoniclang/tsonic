@@ -4,13 +4,14 @@ import { OrderedPositions } from "../base/order.js";
 import { Uint32Vector, zeros } from "../base/uint32-vector.js";
 import type { Body } from "../core/body.js";
 import type { ScopeId, ScopeMark } from "../core/marks.js";
-import type { Slot, SlotId } from "../core/slot.js";
+import { isResult, type Slot, type SlotId } from "../core/slot.js";
 import { move, type mut, type uint32 } from "../platform/core.js";
 import { appendRow, createList, editRow, type List, rowAt } from "../platform/list.js";
 import { stateOf } from "./holdings.js";
 import { type ListId, type ListRow, noReleases } from "./lists.js";
 import type { Holdings, Records } from "./records.js";
 import { admitted, contribution, given, type Request, terminal } from "./release.js";
+import { returnOf } from "./returns.js";
 import type { Scopes } from "./scopes.js";
 import { present, unfinished } from "./state.js";
 import type { SubjectId } from "./subjects.js";
@@ -118,9 +119,8 @@ export class Standing {
         if (!admitted(records, 1 + records.subjects.parts(subject), call)) return null;
         const own = given(records, subject, call.edge) ? noReleases() : contribution(records, held, subject, call);
         if (own === null) return null;
-        const result = records.body.result;
         const varies = own.same(noReleases()) || state.same(unfinished()) || terminal(records, subject)
-            || (result !== null && result.same(slot));
+            || isResult(records.body.rows.slots.at(slot));
         if (varies) this.ask(slot, call.scope);
         return own;
     }
@@ -176,7 +176,8 @@ export class Standing {
 
     // A release has failed after a return. The list of the return itself has everything except the result.
     private undelivered(records: mut<Records>, held: Holdings, call: mut<Request>): ListId | null {
-        const result = records.body.result;
+        const exit = returnOf(records.body, call.edge.operation);
+        const result: SlotId | null = exit === null ? null : exit.value;
         if (result === null || !records.body.rows.slots.at(result).scope.same(call.scope)) return noReleases();
         const subject = records.subjects.slot(result);
         const there = present(stateOf(records.subjects, held, subject));

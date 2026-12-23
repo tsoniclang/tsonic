@@ -15,7 +15,7 @@ import { PassingMode, type TypeId } from "../types/type-rows.js";
 import type { Selected } from "../typing/targets.js";
 import type { ProgramRows } from "./program.js";
 
-// The body has the receiver before the written inputs and the constructed value in its result slot.
+// The body has the receiver before the written inputs and gives the constructed value.
 function signature(headers: Headers, type: TypeId, body: Body, rows: mut<ProgramRows>): CallSignature {
     const types = headers.types();
     const count = body.inputs.count;
@@ -24,9 +24,9 @@ function signature(headers: Headers, type: TypeId, body: Body, rows: mut<Program
         const input = body.rows.slots.at(body.rows.pool.at(body.inputs, i));
         inputs.append(rows.inputs.add(new Input(input.type, input.content)));
     }
-    const slot = body.result;
-    const result = slot === null ? types.resultType(type) : body.rows.slots.at(slot).type;
-    const mode = slot === null ? new PassingMode(types.resultBinding(type).access) : body.rows.slots.at(slot).content;
+    const given = body.result;
+    const result = given === null ? types.resultType(type) : given.type;
+    const mode = given === null ? new PassingMode(types.resultBinding(type).access) : given.content;
     return new CallSignature(rows.pool.run(inputs), result, mode, types.resultBindingId(type));
 }
 
