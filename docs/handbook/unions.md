@@ -37,7 +37,7 @@ Any types: classes, numbers, strings, functions, `null`. Members do not need a c
 function test(value: int32 | float64): int32 {
     return is<int32>(value) ? 1 : 2;
 }
-// ---
+
 export function kind(whole: boolean): int32 {
     if (whole) return test(int32(3));
     return test(float64(3));

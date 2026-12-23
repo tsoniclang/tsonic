@@ -32,6 +32,7 @@ class Pair<A, B> {
     constructor(first: owned<A>, second: owned<B>) { this.first = move(first); this.second = move(second); }
 }
 
+// ---
 type Entry = Pair<int32, string> | Pair<int32, boolean> | Pair<string, boolean> | null;
 
 function group(entry: Entry): int32 {
@@ -39,7 +40,7 @@ function group(entry: Entry): int32 {
     if (is<Pair<int32, _>>(entry)) return 2;
     return 3;
 }
-// ---
+
 export function a(): int32 { return group(new Pair<int32, boolean>(1, true)); }
 export function b(): int32 { return group(null); }
 export function c(): int32 { return group(new Pair<string, boolean>("x", true)); }
@@ -60,7 +61,7 @@ function project<T>(value: T | int32): int32 {
     if (is<T>(value)) return 0;
     return value;             // only int32 is left
 }
-// ---
+
 export function first(x: boolean): int32 { return project<boolean>(x); }
 export function second(n: int32): int32 { return project<string>(n); }
 ```

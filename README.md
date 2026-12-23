@@ -55,6 +55,8 @@ This repository has these folders:
 | [`docs/guide`](docs/README.md) | working on the compiler and calling it from a program |
 | [`spec/current`](spec/current/README.md) | the specification and its decisions |
 | [`src`](src/) | the source |
+| [`command`](command/) | the command line of every target |
+| [`launcher`](launcher/README.md) | the npm package `tsonic`, which starts the command of a target |
 | [`bootstrap`](bootstrap/) | the compiler that builds the first version of this one |
 | [`test`](test/) | the tests |
 

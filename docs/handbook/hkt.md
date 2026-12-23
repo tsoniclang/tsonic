@@ -42,7 +42,7 @@ function complete(given: Server<Partly>): Server<Whole> {
 export function example(): int32 {
     return complete(new Server<Partly>(null, false)).port;
 }
-// ---
+
 export function done(): boolean { return complete(new Server<Partly>(null, null)).secure; }
 ```
 

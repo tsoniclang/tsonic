@@ -115,7 +115,7 @@ class Camera {
 }
 
 function same(a: Camera, b: Camera): boolean { return a === b; }
-// ---
+
 export function first(): boolean { const c = new Camera(); return same(c, c); }
 export function second(): boolean { const c = new Camera(); const d = new Camera(); return same(c, d); }
 ```

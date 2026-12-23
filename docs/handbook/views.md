@@ -78,7 +78,7 @@ class Span {
 function between(a: int32, b: int32): origins<Span, { low: a; high: b }> {
     return new Span(a, b);
 }
-// ---
+
 export function first(): int32 { const a = 6; const b = 9; const s = between(a, b); return s.low; }
 export function second(): int32 { const a = 6; const b = 9; const s = between(a, b); return s.high; }
 ```

@@ -83,7 +83,7 @@ function next<Fast extends comptime<boolean>>(n: int32): int32 {
 }
 
 export function example(): int32 { return next<true>(0); }
-// ---
+
 export function other(): int32 { return next<false>(0); }
 ```
 
