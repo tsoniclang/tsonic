@@ -122,14 +122,15 @@ export function random(seed) {
 // A seed always gives the same body. Slots are used inside their scope only. Instance 0 always ends normally, instance 1 can
 // also fail, and instance 2 fails always. If the body builds an object, slot 0 is that object. A `simple` body has no value that
 // must be finished. A `guarded` body has protected regions, and slot 0 can be the result slot of the returns outside of a finalizer.
-// Those in a finalizer have one of their own.
-export function generate(seed, simple = false, guarded = false) {
+// Those in a finalizer have one of their own. A `waiting` body is that of a task or a sequence, and has suspensions in place of
+// loans. It is never a constructor or a terminal method.
+export function generate(seed, simple = false, guarded = false, waiting = false) {
     const next = random(seed), below = count => next() % count, chance = percent => below(100) < percent;
     const pick = items => items[below(items.length)];
-    const building = chance(45), returns = guarded && !building && chance(60), terminal = !simple && !building && !returns && chance(15), most = simple ? 7 : failure;
+    const building = chance(45) && !waiting, returns = guarded && !building && chance(60), terminal = !simple && !building && !returns && chance(15) && !waiting, most = simple ? 7 : failure;
     const first = building ? pick(simple ? [3, 4, 4, 5, 6, 10, 10] : [2, 3, 4, 5, 6, 8, 10]) : terminal ? 8 : below(most);
     const slots = [{ kind: building || returns ? "result" : "input", type: first }, { kind: "input", type: below(most) }, { kind: "input", type: 0 }];
-    const body = { slots, scopes: 1, loops: 0, operations: [], building, terminal };
+    const body = { slots, scopes: 1, loops: 0, operations: [], building, terminal, waiting };
     const add = (kind, type, scope) => slots.push({ kind, type, scope }) - 1;
     const typeOf = ([slot, ...fields]) => fields.reduce((type, field) => types[type].fields[field], slots[slot].type);
 
@@ -173,9 +174,15 @@ export function generate(seed, simple = false, guarded = false) {
         const known = places(view).filter(place => !terminal || place[0] !== 0 || place.length > 1), own = known.filter(place => place[0] === 0), to = pick(building && chance(60) ? own : known);
         into.push({ kind: "write", value: value(into, view, typeOf(to)), to });
     }
+    const sequence = waiting && chance(50);
+    function suspend(into, view) {
+        if (sequence) into.push({ kind: "yield", value: value(into, view, 0) });
+        else into.push({ kind: "await", task: value(into, view, 1), to: chance(50) ? add("temporary", below(most), view.scope) : null });
+    }
     function statement(into, view) {
         const kind = view.depth === 0 ? below(guarded ? 11 : 9) : below(guarded ? 21 : 15);
-        if (kind > (view.depth === 0 ? 8 : 17)) leave(into, view);
+        if (waiting && [2, 7].includes(kind)) suspend(into, view);
+        else if (kind > (view.depth === 0 ? 8 : 17)) leave(into, view);
         else if (kind > 14) region(into, view);
         else if (kind === 0) view.names.push(add("local", below(most), view.scope));
         else if (kind < 5) store(into, view);
@@ -234,6 +241,7 @@ export function generate(seed, simple = false, guarded = false) {
         return [{ kind: "scope", mark, body: block({ ...view, depth: view.depth - 1, scope: mark }) }];
     };
     const names = returns ? [1, 2] : [0, 1, 2], root = { scope: 0, names, loops: [], errors: [], depth: 3, result: { slot: 0 } };
+    if (sequence) body.operations.push({ kind: "start" });
     if (building) body.operations.push({ kind: "begin", to: 0 });
     body.operations.push(...block(root), ...block(root));
     end(body.operations, root);
@@ -253,7 +261,10 @@ export function repair(body, finds) {
     each(body.operations, row => rows.set(row.id, row));
     for (const [code, site, related] of finds.map(item => item.split(" "))) {
         const row = rows.get(Number(site));
-        if (code === "FIELD01") {
+        if (code === "CLOSE01") {
+            Object.assign(row, { kind: "call", instance: 0, inputs: [row.task ?? row.value], to: row.to ?? null });
+            changed = true;
+        } else if (code === "FIELD01") {
             const field = Number(related.split(".")[1]), type = types[body.slots[0].type].fields[field];
             const to = body.slots.push({ kind: "temporary", type, scope: 0 }) - 1;
             insert(body.operations, row, [{ kind: "call", to, instance: 0, inputs: [] }, { kind: "write", to: [0, field], value: to }]);

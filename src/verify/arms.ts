@@ -31,7 +31,7 @@ export class Arms {
         if (position === 0) return null;
         const test = body.rows.operations.at(new Id<OperationRow>(position - 1)).operation;
         const slot = is<Test>(test) ? wholeSlot(body, test.place) : null;
-        if (slot === null || !is<Test>(test) || !unnamed(body.rows.slots.at(slot))) return null;
+        if (slot === null || !is<Test>(test) || !holds(body.rows.slots.at(slot))) return null;
         const type: TypeId = body.rows.slots.at(slot).type;
         const count = evidence.armCount(type);
         for (let next: uint32 = 0; next < count; next += 1) {
@@ -42,9 +42,36 @@ export class Arms {
     }
 }
 
+// Whether two views of one place have an arm in common.
+export function meet(evidence: Evidence, first: TypeId, second: TypeId): boolean {
+    if (first.same(second)) return true;
+    const count = evidence.armCount(first);
+    if (count !== 0) {
+        for (let next: uint32 = 0; next < count; next += 1) {
+            if (within(evidence, evidence.arm(first, next), second)) return true;
+        }
+        return false;
+    }
+    return within(evidence, first, second);
+}
+
+function within(evidence: Evidence, arm: TypeId, view: TypeId): boolean {
+    const count = evidence.armCount(view);
+    for (let next: uint32 = 0; next < count; next += 1) {
+        if (evidence.arm(view, next).same(arm)) return true;
+    }
+    return count === 0 && arm.same(view);
+}
+
+// Whether the slot is a loan that the source does not name. Its end changes nothing.
+export function relays(slot: Slot): boolean { return !slot.content.owned() && unnamed(slot); }
+
+// Whether the slot is a value that the source does not name.
+function holds(slot: Slot): boolean { return slot.content.owned() && unnamed(slot); }
+
 function unnamed(slot: Slot): boolean {
     const role = slot.role;
-    return slot.content.owned() && slot.name === null && is<SlotUse>(role) && role.same(temporarySlot);
+    return slot.name === null && is<SlotUse>(role) && role.same(temporarySlot);
 }
 
 function named(body: Body, test: Test, arm: TypeId): boolean {

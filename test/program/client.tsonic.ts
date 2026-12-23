@@ -81,7 +81,8 @@ export function copy(writer: mut<Writer>, result: uint32, source: uint32): uint3
 }
 
 export function lend(writer: mut<Writer>, result: uint32, source: uint32, changes: boolean): uint32 {
-    return add(writer, new Borrow(slotAt(result), placeAt(source), changes ? mutablePassing : readPassing), false);
+    const view = writer.rows.places.at(placeAt(source)).type;
+    return add(writer, new Borrow(slotAt(result), placeAt(source), changes ? mutablePassing : readPassing, view), false);
 }
 
 export function write(writer: mut<Writer>, destination: uint32, value: uint32, hook: boolean): uint32 {

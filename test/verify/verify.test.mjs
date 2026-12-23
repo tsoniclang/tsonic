@@ -34,7 +34,7 @@ function label(position) {
 }
 
 function check(body, instances = [], work = most) {
-    const answer = client.check(build(client, known, body), effectsOf(instances), known, body.terminal ? "finish" : "", work, text);
+    const answer = client.check(build(client, known, body), effectsOf(instances), known, body.terminal ? "finish" : body.waiting ? "suspend" : "", work, text);
     const finds = [];
     for (let i = 0; i < client.findings(answer); i += 1) {
         const code = client.codeAt(answer, i);
@@ -494,6 +494,8 @@ function compare(body, seen, name) {
     // Two returns with the same state wait together. The finding names one of them.
     each(body.operations, ({ kind, to, id }) => { if (kind === "write" && body.slots[to]?.kind === "result") stores.add(String(id)); });
     const one = item => { const [code, at, related] = item.split(" "); return code === "FINISH02" && stores.has(related) ? code + " " + at + " result" : item; };
+    // Several regions can have closed the body on the way to one suspension. The finding names one of them.
+    actual.finds = actual.finds.map(item => item.startsWith("CLOSE01") && wanted.closings.has(Number(item.split(" ")[2])) ? item.replace(/\d+$/, "") : item);
     for (const answer of [actual, wanted]) answer.finds = [...new Set(answer.finds.map(one))].sort();
     // It is not known which fields are there together. So an object can seem complete, or a field alone, that never is.
     const parts = ["0", "t" + body.slots[0].type + ".0"], unknown = item => body.building && item.startsWith("FINISH02") && parts.includes(item.split(" ")[2]);
@@ -508,6 +510,14 @@ function compare(body, seen, name) {
         assert.equal(client.fails(actual.answer, id), fails, name + " operation " + id);
         assert.equal(client.completes(actual.answer, id), completes, name + " operation " + id);
     }
+    each(body.operations, ({ kind, id }) => {
+        if (!["start", "await", "yield"].includes(kind)) return;
+        const slots = count(client.liveCount(actual.answer, id), i => client.liveSlot(actual.answer, id, i)).sort((a, b) => a - b);
+        assert.deepEqual(slots, [...wanted.live].map(item => item.split(" ").map(Number)).filter(([at]) => at === id).map(([, slot]) => slot).sort((a, b) => a - b),
+            "what lives across operation " + id + " of " + name);
+        add("suspensions");
+        add("living", slots.length);
+    });
     const facts = plain(actual.answer, body);
     assert.deepEqual(owners(body, instances, facts).wrong.slice(0, 3), [], "releases of " + name);
     add("flags", facts.flags.length);
@@ -556,6 +566,27 @@ test("accepted random bodies with protected regions release each owner once and 
     });
     console.log(JSON.stringify(seen));
     assert.ok(seen.accepted > 2000 && seen.flags > 1000 && seen.conditions > 50 && seen.choices > 100, JSON.stringify(seen));
+});
+
+test("random bodies with suspensions have the findings that real owners give", () => {
+    const seen = several(1, 1500, seed => {
+        const body = generate(seed, seed % 4 < 2, seed % 2 === 0, true);
+        if (seed % 4 >= 2) return body;
+        // CLOSE01 comes only where nothing else is found.
+        const others = () => check(body, instances).finds.filter(text => !text.startsWith("CLOSE01"));
+        for (let finds = others(); finds.length !== 0 && repair(body, finds);) finds = others();
+        return body;
+    });
+    for (const code of ["CLOSE01", "FINISH02", "LOCAL01", "MOVE02"]) assert.ok(seen[code] > 50, JSON.stringify(seen));
+});
+
+test("accepted random bodies with suspensions keep what is needed and release it at each of them", () => {
+    const seen = several(1, 1500, seed => {
+        const body = generate(seed, true, seed % 2 === 0, true);
+        for (let finds = check(body, instances).finds; finds.length !== 0 && repair(body, finds);) finds = check(body, instances).finds;
+        return body;
+    });
+    assert.ok(seen.accepted > 1000 && seen.suspensions > 2000 && seen.living > 4000, JSON.stringify(seen));
 });
 
 test("a captured value is whole when the closure ends", () => {

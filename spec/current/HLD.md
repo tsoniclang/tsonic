@@ -278,8 +278,8 @@ Example of the intended style (lowering/coalesce.ts):
 - Calling a name that is no function is CALL01 at the name, also with type arguments: `n<int32>()` for a constant `n`. The previous compiler reported SIG03 at the type arguments.
 - Generic definitions are proved before the bodies that the program reaches. If a generic definition has an ownership finding, those of ordinary functions follow when it is corrected. The previous compiler reported both together. ([Evaluation](lld/07-evaluation.md))
 - If the shift width of a function that runs during evaluation is out of range, only NUM04 at the width is reported, not also the constant whose evaluation reached it.
-- Copying a number in an evaluation charges no bytes, because it allocates nothing. A loop that only computes numbers, such as `while (true) { n = 1 - n; }`, ends with the limit `evaluationSteps`. The previous compiler charged bytes for each value and could end it with `evaluationBytes`. ([Evaluation](lld/07-evaluation.md))
 - The operands of `&`, `|`, `^` and shifts receive the expected type also if it is a union and both are literals: `const x: uint32 | null = 1 | 2`. The previous compiler gave them the default type. ([Values](VALUES.md))
+- A loan that is made from the payload of a place does not depend on a place that is known to have no such arm. After `if (x === null)` the statements `const p: borrow<int32> = (flag ? x : other) ?? other; x = 1; use(p);` are accepted, because `p` cannot refer to `x`. The previous compiler accepted that only for an argument of a call and reported LOAN02 for a loan with a name. ([Ownership](lld/03-ownership.md))
 - Any other difference in acceptance, code or position is a defect until it is listed here.
 
 ## 12. Proof

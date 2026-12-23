@@ -84,7 +84,7 @@ export const portable = [
     "typing/statements.ts", "typing/static.ts", "typing/suspension.ts", "typing/targets.ts", "typing/tasks.ts",
     "typing/transfers.ts", "typing/trials.ts", "typing/updates.ts", "typing/waiting.ts",
     "verify/access.ts", "verify/arms.ts", "verify/arrival.ts", "verify/blame.ts", "verify/callers.ts",
-    "verify/course.ts", "verify/demands.ts", "verify/effects.ts", "verify/evidence.ts", "verify/fallible.ts",
+    "verify/course.ts", "verify/demands.ts", "verify/effects.ts", "verify/entries.ts", "verify/evidence.ts", "verify/fallible.ts",
     "verify/forward.ts", "verify/frames.ts", "verify/handover.ts", "verify/holdings.ts", "verify/journal.ts",
     "verify/lists.ts", "verify/loans.ts", "verify/origins.ts", "verify/outcome.ts", "verify/ownership.ts",
     "verify/publish.ts", "verify/quiet.ts", "verify/recording.ts", "verify/records.ts", "verify/release.ts",

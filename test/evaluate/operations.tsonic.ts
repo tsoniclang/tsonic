@@ -38,7 +38,8 @@ export function copies(draft: mut<Draft>, result: uint32, source: uint32): void 
     add(draft, new Copy(slotAt(result), placeAt(source), false));
 }
 export function lends(draft: mut<Draft>, result: uint32, source: uint32, mode: uint32): void {
-    add(draft, new Borrow(slotAt(result), placeAt(source), passing(mode)));
+    const view = draft.code.places.at(placeAt(source)).type;
+    add(draft, new Borrow(slotAt(result), placeAt(source), passing(mode), view));
 }
 export function pins(draft: mut<Draft>, result: uint32, source: uint32): void { add(draft, new Pin(slotAt(result), placeAt(source))); }
 export function unpins(draft: mut<Draft>, pin: uint32): void { add(draft, new Unpin(slotAt(pin))); }

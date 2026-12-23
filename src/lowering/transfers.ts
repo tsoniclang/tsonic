@@ -11,12 +11,18 @@ import { through } from "./places.js";
 
 export function read(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: PassingMode): SlotId {
     const type: TypeId = frame.builder.rows.places.at(place).type;
+    return viewed(frame, node, place, mode, type);
+}
+
+// `view` is what the checker knows of the type here. A loan for change can give the place another arm.
+export function viewed(frame: mut<Frame>, node: NodeId, place: PlaceId, mode: PassingMode, view: TypeId): SlotId {
+    const type: TypeId = frame.builder.rows.places.at(place).type;
     if (!mode.owned()) {
         const scope = frame.scope();
         const result = frame.builder.loan(type, mode, scope);
         const receiver = frame.targets.receiver(node);
         const site = receiver === null ? new Origin(node, roleArgument) : new Origin(receiver, roleReceiver);
-        frame.emit(site, new Borrow(result, place, mode));
+        frame.emit(site, new Borrow(result, place, mode, mode.mutable() ? type : view));
         return result;
     }
     const result = frame.temporary(type);

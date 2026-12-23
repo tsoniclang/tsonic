@@ -83,7 +83,7 @@ A `StaticConstant(type, term)` belongs only to a template. The type is the domai
 | --- | --- | --- | --- |
 | `Move` | result, place | takes the value; the place is empty afterwards. If the place ends in an `ArmStep`, the place of the union is empty, also if it is a field of an object that keeps its other fields. | |
 | `Copy` | result, place, written | an independent value, or one more owner of a `Shared`; the closed type decides. `written` tells `copy(x)` from an implicit copy, because the two have different requirements. | |
-| `Borrow` | result, place, access | a loan of the place | |
+| `Borrow` | result, place, access, view | a loan of the place. `view` is the type that the checker has for the place here. It has only some arms of the stored type if a test has excluded the others, and is the stored type otherwise and in every loan for change. Only verify reads it. A target ignores it. | |
 | `Write` | place, value: Taken | stores; verify says what happens to a previous value | |
 | `Pin` | result: Slot, place | holds the place until the `Unpin`. Nothing may change, move or end the place or something around it. A read and a change inside are allowed. It is no access, and a target does nothing for it. | |
 | `Unpin` | pin: Slot | takes the pin. A target does nothing for it. | |

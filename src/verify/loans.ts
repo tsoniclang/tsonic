@@ -20,9 +20,11 @@ import type { Merge } from "../flow/paths.js";
 import type { Region } from "../flow/regions.js";
 import { type borrow, Error, is, move, type mut, type origins, type uint32 } from "../platform/core.js";
 import { appendRow, createList, type List, popRow, rowAt, rowCount } from "../platform/list.js";
-import { Ledger, type Lending, type Reach, Reached } from "./access.js";
+import { Ledger, type Lending, type Reach } from "./access.js";
 import { Blame, declared, filledAt, spanOf } from "./blame.js";
+import type { TypeId } from "../types/type-rows.js";
 import type { Course } from "./course.js";
+import { Access, by, Entry, Reached } from "./entries.js";
 import type { Evidence } from "./evidence.js";
 import type { Fallible } from "./fallible.js";
 import type { Handover } from "./handover.js";
@@ -39,7 +41,7 @@ import { givenBy, returnOf, Returns } from "./returns.js";
 import type { Scopes } from "./scopes.js";
 import type { Subject } from "./subjects.js";
 import { join, pooled, promised } from "./supply.js";
-import { Entry, noSupport, type Support, type SupportId } from "./supports.js";
+import { noSupport, type Support, type SupportId } from "./supports.js";
 import { loansIn } from "./uses.js";
 import type { Departing } from "./waiting.js";
 
@@ -305,14 +307,19 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
 
     private lend(this: mut<Loans>, held: mut<Lending>, row: Borrow, operation: OperationId): void {
         const changes = row.access.mutable();
-        const reach = this.go(held, row.place, operation);
+        let reach = this.go(held, row.place, operation);
         if (reach === null) return;
         this.examine(held, reach, operation);
         this.strike(held, reach, changes, operation);
+        // Lowering gives a loan for change no other view than the stored type.
+        const narrowed = !row.view.same(reach.type);
+        if (narrowed) this.ledger.keep(reach, row.view);
         let support = noSupport();
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
-            support = this.ledger.supports.withEntry(support, new Entry(end.region, changes, false, false, end.used));
+            const view: TypeId | null = narrowed ? row.view : end.way.view;
+            const access = new Access(changes, false, false);
+            support = this.ledger.supports.withEntry(support, new Entry(end.region, access, end.way.seen(view)));
         }
         join(this.ledger, this.moved, 0, support);
     }
@@ -324,7 +331,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         let support = noSupport();
         for (let position: uint32 = 0; position < rowCount(reach.ends); position += 1) {
             const end = rowAt(reach.ends, position);
-            support = this.ledger.supports.withEntry(support, new Entry(end.region, false, true, false, end.used));
+            support = this.ledger.supports.withEntry(support, new Entry(end.region, new Access(false, true, false), end.way.seen(null)));
         }
         join(this.ledger, this.moved, 0, support);
     }
@@ -409,7 +416,7 @@ export class Loans implements Rule<Region, Support>, Merge<Region, Support> {
         else if (result !== null && !this.ledger.storage.bare(result)) {
             const region = this.ledger.storage.slot(result);
             const cells = this.ledger.storage.ofSlot(result);
-            this.put(held, cells, new Reached(region, noMembers<Region>()), true);
+            this.put(held, cells, new Reached(region, by(noMembers<Region>())), true);
             this.lock(held, result);
         }
         return this.charge(operation, reports);

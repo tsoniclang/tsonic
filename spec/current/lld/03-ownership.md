@@ -22,6 +22,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/journal | What the rounds record: findings, exits, previous values, fills and clears. Cut back at the start of a round | Its meaning |
 | verify/publish | `Facts` from the journal, with a flag for each subject that a list asks for. | Decisions |
 | verify/storage | The regions and cells of one body: types, shared cells below arrays and unions, where a path stops | Loans |
+| verify/entries | One thing that a loan depends on: a region, the access and the way to it | How they are stored |
 | verify/supports | Cells, entries and supports, each stored once | What an operation does |
 | verify/access | The regions that a place reaches, and the loans that an access breaks | Findings |
 | verify/uses | Whether a loan can be used, and which loan is the cause | Findings |
@@ -29,7 +30,7 @@ A project with classes can run: construction, fields, methods, moves, copies, bo
 | verify/supply | The loans that a call, an array, a closure or an interface value takes over from its inputs | Accesses |
 | verify/origins | What a written value may depend on: ORIGIN02 | Inference of origins in a signature |
 | verify/loans | The rule: what each operation does to the loans | The state of owners |
-| verify/arms | Which temporaries hold no loan in one arm of a choice | The state of owners |
+| verify/arms | Which temporaries hold no loan in one arm of a choice, and whether two views have an arm in common | The state of owners |
 | verify/quiet | Which operations have nothing to do with loans | The state of the walk |
 | verify/handover | What one body does to the whole of what a caller has lent: writes, and calls that get it. DROP03 and FINISH03 | Calls of calls, which are in [verify/demands](06-closures.md) |
 | flow/regions | Places as paths from a root, and whether two of them overlap. Also used by `typing/paths` | Types and declarations |
@@ -245,7 +246,8 @@ A type has **loan positions**: the borrows in it, each with its path of fields, 
 
 The fact of a cell is a `Support { entries, breaks }`.
 
-- An **entry** is one thing that the loan depends on: a region, whether it is read or changed, and the set of cells through which the loan was made. For a borrow of `x.f` the region is `x.f` and the set is empty. For a borrow of `p.f` through a loan `p`, each entry of `p` gives one entry: its region with the step `f`, and its set with `p`. It also says whether the release of the closure that holds the loan uses it ([closures](06-closures.md), section 9).
+- An **entry** is one thing that the loan depends on: a region, whether it is read or changed, and the **way**: the set of cells through which the loan was made. For a borrow of `x.f` the region is `x.f` and the set is empty. For a borrow of `p.f` through a loan `p`, each entry of `p` gives one entry: its region with the step `f`, and its set with `p`. It also says whether the release of the closure that holds the loan uses it ([closures](06-closures.md), section 9).
+- A way also has the cells that the loan **needs**: their loans must not be broken when it is used. These are all of the set, unless a place was left out because of its `view` (see below).
 - `breaks` are the operations that have ended the loan. If there are none, it can be used. A loan that is broken already is not broken again.
 
 Entries, sets and supports are stored once, so a fact is an id. Two paths join by the union of both parts. Entries with the same region and the same access are one entry, whose set is the union of their sets: a broken way breaks the loan, whichever way it is. So a loan that goes through `n` choices of the same variable has one entry and not one for each way.
@@ -276,23 +278,30 @@ An access of a region breaks a loan if one of its entries `e` fits and the loan 
 | `Copy`, `Test`, an operand | reads. A `Test` and an operand use all loans of the value, like a copy. In `n === change(n)` with objects, the comparison uses the loan of the left `n` (ACCESS03). |
 | `Borrow` | reads or changes, as the loan that it makes |
 | `Move`, `Write` | changes |
-| the end of the scope of a slot | changes the slot, without a use. For a temporary that holds a loan only the first rule counts. |
+| the end of the scope of a slot | changes the slot, without a use. A temporary that is a loan itself is an exception: its end changes nothing. |
 
-The result of a call can be a loan in a temporary. In `const p: borrow<P> = id(r).parsed` the temporary has the loan of `r`, and `p` refers to a part of `r`. Nobody can name the temporary, and what `p` refers to is not in it. So its end does not break `p`. This is different for
+The exception is for a loan that lowering makes or that a call returns, and that the source does not name. In `const p: borrow<int32> = k ?? other;` a temporary holds the loan of `k`, and `p` is made through it. In `const p: borrow<P> = id(r).parsed` the temporary holds the loan of `r`. Nothing can refer to the temporary, and what `p` refers to goes on after it has ended. Two ends do break what was made through them, as in 0.2.0:
 
 - a temporary with an owned value: with `new View(r).p` the view ends, and `p` with it;
-- a named loan: `{ const q: borrow<F> = r; s = new View(q.parsed); }` leaves a view that is LOAN02 at its next use. A loan does not live longer than the name through which it was made.
+- a loan with a name: `{ const q: borrow<F> = r; s = new View(q.parsed); }` leaves a view that is LOAN02 at its next use. A loan does not live longer than the name through which it was made.
 
 Most slots have a type without loans, and nothing refers to them. An operation that reads or writes such a slot as a whole changes and breaks nothing here, so the rule does not look at it.
 
 A borrow gives its result the regions it has reached, with the used cells. A copy or a move of a value gives each position of the result the fact of the same position of the source. A move empties the source. If a choice asks which arm a temporary holds, the temporary has no loans in an arm in which the remaining arms of the union have none: in `maybe(log) ?? new M(log)` the right side runs only if the first value is null, so its release reads no loan and `log` is free. `Rule.enter(facts, choice, taken)` starts an arm. A named slot keeps its loans until it is written or moved, as in 0.2.0. A `Widen`, an array, a closure and an interface value put all loans of their inputs into one cell.
+
+A loan also knows which arms its place has: the arm, if the place ends in an `ArmStep`, or else the `view` of its `Borrow`, if that has fewer arms than the stored type. The place cannot change while the loan can be used, so the view stays true as long as it matters. If an arm is reached through such loans, or lent with a view of its own, a place whose view has none of these arms is left out: it holds nothing there that could be lent. The new loan then needs no loan on the way to it. It has an entry for each place that it can refer to, so a change of one of these places breaks it, and a change of the place that was left out does not concern it.
+
+    if (x === null) pair((flag ? x : other) ?? 0, x);     // the first input refers to `other` or to 0, and `x` can change
+    if (x === null) whole(flag ? x : other, x);           // ACCESS03, the first input can refer to the whole union
+
+A loan of a whole union for change has no view, because the place can get another arm through it. A loan of one arm cannot replace the arm. Where two paths bring different views of one place, the entry has none. A result of a call has none either: it can refer to something inside of the place.
 
 ### Uses
 
 A loan is used by an access through it, by a `Borrow` of its place, by a copy or move of a value that contains it, by an operation that takes over the slot, and by a release that runs a hook which can reach it (`LoanPosition.cleanup`). A use needs that
 
 - the loan is not broken,
-- no loan through which it was made is broken, and
+- no loan on the way that it needs is broken, and
 - no loan inside the regions that it refers to is broken. A `mut<View>` is only usable as long as the view is.
 
 If this fails, one loan is the **cause**: the nearest one, from the used loan outwards and then inwards, with a break that does not come from a loan through which it was made itself.

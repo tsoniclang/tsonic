@@ -30,10 +30,13 @@ class States {
     with(...others) { return new States([this, ...others].flatMap(states => states === null ? [] : states.all())); }
 }
 
+// A body with suspensions can be closed at each of them. For each slot a state has the suspensions that its value has seen.
+// `closing` is the first region whose finalizer has run because the body was closed.
+//
 // `flags` are the flags of an accepted answer. Then each state also has their values, and `lists` gets for each way out and
 // for each write what is really released and what the flags select.
 export function owners(body, instances, answer = null) {
-    const finds = [], exits = new Set(), outcomes = new Map(), wrong = [];
+    const finds = [], exits = new Set(), outcomes = new Map(), wrong = [], live = new Set(), closings = new Set();
     const slots = body.slots.map(slot => ({ type: 0, scope: 0, ...slot }));
     let steps = 0;
     const named = slot => ["input", "local", "error"].includes(slots[slot].kind);
@@ -52,7 +55,8 @@ export function owners(body, instances, answer = null) {
 
     const same = value => value === null ? null
         : { type: value.type, fields: value.fields.map(same), ...(value.order === undefined ? {} : { order: [...value.order] }) };
-    const clone = state => ({ slots: state.slots.map(same), order: [...state.order], flags: [...state.flags] });
+    const clone = state => ({ slots: state.slots.map(same), order: [...state.order], flags: [...state.flags],
+        waited: state.waited.map(list => [...list]), closing: state.closing });
     const each = (states, change) => new States(states.all().flatMap(state => {
         const copy = clone(state), result = change(copy);
         return result === undefined ? [copy] : result;
@@ -62,6 +66,7 @@ export function owners(body, instances, answer = null) {
         const [slot, ...fields] = place;
         if (fields.length === 0) {
             state.slots[slot] = value;
+            state.waited[slot] = [];
             state.order = state.order.filter(other => other !== slot);
             if (value !== null && slots[slot].kind === "temporary") state.order.push(slot);
             return;
@@ -217,7 +222,7 @@ export function owners(body, instances, answer = null) {
 
     // Goes outwards until the edge arrives or waits, or leaves the body. `goal` is a throw, a return or a jump.
     function depart(states, row, way, open, goal) {
-        let segment = [], abandons = null;
+        let segment = [], abandons = null, closing = goal.closing === true;
         const flush = () => {
             states = leave(states, segment, row, way);
             for (const { mark } of segment) states = forget(states, mark);
@@ -232,14 +237,16 @@ export function owners(body, instances, answer = null) {
                 flush();
                 item[goal.kind + "s"] = states.with(item[goal.kind + "s"]);
                 return;
-            } else if (item.part === "finalizer") abandons = item.returned;
-            else if (goal.kind === "throw" && item.part === "body" && item.region.handler) {
+            } else if (item.part === "finalizer") {
+                abandons = item.returned;
+                closing ||= item.closing;
+            } else if (goal.kind === "throw" && !closing && item.part === "body" && item.region.handler) {
                 flush();
                 item.caught = states.with(item.caught);
                 return;
             } else if (item.region.finalizer) {
                 flush();
-                item.waits.push({ states, row, way, goal });
+                item.waits.push({ states, row, way, goal: { kind: goal.kind, mark: goal.mark, closing } });
                 return;
             }
         }
@@ -259,8 +266,14 @@ export function owners(body, instances, answer = null) {
         for (const wait of [...item.waits, ...normal.map(states => ({ states }))]) {
             // The return that waits, if it is one.
             item.returned = wait.goal?.kind === "return" && !body.building ? returned(body, wait.row) : null;
-            const end = run(row.finalizer, wait.states, inside);
+            item.closing = wait.goal?.closing === true;
+            const failing = wait.goal?.kind === "throw";
+            let end = run(row.finalizer, each(wait.states, state => {
+                if (failing) put(state, [row.pending], make(failure));
+                if (item.closing) state.closing ??= row.id;
+            }), inside);
             if (end === null) continue;
+            if (failing) end = each(end, state => put(state, [row.pending], null));
             if (wait.row === undefined) after = end.with(after);
             else depart(end, wait.row, wait.way, open, wait.goal);
         }
@@ -276,8 +289,31 @@ export function owners(body, instances, answer = null) {
         return states;
     }
     const taken = row => ({ write: () => [row.value], call: () => row.inputs ?? [], value: () => [row.callee, ...row.inputs ?? []],
-        throw: () => [row.error] })[row.kind]?.() ?? [];
+        throw: () => [row.error], await: () => [row.task], yield: () => [row.value] })[row.kind]?.() ?? [];
     const read = row => ({ sum: () => [row.left, row.right], choose: () => [row.test] })[row.kind]?.() ?? [];
+
+    const suspends = row => ["start", "await", "yield"].includes(row.kind);
+    const always = slot => !named(slot) || duty(slots[slot].type) === "release";
+    // Every value that the operation needs was there at the suspensions that it has seen.
+    function need(states, row) {
+        const places = [row.from, ["write", "set"].includes(row.kind) && list(row.to).length > 1 ? row.to : undefined];
+        const used = [...taken(row), ...read(row), ...places.filter(place => place !== undefined).map(place => list(place)[0])];
+        if (row.kind === "complete") used.push(row.to);
+        for (const state of states.all()) for (const slot of used) for (const cut of state.waited[slot]) live.add(cut + " " + slot);
+    }
+    function suspend(states, row) {
+        return each(states, state => {
+            if (state.closing !== null) {
+                find("CLOSE01", row.id, "");
+                closings.add(state.closing);
+            }
+            state.slots.forEach((value, slot) => {
+                if (value === null) return;
+                if (always(slot)) live.add(row.id + " " + slot);
+                state.waited[slot] = [...new Set([...state.waited[slot], row.id])].sort((a, b) => a - b);
+            });
+        });
+    }
 
     function one(row, states, open) {
         const settle = (fails, next) => {
@@ -302,6 +338,7 @@ export function owners(body, instances, answer = null) {
         if (row.kind === "loop") return settle(false, repeat(row, states, open));
         if (row.kind === "protect") return settle(false, protect(row, states, open));
 
+        need(states, row);
         let refused = lacking;
         const place = row.from ?? row.to, stored = ["write", "set"].includes(row.kind);
         if (row.from !== undefined || stored) refused = examine(states, row, list(place), stored) || refused;
@@ -321,7 +358,11 @@ export function owners(body, instances, answer = null) {
             depart(states, row, "left", open, row);
             return settle(false, null);
         }
-        const call = row.kind === "call" ? instances[row.instance] : { fails: row.kind === "value" || row.checked === true, completes: true };
+        if (suspends(row)) {
+            states = suspend(states, row);
+            depart(pass(states, row, "closed"), row, "closed", open, { kind: "close", closing: true });
+        }
+        const call = row.kind === "call" ? instances[row.instance] : { fails: row.kind === "value" || row.kind === "await" || row.checked === true, completes: true };
         if (call.fails) depart(pass(states, row, "failed"), row, "failed", open, { kind: "throw" });
         if (!call.completes) return settle(call.fails, null);
         return settle(call.fails, pass(give(row, states, refused), row, "completed"));
@@ -378,7 +419,10 @@ export function owners(body, instances, answer = null) {
         }
     }
 
-    const start = { slots: slots.map(({ kind, type }) => kind === "input" ? make(type) : null), order: [], flags: answer === null ? [] : answer.flags.map(() => false) };
+    const start = { slots: slots.map(({ kind, type }) => kind === "input" ? make(type) : null), order: [], flags: answer === null ? [] : answer.flags.map(() => false),
+        waited: slots.map(() => []), closing: null };
     run(body.operations, enter(new States([start]), 0), [{ scope: 0, id: null }]);
-    return { finds: [...new Set(finds)].sort(), exits: [...exits].sort(), outcomes, wrong };
+    // A body is asked about closing if its owners are in order.
+    const others = finds.filter(item => !item.startsWith("CLOSE01"));
+    return { finds: [...new Set(others.length === 0 ? finds : others)].sort(), exits: [...exits].sort(), outcomes, wrong, live, closings };
 }

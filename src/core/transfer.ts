@@ -1,5 +1,5 @@
 import type { ImplicitlyCopyable } from "../platform/core.js";
-import type { PassingMode } from "../types/type-rows.js";
+import type { PassingMode, TypeId } from "../types/type-rows.js";
 import type { PlaceId, Taken } from "./place.js";
 import type { SlotId } from "./slot.js";
 
@@ -31,11 +31,14 @@ export class Borrow implements ImplicitlyCopyable {
     readonly result: SlotId;
     readonly place: PlaceId;
     readonly access: PassingMode;
+    // What the checker knows of the type in the place. Only verify reads it.
+    readonly view: TypeId;
 
-    constructor(result: SlotId, place: PlaceId, access: PassingMode) {
+    constructor(result: SlotId, place: PlaceId, access: PassingMode, view: TypeId) {
         this.result = result;
         this.place = place;
         this.access = access;
+        this.view = view;
     }
 }
 

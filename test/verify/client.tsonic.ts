@@ -404,7 +404,8 @@ export function take(draft: mut<Draft>, result: uint32): void {
 
 export function lend(draft: mut<Draft>, result: uint32, content: string): void {
     const from = current(draft);
-    draft.add(new Borrow(slotAt(result), from, modeOf(content)));
+    const view = draft.builder.rows.places.at(from).type;
+    draft.add(new Borrow(slotAt(result), from, modeOf(content), view));
 }
 
 export function pin(draft: mut<Draft>, result: uint32): void {
@@ -416,7 +417,8 @@ export function unpin(draft: mut<Draft>, slot: uint32): void { draft.add(new Unp
 // The receiver of a method, for reading or for change.
 export function receives(draft: mut<Draft>, result: uint32, content: string): void {
     const from = current(draft);
-    draft.receiver(new Borrow(slotAt(result), from, modeOf(content)));
+    const view = draft.builder.rows.places.at(from).type;
+    draft.receiver(new Borrow(slotAt(result), from, modeOf(content), view));
 }
 
 export function write(draft: mut<Draft>, value: uint32): void {
