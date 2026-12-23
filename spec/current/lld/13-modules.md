@@ -134,7 +134,7 @@ There is no fifth case, and no list of replacements in a configuration file.
 | N3 | The language has no module and is never imported. Its names are always there (section 6). |
 | N4 | Every other text is a library name, also `a/b` without `./`. It can have any form on every target, for example `x/y`, `@x/y` or `x:y`, because an installed library can have a name of any form (section 6). What no library has is passed on unchanged. A target accepts every form that is natural on its platform and decides alone what it means: `"fs"` and `"@scope/name/part"` on JavaScript, `"System.IO"` on .NET, `"std.os.path"` on Mojo, `"std::fs"` on Rust. No form is prescribed or forbidden by the compiler. |
 | N5 | `import { a }`, `import { a as b }`, `import type`, `export { a } from` and `import * as n` work for paths and for library names. |
-| N6 | `import * as n` makes `n` a name for a module, not a value. It can stand only before a point: `n.read()`, `n.File`. It has no type and cannot be passed on (BODY05). It costs nothing when the program runs. |
+| N6 | `import * as n` makes `n` a name for a module, not a value. It can stand only before a point: `n.read()`, `n.File`. It has no type and cannot be passed on, also not with `export { n }` (BODY05). A local name `n` hides it in expressions, but not in the place of a type. `import type * as n` gives only types. It costs nothing when the program runs. |
 | N7 | An import of a Tsonic module runs nothing. `import "x"` does not exist. |
 
 ## 6. Finding a library name
@@ -268,6 +268,8 @@ For .NET the `.csproj` in the root is a library with the C# files and the packag
 | project/answers (not written yet) | unknown names with their reason | reading a library |
 | names/namespaces (not written yet) | `import * as`: names behind a point | a value for a module |
 | signatures/form (not written yet) | compares a file of a target with its form | choosing the file |
+
+In the tree `n.File` in the place of a type or after `new` is one name with a point, because nothing else can stand there. `n.read` in an expression stays a member, because a local `n` can hide the module. `names` decides and records at the member which declaration it denotes. The later stages ask one function of `Bindings` whether a node is a name, and do not look at the form.
 
 Two files that exist change: `names/relative` takes paths with both endings and without one, and `names/closure` reads the parsed files of the collecting stage and does not parse.
 

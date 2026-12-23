@@ -83,6 +83,18 @@ policy.
   cannot certify a layered workaround. Do not expand scope into unrelated
   rewrites; record any concrete architectural conflict for the maintainer.
 
+### Design Before Code
+
+- Every design decision goes into the HLD or LLD first, and the code follows it.
+  The designs contain the directory structure down to the files.
+- If a need for a change appears while coding, stop that piece of work, correct
+  the HLD or LLD, and only then change the code. This includes new or renamed
+  files, changed boundaries, changed contracts and changed behavior.
+- A design change that alters the language or an approved decision needs the
+  maintainer's approval. Other design changes go to the independent reviewer.
+- This applies to every agent and subagent. A review checks the code against the
+  current design, and a difference between them is a defect.
+
 ### Necessity Ledger
 
 - Every product change set must maintain a task-local necessity ledger under
